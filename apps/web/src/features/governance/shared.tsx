@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -52,6 +57,18 @@ export function NoAccess() {
   const { t } = useTranslation("governance");
   return <div className="admin-empty">{t("noPermission")}</div>;
 }
+// Every control of the change history is gated by the capability it invokes,
+// mirroring the Runtime settings and dictionary pages.
+const changePermissions = {
+  settings: {
+    publish: "settings.draft.publish",
+    rollback: "settings.history.rollback",
+  },
+  dictionaries: {
+    publish: "dictionary.draft.publish",
+    rollback: "dictionary.history.rollback",
+  },
+} as const;
 export function ChangeHistory({
   drafts,
   history,
@@ -80,7 +97,8 @@ export function ChangeHistory({
     queryKey: useGovKey("settings-schedules"),
     queryFn: () => settingsSchedules(),
     enabled:
-      domain === "settings" && session.permissions.includes("settings:read"),
+      domain === "settings" &&
+      session.permissions.includes("settings.schedule.list"),
     refetchInterval: 5000,
     retry: false,
   });
@@ -133,7 +151,7 @@ export function ChangeHistory({
       cell: (r) =>
         !readOnly &&
         r.status === "pending" &&
-        session.permissions.includes("settings:publish") ? (
+        session.permissions.includes("settings.schedule.cancel") ? (
           <Button
             variant="outline"
             disabled={task.isPending}
@@ -174,7 +192,9 @@ export function ChangeHistory({
                   </div>
                   {!readOnly &&
                     session.permissions.includes(
-                      `${domain}:${group.publish ? "publish" : "rollback"}`,
+                      group.publish
+                        ? changePermissions[domain].publish
+                        : changePermissions[domain].rollback,
                     ) && (
                       <Button
                         variant="outline"
@@ -193,7 +213,9 @@ export function ChangeHistory({
                   {!readOnly &&
                     domain === "settings" &&
                     group.publish &&
-                    session.permissions.includes("settings:publish") && (
+                    session.permissions.includes(
+                      "settings.schedule.create",
+                    ) && (
                       <Button
                         variant="outline"
                         disabled={pending(record.id)}
@@ -209,43 +231,47 @@ export function ChangeHistory({
                       </Button>
                     )}
                 </div>
-                <details>
-                  <summary>{t("difference")}</summary>
-                  {record.changes.length > 0 ? (
-                    <div className="gov-change-values">
-                      {record.changes.map((c) => (
-                        <p key={c.key}>
-                          <strong>
-                            {t(`labels.${c.key.replaceAll(".", "_")}`, {
-                              defaultValue: c.key,
+                <Collapsible>
+                  <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+                    {t("difference")}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent keepMounted>
+                    {record.changes.length > 0 ? (
+                      <div className="gov-change-values">
+                        {record.changes.map((c) => (
+                          <p key={c.key}>
+                            <strong>
+                              {t(`labels.${c.key.replaceAll(".", "_")}`, {
+                                defaultValue: c.key,
+                              })}
+                            </strong>
+                            <span>{t(c.operation)}</span>
+                            <code>{c.value}</code>
+                          </p>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="gov-change-values">
+                        {record.document?.items.map((i) => (
+                          <p key={i.code}>
+                            <code>{i.code}</code>
+                            <span>{i.labelEn}</span>
+                            <span>{i.labelZh}</span>
+                            <span>{t(i.status)}</span>
+                          </p>
+                        ))}
+                        {record.overrides?.map((o) => (
+                          <p key={o.itemId}>
+                            {t("overrideFields", {
+                              id: o.itemId,
+                              fields: o.fields.join(", "),
                             })}
-                          </strong>
-                          <span>{t(c.operation)}</span>
-                          <code>{c.value}</code>
-                        </p>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="gov-change-values">
-                      {record.document?.items.map((i) => (
-                        <p key={i.code}>
-                          <code>{i.code}</code>
-                          <span>{i.labelEn}</span>
-                          <span>{i.labelZh}</span>
-                          <span>{t(i.status)}</span>
-                        </p>
-                      ))}
-                      {record.overrides?.map((o) => (
-                        <p key={o.itemId}>
-                          {t("overrideFields", {
-                            id: o.itemId,
-                            fields: o.fields.join(", "),
-                          })}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </details>
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </CollapsibleContent>
+                </Collapsible>
               </article>
             ))
           )}

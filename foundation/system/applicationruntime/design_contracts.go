@@ -12,13 +12,13 @@ import (
 // This catalog describes trusted deployed contracts, not an execution grant.
 // Installation, channel and current authorization are checked again by Gateway.
 func (m *Module) designContracts(p *identity.Principal, in contracts.Input) (contracts.Output, error) {
-	if !p.CanPermanent("applications:design") {
+	if !p.CanPermanent("application.runtime.definition.contracts") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	definitions := map[string]any{}
 	entities := map[string]bool{}
 	for _, d := range m.Definitions {
-		if !p.CanPermanent(d.Permission) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") || slices.Contains(d.Tags, "manual-only") {
+		if !p.CanPermanent(d.Authority()) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
 			continue
 		}
 		definitions[d.Key()] = map[string]any{"name": d.Name, "version": d.Version, "entity": d.Entity, "permission": d.Permission, "readOnly": d.ReadOnly, "risk": d.Risk, "input": d.Input, "output": d.Output}

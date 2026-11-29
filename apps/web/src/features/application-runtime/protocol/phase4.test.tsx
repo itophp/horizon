@@ -28,15 +28,15 @@ vi.mock("@/features/identity/auth", () => ({
     account: { id: 1 },
 
     permissions: [
-      "accounts:read",
-      "accounts:create",
-      "accounts:update",
-      "accounts:delete",
-      "organizations:read",
-      "organizations:update",
-      "departments:read",
-      "roles:read",
-      "roles:create",
+      "identity.accounts.admin.read",
+      "identity.account.create",
+      "identity.account.update",
+      "identity.account.delete",
+      "identity.organizations.read",
+      "identity.organization.update",
+      "identity.departments.read",
+      "identity.roles.read",
+      "identity.role.create",
       "access:manage",
     ],
   }),
@@ -231,11 +231,15 @@ beforeEach(async () => {
           ],
           catalog: [
             {
-              module: "identity",
-              function: "accounts",
+              code: "identity.account.read",
+              application: "identity",
+              applicationLabelKey: "admin:permissions.apps.identity",
+              module: "account",
               action: "read",
-              code: "accounts:read",
-              scopeConfigurable: false,
+              title: "Read accounts",
+              description: "",
+              temporaryEligible: true,
+              scopeConfigurable: true,
             },
           ],
           total: 1,
@@ -277,6 +281,9 @@ it("renders the account console from the deployed V3 definition", async () => {
   api.application.mockResolvedValue(fixture);
   mount("/accounts");
   expect(await screen.findByText("Alice Chen")).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent(
+    "All statuses",
+  );
   expect(
     screen.getByRole("button", { name: /Create account/i }),
   ).toBeInTheDocument();
@@ -436,15 +443,167 @@ it("renders the V3 permissions role gallery and detail tabs", async () => {
   expect(screen.getByRole("button", { name: /Roles/i })).toBeInTheDocument();
 });
 
-it("renders the schema-declared role permission matrix", async () => {
+it("opens AI column settings in the roles list and generates without a parent record", async () => {
+  const fixture = applications.find((item) => item.id === "permissions");
+  api.application.mockResolvedValue(fixture);
+  const previous = api.read.getMockImplementation()!;
+  api.read.mockImplementation(
+    async (name: string, input: Record<string, unknown>) => {
+      if (name === "application.runtime.tableColumns.read")
+        return {
+          canGenerate: true,
+          canManageGlobal: false,
+          policy: {
+            hideable: ["name", "memberCount", "status"],
+            formula: {},
+            ai: {
+              list: true,
+              rowProvider: "protocol.roles",
+              fields: ["name", "memberCount", "status"],
+            },
+          },
+          global: { revision: 0, hidden: [], columns: [] },
+          personal: {
+            revision: 1,
+            hidden: [],
+            columns: [
+              {
+                id: "personal/summary",
+                kind: "ai",
+                name: "Role summary",
+                output: "text",
+                prompt: "Summarize this role",
+                fields: ["name"],
+                unavailable: false,
+              },
+            ],
+          },
+        };
+      if (name === "application.runtime.tableColumns.generate")
+        return { value: "Role description" };
+      return previous(name, input);
+    },
+  );
+  const user = userEvent.setup();
+  mount("/permissions?type=roles");
+  await user.click(await screen.findByRole("button", { name: "List view" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Generate for Role summary" }),
+  );
+  expect(await screen.findByText("Role description")).toBeInTheDocument();
+  expect(api.read).toHaveBeenCalledWith(
+    "application.runtime.tableColumns.generate",
+    expect.objectContaining({
+      panelId: "roles",
+      recordId: role.id,
+      columnId: "personal/summary",
+    }),
+  );
+  const invocation = api.read.mock.calls.find(
+    ([name]) => name === "application.runtime.tableColumns.generate",
+  );
+  expect(invocation?.[1]).not.toHaveProperty("parentId");
+  await user.click(screen.getByRole("button", { name: "Manage columns" }));
+  await user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Add AI column",
+    }),
+  );
+  expect(screen.getByRole("textbox", { name: "Prompt" })).toBeVisible();
+});
+
+it("renders the schema-declared role permission table", async () => {
   const fixture = applications.find((item) => item.id === "permissions");
   api.application.mockResolvedValue(fixture);
   mount("/permissions?type=role&id=4");
   expect((await screen.findAllByText("Administrator")).length).toBeGreaterThan(
     0,
   );
-  expect(document.querySelector(".permission-matrix")).toBeInTheDocument();
+  const table = await screen.findByRole("table", { name: "Permission matrix" });
+  expect(table.closest(".permission-matrix")).toBeInTheDocument();
   expect(
-    document.querySelectorAll(".permission-hierarchy tbody tr").length,
-  ).toBeGreaterThan(0);
+    within(table).getByRole("columnheader", { name: "Application" }),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByText("Identity & Access").closest("th"),
+  ).toHaveAttribute("rowspan", "1");
+  expect(
+    within(table).getByRole("checkbox", { name: "Accounts · Read" }),
+  ).toHaveAttribute("aria-checked", "false");
+});
+
+it("switches permission subjects and loads each role's own grants", async () => {
+  const user = userEvent.setup();
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "permissions"),
+  );
+  const read = api.read.getMockImplementation()!;
+  api.read.mockImplementation(
+    async (name: string, input: Record<string, unknown>) => {
+      const result = await read(name, input);
+      if (name !== "identity.roles.read") return result;
+      return {
+        ...result,
+        total: 2,
+        items: [
+          role,
+          {
+            ...role,
+            id: 5,
+            name: "Project collaboration and mail",
+            description: "Projects, inbox, and AI workbench",
+            grants: [
+              {
+                permission: "identity.account.read",
+                effect: "allow",
+                scope: "OWN",
+              },
+            ],
+          },
+        ],
+      };
+    },
+  );
+  mount("/permissions?type=role&id=4");
+
+  const navigation = within(
+    await screen.findByRole("navigation", { name: "Select a role" }),
+  );
+  const first = navigation.getByRole("link", { name: /Administrator/ });
+  const second = navigation.getByRole("link", {
+    name: /Project collaboration and mail.*Projects, inbox, and AI workbench/,
+  });
+  const permission = () =>
+    screen.getByRole("checkbox", { name: "Accounts · Read" });
+
+  expect(first).toHaveAttribute("aria-current", "true");
+  expect(second).toHaveAttribute("href", "/permissions?type=role&id=5");
+  expect(permission()).toHaveAttribute("aria-checked", "false");
+
+  second.focus();
+  await user.keyboard("{Enter}");
+  expect(
+    screen.getByRole("heading", { name: "Project collaboration and mail" }),
+  ).toBeVisible();
+  expect(second).toHaveAttribute("aria-current", "true");
+  expect(first).not.toHaveAttribute("aria-current");
+  expect(permission()).toHaveAttribute("aria-checked", "true");
+
+  await user.click(first);
+  expect(permission()).toHaveAttribute("aria-checked", "false");
+});
+
+it("shows the current account in the account overrides navigation", async () => {
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "permissions"),
+  );
+  mount("/permissions?type=account&id=1");
+
+  const navigation = within(
+    await screen.findByRole("navigation", { name: "Select an account" }),
+  );
+  expect(
+    navigation.getByRole("link", { name: /Alice Chen alice/ }),
+  ).toHaveAttribute("aria-current", "true");
+  expect(screen.getByRole("heading", { name: "Alice Chen" })).toBeVisible();
 });

@@ -22,7 +22,7 @@
 
 ### 管理入口
 
-全部使用既有 `/api/capabilities/{name}/invocations` 与通用 Gateway SDK。读操作也通过该入口，写操作必须携带幂等键。管理动作使用 manual-only，不进入 Agent/MCP 自动化目录。`executionPlans:*` 均为独立、不可临时授予的正式权限；管理权限还必须与目标能力权限同时满足。
+全部使用既有 `/api/capabilities/{name}` 与通用 Gateway SDK。读操作也通过该入口，写操作必须携带幂等键。管理动作通过 Gateway 授权，高风险动作须经确认。`executionPlans:*` 均为独立、不可临时授予的正式权限；管理权限还必须与目标能力权限同时满足。
 
 | Capability | 权限 | 主要输入 |
 |---|---|---|
@@ -155,7 +155,7 @@ Phase 3 最终验证：`make generate`、`make ci-fast`、`make test-security`�
 - Workflow/Graph 实现由服务端按目标契约、当前节点权限和有效引用过滤，支持远程搜索并显示名称/版本。写能力不提供独立 Graph 模式。输入参数不接受任意代码、处理器、模型工具或租户。
 - 查看输入/输出契约、编译图及 Graph 预算，复用已有画布的本地草图编辑。画布明确未保存/未发布，投影缺少完整字段映射，不能上传为可执行 DSL。注册定义仍为部署代码；复制草稿固定其引用和摘要。
 - 与当前绑定比较方案版本、模式、实现引用及 Workflow/Graph 摘要；查看绑定历史。显式 URL 版本不可见时不静默替换为当前版本。
-- 新增 `execution.plan.references`、`inspect`、`preflight`、`trace` 四项人工专用能力。引用、检查复用 read，预检使用 validate，轨迹使用 records 正式权限。所有动作继续经过 Gateway，管理权限不扩大目标或节点权限。
+- 新增 `execution.plan.references`、`inspect`、`preflight`、`trace` 四项管理能力。引用、检查复用 read，预检使用 validate，轨迹使用 records 正式权限。所有动作继续经过 Gateway，管理权限不扩大目标或节点权限。
 - **结构预检**仅验证样例输入 Schema、注册引用、摘要和当前授权，不读取业务记录、不执行节点/模型、不修改草稿状态。它不是业务模拟，也不承诺真实调用成功。元数据默认方案按原有机制按需落库，Gateway 仍产生基础设施调用审计。
 - 本人执行记录支持目标能力筛选、原 invocation 与真实运行状态，按需查询实际 STEP_STARTED/STEP_FINISHED 事件。轨迹 SQL 强制 tenant+account+invocation，仅返回步骤名、类型、序号和时间，不返回原始 payload、模型回复或业务输入输出。不以同名能力调用推测节点完成。
 - TypeScript 请求/响应类型从模块 Definition Schema 生成到 `capability-execution-plans.ts`；历史接口保留原 PascalCase 字段及 records 空输入的兼容行为。前端所有动作经 `lib/capabilities` 的生成 Gateway SDK；缓存包含租户、账号、部门、授权版本和目标版本，请求支持取消。中英文键同步；未新增依赖或迁移，未扩大 MCP/WebMCP 工具暴露。

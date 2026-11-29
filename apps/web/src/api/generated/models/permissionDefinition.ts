@@ -7,10 +7,20 @@
  */
 
 export interface PermissionDefinition {
+  /** Last name segment of the capability. */
   action: string;
+  /** First level: stable application id, framework or business. */
+  application: string;
+  /** i18n key of the application label. */
+  applicationLabelKey: string;
+  /** Capability name or kernel meta permission. */
   code: string;
-  function: string;
+  /** Capability description; empty for meta permissions. */
+  description: string;
+  /** Second level: functional module id inside the application. */
   module: string;
   scopeConfigurable: boolean;
   temporaryEligible: boolean;
+  /** Capability title; empty for meta permissions. */
+  title: string;
 }

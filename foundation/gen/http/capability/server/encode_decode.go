@@ -340,6 +340,179 @@ func EncodeInvokeError(encoder func(context.Context, http.ResponseWriter) goahtt
 	}
 }
 
+// EncodeInvokeAnonymousResponse returns an encoder for responses returned by
+// the capability invoke_anonymous endpoint.
+func EncodeInvokeAnonymousResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*capability.CapabilityResult)
+		enc := encoder(ctx, w)
+		body := NewInvokeAnonymousResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeInvokeAnonymousRequest returns a decoder for requests sent to the
+// capability invoke_anonymous endpoint.
+func DecodeInvokeAnonymousRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*capability.InvokeAnonymousPayload, error) {
+	return func(r *http.Request) (*capability.InvokeAnonymousPayload, error) {
+		var payload *capability.InvokeAnonymousPayload
+		var (
+			body InvokeAnonymousRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateInvokeAnonymousRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			name           string
+			idempotencyKey *string
+
+			params = mux.Vars(r)
+		)
+		name = params["name"]
+		if utf8.RuneCountInString(name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("name", name, utf8.RuneCountInString(name), 1, true))
+		}
+		if utf8.RuneCountInString(name) > 80 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("name", name, utf8.RuneCountInString(name), 80, false))
+		}
+		idempotencyKeyRaw := r.Header.Get("Idempotency-Key")
+		if idempotencyKeyRaw != "" {
+			idempotencyKey = &idempotencyKeyRaw
+		}
+		if idempotencyKey != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("idempotencyKey", *idempotencyKey, "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewInvokeAnonymousPayload(&body, name, idempotencyKey)
+
+		return payload, nil
+	}
+}
+
+// EncodeInvokeAnonymousError returns an encoder for errors returned by the
+// invoke_anonymous capability endpoint.
+func EncodeInvokeAnonymousError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "unauthenticated":
+			var res *capability.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewInvokeAnonymousUnauthenticatedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *capability.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewInvokeAnonymousForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "invalid":
+			var res *capability.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewInvokeAnonymousInvalidResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "not_found":
+			var res *capability.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewInvokeAnonymousNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *capability.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewInvokeAnonymousConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *capability.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewInvokeAnonymousUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "internal":
+			var res *capability.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewInvokeAnonymousInternalResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeInvokeMachineResponse returns an encoder for responses returned by the
 // capability invoke_machine endpoint.
 func EncodeInvokeMachineResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -1333,24 +1506,25 @@ func EncodeEventsError(encoder func(context.Context, http.ResponseWriter) goahtt
 // *capability.CapabilityContract.
 func marshalCapabilityCapabilityContractToCapabilityContractResponse(v *capability.CapabilityContract) *CapabilityContractResponse {
 	res := &CapabilityContractResponse{
-		Name:         v.Name,
-		Version:      v.Version,
-		Title:        v.Title,
-		Description:  v.Description,
-		Domain:       v.Domain,
-		Entity:       v.Entity,
-		Permission:   v.Permission,
-		Risk:         v.Risk,
-		Approval:     v.Approval,
-		Idempotent:   v.Idempotent,
-		ReadOnly:     v.ReadOnly,
-		Executor:     v.Executor,
-		Layer:        v.Layer,
-		Kind:         v.Kind,
-		Effect:       v.Effect,
-		RetrySafe:    v.RetrySafe,
-		InputSchema:  v.InputSchema,
-		OutputSchema: v.OutputSchema,
+		Name:              v.Name,
+		Version:           v.Version,
+		Title:             v.Title,
+		Description:       v.Description,
+		Domain:            v.Domain,
+		Entity:            v.Entity,
+		Permission:        v.Permission,
+		AnonymousCallable: v.AnonymousCallable,
+		Risk:              v.Risk,
+		Approval:          v.Approval,
+		Idempotent:        v.Idempotent,
+		ReadOnly:          v.ReadOnly,
+		Executor:          v.Executor,
+		Layer:             v.Layer,
+		Kind:              v.Kind,
+		Effect:            v.Effect,
+		RetrySafe:         v.RetrySafe,
+		InputSchema:       v.InputSchema,
+		OutputSchema:      v.OutputSchema,
 	}
 	if v.Reads != nil {
 		res.Reads = make([]string, len(v.Reads))
@@ -1447,6 +1621,12 @@ func marshalCapabilityCapabilityApprovalToCapabilityApprovalResponse(v *capabili
 		DecisionNote:  v.DecisionNote,
 		ExecutionCode: v.ExecutionCode,
 		Mine:          v.Mine,
+	}
+	if v.SecureFields != nil {
+		res.SecureFields = make([]string, len(v.SecureFields))
+		for i, val := range v.SecureFields {
+			res.SecureFields[i] = val
+		}
 	}
 
 	return res

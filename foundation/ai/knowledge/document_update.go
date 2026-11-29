@@ -31,7 +31,7 @@ func updateDefinition() contracts.Definition {
 		Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+document"},
 		Executor:    "go:knowledge.update", Tags: []string{"knowledge", "write", "agent", contracts.TagSealedApprovalInput},
 		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAPI, contracts.OriginAgent, contracts.OriginApproval},
-		InputAccess:    []contracts.FieldAccess{{Path: "id", Permission: "knowledge:read"}},
+		InputAccess:    []contracts.FieldAccess{{Path: "id", Permission: "knowledge.read"}},
 		SuccessEvents:  []string{DocumentUpdated},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"id": contracts.Int(1, maxDocumentID), "expectedVersion": contracts.Str(0, 32),
@@ -71,11 +71,11 @@ func (s *Store) CleanUpdatedDocument(ctx context.Context, event eventhub.Event) 
 }
 
 func (s *Service) update(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
-	p, err := s.readPrincipal(ctx)
+	p, err := s.readPrincipal(ctx, "knowledge.update")
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if !p.CanPermanent(updatePermission) {
+	if !p.CanPermanent("knowledge.update") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	var request struct {

@@ -54,7 +54,7 @@ func legacyAgentCollaborationApplication() ar.ApplicationV2 {
 }
 
 func agentCollaborationVersion(version string) ar.ApplicationV2 {
-	const canAudit = "mcp:revoke"
+	const canAudit = "mcp.audit.list"
 	const tokens = "tokens"
 	const audits = "_audits"
 	remoteActive := same("query.tab", "remote")
@@ -142,8 +142,8 @@ func legacyPersonalPreferencesApplication() ar.ApplicationV2 {
 
 func legacySystemSettingsApplication() ar.ApplicationV2 {
 	const dictionaries = "_dictionaries"
-	configPermission := permits("settings:read")
-	fieldsPermission := permits("dictionaries:read")
+	configPermission := permits("settings.workspace.read")
+	fieldsPermission := permits("dictionary.list.read")
 	config := componentNode("workspace-settings", "settings-panel", "", nil)
 	config.Layout.Visible = &configPermission
 	name := platformColumn("displayName", "governance:dictionaries", "entity-link")
@@ -163,8 +163,8 @@ func legacySystemSettingsApplication() ar.ApplicationV2 {
 	fields.Layout.Visible = &fieldsPermission
 	fields.Layout.Data = []ar.DataSpec{{ID: dictionaries, Provider: "dictionary-list", EnabledWhen: &fieldsActive, NonBlocking: true}}
 	tabs := platformTabs("settings-tabs", viewProps{"param": "tab", "hideSingleTab": true, "tabs": []viewProps{
-		{"id": "config", "labelKey": "governance:generalTab", "icon": "sliders", "permission": "settings:read"},
-		{"id": "fields", "labelKey": "governance:fieldsTab", "icon": "tree", "permission": "dictionaries:read"},
+		{"id": "config", "labelKey": "governance:generalTab", "icon": "sliders", "permission": "settings.workspace.read"},
+		{"id": "fields", "labelKey": "governance:fieldsTab", "icon": "tree", "permission": "dictionary.list.read"},
 	}}, platformTab("config", config), platformTab("fields", fields))
 	return platformPage("system-settings", "/settings", "governance:settings", "governance:settingsHint",
 		[]ar.Provider{{
@@ -175,17 +175,30 @@ func legacySystemSettingsApplication() ar.ApplicationV2 {
 }
 
 func systemSettingsApplication(version string) ar.ApplicationV2 {
-	configPermission := permits("settings:read")
-	fieldsPermission := permits("dictionaries:read")
+	configPermission := permits("settings.workspace.read")
+	fieldsPermission := permits("dictionary.list.read")
 	fieldsSelected := same("query.tab", "fields")
 	configActive := operation("and", configPermission, operation("or", operation("not", fieldsPermission), operation("not", fieldsSelected)))
 	fieldsActive := operation("and", fieldsPermission, operation("or", fieldsSelected, operation("not", configPermission)))
 	tabs := platformTabs("settings-tabs", viewProps{"param": "tab", "hideSingleTab": true, "tabs": []viewProps{
-		{"id": "config", "labelKey": "governance:generalTab", "icon": "sliders", "permission": "settings:read"},
-		{"id": "fields", "labelKey": "governance:fieldsTab", "icon": "tree", "permission": "dictionaries:read"},
+		{"id": "config", "labelKey": "governance:generalTab", "icon": "sliders", "permission": "settings.workspace.read"},
+		{"id": "fields", "labelKey": "governance:fieldsTab", "icon": "tree", "permission": "dictionary.list.read"},
 	}}, platformTab("config", workspaceSettingsContent(configActive, version)), platformTab("fields", workspaceDictionaryContent(fieldsActive)))
+	providers := append(workspaceSettingsProviders(), workspaceDictionaryProviders()...)
+	if version == "1.0.6" || version == "1.0.7" {
+		menusPermission := permits("navigation.menu.read")
+		menusActive := operation("and", menusPermission, operation("or", same("query.tab", "menus"), operation("not", configPermission)))
+		tabs = platformTabs("settings-tabs", viewProps{"param": "tab", "hideSingleTab": true, "tabs": []viewProps{
+			{"id": "config", "labelKey": "governance:generalTab", "icon": "sliders", "permission": "settings.workspace.read"},
+			{"id": "fields", "labelKey": "governance:fieldsTab", "icon": "tree", "permission": "dictionary.list.read"},
+			{"id": "menus", "labelKey": "governance:menusTab", "icon": "list", "permission": "navigation.menu.read"},
+		}}, platformTab("config", workspaceSettingsContent(configActive, version)),
+			platformTab("fields", workspaceDictionaryContent(fieldsActive)),
+			platformTab("menus", workspaceMenuContent(menusActive)))
+		providers = append(providers, workspaceMenuProviders(version)...)
+	}
 	application := platformPageVersion("system-settings", "/settings", "governance:settings", "governance:settingsHint", version,
-		append(workspaceSettingsProviders(), workspaceDictionaryProviders()...), tabs)
+		providers, tabs)
 	if version == "1.0.3" {
 		application.Protocol.Pages = append(application.Protocol.Pages, aiSettingsPage("system-settings.ai", false))
 	}

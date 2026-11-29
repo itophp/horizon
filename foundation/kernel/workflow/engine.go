@@ -386,7 +386,7 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 	if !ok || currentDef.Hash() != m.Hash {
 		return status("failed", "version_mismatch")
 	}
-	if m.PlanResult == "" && !p.Can("orchestration:run") {
+	if m.PlanResult == "" && !p.Can("orchestration.workflow.run") {
 		return status("failed", "forbidden")
 	}
 	if m.PlanResult != "" {

@@ -1,0 +1,288 @@
+import { useEffect } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleCheck, CircleMinus, CircleX, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import {
+  aiContinueAfterApprovals,
+  capabilityInvocation,
+} from "@/api/generated/baseline";
+import type {
+  AIRun,
+  CapabilityApproval,
+  CapabilityInvocation,
+  CapabilityResult,
+} from "@/api/generated/models";
+import { ApiError } from "@/api/client/request";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ErrorBanner } from "@/features/identity/shared";
+import { capabilityLabel } from "@/lib/capability";
+import { useAiKey } from "./shared";
+
+type ApprovalResult = Pick<CapabilityResult, "status" | "data" | "errorCode">;
+export type ApprovalResultReference = Pick<
+  CapabilityInvocation,
+  "invocationId" | "capability"
+> & { input?: unknown; arguments?: unknown };
+
+function fromInvocation(invocation: CapabilityInvocation): ApprovalResult {
+  const result = invocation.result as { data?: unknown } | null | undefined;
+  return {
+    status: invocation.status,
+    data: result?.data,
+    errorCode: invocation.errorCode,
+  };
+}
+
+function settled(status?: ApprovalResult["status"]) {
+  return (
+    status === "succeeded" || status === "failed" || status === "cancelled"
+  );
+}
+
+export function approvalParentId(run?: AIRun) {
+  const prefix = "approval-continuation:";
+  return run?.causationId?.startsWith(prefix)
+    ? Number(run.causationId.slice(prefix.length))
+    : undefined;
+}
+
+export function orderApprovalContinuations<
+  T extends { run?: AIRun; runId?: number },
+>(turns: T[]) {
+  const children = new Map<number, T>();
+  const runId = (turn: T) => turn.run?.id ?? turn.runId;
+  const restoredIds = new Set(turns.map(runId));
+  for (const turn of turns) {
+    const parent = approvalParentId(turn.run);
+    if (parent && restoredIds.has(parent)) children.set(parent, turn);
+  }
+  const nested = new Set(children.values());
+  const ordered: T[] = [];
+  for (const turn of turns) {
+    if (nested.has(turn)) continue;
+    let item: T | undefined = turn;
+    while (item) {
+      ordered.push(item);
+      item = children.get(runId(item) ?? 0);
+    }
+  }
+  return ordered;
+}
+
+function resultQuery(
+  scope: readonly unknown[],
+  reference: ApprovalResultReference,
+  invocation?: CapabilityInvocation,
+) {
+  return {
+    queryKey: [...scope, reference.invocationId],
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const response = await capabilityInvocation(reference.invocationId, {
+        signal,
+      });
+      if (response.status !== 200)
+        throw new ApiError("unavailable", response.status);
+      return fromInvocation(response.data);
+    },
+    initialData: invocation && fromInvocation(invocation),
+    staleTime: Infinity,
+    refetchInterval: (query: { state: { data?: ApprovalResult } }) =>
+      settled(query.state.data?.status) ? (false as const) : 2500,
+    retry: false,
+  };
+}
+
+function currentResult(
+  invocation?: CapabilityInvocation,
+  cached?: ApprovalResult,
+) {
+  const persisted = invocation && fromInvocation(invocation);
+  return settled(persisted?.status) && !settled(cached?.status)
+    ? persisted
+    : (cached ?? persisted);
+}
+
+export function useRecordApprovalResult() {
+  const client = useQueryClient();
+  const scope = useAiKey("approval-result");
+  return async (approval: CapabilityApproval, result: CapabilityResult) => {
+    const queryKey = [...scope, approval.invocationId];
+    await client.cancelQueries({ queryKey, exact: true });
+    client.setQueryData<ApprovalResult>(queryKey, {
+      status: result.status,
+      data: result.data,
+      errorCode: result.errorCode,
+    });
+  };
+}
+
+export function ApprovalResultMessage({
+  reference,
+}: {
+  reference: ApprovalResultReference;
+}) {
+  const scope = useAiKey("approval-result");
+  const result = useQuery(resultQuery(scope, reference));
+  return <ApprovalReceipt reference={reference} outcome={result.data} />;
+}
+
+function ApprovalReceipt({
+  reference,
+  outcome,
+}: {
+  reference: ApprovalResultReference;
+  outcome?: ApprovalResult;
+}) {
+  const { t, i18n } = useTranslation(["ai", "capability"]);
+  if (!outcome || outcome.status === "awaiting_approval") return null;
+  const capability = capabilityLabel(i18n, reference.capability);
+  const input = (reference.input ?? reference.arguments) as
+    { id?: unknown; emailAddress?: unknown } | undefined;
+  const target =
+    reference.capability === "mail.mailbox.onboard" &&
+    typeof input?.emailAddress === "string"
+      ? input.emailAddress
+      : typeof input?.id === "number"
+        ? t("ai:approval.record", { id: input.id })
+        : undefined;
+  const variables = { capability };
+  let text;
+  let Icon = Loader2;
+  if (outcome.status === "succeeded") {
+    Icon = CircleCheck;
+    const mailbox = outcome.data as { status?: string } | null | undefined;
+    text =
+      reference.capability === "mail.mailbox.onboard" &&
+      mailbox?.status === "active"
+        ? t("ai:approval.mailboxConnected")
+        : reference.capability === "mail.mailbox.onboard" &&
+            mailbox?.status === "unverified"
+          ? t("ai:approval.mailboxUnverified")
+          : t("ai:approval.resultSucceeded", variables);
+  } else if (outcome.status === "failed") {
+    Icon = CircleX;
+    const reason = outcome.errorCode
+      ? t(`ai:code.${outcome.errorCode}`, {
+          defaultValue: t("ai:code.internal"),
+        })
+      : undefined;
+    text = reason
+      ? t("ai:approval.resultFailedWithReason", { capability, reason })
+      : t("ai:approval.resultFailed", variables);
+  } else if (outcome.status === "cancelled") {
+    Icon = CircleMinus;
+    text = t("ai:approval.resultCancelled", variables);
+  } else {
+    text = t("ai:approval.resultExecuting", variables);
+  }
+  return (
+    <Alert
+      role={outcome.status === "failed" ? "alert" : "status"}
+      variant={outcome.status === "failed" ? "destructive" : "default"}
+      className="mt-2"
+    >
+      <Icon
+        aria-hidden="true"
+        className={
+          Icon === Loader2
+            ? "animate-spin motion-reduce:animate-none"
+            : undefined
+        }
+      />
+      <AlertDescription className="grid min-w-0 gap-0.5 text-current">
+        <span>{text}</span>
+        {target && (
+          <span className="text-xs break-all text-muted-foreground">
+            {target}
+          </span>
+        )}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+export function ApprovalResultMessages({
+  run,
+  followUp,
+  onContinuation,
+}: {
+  run?: AIRun;
+  followUp?: AIRun;
+  onContinuation?: (run: AIRun) => void;
+}) {
+  const { t } = useTranslation("ai");
+  const resultScope = useAiKey("approval-result");
+  const invocations = (run?.invocations ?? []).filter(
+    (invocation) => invocation.approvalId > 0,
+  );
+  const results = useQueries({
+    queries: invocations.map((invocation) =>
+      resultQuery(resultScope, invocation, invocation),
+    ),
+  });
+  const outcomes = invocations.map((invocation, index) =>
+    currentResult(invocation, results[index]?.data),
+  );
+  const key = useAiKey("approval-continuation", run?.id ?? 0);
+  const enabled = Boolean(
+    onContinuation &&
+    run?.origin === "human-ui" &&
+    run.status !== "running" &&
+    invocations.length > 0 &&
+    outcomes.every((outcome) => settled(outcome?.status)) &&
+    (!followUp || followUp.status === "running"),
+  );
+  const continuation = useQuery({
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      const response = await aiContinueAfterApprovals(run!.id, { signal });
+      if (response.status !== 200)
+        throw new ApiError("unavailable", response.status);
+      return response.data.run ?? null;
+    },
+    enabled,
+    staleTime: Infinity,
+    refetchInterval: (query) =>
+      query.state.status === "success" &&
+      (!query.state.data || query.state.data.status === "running")
+        ? 2500
+        : false,
+    retry: false,
+  });
+  const next = continuation.data;
+  useEffect(() => {
+    if (enabled && next && next.status !== "running") onContinuation?.(next);
+  }, [enabled, next, onContinuation]);
+
+  return (
+    <>
+      {invocations.map((invocation, index) => (
+        <ApprovalReceipt
+          key={invocation.invocationId}
+          reference={invocation}
+          outcome={outcomes[index]}
+        />
+      ))}
+      {enabled && continuation.isError && (
+        <ErrorBanner
+          error={continuation.error}
+          onRetry={() => void continuation.refetch()}
+        />
+      )}
+      {enabled &&
+        !continuation.isError &&
+        (!next || next.status === "running") && (
+          <div
+            role="status"
+            className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"
+          >
+            <Loader2
+              className="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            {t("approval.continuing")}
+          </div>
+        )}
+    </>
+  );
+}

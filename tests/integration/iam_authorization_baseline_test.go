@@ -78,7 +78,7 @@ func TestIAMAuthorizationBaseline(t *testing.T) {
 					}
 					validated := time.Now()
 					decision, err := service.AuthorizeAction(t.Context(), nil, identity.AuthorizationInput{
-						Principal: principal, Action: "identity.accounts.read", Permission: "accounts:read", Resource: "account", Environment: contracts.OriginHumanUI,
+						Principal: principal, Action: "identity.accounts.read", Permission: "identity.accounts.read", Resource: "account", Environment: contracts.OriginHumanUI,
 					})
 					finished := time.Now()
 					if err != nil {

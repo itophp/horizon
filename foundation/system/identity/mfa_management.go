@@ -13,16 +13,16 @@ import (
 )
 
 func (s *Service) mfaManagementEntries() []registry.Entry {
-	tags := []string{"identity", "manual-only", contracts.AuthenticatedActionTag}
-	origins := []contracts.Origin{contracts.OriginHumanUI}
+	tags := []string{"identity", contracts.AuthenticatedActionTag}
+
 	reauth := readDefinition("identity.mfa.reauthenticate", "Confirm authenticator management",
 		"Issue a short-lived proof after verifying the current password and second factor.", "totp_credential", "",
 		contracts.Object(map[string]*contracts.Schema{"proof": contracts.Str(64, 64)}, "proof"))
 	reauth.Input = contracts.Object(map[string]*contracts.Schema{
 		"password": contracts.Str(1, 128), "operation": {Type: "string", Enum: []string{"renewRecoveryCodes", "disable", "verifyContact", "replace"}},
-		"code": contracts.Str(6, 6), "recoveryCode": contracts.Str(32, 32),
+		"code": contracts.ConfidentialField(contracts.Str(6, 6)), "recoveryCode": contracts.Str(32, 32),
 	}, "password", "operation")
-	reauth.TransientResult, reauth.Tags, reauth.AllowedOrigins = true, tags, origins
+	reauth.TransientResult, reauth.Tags = true, tags
 	entries := []registry.Entry{{Definition: reauth, Handler: contracts.Handler{Execute: s.mfaManagementProof}}}
 	for _, operation := range []string{"renewRecoveryCodes", "disable"} {
 		name := "identity.mfa." + operation
@@ -32,7 +32,7 @@ func (s *Service) mfaManagementEntries() []registry.Entry {
 				"proof": contracts.Str(64, 64),
 			}, "proof"))
 		definition.Entities = []string{"totp_credential", "mfa_recovery_code"}
-		definition.TransientResult, definition.Tags, definition.AllowedOrigins = true, tags, origins
+		definition.TransientResult, definition.Tags = true, tags
 		definition.Output = contracts.Object(map[string]*contracts.Schema{
 			"enabled": {Type: "boolean"}, "recoveryCodes": contracts.Array(contracts.Str(32, 32), 0, 10),
 		}, "enabled", "recoveryCodes")

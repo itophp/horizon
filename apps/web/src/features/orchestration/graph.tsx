@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Graph, type Node, type Edge } from "@antv/x6";
@@ -95,7 +96,8 @@ function WorkflowNodeView({ node }: { node: Node }) {
       className="workflow-node-shell"
       style={{ width: NODE_W, height: NODE_H }}
     >
-      <button
+      <Button
+        variant="ghost"
         type="button"
         aria-pressed={!!data.selected}
         onClick={data.onSelect}
@@ -109,9 +111,10 @@ function WorkflowNodeView({ node }: { node: Node }) {
           {!!badge && <span className="orchestration-node-kind">{badge}</span>}
         </div>
         {!!data.subtitle && <small>{data.subtitle}</small>}
-      </button>
+      </Button>
       {data.onRemove && (
-        <button
+        <Button
+          variant="ghost"
           type="button"
           className="workflow-node-remove"
           aria-label={data.removeLabel}
@@ -122,7 +125,7 @@ function WorkflowNodeView({ node }: { node: Node }) {
           }}
         >
           <Trash2 size={12} aria-hidden="true" />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -514,24 +517,27 @@ export function WorkflowGraph({
           aria-label={t("graph.direction")}
           className="orchestration-directions"
         >
-          <button
+          <Button
+            variant="ghost"
             type="button"
             className="orchestration-fit"
             aria-pressed={direction === "TB"}
             onClick={() => setDirection("TB")}
           >
             {t("graph.vertical")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
             type="button"
             className="orchestration-fit"
             aria-pressed={direction === "LR"}
             onClick={() => setDirection("LR")}
           >
             {t("graph.horizontal")}
-          </button>
+          </Button>
         </div>
-        <button
+        <Button
+          variant="ghost"
           type="button"
           className="orchestration-fit"
           onClick={() =>
@@ -539,8 +545,9 @@ export function WorkflowGraph({
           }
         >
           {t("graph.zoomIn")}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
           type="button"
           className="orchestration-fit"
           onClick={() =>
@@ -548,14 +555,15 @@ export function WorkflowGraph({
           }
         >
           {t("graph.zoomOut")}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
           type="button"
           className="orchestration-fit"
           onClick={() => graph.current?.zoomToFit({ padding: 16, maxScale: 1 })}
         >
           {t("graph.fit")}
-        </button>
+        </Button>
       </div>
       <span className="orchestration-hint">{t("graph.hint")}</span>
     </div>

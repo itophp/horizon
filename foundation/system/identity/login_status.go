@@ -20,7 +20,7 @@ func loginStatusProofDefinition() contracts.Definition {
 		Description: "Issue a single-use proof for freezing or restoring a selected local login.",
 		Domain:      "identity", Entity: "login_account", Layer: contracts.LayerAtomic, Permission: loginSecurityPermission,
 		ReadOnly: true, TransientResult: true, Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI}, Tags: []string{"identity", "manual-only"},
+		Tags:     []string{"identity"},
 		Executor: "go:identity.login.reauthenticate",
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"accountId": contracts.Int(1, 1<<53-1), "operation": {Type: "string", Enum: []string{"freeze", "restore"}},
@@ -38,8 +38,7 @@ func loginStatusDefinition(operation, status string) contracts.Definition {
 		contracts.Object(map[string]*contracts.Schema{
 			"accountId": contracts.Int(1, 1<<53-1), "proof": contracts.Str(64, 64), "reason": contracts.Str(5, 500),
 		}, "accountId", "proof", "reason"), "accountId", "reason")
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = append(definition.Tags, "manual-only")
+
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "status": {Type: "string"}}, "id", "status")
 	return definition
 }
@@ -53,7 +52,7 @@ func (s *Service) loginStatusProof(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if _, _, err = sessionLoginSubject(principal); err != nil || principal.IdentityBindingID != "" || !principal.CanPermanent(loginSecurityPermission) {
+	if _, _, err = sessionLoginSubject(principal); err != nil || principal.IdentityBindingID != "" || !principal.CanPermanent("identity.login.reauthenticate") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	var request struct {
@@ -88,7 +87,7 @@ func (s *Service) changeLoginStatus(operation, oldStatus, newStatus string) cont
 		}
 		queries := dbgen.New(tx)
 		actor, err := s.WithReadQueries(queries).PrincipalForSessionInvocation(ctx, present, false)
-		if err != nil || actor.IdentityBindingID != "" || !actor.CanPermanent(loginSecurityPermission) {
+		if err != nil || actor.IdentityBindingID != "" || !actor.CanPermanent("identity.login."+operation) {
 			return contracts.Output{}, contracts.Problem("forbidden")
 		}
 		actorLoginID, _, err := sessionLoginSubject(actor)

@@ -86,6 +86,115 @@ func TestAllowsMultipleLayoutsInLayout(t *testing.T) {
 	}
 }
 
+func TestGridColumnPlacement(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		kind   string
+		parent ar.LayoutProps
+		child  ar.LayoutProps
+		want   string
+	}{
+		{
+			name:   "responsive grid and span",
+			parent: ar.LayoutProps{GridColumns: new(12), Responsive: map[string]ar.LayoutProps{"lg": {GridColumns: new(24)}}},
+			child:  ar.LayoutProps{ColumnSpan: new(6), Responsive: map[string]ar.LayoutProps{"lg": {ColumnSpan: new(18)}}},
+		},
+		{
+			name:   "invalid track count",
+			parent: ar.LayoutProps{GridColumns: new(16)},
+			want:   "gridColumns must be 12 or 24",
+		},
+		{
+			name:   "track count on stack",
+			kind:   "stack",
+			parent: ar.LayoutProps{GridColumns: new(12)},
+			want:   "gridColumns requires a grid",
+		},
+		{
+			name:   "conflicting template",
+			parent: ar.LayoutProps{GridColumns: new(12), Columns: "1fr 1fr"},
+			want:   "without columns or areas",
+		},
+		{
+			name:   "legacy parent",
+			parent: ar.LayoutProps{Columns: "1fr"},
+			child:  ar.LayoutProps{ColumnSpan: new(1)},
+			want:   "columnSpan requires a parent with gridColumns",
+		},
+		{
+			name:   "zero span",
+			parent: ar.LayoutProps{GridColumns: new(12)},
+			child:  ar.LayoutProps{ColumnSpan: new(0)},
+			want:   "columnSpan must be between 1 and 24",
+		},
+		{
+			name:   "span exceeds parent at a breakpoint",
+			parent: ar.LayoutProps{GridColumns: new(24), Responsive: map[string]ar.LayoutProps{"md": {GridColumns: new(12)}}},
+			child:  ar.LayoutProps{ColumnSpan: new(18), Responsive: map[string]ar.LayoutProps{"lg": {ColumnSpan: new(8)}}},
+			want:   "md: columnSpan 18 exceeds parent gridColumns 12",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := validApp()
+			root := app.Pages[0].Root.Layout
+			if tc.kind != "" {
+				root.Kind = tc.kind
+			}
+			root.Props = tc.parent
+			root.Children = []ar.Node{{Type: "layout", Layout: &ar.LayoutSpec{
+				ID: "item", Kind: "stack", Props: tc.child, Children: root.Children,
+			}}}
+			err := ar.ValidateProtocol(app)
+			if tc.want == "" && err != nil {
+				t.Fatalf("valid grid rejected: %v", err)
+			}
+			if tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("expected %q, got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestWithPageGrid(t *testing.T) {
+	app := ar.ApplicationV2{Protocol: new(validApp()), DefinitionDigest: "published-digest"}
+	source := app.Protocol.Pages[0].Root.Layout
+	source.Kind = "stack"
+	source.Props = ar.LayoutProps{Gap: "16px"}
+	result := ar.WithPageGrid(app)
+	root := result.Protocol.Pages[0].Root.Layout
+	if root.ID != source.ID || root.Kind != "grid" || root.Props.GridColumns == nil || *root.Props.GridColumns != 12 || root.Props.Gap != "16px" {
+		t.Fatalf("expected a 12-column page with its original spacing, got %+v", root)
+	}
+	region := root.Children[0].Layout
+	if region == nil || region.Props.ColumnSpan == nil || *region.Props.ColumnSpan != 12 {
+		t.Fatal("direct component should occupy a full-width region")
+	}
+	component, bindings := ar.FindAIComponent(result.Protocol.Pages[0].Root, "table")
+	if component == nil || bindings["$items"].Provider != "test.provider" {
+		t.Fatalf("page data binding did not survive the grid projection: %v", bindings)
+	}
+	if err := ar.ValidateProtocol(*result.Protocol); err != nil {
+		t.Fatal(err)
+	}
+	if result.DefinitionDigest != app.DefinitionDigest || source.Kind != "stack" || source.Props.GridColumns != nil || source.Children[0].Component == nil {
+		t.Fatal("grid projection changed the source snapshot")
+	}
+}
+
+func TestWithPageGridPreservesExplicitLayout(t *testing.T) {
+	app := ar.ApplicationV2{Protocol: new(validApp())}
+	source := app.Protocol.Pages[0].Root.Layout
+	source.Props.Columns = "2fr 1fr"
+	root := ar.WithPageGrid(app).Protocol.Pages[0].Root.Layout
+	if root.ID == source.ID || root.Children[0].Layout.Props.Columns != source.Props.Columns {
+		t.Fatal("custom track layout was overwritten")
+	}
+	source.Props = ar.LayoutProps{GridColumns: new(24)}
+	if authored := ar.WithPageGrid(app).Protocol.Pages[0].Root.Layout; authored != source {
+		t.Fatal("authored 24-column grid was replaced")
+	}
+}
+
 func TestRejectsUndefinedDataReference(t *testing.T) {
 	app := validApp()
 	app.Pages[0].Root.Layout.Children = []ar.Node{

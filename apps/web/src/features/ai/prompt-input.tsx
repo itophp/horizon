@@ -45,6 +45,7 @@ export function PromptInput({
         label={t("workbench.ask")}
         placeholder={t("workbench.placeholder")}
         maxLength={2000}
+        allowAttachmentPaste
         file={file}
         onFileChange={onFileChange}
         disabled={blocked}

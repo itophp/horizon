@@ -16,22 +16,27 @@ func DefinitionsCapabilityPath() string {
 
 // InvokeCapabilityPath returns the URL path to the capability service invoke HTTP endpoint.
 func InvokeCapabilityPath(name string) string {
-	return fmt.Sprintf("/api/capabilities/%v/invocations", name)
+	return fmt.Sprintf("/api/capabilities/%v", name)
+}
+
+// InvokeAnonymousCapabilityPath returns the URL path to the capability service invoke_anonymous HTTP endpoint.
+func InvokeAnonymousCapabilityPath(name string) string {
+	return fmt.Sprintf("/api/public/capabilities/%v", name)
 }
 
 // InvokeMachineCapabilityPath returns the URL path to the capability service invoke_machine HTTP endpoint.
 func InvokeMachineCapabilityPath(name string) string {
-	return fmt.Sprintf("/api/capabilities/%v/machine-invocations", name)
+	return fmt.Sprintf("/api/capabilities/machine/%v", name)
 }
 
 // InvocationsCapabilityPath returns the URL path to the capability service invocations HTTP endpoint.
 func InvocationsCapabilityPath() string {
-	return "/api/capabilities/invocations"
+	return "/api/capabilities/history"
 }
 
 // InvocationCapabilityPath returns the URL path to the capability service invocation HTTP endpoint.
 func InvocationCapabilityPath(invocationID string) string {
-	return fmt.Sprintf("/api/capabilities/invocations/%v", invocationID)
+	return fmt.Sprintf("/api/capabilities/history/%v", invocationID)
 }
 
 // ApprovalsCapabilityPath returns the URL path to the capability service approvals HTTP endpoint.

@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { NavLink, Outlet } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -47,16 +48,17 @@ export function Shell() {
           <label className="language">
             <Globe2 size={16} />
             <span className="sr-only">{t("language")}</span>
-            <select
+            <ChoiceSelect
               aria-label={t("language")}
-              value={i18n.resolvedLanguage}
-              onChange={(event) => {
-                void changeLanguage(event.target.value);
+              value={i18n.resolvedLanguage ?? "en"}
+              onChange={(nextValue) => {
+                void changeLanguage(nextValue);
               }}
-            >
-              <option value="en">{t("english")}</option>
-              <option value="zh-CN">{t("chinese")}</option>
-            </select>
+              options={[
+                { value: "en", label: t("english") },
+                { value: "zh-CN", label: t("chinese") },
+              ]}
+            />
           </label>
         </header>
         <main id="content">

@@ -80,6 +80,7 @@ import {
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ComponentRenderer } from "./component-registry";
 import { useBoundValue, useUI } from "./shadcn-props";
+import { useRuntimeTableColumns } from "./table-columns";
 
 export const contentRenderers = {
   accordion: function AccordionSection(p) {
@@ -482,37 +483,62 @@ export const contentRenderers = {
   },
   table: function PlainTable(p) {
     const { label, options } = useUI(p);
+    const dynamic = useRuntimeTableColumns(p);
+    const visible = options.filter(({ value }) => !dynamic.hidden.has(value));
+    const derived = dynamic.grid(new Set());
+    const editor = dynamic.editor(
+      options.map(({ value, label }) => ({ name: value, label })),
+    );
     const rows = Array.isArray(p.data) ? p.data : [];
     return (
-      <Table>
-        {label && <TableCaption>{label}</TableCaption>}
-        <TableHeader>
-          <TableRow>
-            {options.map(({ value, label }) => (
-              <TableHead key={value}>{label}</TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row: unknown, index) => (
-            <TableRow key={index}>
-              {options.map(({ value }) => {
-                const cell: unknown =
-                  typeof row === "object" && row && Object.hasOwn(row, value)
-                    ? (row as Record<string, unknown>)[value]
-                    : null;
-                return (
-                  <TableCell key={value}>
-                    {typeof cell === "string" || typeof cell === "number"
-                      ? cell
-                      : null}
-                  </TableCell>
-                );
-              })}
+      <>
+        {editor && (
+          <div className="table-toolbar">
+            <div className="toolbar-right ml-auto">{editor}</div>
+          </div>
+        )}
+        <Table>
+          {label && <TableCaption>{label}</TableCaption>}
+          <TableHeader>
+            <TableRow>
+              {visible.map(({ value, label }) => (
+                <TableHead key={value}>{label}</TableHead>
+              ))}
+              {derived.map((column) => (
+                <TableHead key={column.id}>{column.header}</TableHead>
+              ))}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row: unknown, index) => (
+              <TableRow key={index}>
+                {visible.map(({ value }) => {
+                  const cell: unknown =
+                    typeof row === "object" && row && Object.hasOwn(row, value)
+                      ? (row as Record<string, unknown>)[value]
+                      : null;
+                  return (
+                    <TableCell key={value}>
+                      {typeof cell === "string" || typeof cell === "number"
+                        ? cell
+                        : null}
+                    </TableCell>
+                  );
+                })}
+                {derived.map((column) => (
+                  <TableCell key={column.id}>
+                    {column.cell?.(
+                      row && typeof row === "object"
+                        ? (row as Record<string, unknown>)
+                        : {},
+                    )}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </>
     );
   },
   "card-footer": (p) => <CardFooter>{p.children}</CardFooter>,

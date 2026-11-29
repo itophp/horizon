@@ -263,6 +263,9 @@ func validateAIPage(root Node, providers map[string]*Provider, definitions map[s
 				if err := visit(component.Content); err != nil {
 					return err
 				}
+				if err := validateTableColumnPolicy(root, component, providers, definitions); err != nil {
+					return fmt.Errorf("component %s: %w", component.ID, err)
+				}
 				if err := validateAIComponent(root, component, providers, definitions); err != nil {
 					return fmt.Errorf("component %s: %w", component.ID, err)
 				}

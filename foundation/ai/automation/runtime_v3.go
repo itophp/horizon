@@ -7,7 +7,7 @@ import ar "horizon/foundation/kernel/applicationruntime"
 // assistant now fills the name and schedule too) requires a new deployment
 // version; legacy installations move over through migration and the Runtime
 // installation upgrade flow.
-const applicationVersion = "1.0.1"
+const applicationVersion = "1.0.2"
 
 // taskRuntimeForm supplies AI suggestions to the editable Markdown draft and
 // to the schedule. The user describes the job in one line (or Markdown); the
@@ -145,7 +145,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 		"rowsPath": "items", "keyField": "id", "totalPath": "total", "serverPage": true,
 		"serverSearch": true, "searchParam": "keyword", "searchFields": []string{"name"},
 		"columns": columns, "totalKey": "automation:total",
-		"createKey": "automation:create", "createPermission": WritePermission, "createIcon": "plus",
+		"createKey": "automation:create", "createPermission": "automation.task.create", "createIcon": "plus",
 		"forms": map[string]any{"create": form, "edit": form, "view": form},
 		"dialogTitles": map[string]any{
 			"create": map[string]any{"titleKey": "automation:create", "descriptionKey": "automation:dialogHint", "wide": true},
@@ -154,13 +154,13 @@ func RuntimeApplication() ar.ApplicationV2 {
 		},
 		"rowActions": []map[string]any{
 			{"labelKey": "automation:open", "icon": "eye", "mode": "event", "event": "open"},
-			{"labelKey": "automation:edit", "icon": "pencil", "mode": "edit", "permission": WritePermission},
-			{"labelKey": "automation:runNow", "icon": "play", "mode": "event", "event": "run", "permission": WritePermission},
-			{"labelKey": "automation:enable", "icon": "play", "mode": "event", "event": "enable", "permission": WritePermission,
+			{"labelKey": "automation:edit", "icon": "pencil", "mode": "edit", "permission": "automation.task.update"},
+			{"labelKey": "automation:runNow", "icon": "play", "mode": "event", "event": "run", "permission": "automation.run.now"},
+			{"labelKey": "automation:enable", "icon": "play", "mode": "event", "event": "enable", "permission": "automation.task.enable",
 				"when": ar.Condition("eq", ar.Path("record.enabled"), ar.Literal("false"))},
-			{"labelKey": "automation:disable", "icon": "pause", "mode": "event", "event": "disable", "permission": WritePermission,
+			{"labelKey": "automation:disable", "icon": "pause", "mode": "event", "event": "disable", "permission": "automation.task.disable",
 				"when": ar.Condition("eq", ar.Path("record.enabled"), ar.Literal("true"))},
-			{"labelKey": "automation:delete", "icon": "trash", "mode": "event", "event": "remove", "permission": WritePermission,
+			{"labelKey": "automation:delete", "icon": "trash", "mode": "event", "event": "remove", "permission": "automation.task.delete",
 				"confirmKey": "runtime:confirm"},
 		},
 	}
@@ -228,18 +228,18 @@ func RuntimeApplication() ar.ApplicationV2 {
 
 	protocol := &ar.ApplicationV3{
 		SchemaVersion: "3.0", ID: "automation", Version: applicationVersion, Source: "builtin:automation",
-		RuntimeCompatibility: "3.0", LabelKey: "automation:heading", Permission: ReadPermission, Route: "/automation",
+		RuntimeCompatibility: "3.0", LabelKey: "automation:heading", Permission: "automation.task.list", Route: "/automation",
 		Pages: []ar.PageV3{
-			page("automation.list", "/automation", "automation:heading", "automation:subtitle", ReadPermission, []ar.DataSpec{{ID: "tasks", Provider: list.ID}, aiScope}, []ar.Node{
+			page("automation.list", "/automation", "automation:heading", "automation:subtitle", "automation.task.list", []ar.DataSpec{{ID: "tasks", Provider: list.ID}, aiScope}, []ar.Node{
 				heading("automation-list", "automation:heading", "automation:subtitle"),
 				panel("automation-list", listComponent),
 			}),
-			page("automation.detail", "/automation/:id", "automation:details", "automation:subtitle", ReadPermission, []ar.DataSpec{{ID: "task", Provider: task.ID}, {ID: "runs", Provider: runs.ID}}, []ar.Node{
+			page("automation.detail", "/automation/:id", "automation:details", "automation:subtitle", "automation.task.get", []ar.DataSpec{{ID: "task", Provider: task.ID}, {ID: "runs", Provider: runs.ID}}, []ar.Node{
 				heading("automation-detail", "automation:details", "automation:subtitle"),
 				panel("automation-detail", detailComponent),
 				panel("automation-runs", runComponent),
 			}),
-			page("automation.run.detail", "/automation/runs/:runId", "automation:runDetails", "automation:subtitle", ReadPermission, []ar.DataSpec{{ID: "run", Provider: run.ID}}, []ar.Node{
+			page("automation.run.detail", "/automation/runs/:runId", "automation:runDetails", "automation:subtitle", "automation.run.get", []ar.DataSpec{{ID: "run", Provider: run.ID}}, []ar.Node{
 				heading("automation-run-detail", "automation:runDetails", "automation:subtitle"),
 				panel("automation-run-detail", runDetailComponent),
 			}),

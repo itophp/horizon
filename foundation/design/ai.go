@@ -7,7 +7,7 @@ import . "goa.design/goa/v3/dsl"
 // live in the capability service; this service never exposes a second path.
 
 var AIAttachment = Type("AIAttachment", func() {
-	Description("One transient source file for the current turn, encoded in base64.")
+	Description("One source file attached to a turn, encoded in base64.")
 	Attribute("name", String, func() { MinLength(1); MaxLength(255) })
 	Attribute("content", String, func() { MinLength(1); MaxLength(((2 << 20) + 2) / 3 * 4) })
 	Required("name", "content")
@@ -81,6 +81,7 @@ var AIRun = Type("AIRun", func() {
 	Attribute("createdAt", String)
 	Attribute("finishedAt", String)
 	Attribute("invocations", ArrayOf(CapabilityInvocation))
+	Attribute("hasAttachment", Boolean, "Whether the current identity can read an attachment for this turn.")
 	Required("id", "question", "answer", "status", "agent", "model", "instructionVersion", "origin", "errorCode", "toolCalls", "promptTokens", "completionTokens", "durationMs", "traceId", "correlationId", "causationId", "triggerDepth", "triggerPolicy", "eventId", "createdAt", "finishedAt", "invocations")
 })
 
@@ -93,6 +94,11 @@ var AIConversation = Type("AIConversation", func() {
 	Attribute("automationAt", String)
 	Attribute("archived", Boolean)
 	Required("sessionId", "title", "updatedAt", "messageCount", "archived")
+})
+
+var AIApprovalContinuation = Type("AIApprovalContinuation", func() {
+	Description("Result of settling an agent turn's approvals. The run is present once the follow-up has been started.")
+	Attribute("run", AIRun)
 })
 
 var AIStreamEvent = Type("AIStreamEvent", func() {
@@ -211,6 +217,18 @@ var _ = Service("ai", func() {
 		Payload(func() { cookiePayload(); resourceId() })
 		Result(AIRun)
 		HTTP(func() { GET("/api/ai/runs/{id}"); Response(StatusOK) })
+	})
+	Method("runAttachment", func() {
+		Description("Read the original attachment from a task owned by the caller's current identity.")
+		Payload(func() { cookiePayload(); resourceId() })
+		Result(AIAttachment)
+		HTTP(func() { GET("/api/ai/runs/{id}/attachment"); Response(StatusOK) })
+	})
+	Method("continueAfterApprovals", func() {
+		Description("Continue an authorized conversation after all of the turn's approvals have settled. Repeated requests return the same follow-up.")
+		Payload(func() { cookiePayload(); resourceId() })
+		Result(AIApprovalContinuation)
+		HTTP(func() { POST("/api/ai/runs/{id}/continue-after-approvals"); Response(StatusOK) })
 	})
 	Method("updateConversation", func() {
 		Description("Rename or archive one conversation of the caller. A renamed title replaces the derived first question; an archived conversation stays readable and is restored with archived=false.")

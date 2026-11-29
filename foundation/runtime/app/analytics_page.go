@@ -109,19 +109,19 @@ func analyticsOverview(updated bool) ar.Node {
 		analyticsHeading("trend-heading", "admin:overview.chartTitle", "admin:overview.chartSubtitle", nil),
 		trend, componentNode("trend-scope", "text", "", viewProps{"textKey": "admin:overview.scopeNote", "className": "panel-small-footer"}))
 	distributionCard := analyticsCard("analytics-distribution", "distribution", "distribution-panel",
-		analyticsHeading("distribution-heading", "admin:overview.distribution", "", analyticsLink("departments", "admin:departments.title", "/organizations?tab=departments", "organizations:read")),
+		analyticsHeading("distribution-heading", "admin:overview.distribution", "", analyticsLink("departments", "admin:departments.title", "/organizations?tab=departments", "identity.organizations.read")),
 		distribution)
 	accountsCard := analyticsCard("analytics-accounts", "recentAccounts", "recent-accounts-panel",
-		analyticsHeading("recent-heading", "admin:overview.recentAccounts", "admin:overview.scopeNote", analyticsLink("accounts", "admin:overview.viewAll", "/accounts", "accounts:read")),
+		analyticsHeading("recent-heading", "admin:overview.recentAccounts", "admin:overview.scopeNote", analyticsLink("accounts", "admin:overview.viewAll", "/accounts", "identity.accounts.admin.read")),
 		accountTable)
 	shortcuts := panel("analytics-shortcuts", "admin-panel quick-actions",
 		analyticsHeading("shortcuts-heading", "admin:overview.shortcuts", "", nil),
 		componentNode("analytics-links", "item-list", "", viewProps{
 			"items":    []viewProps{{"id": "structure"}, {"id": "access"}},
-			"itemWhen": operation("if", same("record.id", "structure"), permits("organizations:read"), permits("roles:read")),
+			"itemWhen": operation("if", same("record.id", "structure"), permits("identity.organizations.read"), permits("identity.roles.read")),
 			"actions": []viewProps{
-				analyticsShortcut("structure", "admin:overview.structure", "/organizations", "organizations:read"),
-				analyticsShortcut("access", "admin:overview.access", "/permissions", "roles:read"),
+				analyticsShortcut("structure", "admin:overview.structure", "/organizations", "identity.organizations.read"),
+				analyticsShortcut("access", "admin:overview.access", "/permissions", "identity.roles.read"),
 			},
 		}),
 	)
@@ -131,12 +131,12 @@ func analyticsOverview(updated bool) ar.Node {
 		componentOf(content.Children[0]).Props["descriptionKey"] = "admin:overview.shortcutsDescription"
 		componentOf(content.Children[1]).Props["className"] = "protocol-shortcut-grid"
 		componentOf(content.Children[1]).Props["actions"] = []viewProps{
-			analyticsShortcutDetails("structure", "admin:overview.structure", "/organizations", "organizations:read", "building"),
-			analyticsShortcutDetails("access", "admin:overview.access", "/permissions", "roles:read", "shield"),
+			analyticsShortcutDetails("structure", "admin:overview.structure", "/organizations", "identity.organizations.read", "building"),
+			analyticsShortcutDetails("access", "admin:overview.access", "/permissions", "identity.roles.read", "shield"),
 		}
 		content.Children = append(content.Children, analyticsSecurityCard())
 	}
-	visible := operation("or", permits("organizations:read"), permits("roles:read"))
+	visible := operation("or", permits("identity.organizations.read"), permits("identity.roles.read"))
 	shortcuts.Layout.Visible = &visible
 	columns := ar.LayoutProps{Gap: "16px", Columns: "minmax(0, 1fr)", Align: "start",
 		Responsive: map[string]ar.LayoutProps{"lg": {Columns: "minmax(0, 1.9fr) minmax(240px, 1fr)"}}}
@@ -188,7 +188,7 @@ func analyticsActivityPanel(updated bool) ar.Node {
 	activityHref := operation("if", same("record.kind", "account"), queryLink("/accounts?q="),
 		operation("if", same("record.kind", "organization"), queryLink("/organizations?q="),
 			operation("if", same("record.kind", "department"),
-				operation("if", permits("organizations:read"), queryLink("/organizations?tab=departments&q="), constant("")),
+				operation("if", permits("identity.organizations.read"), queryLink("/organizations?tab=departments&q="), constant("")),
 				operation("concat", constant("/permissions?type=role&id="), fieldPath("record.id")))))
 	list := analyticsDataComponent("analytics-activity-list", "item-list", "activity", viewProps{
 		"keyField": "key", "emptyKey": "admin:overview.noRecentActivity", "itemClassName": "protocol-activity-item",
@@ -212,7 +212,7 @@ func analyticsDistributionCard(distribution ar.Node) ar.Node {
 	componentOf(heading).Bindings = []ar.Mapping{mapping("descriptionArgs", objectValue(
 		mapping("count", fieldPath("data.stats.departments")),
 	))}
-	action := analyticsLink("departments", "admin:departments.title", "/organizations?tab=departments", "organizations:read")
+	action := analyticsLink("departments", "admin:departments.title", "/organizations?tab=departments", "identity.organizations.read")
 	action["className"] = "panel-text-link"
 	action["linkArrow"] = true
 	footer := componentNode("analytics-departments-link", "button", "", viewProps{"action": action})
@@ -231,7 +231,7 @@ func analyticsShortcutDetails(id, key, href, permission, icon string) viewProps 
 }
 
 func analyticsSecurityCard() ar.Node {
-	link := analyticsLink("manage-access", "admin:actions.manageAccess", "/permissions", "roles:read")
+	link := analyticsLink("manage-access", "admin:actions.manageAccess", "/permissions", "identity.roles.read")
 	link["className"] = "protocol-callout-link"
 	link["linkArrow"] = true
 	heading := componentNode("analytics-security-heading", "content-heading", "", viewProps{
@@ -241,7 +241,7 @@ func analyticsSecurityCard() ar.Node {
 	})
 	card := panel("analytics-security", "access-callout", heading,
 		componentNode("analytics-security-link", "button", "", viewProps{"action": link}))
-	visible := permits("roles:read")
+	visible := permits("identity.roles.read")
 	card.Layout.Visible = &visible
 	return card
 }

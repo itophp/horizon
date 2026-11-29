@@ -61,18 +61,18 @@ it("records scope metadata and rejects duplicate registrations", () => {
     "status",
     z.object({}).strict(),
     () => ({ ok: true }),
-    { scope: "module", permission: "accounts:read" },
+    { scope: "module", permission: "identity.accounts.admin.read" },
   );
   const remove = registry.register(tool);
   expect(registry.list()[0].metadata).toEqual({
     scope: "module",
     version: "1.0.0",
     effect: "read",
-    permission: "accounts:read",
+    permission: "identity.accounts.admin.read",
   });
   expect(() => registry.register(tool)).toThrow("duplicate_tool");
   expect(isToolAvailable(tool, [])).toBe(false);
-  expect(isToolAvailable(tool, ["accounts:read"])).toBe(true);
+  expect(isToolAvailable(tool, ["identity.accounts.admin.read"])).toBe(true);
   remove();
   expect(registry.list()).toEqual([]);
 });

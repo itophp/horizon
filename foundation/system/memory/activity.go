@@ -44,7 +44,7 @@ func (m *Module) collectActivity(ctx context.Context, tx pgx.Tx, in contracts.In
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:collect") {
+	if !p.Can("memory.activity.collect") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	batch, ok := in["events"].([]any)

@@ -24,7 +24,7 @@ description: "Build or modify React pages, navigation, shared UI, forms, tables,
 
 执行 pnpm lint、pnpm typecheck、相关 Vitest、pnpm i18n:check、pnpm build；关键交互在授权范围内只跑映射命中的单个 spec（E2E 默认暂停，见根 AGENTS.md）。纯样式改动不要求发明镜像实现的单元测试。
 
-权限矩阵和临时权限页以服务端 PermissionDefinition 的 module/function/code 为源，一级模块用语义化 rowSpan 合并。申请人入口与审批入口分开，分别展示原始请求/最终批准，沿用现有表单、弹窗、列表和浅暗主题；审批上限及有效期只由后端判定，细则见 [ADR 003](../../../docs/decisions/003-temporary-access.md)。
+权限树和临时权限页以服务端 PermissionDefinition 的 application/module/code 为源，按「应用 → 模块 → 能力」三级分组渲染。申请人入口与审批入口分开，分别展示原始请求/最终批准，沿用现有表单、弹窗、列表和浅暗主题；审批上限及有效期只由后端判定，细则见 [ADR 003](../../../docs/decisions/003-temporary-access.md)。
 
 账号多部门界面遵循 [ADR 004](../../../docs/decisions/004-department-memberships.md)：每个归属分别保存角色和覆盖，主部门与附加部门明确区分；使用生成 departmentAccess 契约显式替换附加归属。切换当前部门调用生成 SDK、取消旧请求、清除私有 Query 缓存并重建界面，禁止合并部门权限。显示临时申请绑定部门。权限相关交互变更同步 baseline-security 与对应规则。
 
@@ -34,7 +34,7 @@ description: "Build or modify React pages, navigation, shared UI, forms, tables,
 
 ## 系统治理能力
 
-系统治理使用 features/governance 与生成 SDK，沿用现有后台风格。发布/回退和一次性重新认证交给后端；不在浏览器持久化证明/邮件密码。配置及选项 Query 按租户/账号/当前部门/语言/目标版本隔离；服务端偏好优先，旧浏览器偏好仅首次迁移。权限矩阵除旧四种动作还须渲染目录中的发布、回退等扩展动作，一级 rowSpan 不变。详细行为见 [ADR 005](../../../docs/decisions/005-system-governance.md)。
+系统治理使用 features/governance 与生成 SDK，沿用现有后台风格。发布/回退和一次性重新认证交给后端；不在浏览器持久化证明/邮件密码。配置及选项 Query 按租户/账号/当前部门/语言/目标版本隔离；服务端偏好优先，旧浏览器偏好仅首次迁移。权限树必须完整渲染目录中的全部能力点（含发布、回退等扩展动作），模块级全选与账号覆盖三态不丢失已选项。详细行为见 [ADR 005](../../../docs/decisions/005-system-governance.md)。
 
 本项目 Base UI Button 默认不提交表单：主提交动作显式设置 `type="submit"`，辅助动作设置 `type="button"`；通过真实点击到生成 SDK mutation 的交互回归验证，不能只检查按钮存在。
 

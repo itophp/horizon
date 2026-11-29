@@ -34,13 +34,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -353,25 +347,16 @@ export const fieldRenderers = {
     );
   },
   select: function SelectChoice(p) {
-    const { attrs, id, initial, placeholder, options, change } = useControl(p);
+    const { attrs, id, value, placeholder, options, change } = useControl(p);
     return (
-      <Select
-        disabled={attrs.disabled}
-        value={initial || null}
-        items={options}
-        onValueChange={(next) => change(typeof next === "string" ? next : null)}
-      >
-        <SelectTrigger id={id} aria-label={attrs["aria-label"]}>
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(({ value, label, disabled }) => (
-            <SelectItem key={value} value={value} disabled={disabled}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ChoiceSelect
+        {...attrs}
+        id={id}
+        value={typeof value === "string" ? value : null}
+        options={options}
+        placeholder={placeholder}
+        onChange={change}
+      />
     );
   },
   "radio-group": function RadioChoice(p) {

@@ -27,7 +27,7 @@ func (m *Module) createDefinitionEntry() registry.Entry {
 		if err != nil {
 			return contracts.Output{}, err
 		}
-		if !p.CanPermanent("applications:design") {
+		if !p.CanPermanent("application.runtime.definition.create") {
 			return contracts.Output{}, contracts.Problem("forbidden")
 		}
 		slug := in["slug"].(string)
@@ -50,7 +50,6 @@ func (m *Module) createDefinitionEntry() registry.Entry {
 		app.RuntimeCompatibility = "3.0"
 		app.ApplicationVersion = "0.1.0.0"
 		app.PreviewVersion = ""
-		app.AgentTools = nil
 		app.Components = nil
 		app.PluginDependencies = nil
 		app.Route = "/apps/" + slug

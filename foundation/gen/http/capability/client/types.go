@@ -25,6 +25,13 @@ type InvokeRequestBody struct {
 	Runtime        *RuntimeInvocationReferenceRequestBody `form:"runtime,omitempty" json:"runtime,omitempty" xml:"runtime,omitempty"`
 }
 
+// InvokeAnonymousRequestBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP request body.
+type InvokeAnonymousRequestBody struct {
+	Version string `form:"version" json:"version" xml:"version"`
+	Input   any    `form:"input" json:"input" xml:"input"`
+}
+
 // InvokeMachineRequestBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP request body.
 type InvokeMachineRequestBody struct {
@@ -38,11 +45,26 @@ type InvokeMachineRequestBody struct {
 type DecideRequestBody struct {
 	Approve bool    `form:"approve" json:"approve" xml:"approve"`
 	Note    *string `form:"note,omitempty" json:"note,omitempty" xml:"note,omitempty"`
+	// Protected values supplied by the requester for this confirmation.
+	SecureInput map[string]string `form:"secureInput,omitempty" json:"secureInput,omitempty" xml:"secureInput,omitempty"`
 }
 
 // InvokeResponseBody is the type of the "capability" service "invoke" endpoint
 // HTTP response body.
 type InvokeResponseBody struct {
+	InvocationID *string  `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
+	Status       *string  `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
+	EventIds     []string `form:"eventIds,omitempty" json:"eventIds,omitempty" xml:"eventIds,omitempty"`
+	ApprovalID   *int64   `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ErrorCode    *string  `form:"errorCode,omitempty" json:"errorCode,omitempty" xml:"errorCode,omitempty"`
+	TraceID      *string  `form:"traceId,omitempty" json:"traceId,omitempty" xml:"traceId,omitempty"`
+	Replayed     *bool    `form:"replayed,omitempty" json:"replayed,omitempty" xml:"replayed,omitempty"`
+}
+
+// InvokeAnonymousResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body.
+type InvokeAnonymousResponseBody struct {
 	InvocationID *string  `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
 	Status       *string  `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
@@ -183,6 +205,50 @@ type InvokeUnavailableResponseBody struct {
 // InvokeInternalResponseBody is the type of the "capability" service "invoke"
 // endpoint HTTP response body for the "internal" error.
 type InvokeInternalResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// InvokeAnonymousUnauthenticatedResponseBody is the type of the "capability"
+// service "invoke_anonymous" endpoint HTTP response body for the
+// "unauthenticated" error.
+type InvokeAnonymousUnauthenticatedResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// InvokeAnonymousForbiddenResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "forbidden" error.
+type InvokeAnonymousForbiddenResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// InvokeAnonymousInvalidResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "invalid" error.
+type InvokeAnonymousInvalidResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// InvokeAnonymousNotFoundResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "not_found" error.
+type InvokeAnonymousNotFoundResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// InvokeAnonymousConflictResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "conflict" error.
+type InvokeAnonymousConflictResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// InvokeAnonymousUnavailableResponseBody is the type of the "capability"
+// service "invoke_anonymous" endpoint HTTP response body for the "unavailable"
+// error.
+type InvokeAnonymousUnavailableResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// InvokeAnonymousInternalResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "internal" error.
+type InvokeAnonymousInternalResponseBody struct {
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 }
 
@@ -443,28 +509,30 @@ type EventsInternalResponseBody struct {
 
 // CapabilityContractResponse is used to define fields on response body types.
 type CapabilityContractResponse struct {
-	Name          *string  `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	Version       *string  `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
-	Title         *string  `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
-	Description   *string  `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	Domain        *string  `form:"domain,omitempty" json:"domain,omitempty" xml:"domain,omitempty"`
-	Entity        *string  `form:"entity,omitempty" json:"entity,omitempty" xml:"entity,omitempty"`
-	Permission    *string  `form:"permission,omitempty" json:"permission,omitempty" xml:"permission,omitempty"`
-	Risk          *string  `form:"risk,omitempty" json:"risk,omitempty" xml:"risk,omitempty"`
-	Approval      *string  `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	Idempotent    *bool    `form:"idempotent,omitempty" json:"idempotent,omitempty" xml:"idempotent,omitempty"`
-	ReadOnly      *bool    `form:"readOnly,omitempty" json:"readOnly,omitempty" xml:"readOnly,omitempty"`
-	Executor      *string  `form:"executor,omitempty" json:"executor,omitempty" xml:"executor,omitempty"`
-	Layer         *string  `form:"layer,omitempty" json:"layer,omitempty" xml:"layer,omitempty"`
-	Kind          *string  `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	Reads         []string `form:"reads,omitempty" json:"reads,omitempty" xml:"reads,omitempty"`
-	Writes        []string `form:"writes,omitempty" json:"writes,omitempty" xml:"writes,omitempty"`
-	Effect        *string  `form:"effect,omitempty" json:"effect,omitempty" xml:"effect,omitempty"`
-	RetrySafe     *bool    `form:"retrySafe,omitempty" json:"retrySafe,omitempty" xml:"retrySafe,omitempty"`
-	Tags          []string `form:"tags,omitempty" json:"tags,omitempty" xml:"tags,omitempty"`
-	SuccessEvents []string `form:"successEvents,omitempty" json:"successEvents,omitempty" xml:"successEvents,omitempty"`
-	InputSchema   any      `form:"inputSchema,omitempty" json:"inputSchema,omitempty" xml:"inputSchema,omitempty"`
-	OutputSchema  any      `form:"outputSchema,omitempty" json:"outputSchema,omitempty" xml:"outputSchema,omitempty"`
+	Name        *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	Version     *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	Title       *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	Domain      *string `form:"domain,omitempty" json:"domain,omitempty" xml:"domain,omitempty"`
+	Entity      *string `form:"entity,omitempty" json:"entity,omitempty" xml:"entity,omitempty"`
+	Permission  *string `form:"permission,omitempty" json:"permission,omitempty" xml:"permission,omitempty"`
+	// Whether this version accepts calls through the anonymous invocation endpoint.
+	AnonymousCallable *bool    `form:"anonymousCallable,omitempty" json:"anonymousCallable,omitempty" xml:"anonymousCallable,omitempty"`
+	Risk              *string  `form:"risk,omitempty" json:"risk,omitempty" xml:"risk,omitempty"`
+	Approval          *string  `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Idempotent        *bool    `form:"idempotent,omitempty" json:"idempotent,omitempty" xml:"idempotent,omitempty"`
+	ReadOnly          *bool    `form:"readOnly,omitempty" json:"readOnly,omitempty" xml:"readOnly,omitempty"`
+	Executor          *string  `form:"executor,omitempty" json:"executor,omitempty" xml:"executor,omitempty"`
+	Layer             *string  `form:"layer,omitempty" json:"layer,omitempty" xml:"layer,omitempty"`
+	Kind              *string  `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	Reads             []string `form:"reads,omitempty" json:"reads,omitempty" xml:"reads,omitempty"`
+	Writes            []string `form:"writes,omitempty" json:"writes,omitempty" xml:"writes,omitempty"`
+	Effect            *string  `form:"effect,omitempty" json:"effect,omitempty" xml:"effect,omitempty"`
+	RetrySafe         *bool    `form:"retrySafe,omitempty" json:"retrySafe,omitempty" xml:"retrySafe,omitempty"`
+	Tags              []string `form:"tags,omitempty" json:"tags,omitempty" xml:"tags,omitempty"`
+	SuccessEvents     []string `form:"successEvents,omitempty" json:"successEvents,omitempty" xml:"successEvents,omitempty"`
+	InputSchema       any      `form:"inputSchema,omitempty" json:"inputSchema,omitempty" xml:"inputSchema,omitempty"`
+	OutputSchema      any      `form:"outputSchema,omitempty" json:"outputSchema,omitempty" xml:"outputSchema,omitempty"`
 }
 
 // CapabilityInvocationResponse is used to define fields on response body types.
@@ -490,20 +558,22 @@ type CapabilityInvocationResponse struct {
 
 // CapabilityApprovalResponse is used to define fields on response body types.
 type CapabilityApprovalResponse struct {
-	ID            *int64  `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	InvocationID  *string `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
-	Capability    *string `form:"capability,omitempty" json:"capability,omitempty" xml:"capability,omitempty"`
-	Version       *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
-	Risk          *string `form:"risk,omitempty" json:"risk,omitempty" xml:"risk,omitempty"`
-	Approval      *string `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
-	Status        *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	Arguments     any     `form:"arguments,omitempty" json:"arguments,omitempty" xml:"arguments,omitempty"`
-	RequestedAt   *string `form:"requestedAt,omitempty" json:"requestedAt,omitempty" xml:"requestedAt,omitempty"`
-	ExpiresAt     *string `form:"expiresAt,omitempty" json:"expiresAt,omitempty" xml:"expiresAt,omitempty"`
-	DecidedAt     *string `form:"decidedAt,omitempty" json:"decidedAt,omitempty" xml:"decidedAt,omitempty"`
-	DecisionNote  *string `form:"decisionNote,omitempty" json:"decisionNote,omitempty" xml:"decisionNote,omitempty"`
-	ExecutionCode *string `form:"executionCode,omitempty" json:"executionCode,omitempty" xml:"executionCode,omitempty"`
-	Mine          *bool   `form:"mine,omitempty" json:"mine,omitempty" xml:"mine,omitempty"`
+	ID           *int64  `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	InvocationID *string `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
+	Capability   *string `form:"capability,omitempty" json:"capability,omitempty" xml:"capability,omitempty"`
+	Version      *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	Risk         *string `form:"risk,omitempty" json:"risk,omitempty" xml:"risk,omitempty"`
+	Approval     *string `form:"approval,omitempty" json:"approval,omitempty" xml:"approval,omitempty"`
+	Status       *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	Arguments    any     `form:"arguments,omitempty" json:"arguments,omitempty" xml:"arguments,omitempty"`
+	// Protected fields the original session can submit with its confirmation.
+	SecureFields  []string `form:"secureFields,omitempty" json:"secureFields,omitempty" xml:"secureFields,omitempty"`
+	RequestedAt   *string  `form:"requestedAt,omitempty" json:"requestedAt,omitempty" xml:"requestedAt,omitempty"`
+	ExpiresAt     *string  `form:"expiresAt,omitempty" json:"expiresAt,omitempty" xml:"expiresAt,omitempty"`
+	DecidedAt     *string  `form:"decidedAt,omitempty" json:"decidedAt,omitempty" xml:"decidedAt,omitempty"`
+	DecisionNote  *string  `form:"decisionNote,omitempty" json:"decisionNote,omitempty" xml:"decisionNote,omitempty"`
+	ExecutionCode *string  `form:"executionCode,omitempty" json:"executionCode,omitempty" xml:"executionCode,omitempty"`
+	Mine          *bool    `form:"mine,omitempty" json:"mine,omitempty" xml:"mine,omitempty"`
 }
 
 // CapabilityEventResponse is used to define fields on response body types.
@@ -551,6 +621,16 @@ func NewInvokeRequestBody(p *capability.InvokePayload) *InvokeRequestBody {
 	return body
 }
 
+// NewInvokeAnonymousRequestBody builds the HTTP request body from the payload
+// of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousRequestBody(p *capability.InvokeAnonymousPayload) *InvokeAnonymousRequestBody {
+	body := &InvokeAnonymousRequestBody{
+		Version: p.Version,
+		Input:   p.Input,
+	}
+	return body
+}
+
 // NewInvokeMachineRequestBody builds the HTTP request body from the payload of
 // the "invoke_machine" endpoint of the "capability" service.
 func NewInvokeMachineRequestBody(p *capability.InvokeMachinePayload) *InvokeMachineRequestBody {
@@ -568,6 +648,14 @@ func NewDecideRequestBody(p *capability.DecidePayload) *DecideRequestBody {
 	body := &DecideRequestBody{
 		Approve: p.Approve,
 		Note:    p.Note,
+	}
+	if p.SecureInput != nil {
+		body.SecureInput = make(map[string]string, len(p.SecureInput))
+		for key, val := range p.SecureInput {
+			tk := key
+			tv := val
+			body.SecureInput[tk] = tv
+		}
 	}
 	return body
 }
@@ -737,6 +825,96 @@ func NewInvokeUnavailable(body *InvokeUnavailableResponseBody) *capability.IAMPr
 
 // NewInvokeInternal builds a capability service invoke endpoint internal error.
 func NewInvokeInternal(body *InvokeInternalResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousCapabilityResultOK builds a "capability" service
+// "invoke_anonymous" endpoint result from a HTTP "OK" response.
+func NewInvokeAnonymousCapabilityResultOK(body *InvokeAnonymousResponseBody) *capability.CapabilityResult {
+	v := &capability.CapabilityResult{
+		InvocationID: *body.InvocationID,
+		Status:       *body.Status,
+		Data:         body.Data,
+		ApprovalID:   body.ApprovalID,
+		ErrorCode:    *body.ErrorCode,
+		TraceID:      *body.TraceID,
+		Replayed:     *body.Replayed,
+	}
+	v.EventIds = make([]string, len(body.EventIds))
+	for i, val := range body.EventIds {
+		v.EventIds[i] = val
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousUnauthenticated builds a capability service
+// invoke_anonymous endpoint unauthenticated error.
+func NewInvokeAnonymousUnauthenticated(body *InvokeAnonymousUnauthenticatedResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousForbidden builds a capability service invoke_anonymous
+// endpoint forbidden error.
+func NewInvokeAnonymousForbidden(body *InvokeAnonymousForbiddenResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousInvalid builds a capability service invoke_anonymous
+// endpoint invalid error.
+func NewInvokeAnonymousInvalid(body *InvokeAnonymousInvalidResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousNotFound builds a capability service invoke_anonymous
+// endpoint not_found error.
+func NewInvokeAnonymousNotFound(body *InvokeAnonymousNotFoundResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousConflict builds a capability service invoke_anonymous
+// endpoint conflict error.
+func NewInvokeAnonymousConflict(body *InvokeAnonymousConflictResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousUnavailable builds a capability service invoke_anonymous
+// endpoint unavailable error.
+func NewInvokeAnonymousUnavailable(body *InvokeAnonymousUnavailableResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewInvokeAnonymousInternal builds a capability service invoke_anonymous
+// endpoint internal error.
+func NewInvokeAnonymousInternal(body *InvokeAnonymousInternalResponseBody) *capability.IAMProblem {
 	v := &capability.IAMProblem{
 		Code: *body.Code,
 	}
@@ -1297,6 +1475,35 @@ func ValidateInvokeResponseBody(body *InvokeResponseBody) (err error) {
 	return
 }
 
+// ValidateInvokeAnonymousResponseBody runs the validations defined on
+// InvokeAnonymousResponseBody
+func ValidateInvokeAnonymousResponseBody(body *InvokeAnonymousResponseBody) (err error) {
+	if body.InvocationID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("invocationId", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.EventIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("eventIds", "body"))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", "body"))
+	}
+	if body.TraceID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("traceId", "body"))
+	}
+	if body.Replayed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replayed", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "requested" || *body.Status == "awaiting_approval" || *body.Status == "executing" || *body.Status == "succeeded" || *body.Status == "failed" || *body.Status == "cancelled") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"requested", "awaiting_approval", "executing", "succeeded", "failed", "cancelled"}))
+		}
+	}
+	return
+}
+
 // ValidateInvokeMachineResponseBody runs the validations defined on
 // InvokeMachineResponseBody
 func ValidateInvokeMachineResponseBody(body *InvokeMachineResponseBody) (err error) {
@@ -1378,8 +1585,8 @@ func ValidateInvocationResponseBody(body *InvocationResponseBody) (err error) {
 		err = goa.MergeErrors(err, goa.MissingFieldError("finishedAt", "body"))
 	}
 	if body.Origin != nil {
-		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability"}))
+		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability" || *body.Origin == "anonymous") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability", "anonymous"}))
 		}
 	}
 	if body.Status != nil {
@@ -1538,6 +1745,69 @@ func ValidateInvokeUnavailableResponseBody(body *InvokeUnavailableResponseBody) 
 // ValidateInvokeInternalResponseBody runs the validations defined on
 // InvokeInternalResponseBody
 func ValidateInvokeInternalResponseBody(body *InvokeInternalResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateInvokeAnonymousUnauthenticatedResponseBody runs the validations
+// defined on InvokeAnonymousUnauthenticatedResponseBody
+func ValidateInvokeAnonymousUnauthenticatedResponseBody(body *InvokeAnonymousUnauthenticatedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateInvokeAnonymousForbiddenResponseBody runs the validations defined on
+// InvokeAnonymousForbiddenResponseBody
+func ValidateInvokeAnonymousForbiddenResponseBody(body *InvokeAnonymousForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateInvokeAnonymousInvalidResponseBody runs the validations defined on
+// InvokeAnonymousInvalidResponseBody
+func ValidateInvokeAnonymousInvalidResponseBody(body *InvokeAnonymousInvalidResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateInvokeAnonymousNotFoundResponseBody runs the validations defined on
+// InvokeAnonymousNotFoundResponseBody
+func ValidateInvokeAnonymousNotFoundResponseBody(body *InvokeAnonymousNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateInvokeAnonymousConflictResponseBody runs the validations defined on
+// InvokeAnonymousConflictResponseBody
+func ValidateInvokeAnonymousConflictResponseBody(body *InvokeAnonymousConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateInvokeAnonymousUnavailableResponseBody runs the validations defined
+// on InvokeAnonymousUnavailableResponseBody
+func ValidateInvokeAnonymousUnavailableResponseBody(body *InvokeAnonymousUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateInvokeAnonymousInternalResponseBody runs the validations defined on
+// InvokeAnonymousInternalResponseBody
+func ValidateInvokeAnonymousInternalResponseBody(body *InvokeAnonymousInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
@@ -2224,8 +2494,8 @@ func ValidateCapabilityInvocationResponse(body *CapabilityInvocationResponse) (e
 		err = goa.MergeErrors(err, goa.MissingFieldError("finishedAt", "body"))
 	}
 	if body.Origin != nil {
-		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability"}))
+		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability" || *body.Origin == "anonymous") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability", "anonymous"}))
 		}
 	}
 	if body.Status != nil {
@@ -2288,8 +2558,8 @@ func validateCapabilityInvocationResponse(body *CapabilityInvocationResponse, pa
 		err = goa.MergeErrors(err, goa.MissingFieldError("finishedAt", path))
 	}
 	if body.Origin != nil {
-		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability"}))
+		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability" || *body.Origin == "anonymous") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability", "anonymous"}))
 		}
 	}
 	if body.Status != nil {

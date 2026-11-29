@@ -14,18 +14,19 @@ import (
 // same document it publishes to the UI, the agent and external adapters, so every
 // keyword used here has one deterministic check.
 type Schema struct {
-	Type        string             `json:"type"`
-	Description string             `json:"description,omitempty"`
-	Properties  map[string]*Schema `json:"properties,omitempty"`
-	Required    []string           `json:"required,omitempty"`
-	Items       *Schema            `json:"items,omitempty"`
-	Enum        []string           `json:"enum,omitempty"`
-	MinLength   *int               `json:"minLength,omitempty"`
-	MaxLength   *int               `json:"maxLength,omitempty"`
-	Minimum     *float64           `json:"minimum,omitempty"`
-	Maximum     *float64           `json:"maximum,omitempty"`
-	MinItems    *int               `json:"minItems,omitempty"`
-	MaxItems    *int               `json:"maxItems,omitempty"`
+	Type         string             `json:"type"`
+	Description  string             `json:"description,omitempty"`
+	Confidential bool               `json:"x-confidential,omitempty"`
+	Properties   map[string]*Schema `json:"properties,omitempty"`
+	Required     []string           `json:"required,omitempty"`
+	Items        *Schema            `json:"items,omitempty"`
+	Enum         []string           `json:"enum,omitempty"`
+	MinLength    *int               `json:"minLength,omitempty"`
+	MaxLength    *int               `json:"maxLength,omitempty"`
+	Minimum      *float64           `json:"minimum,omitempty"`
+	Maximum      *float64           `json:"maximum,omitempty"`
+	MinItems     *int               `json:"minItems,omitempty"`
+	MaxItems     *int               `json:"maxItems,omitempty"`
 	// AdditionalProperties is always published explicitly. Capability inputs are
 	// closed by default: an agent that invents a field is rejected instead of
 	// having the value silently ignored.
@@ -38,6 +39,11 @@ func (s *Schema) Validate(in Input) error {
 		return Problem("invalid")
 	}
 	return s.validate(map[string]any(in), "arguments")
+}
+
+// ValidateValue checks a decoded output value against its declared schema.
+func (s *Schema) ValidateValue(value any) error {
+	return s.validate(value, "result")
 }
 
 func (s *Schema) validate(value any, path string) error {

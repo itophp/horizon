@@ -47,15 +47,29 @@ func (m *Module) dataEntries() []registry.Entry {
 	return out
 }
 func (m *Module) activePage(ctx context.Context, p *identity.Principal, in contracts.Input) (ar.ApplicationV2, ar.PageV2, error) {
-	apps, loadErr := m.publishedCatalog(ctx)
+	if m.Pool == nil {
+		return m.activePageWith(ctx, nil, p, in)
+	}
+	return m.activePageWith(ctx, dbgen.New(m.Pool), p, in)
+}
+
+func (m *Module) activePageWith(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (ar.ApplicationV2, ar.PageV2, error) {
+	apps := m.contributions()
+	var loadErr error
+	if q != nil {
+		apps, loadErr = m.publishedCatalogWith(ctx, q, p.TenantID)
+	}
 	if loadErr != nil {
 		return ar.ApplicationV2{}, ar.PageV2{}, loadErr
 	}
 	if preview, ok := in["previewVersion"].(string); ok && preview != "" {
-		if !p.CanPermanent("applications:design") {
+		if !p.CanPermanent(proposalAuthority) {
 			return ar.ApplicationV2{}, ar.PageV2{}, contracts.Problem("forbidden")
 		}
-		row, e := dbgen.New(m.Pool).RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{TenantID: p.TenantID, ApplicationID: in["applicationId"].(string), Version: preview})
+		if q == nil {
+			return ar.ApplicationV2{}, ar.PageV2{}, contracts.Problem("unavailable")
+		}
+		row, e := q.RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{TenantID: p.TenantID, ApplicationID: in["applicationId"].(string), Version: preview})
 		if e != nil {
 			return ar.ApplicationV2{}, ar.PageV2{}, e
 		}
@@ -72,9 +86,9 @@ func (m *Module) activePage(ctx context.Context, p *identity.Principal, in contr
 		if app.ID != in["applicationId"] || !canOpenRuntime(p, app.Permission) {
 			continue
 		}
-		if m.Pool != nil {
-			install, err := dbgen.New(m.Pool).RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: app.Source})
-			state, se := dbgen.New(m.Pool).RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: app.ID})
+		if q != nil {
+			install, err := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: app.Source})
+			state, se := q.RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: app.ID})
 			if err != nil || se != nil || install.Status != "enabled" || (install.Version != app.PluginVersion && in["previewVersion"] == nil) || (!state.Enabled && in["previewVersion"] == nil) {
 				return app, ar.PageV2{}, contracts.Problem("unavailable")
 			}
@@ -527,41 +541,6 @@ func projectProvider(value any, provider ar.Provider, fields []string) (any, err
 		project(rows)
 	}
 	return normalized, nil
-}
-
-// AgentProfile is derived from trusted, enabled contributions, not browser tool claims.
-func (m *Module) AgentProfile(ctx context.Context) ([]string, error) {
-	p, err := identity.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := []string{}
-	seen := map[string]string{}
-	apps, loadErr := m.publishedCatalog(ctx)
-	if loadErr != nil {
-		return nil, loadErr
-	}
-	for _, app := range apps {
-		if !canOpenRuntime(p, app.Permission) {
-			continue
-		}
-		row, err := dbgen.New(m.Pool).RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: app.Source})
-		state, se := dbgen.New(m.Pool).RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: app.ID})
-		if err != nil || se != nil || row.Status != "enabled" || row.Version != app.PluginVersion || !state.Enabled {
-			continue
-		}
-		for _, ref := range app.AgentTools {
-			if version, exists := seen[ref.Name]; exists {
-				if version != ref.Version {
-					return nil, contracts.Problem("conflict")
-				}
-				continue
-			}
-			seen[ref.Name] = ref.Version
-			out = append(out, ref.Name+"@"+ref.Version)
-		}
-	}
-	return out, nil
 }
 
 // ValidateInvocation enforces optional UI freshness without treating UI context as authority.

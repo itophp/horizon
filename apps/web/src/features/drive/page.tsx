@@ -1,3 +1,4 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { ArrowUpRight, FolderPlus, HardDrive, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner, Loading, PageHeading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/features/identity/shared";
 import {
   drivePersonalEnsure,
   driveSpaceCreate,
@@ -25,7 +26,9 @@ export function DrivePage() {
   const session = useSession();
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const canUse = session.permissions.includes("drive:use");
+  // The space list reads drive.space.list; creating a shared space is its own
+  // capability.
+  const canUse = session.permissions.includes("drive.space.list");
   const identity = `${session.tenantId}:${session.account.id}:${session.identityBindingId}`;
   const key = ["drive", identity, "spaces"];
   const ensured = useRef("");
@@ -50,8 +53,8 @@ export function DrivePage() {
   if (query.isPending) return <Loading />;
   return (
     <>
-      <PageHeading title={t("drive:heading")} subtitle={t("drive:description")}>
-        {session.permissions.includes("drive:create") && (
+      <PageHeading title={t("drive:heading")}>
+        {session.permissions.includes("drive.space.create") && (
           <Button type="button" onClick={() => setCreating(true)}>
             <FolderPlus />
             {t("drive:createSpace")}

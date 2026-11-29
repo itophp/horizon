@@ -27,11 +27,31 @@ func confirmation(kind, title, help, argument, field, capability string) ar.Node
 		{Target: "descriptionArgs", Value: object(ar.Bind(argument, "data."+dialogState+".record."+field))},
 	}
 	spec.Content = &ar.LayoutSpec{
-		ID: kind + "-confirmation", Kind: "stack",
-		Props:    ar.LayoutProps{ClassName: "form-actions mail-dialog-actions", Gap: "8px"},
+		ID: kind + "-confirmation", Kind: "grid",
+		Props:    ar.LayoutProps{ClassName: "form-actions", Gap: "8px"},
 		Children: []ar.Node{close, confirm},
 	}
 	return dialog
+}
+
+func mailManagementHeading(backID, title string, actions ...ar.Node) ar.Node {
+	back := pageLink(backID, "/mail", "mail:backToMail", "arrow-left", "ghost", false)
+	back.Layout.Props.Justify = "start"
+	labelGroup := ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
+		ID: "mail-management-title", Kind: "grid",
+		Props: ar.LayoutProps{
+			ColumnSpan: new(12), Columns: "max-content minmax(0, 1fr)", Align: "center", Gap: "12px",
+		},
+		Children: []ar.Node{back, mailHeading(title)},
+	}}
+	return ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
+		ID: "mail-management-heading", Kind: "grid",
+		Props: ar.LayoutProps{
+			GridColumns: new(12), Align: "center", Gap: "8px",
+			Responsive: map[string]ar.LayoutProps{"lg": {GridColumns: new(24)}},
+		},
+		Children: append([]ar.Node{labelGroup}, actions...),
+	}}
 }
 
 func deliveriesPage(source string) ar.PageV3 {
@@ -46,18 +66,18 @@ func deliveriesPage(source string) ar.PageV3 {
 			{"name": "createdAt", "labelKey": "mail:deliveries.createdAt", "display": "date"},
 		},
 		"rowActions": []props{
-			rowAction("mail:deliveries.retry", "refresh", "retry", "mail:send", &failed),
-			rowAction("mail:deliveries.cancel", "reject", "cancel", "mail:send", &queued),
+			rowAction("mail:deliveries.retry", "refresh", "retry", "mail.delivery.retry", &failed),
+			rowAction("mail:deliveries.cancel", "reject", "cancel", "mail.delivery.cancel", &queued),
 		},
 	}, invoke("retry", "mail.delivery.retry", object(ar.Bind("id", "event.id"))),
 		openDialog("cancel", "cancel-delivery", object(ar.Bind("id", "event.id"), ar.Bind("subject", "event.subject"))),
 	)
 	dialog := confirmation("cancel-delivery", "mail:deliveries.cancel", "mail:deliveries.cancelHelp", "subject", "subject", "mail.delivery.cancel")
-	allowed := permission("mail:send")
+	allowed := permission("mail.delivery.cancel")
 	component(dialog).Visible = &allowed
-	return page(deliveriesPageID, "/mail/deliveries", "mail:deliveries.title", "mail:read",
+	return page(deliveriesPageID, "/mail/deliveries", "mail:deliveries.title", "mail.delivery.list",
 		[]ar.DataSpec{{ID: "deliveries", Provider: source}, {ID: dialogState}},
-		pageLink("mail-delivery-back", "/mail", "mail:backToMail", "arrow-left", "ghost", false), mailHeading("mail:deliveries.title"), table, dialog)
+		mailManagementHeading("mail-delivery-back", "mail:deliveries.title"), table, dialog)
 }
 
 func mailboxPage(source string) ar.PageV3 {
@@ -71,18 +91,18 @@ func mailboxPage(source string) ar.PageV3 {
 		{"name": "defaultSend", "labelKey": "mail:mailbox.sending", "display": "enumBadge", "prefixKey": "mail:mailbox.defaultState."},
 	}
 	actions := []props{
-		rowAction("mail:mailbox.edit", "pencil", "edit", "mail:configure", nil),
-		rowAction("mail:mailbox.newSmtpPassword", "key", "smtp", "mail:configure", nil),
-		rowAction("mail:mailbox.newReceivePassword", "key", "receive", "mail:configure", nil),
-		rowAction("mail:mailbox.makeDefault", "check", "default", "mail:configure", &notDefault),
-		rowAction("mail:mailbox.test", "refresh", "test", "mail:configure", nil),
-		rowAction("mail:mailbox.disable", "reject", "disable", "mail:configure", &active),
-		rowAction("mail:mailbox.enable", "check", "enable", "mail:configure", &inactive),
+		rowAction("mail:mailbox.edit", "pencil", "edit", "mail.mailbox.update", nil),
+		rowAction("mail:mailbox.newSmtpPassword", "key", "smtp", "mail.mailbox.credential.replace", nil),
+		rowAction("mail:mailbox.newReceivePassword", "key", "receive", "mail.mailbox.credential.replace", nil),
+		rowAction("mail:mailbox.makeDefault", "check", "default", "mail.mailbox.update", &notDefault),
+		rowAction("mail:mailbox.test", "refresh", "test", "mail.mailbox.connection.test", nil),
+		rowAction("mail:mailbox.disable", "reject", "disable", "mail.mailbox.disable", &active),
+		rowAction("mail:mailbox.enable", "check", "enable", "mail.mailbox.enable", &inactive),
 	}
 	sending := testConnection("send", "_sendTest")
 	receiving := testConnection("receive", "_receiveTest")
 	table := node("mail-mailboxes", "table-panel", "$mailboxes", props{
-		"rowsPath": "items", "search": false, "columns": columns, "rowActions": actions, "className": "admin-panel mail-compact-table",
+		"rowsPath": "items", "search": false, "columns": columns, "rowActions": actions,
 	},
 		openDialog("edit", "edit", mailboxDialogRecord()),
 		openDialog("smtp", "smtp", mailboxDialogRecord()),
@@ -103,16 +123,17 @@ func mailboxPage(source string) ar.PageV3 {
 
 	connect := actionButton("mail-connect", "mail:mailbox.connect", "plus", "default",
 		openDialog("action", "connect", ar.Literal("null")))
+	connect.Layout.Props.ColumnSpan = new(12)
+	connect.Layout.Props.Justify = "end"
 	feedback := node("mail-feedback", "text", "", props{"role": "status"})
 	feedbackVisible := ar.Condition("exists", ar.Path("data._mailFeedback"))
 	component(feedback).Visible = &feedbackVisible
 	component(feedback).Bindings = []ar.Mapping{{
 		Target: "textKey", Value: ar.Condition("concat", ar.Literal(`"mail:mailbox."`), ar.Path("data._mailFeedback")),
 	}}
-	return page(mailboxPageID, "/mail/mailboxes", "mail:mailboxes", "mail:configure",
+	return page(mailboxPageID, "/mail/mailboxes", "mail:mailboxes", "mail.mailbox.list",
 		[]ar.DataSpec{{ID: "mailboxes", Provider: source}, {ID: dialogState}, {ID: "_sendTest"}, {ID: "_receiveTest"}, {ID: "_mailFeedback"}},
-		pageLink("mail-mailboxes-back", "/mail", "mail:backToMail", "arrow-left", "ghost", false),
-		mailLayout("mail-settings-heading", "mail-settings-heading", mailHeading("mail:mailboxes"), connect),
+		mailManagementHeading("mail-mailboxes-back", "mail:mailboxes", connect),
 		feedback, okNotice, errorNotice, table, mailboxForms(), confirmation("disable-mailbox",
 			"mail:mailbox.disable", "mail:mailbox.disableHelp", "address", "emailAddress", "mail.mailbox.disable"))
 }
@@ -161,8 +182,8 @@ func mailboxForms() ar.Node {
 }
 
 func messageDetailPage(source, mailboxSource string) ar.PageV3 {
-	optional := permission("mail:configure")
-	return page(detailPageID, "/mail/:id", "mail:message.title", "mail:read",
+	optional := permission("mail.mailbox.list")
+	return page(detailPageID, "/mail/:id", "mail:message.title", "mail.message.get",
 		[]ar.DataSpec{{ID: "message", Provider: source}, {ID: "_mailboxes", Provider: mailboxSource, EnabledWhen: &optional, NonBlocking: true}},
 		node("mail-message-content", "mail-message-content", "$message", props{},
 			invoke("read", "mail.message.flag.update", object(ar.Bind("id", "event.id"), ar.Const("read", "true"))),

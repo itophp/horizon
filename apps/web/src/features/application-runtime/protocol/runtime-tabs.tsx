@@ -9,7 +9,7 @@ export function RuntimeTabs({
   onValueChange,
   label,
   hideSingleTab,
-  wrap,
+  wrap = true,
   children,
 }: {
   tabs: { id: string; label: ReactNode }[];

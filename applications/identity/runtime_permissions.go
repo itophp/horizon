@@ -35,17 +35,17 @@ func PermissionsRuntimeApplication() ar.ApplicationV2 {
 	roleAccessForm := roleAccessRuntimeForm()
 	accountForm := accountAccessRuntimeForm()
 	rolePanel := map[string]any{
-		"id": "role", "labelKey": "admin:permissions.roleTab", "icon": "shield", "permission": "roles:read",
+		"id": "role", "labelKey": "admin:permissions.roleTab", "icon": "shield", "permission": "identity.roles.read",
 		"type": "master-detail", "rowsPath": "roles.items", "keyField": "id", "selectedParam": "id", "titleKey": "admin:permissions.selectRole", "itemIcon": "shield",
 		"titleField": "name", "subtitleField": "description", "form": roleAccessForm, "mode": "edit",
 	}
 	accountPanel := map[string]any{
-		"id": "account", "labelKey": "admin:permissions.accountTab", "icon": "users", "permission": "accounts:read",
+		"id": "account", "labelKey": "admin:permissions.accountTab", "icon": "users", "permission": "identity.accounts.admin.read",
 		"type": "master-detail", "rowsPath": "_accounts.items", "keyField": "id", "selectedParam": "id", "titleKey": "admin:permissions.selectAccount", "itemIcon": "users",
 		"titleField": "fullName", "subtitleField": "username", "form": accountForm, "mode": "edit",
 	}
 	rolesPanel := map[string]any{
-		"id": "roles", "labelKey": "admin:permissions.rolesTab", "icon": "key", "permission": "roles:read",
+		"id": "roles", "labelKey": "admin:permissions.rolesTab", "icon": "key", "permission": "identity.roles.read",
 		"type": "cards", "rowsPath": "roles.items", "searchFields": []string{"name", "code", "description"},
 		"columns": []map[string]any{
 			{"name": "name", "labelKey": "admin:fields.name", "display": "icon", "icon": "shield", "subtitleField": "code"},
@@ -54,8 +54,13 @@ func PermissionsRuntimeApplication() ar.ApplicationV2 {
 			{"name": "status", "labelKey": "admin:fields.status", "display": "status"},
 			{"name": "createdAt", "labelKey": "admin:fields.createdAt", "display": "date"},
 		},
+		"columnManagement": ar.TableColumnPolicy{
+			Hideable: []string{"name", "grants", "memberCount", "status", "createdAt"},
+			Formula:  map[string]string{"name": "string", "memberCount": "integer", "status": "string", "createdAt": "string"},
+			AI:       &ar.TableColumnAI{List: true, RowProvider: roles.ID, Fields: []string{"name", "memberCount", "status"}},
+		},
 		"totalKey": "admin:roles.total", "detailHref": "/permissions?type=role&id=:id",
-		"createKey": "admin:roles.create", "createPermission": "roles:create",
+		"createKey": "admin:roles.create", "createPermission": "identity.role.create",
 		"forms": map[string]any{"create": roleForm, "edit": roleForm, "view": roleForm, "copy": copyForm},
 		"dialogTitles": map[string]any{
 			"create": map[string]any{"titleKey": "admin:roles.create", "descriptionKey": "admin:roles.description", "wide": true},
@@ -66,17 +71,17 @@ func PermissionsRuntimeApplication() ar.ApplicationV2 {
 		"delete": map[string]any{"capability": "identity.role.delete", "version": "1.0.0"}, "deleteLabelField": "name",
 		"rowActions": []map[string]any{
 			{"labelKey": "admin:actions.details", "icon": "eye", "mode": "view"},
-			{"labelKey": "admin:roleReview.copy", "icon": "plus", "mode": "copy", "permission": "roles:create", "requirePermissions": []string{"access:manage"}},
-			{"labelKey": "admin:actions.manageAccess", "icon": "pencil", "mode": "edit", "permission": "roles:update", "requirePermissions": []string{"access:manage"}},
-			{"labelKey": "admin:actions.delete", "icon": "trash", "mode": "delete", "permission": "roles:delete", "requirePermissions": []string{"access:manage"}},
+			{"labelKey": "admin:roleReview.copy", "icon": "plus", "mode": "copy", "permission": "identity.role.create", "requirePermissions": []string{"access:manage"}},
+			{"labelKey": "admin:actions.manageAccess", "icon": "pencil", "mode": "edit", "permission": "identity.role.update", "requirePermissions": []string{"access:manage"}},
+			{"labelKey": "admin:actions.delete", "icon": "trash", "mode": "delete", "permission": "identity.role.delete", "requirePermissions": []string{"access:manage"}},
 		},
 	}
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "permissions", Version: "2.3.0", Source: installation,
-		RuntimeCompatibility: "3.0", LabelKey: "admin:permissions.title", Permission: "roles:read", Route: "/permissions",
+		SchemaVersion: "3.0", ID: "permissions", Version: runtimeVersion, Source: installation,
+		RuntimeCompatibility: "3.0", LabelKey: "admin:permissions.title", Permission: "identity.roles.read", Route: "/permissions",
 		Pages: []ar.PageV3{{
 			SchemaVersion: "3.0", ID: "permissions.console", Route: "/permissions", TitleKey: "admin:permissions.title",
-			SubtitleKey: "admin:permissions.subtitle", Permission: "roles:read",
+			SubtitleKey: "admin:permissions.subtitle", Permission: "identity.roles.read",
 			Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
 				ID: "permissions-root", Kind: "stack", Props: ar.LayoutProps{Gap: "20px", Width: "full"},
 				Data: []ar.DataSpec{{ID: "roles", Provider: roles.ID}, {ID: "_accounts", Provider: accounts.ID}},
@@ -97,7 +102,7 @@ func PermissionsRuntimeApplication() ar.ApplicationV2 {
 	}
 	return ar.ApplicationV2{
 		Protocol: protocol, SchemaVersion: "3.0", ID: protocol.ID, Version: protocol.Version,
-		PluginVersion: "2.3.0", MetadataVersion: "1", Source: protocol.Source,
+		PluginVersion: runtimeVersion, MetadataVersion: "1", Source: protocol.Source,
 		RuntimeCompatibility: "3.0", LabelKey: protocol.LabelKey, Permission: protocol.Permission, Route: protocol.Route,
 	}
 }

@@ -36,7 +36,7 @@ func (s *Service) policyEntries() []registry.Entry {
 			Name: "identity.policy." + action, Version: identityVersion, Title: title, Description: title,
 			Domain: "identity", Entity: "authorization_policy_version", Layer: contracts.LayerAtomic, Permission: "access:manage",
 			ReadOnly: true, TransientResult: true, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
-			AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI}, Tags: []string{"identity", "manual-only"},
+			Tags:     []string{"identity"},
 			Executor: "go:identity.policy." + action, Input: input, Output: output,
 		}, Handler: contracts.Handler{Execute: executor}}
 	}
@@ -47,8 +47,7 @@ func (s *Service) policyEntries() []registry.Entry {
 			definition.Entities = append(definition.Entities, "authorization_policy_head")
 		}
 		definition.Output = contracts.Object(map[string]*contracts.Schema{"id": policyID}, "id")
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-		definition.Tags = append(definition.Tags, "manual-only")
+
 		return registry.Entry{Definition: definition, Handler: contracts.Handler{ExecuteTx: executor}}
 	}
 	history := contracts.Object(map[string]*contracts.Schema{
@@ -348,7 +347,7 @@ func (s *Service) simulatePolicy(ctx context.Context, input contracts.Input) (co
 	entry, ok := s.authorizationCatalog.Resolve(request.Action, request.CapabilityVersion)
 	definition := entry.Definition
 	if !ok || definition.Entity != request.Resource ||
-		(request.Permission != "" && request.Permission != definition.Permission) ||
+		(request.Permission != "" && request.Permission != definition.Authority()) ||
 		(request.ResourceID != 0 && definition.ResourceAttributeID == "" && definition.DelegationResourceID == "") {
 		return contracts.Output{}, problem("invalid")
 	}
@@ -375,7 +374,7 @@ func (s *Service) simulatePolicy(ctx context.Context, input contracts.Input) (co
 	if err != nil {
 		return contracts.Output{}, safe(err)
 	}
-	authorization := AuthorizationInput{Principal: subject, Action: definition.Name, Permission: definition.Permission, Resource: definition.Entity,
+	authorization := AuthorizationInput{Principal: subject, Action: definition.Name, Permission: definition.Authority(), Resource: definition.Entity,
 		ResourceID: request.ResourceID, Environment: contracts.OriginHumanUI}
 	authorization.ApplyCapabilityFields(definition)
 	resolve := s.authorizationResourceResolver(ctx, queries, authorization)

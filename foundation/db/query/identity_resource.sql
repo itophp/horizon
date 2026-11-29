@@ -1,3 +1,6 @@
+-- name: IAMActiveAnonymousWorkspace :one
+SELECT id FROM iam_tenants WHERE id = $1 AND status = 'active' FOR SHARE;
+
 -- name: IAMDisabledResources :many
 SELECT resource FROM iam_disabled_resources WHERE tenant_id = $1 ORDER BY resource;
 

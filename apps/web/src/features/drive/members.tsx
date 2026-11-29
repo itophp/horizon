@@ -1,12 +1,12 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { SpaceNavigation } from "./space-navigation";
-import { ArrowLeft } from "lucide-react";
 import { Trash2 } from "lucide-react";
 import { MemberForm } from "./forms";
 import { DriveSelect } from "./select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/identity/auth";
 import {
@@ -14,7 +14,6 @@ import {
   EditorDialog,
   ErrorBanner,
   Loading,
-  PageHeading,
   RowActions,
   type AdminColumn,
 } from "@/features/identity/shared";
@@ -38,7 +37,7 @@ export function DriveMembersPage() {
   const spaces = useQuery({
     queryKey: ["drive", identity, "spaces"],
     queryFn: driveSpaces,
-    enabled: session.permissions.includes("drive:use") && spaceId > 0,
+    enabled: session.permissions.includes("drive.space.list") && spaceId > 0,
     retry: false,
   });
   const canManage =
@@ -109,7 +108,7 @@ export function DriveMembersPage() {
     },
   ];
   if (
-    !session.permissions.includes("drive:use") ||
+    !session.permissions.includes("drive.member.list") ||
     !Number.isSafeInteger(spaceId) ||
     spaceId < 1
   )
@@ -119,24 +118,29 @@ export function DriveMembersPage() {
   if (!canManage)
     return <div className="admin-empty">{t("admin:errors.forbidden")}</div>;
   if (query.isPending) return <Loading />;
+  const space = spaces.data?.data.items.find((item) => item.id === spaceId);
   return (
     <>
       <PageHeading
         title={t("drive:members")}
-        subtitle={t("drive:editDescription")}
+        parents={[
+          { label: t("drive:heading"), to: "/drive" },
+          ...(space
+            ? [
+                {
+                  label:
+                    space.kind === "personal"
+                      ? t("drive:personal")
+                      : space.name,
+                  to: `/drive/${space.id}`,
+                },
+              ]
+            : []),
+        ]}
       >
-        <Button variant="outline" render={<Link to={`/drive/${spaceId}`} />}>
-          <ArrowLeft />
-          {t("drive:open")}
-        </Button>
         <Button onClick={() => setAdding(true)}>{t("drive:addMember")}</Button>
       </PageHeading>
-      {spaces.data?.data.items.find((space) => space.id === spaceId) && (
-        <SpaceNavigation
-          space={spaces.data.data.items.find((space) => space.id === spaceId)!}
-          current="members"
-        />
-      )}
+      {space && <SpaceNavigation space={space} current="members" />}
       {query.isError && <ErrorBanner error={query.error} />}
       {change.isError && <ErrorBanner error={change.error} />}
       <DataTable rows={query.data?.data.items ?? []} columns={columns} />

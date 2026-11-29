@@ -45,8 +45,8 @@ func (s *Service) resourceEntries() []registry.Entry {
 		}, "resource", "enabled", "reason", "password"), "resource", "enabled")
 	change.Output = contracts.Object(map[string]*contracts.Schema{"resource": code, "enabled": {Type: "boolean"}}, "resource", "enabled")
 	for _, definition := range []*contracts.Definition{&list, &change} {
-		definition.Tags = []string{"identity", "manual-only"}
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		definition.Tags = []string{"identity"}
+
 	}
 	return []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.listResources}},
@@ -79,7 +79,7 @@ func (s *Service) listResources(ctx context.Context, input contracts.Input) (con
 	for name, definitions := range grouped {
 		if name > request.After && (strings.Contains(strings.ToLower(name), search) ||
 			slices.ContainsFunc(definitions, func(d contracts.Definition) bool {
-				return strings.Contains(strings.ToLower(d.Name), search) || strings.Contains(strings.ToLower(d.Permission), search)
+				return strings.Contains(strings.ToLower(d.Name), search) || strings.Contains(strings.ToLower(d.Authority()), search)
 			})) {
 			names = append(names, name)
 		}
@@ -99,7 +99,7 @@ func (s *Service) listResources(ctx context.Context, input contracts.Input) (con
 				fields = append(fields, field.Path)
 			}
 			actions = append(actions, map[string]any{
-				"name": d.Name, "version": d.Version, "module": d.Domain, "permission": d.Permission,
+				"name": d.Name, "version": d.Version, "module": d.Domain, "permission": d.Authority(),
 				"machineCallable": d.MachineCallable, "origins": append([]contracts.Origin{}, d.AllowedOrigins...),
 				"rowAttributes": append([]string{}, d.RowFilterAttributes...), "maskedFields": fields,
 				"resourceSelector": d.ResourceAttributeID, "attributeProvider": s.resourceAttributes[name] != nil,

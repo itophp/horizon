@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { ReactNode } from "react";
 import { ArrowDown, Loader2, Sparkles } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -30,17 +31,26 @@ import { formatMoment } from "@/lib/capability";
 import { RunStatusBadge, RunTrace } from "./shared";
 import type { Turn } from "./use-workbench";
 import { RunProgress } from "./run-progress";
+import { MessageAttachment } from "./message-attachment";
+import { RestoredMessageAttachment } from "./restored-message-attachment";
+import { AIRecordCards } from "./record-cards";
+import { approvalParentId, ApprovalResultMessages } from "./approval-results";
+import type { AIRun } from "@/api/generated/models";
 
 export function ChatFeed({
   messages,
   busy,
   loading,
   onSuggestion,
+  onContinuation,
+  approval,
 }: {
   messages: Turn[];
   busy: boolean;
   loading: boolean;
   onSuggestion: (value: string) => void;
+  onContinuation?: (run: AIRun) => void;
+  approval?: { invocationId: string; card: ReactNode };
 }) {
   const { t, i18n } = useTranslation("ai");
   return (
@@ -138,9 +148,19 @@ export function ChatFeed({
                       >
                         <BubbleContent>
                           {turn.role === "user" ? (
-                            <p className="whitespace-pre-wrap">
-                              {turn.content}
-                            </p>
+                            <div className="space-y-2">
+                              {turn.attachment && (
+                                <MessageAttachment file={turn.attachment} />
+                              )}
+                              {turn.attachmentRunId !== undefined && (
+                                <RestoredMessageAttachment
+                                  runId={turn.attachmentRunId}
+                                />
+                              )}
+                              <p className="whitespace-pre-wrap">
+                                {turn.content}
+                              </p>
+                            </div>
                           ) : (
                             <div className="ai-markdown">
                               <Markdown remarkPlugins={[remarkGfm]}>
@@ -151,6 +171,43 @@ export function ChatFeed({
                         </BubbleContent>
                       </Bubble>
                     )}
+                    {turn.role === "assistant" && turn.run && (
+                      <AIRecordCards run={turn.run} />
+                    )}
+                    {approvalParentId(turn.run) &&
+                      turn.run?.status === "failed" && (
+                        <p role="alert" className="text-sm text-destructive">
+                          {t("approval.continuationFailed")}
+                        </p>
+                      )}
+                    {approvalParentId(turn.run) &&
+                      turn.run?.status === "cancelled" && (
+                        <p
+                          role="status"
+                          className="text-sm text-muted-foreground"
+                        >
+                          {t("approval.continuationCancelled")}
+                        </p>
+                      )}
+                    {turn.run?.invocations.some(
+                      (item) => item.approvalId > 0,
+                    ) && (
+                      <ApprovalResultMessages
+                        run={turn.run}
+                        followUp={
+                          messages.find(
+                            (message) =>
+                              approvalParentId(message.run) === turn.run?.id,
+                          )?.run
+                        }
+                        onContinuation={onContinuation}
+                      />
+                    )}
+                    {approval &&
+                      turn.run?.invocations.some(
+                        (item) => item.invocationId === approval.invocationId,
+                      ) &&
+                      approval.card}
                     {turn.run && !(busy && index === messages.length - 1) && (
                       <>
                         <MessageFooter className="flex-wrap gap-3">

@@ -8,8 +8,6 @@ import {
   AutomationView,
   LegacyAutomationRedirect,
 } from "@/features/ai/automation-view";
-import { KnowledgePage } from "@/features/knowledge/page";
-import { KnowledgeDetailPage } from "@/features/knowledge/detail";
 import "@/features/capabilities/capability.css";
 import { FilesPage, FileDownloadPage } from "@/features/governance/files";
 import {
@@ -33,6 +31,7 @@ import { useTranslation } from "react-i18next";
 import { Loading } from "@/features/identity/shared";
 import { Shell } from "../layouts/shell";
 import { Overview } from "@/features/example/overview";
+import { PageHeading } from "@/components/shared/page-heading";
 // The graph canvas pulls in React Flow and dagre, so the orchestration page is
 // split out instead of inflating the first screen bundle.
 const CapabilityPlansPage = lazy(() =>
@@ -49,8 +48,11 @@ function Architecture() {
   const { t } = useTranslation();
   return (
     <section className="page-intro">
-      <h1>{t("about.title")}</h1>
-      <p>{t("about.description")}</p>
+      <PageHeading
+        title={t("about.title")}
+        includeHome={false}
+        parents={[{ label: t("navigation:overview"), to: "/foundation" }]}
+      />
       <div className="panel prose">
         <p>{t("about.contract")}</p>
         <p>{t("about.auth")}</p>
@@ -61,7 +63,7 @@ function Architecture() {
 }
 function NotFound() {
   const { t } = useTranslation();
-  return <h1>{t("notFound")}</h1>;
+  return <PageHeading title={t("notFound")} />;
 }
 // The AI workbench is the default surface after sign in. An account without the
 // agent grant lands on statistics instead of a workbench it may not open.
@@ -167,8 +169,6 @@ export const router = createBrowserRouter([
                 element: <LegacyAutomationRedirect />,
               },
               ...frontendExtensions.routes,
-              { path: "/knowledge", element: <KnowledgePage /> },
-              { path: "/knowledge/:id", element: <KnowledgeDetailPage /> },
               {
                 path: "/departments",
                 element: (

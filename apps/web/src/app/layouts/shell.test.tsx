@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -15,9 +16,10 @@ describe("application shell", () => {
         </MemoryRouter>
       </I18nextProvider>,
     );
-    await userEvent.selectOptions(
+    await chooseOption(
+      userEvent,
       screen.getByRole("combobox", { name: "Language" }),
-      "zh-CN",
+      "Simplified Chinese",
     );
     expect(screen.getByRole("navigation")).toHaveAccessibleName("主导航");
     expect(screen.getByRole("link", { name: "架构说明" })).toBeVisible();

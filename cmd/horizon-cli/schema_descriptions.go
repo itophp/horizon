@@ -66,7 +66,9 @@ var definitionDescriptions = map[string]struct {
 		"visible": "Condition governing visibility.",
 	}},
 	"RuntimeLayoutProps": {"Layout sizing, spacing and responsive overrides.", map[string]string{
-		"columns": "Grid column template.", "rows": "Grid row template.", "areas": "Named grid areas.",
+		"gridColumns": "Equal-width tracks on a grid layout (12 or 24). Mutually exclusive with columns and areas.",
+		"columnSpan":  "Tracks occupied by this layout in its parent grid. Must fit the parent grid at each breakpoint.",
+		"columns":     "Grid column template.", "rows": "Grid row template.", "areas": "Named grid areas.",
 		"align": "Cross-axis alignment.", "justify": "Main-axis alignment.", "gap": "Spacing between children.",
 		"padding": "Padding inside the container.", "width": "Layout width preset.",
 		"className": "Legacy class for published definitions.", "responsive": "Layout overrides keyed by breakpoint.",

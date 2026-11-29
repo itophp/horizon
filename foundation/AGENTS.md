@@ -50,7 +50,7 @@ AI 任务 SSE 契约在 design/ai.go，传输复用既有 harness.Run 的 Princi
 
 安全相关开发加载 baseline-security，详见 [安全约定](../docs/security.md)。
 
-- Memory Center 按 `docs/security.md` 约束；新增共享作用域或业务来源须先经 Gateway 验证原资源授权并在 SQL 强制可信范围，敏感内容不得进入能力审计、事件或模型历史。`manual-only` 能力不向 Agent 工具目录暴露，网关与执行端都拒绝自动化来源；`internal-only` 且声明 `parent:` 的能力只接受网关注入的父能力，不信任客户端传入的父身份。
+- Memory Center 按 `docs/security.md` 约束。共享范围和来源经 Gateway 验证原资源授权，SQL 强制可信范围。敏感内容不进入审计、事件或模型历史，凭证和一次性证明通过受保护表单交换。`internal-only` 能力由 Gateway 校验固定父能力。
 
 - auth 验证凭证并建立可信 Principal；authorization/Casbin 管资源操作；dataaccess 解析可信范围；repository/sqlc 在 SQL 层强制过滤。四者不可互相省略。
 - 受保护请求默认拒绝；客户端 tenant/organization/department/owner 参数只是已授权范围内的业务输入，不能决定当前身份/权限。新增公开接口须显式说明理由。
@@ -62,7 +62,7 @@ AI 任务 SSE 契约在 design/ai.go，传输复用既有 harness.Run 的 Princi
 
 `system/identity.Entries()` 注册身份能力，Casbin 校验授权与范围，Repository 使用 dbgen，transport 校验会话与 Origin/CSRF。按 [身份决策](../docs/decisions/002-identity-access.md) 保留覆盖替换、管理员保护与即时撤销。资源停用、审计导出、异主体发布和授权复核遵循 [IAM 安全边界](../docs/security.md#iam-上下文机器凭据与外部认证)。风险报告要求人工基身份与正式 ALL。
 
-临时权限与两级目录遵循 [ADR 003](../docs/decisions/003-temporary-access.md)：目录由 `system/identity/catalog.go` 定义并通过 Goa 输出；请求默认只能读取本人记录，独立正式 temporary:approve 才能审批他人。审批不能超出本人正式权限/数据范围，不能自批或再委托临时范围；原始申请和最终批准分开存储。范围在批准时固定解析，每次认证用数据库时间排除过期/撤销记录，deny 优先。修改这些行为必须覆盖 tests/temporary_access_test.go 的负向与并发用例。
+临时权限与目录遵循 [ADR 003](../docs/decisions/003-temporary-access.md) 和 [ADR 019](../docs/decisions/019-capability-permissions.md)：权限点即能力名，`Permission` 只是策略组，目录由 `catalog.go` 绑定注册表时按应用→模块→能力派生；请求默认只读本人记录，独立正式 temporary:approve 才能审批他人。审批不能超出本人正式权限/数据范围，不能自批或再委托临时范围；原始申请和最终批准分开存储。范围在批准时固定解析，每次认证用数据库时间排除过期/撤销记录，deny 优先。修改这些行为必须覆盖 tests/temporary_access_test.go 的负向与并发用例。
 
 
 IAM 上下文为租户和可选组织绑定。身份应用持有名片和部门。组织专属能力在数据层按可信组织实施范围，`ALL` 限于当前组织。临时授权只用租户和本人范围。授权变更补齐允许与拒绝测试。
@@ -85,7 +85,7 @@ IAM 上下文为租户和可选组织绑定。身份应用持有名片和部门�
 Capability-Centric 平台按 [ADR 015](../docs/decisions/015-capability-centric-platform.md)：
 
 - 业务动作只注册一次，入口是各模块的 `Entries()`（`system/*、../applications/* 与 integrations/*` 与 `system/identity`）；`gateway` 是唯一运行时入口，负责身份、权限、Schema、幂等、风险/审批、执行、Outbox 与审计。业务模块不得再暴露自己的 REST 端点。
-- 能力声明名称、版本、输入/输出 Schema、权限、风险、审批、幂等、成功事件、可审计字段及编排元数据 `Layer`（必填）、`Kind`、`Reads`、`Writes`、`Effect`、`RetrySafe`。其余字段的保守推导见 [ADR 016](../docs/decisions/016-capability-taxonomy-and-orchestration.md)。`/api/capabilities/{name}/invocations` 是唯一业务写入口。
+- 能力声明名称、版本、输入/输出 Schema、权限、风险、审批、幂等、成功事件、可审计字段及编排元数据 `Layer`（必填）、`Kind`、`Reads`、`Writes`、`Effect`、`RetrySafe`。其余字段的保守推导见 [ADR 016](../docs/decisions/016-capability-taxonomy-and-orchestration.md)。业务写入统一经 Gateway。
 - 可独立执行的动作必须注册为能力，不允许只以 service 方法或 handler 形式存在；能力之间只经 `gateway.Invoke` 互调，禁止 `registry.Resolve` 后直接调 handler，或绕过能力直连 `dbgen`/`pool`/领域服务。内层 `Origin` 由 Gateway 强制为 `OriginCapability`、深度 +1、写能力确定性幂等键；`TxExecutor` 内禁止再调 Gateway。分层判据与六条约束见 [能力拆分与组合](../docs/capability-composition.md)。
 - 模块构造早于 `gateway.New`，编排能力用 `AttachGateway` 在 `gateway.New` 之后回填；`gateway` 为 nil 时返回 `unavailable`，不得静默降级为直连数据。
 - 新模块的原子写能力使用 `TxExecutor`，业务数据与 `cap_outbox` 同事务。同步组合用非事务 Executor；编排受理可用仅写运行状态的事务，事务内不执行节点。既有 settings/dictionaries/files/notifications/mcp 由领域服务自持事务，提交后写 Outbox，保持可追踪并按 best effort 边界说明。
@@ -97,8 +97,7 @@ Capability-Centric 平台按 [ADR 015](../docs/decisions/015-capability-centric-
 - 改状态列的写能力必须绑定 `Transition.Capability`；由 worker 驱动的转移留空并作为事实输出。状态只能经转移改变的才用 `state`，一次调用可任意改值的按业务枚举处理。
 - 事件携带 `correlationId`、`causationId`、`triggerDepth`；Trigger 按 policy+event 去重并受 `maxDepth` 限制。Outbox 至少一次投递，消费端按 `(tenant_id, event_id)` 去重。
 - `ai_runs` 与 `cap_invocations` 用 correlation id 关联，AI 失败不得改写已成功的业务结果。事件、审批只投影本人或具备审批权限者可见的数据。
-- 新增 `/api/capabilities`、`/api/ai` 端点并入 `guardedPath` 与权限目录，并补 `tests/ai_platform_test.go` 的允许/拒绝、跨租户、并发幂等与审批用例。
-
+- `/api/capabilities`、`/api/ai` 接入 `guardedPath` 和权限目录，补允许/拒绝、跨租户、并发幂等和审批测试。匿名入口遵循[安全规则](../docs/security.md#匿名能力调用)。
 
 ## 流程规格与生成
 
@@ -116,7 +115,7 @@ Capability-Centric 平台按 [ADR 015](../docs/decisions/015-capability-centric-
 
 ## Application Runtime
 
-应用定义由所属业务模块贡献，底座装配在 `runtime/app/`，协议与校验在 `kernel/applicationruntime/`，发布与授权投影在 `system/applicationruntime/`。页面协议使用 V3，公共 TS 类型和结构校验从 Go 契约生成。平台控制台只承载平台视角，业务区块由所属应用贡献；可信组件由插件 `RegisterUIContracts` 注册，`trustedContracts()` 缓存随注册失效，内核不保留业务组件名。目录按应用、页面、Provider 和动作的实际权限投影，页面定义不能扩大权限或替代 SQL 数据范围；页面动作仍经 Gateway。创建/编辑分别用能力 I/O，派生字段只读，普通更新不依赖状态转移存在。批量组合须经注入的 Gateway 调用器执行子能力，禁止把多个独立事务称为原子事务；operationId/子幂等键与外层调用重放按 ADR 018 区分。
+业务模块贡献定义。装配见 `runtime/app/`，V3 协议见 `kernel/applicationruntime/`，发布和投影见 `system/applicationruntime/`。Go 生成 TS 类型和校验。列配置见[安全规则](../docs/security.md#runtime-表格列配置)。平台控制台只承载平台视角，业务区块由所属应用贡献；可信组件由插件 `RegisterUIContracts` 注册，`trustedContracts()` 缓存随注册失效，内核不保留业务组件名。目录按应用、页面、Provider 和动作的实际权限投影，页面定义不能扩大权限或替代 SQL 数据范围；页面动作仍经 Gateway。创建/编辑分别用能力 I/O，派生字段只读，普通更新不依赖状态转移存在。批量组合须经注入的 Gateway 调用器执行子能力，禁止把多个独立事务称为原子事务；operationId/子幂等键与外层调用重放按 ADR 018 区分。
 
 Runtime 定义存储见 [数据库版本实施记录](../docs/application-runtime-database.md)。数据库版本不可覆盖更新；生命周期状态和配置内容分别使用运行修订与四级版本，部署重启不得覆盖业务应用的已发布定制。平台托管的基本应用按 `base_applications.go` 平台自有包 + 插件 `Catalog.Managed` 分类（托管语义见上节）。应用版本升级须同步 provisioning 模板迁移，否则部署间新建租户按旧版本 provision 而拿不到发布头。system-only 能力仅允许系统账号及事件来源，不能借用要求固定父能力的 internal-only 标签。
 
@@ -127,7 +126,7 @@ Runtime 定义存储见 [数据库版本实施记录](../docs/application-runtim
 
 ## 执行方案管理
 
-`system/executionplans` 按 docs/security.md 实施独立正式权限、目标权限、人工专用和租户/本人隔离；绑定 revision、历史及 Outbox 同事务。Workflow/Graph 仅引用固定注册版本，受理原子写调用/运行/检查点并固定方案；Native 校验原 invocation/runId，Native/Pinned 均走完整 Gateway。只投影成功 Native 结果，不重复事件；恢复不读取新绑定。事务校验复用 Queries，不借池连接或调 Gateway。模板限制见 docs/capability-flexible-orchestration-implementation.md（链接从仓库根解析）。
+`system/executionplans` 按 docs/security.md 实施独立正式权限、目标权限、风险审批和租户/本人隔离；绑定 revision、历史及 Outbox 同事务。Workflow/Graph 仅引用固定注册版本，受理原子写调用/运行/检查点并固定方案；Native 校验原 invocation/runId，Native/Pinned 均走完整 Gateway。只投影成功 Native 结果，不重复事件；恢复不读取新绑定。事务校验复用 Queries，不借池连接或调 Gateway。模板限制见 docs/capability-flexible-orchestration-implementation.md（链接从仓库根解析）。
 
 ## 底座评审重点
 

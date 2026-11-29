@@ -1,8 +1,10 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { contentRenderers } from "./shadcn-content";
 import { fieldRenderers } from "./shadcn-fields";
 import { overlayRenderers } from "./shadcn-overlays";
 import { compositeRenderers } from "./shadcn-composites";
-import type { ComponentProps, ReactNode } from "react";
+import { useContext, type ComponentProps, type ReactNode } from "react";
+import { ProtocolRuntimeContext } from "./protocol-page";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { SecurityPanel } from "@/features/identity/security-panel";
@@ -14,7 +16,6 @@ import { useSession } from "@/features/identity/auth";
 import {
   DataTable,
   ListSearch,
-  PageHeading,
   ShortDate,
   StatusBadge,
   type AdminColumn,
@@ -36,6 +37,7 @@ import {
   SettingsPanel,
   WebMcpPanel,
 } from "./platform-panels";
+import { MenuOrderPanel } from "./menu-order-panel";
 import { AIAnalysisPanel, AIResultComponent } from "./ai-components";
 import { ItemListComponent } from "./item-list";
 import { ChangeListForm } from "./change-list-form";
@@ -53,7 +55,9 @@ import {
   type ComponentRendererProps,
 } from "./component-registry";
 import { CalendarDays } from "lucide-react";
+import { registerKnowledgeComponents } from "@/features/knowledge/runtime-components";
 import { useConfiguration } from "@/features/governance/runtime";
+import { useRuntimeTableColumns } from "./table-columns";
 import {
   DistributionPie,
   HorizontalBars,
@@ -93,11 +97,13 @@ function PageHeadingComponent({
   props,
   data,
   dataMap,
+  readOnly,
 }: ComponentRendererProps) {
   const { field } = useContentFields(dataMap);
   const { t, i18n } = useTranslation(["runtime", "admin"]);
   const config = useConfiguration();
   const session = useSession();
+  const heading = useContext(ProtocolRuntimeContext)?.heading;
   const [, setParams] = useSearchParams();
   const actions =
     (props.actions as {
@@ -110,17 +116,10 @@ function PageHeadingComponent({
   return (
     <PageHeading
       title={t(text(props.titleKey))}
-      subtitle={
-        props.subtitleKey
-          ? t(
-              text(props.subtitleKey),
-              props.subtitleAccountName === true
-                ? { name: session.account.username }
-                : {},
-            )
-          : ""
-      }
+      parents={heading?.parents}
+      includeHome={heading?.includeHome}
     >
+      {heading?.children}
       {props.showCurrentDate === true && (
         <span className="date-chip">
           <CalendarDays size={14} aria-hidden />
@@ -152,7 +151,7 @@ function PageHeadingComponent({
             >
               {t(text(action.labelKey))}
             </Button>
-          ) : (
+          ) : readOnly ? null : (
             <Button
               key={action.labelKey}
               type="button"
@@ -194,20 +193,15 @@ function SearchComponent({
   );
 }
 
-interface TableComponentProps {
-  props: Record<string, unknown>;
-  data?: unknown;
-  readOnly: boolean;
-  emit: (event: string, payload?: unknown) => void;
-}
-
 function DataTableComponent({
   props,
   data,
   readOnly,
   emit,
-}: TableComponentProps) {
+  componentId,
+}: ComponentRendererProps) {
   const { t } = useTranslation(["runtime", "admin"]);
+  const dynamic = useRuntimeTableColumns({ componentId, readOnly });
   const source = Array.isArray(props.items)
     ? props.items
     : Array.isArray(data)
@@ -235,27 +229,35 @@ function DataTableComponent({
       id: Number.isFinite(numericId) ? numericId : index,
     };
   });
-  const adminColumns: AdminColumn<ProtocolRecord>[] = columns.map(
-    (column: ProtocolTableColumn) => ({
+  const adminColumns: AdminColumn<ProtocolRecord>[] = columns
+    .filter((column) => !dynamic.hidden.has(column.name))
+    .map((column: ProtocolTableColumn) => ({
       id: column.name,
       header: column.labelKey ? t(column.labelKey) : column.name,
       cell: (row) => renderCell(column, row, t),
       style: column.width ? { width: column.width } : undefined,
       className: column.className,
-    }),
-  );
+    }));
+  const editor = dynamic.editor(columns);
   return (
-    <DataTable
-      rows={rows}
-      columns={adminColumns}
-      selectable={props.selectable === true}
-      serverPage={props.serverPage === true}
-      onRowClick={
-        props.rowEvent && !readOnly
-          ? (row) => emit(text(props.rowEvent), row)
-          : undefined
-      }
-    />
+    <>
+      {editor && (
+        <div className="table-toolbar">
+          <div className="toolbar-right ml-auto">{editor}</div>
+        </div>
+      )}
+      <DataTable
+        rows={rows}
+        columns={[...adminColumns, ...dynamic.grid(new Set())]}
+        selectable={props.selectable === true}
+        serverPage={props.serverPage === true}
+        onRowClick={
+          props.rowEvent && !readOnly
+            ? (row) => emit(text(props.rowEvent), row)
+            : undefined
+        }
+      />
+    </>
   );
 }
 
@@ -430,6 +432,7 @@ export function createAdminRegistry(): ComponentRegistry {
   registry.register("identity-security-panel", "1.0", SecurityPanel);
   registry.register("identity-governance-panel", "1.0", PolicyPanel);
   registry.register("dictionary-panel", "1.0", DictionaryPanel);
+  registry.register("menu-order-panel", "1.0", MenuOrderPanel);
   registry.register("remote-mcp-panel", "1.0", RemoteMcpPanel);
   registry.register("webmcp-panel", "1.0", WebMcpPanel);
   registry.register("mail-compose-form", "1.0", ComposePanel);
@@ -451,5 +454,6 @@ export function createAdminRegistry(): ComponentRegistry {
   })) {
     registry.register(name, "1.0", renderer);
   }
+  registerKnowledgeComponents(registry);
   return registry;
 }

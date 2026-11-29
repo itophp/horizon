@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,12 +39,17 @@ const (
 	MaxDepth = 8
 )
 
+const anonymousKeyPrefix = "anonymous:"
+
+var anonymousKeyPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
 // Request is one invocation request. Security fields are not part of it: the
 // principal comes from the trusted context, the origin from the adapter.
 type Request struct {
 	executionBinding    contracts.ExecutionBinding
 	authorizationOrigin contracts.Origin
 	authorization       *identity.AuthorizationDecision
+	secureSession       string
 	Runtime             *contracts.RuntimeReference
 	Name                string
 	Version             string
@@ -105,7 +111,19 @@ func New(options Options) *Gateway {
 func (g *Gateway) Invoke(ctx context.Context, request Request) (*contracts.Result, error) {
 	return g.invoke(ctx, request, nil)
 }
+
+// InvokeAnonymous uses the deployment workspace and the visitor's own grantless context.
+func (g *Gateway) InvokeAnonymous(ctx context.Context, name, version string, input contracts.Input, key, correlationID string) (*contracts.Result, error) {
+	return g.Invoke(identity.WithAnonymousPrincipal(ctx), Request{
+		Name: name, Version: version, Input: input, IdempotencyKey: key,
+		Origin: contracts.OriginAnonymous, CorrelationID: correlationID,
+	})
+}
+
 func (g *Gateway) invoke(ctx context.Context, request Request, selection *contracts.ExecutionBinding) (*contracts.Result, error) {
+	if request.Origin == contracts.OriginAgent {
+		ctx = WithModelContext(ctx)
+	}
 	parent, hasParent := CurrentInvocation(ctx)
 	if err := inheritRequest(ctx, &request); err != nil {
 		return nil, err
@@ -113,6 +131,12 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
+	}
+	if p.IsAnonymous() != (request.Origin == contracts.OriginAnonymous) {
+		return nil, contracts.Problem("forbidden")
+	}
+	if p.IsAnonymous() && request.Version == "" {
+		return nil, contracts.Problem("invalid")
 	}
 	if g.identity != nil && p.Account.ID > 0 {
 		var refreshed *identity.Principal
@@ -146,6 +170,23 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		request.IdempotencyKey = ""
 	}
 	definition := entry.Definition
+	if p.IsAnonymous() {
+		if !definition.AllowsAnonymous() {
+			return nil, contracts.Problem("not_found")
+		}
+		if definition.ReadOnly {
+			request.IdempotencyKey = ""
+		} else {
+			if !anonymousKeyPattern.MatchString(request.IdempotencyKey) {
+				return nil, contracts.Problem("invalid")
+			}
+			request.IdempotencyKey = anonymousKeyPrefix + contracts.Digest(contracts.Input{"version": definition.Version, "key": request.IdempotencyKey})
+		}
+		direct := contracts.DefaultExecutionBinding(definition)
+		selection = &direct
+	} else if strings.HasPrefix(request.IdempotencyKey, anonymousKeyPrefix) {
+		return nil, contracts.Problem("invalid")
+	}
 	if request.Origin == contracts.OriginAutomation {
 		if p.MachineCredentialID() == "" || !serviceAutomationTarget(entry) {
 			g.observeDenied(ctx, p, request, definition.Name, "service_automation_scope")
@@ -194,16 +235,20 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 			return nil, contracts.Problem("forbidden")
 		}
 	}
-	if slices.Contains(definition.Tags, "manual-only") && request.Origin != contracts.OriginHumanUI && request.Origin != contracts.OriginAPI && request.Origin != contracts.OriginApproval {
-		g.observeDenied(ctx, p, request, definition.Name, "origin")
-		return nil, contracts.Problem("forbidden")
-	}
 	caller := callerOf(p)
-	if (definition.Permission != "" && !p.Can(definition.Permission)) || !caller.Allowed(definition.Permission) {
+	if !p.MayInvoke(definition) || !caller.Allowed(definition.Authority()) {
 		g.observeDenied(ctx, p, request, definition.Name, "permission")
 		return nil, contracts.Problem("forbidden")
 	}
-	if err = definition.Input.Validate(request.Input); err != nil {
+	inputSchema := definition.Input
+	if modelContext(ctx) && (inputSchema.NeedsConfidentialInput(request.Input) || definition.Output.HasConfidentialFields()) {
+		request.secureSession = secureInputSession(ctx, p, request, definition)
+		if request.secureSession == "" {
+			return nil, contracts.Problem("secure_exchange_required")
+		}
+		inputSchema = inputSchema.ModelInput()
+	}
+	if err = inputSchema.Validate(request.Input); err != nil {
 		return nil, contracts.Problem("invalid")
 	}
 	if err = g.checkEntry(ctx, dbgen.New(g.pool), p, entry, request, false); err != nil {
@@ -233,6 +278,9 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		g.observeDenied(ctx, p, request, definition.Name, "policy")
 		return nil, contracts.Problem(decision.Code)
 	}
+	if request.secureSession != "" && decision.Approval != contracts.ApprovalConfirm {
+		return nil, contracts.Problem("forbidden")
+	}
 	if definition.TransientResult && !definition.ReadOnly && decision.Approval != contracts.ApprovalAuto {
 		return nil, contracts.Problem("forbidden")
 	}
@@ -260,6 +308,9 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	if err != nil {
 		return nil, err
 	}
+	if request.secureSession != "" && request.executionBinding.Plan.Mode != "direct" {
+		return nil, contracts.Problem("secure_exchange_required")
+	}
 	if len(definition.RowFilterAttributes) > 0 && request.executionBinding.Plan.Mode != "direct" {
 		return nil, contracts.Problem("forbidden")
 	}
@@ -272,7 +323,10 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		traceID = identifier("trace_")
 	}
 	invocationID := identifier("inv_")
-	redacted, err := json.Marshal(definition.Redact(request.Input))
+	var redacted json.RawMessage = []byte(`{}`)
+	if !p.IsAnonymous() {
+		redacted, err = json.Marshal(definition.Redact(request.Input))
+	}
 	if err != nil {
 		return nil, contracts.Problem("internal")
 	}
@@ -301,7 +355,7 @@ func (g *Gateway) validateRequest(request *Request) error {
 		return contracts.Problem("invalid")
 	}
 	switch request.Origin {
-	case contracts.OriginCapability, contracts.OriginHumanUI, contracts.OriginAgent, contracts.OriginWorkflow, contracts.OriginAPI, contracts.OriginEvent, contracts.OriginApproval, contracts.OriginAutomation:
+	case contracts.OriginCapability, contracts.OriginHumanUI, contracts.OriginAgent, contracts.OriginWorkflow, contracts.OriginAPI, contracts.OriginEvent, contracts.OriginApproval, contracts.OriginAutomation, contracts.OriginAnonymous:
 	default:
 		return contracts.Problem("invalid")
 	}
@@ -340,7 +394,7 @@ func (g *Gateway) replay(ctx context.Context, p *identity.Principal, definition 
 		if len(row.Result) > 0 {
 			_ = json.Unmarshal(row.Result, &stored)
 		}
-		if !definition.TransientResult {
+		if !definition.TransientResult && !p.IsAnonymous() {
 			result.Data, err = projectOutput(p, definition, stored.Data)
 			if err != nil {
 				return nil, false, err
@@ -392,7 +446,7 @@ func isConflict(err error) bool {
 // requestApproval books the invocation and the confirmation card in one
 // transaction, so a pending call never exists without its approval.
 func (g *Gateway) requestApproval(ctx context.Context, p *identity.Principal, entry registry.Entry, request Request, invocationID, traceID, digest string, redacted json.RawMessage, kind contracts.Approval) (*contracts.Result, error) {
-	arguments, err := g.approvalArguments(p.TenantID, invocationID, entry.Definition, request.Input)
+	arguments, err := g.approvalArguments(p.TenantID, invocationID, entry.Definition, request.Input, request.secureSession)
 	if err != nil {
 		return nil, err
 	}
@@ -474,6 +528,11 @@ func (g *Gateway) requestApproval(ctx context.Context, p *identity.Principal, en
 // Decide approves or rejects a pending card and, on approval, resumes the exact
 // payload under the requester's re-resolved authority.
 func (g *Gateway) Decide(ctx context.Context, id int64, approve bool, note string) (*contracts.Result, error) {
+	return g.DecideWithSecureInput(ctx, id, approve, note, nil)
+}
+
+// DecideWithSecureInput completes a pending protected form through the original approval and invocation.
+func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve bool, note string, values map[string]string) (*contracts.Result, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
@@ -514,6 +573,10 @@ func (g *Gateway) Decide(ctx context.Context, id int64, approve bool, note strin
 		_ = g.approvals.Expire(ctx, p.TenantID)
 		return nil, contracts.Problem("conflict")
 	}
+	secureInput, err := g.confirmSecureInput(card, p, approve, note, values)
+	if err != nil {
+		return nil, err
+	}
 	decided, err := g.approvals.Decide(ctx, p.TenantID, id, p.Account.ID, approve, strings.TrimSpace(note))
 	if err != nil {
 		return nil, err
@@ -540,14 +603,19 @@ func (g *Gateway) Decide(ctx context.Context, id int64, approve bool, note strin
 		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "forbidden")
 		return nil, contracts.Problem("forbidden")
 	}
-	input, err := g.openApprovalArguments(card, entry.Definition)
+	input := secureInput
+	if input == nil {
+		input, err = g.openApprovalArguments(card, entry.Definition)
+	}
 	if err != nil || entry.Definition.Input.Validate(input) != nil {
 		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "invalid")
 		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "invalid", 0)
 		return nil, contracts.Problem("invalid")
 	}
 	var requester *identity.Principal
-	if trace.MachineCredentialID != "" {
+	if secureInput != nil {
+		requester = p
+	} else if trace.MachineCredentialID != "" {
 		requester, err = g.identity.PrincipalForMachineInvocation(ctx, p.TenantID, card.AccountID, trace.MachineCredentialID, trace.AgentDelegationID)
 	} else {
 		requester, err = g.identity.PrincipalForBoundTask(ctx, p.TenantID, card.AccountID, card.IdentityBindingID)
@@ -558,6 +626,9 @@ func (g *Gateway) Decide(ctx context.Context, id int64, approve bool, note strin
 		return nil, contracts.Problem("forbidden")
 	}
 	resumed := requestFrom(card, trace, input)
+	if secureInput == nil && resumed.authorizationOrigin == contracts.OriginAgent {
+		ctx = WithModelContext(ctx)
+	}
 	if err = g.checkEntry(ctx, dbgen.New(g.pool), requester, entry, resumed, false); err != nil {
 		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, contracts.Code(err))
 		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, contracts.Code(err), 0)
@@ -568,7 +639,7 @@ func (g *Gateway) Decide(ctx context.Context, id int64, approve bool, note strin
 		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "forbidden", 0)
 		return nil, err
 	}
-	if (entry.Definition.Permission != "" && !requester.Can(entry.Definition.Permission)) || !callerOf(requester).Allowed(entry.Definition.Permission) {
+	if !requester.MayInvoke(entry.Definition) || !callerOf(requester).Allowed(entry.Definition.Authority()) {
 		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "forbidden")
 		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "forbidden", 0)
 		return nil, contracts.Problem("forbidden")
@@ -608,6 +679,15 @@ func requestFrom(card *approval.Approval, trace dbgen.CapInvocationTraceRow, inp
 
 // Definitions is the catalogs a caller may use.
 func (g *Gateway) Definitions(ctx context.Context) ([]contracts.Definition, error) {
+	return g.definitions(ctx, false)
+}
+
+// AgentDefinitions projects the shared catalog for a workspace Agent.
+func (g *Gateway) AgentDefinitions(ctx context.Context) ([]contracts.Definition, error) {
+	return g.definitions(ctx, true)
+}
+
+func (g *Gateway) definitions(ctx context.Context, agent bool) ([]contracts.Definition, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
@@ -616,9 +696,31 @@ func (g *Gateway) Definitions(ctx context.Context) ([]contracts.Definition, erro
 	if err != nil {
 		return nil, err
 	}
+	caller := callerOf(p)
+	var definitions []contracts.Definition
+	if agent {
+		definitions = g.registry.DiscoverAutomated(caller)
+	} else {
+		definitions = g.registry.Discover(caller)
+	}
+	q := dbgen.New(g.pool)
+	type availabilityKey struct {
+		installation, application string
+		organizationScoped        bool
+	}
+	availability := map[availabilityKey]bool{}
 	out := []contracts.Definition{}
-	for _, d := range g.registry.Discover(callerOf(p)) {
-		if !disabled[d.Entity] && g.available(ctx, dbgen.New(g.pool), p, d, false) == nil {
+	for _, d := range definitions {
+		if disabled[d.Entity] || (agent && !g.allowsAgent(p, caller, d)) {
+			continue
+		}
+		key := availabilityKey{d.Installation, d.Application, slices.Contains(d.Tags, contracts.OrganizationScopedTag)}
+		available, checked := availability[key]
+		if !checked {
+			available = g.available(ctx, q, p, d, false) == nil
+			availability[key] = available
+		}
+		if available {
 			d.Input = contracts.AuthorizedSchema(d.Input, d.InputAccess, p.Can)
 			if d.Input == nil {
 				continue
@@ -633,20 +735,11 @@ func (g *Gateway) Definitions(ctx context.Context) ([]contracts.Definition, erro
 	return out, nil
 }
 
-// AutomatedDefinitions returns the same eligible capability catalog used by the AI assistant.
-func (g *Gateway) AutomatedDefinitions(ctx context.Context) ([]contracts.Definition, error) {
-	p, err := identity.Current(ctx)
-	if err != nil {
-		return nil, contracts.Problem("unauthenticated")
-	}
-	disabled, err := g.disabledResources(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	discovered := g.registry.DiscoverAutomated(callerOf(p))
-	return slices.DeleteFunc(discovered, func(d contracts.Definition) bool {
-		return disabled[d.Entity] || (p.ActingOrganization.OrganizationID != 0 && !slices.Contains(d.Tags, contracts.OrganizationScopedTag))
-	}), nil
+func (g *Gateway) allowsAgent(p *identity.Principal, caller contracts.Caller, d contracts.Definition) bool {
+	return !p.IsAnonymous() && !p.IsDedicatedWorker() && d.AllowsOrigin(contracts.OriginAgent) &&
+		!slices.Contains(d.Tags, "durable-system") &&
+		(!slices.Contains(d.Tags, identity.PlatformOperatorTag) || (g.identity != nil && g.identity.IsPlatformOperator(p))) &&
+		policy.Admit(d, caller, contracts.OriginAgent).Allowed
 }
 
 // Entities is the metadata projection for the caller.
@@ -729,6 +822,9 @@ func identifier(prefix string) string {
 }
 
 func approvalActionKey(r Request) string {
+	if r.secureSession != "" {
+		return "secure:" + contracts.Digest(contracts.Input{"key": r.IdempotencyKey, "session": r.secureSession})
+	}
 	if strings.HasPrefix(r.IdempotencyKey, "orch:") || strings.HasPrefix(r.Name, "orchestration.workflow.") {
 		return r.IdempotencyKey
 	}

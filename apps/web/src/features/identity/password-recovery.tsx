@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, LoaderCircle, Mail, X } from "lucide-react";
@@ -116,10 +117,13 @@ export function PasswordRecovery({
                 </label>
                 <label className="form-field">
                   <span>{t("admin:recovery.channel")}</span>
-                  <select name="channel">
-                    <option value="email">{t("admin:fields.email")}</option>
-                    <option value="sms">{t("admin:recovery.phone")}</option>
-                  </select>
+                  <ChoiceSelect
+                    name="channel"
+                    options={[
+                      { value: "email", label: t("admin:fields.email") },
+                      { value: "sms", label: t("admin:recovery.phone") },
+                    ]}
+                  />
                 </label>
               </>
             ) : (

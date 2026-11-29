@@ -493,50 +493,6 @@
   stop-color: var(--app-green);
   stop-opacity: 0.02;
 }
-.sc-toast-stack {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  pointer-events: none;
-}
-.sc-toast {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 280px;
-  max-width: min(380px, calc(100vw - 32px));
-  padding: 12px 12px 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--app-line);
-  background: var(--app-panel);
-  box-shadow: 0 10px 32px #0000001f;
-  font-size: 12px;
-  pointer-events: auto;
-  animation: sc-toast-in 0.18s ease;
-}
-.sc-toast-success > svg {
-  color: var(--app-green);
-}
-.sc-toast-error > svg {
-  color: var(--sc-red);
-}
-.sc-toast button {
-  margin-left: auto;
-}
-@keyframes sc-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
 .sc-command-dialog {
   max-width: 560px;
   top: 14vh;
@@ -569,7 +525,7 @@
   color: var(--app-muted);
   margin-bottom: 2px;
 }
-.sc-command-item[data-active] {
+.sc-command-item[aria-selected="true"] {
   background: var(--app-subtle);
 }
 .sc-command-empty {
@@ -614,12 +570,5 @@
   .sc-donut {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-  }
-  .sc-toast-stack {
-    right: 16px;
-    bottom: 16px;
-  }
-  .sc-toast {
-    min-width: 0;
   }
 }

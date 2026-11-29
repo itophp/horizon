@@ -12,7 +12,11 @@ import (
 func TestSessionGuardCoversEveryAuthenticatedSurface(t *testing.T) {
 	for path, guarded := range map[string]bool{
 		"/api/capabilities":               true,
-		"/api/capabilities/x/invocations": true,
+		"/api/capabilities/x":             true,
+		"/api/capabilities/machine/x":     true,
+		"/api/capabilities/history":       true,
+		"/api/capabilities/history/inv_x": true,
+		"/api/public/capabilities/x":      false,
 		"/api/capabilities/approvals":     true,
 		"/api/assistant/status":           true,
 		"/api/assistant/chat":             true,
@@ -27,6 +31,28 @@ func TestSessionGuardCoversEveryAuthenticatedSurface(t *testing.T) {
 	} {
 		if got := guardedPath(path); got != guarded {
 			t.Fatalf("%s guarded = %v, want %v", path, got, guarded)
+		}
+	}
+}
+
+func TestCapabilityPostRoutesMatchOneName(t *testing.T) {
+	for _, tc := range []struct {
+		method, path     string
+		session, machine bool
+	}{
+		{http.MethodPost, "/api/capabilities/x", true, false},
+		{http.MethodPost, "/api/capabilities/machine/x", false, true},
+		{http.MethodPost, "/api/capabilities/machine/x/extra", false, false},
+		{http.MethodPost, "/api/public/capabilities/x", false, false},
+		{http.MethodPost, "/api/capabilities/approvals/1/decisions", false, false},
+		{http.MethodGet, "/api/capabilities/history", false, false},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, nil)
+		if session := isCapabilityPost(r, "/api/capabilities/"); session != tc.session {
+			t.Errorf("%s %s: session route = %t, want %t", tc.method, tc.path, session, tc.session)
+		}
+		if machine := isCapabilityPost(r, "/api/capabilities/machine/"); machine != tc.machine {
+			t.Errorf("%s %s: machine route = %t, want %t", tc.method, tc.path, machine, tc.machine)
 		}
 	}
 }

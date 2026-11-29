@@ -151,7 +151,7 @@ func (s *Service) record(ctx context.Context, tenant string, row dbgen.GovFileRo
 func strconvID(v int64) string { return strconv.FormatInt(v, 10) }
 func (s *Service) List(ctx context.Context, _ *ListPayload) (res []*ManagedFile, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "files:read", false)
+	p, scope, err := s.Identity.Authorize(ctx, "file.list.read", false)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (s *Service) List(ctx context.Context, _ *ListPayload) (res []*ManagedFile,
 }
 func (s *Service) Drivers(ctx context.Context, _ *DriversPayload) (res []*StorageDriver, err error) {
 	defer apiError(&err)
-	if _, _, err = s.Identity.Authorize(ctx, "settings:read", true); err != nil {
+	if _, _, err = s.Identity.Authorize(ctx, "settings.workspace.read", true); err != nil {
 		return nil, err
 	}
 	s.Storage.mu.RLock()
@@ -271,7 +271,7 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 }
 func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *ManagedFile, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "files:create", true)
+	p, scope, err := s.Identity.Authorize(ctx, "file.upload", true)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +386,7 @@ func (s *Service) read(ctx context.Context, tenant string, row dbgen.GovFileRow)
 }
 func (s *Service) Content(ctx context.Context, payload *ContentPayload) (res *FileContent, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "files:read", false)
+	p, scope, err := s.Identity.Authorize(ctx, "file.content.read", false)
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +402,7 @@ func (s *Service) Content(ctx context.Context, payload *ContentPayload) (res *Fi
 }
 func (s *Service) Remove(ctx context.Context, payload *RemovePayload) (err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "files:delete", true)
+	p, scope, err := s.Identity.Authorize(ctx, "file.delete", true)
 	if err != nil {
 		return err
 	}
@@ -441,7 +441,7 @@ func (s *Service) Purge(ctx context.Context) error {
 	return nil
 }
 func (s *Service) ValidateLogo(ctx context.Context, p *identity.Principal, id int64, _ governance.Target) error {
-	scope, err := s.Identity.ScopeFor(ctx, p, "files:read", true)
+	scope, err := s.Identity.ScopeFor(ctx, p, "file.content.read", true)
 	if err != nil {
 		return err
 	}

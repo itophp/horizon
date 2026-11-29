@@ -17,14 +17,14 @@ export function KnowledgeSearchForm({
     <form
       role="search"
       aria-label={t("list.search")}
-      className="mb-3 flex flex-wrap items-center gap-2"
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         onSearch(draft.trim());
       }}
     >
       <Input
-        className="min-w-48 flex-1"
+        className="min-w-48 flex-1 max-sm:basis-full"
         type="search"
         aria-label={t("list.keyword")}
         placeholder={t("list.keyword")}

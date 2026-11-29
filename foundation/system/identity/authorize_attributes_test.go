@@ -12,13 +12,13 @@ import (
 )
 
 func TestAuthorizationRequiresFreshResourceAttributes(t *testing.T) {
-	p, err := NewPrincipal(&genidentity.AccountRecord{ID: 5}, "tenant-test", []*genidentity.PermissionGrant{
-		{Permission: "accounts:read", Effect: "allow", Scope: "ALL"},
-	})
+	p, err := newPrincipal(&genidentity.AccountRecord{ID: 5}, "tenant-test", "", []*genidentity.PermissionGrant{
+		{Permission: "identity.accounts.read", Effect: "allow", Scope: "ALL"},
+	}, []string{"identity.accounts.read"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := AuthorizationInput{Principal: p, Action: "identity.resource.read", Permission: "accounts:read", Resource: "account", ResourceID: 8, Environment: contracts.OriginHumanUI}
+	base := AuthorizationInput{Principal: p, Action: "identity.accounts.read", Permission: "identity.accounts.read", Resource: "account", ResourceID: 8, Environment: contracts.OriginHumanUI}
 	rules := []authorizationRule{
 		{Action: base.Action, Resource: base.Resource, Effect: "require_attribute", Attribute: "environment.origin", Equals: "human-ui"},
 		{Action: base.Action, Resource: base.Resource, Effect: "require_attribute", Attribute: "resource.classification", Equals: "public"},

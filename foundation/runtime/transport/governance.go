@@ -31,6 +31,7 @@ import (
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/governance"
 	memorysystem "horizon/foundation/system/memory"
+	"horizon/foundation/system/navigation"
 	"horizon/internal/repository/dbgen"
 	"net/http"
 	"strings"
@@ -73,13 +74,14 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	memoryModule.AttachIdentity(core.Identity)
 	plugins := registration.Plugins
 	if plugins != nil {
-		if err := core.Identity.ConfigurePluginPermissions(plugins.Catalog.Permissions); err != nil {
+		if err := core.Identity.ConfigurePluginPermissions(plugins.Catalog); err != nil {
 			panic(err)
 		}
 	}
 	runtimeModule := &applicationruntime.Module{}
 	automationModule := &automation.Module{Pool: core.Pool, Core: core}
-	entries := (app.CapabilityModules{Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule}).Entries()
+	navigationModule := navigation.New(core.Pool)
+	entries := (app.CapabilityModules{Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule, Navigation: navigationModule}).Entries()
 	catalog := registry.New(entries)
 	if err := catalog.Err(); err != nil {
 		panic("capability catalog is invalid: " + err.Error())
@@ -161,6 +163,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 		panic(err)
 	}
 	memoryModule.AttachGateway(dispatcher)
+	navigationModule.AttachGateway(dispatcher)
 	if err := orchestrator.Attach(dispatcher, catalog); err != nil {
 		panic(fmt.Sprintf("invalid workflow definitions: %v", err))
 	}
@@ -176,7 +179,6 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	}
 	mcpService.AttachGateway(dispatcher)
 	agentService := harness.New(core, catalog, dispatcher, runs, auditStore, documents)
-	agentService.Profile = runtimeModule.AgentProfile
 	runtimeModule.GenerateAI = agentService.GenerateRuntimeAI
 	runtimeModule.GenerateAIWithImage = agentService.GenerateRuntimeAIWithImage
 	if plugins != nil {

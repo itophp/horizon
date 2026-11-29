@@ -48,7 +48,7 @@ func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 		t.Fatal("expected a fresh mailbox configuration")
 	}
 
-	result := checkIAMInvocation(t, client.request(t, "POST", "/api/capabilities/mail.mailbox.onboard/invocations", map[string]any{
+	result := checkIAMInvocation(t, client.request(t, "POST", "/api/capabilities/mail.mailbox.onboard", map[string]any{
 		"version":        "1.0.0",
 		"idempotencyKey": "mail-runtime-onboard",
 		"input": map[string]any{
@@ -140,7 +140,7 @@ func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 	})
 	invokeAnalysis := func(name, page string, input map[string]any) map[string]any {
 		t.Helper()
-		return checkIAMInvocation(t, client.request(t, "POST", "/api/capabilities/"+name+"/invocations", map[string]any{
+		return checkIAMInvocation(t, client.request(t, "POST", "/api/capabilities/"+name, map[string]any{
 			"version": "1.0.0", "idempotencyKey": page, "input": input,
 			"runtime": map[string]any{
 				"applicationId": "mail", "pageId": page,
@@ -202,6 +202,7 @@ func newMailHarness(t *testing.T) *mailHarness {
 	files.New(core)
 	module := mail.New(core, mail.Options{})
 	catalog := registry.New(module.Entries())
+	h.iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +351,7 @@ func TestMailIMAPConfigurationAndWorker(t *testing.T) {
 		t.Fatalf("unexpected persisted IMAP connection: protocol=%s port=%d TLS=%s username=%s", row.Protocol, row.Port, row.TlsMode, row.Username)
 	}
 	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "mail:sync", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +427,7 @@ func TestMailWorkersProcessSubmittedDeliveryAndCopyPOP3(t *testing.T) {
 		t.Fatalf("formatted mail was not stored with a safe HTML body and alternative text: text=%q html=%q err=%v", bodyText, bodyHTML, err)
 	}
 	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "mail:sync", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,6 +482,15 @@ func TestMailMailboxesAndMessagesAreAccountPrivate(t *testing.T) {
 	empty := h.ok(t, onboarding, "mail.mailbox.list", nil)
 	if payload := decodePayload[struct{ Items []json.RawMessage }](t, empty.Data); payload.Items == nil || len(payload.Items) != 0 {
 		t.Fatalf("unconfigured account must return an empty mailbox list: %+v", payload)
+	}
+	agentInput := map[string]any{"name": "Unverified", "emailAddress": "unverified@example.test", "smtpHost": "smtp.example.test", "smtpPort": 587, "smtpTls": "starttls"}
+	for _, supplied := range []bool{false, true} {
+		if supplied {
+			agentInput["password"] = "test-only-password"
+		}
+		if result, err := h.callWith(t, onboarding, "mail.mailbox.onboard", agentInput, "agent-secure-input", contracts.OriginAgent); contracts.Code(err) != "secure_exchange_required" {
+			t.Fatalf("credentials must be supplied outside the model: result=%+v err=%v", result, err)
+		}
 	}
 	first := h.mailbox(t, owner, "first@example.test", true)
 	second := h.mailbox(t, owner, "second@example.test", false)
@@ -557,16 +567,16 @@ func TestMailMailboxesAndMessagesAreAccountPrivate(t *testing.T) {
 	res, err := h.call(t, onboarding, "mail.message.suggest-draft", draftInput)
 	rejected(t, res, err, "forbidden")
 	res, err = h.callWith(t, owner, "mail.message.suggest-draft", draftInput, "", contracts.OriginAgent)
-	rejected(t, res, err, "forbidden")
+	rejected(t, res, err, "unavailable")
 	analysisInput := map[string]any{"id": payload.MessageID, "locale": "en"}
 	res, err = h.call(t, other, "mail.message.analyze", analysisInput)
 	rejected(t, res, err, "not_found")
 	res, err = h.call(t, other, "mail.message.translate", analysisInput)
 	rejected(t, res, err, "not_found")
 	res, err = h.callWith(t, owner, "mail.message.translate", analysisInput, "", contracts.OriginAgent)
-	rejected(t, res, err, "forbidden")
+	rejected(t, res, err, "unavailable")
 	res, err = h.callWith(t, owner, "mail.message.analyze", analysisInput, "", contracts.OriginAgent)
-	rejected(t, res, err, "forbidden")
+	rejected(t, res, err, "unavailable")
 	res, err = h.call(t, onboarding, "mail.inbox.recommend", map[string]any{"locale": "en"})
 	rejected(t, res, err, "forbidden")
 	recent := h.ok(t, other, "mail.inbox.recommend", map[string]any{"locale": "en"})

@@ -1,6 +1,8 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RoleChangePreview } from "@/features/identity/role-change-preview";
 import type { IdentityRolePreviewOutput } from "@/api/generated/capability-identity";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,6 +32,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { EntityAvatar } from "@/components/shared/controls";
@@ -88,6 +98,7 @@ import {
   useAIAnalysis,
 } from "./ai-components";
 import { AIFormAssistant } from "./ai-form-assistant";
+import { useRuntimeTableColumns } from "./table-columns";
 import { runtimeAIAnalysisSpecSchema } from "@/api/generated/runtime";
 import type { ComponentRendererProps } from "./component-registry";
 import type { ProtocolRecord } from "./types";
@@ -161,6 +172,17 @@ function Icon({ name, size = 14 }: { name?: string; size?: number }) {
   return Component ? <Component size={size} /> : null;
 }
 
+type FormDialogPresentation = {
+  titleKey: string;
+  descriptionKey: string;
+  wide?: boolean;
+  submitKey?: string;
+  savedKey?: string;
+  errorKeys?: Record<string, string>;
+  reloadOnConflict?: boolean;
+  aiDraftField?: string;
+};
+
 function RuntimeFormDialog({
   definition,
   mode,
@@ -170,7 +192,10 @@ function RuntimeFormDialog({
   descriptionKey,
   wide,
   onClose,
+  onSaved,
+  onReload,
   aiContext,
+  presentation,
 }: {
   definition: RuntimeFormV2;
   mode: string;
@@ -180,14 +205,22 @@ function RuntimeFormDialog({
   descriptionKey: string;
   wide?: boolean;
   onClose: () => void;
+  onSaved?: () => void;
+  onReload?: () => void;
   aiContext?: FormAIContext;
+  presentation?: FormDialogPresentation;
 }) {
   const t = useProtocolTranslation();
+  const reload = useRef(false);
+  function close() {
+    onClose();
+    if (reload.current) onReload?.();
+  }
   return (
     <EditorDialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
       title={t(titleKey)}
       description={t(descriptionKey)}
@@ -196,11 +229,16 @@ function RuntimeFormDialog({
       <ProtocolRecordForm
         key={JSON.stringify([definition.id, mode, record?.id])}
         aiContext={aiContext}
+        presentation={presentation}
         definition={definition}
         mode={mode}
         record={record}
         optionsData={optionsData}
-        onClose={onClose}
+        onClose={close}
+        onSaved={onSaved}
+        onReload={() => {
+          reload.current = true;
+        }}
       />
     </EditorDialog>
   );
@@ -213,11 +251,13 @@ export function TablePanelComponent({
   readOnly,
   emit,
   componentId,
+  panelId,
   events,
   dataRefreshing,
   renderRowActions,
   onOpenRow,
 }: ComponentRendererProps & {
+  panelId?: string;
   renderRowActions?: (row: ProtocolRecord) => ReactNode;
   onOpenRow?: (row: ProtocolRecord) => void;
 }) {
@@ -283,7 +323,9 @@ export function TablePanelComponent({
       }
     | undefined;
   const selectParam = selectConfig?.param ?? "";
-  const selectValue = selectParam ? (params.get(selectParam) ?? "") : "";
+  const filterOptions = selectConfig?.options;
+  const defaultFilter = filterOptions?.find((option) => option.value === "all");
+  const selectValue = params.get(selectParam) || defaultFilter?.value || "";
   const serverPage = props.serverPage === true;
   const pageParam = text(props.pageParam) || "page";
   const pageSizeParam = text(props.pageSizeParam) || "pageSize";
@@ -374,13 +416,24 @@ export function TablePanelComponent({
     const value = Number(row[keyField] ?? row.id ?? index);
     return { ...row, id: Number.isFinite(value) ? value : index };
   });
-  const columns = ((props.columns as WorkbenchColumn[]) ?? []).filter(
+  const dynamicColumns = useRuntimeTableColumns({
+    componentId,
+    panelId,
+    policy: props.columnManagement,
+    readOnly: Boolean(readOnly),
+    route,
+  });
+  const baseColumns = ((props.columns as WorkbenchColumn[]) ?? []).filter(
     (column) =>
       column.display !== "ai" ||
       readOnly ||
       Boolean(events?.includes(column.analysis?.action ?? "")),
   );
-  const hasAIColumns = columns.some((column) => column.display === "ai");
+  const columns = baseColumns.filter(
+    (column) => !dynamicColumns.hidden.has(column.name),
+  );
+  const hasAIColumns =
+    dynamicColumns.hasAI || columns.some((column) => column.display === "ai");
   const selectionScope = JSON.stringify([
     page,
     pageSize,
@@ -511,7 +564,8 @@ export function TablePanelComponent({
               ))
           : (onOpenRow || openEvent) && column.display === "entity-link"
             ? (row) => (
-                <button
+                <Button
+                  variant="ghost"
                   type="button"
                   className="entity-link"
                   disabled={readOnly}
@@ -530,7 +584,7 @@ export function TablePanelComponent({
                   {column.subtitleField && (
                     <small>{text(row[column.subtitleField])}</small>
                   )}
-                </button>
+                </Button>
               )
             : column.display === "account"
               ? (row) => {
@@ -538,7 +592,8 @@ export function TablePanelComponent({
                     column.subtitleField ?? column.fallbackField ?? "";
                   const name = text(row[column.titleField ?? "name"]);
                   return (
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
                       className="account-cell"
                       onClick={() =>
@@ -561,7 +616,7 @@ export function TablePanelComponent({
                         </strong>
                         <small>{text(row[subtitleField])}</small>
                       </span>
-                    </button>
+                    </Button>
                   );
                 }
               : column.display === "tree"
@@ -575,7 +630,8 @@ export function TablePanelComponent({
                         style={{ paddingLeft: Number(row.depth ?? 0) * 19 }}
                       >
                         {hasChildren ? (
-                          <button
+                          <Button
+                            variant="ghost"
                             aria-label={
                               collapsed.has(Number(row.id))
                                 ? t("admin:actions.expand")
@@ -588,7 +644,7 @@ export function TablePanelComponent({
                             ) : (
                               <ChevronDown size={13} />
                             )}
-                          </button>
+                          </Button>
                         ) : (
                           <span className="tree-spacer" />
                         )}
@@ -628,7 +684,7 @@ export function TablePanelComponent({
     dialogMode && dialogMode !== "create" ? forms[dialogMode] : forms.create;
   const formMeta = (props.dialogTitles ?? {}) as Record<
     string,
-    { titleKey: string; descriptionKey: string; wide?: boolean }
+    FormDialogPresentation
   >;
   const can = (value?: string) => !value || session.permissions.includes(value);
 
@@ -643,8 +699,20 @@ export function TablePanelComponent({
 
   async function remove() {
     const configuration = props.delete as
-      { capability?: string; version?: string; idField?: string } | undefined;
-    if (!deleting || !configuration?.capability || readOnly) return;
+      | {
+          capability?: string;
+          version?: string;
+          idField?: string;
+          event?: string;
+        }
+      | undefined;
+    if (!deleting || !configuration || readOnly) return;
+    if (configuration.event) {
+      const succeeded = await emit(configuration.event, deleting);
+      if (succeeded) setDeleting(null);
+      return;
+    }
+    if (!configuration.capability) return;
     try {
       const result = await runtimeExecute(
         configuration.capability,
@@ -672,89 +740,71 @@ export function TablePanelComponent({
 
   const heading = props.panelHeading as
     { titleKey?: string; icon?: string } | undefined;
+  const showSearch = props.search !== false;
+  const columnEditor = dynamicColumns.editor(baseColumns);
+  const showTotal = Boolean(props.totalKey) && !heading;
+  const summaryCount = serverPage ? total : filtered.length;
+  const filterLabel = baseColumns.find(
+    (column) => (column.field ?? column.name) === selectConfig?.field,
+  )?.labelKey;
+  const filterName = t(filterLabel ?? "admin:actions.filter");
+  const showCreate =
+    Boolean(props.createKey) &&
+    can(props.createPermission as string) &&
+    !readOnly;
+  const showToolbarActions = Boolean(
+    columnEditor || showTotal || filterOptions || showCreate,
+  );
 
-  return (
-    <section className={text(props.className) || "admin-panel"}>
-      {heading && (
-        <div className="panel-heading">
-          <div>
-            <h2>
-              {text(props.panelHeadingTitle) || t(heading.titleKey ?? "")}
-            </h2>
-            <p>{t(text(props.totalKey), { count: filtered.length })}</p>
-          </div>
-          <Icon name={heading.icon} size={18} />
+  const listContent = (
+    <>
+      {(showSearch || showToolbarActions) && (
+        <div className="table-toolbar">
+          {showSearch && (
+            <ListSearch
+              value={search}
+              onChange={(value) => changeParam(searchParam, value)}
+            />
+          )}
+          {showToolbarActions && (
+            <div className="toolbar-right ml-auto">
+              {showTotal && (
+                <span className="muted-text">
+                  {t(props.totalKey as string, { count: summaryCount })}
+                </span>
+              )}
+              {filterOptions && filterOptions.length > 0 && (
+                <ChoiceSelect
+                  className="toolbar-select"
+                  aria-label={filterName}
+                  placeholder={filterName}
+                  value={selectValue}
+                  onChange={(nextValue) => changeParam(selectParam, nextValue)}
+                  options={filterOptions.map((option) => ({
+                    value: String(option.value),
+                    label: option.labelKey ? t(option.labelKey) : option.value,
+                  }))}
+                />
+              )}
+              {showCreate && (
+                <Button
+                  onClick={() =>
+                    setParams((old) => {
+                      const next = new URLSearchParams(old);
+                      next.set("dialog", "create");
+                      return next;
+                    })
+                  }
+                >
+                  <Icon name={text(props.createIcon) || "plus"} size={15} />
+                  {t(props.createKey as string)}
+                </Button>
+              )}
+              {columnEditor}
+            </div>
+          )}
         </div>
       )}
-      {tabConfig?.options && (
-        <div className="panel-tabs">
-          {tabConfig.options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={tabValue === option.value}
-              onClick={() => changeParam(tabParam, option.value)}
-            >
-              {option.labelKey ? t(option.labelKey) : option.value}
-              <span>
-                {
-                  rows.filter(
-                    (row) =>
-                      option.value === "all" ||
-                      (tabConfig.field &&
-                        text(row[tabConfig.field]) === option.value),
-                  ).length
-                }
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="table-toolbar">
-        {props.search !== false && (
-          <ListSearch
-            value={search}
-            onChange={(value) => changeParam(searchParam, value)}
-          />
-        )}
-        <div className="toolbar-right">
-          {Boolean(props.totalKey) && !heading && (
-            <span className="muted-text">
-              {t(props.totalKey as string, { count: filtered.length })}
-            </span>
-          )}
-          {selectConfig?.options && (
-            <select
-              className="toolbar-select"
-              aria-label={t("admin:fields.status")}
-              value={selectValue}
-              onChange={(event) => changeParam(selectParam, event.target.value)}
-            >
-              {selectConfig.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.labelKey ? t(option.labelKey) : option.value}
-                </option>
-              ))}
-            </select>
-          )}
-          {Boolean(props.createKey) &&
-            can(props.createPermission as string) &&
-            !readOnly && (
-              <Button
-                onClick={() =>
-                  setParams((old) => {
-                    const next = new URLSearchParams(old);
-                    next.set("dialog", "create");
-                    return next;
-                  })
-                }
-              >
-                <Icon name={text(props.createIcon) || "plus"} size={15} />
-                {t(props.createKey as string)}
-              </Button>
-            )}
-        </div>
-      </div>
       <DataTable
         rows={tableRows}
         selectable={props.selectable === true || (hasAIColumns && !readOnly)}
@@ -766,6 +816,7 @@ export function TablePanelComponent({
         }
         columns={[
           ...tableColumns,
+          ...dynamicColumns.grid(selectedIds, dataRefreshing),
           ...(!readOnly && eventActions.length
             ? [
                 {
@@ -874,7 +925,7 @@ export function TablePanelComponent({
               ]
             : []),
         ]}
-        serverPage={serverPage}
+        serverPage={serverPage || props.cursorPagination === true}
       />
       {serverPage && (
         <div className="table-pagination">
@@ -915,7 +966,59 @@ export function TablePanelComponent({
           </div>
         </div>
       )}
-      {dialogMode && activeDefinition && formMeta[dialogMode] && (
+    </>
+  );
+
+  return (
+    <section className={text(props.className) || "admin-panel"}>
+      {heading && (
+        <div className="panel-heading">
+          <div>
+            <h2>
+              {text(props.panelHeadingTitle) || t(heading.titleKey ?? "")}
+            </h2>
+            <p>{t(text(props.totalKey), { count: summaryCount })}</p>
+          </div>
+          <Icon name={heading.icon} size={18} />
+        </div>
+      )}
+      {tabConfig?.options?.length ? (
+        <Tabs
+          value={tabValue}
+          onValueChange={(value) => changeParam(tabParam, value)}
+          className="min-w-0 gap-0"
+        >
+          <TabsList
+            variant="line"
+            className="panel-tabs"
+            aria-label={t("admin:fields.status")}
+          >
+            {tabConfig.options.map((option) => (
+              <TabsTrigger key={option.value} value={option.value}>
+                {option.labelKey ? t(option.labelKey) : option.value}
+                {!serverPage && (
+                  <span className="panel-tab-count">
+                    {
+                      rows.filter(
+                        (row) =>
+                          option.value === "all" ||
+                          (tabConfig.field &&
+                            text(row[tabConfig.field]) === option.value),
+                      ).length
+                    }
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value={tabValue} className="min-w-0">
+            {listContent}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        listContent
+      )}
+      {!readOnly && dialogMode && activeDefinition && formMeta[dialogMode] && (
         <RuntimeFormDialog
           aiContext={{ componentId, events, emit }}
           definition={
@@ -929,6 +1032,7 @@ export function TablePanelComponent({
           titleKey={formMeta[dialogMode].titleKey}
           descriptionKey={formMeta[dialogMode].descriptionKey}
           wide={formMeta[dialogMode].wide}
+          presentation={formMeta[dialogMode]}
           onClose={closeDialog}
         />
       )}
@@ -939,11 +1043,18 @@ export function TablePanelComponent({
             if (!open) setDeleting(null);
           }}
           title={t("admin:feedback.deleteTitle")}
-          description={t("admin:feedback.deleteDescription", {
-            name: text(
-              deleting[props.deleteLabelField as string] ?? deleting.name,
-            ),
-          })}
+          description={t(
+            text(props.deleteDescriptionKey) ||
+              "admin:feedback.deleteDescription",
+            {
+              name: text(
+                deleting[props.deleteLabelField as string] ?? deleting.name,
+              ),
+              title: text(
+                deleting[props.deleteLabelField as string] ?? deleting.name,
+              ),
+            },
+          )}
         >
           <div className="editor-footer">
             <Button
@@ -981,7 +1092,9 @@ export function SearchPickerPanelComponent({
   dataMap,
   readOnly,
   emit,
-}: ComponentRendererProps) {
+  componentId,
+  panelId,
+}: ComponentRendererProps & { panelId?: string }) {
   const t = useProtocolTranslation();
   const session = useSession();
   const runtime = useProtocolRuntime();
@@ -1056,6 +1169,8 @@ export function SearchPickerPanelComponent({
       </div>
       <TablePanelComponent
         props={tableProps}
+        componentId={componentId}
+        panelId={panelId}
         data={dataMap}
         dataMap={dataMap}
         readOnly={readOnly}
@@ -1244,6 +1359,8 @@ export function DetailPanelComponent({
   const session = useSession();
   const [params, setParams] = useSearchParams();
   const [confirming, setConfirming] = useState<DetailAction | null>(null);
+  const [savedRecordId, setSavedRecordId] = useState<unknown>();
+  const client = useQueryClient();
   const rawRecord = text(props.recordPath)
     ? pathValue(data, text(props.recordPath))
     : data;
@@ -1297,7 +1414,7 @@ export function DetailPanelComponent({
   const activeForm = dialogMode ? forms[dialogMode] : undefined;
   const formMeta = (props.dialogTitles ?? {}) as Record<
     string,
-    { titleKey: string; descriptionKey: string; wide?: boolean }
+    FormDialogPresentation
   >;
   const optionsData =
     data && typeof data === "object" && !Array.isArray(data)
@@ -1339,6 +1456,9 @@ export function DetailPanelComponent({
             </Button>
           ))}
         </div>
+      )}
+      {savedRecordId === record.id && forms.edit && formMeta.edit?.savedKey && (
+        <p role="status">{t(formMeta.edit.savedKey)}</p>
       )}
       {text(props.bodyField) && (
         <div className="detail-body">
@@ -1393,7 +1513,7 @@ export function DetailPanelComponent({
           </div>
         </EditorDialog>
       )}
-      {dialogMode && activeForm && formMeta[dialogMode] && (
+      {!readOnly && dialogMode && activeForm && formMeta[dialogMode] && (
         <RuntimeFormDialog
           aiContext={{ componentId, events, emit }}
           definition={activeForm}
@@ -1403,6 +1523,11 @@ export function DetailPanelComponent({
           titleKey={formMeta[dialogMode].titleKey}
           descriptionKey={formMeta[dialogMode].descriptionKey}
           wide={formMeta[dialogMode].wide}
+          presentation={formMeta[dialogMode]}
+          onSaved={() => setSavedRecordId(record.id)}
+          onReload={() =>
+            void client.invalidateQueries({ queryKey: ["protocol-v3"] })
+          }
           onClose={() =>
             setParams((old) => {
               const next = new URLSearchParams(old);
@@ -1794,7 +1919,9 @@ export function TreeTablePanelComponent({
   data,
   readOnly,
   emit,
-}: ComponentRendererProps) {
+  componentId,
+  panelId,
+}: ComponentRendererProps & { panelId?: string }) {
   const t = useProtocolTranslation();
   const [params, setParams] = useSearchParams();
   const tree = (props.tree ?? {}) as {
@@ -1857,8 +1984,10 @@ export function TreeTablePanelComponent({
           <Icon name={text(props.treeIcon) || "network"} size={16} />
           {t(tree.titleKey ?? "")}
         </div>
-        <button
+        <Button
+          variant="ghost"
           className={`tree-node ${selected === 0 ? "selected" : ""}`}
+          aria-pressed={selected === 0}
           onClick={() =>
             setParams((old) => {
               const next = new URLSearchParams(old);
@@ -1871,12 +2000,14 @@ export function TreeTablePanelComponent({
           <Icon name="grid" size={15} />
           <span>{t(tree.allLabelKey ?? "")}</span>
           <small>{rows.length}</small>
-        </button>
+        </Button>
         <div className="organization-tree">
           {roots.map((item) => (
             <div key={String(item.id)}>
-              <button
+              <Button
+                variant="ghost"
                 className={`tree-node ${selected === Number(item.id) ? "selected" : ""}`}
+                aria-pressed={selected === Number(item.id)}
                 onClick={() =>
                   setParams((old) => {
                     const next = new URLSearchParams(old);
@@ -1894,15 +2025,17 @@ export function TreeTablePanelComponent({
                 {tree.countPath ? (
                   <small>{treeCount(item, data, tree)}</small>
                 ) : null}
-              </button>
+              </Button>
               {filteredTree
                 .filter(
                   (child) => String(child[parentField]) === String(item.id),
                 )
                 .map((child) => (
-                  <button
+                  <Button
+                    variant="ghost"
                     key={String(child.id)}
                     className={`tree-node tree-child ${selected === Number(child.id) ? "selected" : ""}`}
+                    aria-pressed={selected === Number(child.id)}
                     onClick={() =>
                       setParams((old) => {
                         const next = new URLSearchParams(old);
@@ -1916,7 +2049,7 @@ export function TreeTablePanelComponent({
                       size={14}
                     />
                     <span>{text(child.name)}</span>
-                  </button>
+                  </Button>
                 ))}
             </div>
           ))}
@@ -1927,6 +2060,8 @@ export function TreeTablePanelComponent({
         </div>
       </aside>
       <TablePanelComponent
+        componentId={componentId}
+        panelId={panelId}
         props={{
           ...props,
           rowsPath: "protocolScopedRows",
@@ -1943,12 +2078,21 @@ export function TreeTablePanelComponent({
 export function CardGridPanelComponent({
   props,
   data,
-}: ComponentRendererProps) {
+  readOnly,
+  componentId,
+  panelId,
+}: ComponentRendererProps & { panelId?: string }) {
   const t = useProtocolTranslation();
   const session = useSession();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState<"grid" | "list">("grid");
+  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  const dynamic = useRuntimeTableColumns({
+    componentId: view === "list" ? componentId : undefined,
+    panelId,
+    readOnly,
+  });
   const [deleting, setDeleting] = useState<ProtocolRecord | null>(null);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState<unknown>(null);
@@ -1976,6 +2120,7 @@ export function CardGridPanelComponent({
     { titleKey: string; descriptionKey: string; wide?: boolean }
   >;
   const columns = (props.columns as WorkbenchColumn[]) ?? [];
+  const columnEditor = dynamic.editor(columns);
   const keyField = text(props.keyField) || "id";
 
   function closeDialog() {
@@ -2032,22 +2177,24 @@ export function CardGridPanelComponent({
             {t(text(props.totalKey), { count: filtered.length })}
           </span>
           <div className="view-toggle">
-            <button
+            <Button
+              variant="ghost"
               className={view === "grid" ? "active" : ""}
               aria-pressed={view === "grid"}
               aria-label={t("admin:actions.grid")}
               onClick={() => setView("grid")}
             >
               <LayoutGrid size={15} />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
               className={view === "list" ? "active" : ""}
               aria-pressed={view === "list"}
               aria-label={t("admin:actions.list")}
               onClick={() => setView("list")}
             >
               <List size={15} />
-            </button>
+            </Button>
           </div>
           {Boolean(props.createKey) &&
             (!props.createPermission ||
@@ -2138,19 +2285,30 @@ export function CardGridPanelComponent({
         </div>
       ) : (
         <section className="admin-panel">
+          {columnEditor && (
+            <div className="table-toolbar">
+              <div className="toolbar-right ml-auto">{columnEditor}</div>
+            </div>
+          )}
           <DataTable
+            selectable={dynamic.hasAI}
+            selection={dynamic.hasAI ? selectedRows : undefined}
+            onSelectionChange={dynamic.hasAI ? setSelectedRows : undefined}
             rows={filtered.map((row, index) => {
               const value = Number(row[keyField] ?? row.id ?? index);
               return { ...row, id: Number.isFinite(value) ? value : index };
             })}
             columns={[
-              ...columns.map((column) => ({
-                id: column.name,
-                header: column.labelKey ? t(column.labelKey) : column.name,
-                className: column.className,
-                cell: (row: ProtocolRecord) =>
-                  renderWorkbenchCell(column, row, {}, t),
-              })),
+              ...columns
+                .filter((column) => !dynamic.hidden.has(column.name))
+                .map((column) => ({
+                  id: column.name,
+                  header: column.labelKey ? t(column.labelKey) : column.name,
+                  className: column.className,
+                  cell: (row: ProtocolRecord) =>
+                    renderWorkbenchCell(column, row, {}, t),
+                })),
+              ...dynamic.grid(selectedRows),
               {
                 id: "actions",
                 header: t("admin:fields.actions"),
@@ -2262,6 +2420,7 @@ export function PageTabsComponent({
   dataMap,
   readOnly,
   emit,
+  componentId,
 }: ComponentRendererProps) {
   const namedData = Object.fromEntries(Object.entries(dataMap ?? {}));
   const scopedData = { ...namedData, primary: data };
@@ -2287,20 +2446,46 @@ export function PageTabsComponent({
     if (panel.type === "detail")
       return <DetailPanelComponent {...renderer} data={data} />;
     if (panel.type === "search-picker")
-      return <SearchPickerPanelComponent {...renderer} />;
+      return (
+        <SearchPickerPanelComponent
+          {...renderer}
+          componentId={componentId}
+          panelId={panel.id}
+        />
+      );
     if (panel.type === "tree-table")
-      return <TreeTablePanelComponent {...renderer} />;
-    if (panel.type === "cards") return <CardGridPanelComponent {...renderer} />;
+      return (
+        <TreeTablePanelComponent
+          {...renderer}
+          componentId={componentId}
+          panelId={panel.id}
+        />
+      );
+    if (panel.type === "cards")
+      return (
+        <CardGridPanelComponent
+          {...renderer}
+          componentId={componentId}
+          panelId={panel.id}
+        />
+      );
     if (panel.type === "master-detail")
       return <MasterDetailPanelComponent {...renderer} />;
-    return <TablePanelComponent {...renderer} />;
+    return (
+      <TablePanelComponent
+        {...renderer}
+        componentId={componentId}
+        panelId={panel.id}
+      />
+    );
   }
   return (
     <>
       {allowed.length > 1 && (
         <div className="admin-page-tabs">
           {allowed.map((panel) => (
-            <button
+            <Button
+              variant="ghost"
               key={panel.id}
               className={active?.id === panel.id ? "active" : ""}
               onClick={() =>
@@ -2313,7 +2498,7 @@ export function PageTabsComponent({
             >
               <Icon name={panel.icon} size={15} />
               {t(panel.labelKey)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -2322,36 +2507,12 @@ export function PageTabsComponent({
   );
 }
 
-function InlineRuntimeForm({
-  definition,
-  record,
-  mode,
-  optionsData,
-  onSaved,
-}: {
-  definition: RuntimeFormV2;
-  record: ProtocolRecord;
-  mode: string;
-  optionsData?: unknown;
-  onSaved?: () => void;
-}) {
-  return (
-    <ProtocolRecordForm
-      definition={definition}
-      mode={mode}
-      record={record}
-      optionsData={optionsData}
-      onSaved={onSaved}
-    />
-  );
-}
-
 export function MasterDetailPanelComponent({
   props,
   data,
 }: ComponentRendererProps) {
   const t = useProtocolTranslation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [notice, setNotice] = useState("");
   const rows = dataset(data, text(props.rowsPath));
   const keyField = text(props.keyField) || "id";
@@ -2361,35 +2522,53 @@ export function MasterDetailPanelComponent({
   const record = rows.find((row) => Number(row[keyField]) === selected);
   const titleField = text(props.titleField) || "name";
   const subtitleField = text(props.subtitleField) || "code";
+  const title = t(text(props.titleKey));
+  const itemIcon = text(props.itemIcon);
   const form = props.form as RuntimeFormV2 | undefined;
   const mode = text(props.mode) || "edit";
   return (
     <div className="management-split permissions-split">
-      <aside className="admin-panel permission-subjects">
-        <div className="tree-title">{t(text(props.titleKey))}</div>
-        {rows.map((row) => (
-          <button
-            key={String(row[keyField])}
-            className={`subject-item ${selected === Number(row[keyField]) ? "selected" : ""}`}
-            onClick={() =>
-              setParams((old) => {
-                const next = new URLSearchParams(old);
-                next.set(selectedParam, String(row[keyField]));
-                return next;
-              })
-            }
-          >
-            <span className="subject-icon">
-              <Icon name={text(props.itemIcon)} size={17} />
-            </span>
-            <span>
-              <strong>{text(row[titleField])}</strong>
-              <small>{text(row[subtitleField])}</small>
-            </span>
-            <Icon name="chevron" size={14} />
-          </button>
-        ))}
-      </aside>
+      <nav aria-label={title} className="admin-panel permission-subjects">
+        <h2 className="px-2 pb-2 text-xs font-medium">{title}</h2>
+        <ItemGroup className="gap-1">
+          {rows.map((row) => {
+            const id = text(row[keyField]);
+            const subtitle = text(row[subtitleField]);
+            const next = new URLSearchParams(params);
+            next.set(selectedParam, id);
+            return (
+              <div key={id} role="listitem">
+                <Item
+                  size="xs"
+                  className="flex-nowrap items-start hover:bg-muted/50 aria-[current=true]:border-border aria-[current=true]:bg-muted"
+                  render={<Link to={{ search: next.toString() }} />}
+                  aria-current={row === record ? "true" : undefined}
+                >
+                  {itemIcon && (
+                    <ItemMedia
+                      variant="icon"
+                      className="size-7 translate-y-0 rounded-md border border-border bg-background"
+                      aria-hidden="true"
+                    >
+                      <Icon name={itemIcon} size={16} />
+                    </ItemMedia>
+                  )}
+                  <ItemContent className="min-w-0 wrap-anywhere">
+                    <ItemTitle className="w-full text-xs line-clamp-none">
+                      {text(row[titleField])}
+                    </ItemTitle>
+                    {subtitle && (
+                      <ItemDescription className="line-clamp-none">
+                        {subtitle}
+                      </ItemDescription>
+                    )}
+                  </ItemContent>
+                </Item>
+              </div>
+            );
+          })}
+        </ItemGroup>
+      </nav>
       <section className="admin-panel permission-detail">
         {record && form ? (
           <>
@@ -2400,7 +2579,8 @@ export function MasterDetailPanelComponent({
               </div>
               <StatusBadge status={text(record.status)} />
             </div>
-            <InlineRuntimeForm
+            <ProtocolRecordForm
+              key={JSON.stringify([form.id, selected])}
               definition={form}
               record={record}
               mode={mode}
@@ -2434,6 +2614,8 @@ function ProtocolRecordForm({
   readOnly = false,
   onSaved,
   aiContext,
+  presentation,
+  onReload,
 }: {
   definition: RuntimeFormV2;
   mode: string;
@@ -2444,6 +2626,8 @@ function ProtocolRecordForm({
   readOnly?: boolean;
   onSaved?: () => void;
   aiContext?: FormAIContext;
+  presentation?: FormDialogPresentation;
+  onReload?: () => void;
 }) {
   const { t } = useTranslation(["runtime", "admin"]);
   const runtime = useProtocolRuntime();
@@ -2468,6 +2652,17 @@ function ProtocolRecordForm({
       "",
   );
   const [error, setError] = useState<unknown>(null);
+  const [originalRecord] = useState(record);
+  const errorCode = error instanceof ApiError ? error.code : undefined;
+  const errorKey =
+    errorCode &&
+    presentation?.errorKeys &&
+    Object.hasOwn(presentation.errorKeys, errorCode)
+      ? presentation.errorKeys[errorCode]
+      : undefined;
+  const reloadRequired =
+    presentation?.reloadOnConflict === true &&
+    (errorCode === "conflict" || errorCode === "not_found");
   const [busy, setBusy] = useState(false);
   const [rolePreview, setRolePreview] = useState<{
     input: string;
@@ -2608,6 +2803,10 @@ function ProtocolRecordForm({
           ),
       )
     : undefined;
+  const draftField = command.fields.find(
+    (field) => field.name === presentation?.aiDraftField,
+  );
+  const sourceField = draftField ?? assistantSource;
   const editorFields = fields.filter(
     (field) => field.name !== assistantSource?.name,
   );
@@ -2649,6 +2848,7 @@ function ProtocolRecordForm({
   };
 
   async function submit(values: Record<string, unknown>) {
+    if (busy || readOnly || reloadRequired) return;
     setBusy(true);
     setError(null);
     setNotice("");
@@ -2670,7 +2870,8 @@ function ProtocolRecordForm({
             : value;
       }
       const input = mapInput(command.input, {
-        record: (record ?? {}) as Record<string, Json>,
+        record: ((presentation?.reloadOnConflict ? originalRecord : record) ??
+          {}) as Record<string, Json>,
         form: active as Record<string, Json>,
         route: route as Record<string, Json>,
         query: Object.fromEntries(params.entries()) as Record<string, Json>,
@@ -2708,6 +2909,12 @@ function ProtocolRecordForm({
     } catch (cause) {
       setRolePreview(undefined);
       setError(cause);
+      if (
+        presentation?.reloadOnConflict &&
+        cause instanceof ApiError &&
+        (cause.code === "conflict" || cause.code === "not_found")
+      )
+        onReload?.();
     } finally {
       setBusy(false);
     }
@@ -2719,20 +2926,27 @@ function ProtocolRecordForm({
       noValidate
       onSubmit={form.handleSubmit(submit)}
     >
-      {error !== null && (
-        <ProtocolErrorDialog error={error} onClose={() => setError(null)} />
+      {errorKey ? (
+        <p className="text-sm text-destructive" role="alert">
+          {t(errorKey)}
+        </p>
+      ) : (
+        error !== null && (
+          <ProtocolErrorDialog error={error} onClose={() => setError(null)} />
+        )
       )}
       {notice && <div role="status">{notice}</div>}
       {showAssistant && aiContext && (
         <AIFormAssistant
           spec={assistant}
+          allowAttachments={!draftField}
           draftSource={
-            assistantSource && {
-              label: t(assistantSource.labelKey),
-              value: String(watched[assistantSource.name] ?? ""),
-              maxLength: assistantSource.maxLength,
+            sourceField && {
+              label: t(sourceField.labelKey),
+              value: String(watched[sourceField.name] ?? ""),
+              maxLength: sourceField.maxLength,
               onChange: (value) =>
-                form.setValue(assistantSource.name, value, {
+                form.setValue(sourceField.name, value, {
                   shouldDirty: true,
                   shouldValidate: true,
                 }),
@@ -2791,7 +3005,8 @@ function ProtocolRecordForm({
       {tabGroups.length > 0 && (
         <div className="editor-tabs">
           {tabGroups.map((group) => (
-            <button
+            <Button
+              variant="ghost"
               key={group.id}
               type="button"
               className={activeGroup === group.id ? "active" : ""}
@@ -2800,7 +3015,7 @@ function ProtocolRecordForm({
               onClick={() => setActiveGroup(group.id)}
             >
               {t(group.labelKey)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -2914,7 +3129,10 @@ function ProtocolRecordForm({
           </Button>
         )}
         {rolePreview && <RoleChangePreview result={rolePreview.result} />}
-        <Button type="submit" disabled={busy || readOnly || mode === "view"}>
+        <Button
+          type="submit"
+          disabled={busy || readOnly || mode === "view" || reloadRequired}
+        >
           {busy
             ? t("admin:actions.saving")
             : command.capability.name === "identity.role.update"
@@ -2923,7 +3141,7 @@ function ProtocolRecordForm({
                     ? "admin:roleReview.apply"
                     : "admin:roleReview.preview",
                 )
-              : t("admin:actions.save")}
+              : t(presentation?.submitKey ?? "admin:actions.save")}
         </Button>
       </div>
     </form>
@@ -3041,7 +3259,8 @@ function MembershipEditor({
         <p>{t("admin:memberships.hint")}</p>
       </div>
       <div className="cell-tags">
-        <button
+        <Button
+          variant="ghost"
           type="button"
           className="neutral-badge"
           aria-pressed={selectedIndex === -1}
@@ -3053,9 +3272,10 @@ function MembershipEditor({
           {t("admin:memberships.primaryLabel", {
             department: departmentName(primaryDepartment),
           })}
-        </button>
+        </Button>
         {value.map((membership, index) => (
-          <button
+          <Button
+            variant="ghost"
             type="button"
             className="neutral-badge"
             key={String(membership.departmentId)}
@@ -3066,36 +3286,33 @@ function MembershipEditor({
             }}
           >
             {departmentName(membership.departmentId)}
-          </button>
+          </Button>
         ))}
       </div>
       {canManage && (
         <div className="membership-actions">
           <FormField label={t("admin:memberships.additional")}>
-            <select
-              value={additionalDepartment}
-              onChange={(event) =>
-                setAdditionalDepartment(Number(event.target.value))
+            <ChoiceSelect
+              value={String(additionalDepartment)}
+              onChange={(nextValue) =>
+                setAdditionalDepartment(Number(nextValue))
               }
-            >
-              <option value={0}>{t("admin:fields.select")}</option>
-              {departments
-                .filter(
-                  (department) =>
-                    department.status === "active" &&
-                    String(department.id) !== String(primaryDepartment) &&
-                    !value.some(
-                      (membership) =>
-                        String(membership.departmentId) ===
-                        String(department.id),
-                    ),
-                )
-                .map((department) => (
-                  <option
-                    key={String(department.id)}
-                    value={Number(department.id)}
-                  >
-                    {t("admin:memberships.option", {
+              options={[
+                { value: String(0), label: t("admin:fields.select") },
+                ...departments
+                  .filter(
+                    (department) =>
+                      department.status === "active" &&
+                      String(department.id) !== String(primaryDepartment) &&
+                      !value.some(
+                        (membership) =>
+                          String(membership.departmentId) ===
+                          String(department.id),
+                      ),
+                  )
+                  .map((department) => ({
+                    value: String(Number(department.id)),
+                    label: t("admin:memberships.option", {
                       organization:
                         organizations.find(
                           (organization) =>
@@ -3103,10 +3320,10 @@ function MembershipEditor({
                             String(department.organizationId),
                         )?.name ?? t("admin:fields.unassigned"),
                       department: String(department.name),
-                    })}
-                  </option>
-                ))}
-            </select>
+                    }),
+                  })),
+              ]}
+            />
           </FormField>
           <Button
             type="button"

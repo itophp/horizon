@@ -22,13 +22,11 @@ func TestProjectionRemovesUnauthorizedProtocolPagesAndEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	definitions := widgetDefinitions()
 	if _, err := entry.Handler.Execute(identity.WithPrincipal(context.Background(), principal), contracts.Input{"applicationId": "widgets"}); err == nil {
 		t.Fatal("application without read permission exposed")
 	}
-	principal, err = identity.NewPrincipal(account, "tenant-a", []*gen.PermissionGrant{{Permission: widgetRead, Effect: "allow"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	principal = permissionPrincipal(t, account, "tenant-a", []*gen.PermissionGrant{{Permission: widgetRead, Effect: "allow"}}, definitions["widget.read@1.0.0"], definitions["widget.update@1.0.0"])
 	result, err := entry.Handler.Execute(identity.WithPrincipal(context.Background(), principal), contracts.Input{"applicationId": "widgets"})
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +51,13 @@ func TestProjectionRemovesUnauthorizedProtocolPagesAndEvents(t *testing.T) {
 	if listPage.ID != "widget.list" {
 		t.Fatal("unexpected page order", listPage.ID)
 	}
-	listComponent := listPage.Root.Layout.Children[0].Component
+	if columns := listPage.Root.Layout.Props.GridColumns; columns == nil || *columns != 12 {
+		t.Fatal("resolved page did not receive the default grid")
+	}
+	listComponent, _ := ar.FindAIComponent(listPage.Root, "widget-task-list")
+	if listComponent == nil {
+		t.Fatal("list component missing")
+	}
 	if _, exists := listComponent.Props["forms"]; exists {
 		t.Fatal("unauthorized form commands exposed to reader")
 	}
@@ -61,7 +65,7 @@ func TestProjectionRemovesUnauthorizedProtocolPagesAndEvents(t *testing.T) {
 	if detail.ID != "widget.detail" || detail.Root.Layout == nil {
 		t.Fatal("detail page missing", app.Protocol.Pages)
 	}
-	detailComponent := detail.Root.Layout.Children[0].Component
+	detailComponent, _ := ar.FindAIComponent(detail.Root, "widget-ai-analysis")
 	if detailComponent == nil || len(detailComponent.Events) != 0 {
 		t.Fatal("unauthorized detail actions exposed")
 	}

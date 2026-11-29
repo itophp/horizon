@@ -6,6 +6,7 @@ import (
 	"github.com/casbin/casbin/v2"
 	"github.com/casbin/casbin/v2/model"
 	genidentity "horizon/foundation/gen/identity"
+	"horizon/foundation/kernel/capability/contracts"
 	"log/slog"
 	"strconv"
 )
@@ -50,7 +51,19 @@ type Principal struct {
 	permissionCodes           []string
 	system                    bool
 	systemCapability          string
+	anonymous                 bool
 }
+
+// WithAnonymousPrincipal installs a grantless visitor in the deployment workspace.
+// It replaces any caller identity present on the public request.
+func WithAnonymousPrincipal(ctx context.Context) context.Context {
+	return WithPrincipal(ctx, &Principal{
+		Account: &genidentity.AccountRecord{}, TenantID: InteractiveTenant(ctx), anonymous: true,
+	})
+}
+
+// IsAnonymous identifies the visitor bound by the public capability adapter.
+func (p *Principal) IsAnonymous() bool { return p != nil && p.anonymous }
 
 // AllowsSystemCapability admits only the exact capability of a persistent worker.
 func (p *Principal) AllowsSystemCapability(key string) bool {
@@ -155,6 +168,17 @@ func (p *Principal) Can(permission string) bool {
 		return false
 	}
 	return allowed
+}
+
+// MayInvoke reports whether the caller holds the capability's authority, the
+// grantable permission point that is the capability's own name. Capabilities
+// without an authority are gated by other means and need no grant.
+func (p *Principal) MayInvoke(definition contracts.Definition) bool {
+	if p.IsAnonymous() {
+		return definition.AllowsAnonymous()
+	}
+	authority := definition.Authority()
+	return authority == "" || p.Can(authority)
 }
 func (p *Principal) Effective() []string {
 	out := []string{}

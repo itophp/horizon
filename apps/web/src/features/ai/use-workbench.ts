@@ -1,7 +1,7 @@
 import { readFileBase64 } from "@/components/shared/read-file";
 import { invalidAIAttachment } from "@/components/shared/ai-composer";
 import { useRunMessages } from "./run-messages";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router";
@@ -22,11 +22,18 @@ import { ApiError } from "@/api/client/request";
 import { useSession } from "@/features/identity/auth";
 import { useCapabilityKey } from "@/features/capabilities/shared";
 import { useAiKey } from "./shared";
+import type { DecideApproval } from "./secure-approval";
+import {
+  useRecordApprovalResult,
+  type ApprovalResultReference,
+} from "./approval-results";
 
 export interface Turn {
   id: string;
   role: "user" | "assistant";
   content: string;
+  attachment?: File;
+  attachmentRunId?: number;
   run?: AIRun;
   progress?: AIStreamEvent[];
 }
@@ -48,6 +55,7 @@ export function useWorkbench({
   const session = useSession();
   const location = useLocation();
   const client = useQueryClient();
+  const recordApprovalResult = useRecordApprovalResult();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [file, setFile] = useState<File>();
@@ -55,7 +63,11 @@ export function useWorkbench({
   const [stopped, setStopped] = useState(false);
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [approval, setApproval] = useState<CapabilityApproval | null>(null);
+  const [selectedApproval, setApproval] = useState<CapabilityApproval | null>(
+    null,
+  );
+  const [detachedResult, setDetachedResult] =
+    useState<ApprovalResultReference>();
   // A reopened task keeps its session id so the server can replay the thread;
   // a new task gets one on first use.
   const thread = useRef(sessionId ?? identifier());
@@ -115,6 +127,36 @@ export function useWorkbench({
     busy,
     t("workbench.emptyAnswer"),
   );
+  const approval =
+    selectedApproval ??
+    pending.find((card) =>
+      messages.some((turn) =>
+        turn.run?.invocations.some(
+          (invocation) => invocation.invocationId === card.invocationId,
+        ),
+      ),
+    );
+
+  const appendContinuation = useCallback(
+    (run: AIRun) => {
+      setTurns((current) =>
+        current.some((turn) => turn.run?.id === run.id)
+          ? current
+          : [
+              ...current,
+              {
+                id: `a-${run.id}`,
+                role: "assistant",
+                content: run.answer,
+                run,
+              },
+            ],
+      );
+      void client.invalidateQueries({ queryKey: approvalsKey });
+      onTurnComplete?.();
+    },
+    [approvalsKey, client, onTurnComplete],
+  );
 
   async function send(text: string) {
     const question = text.trim();
@@ -128,26 +170,40 @@ export function useWorkbench({
       return;
     const displayedQuestion = question || t("workbench.summarizeAttachment");
     setError(null);
+    setDetachedResult(undefined);
     setBusy(true);
     setStopped(false);
     onRunState?.(thread.current, displayedQuestion, true);
     setDraft("");
+    setFile(undefined);
     const questionId = identifier();
     const replyId = identifier();
     setTurns((current) => [
       ...current,
-      { id: questionId, role: "user", content: displayedQuestion },
+      {
+        id: questionId,
+        role: "user",
+        content: displayedQuestion,
+        attachment: file,
+      },
       { id: replyId, role: "assistant", content: "", progress: [] },
     ]);
+    const restoreDraft = () => {
+      setDraft((current) => current || question);
+      if (file) setFile((current) => current ?? file);
+    };
     const abort = new AbortController();
     controller.current = abort;
+    let receivedRun = false;
     try {
       const attachment = file && {
         name: file.name,
-        content: await readFileBase64(file),
+        content: await readFileBase64(file).catch(() => {
+          throw new ApiError("ai_attachment_invalid", 400);
+        }),
       };
       if (abort.signal.aborted) return;
-      const run = await streamAIRun(
+      const result = await streamAIRun(
         {
           question: displayedQuestion,
           ...(attachment && { attachment }),
@@ -183,22 +239,21 @@ export function useWorkbench({
         },
       );
       if (abort.signal.aborted) return;
+      receivedRun = true;
       setTurns((current) =>
         current.map((turn) =>
           turn.id === replyId
             ? {
                 ...turn,
-                content: run.answer || t("workbench.emptyAnswer"),
-                run,
+                content: result.answer || t("workbench.emptyAnswer"),
+                run: result,
               }
             : turn,
         ),
       );
-      if (run.status === "failed" || run.status === "cancelled") {
-        setError(new ApiError(run.errorCode || "unavailable", 502));
-        setDraft((current) => current || question);
-      } else if (file) {
-        setFile((current) => (current === file ? undefined : current));
+      if (result.status === "failed" || result.status === "cancelled") {
+        setError(new ApiError(result.errorCode || "unavailable", 502));
+        restoreDraft();
       }
       // The run only carries business invocations; a pending confirmation is a
       // gateway approval, so resolve it by invocation id.
@@ -206,7 +261,7 @@ export function useWorkbench({
       const card =
         cards.status === 200
           ? cards.data.find((item) =>
-              run.invocations.some(
+              result.invocations.some(
                 (invocation) => invocation.invocationId === item.invocationId,
               ),
             )
@@ -221,7 +276,7 @@ export function useWorkbench({
     } catch (caught) {
       if (abort.signal.aborted) return;
       setError(caught);
-      setDraft((current) => current || question);
+      if (!receivedRun) restoreDraft();
       if (
         caught instanceof ApiError &&
         (caught.code === "ai_attachment_invalid" ||
@@ -244,15 +299,25 @@ export function useWorkbench({
     }
   }
 
-  async function decide(approve: boolean, note: string) {
+  const decide: DecideApproval = async (approve, note, secureInput) => {
     if (!approval || deciding) return;
     setDeciding(true);
     setError(null);
     try {
-      const result = await capabilityDecide(approval.id, { approve, note });
+      const result = await capabilityDecide(approval.id, {
+        approve,
+        note,
+        ...(secureInput && { secureInput }),
+      });
       if (result.status !== 200) {
         throw new ApiError("unavailable", result.status);
       }
+      await recordApprovalResult(approval, result.data);
+      const belongsToApproval = (turn: Turn) =>
+        turn.run?.invocations.some(
+          (invocation) => invocation.invocationId === approval.invocationId,
+        );
+      if (!messages.some(belongsToApproval)) setDetachedResult(approval);
       // A decision resumes the business invocation; reload the task trace and
       // the queues instead of guessing the new state on the client.
       setApproval(null);
@@ -260,15 +325,23 @@ export function useWorkbench({
       await client.invalidateQueries({ queryKey: runsKey });
       await client.invalidateQueries({ queryKey: invocationsKey });
       await client.invalidateQueries({ queryKey: historyKey });
-      const ids = turns.flatMap((turn) => (turn.run ? [turn.run.id] : []));
-      const refreshed = await Promise.all(ids.map((id) => aiRunDetail(id)));
+      const ids = turns.flatMap((turn) =>
+        turn.run && belongsToApproval(turn) ? [turn.run.id] : [],
+      );
+      const refreshed = await Promise.allSettled(
+        ids.map((id) => aiRunDetail(id)),
+      );
       setTurns((current) =>
         current.map((turn) => {
           const response = refreshed.find(
-            (value) => value.status === 200 && value.data.id === turn.run?.id,
+            (value) =>
+              value.status === "fulfilled" &&
+              value.value.status === 200 &&
+              value.value.data.id === turn.run?.id,
           );
-          return response?.status === 200
-            ? { ...turn, run: response.data }
+          return response?.status === "fulfilled" &&
+            response.value.status === 200
+            ? { ...turn, run: response.value.data }
             : turn;
         }),
       );
@@ -277,7 +350,7 @@ export function useWorkbench({
     } finally {
       setDeciding(false);
     }
-  }
+  };
 
   function stop() {
     controller.current?.abort();
@@ -304,8 +377,10 @@ export function useWorkbench({
     deciding,
     error,
     approval,
+    detachedResult,
     setApproval,
     send,
+    appendContinuation,
     decide,
     stop,
   };

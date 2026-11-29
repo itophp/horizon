@@ -5,6 +5,7 @@
  * Application infrastructure and technical demonstrations
  * OpenAPI spec version: 0.0.1
  */
+import type { DecideRequestBodySecureInput } from "./decideRequestBodySecureInput";
 
 /**
  * Request body for decide.
@@ -13,4 +14,6 @@ export interface DecideRequestBody {
   approve: boolean;
   /** @maxLength 500 */
   note?: string;
+  /** Protected values supplied by the requester for this confirmation. */
+  secureInput?: DecideRequestBodySecureInput;
 }

@@ -17,8 +17,8 @@ import (
 var tenantIdentifier = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,62}$`)
 
 func (s *Service) tenantEntries() []registry.Entry {
-	tags := []string{"identity", "manual-only", PlatformOperatorTag}
-	origins := []contracts.Origin{contracts.OriginHumanUI}
+	tags := []string{"identity", PlatformOperatorTag}
+
 	item := contracts.Object(map[string]*contracts.Schema{
 		"id": {Type: "string"}, "status": {Type: "string"}, "createdAt": {Type: "string"},
 	}, "id", "status", "createdAt")
@@ -27,7 +27,7 @@ func (s *Service) tenantEntries() []registry.Entry {
 			"items": contracts.Array(item, 0, 50), "nextAfter": {Type: "string"},
 		}, "items", "nextAfter"))
 	list.Input = contracts.Object(map[string]*contracts.Schema{"after": contracts.Str(1, 256)})
-	list.TransientResult, list.Tags, list.AllowedOrigins = true, tags, origins
+	list.TransientResult, list.Tags = true, tags
 	entries := []registry.Entry{{Definition: list, Handler: contracts.Handler{Execute: s.platformTenants}}}
 	for _, operation := range []string{"create", "deactivate", "restore"} {
 		name := "identity.tenant." + operation
@@ -40,7 +40,7 @@ func (s *Service) tenantEntries() []registry.Entry {
 		definition := identityWrite(name, "Manage workspace", "Create a workspace or change its availability using platform authority.",
 			"tenant", "access:manage", []string{name + ".completed"}, contracts.Object(fields, required...), "targetTenantId", "reason")
 		definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
-		definition.TransientResult, definition.Tags, definition.AllowedOrigins = true, tags, origins
+		definition.TransientResult, definition.Tags = true, tags
 		if operation == "create" {
 			definition.Entities = append([]string{"tenant", "account", "login_account", "password_credential", "security_principal", "tenant_membership", "role"}, s.tenantProvisioning.entities...)
 		}

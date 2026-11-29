@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const iAMActiveAnonymousWorkspace = `-- name: IAMActiveAnonymousWorkspace :one
+SELECT id FROM iam_tenants WHERE id = $1 AND status = 'active' FOR SHARE
+`
+
+func (q *Queries) IAMActiveAnonymousWorkspace(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, iAMActiveAnonymousWorkspace, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const iAMAdvanceResourceRevision = `-- name: IAMAdvanceResourceRevision :exec
 UPDATE iam_tenants SET resource_revision = resource_revision + 1 WHERE id = $1
 `

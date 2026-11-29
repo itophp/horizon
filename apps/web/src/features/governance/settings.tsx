@@ -1,3 +1,6 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChoiceSelect } from "@/components/shared/choice-select";
+import { FormChoiceSelect } from "@/components/shared/form-choice-select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useForm, useFieldArray, useWatch } from "react-hook-form";
@@ -58,7 +61,9 @@ export function SettingsConfigPanel({
   const { t } = useTranslation("governance");
   const session = useSession();
   const runtime = useConfiguration();
-  const canSettings = session.permissions.includes("settings:read");
+  // Each control is gated by the capability it invokes, as the Runtime
+  // settings page declares them.
+  const canSettings = session.permissions.includes("settings.workspace.read");
   const target = { kind: "workspace" as const, id: 0 };
   const task = useGovTask();
   const query = useQuery({
@@ -77,28 +82,29 @@ export function SettingsConfigPanel({
           <span className="muted-text">
             {t("revision", { version: data?.revision ?? 0 })}
           </span>
-          {!readOnly && session.permissions.includes("settings:export") && (
-            <Button
-              variant="outline"
-              disabled={task.isPending}
-              onClick={() =>
-                task.mutate(async () => {
-                  const response = await settingsExport({
-                    targetKind: target.kind,
-                    targetId: target.id,
-                  });
-                  if (response.status === 200)
-                    downloadContent(
-                      "settings.json",
-                      JSON.stringify(response.data, null, 2),
-                      "application/json",
-                    );
-                })
-              }
-            >
-              {t("export")}
-            </Button>
-          )}
+          {!readOnly &&
+            session.permissions.includes("settings.export.read") && (
+              <Button
+                variant="outline"
+                disabled={task.isPending}
+                onClick={() =>
+                  task.mutate(async () => {
+                    const response = await settingsExport({
+                      targetKind: target.kind,
+                      targetId: target.id,
+                    });
+                    if (response.status === 200)
+                      downloadContent(
+                        "settings.json",
+                        JSON.stringify(response.data, null, 2),
+                        "application/json",
+                      );
+                  })
+                }
+              >
+                {t("export")}
+              </Button>
+            )}
         </div>
       )}
       {task.error && <ErrorBanner error={task.error} />}{" "}
@@ -171,7 +177,8 @@ function SettingsForm({
   const [group, setGroup] = useState(definitions[0]?.group ?? "display");
   const [notice, setNotice] = useState(false);
   const writable =
-    !readOnly && (personal || session.permissions.includes("settings:update"));
+    !readOnly &&
+    (personal || session.permissions.includes("settings.draft.create"));
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -189,7 +196,7 @@ function SettingsForm({
   const logos = useQuery({
     queryKey: useGovKey("files"),
     queryFn: () => filesList(),
-    enabled: !personal && session.permissions.includes("files:read"),
+    enabled: !personal && session.permissions.includes("file.list.read"),
     retry: false,
   });
   const fields = useFieldArray({ control: form.control, name: "fields" });
@@ -249,150 +256,157 @@ function SettingsForm({
         });
       })}
     >
-      <div className="gov-tabs" role="tablist">
-        {groups.map((g) => (
-          <button
-            key={g}
-            type="button"
-            role="tab"
-            aria-selected={group === g}
-            onClick={() => setGroup(g)}
-          >
-            {t(`groups.${g}`)}
-          </button>
-        ))}
-      </div>
-      <section className="admin-panel entity-card gov-fields">
-        <header className="gov-card-heading">
-          <h2>{t(`groups.${group}`)}</h2>
-          <p>{t("clearHint")}</p>
-        </header>
-        {fields.fields.map((field, index) => {
-          const d = definitions[index];
-          const entry = entries.find((e) => e.key === d.key);
-          const current = watchedFields[index];
-          const label = t(`labels.${d.key.replaceAll(".", "_")}`, {
-            defaultValue: d.key,
-          });
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(current.value);
-          } catch {
-            parsed = current.value;
-          }
-          return (
-            <div
-              className="gov-setting-row"
-              hidden={d.group !== group}
-              key={field.id}
-            >
-              <div>
-                <label htmlFor={`setting-${index}`}>{label}</label>
-
-                <small>
-                  {d.secret
-                    ? entry?.configured
-                      ? t("configured")
-                      : t("secretHint")
-                    : t("effective") + ": " + (entry?.value ?? d.defaultValue)}
-                </small>
-              </div>
-              <div className="gov-setting-controls">
-                <select
-                  aria-label={`${label} · ${t("operation")}`}
-                  disabled={!writable}
-                  {...form.register(`fields.${index}.operation`)}
+      <Tabs value={group} onValueChange={setGroup}>
+        <TabsList className="gov-tabs" variant="line">
+          {groups.map((name) => (
+            <TabsTrigger key={name} value={name}>
+              {t(`groups.${name}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value={group}>
+          <section className="admin-panel entity-card gov-fields">
+            <header className="gov-card-heading">
+              <h2>{t(`groups.${group}`)}</h2>
+              <p>{t("clearHint")}</p>
+            </header>
+            {fields.fields.map((field, index) => {
+              const d = definitions[index];
+              const entry = entries.find((e) => e.key === d.key);
+              const current = watchedFields[index];
+              const label = t(`labels.${d.key.replaceAll(".", "_")}`, {
+                defaultValue: d.key,
+              });
+              let parsed: unknown;
+              try {
+                parsed = JSON.parse(current.value);
+              } catch {
+                parsed = current.value;
+              }
+              return (
+                <div
+                  className="gov-setting-row"
+                  hidden={d.group !== group}
+                  key={field.id}
                 >
-                  <option value="reset">
-                    {t(personal ? "useSystemDefault" : "resetDefault")}
-                  </option>
-                  <option value="set">{t("set")}</option>
-                  {["string", "secret"].includes(d.kind) && (
-                    <option value="clear">{t("clear")}</option>
-                  )}
-                </select>
-                {d.key === "branding.logo" ? (
                   <div>
-                    <select
-                      id={`setting-${index}`}
-                      value={String(parsed)}
-                      disabled={
-                        !writable ||
-                        current.operation !== "set" ||
-                        !session.permissions.includes("files:read")
-                      }
-                      onChange={(e) =>
-                        form.setValue(`fields.${index}.value`, e.target.value)
-                      }
-                    >
-                      <option value="0">{t("noLogo")}</option>
-                      {logos.data?.status === 200 &&
-                        logos.data.data
-                          .filter((f) => f.purpose === "logo")
-                          .map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.name}
-                            </option>
-                          ))}
-                    </select>
-                    <small>{t("logoHint")}</small>
+                    <label htmlFor={`setting-${index}`}>{label}</label>
+
+                    <small>
+                      {d.secret
+                        ? entry?.configured
+                          ? t("configured")
+                          : t("secretHint")
+                        : t("effective") +
+                          ": " +
+                          (entry?.value ?? d.defaultValue)}
+                    </small>
                   </div>
-                ) : d.kind === "boolean" ? (
-                  <select
-                    id={`setting-${index}`}
-                    disabled={!writable || current.operation !== "set"}
-                    value={current.value}
-                    onChange={(e) =>
-                      form.setValue(`fields.${index}.value`, e.target.value)
-                    }
-                  >
-                    <option value="true">{t("on")}</option>
-                    <option value="false">{t("off")}</option>
-                  </select>
-                ) : d.kind === "enum" ? (
-                  <select
-                    id={`setting-${index}`}
-                    value={typeof parsed === "string" ? parsed : ""}
-                    disabled={!writable || current.operation !== "set"}
-                    onChange={(e) =>
-                      form.setValue(
-                        `fields.${index}.value`,
-                        JSON.stringify(e.target.value),
-                      )
-                    }
-                  >
-                    {d.choices.map((choice) => (
-                      <option key={choice} value={choice}>
-                        {t(`choices.${choice}`, { defaultValue: choice })}
-                      </option>
-                    ))}
-                  </select>
-                ) : d.kind === "string" || d.kind === "secret" ? (
-                  <Input
-                    id={`setting-${index}`}
-                    type={d.secret ? "password" : "text"}
-                    autoComplete={d.secret ? "new-password" : undefined}
-                    disabled={!writable || current.operation !== "set"}
-                    value={typeof parsed === "string" ? parsed : ""}
-                    onChange={(e) =>
-                      form.setValue(
-                        `fields.${index}.value`,
-                        JSON.stringify(e.target.value),
-                      )
-                    }
-                  />
-                ) : (
-                  <Input
-                    id={`setting-${index}`}
-                    disabled={!writable || current.operation !== "set"}
-                    {...form.register(`fields.${index}.value`)}
-                  />
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </section>
+                  <div className="gov-setting-controls">
+                    <FormChoiceSelect
+                      aria-label={`${label} · ${t("operation")}`}
+                      disabled={!writable}
+                      control={form.control}
+                      name={`fields.${index}.operation`}
+                      options={[
+                        {
+                          value: "reset",
+                          label: t(
+                            personal ? "useSystemDefault" : "resetDefault",
+                          ),
+                        },
+                        { value: "set", label: t("set") },
+                        ...(["string", "secret"].includes(d.kind)
+                          ? [{ value: "clear", label: t("clear") }]
+                          : []),
+                      ]}
+                    />
+                    {d.key === "branding.logo" ? (
+                      <div>
+                        <ChoiceSelect
+                          id={`setting-${index}`}
+                          value={String(parsed)}
+                          disabled={
+                            !writable ||
+                            current.operation !== "set" ||
+                            !session.permissions.includes("file.list.read")
+                          }
+                          onChange={(value) =>
+                            form.setValue(`fields.${index}.value`, value)
+                          }
+                          options={[
+                            { value: "0", label: t("noLogo") },
+                            ...(logos.data?.status === 200
+                              ? logos.data.data
+                                  .filter((file) => file.purpose === "logo")
+                                  .map((file) => ({
+                                    value: String(file.id),
+                                    label: file.name,
+                                  }))
+                              : []),
+                          ]}
+                        />
+                        <small>{t("logoHint")}</small>
+                      </div>
+                    ) : d.kind === "boolean" ? (
+                      <ChoiceSelect
+                        id={`setting-${index}`}
+                        disabled={!writable || current.operation !== "set"}
+                        value={current.value}
+                        onChange={(nextValue) =>
+                          form.setValue(`fields.${index}.value`, nextValue)
+                        }
+                        options={[
+                          { value: "true", label: t("on") },
+                          { value: "false", label: t("off") },
+                        ]}
+                      />
+                    ) : d.kind === "enum" ? (
+                      <ChoiceSelect
+                        id={`setting-${index}`}
+                        value={typeof parsed === "string" ? parsed : ""}
+                        disabled={!writable || current.operation !== "set"}
+                        onChange={(nextValue) =>
+                          form.setValue(
+                            `fields.${index}.value`,
+                            JSON.stringify(nextValue),
+                          )
+                        }
+                        options={d.choices.map((choice) => ({
+                          value: String(choice),
+                          label: t(`choices.${choice}`, {
+                            defaultValue: choice,
+                          }),
+                        }))}
+                      />
+                    ) : d.kind === "string" || d.kind === "secret" ? (
+                      <Input
+                        id={`setting-${index}`}
+                        type={d.secret ? "password" : "text"}
+                        autoComplete={d.secret ? "new-password" : undefined}
+                        disabled={!writable || current.operation !== "set"}
+                        value={typeof parsed === "string" ? parsed : ""}
+                        onChange={(e) =>
+                          form.setValue(
+                            `fields.${index}.value`,
+                            JSON.stringify(e.target.value),
+                          )
+                        }
+                      />
+                    ) : (
+                      <Input
+                        id={`setting-${index}`}
+                        disabled={!writable || current.operation !== "set"}
+                        {...form.register(`fields.${index}.value`)}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </TabsContent>
+      </Tabs>
       {writable && (
         <div className="gov-save">
           <label>

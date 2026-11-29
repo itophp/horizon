@@ -88,7 +88,7 @@ description: "决定一个功能拆成哪些能力、能力如何互调及如何
 - 需替换原子动作的前后流程时，先核对 Workflow Plan 的同输入契约、Native 结果与当前模板限制。Native 通过完整 Gateway 执行原能力，不直接调 Handler，也不让 Active Plan 再次选中自身。普通业务流程与 Capability 替换方案分别判断；含 ADK、补偿或业务人工信号的流程不能因已有 Workflow 支持就宣称可作 Plan 模板。
 - 独立 Graph Plan 只用于输入输出契约完全一致的兼容只读能力；写动作通过 Workflow 的 Graph 节点分析，再由确定性能力执行，风险确认不由模型决定。固定工具、预算与摘要沿现有引擎校验。
 - Workflow/Graph 定义由部署 Go 源注册，共享 `app.WorkflowDefinitions()` / `app.GraphDefinitions()`；方案仅保存固定引用/摘要。管理入口复用 `foundation/system/executionplans` 的 `Entries()`，解析复用 `foundation/kernel/executionplan`。远程搜索、编译图和结构预检不代表业务执行通过，本地画布投影不能作为完整 DSL 上传。
-- 替代方案经 create → validate → publish，发布不切换 Binding；bind/rollback 使用读到的 expectedRevision，冲突不静默换修订。所有管理动作仍经 Gateway，人工专用及管理/目标/节点权限不因流程自动开放。运行环境切换须在任务授权范围内；隔离测试可验证完整生命周期。
+- 替代方案经 create → validate → publish，发布不切换 Binding；bind/rollback 使用读到的 expectedRevision，冲突不静默换修订。所有管理动作仍经 Gateway，管理、目标及节点权限由 Gateway 统一校验。运行环境切换须在任务授权范围内；隔离测试可验证完整生命周期。
 
 交付核对默认方案或替代方案的实际解析、同能力入口接入和回滚；进行中的调用、审批与运行继续固定原版本。行为与验证边界见 [实施记录](../../../docs/capability-flexible-orchestration-implementation.md) 和 [安全规范](../../../docs/security.md#capability-执行方案管理)。
 

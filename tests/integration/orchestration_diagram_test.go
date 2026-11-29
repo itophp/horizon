@@ -32,6 +32,7 @@ func TestWorkflowDiagramProjectsCompiledGraph(t *testing.T) {
 	entries := append(example.New(pool).Entries(), (&orchmodule.Module{Engine: e}).Entries()...)
 	entries = append(entries, (&articles.Module{Pool: pool}).Entries()...)
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}

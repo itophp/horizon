@@ -31,6 +31,18 @@ func withInvocation(ctx context.Context, meta InvocationContext) context.Context
 	return context.WithValue(ctx, invocationKey{}, meta)
 }
 
+type modelContextKey struct{}
+
+// WithModelContext carries the model's data boundary into composed invocations.
+func WithModelContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, modelContextKey{}, true)
+}
+
+func modelContext(ctx context.Context) bool {
+	active, _ := ctx.Value(modelContextKey{}).(bool)
+	return active
+}
+
 // ChildKey identifies an action slot within this invocation. Retries of the
 // outer invocation retain its key, while independent calls remain independent.
 func ChildKey(ctx context.Context, slot string) string {

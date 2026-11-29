@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/identity"
@@ -105,9 +104,6 @@ func listDefinition() contracts.Definition {
 }
 
 func (m *Module) ensurePersonal(ctx context.Context, tx pgx.Tx, _ contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
@@ -120,9 +116,6 @@ func (m *Module) ensurePersonal(ctx context.Context, tx pgx.Tx, _ contracts.Inpu
 }
 
 func (m *Module) createShared(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
@@ -141,16 +134,6 @@ func (m *Module) createShared(ctx context.Context, tx pgx.Tx, in contracts.Input
 		return contracts.Output{}, err
 	}
 	return spaceOutput(id, "drive.space.created"), nil
-}
-
-// First-phase writes are restricted to an interactive user. Discovery tags do
-// not enforce origin and must not be used as an authorization boundary.
-func requireHuman(ctx context.Context) error {
-	invocation, ok := gateway.CurrentInvocation(ctx)
-	if !ok || invocation.Origin != contracts.OriginHumanUI {
-		return contracts.Problem("forbidden")
-	}
-	return nil
 }
 
 func (m *Module) listSpaces(ctx context.Context, _ contracts.Input) (contracts.Output, error) {

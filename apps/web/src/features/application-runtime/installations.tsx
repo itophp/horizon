@@ -1,3 +1,4 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { Link, useNavigate } from "react-router";
 import { PenLine, Plus, Settings2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -13,7 +14,6 @@ import {
 } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
 import {
-  PageHeading,
   DataTable,
   RowActions,
   EditorDialog,
@@ -65,8 +65,15 @@ export function InstallationsPage() {
   const session = useSession();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const canManage = session.permissions.includes("applications:manage");
-  const canDesign = session.permissions.includes("applications:design");
+  // Permission points are capabilities: each lifecycle command is granted on
+  // its own, so a row offers exactly the commands the account holds.
+  const granted = (capability: string) =>
+    session.permissions.includes(capability);
+  const installationCommand = (action: string) =>
+    granted(`application.runtime.installation.${action}`);
+  const applicationCommand = (action: string) =>
+    granted(`application.runtime.application.${action}`);
+  const canDesign = granted("application.runtime.definition.propose");
   const key = [
     "runtime-installations",
     session.tenantId,
@@ -80,7 +87,7 @@ export function InstallationsPage() {
       runtimeInstallationCatalogSchema.parse(
         await runtimeRead("application.runtime.installation.list", {}, signal),
       ),
-    enabled: session.permissions.includes("applications:read"),
+    enabled: granted("application.runtime.installation.list"),
     retry: false,
   });
   const [choice, setChoice] = useState<{
@@ -121,15 +128,9 @@ export function InstallationsPage() {
       id: "version",
       header: t("version"),
       cell: (row) =>
-        t("installationVersions", {
-          current:
-            row.installation?.status === "uninstalled"
-              ? "—"
-              : (row.installation?.version ?? "—"),
-          available: row.candidates
-            .map((candidate) => candidate.version)
-            .join(", "),
-        }),
+        row.installation?.status === "uninstalled"
+          ? "—"
+          : (row.installation?.version ?? "—"),
     },
     {
       id: "status",
@@ -141,7 +142,6 @@ export function InstallationsPage() {
       id: "actions",
       header: t("actions"),
       cell: (row) => {
-        if (!canManage && !canDesign) return null;
         const { pluginId, candidates, installation } = row;
         const latest = latestCandidate(candidates);
         const installed = installation && installation.status !== "uninstalled";
@@ -163,9 +163,7 @@ export function InstallationsPage() {
           return {
             label: applicationId
               ? `${applicationLabel(applicationId)}: ${name}`
-              : version
-                ? t("installationVersionAction", { action: name, version })
-                : name,
+              : name,
             danger: action === "uninstall",
             icon: <Settings2 size={14} />,
             onClick: () => {
@@ -181,21 +179,36 @@ export function InstallationsPage() {
             },
           };
         };
-        const actions = canManage
-          ? candidates.flatMap(({ version }) =>
-              installed
-                ? [
-                    command("check", version),
-                    ...(version !== installation.version
-                      ? [command("upgrade", version)]
-                      : []),
-                    ...(version === installation.previousVersion
-                      ? [command("rollback", version)]
-                      : []),
-                  ]
-                : [command("install", version)],
-            )
-          : [];
+        type RowCommand = ReturnType<typeof command>;
+        // A command is offered only together with the grant it submits.
+        const whenGranted = (
+          allowed: boolean,
+          item: RowCommand,
+        ): RowCommand[] => (allowed ? [item] : []);
+        const actions = installed
+          ? [
+              ...whenGranted(
+                installationCommand("check"),
+                command("check", latest.version),
+              ),
+              ...whenGranted(
+                compareVersions(latest.version, installation.version) > 0 &&
+                  installationCommand("upgrade"),
+                command("upgrade", latest.version),
+              ),
+              ...whenGranted(
+                installationCommand("rollback") &&
+                  candidates.some(
+                    (candidate) =>
+                      candidate.version === installation.previousVersion,
+                  ),
+                command("rollback", installation.previousVersion),
+              ),
+            ]
+          : whenGranted(
+              installationCommand("install"),
+              command("install", latest.version),
+            );
         const designLinks = canDesign
           ? latest.applications.map((applicationId) => (
               <Link
@@ -208,18 +221,27 @@ export function InstallationsPage() {
               </Link>
             ))
           : [];
-        if (canManage && installed && currentAvailable) {
+        if (installed && currentAvailable) {
+          const enabled = installation.status === "enabled";
           actions.unshift(
-            command(installation.status === "enabled" ? "disable" : "enable"),
-            command("uninstall"),
+            ...whenGranted(
+              installationCommand(enabled ? "disable" : "enable"),
+              command(enabled ? "disable" : "enable"),
+            ),
+            ...whenGranted(
+              installationCommand("uninstall"),
+              command("uninstall"),
+            ),
           );
           for (const app of q.data?.applications ?? []) {
             if (app.pluginId === pluginId) {
+              const action = app.enabled
+                ? "application.disable"
+                : "application.enable";
               actions.push(
-                command(
-                  app.enabled ? "application.disable" : "application.enable",
-                  undefined,
-                  app.applicationId,
+                ...whenGranted(
+                  applicationCommand(app.enabled ? "disable" : "enable"),
+                  command(action, undefined, app.applicationId),
                 ),
               );
             }
@@ -236,7 +258,7 @@ export function InstallationsPage() {
   ];
   return (
     <>
-      <PageHeading title={t("applications")} subtitle={t("applicationsHint")} />
+      <PageHeading title={t("applications")} />
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (
@@ -249,7 +271,7 @@ export function InstallationsPage() {
                 <h2>{t("installableApplications")}</h2>
                 <p>{t("installableApplicationHint")}</p>
               </div>
-              {canDesign && (
+              {granted("application.runtime.definition.create") && (
                 <Button
                   type="button"
                   variant="outline"

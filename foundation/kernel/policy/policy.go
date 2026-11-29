@@ -21,7 +21,7 @@ type Decision struct {
 // second approver. An already approved resumption is trusted because the
 // approval store re-checked the requester's authority before calling back in.
 func Admit(def contracts.Definition, caller contracts.Caller, origin contracts.Origin) Decision {
-	if !caller.Allowed(def.Permission) {
+	if !caller.Allowed(def.Authority()) {
 		return Decision{Code: "forbidden"}
 	}
 	if def.Approval == contracts.ApprovalForbidden {
@@ -29,6 +29,9 @@ func Admit(def contracts.Definition, caller contracts.Caller, origin contracts.O
 	}
 	if origin == contracts.OriginApproval {
 		return Decision{Allowed: true, Approval: contracts.ApprovalAuto}
+	}
+	if origin == contracts.OriginAnonymous && (!def.AllowsAnonymous() || def.Risk != contracts.RiskLow || def.Approval != contracts.ApprovalAuto) {
+		return Decision{Code: "forbidden"}
 	}
 	automated := origin == contracts.OriginCapability || origin == contracts.OriginAgent || origin == contracts.OriginWorkflow || origin == contracts.OriginEvent || origin == contracts.OriginAPI || origin == contracts.OriginAutomation
 

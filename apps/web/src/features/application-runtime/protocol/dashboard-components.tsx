@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   Building2,
   Command,
+  List,
   ListTree,
   Network,
   Plug,
@@ -301,6 +302,7 @@ type LayoutTab = {
 
 const tabIcons = {
   command: Command,
+  list: List,
   plug: Plug,
   sparkles: Sparkles,
   sliders: SlidersHorizontal,

@@ -1,6 +1,6 @@
 # 页面模板与布局选择
 
-状态：本文定义页面规格与验收标准，不表示所有模板都已有可运行组件。现有基础为 administration/shared.tsx 的 PageHeading、DataTable、RowActions、EditorDialog。提供不挂载的代码参考，见下节；模板按业务需要提取使用。组件选型见 [组件使用指南](ui-component-guidelines.md)，主题与外壳见 [设计系统](design-system.md)。
+状态：本文定义页面规格与验收标准，不表示所有模板都已有可运行组件。模板复用共享的 PageHeading、DataTable、RowActions、EditorDialog，并提供不挂载的代码参考。组件选型见 [组件使用指南](ui-component-guidelines.md)，主题与外壳见 [设计系统](design-system.md)。
 
 ## 代码参考
 
@@ -37,7 +37,7 @@
 ### B1 标准业务列表（L1）
 
 - 适用：账号、客户、合同等需要比较、排序、筛选和批量处理的记录。
-- 结构：PageHeading（标题/说明/主操作）→ 搜索筛选工具栏 → 已用筛选与结果数量 → DataTable → Pagination。
+- 结构：PageHeading（面包屑与主操作）→ 搜索筛选工具栏 → 已用筛选与结果数量 → DataTable → Pagination。
 - 组件：Input/InputGroup、Select/Combobox、Button、Table + TanStack Table、Checkbox、Badge、DropdownMenu、Pagination；行命令复用 RowActions。
 - 默认只突出一个页面级主操作；选中记录后显示批量操作与选中数，说明跨页选择范围。行点击不取代可访问的详情链接。
 - 搜索、筛选、排序、页码写 URL；改变筛选回到第一页；客户端不能将一页数据排序伪装成全量排序。

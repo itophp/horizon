@@ -25,7 +25,7 @@ func TestIAMRoleCopyAndPreviewRevision(t *testing.T) {
 	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
 	role := map[string]any{
 		"name": "Reviewable role", "code": "reviewable", "description": "", "status": "active",
-		"grants": []map[string]any{{"permission": "accounts:read", "scope": "ALL", "effect": "allow"}},
+		"grants": []map[string]any{{"permission": "identity.accounts.read", "scope": "ALL", "effect": "allow"}},
 	}
 	created := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", role, true))
 	copy := checkIAMInvocation(t, admin.invoke(t, "identity.role.copy", map[string]any{"sourceId": created["id"], "name": "Role copy", "code": "reviewable-copy"}, true))

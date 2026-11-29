@@ -1,4 +1,16 @@
 {
+  "attachments": {
+    "view": "查看附件 {{name}}",
+    "pdfHint": "可以在浏览器中打开 PDF，或下载副本。",
+    "officeHint": "下载文件后，可使用兼容的应用打开。",
+    "download": "下载文件",
+    "openPDF": "在新标签页打开 PDF",
+    "loading": "正在加载附件…",
+    "retry": "重新加载附件"
+  },
+  "recordCard": {
+    "open": "查看记录"
+  },
   "automation": {
     "backToWorkbench": "返回 AI 工作台",
     "backToTask": "返回任务",
@@ -54,7 +66,7 @@
     "you": "你",
     "assistant": "助手",
     "latest": "回到最新消息",
-    "inputHint": "Enter 发送 · Shift + Enter 换行",
+    "inputHint": "Enter 发送 · Shift + Enter 换行 · 支持粘贴文件或图片",
     "stop": "停止等待",
     "stopped": "已停止等待响应。服务端任务仍可能完成，重试前请查看已记录的结果。",
     "running": "执行中",
@@ -96,6 +108,25 @@
     "pending_approval": "待确认"
   },
   "approval": {
+    "secureTitle": "安全完成此操作",
+    "secureHint": "请在这里填写所需内容。填写结果直接提交给操作服务。",
+    "mailboxSecureHint": "请输入邮箱服务商发放的授权码。授权码直接提交给邮箱连接服务。",
+    "mailboxCode": "邮箱授权码",
+    "secureField": "受保护字段 · {{field}}",
+    "submitSecure": "提交并执行",
+    "connectMailbox": "连接邮箱",
+    "mailboxConnected": "邮箱已连接，收发连接均已验证。",
+    "resultSucceeded": "{{capability}}执行成功。",
+    "resultFailedWithReason": "{{capability}}执行失败。{{reason}}",
+    "resultFailed": "{{capability}}执行失败。",
+    "resultCancelled": "{{capability}}已取消。",
+    "resultExecuting": "{{capability}}正在执行。",
+    "record": "记录 #{{id}}",
+    "submittingDecision": "正在提交你的决定…",
+    "continuing": "Agent 正在根据这些结果继续处理…",
+    "continuationFailed": "Agent 未能继续处理。你可以在本对话中查看上方的执行结果。",
+    "continuationCancelled": "Agent 已停止后续处理。你可以在本对话中查看上方的执行结果。",
+    "mailboxUnverified": "邮箱已保存，但连接验证未通过。请在邮箱设置中核对配置或授权码。",
     "title": "这个动作需要你确认",
     "expires": "{{time}} 前有效",
     "approve": "确认执行",
@@ -107,6 +138,18 @@
     "meta": "{{capability}} · {{time}}"
   },
   "argument": {
+    "id": "编号",
+    "name": "名称",
+    "emailAddress": "邮箱地址",
+    "smtpHost": "SMTP 服务器",
+    "smtpPort": "SMTP 端口",
+    "smtpTls": "SMTP 加密",
+    "pop3Host": "POP3 服务器",
+    "pop3Port": "POP3 端口",
+    "receiveProtocol": "收件协议",
+    "receiveHost": "收件服务器",
+    "receivePort": "收件端口",
+    "receiveTls": "收件加密",
     "title": "标题",
     "targets": "接收对象",
     "email": "同时发送邮件"
@@ -114,6 +157,7 @@
   "yes": "是",
   "no": "否",
   "code": {
+    "secure_input_pending": "等待安全输入",
     "forbidden": "缺少权限",
     "invalid": "参数不合法",
     "unavailable": "服务暂不可用",

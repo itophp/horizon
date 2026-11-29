@@ -35,12 +35,13 @@ func TestMachineWorkflowPlanRevalidatesEachNode(t *testing.T) {
 	machine := checkIAMInvocation(t, admin.invoke(t, "identity.machine.create", map[string]any{
 		"kind": "service", "name": "Workflow service", "password": password,
 		"grants": []map[string]any{
-			{"permission": "example:create", "scope": "OWN", "effect": "allow"},
+			{"permission": "example.record.create", "scope": "OWN", "effect": "allow"},
 			{"permission": "assistant:use", "scope": "ALL", "effect": "allow"},
 		},
 	}, true))
 	entries := example.New(pool).Entries()
 	exampleRegistry := registry.New(entries)
+	iam.BindAuthorizationCatalog(exampleRegistry)
 	target, ok := exampleRegistry.Resolve("example.record.create", "1.0.0")
 	if !ok {
 		t.Fatal("missing target")
@@ -76,6 +77,20 @@ func TestMachineWorkflowPlanRevalidatesEachNode(t *testing.T) {
 		}},
 	}
 	entries = append(entries, read)
+	// Every plan node is authorized by its own capability under ADR 019, so the
+	// machine account needs grants for the probe, read and target capabilities.
+	machineGrants, err := json.Marshal([]map[string]any{
+		{"permission": target.Definition.Name, "scope": "OWN", "effect": "allow"},
+		{"permission": probe.Definition.Name, "scope": "OWN", "effect": "allow"},
+		{"permission": read.Definition.Name, "scope": "OWN", "effect": "allow"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE iam_accounts SET overrides=$1::jsonb WHERE tenant_id='tenant-a' AND id=$2`,
+		string(machineGrants), machine["id"]); err != nil {
+		t.Fatal(err)
+	}
 	engine := runtime.New(core, []runtime.Definition{{
 		Name: "machine-plan", Version: "1.0.0", Input: target.Definition.Input,
 		Steps: []runtime.Step{
@@ -96,6 +111,7 @@ func TestMachineWorkflowPlanRevalidatesEachNode(t *testing.T) {
 		plans.Definitions[entry.Definition.Key()] = entry.Definition
 	}
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +212,7 @@ func TestWorkflowExecutionPlanApprovalRollbackAndRestart(t *testing.T) {
 		plans.Definitions[entry.Definition.Key()] = entry.Definition
 	}
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}

@@ -1653,10 +1653,31 @@ type RuntimeInvocationDependency struct {
 	PluginID     string
 }
 
+type RuntimeMenuOrder struct {
+	ID        int64
+	TenantID  string
+	MenuID    string
+	SortValue int32
+	UpdatedBy int64
+	UpdatedAt pgtype.Timestamptz
+}
+
 type RuntimeRunDependency struct {
 	TenantID string
 	RunID    int64
 	PluginID string
+}
+
+type RuntimeTableColumnRevision struct {
+	TenantID      string
+	ApplicationID string
+	PageID        string
+	ComponentID   string
+	OwnerID       int64
+	Revision      int64
+	Configuration []byte
+	UpdatedBy     int64
+	UpdatedAt     pgtype.Timestamptz
 }
 
 type TechnicalDemoRecord struct {

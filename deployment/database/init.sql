@@ -446,7 +446,7 @@ CREATE TABLE cap_invocations (
     machine_credential_id uuid,
     agent_delegation_id uuid,
     CONSTRAINT cap_invocations_duration_ms_check CHECK ((duration_ms >= 0)),
-    CONSTRAINT cap_invocations_origin_check CHECK (origin IN ('human-ui', 'agent', 'workflow', 'api', 'event', 'approval', 'capability', 'automation')),
+    CONSTRAINT cap_invocations_origin_check CHECK (origin IN ('human-ui', 'agent', 'workflow', 'api', 'event', 'approval', 'capability', 'automation', 'anonymous')),
     CONSTRAINT cap_invocations_status_check CHECK (status IN ('requested', 'awaiting_approval', 'executing', 'succeeded', 'failed', 'cancelled')),
     CONSTRAINT cap_invocations_trigger_depth_check CHECK ((trigger_depth >= 0))
 );
@@ -4535,11 +4535,11 @@ CREATE TRIGGER identity_provision_tenant_organization
 INSERT INTO runtime_installation_templates (plugin_id, version, application_id, enabled) VALUES
 	('builtin:analytics', '1.0.1', 'analytics', true),
 	('builtin:personal-preferences', '1.0.1', 'personal-preferences', true),
-	('com.horizon.projects', '2.0.0', 'projects', true),
-	('builtin:system-settings', '1.0.3', 'system-settings', true),
-	('builtin:automation', '1.0.1', 'automation', true),
-	('system.identity', '2.3.0', 'accounts', true),
-	('builtin:mail', '1.0.0', 'mail', true),
+	('com.horizon.projects', '2.0.4', 'projects', true),
+	('builtin:system-settings', '1.0.7', 'system-settings', true),
+	('builtin:automation', '1.0.2', 'automation', true),
+	('system.identity', '2.3.2', 'accounts', true),
+	('builtin:mail', '1.1.15', 'mail', true),
 	('builtin:capabilities', '1.1.0', 'capabilities', true),
 	('builtin:account-security', '1.0.0', 'account-security', true),
 	('builtin:iam-governance', '1.0.0', 'iam-governance', true),
@@ -4579,15 +4579,16 @@ BEGIN
     INSERT INTO iam_roles (tenant_id, name, code, status, description, template_key, grants)
     SELECT tenant, 'System administrator', 'system-admin', 'active', 'Full workspace administration', 'tenant-admin',
            jsonb_agg(jsonb_build_object('permission', permission, 'effect', 'allow', 'scope', 'ALL') ORDER BY permission)
-    FROM (
-        SELECT resource || ':' || action AS permission
-        FROM unnest(ARRAY['accounts', 'departments', 'roles']) AS resource
-        CROSS JOIN unnest(ARRAY['read', 'create', 'update', 'delete']) AS action
-        UNION ALL SELECT 'organizations:read'
-        UNION ALL SELECT 'organizations:update'
-        UNION ALL SELECT 'access:manage'
-        UNION ALL SELECT 'accounts:security'
-    ) AS administrator_permissions
+    FROM unnest(ARRAY[
+        -- Permission points are capabilities; the administrator account itself
+        -- resolves every catalog permission dynamically through is_admin.
+        'identity.accounts.admin.read',
+        'identity.account.create', 'identity.account.update', 'identity.account.delete',
+        'identity.organizations.read', 'identity.organization.update',
+        'identity.departments.read', 'identity.department.create', 'identity.department.update', 'identity.department.delete',
+        'identity.roles.read', 'identity.role.create', 'identity.role.update', 'identity.role.delete',
+        'access:manage'
+    ]) AS administrator_permissions(permission)
     RETURNING id INTO role_id;
     INSERT INTO iam_account_roles (tenant_id, account_id, role_id) VALUES (tenant, account_id, role_id);
     INSERT INTO identity_account_profiles (tenant_id, account_id, display_name) VALUES (tenant, account_id, login_name);

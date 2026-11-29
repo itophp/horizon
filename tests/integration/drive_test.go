@@ -29,10 +29,22 @@ import (
 func newDriveHarness(t *testing.T) *projectHarness {
 	t.Helper()
 	h := newProjectHarness(t)
+	// The drive plugin is not part of the deployment baseline; its manifest
+	// settings (upload limits) must be registered for the harness explicitly.
+	definitions := []governance.Definition{}
+	for _, setting := range (drive.Plugin{}).Manifest().Settings {
+		definitions = append(definitions, governance.Definition{
+			Key: setting.Key, Group: setting.Group, Kind: setting.Kind, Default: setting.Default,
+			Scopes: setting.Scopes, Sensitive: setting.Sensitive, Secret: setting.Secret, UI: setting.UI,
+			Min: setting.Min, Max: setting.Max,
+		})
+	}
+	governance.RegisterDefinitions(definitions...)
 	core := governance.New(h.pool, h.iam, governance.Options{StorageRoot: t.TempDir()})
 	driveModule := drive.NewWithFiles(h.pool, files.New(core))
 	driveModule.AttachIdentity(h.iam)
 	catalog := registry.New(driveModule.Entries())
+	h.iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -243,9 +255,11 @@ func TestDriveSpaceIsolationAndRevocation(t *testing.T) {
 	if items := list(reader); len(items) != 0 {
 		t.Fatalf("revoked reader can still see space: %+v", items)
 	}
-	_, err = h.callWith(t, owner, "drive.space.create", map[string]any{"name": "Agent"}, "agent-create", contracts.OriginAgent)
-	if contracts.Code(err) != "forbidden" {
-		t.Fatalf("automated creation must be rejected: %v", err)
+	if result, err := h.callWith(t, owner, "drive.space.create", map[string]any{"name": "Agent"}, "agent-create", contracts.OriginAgent); err != nil || result.Status != contracts.StatusSucceeded {
+		t.Fatalf("authorized Agent creation failed: %+v %v", result, err)
+	}
+	if result, err := h.callWith(t, outsider, "drive.space.create", map[string]any{"name": "Agent"}, "agent-denied", contracts.OriginAgent); contracts.Code(err) != "forbidden" {
+		t.Fatalf("Agent creation without an effective grant must be denied: %+v %v", result, err)
 	}
 }
 
@@ -253,10 +267,10 @@ func TestDriveDepartmentAndAccountGrants(t *testing.T) {
 	h := newDriveHarness(t)
 	owner := h.account(t, "drive-department-owner", "drive:use", "drive:create")
 	member := h.account(t, "drive-department-member", "drive:use")
-	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[{"permission":"drive:use","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
+	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[{"permission":"drive.file.list","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=overrides || '[{"permission":"drive:create","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
+	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=overrides || '[{"permission":"drive.file.upload","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
 		t.Fatal(err)
 	}
 	space := rowID(t, h.ok(t, owner, "drive.space.create", map[string]any{"name": "Department"}))
@@ -345,10 +359,10 @@ func TestDriveLastEffectiveAdmin(t *testing.T) {
 	h := newDriveHarness(t)
 	owner := h.account(t, "drive-admin-owner", "drive:use", "drive:create")
 	other := h.account(t, "drive-admin-other", "drive:use")
-	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[{"permission":"drive:use","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id IN ($1,$2)`, owner.id, other.id); err != nil {
+	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[{"permission":"drive.file.list","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id IN ($1,$2)`, owner.id, other.id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=overrides || '[{"permission":"drive:create","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
+	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=overrides || '[{"permission":"drive.file.upload","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
 		t.Fatal(err)
 	}
 	space := rowID(t, h.ok(t, owner, "drive.space.create", map[string]any{"name": "Admin handover"}))
@@ -445,7 +459,7 @@ func TestDriveCleanupRequiresSystemAndPreservesCompletedFiles(t *testing.T) {
 		t.Fatalf("ordinary account invoked system cleanup: %v", err)
 	}
 	principal, err := pluginIAM(t, h.pool).NewPrincipal(&genidentity.AccountRecord{ID: 0, DepartmentID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "drive:cleanup", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{{Permission: "drive.cleanup.batch", Effect: "allow", Scope: "ALL"}})
 	if err != nil {
 		t.Fatal(err)
 	}

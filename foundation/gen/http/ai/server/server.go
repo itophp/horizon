@@ -18,15 +18,17 @@ import (
 
 // Server lists the ai service endpoint HTTP handlers.
 type Server struct {
-	Mounts             []*MountPoint
-	Status             http.Handler
-	Run                http.Handler
-	RunStream          http.Handler
-	Runs               http.Handler
-	Conversations      http.Handler
-	RunEvents          http.Handler
-	RunDetail          http.Handler
-	UpdateConversation http.Handler
+	Mounts                 []*MountPoint
+	Status                 http.Handler
+	Run                    http.Handler
+	RunStream              http.Handler
+	Runs                   http.Handler
+	Conversations          http.Handler
+	RunEvents              http.Handler
+	RunDetail              http.Handler
+	RunAttachment          http.Handler
+	ContinueAfterApprovals http.Handler
+	UpdateConversation     http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -63,16 +65,20 @@ func New(
 			{"Conversations", "GET", "/api/ai/conversations"},
 			{"RunEvents", "GET", "/api/ai/runs/{id}/events"},
 			{"RunDetail", "GET", "/api/ai/runs/{id}"},
+			{"RunAttachment", "GET", "/api/ai/runs/{id}/attachment"},
+			{"ContinueAfterApprovals", "POST", "/api/ai/runs/{id}/continue-after-approvals"},
 			{"UpdateConversation", "PATCH", "/api/ai/conversations/{sessionId}"},
 		},
-		Status:             NewStatusHandler(e.Status, mux, decoder, encoder, errhandler, formatter),
-		Run:                NewRunHandler(e.Run, mux, decoder, encoder, errhandler, formatter),
-		RunStream:          NewRunStreamHandler(e.RunStream, mux, decoder, encoder, errhandler, formatter),
-		Runs:               NewRunsHandler(e.Runs, mux, decoder, encoder, errhandler, formatter),
-		Conversations:      NewConversationsHandler(e.Conversations, mux, decoder, encoder, errhandler, formatter),
-		RunEvents:          NewRunEventsHandler(e.RunEvents, mux, decoder, encoder, errhandler, formatter),
-		RunDetail:          NewRunDetailHandler(e.RunDetail, mux, decoder, encoder, errhandler, formatter),
-		UpdateConversation: NewUpdateConversationHandler(e.UpdateConversation, mux, decoder, encoder, errhandler, formatter),
+		Status:                 NewStatusHandler(e.Status, mux, decoder, encoder, errhandler, formatter),
+		Run:                    NewRunHandler(e.Run, mux, decoder, encoder, errhandler, formatter),
+		RunStream:              NewRunStreamHandler(e.RunStream, mux, decoder, encoder, errhandler, formatter),
+		Runs:                   NewRunsHandler(e.Runs, mux, decoder, encoder, errhandler, formatter),
+		Conversations:          NewConversationsHandler(e.Conversations, mux, decoder, encoder, errhandler, formatter),
+		RunEvents:              NewRunEventsHandler(e.RunEvents, mux, decoder, encoder, errhandler, formatter),
+		RunDetail:              NewRunDetailHandler(e.RunDetail, mux, decoder, encoder, errhandler, formatter),
+		RunAttachment:          NewRunAttachmentHandler(e.RunAttachment, mux, decoder, encoder, errhandler, formatter),
+		ContinueAfterApprovals: NewContinueAfterApprovalsHandler(e.ContinueAfterApprovals, mux, decoder, encoder, errhandler, formatter),
+		UpdateConversation:     NewUpdateConversationHandler(e.UpdateConversation, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -88,6 +94,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.Conversations = m(s.Conversations)
 	s.RunEvents = m(s.RunEvents)
 	s.RunDetail = m(s.RunDetail)
+	s.RunAttachment = m(s.RunAttachment)
+	s.ContinueAfterApprovals = m(s.ContinueAfterApprovals)
 	s.UpdateConversation = m(s.UpdateConversation)
 }
 
@@ -103,6 +111,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountConversationsHandler(mux, h.Conversations)
 	MountRunEventsHandler(mux, h.RunEvents)
 	MountRunDetailHandler(mux, h.RunDetail)
+	MountRunAttachmentHandler(mux, h.RunAttachment)
+	MountContinueAfterApprovalsHandler(mux, h.ContinueAfterApprovals)
 	MountUpdateConversationHandler(mux, h.UpdateConversation)
 }
 
@@ -487,6 +497,112 @@ func NewRunDetailHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "runDetail")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "ai")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRunAttachmentHandler configures the mux to serve the "ai" service
+// "runAttachment" endpoint.
+func MountRunAttachmentHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/api/ai/runs/{id}/attachment", f)
+}
+
+// NewRunAttachmentHandler creates a HTTP handler which loads the HTTP request
+// and calls the "ai" service "runAttachment" endpoint.
+func NewRunAttachmentHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRunAttachmentRequest(mux, decoder)
+		encodeResponse = EncodeRunAttachmentResponse(encoder)
+		encodeError    = EncodeRunAttachmentError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "runAttachment")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "ai")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountContinueAfterApprovalsHandler configures the mux to serve the "ai"
+// service "continueAfterApprovals" endpoint.
+func MountContinueAfterApprovalsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/ai/runs/{id}/continue-after-approvals", f)
+}
+
+// NewContinueAfterApprovalsHandler creates a HTTP handler which loads the HTTP
+// request and calls the "ai" service "continueAfterApprovals" endpoint.
+func NewContinueAfterApprovalsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeContinueAfterApprovalsRequest(mux, decoder)
+		encodeResponse = EncodeContinueAfterApprovalsResponse(encoder)
+		encodeError    = EncodeContinueAfterApprovalsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "continueAfterApprovals")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "ai")
 		payload, err := decodeRequest(r)
 		if err != nil {

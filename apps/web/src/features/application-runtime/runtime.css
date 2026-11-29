@@ -367,23 +367,6 @@
 
 /* Application design workspace: one application per page, primary actions
    stay in the composer and candidate tab; the overview is secondary. */
-.design-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 11px;
-  color: var(--app-muted);
-}
-.design-breadcrumb a {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--app-muted);
-}
-.design-breadcrumb a:hover {
-  color: var(--app-ink);
-}
 .design-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -505,7 +488,7 @@
   border-top: 1px solid var(--app-line);
   padding-top: 12px;
 }
-.design-definition summary {
+.design-definition [data-slot="collapsible-trigger"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -595,14 +578,6 @@
   display: grid;
   gap: 7px;
   font-size: 12px;
-}
-.design-field select {
-  min-height: 36px;
-  padding: 8px;
-  border: 1px solid var(--app-line);
-  border-radius: 7px;
-  background: var(--app-bg);
-  color: var(--app-ink);
 }
 .design-field [data-slot="button"] {
   justify-self: start;
@@ -721,123 +696,6 @@
   border-radius: 9px;
 }
 
-.mail-page {
-  align-items: stretch;
-  --mail-accent: light-dark(#2457bb, #b4c9ff);
-  --mail-accent-foreground: light-dark(#fff, #102452);
-  --mail-accent-tint: color-mix(in srgb, var(--mail-accent) 12%, var(--card));
-}
-
-.mail-page .protocol-grid:empty,
-.mail-page .protocol-stack:empty,
-.mail-compact-table .table-toolbar:not(:has(button, input, select)) {
-  display: none;
-}
-
-.mail-folder-workspace {
-  grid-template-columns: 10rem minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-}
-
-.mail-folder-navigation {
-  padding-block: 0.5rem;
-}
-
-.mail-folder-navigation a {
-  justify-content: flex-start;
-  min-height: 2.25rem;
-  padding-inline: 0.75rem;
-}
-
-.mail-folder-navigation a[href="/mail/compose"] {
-  min-height: 2.75rem;
-  margin-bottom: 0.5rem;
-}
-
-.mail-folder-navigation a[href="/mail/compose"],
-.mail-page .mail-compose-send {
-  background: var(--mail-accent);
-  color: var(--mail-accent-foreground);
-}
-
-.mail-folder-navigation a[href="/mail/compose"]:hover,
-.mail-page .mail-compose-send:hover {
-  background: color-mix(in oklch, var(--mail-accent) 88%, var(--foreground));
-}
-
-.mail-folder-navigation a[aria-current="page"] {
-  color: var(--mail-accent);
-  background: var(--mail-accent-tint);
-  font-weight: 650;
-}
-
-.mail-folder-navigation a[href="/mail/deliveries"] {
-  margin-top: 0.5rem;
-}
-
-.mail-folder-content {
-  position: relative;
-  min-width: 0;
-  gap: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: var(--card);
-  overflow: clip;
-}
-
-.mail-settings-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.mail-page:has(.mail-settings-heading) a[href="/mail"] {
-  width: fit-content;
-  justify-self: start;
-  align-self: flex-start;
-}
-
-.mail-page .admin-page-heading {
-  margin-bottom: 0;
-}
-
-.mail-folder-content .admin-page-heading {
-  min-height: 3rem;
-  align-items: center;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.mail-folder-content:has(.mail-list-pagination) .admin-page-heading {
-  padding-inline-end: 10rem;
-}
-
-.mail-folder-content .admin-page-heading h1 {
-  font-size: 1.125rem;
-  line-height: 1.5;
-}
-
-.mail-page .admin-page-heading p:empty {
-  display: none;
-}
-
-.mail-compose-workspace {
-  width: 100%;
-  max-width: 64rem;
-  margin-inline: auto;
-  gap: 0.875rem;
-}
-
-.mail-list-pagination {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  display: flex;
-  min-height: 3rem;
-  white-space: nowrap;
-}
-
 .mail-list-row[data-slot="button"] {
   display: grid;
   grid-template-columns: minmax(6rem, 20%) minmax(0, 1fr) max-content;
@@ -862,7 +720,7 @@
 }
 
 .mail-list-row[data-slot="button"]:hover {
-  background: color-mix(in oklch, var(--mail-accent) 7%, var(--card));
+  background: var(--muted);
 }
 
 .mail-list-row[data-slot="button"]:focus-visible {
@@ -878,7 +736,7 @@
 }
 
 [data-unread="true"] .mail-row-marker {
-  background: var(--mail-accent);
+  background: var(--primary);
 }
 
 .mail-row-copy,
@@ -928,8 +786,8 @@
 }
 
 .mail-unread-badge {
-  color: var(--mail-accent);
-  background: var(--mail-accent-tint);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
 }
 
 .mail-editor-content {
@@ -960,23 +818,6 @@
   border-color: var(--ring);
 }
 
-@media (max-width: 900px) {
-  .mail-folder-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mail-folder-navigation {
-    flex-flow: row wrap;
-    align-items: center;
-    padding: 0;
-  }
-
-  .mail-folder-navigation a[href="/mail/compose"],
-  .mail-folder-navigation a[href="/mail/deliveries"] {
-    margin: 0;
-  }
-}
-
 @media (max-width: 650px) {
   .mail-list-row[data-slot="button"],
   .mail-list-row[data-slot="button"]:has(.mail-row-marker) {
@@ -1004,24 +845,6 @@
     grid-column: 2;
     grid-row: 1;
   }
-
-  .mail-folder-content:has(.mail-list-pagination) .admin-page-heading {
-    padding-inline-end: 0.75rem;
-  }
-
-  .mail-list-pagination {
-    position: static;
-    min-height: 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .mail-settings-heading {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.protocol-stack.mail-dialog-actions {
-  flex-direction: row;
 }
 
 .mail-compose-fields {
@@ -1069,7 +892,7 @@
   gap: 0.5rem;
   padding: 0.35rem 0.75rem;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--mail-accent) 4%, var(--card));
+  background: var(--muted);
 }
 
 .mail-reader-body .mail-html-frame,
@@ -1122,15 +945,4 @@
 .mail-attachment-picker:has(:disabled) {
   opacity: 0.5;
   cursor: default;
-}
-
-.mail-folder-navigation {
-  position: sticky;
-  top: 0;
-}
-
-@media (max-width: 900px) {
-  .mail-folder-navigation {
-    position: static;
-  }
 }

@@ -25,6 +25,13 @@ type InvokeRequestBody struct {
 	Runtime        *RuntimeInvocationReferenceRequestBody `form:"runtime,omitempty" json:"runtime,omitempty" xml:"runtime,omitempty"`
 }
 
+// InvokeAnonymousRequestBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP request body.
+type InvokeAnonymousRequestBody struct {
+	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	Input   any     `form:"input,omitempty" json:"input,omitempty" xml:"input,omitempty"`
+}
+
 // InvokeMachineRequestBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP request body.
 type InvokeMachineRequestBody struct {
@@ -38,6 +45,8 @@ type InvokeMachineRequestBody struct {
 type DecideRequestBody struct {
 	Approve *bool   `form:"approve,omitempty" json:"approve,omitempty" xml:"approve,omitempty"`
 	Note    *string `form:"note,omitempty" json:"note,omitempty" xml:"note,omitempty"`
+	// Protected values supplied by the requester for this confirmation.
+	SecureInput map[string]string `form:"secureInput,omitempty" json:"secureInput,omitempty" xml:"secureInput,omitempty"`
 }
 
 // DefinitionsResponseBody is the type of the "capability" service
@@ -47,6 +56,19 @@ type DefinitionsResponseBody []*CapabilityContractResponse
 // InvokeResponseBody is the type of the "capability" service "invoke" endpoint
 // HTTP response body.
 type InvokeResponseBody struct {
+	InvocationID string   `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	Status       string   `form:"status" json:"status" xml:"status"`
+	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
+	EventIds     []string `form:"eventIds" json:"eventIds" xml:"eventIds"`
+	ApprovalID   *int64   `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ErrorCode    string   `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	TraceID      string   `form:"traceId" json:"traceId" xml:"traceId"`
+	Replayed     bool     `form:"replayed" json:"replayed" xml:"replayed"`
+}
+
+// InvokeAnonymousResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body.
+type InvokeAnonymousResponseBody struct {
 	InvocationID string   `form:"invocationId" json:"invocationId" xml:"invocationId"`
 	Status       string   `form:"status" json:"status" xml:"status"`
 	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
@@ -199,6 +221,50 @@ type InvokeUnavailableResponseBody struct {
 // InvokeInternalResponseBody is the type of the "capability" service "invoke"
 // endpoint HTTP response body for the "internal" error.
 type InvokeInternalResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// InvokeAnonymousUnauthenticatedResponseBody is the type of the "capability"
+// service "invoke_anonymous" endpoint HTTP response body for the
+// "unauthenticated" error.
+type InvokeAnonymousUnauthenticatedResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// InvokeAnonymousForbiddenResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "forbidden" error.
+type InvokeAnonymousForbiddenResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// InvokeAnonymousInvalidResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "invalid" error.
+type InvokeAnonymousInvalidResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// InvokeAnonymousNotFoundResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "not_found" error.
+type InvokeAnonymousNotFoundResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// InvokeAnonymousConflictResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "conflict" error.
+type InvokeAnonymousConflictResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// InvokeAnonymousUnavailableResponseBody is the type of the "capability"
+// service "invoke_anonymous" endpoint HTTP response body for the "unavailable"
+// error.
+type InvokeAnonymousUnavailableResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// InvokeAnonymousInternalResponseBody is the type of the "capability" service
+// "invoke_anonymous" endpoint HTTP response body for the "internal" error.
+type InvokeAnonymousInternalResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 }
 
@@ -459,28 +525,30 @@ type EventsInternalResponseBody struct {
 
 // CapabilityContractResponse is used to define fields on response body types.
 type CapabilityContractResponse struct {
-	Name          string   `form:"name" json:"name" xml:"name"`
-	Version       string   `form:"version" json:"version" xml:"version"`
-	Title         string   `form:"title" json:"title" xml:"title"`
-	Description   string   `form:"description" json:"description" xml:"description"`
-	Domain        string   `form:"domain" json:"domain" xml:"domain"`
-	Entity        string   `form:"entity" json:"entity" xml:"entity"`
-	Permission    string   `form:"permission" json:"permission" xml:"permission"`
-	Risk          string   `form:"risk" json:"risk" xml:"risk"`
-	Approval      string   `form:"approval" json:"approval" xml:"approval"`
-	Idempotent    bool     `form:"idempotent" json:"idempotent" xml:"idempotent"`
-	ReadOnly      bool     `form:"readOnly" json:"readOnly" xml:"readOnly"`
-	Executor      string   `form:"executor" json:"executor" xml:"executor"`
-	Layer         *string  `form:"layer,omitempty" json:"layer,omitempty" xml:"layer,omitempty"`
-	Kind          *string  `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
-	Reads         []string `form:"reads,omitempty" json:"reads,omitempty" xml:"reads,omitempty"`
-	Writes        []string `form:"writes,omitempty" json:"writes,omitempty" xml:"writes,omitempty"`
-	Effect        *string  `form:"effect,omitempty" json:"effect,omitempty" xml:"effect,omitempty"`
-	RetrySafe     *bool    `form:"retrySafe,omitempty" json:"retrySafe,omitempty" xml:"retrySafe,omitempty"`
-	Tags          []string `form:"tags" json:"tags" xml:"tags"`
-	SuccessEvents []string `form:"successEvents" json:"successEvents" xml:"successEvents"`
-	InputSchema   any      `form:"inputSchema" json:"inputSchema" xml:"inputSchema"`
-	OutputSchema  any      `form:"outputSchema" json:"outputSchema" xml:"outputSchema"`
+	Name        string `form:"name" json:"name" xml:"name"`
+	Version     string `form:"version" json:"version" xml:"version"`
+	Title       string `form:"title" json:"title" xml:"title"`
+	Description string `form:"description" json:"description" xml:"description"`
+	Domain      string `form:"domain" json:"domain" xml:"domain"`
+	Entity      string `form:"entity" json:"entity" xml:"entity"`
+	Permission  string `form:"permission" json:"permission" xml:"permission"`
+	// Whether this version accepts calls through the anonymous invocation endpoint.
+	AnonymousCallable *bool    `form:"anonymousCallable,omitempty" json:"anonymousCallable,omitempty" xml:"anonymousCallable,omitempty"`
+	Risk              string   `form:"risk" json:"risk" xml:"risk"`
+	Approval          string   `form:"approval" json:"approval" xml:"approval"`
+	Idempotent        bool     `form:"idempotent" json:"idempotent" xml:"idempotent"`
+	ReadOnly          bool     `form:"readOnly" json:"readOnly" xml:"readOnly"`
+	Executor          string   `form:"executor" json:"executor" xml:"executor"`
+	Layer             *string  `form:"layer,omitempty" json:"layer,omitempty" xml:"layer,omitempty"`
+	Kind              *string  `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	Reads             []string `form:"reads,omitempty" json:"reads,omitempty" xml:"reads,omitempty"`
+	Writes            []string `form:"writes,omitempty" json:"writes,omitempty" xml:"writes,omitempty"`
+	Effect            *string  `form:"effect,omitempty" json:"effect,omitempty" xml:"effect,omitempty"`
+	RetrySafe         *bool    `form:"retrySafe,omitempty" json:"retrySafe,omitempty" xml:"retrySafe,omitempty"`
+	Tags              []string `form:"tags" json:"tags" xml:"tags"`
+	SuccessEvents     []string `form:"successEvents" json:"successEvents" xml:"successEvents"`
+	InputSchema       any      `form:"inputSchema" json:"inputSchema" xml:"inputSchema"`
+	OutputSchema      any      `form:"outputSchema" json:"outputSchema" xml:"outputSchema"`
 }
 
 // CapabilityInvocationResponse is used to define fields on response body types.
@@ -506,20 +574,22 @@ type CapabilityInvocationResponse struct {
 
 // CapabilityApprovalResponse is used to define fields on response body types.
 type CapabilityApprovalResponse struct {
-	ID            int64  `form:"id" json:"id" xml:"id"`
-	InvocationID  string `form:"invocationId" json:"invocationId" xml:"invocationId"`
-	Capability    string `form:"capability" json:"capability" xml:"capability"`
-	Version       string `form:"version" json:"version" xml:"version"`
-	Risk          string `form:"risk" json:"risk" xml:"risk"`
-	Approval      string `form:"approval" json:"approval" xml:"approval"`
-	Status        string `form:"status" json:"status" xml:"status"`
-	Arguments     any    `form:"arguments" json:"arguments" xml:"arguments"`
-	RequestedAt   string `form:"requestedAt" json:"requestedAt" xml:"requestedAt"`
-	ExpiresAt     string `form:"expiresAt" json:"expiresAt" xml:"expiresAt"`
-	DecidedAt     string `form:"decidedAt" json:"decidedAt" xml:"decidedAt"`
-	DecisionNote  string `form:"decisionNote" json:"decisionNote" xml:"decisionNote"`
-	ExecutionCode string `form:"executionCode" json:"executionCode" xml:"executionCode"`
-	Mine          bool   `form:"mine" json:"mine" xml:"mine"`
+	ID           int64  `form:"id" json:"id" xml:"id"`
+	InvocationID string `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	Capability   string `form:"capability" json:"capability" xml:"capability"`
+	Version      string `form:"version" json:"version" xml:"version"`
+	Risk         string `form:"risk" json:"risk" xml:"risk"`
+	Approval     string `form:"approval" json:"approval" xml:"approval"`
+	Status       string `form:"status" json:"status" xml:"status"`
+	Arguments    any    `form:"arguments" json:"arguments" xml:"arguments"`
+	// Protected fields the original session can submit with its confirmation.
+	SecureFields  []string `form:"secureFields,omitempty" json:"secureFields,omitempty" xml:"secureFields,omitempty"`
+	RequestedAt   string   `form:"requestedAt" json:"requestedAt" xml:"requestedAt"`
+	ExpiresAt     string   `form:"expiresAt" json:"expiresAt" xml:"expiresAt"`
+	DecidedAt     string   `form:"decidedAt" json:"decidedAt" xml:"decidedAt"`
+	DecisionNote  string   `form:"decisionNote" json:"decisionNote" xml:"decisionNote"`
+	ExecutionCode string   `form:"executionCode" json:"executionCode" xml:"executionCode"`
+	Mine          bool     `form:"mine" json:"mine" xml:"mine"`
 }
 
 // CapabilityEventResponse is used to define fields on response body types.
@@ -569,6 +639,29 @@ func NewDefinitionsResponseBody(res []*capability.CapabilityContract) []*Capabil
 // "invoke" endpoint of the "capability" service.
 func NewInvokeResponseBody(res *capability.CapabilityResult) *InvokeResponseBody {
 	body := &InvokeResponseBody{
+		InvocationID: res.InvocationID,
+		Status:       res.Status,
+		Data:         res.Data,
+		ApprovalID:   res.ApprovalID,
+		ErrorCode:    res.ErrorCode,
+		TraceID:      res.TraceID,
+		Replayed:     res.Replayed,
+	}
+	if res.EventIds != nil {
+		body.EventIds = make([]string, len(res.EventIds))
+		for i, val := range res.EventIds {
+			body.EventIds[i] = val
+		}
+	} else {
+		body.EventIds = []string{}
+	}
+	return body
+}
+
+// NewInvokeAnonymousResponseBody builds the HTTP response body from the result
+// of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousResponseBody(res *capability.CapabilityResult) *InvokeAnonymousResponseBody {
+	body := &InvokeAnonymousResponseBody{
 		InvocationID: res.InvocationID,
 		Status:       res.Status,
 		Data:         res.Data,
@@ -822,6 +915,70 @@ func NewInvokeUnavailableResponseBody(res *capability.IAMProblem) *InvokeUnavail
 // of the "invoke" endpoint of the "capability" service.
 func NewInvokeInternalResponseBody(res *capability.IAMProblem) *InvokeInternalResponseBody {
 	body := &InvokeInternalResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewInvokeAnonymousUnauthenticatedResponseBody builds the HTTP response body
+// from the result of the "invoke_anonymous" endpoint of the "capability"
+// service.
+func NewInvokeAnonymousUnauthenticatedResponseBody(res *capability.IAMProblem) *InvokeAnonymousUnauthenticatedResponseBody {
+	body := &InvokeAnonymousUnauthenticatedResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewInvokeAnonymousForbiddenResponseBody builds the HTTP response body from
+// the result of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousForbiddenResponseBody(res *capability.IAMProblem) *InvokeAnonymousForbiddenResponseBody {
+	body := &InvokeAnonymousForbiddenResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewInvokeAnonymousInvalidResponseBody builds the HTTP response body from the
+// result of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousInvalidResponseBody(res *capability.IAMProblem) *InvokeAnonymousInvalidResponseBody {
+	body := &InvokeAnonymousInvalidResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewInvokeAnonymousNotFoundResponseBody builds the HTTP response body from
+// the result of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousNotFoundResponseBody(res *capability.IAMProblem) *InvokeAnonymousNotFoundResponseBody {
+	body := &InvokeAnonymousNotFoundResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewInvokeAnonymousConflictResponseBody builds the HTTP response body from
+// the result of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousConflictResponseBody(res *capability.IAMProblem) *InvokeAnonymousConflictResponseBody {
+	body := &InvokeAnonymousConflictResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewInvokeAnonymousUnavailableResponseBody builds the HTTP response body from
+// the result of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousUnavailableResponseBody(res *capability.IAMProblem) *InvokeAnonymousUnavailableResponseBody {
+	body := &InvokeAnonymousUnavailableResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewInvokeAnonymousInternalResponseBody builds the HTTP response body from
+// the result of the "invoke_anonymous" endpoint of the "capability" service.
+func NewInvokeAnonymousInternalResponseBody(res *capability.IAMProblem) *InvokeAnonymousInternalResponseBody {
+	body := &InvokeAnonymousInternalResponseBody{
 		Code: res.Code,
 	}
 	return body
@@ -1232,6 +1389,19 @@ func NewInvokePayload(body *InvokeRequestBody, name string, cookie string) *capa
 	return v
 }
 
+// NewInvokeAnonymousPayload builds a capability service invoke_anonymous
+// endpoint payload.
+func NewInvokeAnonymousPayload(body *InvokeAnonymousRequestBody, name string, idempotencyKey *string) *capability.InvokeAnonymousPayload {
+	v := &capability.InvokeAnonymousPayload{
+		Version: *body.Version,
+		Input:   body.Input,
+	}
+	v.Name = name
+	v.IdempotencyKey = idempotencyKey
+
+	return v
+}
+
 // NewInvokeMachinePayload builds a capability service invoke_machine endpoint
 // payload.
 func NewInvokeMachinePayload(body *InvokeMachineRequestBody, name string, authorization string, delegationID *string) *capability.InvokeMachinePayload {
@@ -1279,6 +1449,14 @@ func NewDecidePayload(body *DecideRequestBody, id int64, cookie string) *capabil
 	v := &capability.DecidePayload{
 		Approve: *body.Approve,
 		Note:    body.Note,
+	}
+	if body.SecureInput != nil {
+		v.SecureInput = make(map[string]string, len(body.SecureInput))
+		for key, val := range body.SecureInput {
+			tk := key
+			tv := val
+			v.SecureInput[tk] = tv
+		}
 	}
 	v.ID = id
 	v.Cookie = cookie
@@ -1328,6 +1506,26 @@ func ValidateInvokeRequestBody(body *InvokeRequestBody) (err error) {
 	return
 }
 
+// ValidateInvokeAnonymousRequestBody runs the validations defined on
+// InvokeAnonymousRequestBody
+func ValidateInvokeAnonymousRequestBody(body *InvokeAnonymousRequestBody) (err error) {
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Input == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+	}
+	if body.Version != nil {
+		if utf8.RuneCountInString(*body.Version) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.version", *body.Version, utf8.RuneCountInString(*body.Version), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Version) > 16 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.version", *body.Version, utf8.RuneCountInString(*body.Version), 16, false))
+		}
+	}
+	return
+}
+
 // ValidateInvokeMachineRequestBody runs the validations defined on
 // InvokeMachineRequestBody
 func ValidateInvokeMachineRequestBody(body *InvokeMachineRequestBody) (err error) {
@@ -1361,6 +1559,20 @@ func ValidateDecideRequestBody(body *DecideRequestBody) (err error) {
 	if body.Note != nil {
 		if utf8.RuneCountInString(*body.Note) > 500 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.note", *body.Note, utf8.RuneCountInString(*body.Note), 500, false))
+		}
+	}
+	for k, v := range body.SecureInput {
+		if utf8.RuneCountInString(k) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput.key", k, utf8.RuneCountInString(k), 1, true))
+		}
+		if utf8.RuneCountInString(k) > 80 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput.key", k, utf8.RuneCountInString(k), 80, false))
+		}
+		if utf8.RuneCountInString(v) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput[key]", v, utf8.RuneCountInString(v), 1, true))
+		}
+		if utf8.RuneCountInString(v) > 4096 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput[key]", v, utf8.RuneCountInString(v), 4096, false))
 		}
 	}
 	return

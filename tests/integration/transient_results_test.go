@@ -14,7 +14,7 @@ func TestTransientCredentialResults(t *testing.T) {
 	owner := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	invoke := func(name, key string, input map[string]any) gencap.CapabilityResult {
 		t.Helper()
-		response := owner.request(t, "POST", "/api/capabilities/"+name+"/invocations", map[string]any{
+		response := owner.request(t, "POST", "/api/capabilities/"+name, map[string]any{
 			"idempotencyKey": key, "input": input,
 		}, true)
 		checkStatus(t, response, 200)

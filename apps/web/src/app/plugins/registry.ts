@@ -11,8 +11,39 @@ export interface FrontendPlugin {
     permissions: string[];
   }[];
   translations: Record<"en" | "zh-CN", Record<string, object>>;
-  permissionFunctions?: Record<string, string>;
+  /**
+   * Label keys of permission modules, keyed by module id. A module id can occur
+   * in several applications with different meanings (`plan` is a project plan
+   * and an execution plan), so `<applicationId>.<moduleId>` scopes a label to
+   * one application and wins over the bare module id.
+   */
+  permissionModules?: Record<string, string>;
   permissionActions?: Record<string, string>;
+}
+
+export function scopedPermissionModule(application: string, module: string) {
+  return `${application}.${module}`;
+}
+
+// Labels are keyed by names that come from the server, so never resolve
+// prototype members such as "constructor".
+export function pluginLabel(
+  labels: Record<string, string> | undefined,
+  name: string,
+) {
+  return labels && Object.hasOwn(labels, name) ? labels[name] : undefined;
+}
+
+// Application-scoped module labels win over module ids shared across applications.
+export function permissionModuleLabelKey(
+  modules: Record<string, string> | undefined,
+  application: string,
+  module: string,
+) {
+  return (
+    pluginLabel(modules, scopedPermissionModule(application, module)) ??
+    pluginLabel(modules, module)
+  );
 }
 
 function translationLeaves(value: object, prefix = ""): string[] {
@@ -31,7 +62,7 @@ export function registerFrontendPlugins(plugins: FrontendPlugin[]) {
   const paths = new Set<string>();
   const menuPaths = new Set<string>();
   const namespaces = new Set<string>();
-  const permissionFunctions: Record<string, string> = {};
+  const permissionModules: Record<string, string> = {};
   const permissionActions: Record<string, string> = {};
   for (const plugin of plugins) {
     if (ids.has(plugin.id))
@@ -57,7 +88,7 @@ export function registerFrontendPlugins(plugins: FrontendPlugin[]) {
       namespaces.add(namespace);
     }
     for (const key of [
-      ...Object.values(plugin.permissionFunctions ?? {}),
+      ...Object.values(plugin.permissionModules ?? {}),
       ...Object.values(plugin.permissionActions ?? {}),
     ]) {
       const separator = key.indexOf(":");
@@ -74,12 +105,10 @@ export function registerFrontendPlugins(plugins: FrontendPlugin[]) {
         );
       }
     }
-    for (const [name, key] of Object.entries(
-      plugin.permissionFunctions ?? {},
-    )) {
-      if (Object.hasOwn(permissionFunctions, name))
-        throw new Error(`Duplicate permission function: ${name}`);
-      permissionFunctions[name] = key;
+    for (const [name, key] of Object.entries(plugin.permissionModules ?? {})) {
+      if (Object.hasOwn(permissionModules, name))
+        throw new Error(`Duplicate permission module: ${name}`);
+      permissionModules[name] = key;
     }
     for (const [name, key] of Object.entries(plugin.permissionActions ?? {})) {
       if (Object.hasOwn(permissionActions, name))
@@ -101,7 +130,7 @@ export function registerFrontendPlugins(plugins: FrontendPlugin[]) {
     routes: plugins.flatMap((plugin) => plugin.routes),
     menus: plugins.flatMap((plugin) => plugin.menus),
     translations: plugins.map((plugin) => plugin.translations),
-    permissionFunctions,
+    permissionModules,
     permissionActions,
   };
 }

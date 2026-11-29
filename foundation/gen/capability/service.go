@@ -20,6 +20,9 @@ type Service interface {
 	Definitions(context.Context, *DefinitionsPayload) (res []*CapabilityContract, err error)
 	// Invoke one capability through the full gateway pipeline.
 	Invoke(context.Context, *InvokePayload) (res *CapabilityResult, err error)
+	// Invoke an explicitly public capability version in the deployment's public
+	// workspace.
+	InvokeAnonymous(context.Context, *InvokeAnonymousPayload) (res *CapabilityResult, err error)
 	// Invoke a pinned capability using an audience-bound machine credential.
 	InvokeMachine(context.Context, *InvokeMachinePayload) (res *CapabilityResult, err error)
 	// List the caller's own capability invocations, newest first.
@@ -56,7 +59,7 @@ const ServiceName = "capability"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [8]string{"definitions", "invoke", "invoke_machine", "invocations", "invocation", "approvals", "decide", "events"}
+var MethodNames = [9]string{"definitions", "invoke", "invoke_anonymous", "invoke_machine", "invocations", "invocation", "approvals", "decide", "events"}
 
 // ApprovalsPayload is the payload type of the capability service approvals
 // method.
@@ -67,14 +70,16 @@ type ApprovalsPayload struct {
 // A confirmation card bound to the reviewed payload. Only allowlisted argument
 // fields are projected.
 type CapabilityApproval struct {
-	ID            int64
-	InvocationID  string
-	Capability    string
-	Version       string
-	Risk          string
-	Approval      string
-	Status        string
-	Arguments     any
+	ID           int64
+	InvocationID string
+	Capability   string
+	Version      string
+	Risk         string
+	Approval     string
+	Status       string
+	Arguments    any
+	// Protected fields the original session can submit with its confirmation.
+	SecureFields  []string
 	RequestedAt   string
 	ExpiresAt     string
 	DecidedAt     string
@@ -86,28 +91,30 @@ type CapabilityApproval struct {
 // One registered business capability. The contract is machine readable and
 // shared by every entry point.
 type CapabilityContract struct {
-	Name          string
-	Version       string
-	Title         string
-	Description   string
-	Domain        string
-	Entity        string
-	Permission    string
-	Risk          string
-	Approval      string
-	Idempotent    bool
-	ReadOnly      bool
-	Executor      string
-	Layer         *string
-	Kind          *string
-	Reads         []string
-	Writes        []string
-	Effect        *string
-	RetrySafe     *bool
-	Tags          []string
-	SuccessEvents []string
-	InputSchema   any
-	OutputSchema  any
+	Name        string
+	Version     string
+	Title       string
+	Description string
+	Domain      string
+	Entity      string
+	Permission  string
+	// Whether this version accepts calls through the anonymous invocation endpoint.
+	AnonymousCallable *bool
+	Risk              string
+	Approval          string
+	Idempotent        bool
+	ReadOnly          bool
+	Executor          string
+	Layer             *string
+	Kind              *string
+	Reads             []string
+	Writes            []string
+	Effect            *string
+	RetrySafe         *bool
+	Tags              []string
+	SuccessEvents     []string
+	InputSchema       any
+	OutputSchema      any
 }
 
 // A business event with the outcome of its AI trigger, when a policy matched.
@@ -167,6 +174,8 @@ type DecidePayload struct {
 	ID      int64
 	Approve bool
 	Note    *string
+	// Protected values supplied by the requester for this confirmation.
+	SecureInput map[string]string
 }
 
 // DefinitionsPayload is the payload type of the capability service definitions
@@ -197,6 +206,17 @@ type InvocationPayload struct {
 type InvocationsPayload struct {
 	Cookie string
 	Limit  int
+}
+
+// InvokeAnonymousPayload is the payload type of the capability service
+// invoke_anonymous method.
+type InvokeAnonymousPayload struct {
+	Name    string
+	Version string
+	Input   any
+	// Random UUID v4 required for public writes. Reuse it only when retrying the
+	// same submission.
+	IdempotencyKey *string
 }
 
 // InvokeMachinePayload is the payload type of the capability service

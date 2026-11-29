@@ -3526,12 +3526,15 @@ func unmarshalPermissionGrantResponseBodyToIdentityPermissionGrant(v *Permission
 // *PermissionDefinitionResponseBody.
 func unmarshalPermissionDefinitionResponseBodyToIdentityPermissionDefinition(v *PermissionDefinitionResponseBody) *identity.PermissionDefinition {
 	res := &identity.PermissionDefinition{
-		Code:              *v.Code,
-		Module:            *v.Module,
-		Function:          *v.Function,
-		Action:            *v.Action,
-		TemporaryEligible: *v.TemporaryEligible,
-		ScopeConfigurable: *v.ScopeConfigurable,
+		Code:                *v.Code,
+		Application:         *v.Application,
+		ApplicationLabelKey: *v.ApplicationLabelKey,
+		Module:              *v.Module,
+		Action:              *v.Action,
+		Title:               *v.Title,
+		Description:         *v.Description,
+		TemporaryEligible:   *v.TemporaryEligible,
+		ScopeConfigurable:   *v.ScopeConfigurable,
 	}
 
 	return res

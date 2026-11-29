@@ -46,12 +46,31 @@ const candidates = ["2.0.0", "2.0.1", "2.0.2"].map((version) => ({
   labelKeys: { projects: "projects:heading" },
 }));
 
+// Permission points are capabilities: reading the installation catalog,
+// designing definitions and each lifecycle command are granted separately.
+const readApplications = "application.runtime.installation.list";
+const designApplications = [
+  "application.runtime.definition.create",
+  "application.runtime.definition.propose",
+];
+const manageApplications = [
+  "application.runtime.installation.install",
+  "application.runtime.installation.check",
+  "application.runtime.installation.enable",
+  "application.runtime.installation.disable",
+  "application.runtime.installation.upgrade",
+  "application.runtime.installation.rollback",
+  "application.runtime.installation.uninstall",
+  "application.runtime.application.enable",
+  "application.runtime.application.disable",
+];
+
 beforeEach(async () => {
   vi.resetAllMocks();
   auth.permissions = [
-    "applications:read",
-    "applications:manage",
-    "applications:design",
+    readApplications,
+    ...designApplications,
+    ...manageApplications,
   ];
   await changeLanguage("en", false);
 });
@@ -110,7 +129,7 @@ it("hides platform core applications from application management", async () => {
 });
 
 it("shows the design action to accounts without lifecycle management", async () => {
-  auth.permissions = ["applications:read", "applications:design"];
+  auth.permissions = [readApplications, ...designApplications];
   api.read.mockResolvedValue({
     candidates,
     items: [],
@@ -130,13 +149,13 @@ it("shows the design action to accounts without lifecycle management", async () 
 });
 
 it.each([
-  ["Install (2.0.2)", "install", "2.0.2"],
-  ["Upgrade (2.0.2)", "upgrade", "2.0.2"],
-  ["Roll back (2.0.0)", "rollback", "2.0.0"],
-  ["Check compatibility (2.0.0)", "check", "2.0.0"],
-  ["Install (2.0.0)", "install", "2.0.0", "uninstalled"],
+  ["Install", "install", "2.0.2"],
+  ["Upgrade to latest", "upgrade", "2.0.2"],
+  ["Return to previous version", "rollback", "2.0.0"],
+  ["Check compatibility", "check", "2.0.2"],
+  ["Install", "install", "2.0.2", "uninstalled"],
 ])(
-  "shows one plugin row and submits %s for the selected version",
+  "shows one plugin row and submits %s for the intended version",
   async (label, action, version, status?: string) => {
     const installed = action !== "install";
     api.read.mockImplementation(async (name: string) =>
@@ -177,13 +196,13 @@ it.each([
     expect(cells).toHaveLength(1);
     expect(screen.getByText("Business applications")).toBeVisible();
     expect(
-      screen.getByText(
-        `Installed: ${installed ? "2.0.1" : "—"} · Available: 2.0.0, 2.0.1, 2.0.2`,
-      ),
+      screen.getByRole("cell", { name: installed ? "2.0.1" : "—" }),
     ).toBeVisible();
+    expect(screen.queryByText(/2\.0\.[02]/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Actions" }));
     expect(screen.getByRole("link", { name: "Design" })).toBeVisible();
     const menu = await screen.findByRole("menu");
+    expect(menu).not.toHaveTextContent(/2\.0\./);
     if (installed) {
       expect(
         within(menu).getAllByRole("menuitem", { name: "Disable" }),
@@ -191,9 +210,6 @@ it.each([
       expect(
         within(menu).getAllByRole("menuitem", { name: "Projects: Disable" }),
       ).toHaveLength(1);
-      expect(
-        within(menu).queryByRole("menuitem", { name: "Upgrade (2.0.1)" }),
-      ).toBeNull();
     }
     await user.click(within(menu).getByRole("menuitem", { name: label }));
     const dialog = await screen.findByRole("dialog");
@@ -219,3 +235,71 @@ it.each([
     }
   },
 );
+
+it("offers only the lifecycle commands the account holds", async () => {
+  auth.permissions = [
+    readApplications,
+    "application.runtime.installation.upgrade",
+    "application.runtime.application.disable",
+  ];
+  api.read.mockResolvedValue({
+    candidates,
+    items: [installation],
+    applications: [
+      { applicationId: "projects", pluginId, enabled: true, revision: 1 },
+    ],
+  });
+  const user = userEvent.setup();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <InstallationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  const menu = await screen.findByRole("menu");
+  expect(
+    within(menu).getByRole("menuitem", { name: "Upgrade to latest" }),
+  ).toBeVisible();
+  expect(
+    within(menu).getByRole("menuitem", { name: "Projects: Disable" }),
+  ).toBeVisible();
+  // Install, compatibility check, rollback, installation state changes and
+  // the design entry stay hidden without their own grants.
+  expect(within(menu).getAllByRole("menuitem")).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "New application" })).toBeNull();
+});
+
+it("hides version changes when on the latest version and the previous version is unavailable", async () => {
+  api.read.mockResolvedValue({
+    candidates,
+    items: [{ ...installation, version: "2.0.2", previousVersion: "1.0.0" }],
+    applications: [],
+  });
+  const user = userEvent.setup();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <InstallationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  const menu = await screen.findByRole("menu");
+  expect(
+    within(menu).getByRole("menuitem", { name: "Check compatibility" }),
+  ).toBeVisible();
+  expect(
+    within(menu).queryByRole("menuitem", { name: "Upgrade to latest" }),
+  ).toBeNull();
+  expect(
+    within(menu).queryByRole("menuitem", {
+      name: "Return to previous version",
+    }),
+  ).toBeNull();
+});

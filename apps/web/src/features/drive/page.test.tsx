@@ -46,7 +46,7 @@ function show() {
 beforeEach(async () => {
   vi.clearAllMocks();
   await changeLanguage("en", false);
-  api.permissions = ["drive:use", "drive:create"];
+  api.permissions = ["drive.space.list", "drive.space.create"];
   api.ensure.mockResolvedValue({ data: { id: 1 } });
   api.list.mockResolvedValue({
     data: {
@@ -75,7 +75,7 @@ it("creates a shared space through the dialog", async () => {
 });
 
 it("does not offer shared-space creation without its permission", async () => {
-  api.permissions = ["drive:use"];
+  api.permissions = ["drive.space.list"];
   show();
   await screen.findByRole("link", { name: "Personal space" });
   expect(

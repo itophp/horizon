@@ -87,7 +87,11 @@ export function DesignHistory({
           <Button
             type="button"
             variant="destructive"
-            disabled={!session.permissions.includes("applications:design")}
+            disabled={
+              !session.permissions.includes(
+                "application.runtime.definition.discard",
+              )
+            }
             onClick={() => {
               setError(undefined);
               setChoice({
@@ -130,7 +134,9 @@ export function DesignHistory({
                   size="sm"
                   variant="outline"
                   disabled={
-                    !session.permissions.includes("applications:manage")
+                    !session.permissions.includes(
+                      "application.runtime.definition.rollback",
+                    )
                   }
                   onClick={() => {
                     setError(undefined);

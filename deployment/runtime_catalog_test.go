@@ -77,7 +77,7 @@ func TestProtocolFormCommandsBindCapabilityContracts(t *testing.T) {
 	forms := component.Props["forms"].(map[string]any)
 	create := forms["create"].(map[string]any)["create"].(map[string]any)
 	edit := forms["create"].(map[string]any)["edit"].(map[string]any)
-	if create["permission"] != "articles:write" || edit["permission"] != "articles:write" {
+	if create["permission"] != "article.create" || edit["permission"] != "article.update" {
 		t.Fatal(create, edit)
 	}
 	if create["inputSchema"] == "" || edit["inputSchema"] == "" {

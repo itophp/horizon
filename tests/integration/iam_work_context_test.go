@@ -47,15 +47,15 @@ func TestIAMContextRoleAuthority(t *testing.T) {
 		checkStatus(t, response, 200)
 		return decodeData[genidentity.AccountRecord](t, response)
 	}
-	managerAccount := createAccount("iam-grant-manager", grant("access:manage", "ALL"), grant("roles:create", "ALL"), grant("accounts:read", "DEPARTMENT"))
-	memberAccount := createAccount("iam-bound-member", grant("example:read", "ALL"), grant("example:create", "ALL"))
+	managerAccount := createAccount("iam-grant-manager", grant("access:manage", "ALL"), grant("identity.role.create", "ALL"), grant("identity.accounts.read", "DEPARTMENT"))
+	memberAccount := createAccount("iam-bound-member", grant("example.record.list", "ALL"), grant("example.record.create", "ALL"))
 	manager := loginIAM(t, handler, managerAccount.Username)
 	member := loginIAM(t, handler, memberAccount.Username)
-	role := map[string]any{"name": "Context role", "code": "context-role", "description": "", "status": "active", "grants": []map[string]any{grant("accounts:read", "ALL")}}
+	role := map[string]any{"name": "Context role", "code": "context-role", "description": "", "status": "active", "grants": []map[string]any{grant("identity.accounts.read", "ALL")}}
 	checkStatus(t, manager.invoke(t, "identity.role.create", role, true), 403)
 	created := checkIAMInvocation(t, root.invoke(t, "identity.role.create", role, true))
 	assign := map[string]any{"accountId": memberAccount.ID, "roleId": created["id"], "minutes": 15, "reason": "Scoped membership review"}
-	deniedGrant := manager.request(t, "POST", "/api/capabilities/identity.roleGrant.create/invocations", map[string]any{
+	deniedGrant := manager.request(t, "POST", "/api/capabilities/identity.roleGrant.create", map[string]any{
 		"input": assign, "idempotencyKey": "over-ceiling-grant",
 	}, true)
 	checkStatus(t, deniedGrant, 403)
@@ -193,10 +193,10 @@ func TestIAMIdentityBindingLifecycle(t *testing.T) {
 	}, true)
 	run := checkIAMInvocation(t, started)
 	invocation := decodeBody[contracts.Result](t, started)
-	tracePath := "/api/capabilities/invocations/" + invocation.InvocationID
+	tracePath := "/api/capabilities/history/" + invocation.InvocationID
 	checkStatus(t, bound.request(t, "GET", tracePath, nil, false), 200)
 	checkStatus(t, owner.request(t, "GET", tracePath, nil, false), 404)
-	listed := owner.request(t, "GET", "/api/capabilities/invocations", nil, false)
+	listed := owner.request(t, "GET", "/api/capabilities/history", nil, false)
 	checkStatus(t, listed, 200)
 	if strings.Contains(listed.Body.String(), invocation.InvocationID) {
 		t.Fatal("base context listed a bound invocation")
@@ -441,9 +441,9 @@ SELECT 1 FROM cap_invocations WHERE capability LIKE 'identity.mfa.%' AND
 func checkBindingExecutionContexts(t *testing.T, base, bound iamClient, departmentID int64, bindingEntityID any) {
 	t.Helper()
 	write := map[string]any{"input": map[string]any{"title": "Bound invocation"}, "idempotencyKey": "iam-bound-invocation"}
-	created := checkIAMInvocation(t, bound.request(t, "POST", "/api/capabilities/example.record.create/invocations", write, true))
-	checkStatus(t, base.request(t, "POST", "/api/capabilities/example.record.create/invocations", write, true), 409)
-	replayed := bound.request(t, "POST", "/api/capabilities/example.record.create/invocations", write, true)
+	created := checkIAMInvocation(t, bound.request(t, "POST", "/api/capabilities/example.record.create", write, true))
+	checkStatus(t, base.request(t, "POST", "/api/capabilities/example.record.create", write, true), 409)
+	replayed := bound.request(t, "POST", "/api/capabilities/example.record.create", write, true)
 	checkStatus(t, replayed, 200)
 	if !decodeBody[contracts.Result](t, replayed).Replayed {
 		t.Fatal("same-context retry did not replay")

@@ -18,6 +18,7 @@ description: "Implement or review authentication, authorization, tenant/data-sco
 - Casbin 处理操作决策，ScopeResolver 解析可信范围，Repository/SQL 强制记录范围。Handler 不各自复制策略。权限撤销须符合当前同步/缓存失效设计并测试。
 - 列表、详情、修改、删除、导出、批量、后台任务、聚合、关联和下载使用同等约束；不因为新入口遗漏租户过滤。敏感字段通过 DTO/SQL 投影和输入白名单保护。
 - 新增公开端点必须明确公开理由和返回数据；公开健康检查只表示存活，不能泄露环境配置或内部依赖错误。
+- 匿名业务访问按 [匿名能力安全规则](../../../docs/security.md#匿名能力调用) 声明独立能力版本，经公开 Gateway 入口执行。验证部署租户绑定、已登录请求的权限隔离、未开放版本拒绝、字段投影及写入重试。
 - 结合 Goa 约束、应用不变量、DB 约束验证输入；SQL 参数化，错误对外稳定且不泄密。日志不写令牌、密码、完整请求正文或敏感字段。
 - 审计分页/导出也须绑定可信上下文；导出重新授权，切换上下文取消尚未完成的下载。CORS、cookie、CSRF、Token 存储由认证方式与跨域需求驱动；不要复制通配 CORS、把 token 放进 URL/持久化浏览器存储，或让演示凭证进入产物。新外部输入/上传须明确大小、类型与路径处理。
 - 修改资源启停或审计导出时，按 [IAM 安全边界](../../../docs/security.md#iam-上下文机器凭据与外部认证) 检查审批恢复和幂等重放。覆盖跨工作空间拒绝、同主体审批拒绝、原范围领取及重复领取拒绝。
@@ -29,9 +30,9 @@ description: "Implement or review authentication, authorization, tenant/data-sco
 
 补允许和拒绝测试。./horizon-cli test-security 对当前真实认证/授权与 PostgreSQL 范围执行验证；扩展新的入口就补相应负向行为。人工检查的认证设计、字段分类和威胁边界要在报告说明，不能声称静态脚本已经证明安全。
 
-## 两级目录与临时授权
+## 能力权限目录与临时授权
 
-变更申请/审批、有效期、范围提升或权限矩阵时，先读 [ADR 003](../../../docs/decisions/003-temporary-access.md)。服务端 `foundation/system/identity/catalog.go` 是 module/function/code/临时可申请性目录来源，经 Goa/SDK 传给页面；矩阵合并一级模块单元格，不另造权限代码。
+变更申请/审批、有效期、范围提升或权限树时，先读 [ADR 003](../../../docs/decisions/003-temporary-access.md) 与 [ADR 019](../../../docs/decisions/019-capability-permissions.md)。权限点就是能力：调用能力所需的授权是其自身名字（`Definition.Authority()`），角色/覆盖/临时/委托/机器凭据的 grant 写能力名；`Definition.Permission` 只是范围与临时可申请性的策略组，不再可授予；内核元权限仅 access:manage、temporary:approve、capability:approve、assistant:use。目录由 `BindAuthorizationCatalog` 按能力注册表派生为「应用 → 模块 → 能力」三级，经 Goa/SDK 传给页面；不另造权限代码，不再出现查增改查权限项。新增能力即新增权限点，需在定义里给出正确的策略组以声明 scope/临时语义；Runtime 页面/Provider/动作的 permission 声明与前端门禁字符串都必须是能力名。
 
 - 申请不等于授权；普通账号仅操作本人申请。审批依赖独立正式 temporary:approve，禁止自批。最终操作/范围只能在审批人正式权限上限内，不能将临时获得的范围再次委托。
 - 原始请求与最终批准分别保存，批准时固定解析相对范围，防止账号调部门后变相扩权。到期以数据库时钟为准，每次认证排除过期/撤销记录；固定 deny 始终优先，不覆写正式角色/账号策略。
@@ -93,6 +94,8 @@ Eino Workflow/Graph/ADK 的业务节点仍经 Gateway；嵌套来源强制 Origi
 
 Application Runtime 检查 metadata 字段投影、组件白名单与版本；定义可见不代表记录可读或字段可写。列表 page/count 使用同一 SQL 范围，字段选择不接受敏感列。缓存键隔离租户/账号/部门/权限与元数据版本；页面上下文不得持久化正文，新增路由不自动开放 WebMCP 工具。
 
+支持列配置的 Runtime 表格用独立正式能力授权工作空间写入；个人变更只写会话账号。动态 AI 列取已保存定义，通过 Gateway 重读父子记录并校验关联和字段允许列表。配置审计和 Outbox 只包含标识及修订，模型结果为瞬时响应。
+
 Runtime v2 的通用目录能力可不绑定单个业务权限，但必须先建立可信 Principal，再按应用/页面/Provider/命令/扩展的真实权限做服务端投影。它不读取业务记录或授予动作权限。派生字段只读，创建和编辑独立裁剪；正文/草稿不得进入语义快照。批量恢复使用稳定操作 ID 与子幂等键，外层信封保留 Gateway 的重放语义；部分失败重试只选择失败子集，不能扩大租户或成员范围。
 ## Memory Center 范围与来源
 
@@ -106,11 +109,11 @@ Runtime 数据库定义使用正式 applications:design 修改候选，正式 ap
 
 ## Memory 工程使用边界
 
-按 [Memory 开发规范](../../../docs/memory-center-development.md) 核对材料范围和渠道授权。经验不得覆盖现行用户指令、代码契约或能力政策，源引用访问时仍需重新授权；业务项目作用域不能自动授予代码仓库访问权。当前人工专用能力保持原渠道，开发 Agent 检索/沉淀只有实际能力、允许渠道与材料范围均具备时才能使用。规范维护本身不新增能力或权限。
+按 [Memory 开发规范](../../../docs/memory-center-development.md) 核对材料范围和渠道授权。经验不得覆盖现行用户指令、代码契约或能力政策，源引用访问时仍需重新授权；业务项目作用域不能自动授予代码仓库访问权。开发 Agent 检索和沉淀须校验能力授权及材料范围。规范维护本身不新增能力或权限。
 
 ## Capability 执行方案
 
-执行方案管理使用 executionPlans 的独立正式权限，且检查目标能力权限；不可临时授予。管理能力 manual-only，平台 Direct 方案由部署生成，租户只修改自身绑定。绑定更新必须条件比较 revision，变更历史、Outbox 与指针同事务提交。调用/待审批受理时固定方案身份，恢复重建原申请人权限并读取固定记录，不读取当前绑定。记录查询强制 tenant+account；未接入的运行模式默认拒绝。规则见 docs/security.md（从仓库根解析）。
+执行方案管理使用 executionPlans 的独立正式权限，且检查目标能力权限；不可临时授予。管理能力以 Gateway 授权和风险审批执行。平台 Direct 方案由部署生成，租户只修改自身绑定。绑定更新必须条件比较 revision，变更历史、Outbox 与指针同事务提交。调用/待审批受理时固定方案身份，恢复重建原申请人权限并读取固定记录，不读取当前绑定。记录查询强制 tenant+account；未接入的运行模式默认拒绝。规则见 docs/security.md（从仓库根解析）。
 
 Workflow Plan 的 Native 调用还须证明当前可信任务 runId 绑定原 invocation 和相同能力；Pinned 仅接受当前租户/部署已发布版本，均不得绕过完整 Gateway。模板拒绝敏感临时结果、Agent、补偿及人工/内部/系统专用节点。受理原子写调用、固定方案与运行头；结果仅投影实际成功 Native 的同账号/同因果记录。绑定循环校验串行且复用同一事务 Queries，不在事务内借池连接或调 Gateway。
 

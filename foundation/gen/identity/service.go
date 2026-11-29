@@ -244,10 +244,20 @@ type OrganizationRecord struct {
 }
 
 type PermissionDefinition struct {
-	Code              string
-	Module            string
-	Function          string
-	Action            string
+	// Capability name or kernel meta permission.
+	Code string
+	// First level: stable application id, framework or business.
+	Application string
+	// i18n key of the application label.
+	ApplicationLabelKey string
+	// Second level: functional module id inside the application.
+	Module string
+	// Last name segment of the capability.
+	Action string
+	// Capability title; empty for meta permissions.
+	Title string
+	// Capability description; empty for meta permissions.
+	Description       string
 	TemporaryEligible bool
 	ScopeConfigurable bool
 }

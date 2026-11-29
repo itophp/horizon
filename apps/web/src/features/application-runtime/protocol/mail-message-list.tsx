@@ -3,6 +3,11 @@ import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+} from "@/components/ui/pagination";
 import { ShortDate } from "@/features/identity/shared";
 import type { MailMessageListItem } from "@/lib/capabilities";
 import { MailAnalysis } from "./mail-analysis";
@@ -42,32 +47,24 @@ export function MailMessageList({
     });
   }
 
-  const EmptyIcon = folder === "sent" ? Send : Inbox;
-  return (
-    <section
-      className="mail-list"
-      aria-label={t(folder === "sent" ? "sent" : "inbox")}
-      aria-busy={dataRefreshing || undefined}
-    >
-      {!readOnly && folder === "inbox" && events?.includes("recommend") && (
-        <div className="border-b border-border px-3 py-3">
-          <MailAnalysis event="recommend" emit={emit} />
-        </div>
-      )}
-      {(total > 0 || canGoBack) && (
-        <nav
-          className="mail-list-pagination flex items-center justify-end gap-3 px-3 py-1"
-          aria-label={t("message.pagination")}
-        >
-          <span className="text-xs text-muted-foreground">
-            {items.length > 0 &&
-              t("message.range", {
-                start: (current - 1) * size + 1,
-                end: (current - 1) * size + items.length,
-                total,
-              })}
-          </span>
-          <div className="flex gap-1">
+  const canRecommend =
+    !readOnly && folder === "inbox" && events?.includes("recommend");
+  const pagination =
+    total > 0 || canGoBack ? (
+      <Pagination
+        className={`mx-0 ms-auto w-auto shrink-0 items-center justify-end gap-2 ${canRecommend ? "max-w-[45%]" : "max-w-full"}`}
+        aria-label={t("message.pagination")}
+      >
+        <span className="truncate text-xs text-muted-foreground">
+          {items.length > 0 &&
+            t("message.range", {
+              start: (current - 1) * size + 1,
+              end: (current - 1) * size + items.length,
+              total,
+            })}
+        </span>
+        <PaginationContent className="shrink-0 gap-1">
+          <PaginationItem>
             <Button
               type="button"
               variant="ghost"
@@ -78,6 +75,8 @@ export function MailMessageList({
             >
               <ChevronLeft />
             </Button>
+          </PaginationItem>
+          <PaginationItem>
             <Button
               type="button"
               variant="ghost"
@@ -88,8 +87,32 @@ export function MailMessageList({
             >
               <ChevronRight />
             </Button>
-          </div>
-        </nav>
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>
+    ) : null;
+
+  const EmptyIcon = folder === "sent" ? Send : Inbox;
+  return (
+    <section
+      className="admin-panel overflow-hidden"
+      aria-label={t(folder === "sent" ? "sent" : "inbox")}
+      aria-busy={dataRefreshing || undefined}
+    >
+      {(canRecommend || pagination) && (
+        <div
+          className={`border-b border-border px-3 ${canRecommend ? "py-3" : "py-1"}`}
+        >
+          {canRecommend ? (
+            <MailAnalysis
+              event="recommend"
+              emit={emit}
+              pagination={pagination}
+            />
+          ) : (
+            pagination
+          )}
+        </div>
       )}
       {items.length > 0 ? (
         <ul className="divide-y divide-border">

@@ -84,6 +84,8 @@ type RunResponseBody struct {
 	CreatedAt          string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
 	FinishedAt         string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
 	Invocations        []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
+	// Whether the current identity can read an attachment for this turn.
+	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
 }
 
 // RunStreamResponseBody is the type of the "ai" service "runStream" endpoint
@@ -146,6 +148,21 @@ type RunDetailResponseBody struct {
 	CreatedAt          string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
 	FinishedAt         string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
 	Invocations        []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
+	// Whether the current identity can read an attachment for this turn.
+	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
+}
+
+// RunAttachmentResponseBody is the type of the "ai" service "runAttachment"
+// endpoint HTTP response body.
+type RunAttachmentResponseBody struct {
+	Name    string `form:"name" json:"name" xml:"name"`
+	Content string `form:"content" json:"content" xml:"content"`
+}
+
+// ContinueAfterApprovalsResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body.
+type ContinueAfterApprovalsResponseBody struct {
+	Run *AIRun `form:"run,omitempty" json:"run,omitempty" xml:"run,omitempty"`
 }
 
 // UpdateConversationResponseBody is the type of the "ai" service
@@ -417,6 +434,83 @@ type RunDetailInternalResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 }
 
+// RunAttachmentUnauthenticatedResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "unauthenticated" error.
+type RunAttachmentUnauthenticatedResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// RunAttachmentForbiddenResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "forbidden" error.
+type RunAttachmentForbiddenResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// RunAttachmentInvalidResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "invalid" error.
+type RunAttachmentInvalidResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// RunAttachmentNotFoundResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "not_found" error.
+type RunAttachmentNotFoundResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// RunAttachmentUnavailableResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "unavailable" error.
+type RunAttachmentUnavailableResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// RunAttachmentInternalResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "internal" error.
+type RunAttachmentInternalResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// ContinueAfterApprovalsUnauthenticatedResponseBody is the type of the "ai"
+// service "continueAfterApprovals" endpoint HTTP response body for the
+// "unauthenticated" error.
+type ContinueAfterApprovalsUnauthenticatedResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// ContinueAfterApprovalsForbiddenResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "forbidden"
+// error.
+type ContinueAfterApprovalsForbiddenResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// ContinueAfterApprovalsInvalidResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "invalid" error.
+type ContinueAfterApprovalsInvalidResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// ContinueAfterApprovalsNotFoundResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "not_found"
+// error.
+type ContinueAfterApprovalsNotFoundResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// ContinueAfterApprovalsUnavailableResponseBody is the type of the "ai"
+// service "continueAfterApprovals" endpoint HTTP response body for the
+// "unavailable" error.
+type ContinueAfterApprovalsUnavailableResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
+// ContinueAfterApprovalsInternalResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "internal"
+// error.
+type ContinueAfterApprovalsInternalResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
 // UpdateConversationUnauthenticatedResponseBody is the type of the "ai"
 // service "updateConversation" endpoint HTTP response body for the
 // "unauthenticated" error.
@@ -499,6 +593,8 @@ type AIRun struct {
 	CreatedAt          string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
 	FinishedAt         string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
 	Invocations        []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
+	// Whether the current identity can read an attachment for this turn.
+	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
 }
 
 // AIConversationResponse is used to define fields on response body types.
@@ -573,6 +669,7 @@ func NewRunResponseBody(res *ai.AIRun) *RunResponseBody {
 		EventID:            res.EventID,
 		CreatedAt:          res.CreatedAt,
 		FinishedAt:         res.FinishedAt,
+		HasAttachment:      res.HasAttachment,
 	}
 	if res.Invocations != nil {
 		body.Invocations = make([]*CapabilityInvocation, len(res.Invocations))
@@ -677,6 +774,7 @@ func NewRunDetailResponseBody(res *ai.AIRun) *RunDetailResponseBody {
 		EventID:            res.EventID,
 		CreatedAt:          res.CreatedAt,
 		FinishedAt:         res.FinishedAt,
+		HasAttachment:      res.HasAttachment,
 	}
 	if res.Invocations != nil {
 		body.Invocations = make([]*CapabilityInvocation, len(res.Invocations))
@@ -689,6 +787,26 @@ func NewRunDetailResponseBody(res *ai.AIRun) *RunDetailResponseBody {
 		}
 	} else {
 		body.Invocations = []*CapabilityInvocation{}
+	}
+	return body
+}
+
+// NewRunAttachmentResponseBody builds the HTTP response body from the result
+// of the "runAttachment" endpoint of the "ai" service.
+func NewRunAttachmentResponseBody(res *ai.AIAttachment) *RunAttachmentResponseBody {
+	body := &RunAttachmentResponseBody{
+		Name:    res.Name,
+		Content: res.Content,
+	}
+	return body
+}
+
+// NewContinueAfterApprovalsResponseBody builds the HTTP response body from the
+// result of the "continueAfterApprovals" endpoint of the "ai" service.
+func NewContinueAfterApprovalsResponseBody(res *ai.AIApprovalContinuation) *ContinueAfterApprovalsResponseBody {
+	body := &ContinueAfterApprovalsResponseBody{}
+	if res.Run != nil {
+		body.Run = marshalAiAIRunToAIRun(res.Run)
 	}
 	return body
 }
@@ -1094,6 +1212,116 @@ func NewRunDetailInternalResponseBody(res *ai.IAMProblem) *RunDetailInternalResp
 	return body
 }
 
+// NewRunAttachmentUnauthenticatedResponseBody builds the HTTP response body
+// from the result of the "runAttachment" endpoint of the "ai" service.
+func NewRunAttachmentUnauthenticatedResponseBody(res *ai.IAMProblem) *RunAttachmentUnauthenticatedResponseBody {
+	body := &RunAttachmentUnauthenticatedResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewRunAttachmentForbiddenResponseBody builds the HTTP response body from the
+// result of the "runAttachment" endpoint of the "ai" service.
+func NewRunAttachmentForbiddenResponseBody(res *ai.IAMProblem) *RunAttachmentForbiddenResponseBody {
+	body := &RunAttachmentForbiddenResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewRunAttachmentInvalidResponseBody builds the HTTP response body from the
+// result of the "runAttachment" endpoint of the "ai" service.
+func NewRunAttachmentInvalidResponseBody(res *ai.IAMProblem) *RunAttachmentInvalidResponseBody {
+	body := &RunAttachmentInvalidResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewRunAttachmentNotFoundResponseBody builds the HTTP response body from the
+// result of the "runAttachment" endpoint of the "ai" service.
+func NewRunAttachmentNotFoundResponseBody(res *ai.IAMProblem) *RunAttachmentNotFoundResponseBody {
+	body := &RunAttachmentNotFoundResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewRunAttachmentUnavailableResponseBody builds the HTTP response body from
+// the result of the "runAttachment" endpoint of the "ai" service.
+func NewRunAttachmentUnavailableResponseBody(res *ai.IAMProblem) *RunAttachmentUnavailableResponseBody {
+	body := &RunAttachmentUnavailableResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewRunAttachmentInternalResponseBody builds the HTTP response body from the
+// result of the "runAttachment" endpoint of the "ai" service.
+func NewRunAttachmentInternalResponseBody(res *ai.IAMProblem) *RunAttachmentInternalResponseBody {
+	body := &RunAttachmentInternalResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewContinueAfterApprovalsUnauthenticatedResponseBody builds the HTTP
+// response body from the result of the "continueAfterApprovals" endpoint of
+// the "ai" service.
+func NewContinueAfterApprovalsUnauthenticatedResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsUnauthenticatedResponseBody {
+	body := &ContinueAfterApprovalsUnauthenticatedResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewContinueAfterApprovalsForbiddenResponseBody builds the HTTP response body
+// from the result of the "continueAfterApprovals" endpoint of the "ai" service.
+func NewContinueAfterApprovalsForbiddenResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsForbiddenResponseBody {
+	body := &ContinueAfterApprovalsForbiddenResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewContinueAfterApprovalsInvalidResponseBody builds the HTTP response body
+// from the result of the "continueAfterApprovals" endpoint of the "ai" service.
+func NewContinueAfterApprovalsInvalidResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsInvalidResponseBody {
+	body := &ContinueAfterApprovalsInvalidResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewContinueAfterApprovalsNotFoundResponseBody builds the HTTP response body
+// from the result of the "continueAfterApprovals" endpoint of the "ai" service.
+func NewContinueAfterApprovalsNotFoundResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsNotFoundResponseBody {
+	body := &ContinueAfterApprovalsNotFoundResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewContinueAfterApprovalsUnavailableResponseBody builds the HTTP response
+// body from the result of the "continueAfterApprovals" endpoint of the "ai"
+// service.
+func NewContinueAfterApprovalsUnavailableResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsUnavailableResponseBody {
+	body := &ContinueAfterApprovalsUnavailableResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewContinueAfterApprovalsInternalResponseBody builds the HTTP response body
+// from the result of the "continueAfterApprovals" endpoint of the "ai" service.
+func NewContinueAfterApprovalsInternalResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsInternalResponseBody {
+	body := &ContinueAfterApprovalsInternalResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
 // NewUpdateConversationUnauthenticatedResponseBody builds the HTTP response
 // body from the result of the "updateConversation" endpoint of the "ai"
 // service.
@@ -1224,6 +1452,25 @@ func NewRunEventsPayload(id int64, after int64, cookie string, lastEventID *stri
 // NewRunDetailPayload builds a ai service runDetail endpoint payload.
 func NewRunDetailPayload(id int64, cookie string) *ai.RunDetailPayload {
 	v := &ai.RunDetailPayload{}
+	v.ID = id
+	v.Cookie = cookie
+
+	return v
+}
+
+// NewRunAttachmentPayload builds a ai service runAttachment endpoint payload.
+func NewRunAttachmentPayload(id int64, cookie string) *ai.RunAttachmentPayload {
+	v := &ai.RunAttachmentPayload{}
+	v.ID = id
+	v.Cookie = cookie
+
+	return v
+}
+
+// NewContinueAfterApprovalsPayload builds a ai service continueAfterApprovals
+// endpoint payload.
+func NewContinueAfterApprovalsPayload(id int64, cookie string) *ai.ContinueAfterApprovalsPayload {
+	v := &ai.ContinueAfterApprovalsPayload{}
 	v.ID = id
 	v.Cookie = cookie
 

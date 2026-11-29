@@ -1,3 +1,4 @@
+import { MultiChoiceSelect } from "@/components/shared/choice-select";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
@@ -30,31 +31,27 @@ export function PreciseControl(p: ControlProps) {
 export function MultiControl(p: ControlProps) {
   const values = Array.isArray(p.value) ? p.value : [];
   return (
-    <select
+    <MultiChoiceSelect
       id={p.id}
       name={p.name}
-      multiple
       disabled={p.disabled}
-      className="editor-input"
+      className="w-full"
       value={values.map(String)}
       onBlur={p.onBlur}
-      onChange={(event) =>
+      options={(p.options ?? []).map((option) => ({
+        value: String(option.value),
+        label: option.label,
+      }))}
+      onChange={(selected) =>
         p.onChange(
-          Array.from(
-            event.target.selectedOptions,
-            (option) =>
-              p.options?.find((item) => String(item.value) === option.value)
-                ?.value ?? option.value,
+          selected.map(
+            (value) =>
+              p.options?.find((item) => String(item.value) === value)?.value ??
+              value,
           ),
         )
       }
-    >
-      {p.options?.map((option) => (
-        <option key={String(option.value)} value={String(option.value)}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 export function SubtableControl(p: ControlProps) {

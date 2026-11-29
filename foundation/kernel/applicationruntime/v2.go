@@ -217,7 +217,6 @@ type ApplicationV2 struct {
 	Theme                []ThemeToken          `json:"theme,omitempty"`
 	PluginVersion        string                `json:"pluginVersion,omitempty"`
 	PluginDependencies   []PluginDependency    `json:"pluginDependencies,omitempty"`
-	AgentTools           []CapabilityRef       `json:"agentTools,omitempty"`
 	ApplicationRevision  int64                 `json:"applicationRevision,omitempty"`
 	InstallationRevision int64                 `json:"installationRevision,omitempty"`
 	Navigation           []Navigation          `json:"navigation,omitempty"`

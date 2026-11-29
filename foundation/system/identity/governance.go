@@ -173,11 +173,6 @@ func (s *Service) sessionPolicy(ctx context.Context, p *Principal, created, expi
 	return nil
 }
 
-// Preserve existing seed role privileges as the catalog grows.
-func seedViewerPermission(code string) bool {
-	return code == "accounts:read" || code == "organizations:read" || code == "departments:read" || code == "roles:read"
-}
-
 type ReferenceOption struct {
 	ID                      int64
 	Code, Label, ParentCode string
@@ -189,7 +184,14 @@ func (s *Service) ReferenceOptions(ctx context.Context, source, search string, i
 	if err != nil {
 		return nil, err
 	}
-	if !p.Can(source + ":read") {
+	// Dynamic dictionary sources reference the identity directory by resource
+	// name; the readable capability of each resource is its own name.
+	resourceAuthority := map[string]string{
+		"organizations": "identity.organizations.read", "departments": "identity.departments.read",
+		"roles": "identity.roles.read", "accounts": "identity.accounts.read",
+	}
+	authority, known := resourceAuthority[source]
+	if !known || !p.Can(authority) {
 		return nil, problem("forbidden")
 	}
 	snapshot, err := s.Snapshot(ctx, &genidentity.SnapshotPayload{})

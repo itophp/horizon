@@ -2,11 +2,9 @@
 
 状态：采用，2026-10-29。在 ADR 002 的正式会话、角色/账号授权与 SQL 范围之上增加临时授权；不复制第二套认证或授权框架。
 
-## 两级目录
+## 权限目录
 
-`system/identity/catalog.go` 汇总身份内置权限与启动时经校验的插件权限，形成身份服务实例的服务端目录，定义一级 module、二级 function、操作 code、是否允许临时申请及是否可配置范围。Goa 生成 PermissionDefinition，Snapshot 和临时申请租户返回目录；页面不另造权限代码或自行决定哪些权限可申请。界面使用原生表格的 rowSpan 合并一级模块单元格，二级功能下保留操作授权。
-
-基础管理包含账号、组织、部门、角色；权限管理包含授权配置与临时审批。既有 accounts/organizations/departments/roles 的权限代码保持兼容，不因界面分组改写角色策略。
+目录结构与权限点的现行定义见 [ADR 019](019-capability-permissions.md)：权限点即能力，目录由能力注册表按「应用 → 模块 → 能力」派生，`scopeConfigurable` / `temporaryEligible` 来自能力的策略组。本决策保留临时授权语义：申请默认只读本人记录，独立正式 temporary:approve 才能审批他人，范围在批准时固定解析，deny 优先。旧 `resource:action` 目录描述已由 ADR 019 取代。
 
 ## 申请与审批
 

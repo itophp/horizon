@@ -23,10 +23,10 @@ func GovernanceRuntimeApplication() ar.ApplicationV2 {
 	})
 	protocol := &ar.ApplicationV3{
 		SchemaVersion: "3.0", ID: "iam-governance", Version: "1.0.0", Source: "builtin:iam-governance",
-		RuntimeCompatibility: "3.0", LabelKey: "admin:policy.title", Permission: "access:manage", Route: "/iam-governance",
+		RuntimeCompatibility: "3.0", LabelKey: "admin:policy.title", Permission: "identity.policy.draft", Route: "/iam-governance",
 		Pages: []ar.PageV3{{
 			SchemaVersion: "3.0", ID: "iam-governance.policies", Route: "/iam-governance", TitleKey: "admin:policy.title",
-			SubtitleKey: "admin:policy.subtitle", Permission: "access:manage",
+			SubtitleKey: "admin:policy.subtitle", Permission: "identity.policy.draft",
 			Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{ID: "governance-root", Kind: "stack", Props: ar.LayoutProps{Gap: "20px", Width: "full"}, Children: []ar.Node{
 				{Type: "layout", Layout: &ar.LayoutSpec{ID: "heading-layout", Kind: "grid", Children: []ar.Node{
 					{Type: "component", Component: &ar.ComponentSpec{ID: "heading", Kind: "page-heading", Version: "1.0", Props: map[string]any{"titleKey": "admin:policy.title", "subtitleKey": "admin:policy.subtitle"}}},

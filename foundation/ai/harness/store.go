@@ -31,11 +31,15 @@ func (s *Store) Start(ctx context.Context, run Run) (*Run, error) {
 	if !s.Available() {
 		return nil, contracts.Problem("unavailable")
 	}
+	return createRun(ctx, dbgen.New(s.pool), run)
+}
+
+func createRun(ctx context.Context, queries *dbgen.Queries, run Run) (*Run, error) {
 	contextDocument := run.Context
 	if len(contextDocument) == 0 {
 		contextDocument = json.RawMessage(`{}`)
 	}
-	row, err := dbgen.New(s.pool).AICreateRun(ctx, dbgen.AICreateRunParams{
+	row, err := queries.AICreateRun(ctx, dbgen.AICreateRunParams{
 		TenantID: run.TenantID, AccountID: run.AccountID, DepartmentID: run.DepartmentID,
 		IdentityBindingID: run.IdentityBindingID,
 		SessionID:         run.SessionID, ConversationTitle: run.ConversationTitle, Agent: run.Agent, Model: run.Model,
@@ -52,6 +56,50 @@ func (s *Store) Start(ctx context.Context, run Run) (*Run, error) {
 	run.Status = StatusRunning
 	run.Context = contextDocument
 	return &run, nil
+}
+
+func (s *Store) reserveApprovalContinuation(ctx context.Context, parent *Run, params dbgen.AIFindApprovalContinuationParams, next Run) (*Run, int64, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	q := dbgen.New(tx)
+	if _, err = q.AILockApprovalParent(ctx, dbgen.AILockApprovalParentParams{
+		TenantID: parent.TenantID, AccountID: parent.AccountID, ID: parent.ID,
+	}); err != nil {
+		return nil, 0, err
+	}
+	id, err := q.AIFindApprovalContinuation(ctx, params)
+	if err == nil {
+		return nil, id, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, 0, err
+	}
+	run, err := createRun(ctx, q, next)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return nil, 0, err
+	}
+	return run, 0, nil
+}
+
+func (s *Store) failStalledApprovalContinuation(ctx context.Context, run *Run, auditStore *audit.Store) (*Run, error) {
+	err := s.Finish(ctx, run.TenantID, run.ID, Result{
+		Status: StatusFailed, ErrorCode: "unavailable", Duration: time.Since(run.CreatedAt),
+	})
+	if err != nil {
+		return nil, err
+	}
+	stored, err := s.Get(ctx, run.TenantID, run.AccountID, run.ID)
+	if err != nil {
+		return nil, err
+	}
+	AttachInvocations(ctx, auditStore, stored)
+	return stored, nil
 }
 
 // Finish closes a task.
@@ -153,7 +201,7 @@ func (s *Store) SetArchived(ctx context.Context, tenant string, accountID int64,
 }
 
 // ListSession returns the tasks of one conversation in the order they happened.
-func (s *Store) ListSession(ctx context.Context, tenant string, accountID int64, sessionID string, limit int) ([]Run, error) {
+func (s *Store) ListSession(ctx context.Context, tenant string, accountID int64, sessionID string, throughID int64, limit int) ([]Run, error) {
 	if !s.Available() {
 		return nil, contracts.Problem("unavailable")
 	}
@@ -161,7 +209,7 @@ func (s *Store) ListSession(ctx context.Context, tenant string, accountID int64,
 		limit = 30
 	}
 	rows, err := dbgen.New(s.pool).AIListSessionRuns(ctx, dbgen.AIListSessionRunsParams{
-		TenantID: tenant, AccountID: accountID, SessionID: sessionID, MaxRows: int32(limit),
+		TenantID: tenant, AccountID: accountID, SessionID: sessionID, ThroughID: throughID, MaxRows: int32(limit),
 	})
 	if err != nil {
 		return nil, err
@@ -219,7 +267,7 @@ func settleWaiting(run *Run) {
 	if run.Status == StatusAwaitingApproval && len(run.Invocations) > 0 {
 		waiting := false
 		for _, invocation := range run.Invocations {
-			if invocation.Status == "awaiting_approval" || invocation.Status == "running" {
+			if invocation.Status == string(contracts.StatusAwaitingApproval) || invocation.Status == string(contracts.StatusExecuting) || invocation.Status == "running" {
 				waiting = true
 			}
 		}
@@ -260,8 +308,9 @@ func runFromListRow(row dbgen.AIListRunsRow) Run {
 func runFromSessionRow(row dbgen.AIListSessionRunsRow) Run {
 	return Run{
 		ID: row.ID, AccountID: row.AccountID, DepartmentID: row.DepartmentID, SessionID: row.SessionID,
-		Agent: row.Agent, Model: row.Model, InstructionVersion: row.InstructionVersion,
-		Question: row.Question, Answer: row.Answer, Status: row.Status, ErrorCode: row.ErrorCode,
+		IdentityBindingID: row.IdentityBindingID,
+		Agent:             row.Agent, Model: row.Model, InstructionVersion: row.InstructionVersion,
+		Question: row.Question, HasAttachment: row.HasAttachment, Answer: row.Answer, Status: row.Status, ErrorCode: row.ErrorCode,
 		ToolCalls: int(row.ToolCalls), PromptTokens: int(row.PromptTokens), CompletionTokens: int(row.CompletionTokens),
 		Duration: time.Duration(row.DurationMs) * time.Millisecond, TraceID: row.TraceID,
 		Origin: row.Origin, CorrelationID: row.CorrelationID, CausationID: row.CausationID,

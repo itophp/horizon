@@ -55,7 +55,7 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		t.Fatal(err)
 	}
 	iam := identity.New(h.pool, false)
-	if err := iam.ConfigurePluginPermissions(manager.Catalog.Permissions); err != nil {
+	if err := iam.ConfigurePluginPermissions(manager.Catalog); err != nil {
 		t.Fatal(err)
 	}
 	core := governance.New(h.pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a"})
@@ -74,6 +74,7 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		t.Fatal("plugin permission missing from authenticated identity catalog")
 	}
 	catalog := registry.New(manager.Catalog.Entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}

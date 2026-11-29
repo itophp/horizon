@@ -15,6 +15,7 @@ var manifestYAML []byte
 
 // installation is the persistent deployment key for the identity application.
 const installation = "system.identity"
+const runtimeVersion = "2.3.2"
 
 type Plugin struct {
 	IAM *identity.Service

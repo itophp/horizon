@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/trace";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Check, ShieldAlert, X } from "lucide-react";
+import { Check, Loader2, ShieldAlert, X } from "lucide-react";
 import type {
   AIRun,
   CapabilityApproval,
@@ -25,6 +25,7 @@ import type {
 } from "@/api/generated/models";
 import { useSession } from "@/features/identity/auth";
 import { capabilityLabel, formatMoment } from "@/lib/capability";
+import { SecureApprovalForm, type DecideApproval } from "./secure-approval";
 
 // Query keys include the trusted session scope so switching account or
 // department never reuses another context's cache.
@@ -169,13 +170,16 @@ export function RunTrace({ run }: { run: AIRun }) {
 export function ApprovalCard({
   approval,
   busy,
+  submitting = busy,
   onDecide,
 }: {
   approval: CapabilityApproval;
   busy: boolean;
-  onDecide: (approve: boolean, note: string) => Promise<void>;
+  submitting?: boolean;
+  onDecide: DecideApproval;
 }) {
   const { t, i18n } = useTranslation(["ai", "capability"]);
+  const secure = Boolean(approval.secureFields?.length);
   return (
     <Card
       className="gap-3 border border-border bg-muted/30 py-4"
@@ -184,7 +188,9 @@ export function ApprovalCard({
       <CardHeader className="flex flex-row items-start gap-3">
         <ShieldAlert size={18} aria-hidden="true" />
         <div>
-          <strong>{t("ai:approval.title")}</strong>
+          <strong>
+            {t(secure ? "ai:approval.secureTitle" : "ai:approval.title")}
+          </strong>
           <small>
             {t("ai:approval.meta", {
               capability: capabilityLabel(i18n, approval.capability),
@@ -222,24 +228,49 @@ export function ApprovalCard({
           ))}
         </dl>
       </CardContent>
-      <CardFooter className="flex gap-2">
-        <Button
-          type="button"
-          variant="default"
-          disabled={busy}
-          onClick={() => void onDecide(true, "")}
-        >
-          {t("ai:approval.approve")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void onDecide(false, "")}
-        >
-          {t("ai:approval.reject")}
-        </Button>
-      </CardFooter>
+      {submitting && (
+        <CardContent>
+          <p
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+            role="status"
+          >
+            <Loader2
+              className="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            {t("ai:approval.submittingDecision")}
+          </p>
+        </CardContent>
+      )}
+      {secure ? (
+        <CardContent>
+          <SecureApprovalForm
+            key={approval.id}
+            approval={approval}
+            busy={busy}
+            onDecide={onDecide}
+          />
+        </CardContent>
+      ) : (
+        <CardFooter className="flex gap-2">
+          <Button
+            type="button"
+            variant="default"
+            disabled={busy}
+            onClick={() => void onDecide(true, "")}
+          >
+            {t("ai:approval.approve")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void onDecide(false, "")}
+          >
+            {t("ai:approval.reject")}
+          </Button>
+        </CardFooter>
+      )}
     </Card>
   );
 }

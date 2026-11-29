@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -59,9 +60,10 @@ it("previews another protocol page with explicit route parameters and read-only 
   expect(await screen.findByText(/"page":"project.list"/)).toHaveTextContent(
     '"readOnly":true',
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Preview page" }),
-    "project.detail",
+    "Project details",
   );
   expect(screen.queryByText(/"page":"project.detail"/)).not.toBeInTheDocument();
   await user.type(

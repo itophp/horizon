@@ -1,10 +1,10 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { SpaceNavigation } from "./space-navigation";
-import { ArrowLeft } from "lucide-react";
 import { Trash2, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/identity/auth";
 import {
@@ -12,7 +12,6 @@ import {
   EditorDialog,
   ErrorBanner,
   Loading,
-  PageHeading,
   ShortDate,
   RowActions,
   type AdminColumn,
@@ -40,7 +39,7 @@ export function DriveTrashPage() {
   const spaces = useQuery({
     queryKey: ["drive", identity, "spaces"],
     queryFn: driveSpaces,
-    enabled: session.permissions.includes("drive:use") && spaceId > 0,
+    enabled: session.permissions.includes("drive.space.list") && spaceId > 0,
     retry: false,
   });
   const canEdit =
@@ -110,7 +109,7 @@ export function DriveTrashPage() {
     },
   ];
   if (
-    !session.permissions.includes("drive:use") ||
+    !session.permissions.includes("drive.trash.list") ||
     !Number.isSafeInteger(spaceId) ||
     spaceId < 1
   )
@@ -120,23 +119,27 @@ export function DriveTrashPage() {
   if (!canEdit)
     return <div className="admin-empty">{t("admin:errors.forbidden")}</div>;
   if (query.isPending) return <Loading />;
+  const space = spaces.data?.data.items.find((item) => item.id === spaceId);
   return (
     <>
       <PageHeading
         title={t("drive:trashTitle")}
-        subtitle={t("drive:editDescription")}
-      >
-        <Button variant="outline" render={<Link to={`/drive/${spaceId}`} />}>
-          <ArrowLeft />
-          {t("drive:open")}
-        </Button>
-      </PageHeading>
-      {spaces.data?.data.items.find((space) => space.id === spaceId) && (
-        <SpaceNavigation
-          space={spaces.data.data.items.find((space) => space.id === spaceId)!}
-          current="trash"
-        />
-      )}
+        parents={[
+          { label: t("drive:heading"), to: "/drive" },
+          ...(space
+            ? [
+                {
+                  label:
+                    space.kind === "personal"
+                      ? t("drive:personal")
+                      : space.name,
+                  to: `/drive/${space.id}`,
+                },
+              ]
+            : []),
+        ]}
+      />
+      {space && <SpaceNavigation space={space} current="trash" />}
       {query.isError && <ErrorBanner error={query.error} />}
       <DataTable rows={query.data?.data.items ?? []} columns={columns} />
       {selected && name === undefined && (

@@ -31,9 +31,9 @@ func TestGroupMemoryUsesFormalReadAndWriteScopes(t *testing.T) {
 	base := h.account(t, "group-memory-user")
 	account := &genidentity.AccountRecord{ID: base.id, Username: base.name, Status: "active", OrganizationID: h.rootAccount.OrganizationID, DepartmentID: h.rootAccount.DepartmentID}
 	grants := []*genidentity.PermissionGrant{
-		{Permission: "memory:read", Effect: "allow", Scope: "ALL"}, {Permission: "memory:write", Effect: "allow", Scope: "ALL"},
-		{Permission: "departments:read", Effect: "allow", Scope: "DEPARTMENT"}, {Permission: "departments:update", Effect: "allow", Scope: "ORGANIZATION"},
-		{Permission: "organizations:read", Effect: "allow", Scope: "ORGANIZATION"}, {Permission: "organizations:update", Effect: "allow", Scope: "ORGANIZATION"},
+		{Permission: "memory.item.list", Effect: "allow", Scope: "ALL"}, {Permission: "memory.item.create", Effect: "allow", Scope: "ALL"},
+		{Permission: "identity.departments.read", Effect: "allow", Scope: "DEPARTMENT"}, {Permission: "identity.department.update", Effect: "allow", Scope: "ORGANIZATION"},
+		{Permission: "identity.organizations.read", Effect: "allow", Scope: "ORGANIZATION"}, {Permission: "identity.organization.update", Effect: "allow", Scope: "ORGANIZATION"},
 	}
 	raw, err := json.Marshal(grants)
 	if err != nil {
@@ -109,9 +109,9 @@ func TestGroupMemoryUsesFormalReadAndWriteScopes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	temporary.PermanentGrants = []*genidentity.PermissionGrant{{Permission: "memory:read", Effect: "allow", Scope: "ALL"}}
-	temporary.TemporaryScopes["departments:read"] = []identity.Scope{{TenantID: "tenant-a", DeptIDs: []int64{account.DepartmentID}}}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[{"permission":"memory:read","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, account.ID); err != nil {
+	temporary.PermanentGrants = []*genidentity.PermissionGrant{{Permission: "memory.item.list", Effect: "allow", Scope: "ALL"}}
+	temporary.TemporaryScopes["identity.departments.read"] = []identity.Scope{{TenantID: "tenant-a", DeptIDs: []int64{account.DepartmentID}}}
+	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[{"permission":"memory.item.list","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, account.ID); err != nil {
 		t.Fatal(err)
 	}
 	temporaryActor := projectActor{name: "temporary", id: account.ID, ctx: identity.WithPrincipal(context.Background(), temporary)}

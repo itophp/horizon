@@ -59,7 +59,7 @@ description: "Implement or change a feature in this repository; route affected l
 
 ## Memory Center 任务路由
 
-只有任务明确涉及事件采集、长期记忆、检索、来源、作用域、生命周期治理或 Agent 记忆上下文，才使用 [baseline-memory-integration](../baseline-memory-integration/SKILL.md)。它是独立基础服务，不随业务页面开发自动接入，也不要求普通任务填写 Memory 影响或“不适用”。现有人工专用能力保持原渠道；详见 [Memory 开发规范](../../../docs/memory-center-development.md)。
+只有任务明确涉及事件采集、长期记忆、检索、来源、作用域、生命周期治理或 Agent 记忆上下文，才使用 [baseline-memory-integration](../baseline-memory-integration/SKILL.md)。它是独立基础服务，不随业务页面开发自动接入，也不要求普通任务填写 Memory 影响或“不适用”。详见 [Memory 开发规范](../../../docs/memory-center-development.md)。
 
 规范维护只修改规则和文档，不据此新增业务能力、权限、迁移或页面。
 

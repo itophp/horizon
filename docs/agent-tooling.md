@@ -23,7 +23,7 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 | 事件、Outbox、AI Trigger | 事务 Outbox → Relay → Event Hub → Trigger 去重/深度 → AI 任务 | baseline-feature-development + baseline-database-change + baseline-security | ADR 015、[SQL 规则](../foundation/db/AGENTS.md) | Relay/去重/深度集成测试、事件投影与租户隔离 |
 | 新建/修改完整功能 | 业务状态/角色→条件澄清→能力/事务/引擎决策→源契约→生成与实现→入口/页面→行为验证 | baseline-feature-development，再选以下相关项 | [开发步骤与问题矩阵](agent-workflow.md)、根到目标路径的 AGENTS | 对照架构决策检查实际入口；按批次累计待验项；阶段验收 ci-fast，按风险追加 SQL/安全；浏览器按现行规则 |
 | Runtime 页面选型、配置候选、贡献与生命周期 | 已有能力/组件 → 配置、代码或混合；已发布数据库版本与部署基线分离；候选/人工发布分别交付 | baseline-application-runtime；涉及代码再加载 web/security/i18n 等 | [Runtime 规范](application-runtime-development.md)、[实现边界](application-runtime-database.md)、目标目录规则 | 纯配置校验/差异/隔离预览/授权生效验证；引擎代码按阶段 fast 与相关专项 |
-| Memory 采集、来源、作用域、经验及 Agent 上下文 | 复用现有采集；区分事件、长期记忆、工程经验和业务事实；现有人工专用渠道保持约束 | baseline-memory-integration；按层加载 composition/security/database | [Memory 规范](memory-center-development.md)、[当前边界](memory-center-ai-handoff.md)、security | 接入代码验证最小投影、去重、来源授权、跨租户/撤权/纠正/过期；仅规范跑 rules |
+| Memory 采集、来源、作用域、经验及 Agent 上下文 | 复用现有采集；区分事件、长期记忆、工程经验和业务事实，核对模型可见材料 | baseline-memory-integration；按层加载 composition/security/database | [Memory 规范](memory-center-development.md)、[当前边界](memory-center-ai-handoff.md)、security | 接入代码验证最小投影、去重、来源授权、跨租户/撤权/纠正/过期；仅规范跑 rules |
 | 业务配置、字典选项、附件上传/读取/下载、消息通知 | 复用共享治理服务、注册表、生成 SDK 和受控存储 | baseline-shared-capabilities，再按层加载 web/security/database/Goa | docs/shared-capabilities.md、目标目录规则 | 消费者生效、来源越权、历史引用和文件授权；跨层 ci-fast 加相关集成/安全 |
 | 页面、路由、共享布局 | React + React Router；复用 shadcn + Tailwind tokens | baseline-web-development | apps/web | ESLint、TS、相关组件测试、build；跨层交互在授权范围内跑映射命中的单个 spec |
 | 表单、校验、提交 | React Hook Form + Zod；服务端 Goa 校验；TanStack Query mutation/失效 | baseline-web-development；有新文案加 internationalization | apps/web、涉及 API 时 foundation/design | 无效/有效输入、pending/error/success、相关 HTTP 测试 |
@@ -71,7 +71,7 @@ IAM 迁移发布前使用 `./horizon-cli test-iam-migration-drill` 验证独立 
 
 登录、账号、组织、角色或部门功能从 features/identity、design/identity.go、system/identity 进入；模块 Repository 仍只调用 sqlc dbgen。身份会话、Casbin、可信 scope 与参数化 SQL 是四个独立职责，即使组合在同一模块也不能省略。旧 demo 认证仅用于技术示例。改动合并优先级、六类数据范围、角色授权管理或会话策略时，先读 [身份决策](decisions/002-identity-access.md)，补 tests/identity_test.go 的允许与拒绝用例；关键 UI 流程补 e2e/identity.spec.ts。
 
-修改权限目录、临时申请/审批或授权有效期时，使用 baseline-security 与 baseline-database-change，先读 [ADR 003](decisions/003-temporary-access.md)，联动 identity/catalog.go、会话授权解析、Goa/SDK、权限矩阵和临时权限页。审批上限只计算正式授权，验证范围固定、到期/撤销、deny、自批/再委托拒绝、跨租户及并发审批。
+修改权限目录、临时申请/审批或授权有效期时，使用 baseline-security 与 baseline-database-change，先读 [ADR 003](decisions/003-temporary-access.md)，联动 identity/catalog.go（能力权限派生）、会话授权解析、Goa/SDK、权限树和临时权限页；权限点即能力（[ADR 019](decisions/019-capability-permissions.md)），不得重新引入 resource:action 权限码。审批上限只计算正式授权，验证范围固定、到期/撤销、deny、自批/再委托拒绝、跨租户及并发审批。
 
 
 多部门账号、部门角色或上下文切换变更先读 [ADR 004](decisions/004-department-memberships.md)，加载 baseline-security + database-change + web-development。修改权限控制时必须同步相关 Skill、目录规则和安全/决策文档，并报告维护位置及真实验证结果。
@@ -81,6 +81,8 @@ IAM 迁移发布前使用 `./horizon-cli test-iam-migration-drill` 验证独立 
 公共设置与字典不再关联企业/公司/部门配置范围，最新决策见 [ADR 007](decisions/007-global-governance.md)；本人偏好、文件和动态来源的数据权限不能因此合并或放宽。
 
 ## 能力中心接入
+
+AI 工作台与内嵌助手共用 Gateway 的 Agent 能力目录。业务模块通过 `Entries()` 声明能力及允许来源，Gateway 按当前账号的能力授权、字段权限和应用生命周期投影工具。工作台状态按同一目录计数。
 
 新增业务动作不要写成 Agent 专用 tool，也不要让页面直接调业务接口。步骤：在 `kernel/capability/registry` 的目录（`adapters` 或 `system/*、applications/* 与 integrations/*`）注册契约（名称、版本、输入/输出 Schema、权限、风险、审批、幂等、成功事件、可审计字段）→ 实现 Executor（写能力用 `TxExecutor`，业务数据与 `cap_outbox` 同事务）→ 需要时用生成的 capability SDK 从页面调用。风险按 [ADR 015](decisions/015-capability-centric-platform.md)：人类点击可执行 high；Agent/Workflow/Event/API 的 high 必须确认；critical 对自动化关闭。事件必须带 correlation/causation/depth，Trigger 去重并限制 maxDepth。修改 Gateway、审批或审计范围时，同步 `foundation/AGENTS.md`、本文件与 `tests/ai_platform_test.go` 的允许/拒绝用例。
 

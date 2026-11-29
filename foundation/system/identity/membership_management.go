@@ -27,8 +27,8 @@ func tenantMembershipListDefinition() contracts.Definition {
 		}, "items", "nextAfter"))
 	definition.Entities = []string{"tenant_membership", "account", "security_principal", "login_account"}
 	definition.Input = contracts.Object(map[string]*contracts.Schema{"after": contracts.Int(0, 1<<53-1)})
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = []string{"identity", "read", "manual-only"}
+
+	definition.Tags = []string{"identity", "read"}
 	return definition
 }
 
@@ -79,8 +79,7 @@ func (s *Service) membershipManagementEntries() []registry.Entry {
 		if !replaceExpiry {
 			definition.Loggable = []string{"accountId", "reason"}
 		}
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-		definition.Tags = append(definition.Tags, "manual-only")
+
 		definition.Output = contracts.Object(map[string]*contracts.Schema{
 			"id": {Type: "integer"}, "status": {Type: "string"}, "expiresAt": {Type: "string"},
 		}, "id", "status", "expiresAt")
@@ -127,8 +126,7 @@ func (s *Service) membershipManagementEntries() []registry.Entry {
 	revoke := identityWrite("identity.membership.invitation.revoke", "Revoke membership invitation", "Expire an unaccepted invitation in the current tenant.",
 		"membership_invitation", "access:manage", []string{revokedInvitation},
 		contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36)}, "id"), "id")
-	revoke.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	revoke.Tags = append(revoke.Tags, "manual-only")
+
 	revoke.Output = contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36)}, "id")
 	return []registry.Entry{
 		change("suspend", "Suspend tenant membership", "active", "suspended", false, false),

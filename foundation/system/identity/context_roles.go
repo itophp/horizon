@@ -97,8 +97,7 @@ func contextRoleRevokeDefinition() contracts.Definition {
 }
 
 func contextRoleMutation(definition contracts.Definition) contracts.Definition {
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = append(definition.Tags, "manual-only")
+
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
 	return definition
 }
@@ -112,8 +111,7 @@ func contextRolesListDefinition() contracts.Definition {
 				"createdAt": {Type: "string"}, "expiresAt": {Type: "string"}, "revokedAt": {Type: "string"},
 			}, "id", "principalId", "roleId", "grantedBy", "createdAt", "expiresAt"),
 		}}, "items"))
-	definition.Tags = append(definition.Tags, "manual-only")
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+
 	return definition
 }
 

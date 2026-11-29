@@ -13,7 +13,7 @@
 提取布局时的结构示例（`t`、查询结果和业务动作由具体 feature 提供）：
 
 ```tsx
-<TemplatePage title={t("title")} description={t("description")} actions={actions}>
+<TemplatePage title={t("title")} parents={parents} actions={actions}>
   <SplitLayout
     main={<TemplatePanel title={t("details")}>{details}</TemplatePanel>}
     aside={<TemplatePanel title={t("summary")}>{summary}</TemplatePanel>}

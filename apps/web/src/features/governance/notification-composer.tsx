@@ -1,6 +1,8 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { lazy, Suspense, useState } from "react";
 import { X } from "lucide-react";
-import { useController, useForm } from "react-hook-form";
+import { Controller, useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
@@ -94,13 +96,14 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
           <div className="gov-toolbar">
             <label>
               <span>{t("recipientKind")}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                {["account", "department", "company"].map((k) => (
-                  <option key={k} value={k}>
-                    {t(`recipientKinds.${k}`)}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect
+                value={kind}
+                onChange={(nextValue) => setKind(nextValue)}
+                options={["account", "department", "company"].map((k) => ({
+                  value: String(k),
+                  label: t(`recipientKinds.${k}`),
+                }))}
+              />
             </label>
             <label>
               <span>{t("searchRecipients")}</span>
@@ -127,15 +130,14 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
                 )
                 .map((a) => (
                   <label key={`${a.kind}:${a.id}`}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       value={`${a.kind}:${a.id}`}
                       name={targetField.name}
                       checked={targetField.value.includes(`${a.kind}:${a.id}`)}
                       onBlur={targetField.onBlur}
-                      onChange={(event) =>
+                      onCheckedChange={(checked) =>
                         targetField.onChange(
-                          event.target.checked
+                          checked
                             ? [...targetField.value, `${a.kind}:${a.id}`]
                             : targetField.value.filter(
                                 (key) => key !== `${a.kind}:${a.id}`,
@@ -189,7 +191,18 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
           <p className="muted-text">{t("editorLimit")}</p>
         </div>
         <label className="notification-email">
-          <input type="checkbox" {...form.register("email")} />
+          <Controller
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <Checkbox
+                {...field}
+                value={undefined}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
+            )}
+          />
           <span>{t("alsoEmail")}</span>
         </label>
         {Object.keys(form.formState.errors).length > 0 && (

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import type { LoginResult } from "../src/api/generated/models";
-import { resetPreferences } from "./helpers";
+import { chooseOption, resetPreferences } from "./helpers";
 
 test("system settings schedules and cancels a saved draft without changing live branding", async ({
   page,
@@ -37,9 +37,13 @@ test("system settings schedules and cancels a saved draft without changing live 
   const unique = Date.now();
   const name = `Timed brand ${unique}`;
   const reason = `Scheduled publication ${unique}`;
-  await page
-    .getByRole("combobox", { name: "Product name · Operation", exact: true })
-    .selectOption("set");
+  await chooseOption(
+    page.getByRole("combobox", {
+      name: "Product name · Operation",
+      exact: true,
+    }),
+    "Set value",
+  );
   await page
     .getByRole("textbox", { name: "Product name", exact: true })
     .fill(name);

@@ -34,7 +34,6 @@ import (
 // and the production capability tools, with only the remote model substituted.
 type lifecycleLauncher struct {
 	g    *gateway.Gateway
-	r    *registry.Registry
 	runs *harness.Store
 	done chan error
 }
@@ -49,8 +48,13 @@ func (l *lifecycleLauncher) RunTrigger(ctx context.Context, in harness.TriggerIn
 	if err != nil {
 		return nil, err
 	}
-	adapter := &aitools.Adapter{Gateway: l.g, Registry: l.r, Caller: contracts.Caller{Grants: []string{example.ReadPermission}}, TraceID: run.TraceID, RunID: run.ID, Depth: run.TriggerDepth}
-	agent, err := adk.NewChatModelAgent(ctx, &adk.ChatModelAgentConfig{Name: "event_review", Description: "Read the archived reference record", Model: &workflowModel{preferredTool: "example_record_get"}, MaxIterations: 3, ToolsConfig: adk.ToolsConfig{ToolsNodeConfig: compose.ToolsNodeConfig{Tools: adapter.Tools(), ExecuteSequentially: true}}})
+	adapter := &aitools.Adapter{Gateway: l.g, TraceID: run.TraceID, Depth: run.TriggerDepth,
+		Task: gateway.TaskReference{RunID: run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID}}
+	available, err := adapter.Tools(ctx)
+	if err != nil {
+		return nil, err
+	}
+	agent, err := adk.NewChatModelAgent(ctx, &adk.ChatModelAgentConfig{Name: "event_review", Description: "Read the archived reference record", Model: &workflowModel{preferredTool: "example_record_get"}, MaxIterations: 3, ToolsConfig: adk.ToolsConfig{ToolsNodeConfig: compose.ToolsNodeConfig{Tools: available, ExecuteSequentially: true}}})
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +92,7 @@ func TestExampleLifecycle(t *testing.T) {
 	engine := runtime.New(core, []runtime.Definition{definition})
 	entries := append(example.New(pool).Entries(), (&orchmodule.Module{Engine: engine}).Entries()...)
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}
@@ -194,7 +199,7 @@ func TestExampleLifecycle(t *testing.T) {
 	if _, err = pool.Exec(ctx, "INSERT INTO ai_trigger_policies(tenant_id,policy_id,version,enabled,event_type,agent,mode,instruction,max_depth) VALUES('tenant-a','lifecycle-after-archive',1,true,$1,'workspace_agent','async','Inspect archived record',8)", example.ArchivedEvent); err != nil {
 		t.Fatal(err)
 	}
-	launcher := &lifecycleLauncher{g: g, r: catalog, runs: harness.NewStore(pool), done: make(chan error, 1)}
+	launcher := &lifecycleLauncher{g: g, runs: harness.NewStore(pool), done: make(chan error, 1)}
 	trigger := triggers.NewEngine(triggers.NewStore(pool), hub, launcher, iam)
 	trigger.Handle(ctx, archived)
 	trigger.Handle(ctx, archived) // at-least-once redelivery

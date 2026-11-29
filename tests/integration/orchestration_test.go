@@ -106,6 +106,7 @@ func TestOrchestrationDurableApprovalGraphAndADK(t *testing.T) {
 	entries = append(entries, pollEntry)
 	entries = append(entries, (&articles.Module{Pool: pool}).Entries()...)
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -362,6 +363,7 @@ func TestOrchestrationRetryLimitsAndCompensation(t *testing.T) {
 	e := runtime.NewWithGraphs(core, definitions, example.Graphs())
 	entries := append([]registry.Entry{flaky, never, failure, create, undo}, (&orchmodule.Module{Engine: e}).Entries()...)
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}

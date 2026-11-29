@@ -117,6 +117,68 @@ func BuildInvokePayload(capabilityInvokeBody *string, capabilityInvokeName *stri
 	return v, nil
 }
 
+// BuildInvokeAnonymousPayload builds the payload for the capability
+// invoke_anonymous endpoint from CLI flags.
+func BuildInvokeAnonymousPayload(capabilityInvokeAnonymousBody *string, capabilityInvokeAnonymousName *string, capabilityInvokeAnonymousIdempotencyKey *string) (*capability.InvokeAnonymousPayload, error) {
+	var err error
+	var body InvokeAnonymousRequestBody
+	{
+		if capabilityInvokeAnonymousBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*capabilityInvokeAnonymousBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"input\": \"Quo nisi delectus officiis a.\",\n      \"version\": \"m\"\n   }'")
+		}
+		if body.Input == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+		}
+		if utf8.RuneCountInString(body.Version) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.version", body.Version, utf8.RuneCountInString(body.Version), 1, true))
+		}
+		if utf8.RuneCountInString(body.Version) > 16 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.version", body.Version, utf8.RuneCountInString(body.Version), 16, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var name string
+	{
+		if capabilityInvokeAnonymousName == nil {
+			return nil, fmt.Errorf("missing required flag --name")
+		}
+		name = *capabilityInvokeAnonymousName
+		if utf8.RuneCountInString(name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("name", name, utf8.RuneCountInString(name), 1, true))
+		}
+		if utf8.RuneCountInString(name) > 80 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("name", name, utf8.RuneCountInString(name), 80, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var idempotencyKey *string
+	{
+		if capabilityInvokeAnonymousIdempotencyKey != nil {
+			idempotencyKey = capabilityInvokeAnonymousIdempotencyKey
+			err = goa.MergeErrors(err, goa.ValidatePattern("idempotencyKey", *capabilityInvokeAnonymousIdempotencyKey, "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &capability.InvokeAnonymousPayload{
+		Version: body.Version,
+		Input:   body.Input,
+	}
+	v.Name = name
+	v.IdempotencyKey = idempotencyKey
+
+	return v, nil
+}
+
 // BuildInvokeMachinePayload builds the payload for the capability
 // invoke_machine endpoint from CLI flags.
 func BuildInvokeMachinePayload(capabilityInvokeMachineBody *string, capabilityInvokeMachineName *string, capabilityInvokeMachineAuthorization *string, capabilityInvokeMachineDelegationID *string) (*capability.InvokeMachinePayload, error) {
@@ -290,11 +352,25 @@ func BuildDecidePayload(capabilityDecideBody *string, capabilityDecideID *string
 		}
 		err = json.Unmarshal([]byte(*capabilityDecideBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"approve\": false,\n      \"note\": \"afq\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"approve\": false,\n      \"note\": \"afq\",\n      \"secureInput\": {\n         \"1\": \"fhf\",\n         \"q\": \"1\",\n         \"xph\": \"si\"\n      }\n   }'")
 		}
 		if body.Note != nil {
 			if utf8.RuneCountInString(*body.Note) > 500 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.note", *body.Note, utf8.RuneCountInString(*body.Note), 500, false))
+			}
+		}
+		for k, v := range body.SecureInput {
+			if utf8.RuneCountInString(k) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput.key", k, utf8.RuneCountInString(k), 1, true))
+			}
+			if utf8.RuneCountInString(k) > 80 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput.key", k, utf8.RuneCountInString(k), 80, false))
+			}
+			if utf8.RuneCountInString(v) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput[key]", v, utf8.RuneCountInString(v), 1, true))
+			}
+			if utf8.RuneCountInString(v) > 4096 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.secureInput[key]", v, utf8.RuneCountInString(v), 4096, false))
 			}
 		}
 		if err != nil {
@@ -327,6 +403,14 @@ func BuildDecidePayload(capabilityDecideBody *string, capabilityDecideID *string
 	v := &capability.DecidePayload{
 		Approve: body.Approve,
 		Note:    body.Note,
+	}
+	if body.SecureInput != nil {
+		v.SecureInput = make(map[string]string, len(body.SecureInput))
+		for key, val := range body.SecureInput {
+			tk := key
+			tv := val
+			v.SecureInput[tk] = tv
+		}
 	}
 	v.ID = id
 	v.Cookie = cookie

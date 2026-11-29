@@ -21,7 +21,7 @@ func TestIAMLoginFreezeAndRestore(t *testing.T) {
 	targetID := create("freeze-target")
 	otherID := create("freeze-other")
 	seedTenantRole(t, pool, "tenant-a", "freeze-base", account.ID, int64(targetID.(float64)), []*genidentity.PermissionGrant{
-		{Permission: "example:read", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.list", Effect: "allow", Scope: "ALL"},
 	})
 	target := loginTenantIAM(t, handler, "freeze-target", "tenant-a")
 	proof := func(operation string, id any) any {

@@ -390,7 +390,7 @@
       "tools": [
         "Independent collection, ingestion, retrieval and memory governance",
         "Source authorization, scope, freshness and correction",
-        "Current manual-only channel constraints",
+        "Gateway authorization and confidential exchanges",
         "Agent memory access only through implemented authorized interfaces"
       ],
       "gates": ["rules", "fast", "security"]

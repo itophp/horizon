@@ -276,7 +276,7 @@ func (g *Gateway) executionPlanTask(ctx context.Context, parent string) (*identi
 	if !ok {
 		return nil, entry, binding, contracts.Problem("unavailable")
 	}
-	if entry.Definition.Permission != "" && !p.Can(entry.Definition.Permission) {
+	if !p.MayInvoke(entry.Definition) {
 		return nil, entry, binding, contracts.Problem("forbidden")
 	}
 	if err = g.available(ctx, dbgen.New(g.pool), p, entry.Definition, false); err != nil {

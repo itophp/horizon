@@ -23,6 +23,7 @@ func TestEntityMemoryReusesResourceAuthorization(t *testing.T) {
 	m.AttachIdentity(h.iam)
 	entries := append(example.New(h.pool).Entries(), m.Entries()...)
 	catalog := registry.New(entries)
+	h.iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestEntityMemoryReusesResourceAuthorization(t *testing.T) {
 	m.AttachGateway(h.gw)
 	// The deployment supplies the resource scope table; the kernel memory
 	// service never hardcodes business resources or permissions.
-	m.AttachEntityScope(memory.EntityScope{Resource: "example_record", Permission: "example:read", AggregateType: "example_record",
+	m.AttachEntityScope(memory.EntityScope{Resource: "example_record", Permission: "example.record.list", AggregateType: "example_record",
 		Authorize: func(ctx context.Context, id int64) error {
 			result, err := h.gw.Invoke(ctx, gateway.Request{Name: "example.record.get", Version: "1.0.0", Input: contracts.Input{"id": id}, Origin: contracts.OriginCapability})
 			if err != nil {

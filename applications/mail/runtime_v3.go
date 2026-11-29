@@ -60,13 +60,13 @@ func actionButton(id, label, icon, variant string, events ...ar.EventBinding) ar
 
 func navigation(active string) ar.Node {
 	links := []struct{ id, route, label, icon, grant string }{
-		{inboxPageID, "/mail", "mail:inbox", "inbox", "mail:read"},
-		{sentPageID, "/mail/sent", "mail:sent", "send", "mail:read"},
-		{deliveriesPageID, "/mail/deliveries", "mail:deliveries.title", "clock", "mail:read"},
-		{mailboxPageID, "/mail/mailboxes", "mail:mailboxes", "settings", "mail:configure"},
+		{inboxPageID, "/mail", "mail:inbox", "inbox", "mail.message.list"},
+		{sentPageID, "/mail/sent", "mail:sent", "send", "mail.message.list"},
+		{deliveriesPageID, "/mail/deliveries", "mail:deliveries.title", "clock", "mail.delivery.list"},
+		{mailboxPageID, "/mail/mailboxes", "mail:mailboxes", "settings", "mail.mailbox.list"},
 	}
 	compose := pageLink(composePageID+"-link", "/mail/compose", "mail:compose.title", "pencil", "default", false)
-	canCompose := ar.Condition("and", permission("mail:send"), permission("mail:configure"))
+	canCompose := ar.Condition("and", permission("mail.message.send"), permission("mail.mailbox.update"))
 	component(compose).Visible = &canCompose
 	children := []ar.Node{compose}
 	for _, link := range links {
@@ -79,9 +79,12 @@ func navigation(active string) ar.Node {
 		component(linkNode).Visible = &visible
 		children = append(children, linkNode)
 	}
-	return ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
-		ID: "mail-navigation", Kind: "stack", Props: ar.LayoutProps{ClassName: "mail-folder-navigation", Gap: "5px"}, Children: children,
-	}}
+	return mailLayout("mail-navigation", ar.LayoutProps{
+		Columns: "repeat(auto-fit, minmax(min(100%, 9rem), 1fr))", Gap: "8px",
+		ColumnSpan: new(12), Responsive: map[string]ar.LayoutProps{
+			"lg": {Columns: "minmax(0, 1fr)", ColumnSpan: new(4)},
+		},
+	}, children...)
 }
 
 func pageLink(id, route, label, icon, variant string, current bool) ar.Node {
@@ -95,9 +98,9 @@ func mailHeading(title string) ar.Node {
 	return node("mail-heading", "page-heading", "", props{"titleKey": title})
 }
 
-func mailLayout(id, class string, children ...ar.Node) ar.Node {
+func mailLayout(id string, layoutProps ar.LayoutProps, children ...ar.Node) ar.Node {
 	return ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
-		ID: id, Kind: "grid", Props: ar.LayoutProps{ClassName: class}, Children: children,
+		ID: id, Kind: "grid", Props: layoutProps, Children: children,
 	}}
 }
 
@@ -106,7 +109,7 @@ func page(id, route, title, grant string, data []ar.DataSpec, children ...ar.Nod
 		SchemaVersion: "3.0", ID: id, Route: route, TitleKey: title,
 		SubtitleKey: "mail:description", Permission: grant,
 		Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
-			ID: id + "-root", Kind: "stack", Props: ar.LayoutProps{Gap: "14px", Width: "full", ClassName: "mail-page"}, Data: data,
+			ID: id + "-root", Kind: "stack", Props: ar.LayoutProps{Gap: "14px", Width: "full"}, Data: data,
 			Children: children,
 		}},
 	}
@@ -125,12 +128,14 @@ func messagesPage(id, route, title, source string) ar.PageV3 {
 	if folder == "inbox" {
 		events = append(events, invoke("recommend", recentAnalysisCapability, object(ar.Bind("locale", "event.locale"))))
 	}
-	return page(id, route, title, "mail:read", []ar.DataSpec{{ID: "messages", Provider: source}},
-		mailLayout("mail-folder-workspace", "mail-folder-workspace", navigation(id),
-			mailLayout("mail-folder-content", "mail-folder-content", mailHeading(title),
-				node("mail-messages", "mail-message-list", "$messages", props{"folder": folder},
-					events...))),
-	)
+	content := mailLayout("mail-folder-content", ar.LayoutProps{
+		Gap: "12px", ColumnSpan: new(12), Responsive: map[string]ar.LayoutProps{"lg": {ColumnSpan: new(20)}},
+	}, mailHeading(title), node("mail-messages", "mail-message-list", "$messages", props{"folder": folder}, events...))
+	workspace := mailLayout("mail-folder-workspace", ar.LayoutProps{
+		GridColumns: new(12), Gap: "16px", Align: "start",
+		Responsive: map[string]ar.LayoutProps{"lg": {GridColumns: new(24)}},
+	}, navigation(id), content)
+	return page(id, route, title, "mail.message.list", []ar.DataSpec{{ID: "messages", Provider: source}}, workspace)
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
@@ -143,13 +148,13 @@ func RuntimeApplication() ar.ApplicationV2 {
 	detail := provider("mail.detail", "mail.message.get", ar.Bind("id", "route.id"))
 
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "mail", Version: "1.0.10", Source: "builtin:mail",
-		RuntimeCompatibility: "3.0", LabelKey: "mail:heading", Permission: "mail:read", Route: "/mail",
+		SchemaVersion: "3.0", ID: "mail", Version: "1.0.14", Source: "builtin:mail",
+		RuntimeCompatibility: "3.0", LabelKey: "mail:heading", Permission: "mail.message.list", Route: "/mail",
 		Pages: []ar.PageV3{
 			messagesPage(inboxPageID, "/mail", "mail:inbox", inbox.ID),
 			messagesPage(sentPageID, "/mail/sent", "mail:sent", sent.ID),
-			page(composePageID, "/mail/compose", "mail:compose.title", "mail:send", []ar.DataSpec{{ID: "mailboxes", Provider: mailboxes.ID}},
-				mailLayout("mail-compose-workspace", "mail-compose-workspace", mailHeading("mail:compose.title"),
+			page(composePageID, "/mail/compose", "mail:compose.title", "mail.message.send", []ar.DataSpec{{ID: "mailboxes", Provider: mailboxes.ID}},
+				mailLayout("mail-compose-workspace", ar.LayoutProps{Width: "reading", Gap: "14px", ClassName: "w-full mx-auto"}, mailHeading("mail:compose.title"),
 					node("mail-compose-form", "mail-compose-form", "$mailboxes", props{}, invoke("suggest-draft", draftSuggestionCapability, object(ar.Bind("sourceText", "event.sourceText"), ar.Bind("locale", "event.locale"), ar.Bind("includeSubject", "event.includeSubject"), ar.Bind("includeTo", "event.includeTo"), ar.Bind("includeCc", "event.includeCc"))),
 						invoke("submit", "mail.message.send", ar.Expression{}),
 						navigate("sent", sentPageID, ar.Expression{})))),

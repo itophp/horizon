@@ -6,6 +6,7 @@ import ar "horizon/foundation/kernel/applicationruntime"
 // uses a real identity capability so catalog assembly, authorization projection
 // and Gateway reads follow the same path as production pages.
 func RuntimeProtocolApplication() ar.ApplicationV2 {
+	const version = "2.3.1"
 	provider := ar.Provider{
 		ID:          "protocol.accounts",
 		Capability:  ar.Ref("identity.accounts.read"),
@@ -19,11 +20,11 @@ func RuntimeProtocolApplication() ar.ApplicationV2 {
 	protocol := &ar.ApplicationV3{
 		SchemaVersion:        "3.0",
 		ID:                   "runtime-protocol",
-		Version:              "2.3.0",
+		Version:              version,
 		Source:               "system.identity",
 		RuntimeCompatibility: "3.0",
 		LabelKey:             "runtime:protocol.heading",
-		Permission:           "accounts:read",
+		Permission:           "identity.accounts.read",
 		Route:                "/runtime-protocol",
 		Pages: []ar.PageV3{{
 			SchemaVersion: "3.0",
@@ -31,7 +32,7 @@ func RuntimeProtocolApplication() ar.ApplicationV2 {
 			Route:         "/runtime-protocol",
 			TitleKey:      "runtime:protocol.heading",
 			SubtitleKey:   "runtime:protocol.subtitle",
-			Permission:    "accounts:read",
+			Permission:    "identity.accounts.read",
 			Root: ar.Node{
 				Type: "layout",
 				Layout: &ar.LayoutSpec{
@@ -115,7 +116,7 @@ func RuntimeProtocolApplication() ar.ApplicationV2 {
 		SchemaVersion:        "3.0",
 		ID:                   protocol.ID,
 		Version:              protocol.Version,
-		PluginVersion:        "2.3.0",
+		PluginVersion:        version,
 		MetadataVersion:      "1",
 		Source:               protocol.Source,
 		RuntimeCompatibility: "3.0",

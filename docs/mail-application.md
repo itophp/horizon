@@ -6,6 +6,7 @@
 
 - 业务模块位于 `applications/mail`，以 IAM 账号为唯一拥有者。每个邮箱使用 SMTP 发件，收件可选 POP3 或 IMAP。
 - `mail.mailbox.onboard` 在同一事务创建 mailbox、通道和密封凭证，并验证收发连接。双通道成功后自动激活，失败时保留 unverified 供修正。第一个邮箱自动成为默认发送邮箱。
+- AI 工作台和内嵌助手可在对话内发起同一接入能力。待办卡先展示邮箱地址、协议及收发服务器，再收集授权码，主操作为连接邮箱，次操作为取消。两个入口复用确认卡、密码字段与 Gateway 确认接口，无需改变邮箱 Runtime 页面。卡片绑定开始调用的登录会话，只有该会话可填写并提交。Gateway 以原调用继续验证与保存，授权码由表单直达 Gateway 和邮箱执行器，模型、审批记录和审计仅接触脱敏内容。验收覆盖双入口、跨会话拒绝、缺失或额外字段、重复提交和双语状态提示。实际窄屏与浅暗主题验收遵循浏览器执行规则。
 - 发送入口 `mail.message.send` 创建正文、收件人、附件绑定和 `mail_outbound_deliveries`。系统 worker 经 `mail.outbound.process` 执行已提交的投递，待确认的发送请求由提交能力处理。未到上限的失败自动回到 queued 并指数退避，超时标记 ambiguous。
 - POP3S worker 经 `mail.inbox.sync` 按 UIDL 分批复制新邮件及附件，并保留原始远端邮件。导入过的 UID 在选取批次前过滤。
 - IMAP worker 经系统专用能力 `mail.inbox.imap.sync` 只读打开 INBOX，按 UID 增量拉取。UIDVALIDITY 变化后重新定位，UID 游标和本地邮件随事务一起提交。收件同步保留远端邮件及已读状态。

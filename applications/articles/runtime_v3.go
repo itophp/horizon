@@ -64,7 +64,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 			{"value": "rejected", "labelKey": "articles:states.rejected"},
 		}},
 		"columns": listColumns, "totalKey": "articles:article.total",
-		"createKey": "articles:new", "createPermission": "articles:write", "createIcon": "plus",
+		"createKey": "articles:new", "createPermission": "article.create", "createIcon": "plus",
 		"forms": map[string]any{"create": form, "edit": form, "view": form},
 		"dialogTitles": map[string]any{
 			"create": map[string]any{"titleKey": "articles:new", "descriptionKey": "articles:article.dialogHint"},
@@ -73,7 +73,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 		},
 		"rowActions": []map[string]any{
 			{"labelKey": "articles:article.details", "icon": "eye", "mode": "event", "event": "open"},
-			{"labelKey": "articles:article.edit", "icon": "pencil", "mode": "edit", "permission": "articles:write"},
+			{"labelKey": "articles:article.edit", "icon": "pencil", "mode": "edit", "permission": "article.update"},
 		},
 	}
 	detailFields := []map[string]any{
@@ -85,10 +85,10 @@ func RuntimeApplication() ar.ApplicationV2 {
 		"titleField": "title", "statusField": "status", "statusValuePrefix": "articles:states.", "bodyField": "body", "bodyTitleKey": "articles:body",
 		"sections": []map[string]any{{"titleKey": "articles:article.details", "fields": detailFields}},
 		"actions": []map[string]any{
-			{"labelKey": "articles:article.edit", "icon": "pencil", "permission": "articles:write", "event": "edit", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["draft","rejected"]`))},
-			{"labelKey": "articles:submit", "icon": "play", "permission": "orchestration:run", "event": "submit", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["draft","pending_ai"]`))},
-			{"labelKey": "articles:approve", "icon": "check", "permission": "articles:review", "event": "approve", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"pending_review"`))},
-			{"labelKey": "articles:reject", "icon": "reject", "permission": "articles:review", "event": "reject", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"pending_review"`))},
+			{"labelKey": "articles:article.edit", "icon": "pencil", "permission": "article.update", "event": "edit", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["draft","rejected"]`))},
+			{"labelKey": "articles:submit", "icon": "play", "permission": "orchestration.workflow.run", "event": "submit", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["draft","pending_ai"]`))},
+			{"labelKey": "articles:approve", "icon": "check", "permission": "article.decide", "event": "approve", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"pending_review"`))},
+			{"labelKey": "articles:reject", "icon": "reject", "permission": "article.decide", "event": "reject", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"pending_review"`))},
 		},
 	}
 	page := func(id, route, titleKey, subtitleKey, permission string, data []ar.DataSpec, children []ar.Node) ar.PageV3 {
@@ -131,15 +131,15 @@ func RuntimeApplication() ar.ApplicationV2 {
 	})
 	protocol := &ar.ApplicationV3{
 		SchemaVersion: "3.0", ID: "articles", Version: "2.0.0", Source: "builtin:articles",
-		RuntimeCompatibility: "3.0", LabelKey: "articles:heading", Permission: "articles:read", Route: "/articles",
+		RuntimeCompatibility: "3.0", LabelKey: "articles:heading", Permission: "article.list", Route: "/articles",
 		Pages: []ar.PageV3{
-			page("article.list", "/articles", "articles:heading", "articles:description", "articles:read", []ar.DataSpec{{ID: "articles", Provider: list.ID}}, []ar.Node{
-				heading("article-list", "articles:heading", "articles:description", []map[string]any{{"labelKey": "articles:new", "icon": "plus", "permission": "articles:write", "dialog": "create"}}),
+			page("article.list", "/articles", "articles:heading", "articles:description", "article.list", []ar.DataSpec{{ID: "articles", Provider: list.ID}}, []ar.Node{
+				heading("article-list", "articles:heading", "articles:description", []map[string]any{{"labelKey": "articles:new", "icon": "plus", "permission": "article.create", "dialog": "create"}}),
 				listComponent,
 			}),
-			page("article.detail", "/articles/:id", "articles:heading", "articles:description", "articles:read", []ar.DataSpec{{ID: "article", Provider: detail.ID}}, []ar.Node{detailComponent}),
-			page("article.create-page", "/articles/new", "articles:new", "articles:description", "articles:write", nil, []ar.Node{heading("article-create", "articles:new", "articles:description", nil), createForm}),
-			page("article.edit-page", "/articles/:id/edit", "articles:article.edit", "articles:description", "articles:write", []ar.DataSpec{{ID: "article", Provider: detail.ID}}, []ar.Node{heading("article-edit", "articles:article.edit", "articles:description", nil), editForm}),
+			page("article.detail", "/articles/:id", "articles:heading", "articles:description", "article.get", []ar.DataSpec{{ID: "article", Provider: detail.ID}}, []ar.Node{detailComponent}),
+			page("article.create-page", "/articles/new", "articles:new", "articles:description", "article.create", nil, []ar.Node{heading("article-create", "articles:new", "articles:description", nil), createForm}),
+			page("article.edit-page", "/articles/:id/edit", "articles:article.edit", "articles:description", "article.update", []ar.DataSpec{{ID: "article", Provider: detail.ID}}, []ar.Node{heading("article-edit", "articles:article.edit", "articles:description", nil), editForm}),
 		},
 		Providers:  []ar.Provider{list, detail},
 		Navigation: []ar.Navigation{{PageID: "article.list", LabelKey: "articles:heading", Icon: "file"}},

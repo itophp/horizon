@@ -27,7 +27,7 @@ ADR 013/014 建立了 Eino 运行时、能力契约与审批，但仍有三处�
 
 ### 2. Gateway 是唯一运行时入口
 
-`POST /api/capabilities/{name}/invocations` 与 Agent Tool 共用 `gateway.Invoke`，固定顺序：
+`POST /api/capabilities/{name}` 与 Agent Tool 共用 `gateway.Invoke`，固定顺序：
 
 `身份 → 权限 → Schema → 幂等 → 策略/审批 → 执行 → Outbox → 审计`
 

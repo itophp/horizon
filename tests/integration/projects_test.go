@@ -53,11 +53,12 @@ func newProjectHarness(t *testing.T) *projectHarness {
 	_, pool, rootAccount := iamFixture(t)
 	iam := identity.New(pool, false)
 	plugins := deployment.BuiltinPlugins(governance.New(pool, iam, governance.Options{}))
-	if err := iam.ConfigurePluginPermissions(plugins.Catalog.Permissions); err != nil {
+	if err := iam.ConfigurePluginPermissions(plugins.Catalog); err != nil {
 		t.Fatal(err)
 	}
 	entries := append(plugins.Catalog.Entries, iam.Entries()...)
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +114,7 @@ func (h *projectHarness) account(t *testing.T, username string, permissions ...s
 		t.Fatal(err)
 	}
 	grants := make([]*genidentity.PermissionGrant, 0, len(permissions))
-	for _, permission := range permissions {
+	for _, permission := range expandPermissionGroups(permissions...) {
 		grants = append(grants, &genidentity.PermissionGrant{Permission: permission, Effect: "allow", Scope: "ALL"})
 	}
 
@@ -546,9 +547,9 @@ func TestProjectImportRuntimeParsesSelectedWorkbookAndCommitsDraft(t *testing.T)
 		return result.Data.(map[string]any)
 	}
 	current := invoke("application.runtime.installation.get", map[string]any{"pluginId": plugin})["installation"].(map[string]any)
-	if current["version"] != "2.0.3" {
+	if current["version"] != "2.0.4" {
 		invoke("application.runtime.installation.upgrade", map[string]any{
-			"pluginId": plugin, "version": "2.0.3", "revision": current["revision"],
+			"pluginId": plugin, "version": "2.0.4", "revision": current["revision"],
 		})
 	}
 	resolved := invoke("application.runtime.resolve", map[string]any{"applicationId": "projects"})

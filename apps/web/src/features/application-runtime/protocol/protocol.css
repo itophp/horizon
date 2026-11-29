@@ -5,9 +5,17 @@
   min-width: 0;
 }
 
+.protocol-page .admin-page-heading {
+  margin-block-end: 0;
+}
+
 .protocol-layout {
   display: grid;
   min-width: 0;
+}
+
+.protocol-component-layout:empty {
+  display: none;
 }
 
 .protocol-grid {
@@ -126,12 +134,12 @@
 }
 
 .ai-result-status > svg,
-.ai-result-expand summary > svg {
+.ai-result-expand [data-slot="collapsible-trigger"] > svg {
   flex: none;
   color: var(--runtime-ai-ink);
 }
 
-.ai-result-expand summary {
+.ai-result-expand [data-slot="collapsible-trigger"] {
   display: inline-flex;
   min-height: 26px;
   align-items: center;
@@ -140,11 +148,13 @@
   cursor: pointer;
 }
 
-.ai-result-expand[open] summary > svg {
+.ai-result-expand
+  [data-slot="collapsible-trigger"][aria-expanded="true"]
+  > svg {
   transform: rotate(180deg);
 }
 
-.ai-result-expand[open] .ai-result-details {
+.ai-result-expand[data-open] .ai-result-details {
   margin-top: 8px;
 }
 
@@ -525,4 +535,163 @@
    double-spacing the card title. The section padding is authoritative. */
 .webmcp-section > .panel-heading {
   padding: 0 0 14px;
+}
+
+/* Menu management: ordering-only list of application-provided menus. */
+.menu-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-order-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--app-line, var(--app-strong-line));
+  border-radius: 8px;
+  background: var(--app-panel, transparent);
+}
+
+.menu-order-position {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 96px;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+.menu-order-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.menu-order-label small {
+  color: var(--app-muted);
+  font-size: 11px;
+}
+
+.menu-order-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.menu-order-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.runtime-column-body {
+  display: grid;
+  gap: 16px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: 2px 4px;
+}
+
+.runtime-column-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--app-subtle);
+}
+
+.runtime-column-form .runtime-column-scope label,
+.runtime-column-form .runtime-column-field > label {
+  margin: 0;
+}
+
+.runtime-column-section {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.runtime-column-section-title {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.runtime-column-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 6px;
+}
+
+.runtime-column-form .runtime-column-check {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--app-line);
+  border-radius: 7px;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.runtime-column-check:hover,
+.runtime-column-check:focus-within {
+  background: var(--app-subtle);
+}
+
+.runtime-column-check:has([data-disabled]) {
+  cursor: default;
+  color: var(--app-muted);
+}
+
+.runtime-column-body .runtime-column-draft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--app-line);
+  padding-bottom: 4px;
+}
+
+.runtime-column-draft > button:last-child {
+  margin-left: auto;
+}
+
+.runtime-column-editor {
+  gap: 10px;
+  border-top: 1px solid var(--app-line);
+  padding-top: 8px;
+}
+
+.runtime-column-form .runtime-column-field {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.runtime-column-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-line);
 }

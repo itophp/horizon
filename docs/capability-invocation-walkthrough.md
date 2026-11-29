@@ -11,7 +11,7 @@
 ```
 浏览器按钮
   └─ capabilityInvoke（生成的 SDK）
-      └─ POST /api/capabilities/invocations
+      └─ POST /api/capabilities/{name}
           ├─ handlerWithCore        请求 ID、安全头、体积上限、日志
           ├─ identityGuard          会话 + CSRF（在 mux 之前）
           ├─ Goa 解码               gen/http/capability/server
@@ -93,8 +93,7 @@ defer func() {
 
 ```go
 limit := int64(1 << 20)                                  // 1 MB
-if r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/capabilities/") &&
-   strings.HasSuffix(r.URL.Path, "/invocations") {
+if isCapabilityPost(r, "/api/capabilities/") {
     limit = 29 << 20                                     // 29 MB，file.upload 的 base64 附件
 }
 r.Body = http.MaxBytesReader(w, r.Body, limit)

@@ -78,7 +78,7 @@ func (s *Service) createTokenDefinition() contracts.Definition {
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm, TransientResult: true,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{TokenCreatedEvent}, Executor: "go:mcp.token.create",
-		Tags: []string{"mcp", "write", "manual-only", contracts.AuthenticatedActionTag, contracts.OrganizationScopedTag},
+		Tags: []string{"mcp", "write", contracts.AuthenticatedActionTag, contracts.OrganizationScopedTag},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"password": passwordSchema(),
 			"name":     contracts.Str(1, 100),
@@ -130,7 +130,7 @@ func (s *Service) rotateTokenDefinition() contracts.Definition {
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm, TransientResult: true,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{TokenRotatedEvent}, Executor: "go:mcp.token.rotate",
-		Tags: []string{"mcp", "write", "manual-only"},
+		Tags: []string{"mcp", "write"},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"id":       idSchema(),
 			"password": passwordSchema(),

@@ -46,6 +46,40 @@ func TestNewRejectsInvalidCatalogs(t *testing.T) {
 	}
 }
 
+func TestAnonymousCapabilityRequiresAnExplicitPublicContract(t *testing.T) {
+	public := definition("example.visitor.list", "1.0.0")
+	if public.AllowsOrigin(contracts.OriginAnonymous) {
+		t.Fatal("default origins must exclude anonymous callers")
+	}
+	public.AllowedOrigins = []contracts.Origin{contracts.OriginAnonymous}
+	public.Output = contracts.Object(nil)
+	catalog := New([]Entry{{Definition: public, Handler: handler()}})
+	if catalog.Err() != nil || len(catalog.DiscoverAutomated(contracts.Caller{})) != 0 {
+		t.Fatal("an explicitly public read must register outside the automated catalog")
+	}
+	for name, modify := range map[string]func(*contracts.Definition){
+		"permission":        func(d *contracts.Definition) { d.Permission = "example:read" },
+		"risk":              func(d *contracts.Definition) { d.Risk = contracts.RiskHigh },
+		"approval":          func(d *contracts.Definition) { d.Approval = contracts.ApprovalConfirm },
+		"multiple origins":  func(d *contracts.Definition) { d.AllowedOrigins = append(d.AllowedOrigins, contracts.OriginHumanUI) },
+		"unscoped response": func(d *contracts.Definition) { d.Output = nil },
+		"system only":       func(d *contracts.Definition) { d.Tags = []string{"system-only"} },
+		"uncontrolled write": func(d *contracts.Definition) {
+			d.ReadOnly = false
+			d.Idempotency.Required = true
+			d.SuccessEvents = []string{"example.visitor.submitted"}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			invalid := public
+			modify(&invalid)
+			if err := New([]Entry{{Definition: invalid, Handler: handler()}}).Err(); err == nil {
+				t.Fatal("invalid anonymous definition registered")
+			}
+		})
+	}
+}
+
 func TestInternalCapabilityRequiresPinnedOrchestrationParent(t *testing.T) {
 	parent := definition("example.composition.list", "1.0.0")
 	parent.Layer = contracts.LayerOrchestration
@@ -89,7 +123,7 @@ func TestResolveSelectsNewestVersion(t *testing.T) {
 func TestDiscoverFiltersByPermission(t *testing.T) {
 	read := definition("example.record.list", "1.0.0")
 	write := definition("example.record.archive", "1.0.0")
-	write.Permission = "example:archive"
+	write.Permission = "example.record.archive"
 	write.ReadOnly = false
 	write.Idempotency = contracts.Idempotency{Required: true}
 	write.SuccessEvents = []string{"example.record.archived"}
@@ -97,7 +131,7 @@ func TestDiscoverFiltersByPermission(t *testing.T) {
 		{Definition: read, Handler: handler()},
 		{Definition: write, Handler: handler()},
 	})
-	discovered := registry.Discover(contracts.Caller{Grants: []string{"example:read"}})
+	discovered := registry.Discover(contracts.Caller{Grants: []string{"example.read"}})
 	if len(discovered) != 1 || discovered[0].Name != read.Name {
 		t.Fatalf("unexpected discovery %+v", discovered)
 	}
@@ -108,29 +142,29 @@ func TestDiscoverFiltersByPermission(t *testing.T) {
 
 func TestDiscoverAutomatedUsesPermissionsAndSourceRestrictions(t *testing.T) {
 	read := definition("example.read", "1.0.0")
-	read.Permission = "example:read"
+	read.Permission = "example.record.list"
 	write := definition("example.write", "1.0.0")
 	write.Permission = "example:write"
-	manual := definition("example.manual", "1.0.0")
-	manual.Tags = []string{"manual-only"}
+	worker := definition("example.worker", "1.0.0")
+	worker.Tags = []string{"system-only"}
 	parent := definition("example.parent", "1.0.0")
 	parent.Layer = contracts.LayerOrchestration
 	child := definition("example.child", "1.0.0")
 	child.Tags = []string{"internal-only", "parent:example.parent@1.0.0"}
 	r := New([]Entry{{Definition: read, Handler: handler()}, {Definition: write, Handler: handler()},
-		{Definition: manual, Handler: handler()}, {Definition: parent, Handler: handler()}, {Definition: child, Handler: handler()}})
+		{Definition: worker, Handler: handler()}, {Definition: parent, Handler: handler()}, {Definition: child, Handler: handler()}})
 	if err := r.Err(); err != nil {
 		t.Fatal(err)
 	}
 	names := map[string]bool{}
-	for _, d := range r.DiscoverAutomated(contracts.Caller{Grants: []string{"example:read"}}) {
+	for _, d := range r.DiscoverAutomated(contracts.Caller{Grants: []string{"example.read"}}) {
 		names[d.Name] = true
 	}
-	if !names[read.Name] || !names[parent.Name] || names[write.Name] || names[manual.Name] || names[child.Name] {
+	if !names[read.Name] || !names[parent.Name] || names[write.Name] || names[worker.Name] || names[child.Name] {
 		t.Fatalf("unexpected automated catalog: %v", names)
 	}
 	names = map[string]bool{}
-	for _, d := range r.DiscoverAutomated(contracts.Caller{Grants: []string{"example:write"}}) {
+	for _, d := range r.DiscoverAutomated(contracts.Caller{Grants: []string{"example.write"}}) {
 		names[d.Name] = true
 	}
 	if names[read.Name] || !names[write.Name] {

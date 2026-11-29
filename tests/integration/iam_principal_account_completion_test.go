@@ -114,7 +114,7 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 		t.Helper()
 		overrides := []any{}
 		if username == secondary {
-			overrides = append(overrides, map[string]any{"permission": "roles:read", "scope": "ALL", "effect": "allow"})
+			overrides = append(overrides, map[string]any{"permission": "identity.roles.read", "scope": "ALL", "effect": "allow"})
 		}
 		checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
 			"username": username, "fullName": username, "initialStatus": "active", "organizationId": root.OrganizationID,
@@ -168,7 +168,7 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 	second = loginIAM(t, handler, secondary)
 	firstProfile := decodeBody[genidentity.SessionProfile](t, first.request(t, "GET", "/api/auth/me", nil, false))
 	secondProfile := decodeBody[genidentity.SessionProfile](t, second.request(t, "GET", "/api/auth/me", nil, false))
-	if slices.Contains(firstProfile.Permissions, "roles:read") || !slices.Contains(secondProfile.Permissions, "roles:read") {
+	if slices.Contains(firstProfile.Permissions, "identity.roles.read") || !slices.Contains(secondProfile.Permissions, "identity.roles.read") {
 		t.Fatal("merge combined account-scoped permissions")
 	}
 	decision["decision"] = "rollback"

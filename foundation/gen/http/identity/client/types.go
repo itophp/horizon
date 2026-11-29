@@ -1024,10 +1024,20 @@ type PermissionGrantResponseBody struct {
 // PermissionDefinitionResponseBody is used to define fields on response body
 // types.
 type PermissionDefinitionResponseBody struct {
-	Code              *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	Module            *string `form:"module,omitempty" json:"module,omitempty" xml:"module,omitempty"`
-	Function          *string `form:"function,omitempty" json:"function,omitempty" xml:"function,omitempty"`
-	Action            *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Capability name or kernel meta permission.
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// First level: stable application id, framework or business.
+	Application *string `form:"application,omitempty" json:"application,omitempty" xml:"application,omitempty"`
+	// i18n key of the application label.
+	ApplicationLabelKey *string `form:"applicationLabelKey,omitempty" json:"applicationLabelKey,omitempty" xml:"applicationLabelKey,omitempty"`
+	// Second level: functional module id inside the application.
+	Module *string `form:"module,omitempty" json:"module,omitempty" xml:"module,omitempty"`
+	// Last name segment of the capability.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Capability title; empty for meta permissions.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Capability description; empty for meta permissions.
+	Description       *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	TemporaryEligible *bool   `form:"temporaryEligible,omitempty" json:"temporaryEligible,omitempty" xml:"temporaryEligible,omitempty"`
 	ScopeConfigurable *bool   `form:"scopeConfigurable,omitempty" json:"scopeConfigurable,omitempty" xml:"scopeConfigurable,omitempty"`
 }
@@ -4375,14 +4385,23 @@ func ValidatePermissionDefinitionResponseBody(body *PermissionDefinitionResponse
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Application == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("application", "body"))
+	}
+	if body.ApplicationLabelKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("applicationLabelKey", "body"))
+	}
 	if body.Module == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module", "body"))
 	}
-	if body.Function == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("function", "body"))
-	}
 	if body.Action == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Description == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("description", "body"))
 	}
 	if body.TemporaryEligible == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("temporaryEligible", "body"))
@@ -4399,14 +4418,23 @@ func validatePermissionDefinitionResponseBody(body *PermissionDefinitionResponse
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", path))
 	}
+	if body.Application == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("application", path))
+	}
+	if body.ApplicationLabelKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("applicationLabelKey", path))
+	}
 	if body.Module == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("module", path))
 	}
-	if body.Function == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("function", path))
-	}
 	if body.Action == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Description == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("description", path))
 	}
 	if body.TemporaryEligible == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("temporaryEligible", path))

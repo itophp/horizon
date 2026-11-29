@@ -33,8 +33,8 @@ func principalDetailDefinition() contracts.Definition {
 	definition.Input = contracts.Object(map[string]*contracts.Schema{
 		"targetTenantId": contracts.Str(1, 256), "principalId": contracts.Str(36, 36), "reason": contracts.Str(5, 500),
 	}, "targetTenantId", "principalId", "reason")
-	definition.Tags = []string{"identity", "manual-only", PlatformOperatorTag}
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	definition.Tags = []string{"identity", PlatformOperatorTag}
+
 	definition.TransientResult = true
 	return definition
 }

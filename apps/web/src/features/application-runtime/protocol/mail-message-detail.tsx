@@ -52,10 +52,11 @@ function MessageDetail({
   const { t } = useTranslation("mail");
   const navigate = useNavigate();
   const permissions = useContext(PresentationPermissions);
+  // Replying sends a message from a mailbox the account may manage.
   const canSend =
     !readOnly &&
-    permissions.includes("mail:send") &&
-    permissions.includes("mail:configure");
+    permissions.includes("mail.message.send") &&
+    permissions.includes("mail.mailbox.update");
   const [error, setError] = useState<unknown>();
   const [translation, setTranslation] = useState<MailMessageTranslateOutput>();
   const [showTranslation, setShowTranslation] = useState(false);
@@ -174,10 +175,10 @@ function MessageDetail({
       </div>
       <div className="grid min-w-0 gap-4 p-4 sm:px-7 sm:py-5">
         <header className="grid gap-3">
-          <h1 className="text-xl font-semibold wrap-anywhere sm:text-2xl">
+          <h2 className="text-xl font-semibold wrap-anywhere sm:text-2xl">
             {(displayedTranslation?.subject ?? record.subject) ||
               t("message.noSubject")}
-          </h1>
+          </h2>
           <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
             <dt className="text-muted-foreground">{t("compose.from")}</dt>
             <dd className="wrap-anywhere">

@@ -46,7 +46,7 @@ func runCleanupOnce(ctx context.Context, pool *pgxpool.Pool, gw *gateway.Gateway
 			return
 		}
 		principal, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, DepartmentID: 0, Status: "active"}, tenant,
-			[]*genidentity.PermissionGrant{{Permission: "drive:cleanup", Effect: "allow", Scope: "ALL"}})
+			[]*genidentity.PermissionGrant{{Permission: "drive.cleanup.claim", Effect: "allow", Scope: "ALL"}, {Permission: "drive.cleanup.batch", Effect: "allow", Scope: "ALL"}, {Permission: "drive.cleanup.upload", Effect: "allow", Scope: "ALL"}})
 		if err != nil {
 			slog.Error("drive cleanup identity failed", "code", "internal")
 			continue

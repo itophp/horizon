@@ -23,6 +23,8 @@ export interface CapabilityApproval {
   mine: boolean;
   requestedAt: string;
   risk: string;
+  /** Protected fields the original session can submit with its confirmation. */
+  secureFields?: string[];
   status: CapabilityApprovalStatus;
   version: string;
 }

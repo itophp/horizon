@@ -38,7 +38,7 @@ func TestKnowledgeDocumentQueryAndRead(t *testing.T) {
 	for _, username := range []string{"knowledge-reader", "no-knowledge"} {
 		overrides := []map[string]any{}
 		if username == "knowledge-reader" {
-			overrides = append(overrides, map[string]any{"permission": "knowledge:read", "effect": "allow", "scope": "ALL"})
+			overrides = append(overrides, map[string]any{"permission": "knowledge.read", "effect": "allow", "scope": "ALL"})
 		}
 		checkSucceeded(t, root.invoke(t, "identity.account.create", map[string]any{
 			"username": username, "fullName": username, "organizationId": admin.OrganizationID,

@@ -1,4 +1,16 @@
 {
+  "attachments": {
+    "view": "View attachment {{name}}",
+    "pdfHint": "Open the PDF in your browser or download a copy.",
+    "officeHint": "Download the file to open it in a compatible app.",
+    "download": "Download file",
+    "openPDF": "Open PDF in a new tab",
+    "loading": "Loading attachment…",
+    "retry": "Retry loading attachment"
+  },
+  "recordCard": {
+    "open": "View record"
+  },
   "automation": {
     "backToWorkbench": "Back to AI workbench",
     "backToTask": "Back to task",
@@ -54,7 +66,7 @@
     "you": "You",
     "assistant": "Assistant",
     "latest": "Back to latest message",
-    "inputHint": "Enter to send · Shift + Enter for a new line",
+    "inputHint": "Enter to send · Shift + Enter for a new line · Paste a file or image",
     "stop": "Stop waiting",
     "stopped": "Stopped waiting for the response. The server task may still finish; check its recorded result before retrying.",
     "running": "Running",
@@ -96,6 +108,25 @@
     "pending_approval": "Pending approval"
   },
   "approval": {
+    "secureTitle": "Complete this action securely",
+    "secureHint": "Enter the requested value here. It is sent directly to the action.",
+    "mailboxSecureHint": "Enter the authorization code issued by your email provider. The code is sent directly to the mailbox connection service.",
+    "mailboxCode": "Mailbox authorization code",
+    "secureField": "Protected field · {{field}}",
+    "submitSecure": "Submit and run",
+    "connectMailbox": "Connect mailbox",
+    "mailboxConnected": "Mailbox connected. Sending and receiving were verified.",
+    "mailboxUnverified": "Mailbox saved. Connection verification failed. Check the settings or authorization code in Mailboxes.",
+    "resultSucceeded": "{{capability}} completed.",
+    "resultFailedWithReason": "{{capability}} failed. {{reason}}",
+    "resultFailed": "{{capability}} failed.",
+    "resultCancelled": "{{capability}} was cancelled.",
+    "resultExecuting": "{{capability}} is running.",
+    "record": "Record #{{id}}",
+    "submittingDecision": "Submitting your decision…",
+    "continuing": "The agent is following up on these results…",
+    "continuationFailed": "The agent could not continue. The action results above are available in this conversation.",
+    "continuationCancelled": "The agent follow-up stopped. The action results above are available in this conversation.",
     "title": "This action needs your confirmation",
     "expires": "Expires {{time}}",
     "approve": "Confirm and run",
@@ -107,6 +138,18 @@
     "meta": "{{capability}} · {{time}}"
   },
   "argument": {
+    "id": "ID",
+    "name": "Name",
+    "emailAddress": "Email address",
+    "smtpHost": "SMTP server",
+    "smtpPort": "SMTP port",
+    "smtpTls": "SMTP encryption",
+    "pop3Host": "POP3 server",
+    "pop3Port": "POP3 port",
+    "receiveProtocol": "Receiving protocol",
+    "receiveHost": "Receiving server",
+    "receivePort": "Receiving port",
+    "receiveTls": "Receiving encryption",
     "title": "Title",
     "targets": "Recipients",
     "email": "Also send email"
@@ -114,6 +157,7 @@
   "yes": "Yes",
   "no": "No",
   "code": {
+    "secure_input_pending": "Waiting for secure input",
     "forbidden": "Missing permission",
     "invalid": "Invalid input",
     "unavailable": "Service unavailable",

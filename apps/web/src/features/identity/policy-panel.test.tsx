@@ -9,7 +9,7 @@ import { PolicyPanel } from "./policy-panel";
 
 const actor = vi.hoisted(() => ({
   id: 7,
-  permissions: ["access:manage", "example:create"],
+  permissions: ["access:manage", "example.record.create"],
 }));
 vi.mock("./auth", () => ({
   useSession: () => ({
@@ -29,7 +29,7 @@ vi.mock("@/features/governance/runtime", () => ({
 }));
 beforeEach(async () => {
   actor.id = 7;
-  actor.permissions = ["access:manage", "example:create"];
+  actor.permissions = ["access:manage", "example.record.create"];
   vi.clearAllMocks();
   await changeLanguage("en");
 });

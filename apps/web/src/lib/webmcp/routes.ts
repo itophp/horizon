@@ -4,13 +4,17 @@ const runtimeRoutePolicy: Record<
   string,
   { module: string; permission?: string; connected?: boolean }
 > = {
-  "/capabilities": { module: "capability", permission: "example:read" },
+  "/capabilities": { module: "capability", permission: "example.record.list" },
   "/analytics": { module: "workspace" },
   "/mcp": { module: "development" },
-  "/settings": { module: "governance", permission: "settings:read" },
+  "/settings": {
+    module: "governance",
+    permission: "settings.workspace.read",
+  },
   "/preferences": { module: "governance" },
   "/account-security": { module: "identity", connected: false },
   "/iam-governance": { module: "identity", connected: false },
+  "/knowledge/:id": { module: "knowledge", connected: false },
 };
 
 const runtimeRoutes = runtimeProtocolRoutes.map((route) => {
@@ -25,6 +29,8 @@ const runtimeRoutes = runtimeProtocolRoutes.map((route) => {
   };
 });
 
+// Route permissions are capability names: the grant the page's primary read or
+// action needs. They mirror the permission the Runtime page declares.
 // This inventory includes public routes even though the authenticated provider
 // deliberately disconnects before entering them.
 export const webMcpRoutes = [
@@ -32,19 +38,21 @@ export const webMcpRoutes = [
   {
     path: "/applications/design",
     module: "runtime",
-    permission: "applications:design",
+    permission: "application.runtime.definition.propose",
     connected: false,
   },
   {
     path: "/applications/design/:applicationId",
     module: "runtime",
-    permission: "applications:design",
+    permission: "application.runtime.definition.propose",
     connected: false,
   },
   {
+    // The management page reads the installation catalog; it does not call
+    // application.runtime.list, which is not a grantable permission point.
     path: "/applications",
     module: "runtime",
-    permission: "applications:read",
+    permission: "application.runtime.installation.list",
     connected: false,
   },
   {
@@ -57,13 +65,13 @@ export const webMcpRoutes = [
   {
     path: "/capabilities/:name",
     module: "capability",
-    permission: "executionPlans:read",
+    permission: "execution.plan.list",
     connected: false,
   },
   {
     path: "/orchestration",
     module: "orchestration",
-    permission: "orchestration:read",
+    permission: "orchestration.workflow.list",
     connected: false,
   },
   {
@@ -72,36 +80,36 @@ export const webMcpRoutes = [
     permission: "assistant:use",
     connected: true,
   },
-  ...["/ai/automation", "/ai/automation/:id", "/ai/automation/runs/:runId"].map(
-    (path) => ({
-      path,
-      module: "ai",
-      permission: "automation:read",
-      connected: false,
-    }),
-  ),
+  // Automation mirrors the page permissions of the automation application:
+  // the task list, one task and one run are separate reads.
   {
-    path: "/knowledge",
-    module: "knowledge",
-    permission: "knowledge:read",
-    connected: true,
+    path: "/ai/automation",
+    module: "ai",
+    permission: "automation.task.list",
+    connected: false,
   },
   {
-    path: "/knowledge/:id",
-    module: "knowledge",
-    permission: "knowledge:read",
+    path: "/ai/automation/:id",
+    module: "ai",
+    permission: "automation.task.get",
+    connected: false,
+  },
+  {
+    path: "/ai/automation/runs/:runId",
+    module: "ai",
+    permission: "automation.run.get",
     connected: false,
   },
   {
     path: "/departments",
     module: "administration",
-    permission: "departments:read",
+    permission: "identity.departments.read",
     connected: true,
   },
   {
     path: "/roles",
     module: "administration",
-    permission: "roles:read",
+    permission: "identity.roles.read",
     connected: true,
   },
   {
@@ -113,19 +121,20 @@ export const webMcpRoutes = [
   {
     path: "/dictionaries",
     module: "governance",
-    permission: "dictionaries:read",
+    permission: "dictionary.list.read",
     connected: true,
   },
   {
     path: "/attachments",
     module: "governance",
-    permission: "files:read",
+    permission: "file.list.read",
     connected: true,
   },
   {
+    // The download page reads one file's content.
     path: "/files/:id",
     module: "governance",
-    permission: "files:read",
+    permission: "file.content.read",
     connected: true,
   },
   {
@@ -143,7 +152,7 @@ export const webMcpRoutes = [
   {
     path: "/notifications/compose",
     module: "governance",
-    permission: "notifications:send",
+    permission: "notification.send",
     connected: true,
   },
   { path: "/webmcp", module: "development", permission: "", connected: true },

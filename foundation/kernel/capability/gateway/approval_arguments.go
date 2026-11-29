@@ -13,33 +13,36 @@ type ApprovalCipher interface {
 	Unseal(tenant, scope, key, sealed string) (string, error)
 }
 
-func (g *Gateway) approvalArguments(tenant, invocation string, def contracts.Definition, input contracts.Input) (json.RawMessage, error) {
+func (g *Gateway) approvalArguments(tenant, invocation string, def contracts.Definition, input contracts.Input, secureSession string) (json.RawMessage, error) {
 	raw, err := json.Marshal(input)
 	if err != nil {
 		return nil, contracts.Problem("invalid")
 	}
-	if !slices.Contains(def.Tags, contracts.TagSealedApprovalInput) {
+	if !slices.Contains(def.Tags, contracts.TagSealedApprovalInput) && !def.Input.HasConfidentialFields() {
 		return raw, nil
 	}
 	if g.approvalCipher == nil {
 		return nil, contracts.Problem("unavailable")
 	}
-	sealed, err := g.approvalCipher.Seal(tenant, "approval:"+invocation, def.Key(), string(raw))
+	sealed, err := g.approvalCipher.Seal(tenant, "approval:"+invocation, approvalSealKey(def.Key(), secureSession), string(raw))
 	if err != nil {
 		return nil, contracts.Problem("unavailable")
 	}
-	return json.Marshal(approval.SealedArguments{Ciphertext: sealed, Projection: def.Redact(input)})
+	return json.Marshal(approval.SealedArguments{Ciphertext: sealed, Projection: def.Redact(input), SecureSession: secureSession})
 }
 
 func (g *Gateway) openApprovalArguments(card *approval.Approval, def contracts.Definition) (contracts.Input, error) {
 	raw := card.Arguments
-	sealed := slices.Contains(def.Tags, contracts.TagSealedApprovalInput)
+	var envelope approval.SealedArguments
+	sealed := json.Unmarshal(raw, &envelope) == nil && envelope.Ciphertext != ""
+	if slices.Contains(def.Tags, contracts.TagSealedApprovalInput) && !sealed {
+		return nil, contracts.Problem("invalid")
+	}
 	if sealed {
-		var envelope approval.SealedArguments
-		if g.approvalCipher == nil || json.Unmarshal(raw, &envelope) != nil || envelope.Ciphertext == "" {
+		if g.approvalCipher == nil {
 			return nil, contracts.Problem("invalid")
 		}
-		opened, err := g.approvalCipher.Unseal(card.TenantID, "approval:"+card.InvocationID, def.Key(), envelope.Ciphertext)
+		opened, err := g.approvalCipher.Unseal(card.TenantID, "approval:"+card.InvocationID, approvalSealKey(def.Key(), envelope.SecureSession), envelope.Ciphertext)
 		if err != nil {
 			return nil, contracts.Problem("invalid")
 		}
@@ -50,4 +53,11 @@ func (g *Gateway) openApprovalArguments(card *approval.Approval, def contracts.D
 		return nil, contracts.Problem("invalid")
 	}
 	return input, nil
+}
+
+func approvalSealKey(key, secureSession string) string {
+	if secureSession == "" {
+		return key
+	}
+	return key + ":" + secureSession
 }

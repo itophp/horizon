@@ -61,12 +61,13 @@ func readDefinition() contracts.Definition {
 		documentSchema(true))
 }
 
-func (s *Service) readPrincipal(ctx context.Context) (*identity.Principal, error) {
+// readPrincipal re-checks the authority of the executing read capability.
+func (s *Service) readPrincipal(ctx context.Context, capability string) (*identity.Principal, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("knowledge:read") {
+	if !p.Can(capability) {
 		return nil, contracts.Problem("forbidden")
 	}
 	if s == nil || s.Store == nil || s.Store.Q == nil {
@@ -76,7 +77,7 @@ func (s *Service) readPrincipal(ctx context.Context) (*identity.Principal, error
 }
 
 func (s *Service) query(ctx context.Context, input contracts.Input) (contracts.Output, error) {
-	p, err := s.readPrincipal(ctx)
+	p, err := s.readPrincipal(ctx, "knowledge.query")
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -111,7 +112,7 @@ func (s *Service) query(ctx context.Context, input contracts.Input) (contracts.O
 }
 
 func (s *Service) read(ctx context.Context, input contracts.Input) (contracts.Output, error) {
-	p, err := s.readPrincipal(ctx)
+	p, err := s.readPrincipal(ctx, "knowledge.read")
 	if err != nil {
 		return contracts.Output{}, err
 	}

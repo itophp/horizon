@@ -120,9 +120,10 @@ func mailboxOnboardDefinition() contracts.Definition {
 		Description: "Create and verify one SMTP mailbox with POP3 or IMAP for the caller, then activate it after both connections pass.",
 		Domain:      "mail", Entity: "mail_mailbox", Entities: []string{"mail_mailbox", "mail_channel", "mail_credential"},
 		Permission: "mail:configure", Risk: contracts.RiskHigh, Approval: contracts.ApprovalAuto,
-		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
-		SuccessEvents: []string{MailboxOnboardedEvent}, Executor: "go:mail.mailbox.onboard",
-		Tags: []string{"mail", "write", "manual-only"}, Loggable: []string{"name", "emailAddress", "smtpHost", "pop3Host", "receiveProtocol", "receiveHost"},
+		SecureInputFields: []string{"password"},
+		Idempotency:       contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
+		SuccessEvents:     []string{MailboxOnboardedEvent}, Executor: "go:mail.mailbox.onboard",
+		Tags: []string{"mail", "write"}, Loggable: []string{"name", "emailAddress", "smtpHost", "smtpPort", "smtpTls", "pop3Host", "pop3Port", "receiveProtocol", "receiveHost", "receivePort", "receiveTls"},
 		Input: mailboxConnectionInput(map[string]*contracts.Schema{
 			"name": contracts.Str(1, 120), "emailAddress": contracts.Str(3, 254), "password": contracts.Str(1, 4096),
 		}, "name", "emailAddress", "password"),
@@ -148,6 +149,7 @@ func mailboxConnectionInput(properties map[string]*contracts.Schema, required ..
 
 func mailboxUpdateDefinition() contracts.Definition {
 	d := mailboxOnboardDefinition()
+	d.SecureInputFields = nil
 	d.Name, d.Title, d.Executor = "mail.mailbox.update", "Update a mailbox", "go:mail.mailbox.update"
 	d.Risk, d.SuccessEvents = contracts.RiskMedium, []string{MailboxUpdatedEvent}
 	d.Kind = contracts.KindSQL
@@ -167,7 +169,7 @@ func credentialReplaceDefinition() contracts.Definition {
 		Permission: "mail:configure", Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{CredentialRotated}, Executor: "go:mail.mailbox.credential.replace",
-		Tags: []string{"mail", "write", "manual-only"}, Loggable: []string{"mailboxId", "purpose"},
+		Tags: []string{"mail", "write"}, Loggable: []string{"mailboxId", "purpose"},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"mailboxId": idSchema(), "purpose": contracts.Enum("smtp", "pop3", "imap"), "password": contracts.Str(1, 4096),
 		}, "mailboxId", "purpose", "password"),
@@ -203,7 +205,7 @@ func connectionTestDefinition() contracts.Definition {
 		Permission: "mail:configure", Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{ConnectionTestedEvent}, Executor: "go:mail.mailbox.connection.test",
-		Tags: []string{"mail", "write", "manual-only"}, Loggable: []string{"mailboxId", "direction"},
+		Tags: []string{"mail", "write"}, Loggable: []string{"mailboxId", "direction"},
 		Input:  contracts.Object(map[string]*contracts.Schema{"mailboxId": idSchema(), "direction": contracts.Enum("send", "receive")}, "mailboxId", "direction"),
 		Output: contracts.Object(map[string]*contracts.Schema{"mailboxId": idSchema(), "direction": contracts.Enum("send", "receive"), "status": contracts.Enum("ok", "failed")}, "mailboxId", "direction", "status"),
 	}

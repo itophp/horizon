@@ -9,11 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
-	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 
 	"github.com/cloudwego/eino/components/tool"
@@ -25,39 +23,24 @@ const maxResult = 12000
 
 // Adapter builds the tool set for one run.
 type Adapter struct {
-	AllowedKeys       []string
-	Gateway           *gateway.Gateway
-	Registry          *registry.Registry
-	Caller            contracts.Caller
-	IdentityBindingID string
-	TraceID           string
-	RunID             int64
-	Depth             int
-	Observe           func(capability, status string)
+	Gateway *gateway.Gateway
+	Task    gateway.TaskReference
+	TraceID string
+	Depth   int
+	Observe func(capability, status string)
 }
 
 // Tools returns the capabilities the caller may use.
-func (a *Adapter) Tools(contexts ...context.Context) []tool.BaseTool {
-	definitions := a.Registry.DiscoverAutomated(a.Caller)
-	if len(contexts) > 0 && a.Gateway != nil {
-		var err error
-		if a.AllowedKeys != nil {
-			definitions, err = a.Gateway.DefinitionsFor(contexts[0], a.AllowedKeys)
-		} else {
-			definitions, err = a.Gateway.Definitions(contexts[0])
-		}
-		if err != nil {
-			return nil
-		}
+func (a *Adapter) Tools(ctx context.Context) ([]tool.BaseTool, error) {
+	definitions, err := a.Gateway.AgentDefinitions(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]tool.BaseTool, 0, len(definitions))
 	for _, definition := range definitions {
-		if slices.Contains(definition.Tags, "system-only") || slices.Contains(definition.Tags, "manual-only") || slices.Contains(definition.Tags, "internal-only") || !definition.AllowsOrigin(contracts.OriginAgent) {
-			continue
-		}
 		out = append(out, &capabilityTool{definition: definition, adapter: a})
 	}
-	return out
+	return out, nil
 }
 
 type capabilityTool struct {
@@ -66,13 +49,19 @@ type capabilityTool struct {
 }
 
 func (t *capabilityTool) Info(context.Context) (*schema.ToolInfo, error) {
-	document, err := t.definition.Input.Document()
+	document, err := t.definition.Input.ModelInput().Document()
 	if err != nil {
 		return nil, err
 	}
+	description := t.definition.Description
+	if len(t.definition.SecureInputFields) > 0 {
+		description += " Supply the non-secret configuration to open a secure form in this conversation. The user enters credentials in that form."
+	} else if t.definition.Input.HasConfidentialFields() || t.definition.Output.HasConfidentialFields() {
+		description += " Complete any confidential exchange in the secure application form. Never ask for credentials or verification codes in chat."
+	}
 	return &schema.ToolInfo{
 		Name:        t.definition.ToolName(),
-		Desc:        t.definition.Description,
+		Desc:        description,
 		ParamsOneOf: schema.NewParamsOneOfByJSONSchema(document),
 	}, nil
 }
@@ -93,20 +82,17 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 	}
 	key := ""
 	if t.definition.Idempotency.Required {
-		key = fmt.Sprintf("run:%d:%s:%s", t.adapter.RunID, t.definition.Name, contracts.Digest(input))
+		key = fmt.Sprintf("run:%d:%s:%s", t.adapter.Task.RunID, t.definition.Name, contracts.Digest(input))
 	}
 	observe("running")
-	if t.adapter.RunID > 0 {
-		ctx = gateway.WithTaskReference(ctx, gateway.TaskReference{
-			RunID: t.adapter.RunID, TenantID: t.adapter.Caller.TenantID, AccountID: t.adapter.Caller.AccountID,
-			IdentityBindingID: t.adapter.IdentityBindingID,
-		})
+	if t.adapter.Task.RunID > 0 {
+		ctx = gateway.WithTaskReference(ctx, t.adapter.Task)
 	}
 	result, err := t.adapter.Gateway.Invoke(ctx, gateway.Request{
 		Name: t.definition.Name, Version: t.definition.Version, Input: input,
 		IdempotencyKey: key, Origin: contracts.OriginAgent,
 		CorrelationID: t.adapter.TraceID,
-		CausationID:   fmt.Sprintf("run:%d", t.adapter.RunID),
+		CausationID:   fmt.Sprintf("run:%d", t.adapter.Task.RunID),
 		TriggerDepth:  t.adapter.Depth,
 	})
 	if err != nil {
@@ -122,6 +108,9 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 	if result.Status == contracts.StatusAwaitingApproval {
 		out.OK = false
 		out.ErrorCode = "approval_required"
+		if len(t.definition.SecureInputFields) > 0 {
+			out.ErrorCode = "secure_input_pending"
+		}
 	}
 	return out.String(), nil
 }

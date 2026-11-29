@@ -164,7 +164,7 @@ func TestIAMSecurityAuditCursorAndScope(t *testing.T) {
 	}, true))
 	readerID := int64(created["id"].(float64))
 	seedTenantRole(t, pool, "tenant-a", "audit-reader", account.ID, readerID,
-		[]*genidentity.PermissionGrant{{Permission: "accounts:read", Effect: "allow", Scope: "OWN"}})
+		[]*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Effect: "allow", Scope: "OWN"}})
 	reader := loginTenantIAM(t, handler, "audit-reader", "tenant-a")
 	// Insert adversarial projections to exercise the SQL scope independently of
 	// the producers: other tenant/account/binding must all be hidden.

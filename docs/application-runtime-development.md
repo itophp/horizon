@@ -28,6 +28,10 @@ V3 应用以 `ApplicationV2.protocol: ApplicationV3` 随部署定义发布，外
 
 布局节点只负责排列、尺寸、间距和响应式。需要边框、背景、标题或内容容器时，在布局中放置 `card@1.0`，用组件的 `content` 插槽承载下一层布局及内部组件。卡片插槽参与作用域、深度与权限校验。
 
+等宽栅格在父 `grid` 的 `props.gridColumns` 声明 `12` 或 `24`，在每个子布局的 `props.columnSpan` 声明占用列数。组件放在对应子布局内。例如，父布局设 `{"gridColumns":12,"responsive":{"lg":{"gridColumns":24}}}`，子布局设 `{"columnSpan":6,"responsive":{"lg":{"columnSpan":12}}}`，即可在两个尺寸下都占半行。省略 `columnSpan` 的子项占一列，当前行列数不足时后续子项顺序换行。每个断点的跨列数必须在 1 到父栅格总列数之间。使用 `gridColumns` 的布局不能同时配置 `columns` 或 `areas`。既有 `columns` 布局继续支持自定义列宽。
+
+页面级栅格是平台默认布局。新页面应在根布局声明 `gridColumns`，并为主要区域声明 `columnSpan`。缺少根栅格的既有定义在 Runtime 解析、预览和 CLI 中默认采用 12 列，原有区块占满一行，自定义根布局作为一个完整区块排入栅格。此布局在读取时应用，发布快照及其摘要保持原值。页头按钮组等紧凑区域在各自区块内按内容宽度排列。
+
 `dialog@1.0` 使用 `content` 插槽编排弹窗正文。通过组件绑定将页面局部布尔值映射到 `open`，并用 `close` 事件将其设回 false。按需读取弹窗数据时，Provider 的 Data 声明应通过 `enabledWhen` 引用同一状态。只读预览不打开交互弹窗。
 
 调用声明了 `TransientResult` 的人工写入能力时，事件可用 `disclosure` 显示一个契约中声明的字符串字段。此字段只出现在首次成功响应的弹窗中，关闭后清除。瞬时结果禁止绑定到 `resultTarget`，也不进入页面表达式或缓存。
@@ -44,6 +48,10 @@ V3 应用以 `ApplicationV2.protocol: ApplicationV3` 随部署定义发布，外
 Phase 4 起，账号、组织和权限管理页已由 `system.identity` V3 定义提供，当前部署包为 `system.identity@2.3.0`，并通过通用 `table-panel`、`page-tabs`、`tree-table-panel`、`cards-panel`、`master-detail-panel` 与表单 Workbench 渲染。原账号/组织/权限 React 页面、custom-view 贡献和旧页面路由已移除。浏览器验收覆盖账号列表与账号表单、组织/部门两个视图、角色卡片/列表与账号独立授权，实际数据分别来自 `identity.accounts.admin.read`、`identity.organizations.read`、`identity.departments.read` 和 `identity.roles.read`。
 
 项目应用使用 V3，由 `com.horizon.projects` 提供项目、计划、任务和成员页面。前端复用通用详情、表单、关联选择和分页表格，Provider、表单命令与事件调用在装配时绑定能力 Schema，执行经 Gateway。文章管理已从部署目录移除，历史文章及发布记录保留。
+
+`builtin:knowledge@1.0.0` 由部署托管，沿用 `/knowledge` 列表和 `/knowledge/:id` 详情。知识库管理者从列表搜索标题和正文，先看标题，再看来源、片段数和创建时间。新增是主操作，重建索引是次操作，删除前需要确认。列表和详情使用标准表格与详情模板，新增和编辑使用标准弹窗表单。专用组件处理游标分页、重建反馈和保留换行的纯文本正文。
+
+Provider、表单和动作复用固定版本的知识库能力，各入口按原能力授权。关键词保存在页面内存，编辑使用打开表单时的文档版本。新增表单可主动请求 AI 建议标题。详情阅读能力限定直接调用来源，编辑继续使用手工表单。部署启动为现有租户补齐安装，新租户按部署模板启用。验收覆盖长标题和正文、跨页搜索、空态、错误重试、读写权限、窄屏以及两种语言和主题。
 
 `/analytics` 由 `builtin:analytics@1.0.1` 提供，是覆盖现有租户和新租户的平台基本应用，版本随部署自动升级，租户不能停用或卸载。作为已登录用户的默认回落入口，应用和部署包均受保护。页面采用响应式网格、卡片、`layout-tabs` 与 `layout-tab-panel` 内容插槽。指标和图表读取 `identity.analytics.read@1.0.0` 投影，近期列表只显示当前范围内的创建记录。
 
@@ -108,9 +116,21 @@ Command 支持内嵌和弹窗模式。使用 `mode: "dialog"`、`open` 和 `open
 
 Input 和 Input Group 支持输入类型，Textarea 支持行数。三者可声明必填、长度限制和错误状态，并通过 `describedBy` 关联 Field 的描述及错误。用同一 Runtime 数据绑定控件和 Field 的 `invalid` 状态，业务提交验证继续由现有表单和能力契约执行。Typography 支持一到六级标题、引用、行内代码和有序或无序列表。Tooltip 和 Hover Card 可设置方位与开关延迟，Collapsible 支持绑定展开状态并发出 `openChange`。
 
+## 表格列管理
+
+Runtime 标准表格默认显示「管理列」。入口覆盖 `table-panel`、`tree-table-panel`、`data-table`、`content-table`、`table`，以及卡片面板的列表视图、搜索选择和页签面板内的表格。更新 Runtime 后，已发布的页面定义会自动获得入口。
+
+默认可隐藏已声明的列，公式可引用由 Provider 契约确认的已展示标量字段。缺少可确认的行字段时可以使用常量公式。`columnManagement` 可指定列、公式字段和 AI 字段。项目详情任务表绑定父子记录 Provider，权限管理的角色表绑定当前用户可读的角色列表。发布时校验字段和 Provider 契约。
+
+列配置在应用定义之外保存。工作空间共享修订和账号个人修订都以应用、页面和组件 ID 标识；个人层可以隐藏共享列。全局编辑要求 `application.runtime.tableColumns.saveGlobal` 的正式工作空间权限。保存按修订号追加，变更事件只包含作用域和修订信息。已下线的字段会使对应列进入待修复状态。
+
+公式使用 `[field]` 引用当前行，支持四则运算、比较、布尔条件以及 `IF`、`COALESCE`、`ROUND`、`CONCAT`。服务端检查允许的字段、函数和结果类型，浏览器对已授权行自动求值。AI 列使用工作空间模型，支持短文本和预设标签。点击单元格可以用一行验证列配置，或勾选多行后从列头生成。服务端通过 Gateway 重读已授权行，关联表还校验父子关系。模型只收到所选允许字段，生成结果保留在当前页面。
+
+首次使用列配置的现有部署执行 `./horizon-cli migrate` 创建存储。项目应用 2.0.4 提供显式 AI 列绑定，升级时已有发布定制沿用合并和审查流程。
+
 ## 内嵌 AI 组件
 
-项目应用部署基线 `com.horizon.projects@2.0.1` 提供 AI 风险列、详情分析面板和任务表单助手。现有安装通过应用安装升级流程选择 2.0.1，租户定制需要按现有流程审核合并。组件共用 AI 结果视图，结果只保留在当前页面，重新加载页面时清空。
+项目应用自 `com.horizon.projects@2.0.1` 起提供 AI 风险列、详情分析面板和任务表单助手。组件共用 AI 结果视图，结果保留在当前页面，重新加载页面时清空。
 
 | 配置位置 | Schema 结构 |
 | --- | --- |

@@ -13,6 +13,7 @@ import { ApprovalCard } from "./shared";
 import { useWorkbench } from "./use-workbench";
 import { ChatFeed } from "./chat-feed";
 import { PromptInput } from "./prompt-input";
+import { ApprovalResultMessage } from "./approval-results";
 
 export function Workbench(props: {
   sessionId?: string | null;
@@ -31,6 +32,22 @@ export function Workbench(props: {
     approval,
     error,
   } = state;
+  const approvalCard = approval && (
+    <div key={approval.invocationId} id={`approval-${approval.invocationId}`}>
+      <ApprovalCard
+        approval={approval}
+        busy={deciding}
+        onDecide={state.decide}
+      />
+    </div>
+  );
+  const approvalInConversation =
+    approval &&
+    messages.some((turn) =>
+      turn.run?.invocations.some(
+        (item) => item.invocationId === approval.invocationId,
+      ),
+    );
   return (
     <div className="ai-session-layout">
       <Card className="min-h-0 min-w-0 gap-0 py-0">
@@ -58,6 +75,12 @@ export function Workbench(props: {
           busy={busy}
           loading={Boolean(props.sessionId && state.history.isPending)}
           onSuggestion={state.setDraft}
+          onContinuation={state.appendContinuation}
+          approval={
+            approvalInConversation
+              ? { invocationId: approval.invocationId, card: approvalCard }
+              : undefined
+          }
         />
         <div className="ai-session-notices space-y-3 px-3 empty:hidden">
           {state.history.isError && (
@@ -109,12 +132,9 @@ export function Workbench(props: {
               {t("workbench.stopped")}
             </p>
           )}
-          {approval && (
-            <ApprovalCard
-              approval={approval}
-              busy={deciding}
-              onDecide={state.decide}
-            />
+          {!approvalInConversation && approvalCard}
+          {state.detachedResult && (
+            <ApprovalResultMessage reference={state.detachedResult} />
           )}
         </div>
         <PromptInput
@@ -167,7 +187,14 @@ export function Workbench(props: {
                     variant="outline"
                     size="sm"
                     disabled={deciding}
-                    onClick={() => state.setApproval(item)}
+                    onClick={() => {
+                      state.setApproval(item);
+                      requestAnimationFrame(() => {
+                        document
+                          .getElementById(`approval-${item.invocationId}`)
+                          ?.scrollIntoView?.({ block: "nearest" });
+                      });
+                    }}
                   >
                     {t("workbench.review")}
                   </Button>

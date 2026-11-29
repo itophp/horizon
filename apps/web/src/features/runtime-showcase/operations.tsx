@@ -1,3 +1,12 @@
+import { Progress } from "@/components/ui/progress";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -26,15 +35,15 @@ export function Permission() {
         <p>{t("mock")}</p>
       </div>
       <div className="sc-table-scroll">
-        <table>
-          <thead>
-            <tr>
+        <Table>
+          <TableHeader>
+            <TableRow>
               {["resource", "read", "write"].map((k) => (
-                <th key={k}>{t(k)}</th>
+                <TableHead key={k}>{t(k)}</TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {[
               "Application",
               "Page",
@@ -43,12 +52,12 @@ export function Permission() {
               "Extension",
               "Runtime Context",
             ].map((n, i) => (
-              <tr key={n}>
-                <td>{n}</td>
-                <td>
+              <TableRow key={n}>
+                <TableCell>{n}</TableCell>
+                <TableCell>
                   <Status value="allowed" />
-                </td>
-                <td>
+                </TableCell>
+                <TableCell>
                   <Status
                     value={
                       role === "admin" || (role === "editor" && i < 3)
@@ -56,11 +65,11 @@ export function Permission() {
                         : "blocked"
                     }
                   />
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <p className="sc-note">{t("boundary")}</p>
     </>
@@ -86,7 +95,7 @@ export function Execution() {
           {t(progress === 100 ? "complete" : progress ? "running" : "ready")}
         </h2>
         <p>{t("confirmDescription")}</p>
-        <progress max="100" value={progress} />
+        <Progress value={progress} />
         <strong>
           {progress}
           {t("executionUnit")}

@@ -74,7 +74,7 @@ function setup(
         ],
   };
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    expect(url).toContain("identity.governance.report/invocations");
+    expect(url).toContain("identity.governance.report");
     calls.push({
       input: JSON.parse(String(init?.body)).input,
       signal: init?.signal,

@@ -6,12 +6,19 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
 } from "react";
 import { RuntimeRouteParams } from "../route-params";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { PageHeading } from "@/components/shared/page-heading";
 import { capabilityDecide } from "@/api/generated/baseline";
 import { evaluate, pathValue, validateInput } from "../expression";
 import { ApiError } from "@/api/client/request";
@@ -45,7 +52,13 @@ import {
 import { BrowserFormContext, BrowserRuntimeContext } from "./browser-runtime";
 import { ProtocolErrorDialog } from "./error-dialog";
 import type { ApplicationV3, EventBinding, PageV3 } from "./types";
+import { hasPageHeading, runtimePageParents } from "./page-navigation";
 import "./protocol.css";
+
+export type RuntimePageHeading = Pick<
+  ComponentProps<typeof PageHeading>,
+  "parents" | "children" | "includeHome"
+>;
 
 function useDebouncedValue<T>(value: T, delay: number): T {
   const committed = useRef(value);
@@ -104,6 +117,7 @@ export function ProtocolPage({
   allowed,
   readOnly = false,
   invocation,
+  heading,
 }: {
   application: ApplicationV3;
   page: PageV3;
@@ -111,6 +125,7 @@ export function ProtocolPage({
   allowed?: boolean;
   readOnly?: boolean;
   invocation?: RuntimeInvocationReference;
+  heading?: RuntimePageHeading;
 }) {
   const { t, i18n } = useTranslation("runtime");
   const session = useSession();
@@ -130,6 +145,7 @@ export function ProtocolPage({
     "Asia/Shanghai",
   );
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const routeParams = useParams();
   const previewRouteParams = useContext(RuntimeRouteParams);
@@ -536,6 +552,12 @@ export function ProtocolPage({
   if (data.error)
     return <ErrorBanner error={data.error} onRetry={data.refetch} />;
 
+  const pageHeading = {
+    ...heading,
+    parents:
+      heading?.parents ??
+      runtimePageParents(application, page, pathname, session.permissions, t),
+  };
   return (
     <div className="protocol-page">
       {awaitingApproval && <p role="status">{t("approvalPrefix")}</p>}
@@ -570,6 +592,7 @@ export function ProtocolPage({
           correlationId,
           readOnly,
           invocation,
+          heading: pageHeading,
         }}
       >
         <BrowserFormContext.Provider
@@ -578,6 +601,9 @@ export function ProtocolPage({
           <PresentationContext.Provider value={presentationContext}>
             <PresentationPermissions.Provider value={session.permissions}>
               <BindingIndex.Provider value={data.bindings}>
+                {!hasPageHeading(page.root) && (
+                  <PageHeading title={t(page.titleKey)} {...pageHeading} />
+                )}
                 <ProtocolRenderer
                   key={disclosureScope}
                   node={page.root}
@@ -617,6 +643,7 @@ export type ProtocolRuntimeContextValue = {
   correlationId: string;
   readOnly: boolean;
   invocation?: RuntimeInvocationReference;
+  heading?: RuntimePageHeading;
 };
 
 export const ProtocolRuntimeContext =

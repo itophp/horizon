@@ -218,7 +218,7 @@ func testIAMOIDC(t *testing.T, secondFactor bool) {
 		"username": "external-conflict", "fullName": "Conflicting local owner", "initialStatus": "active", "password": "TestOnly!2026Secure",
 	}, true))
 	seedTenantRole(t, pool, "tenant-a", "external-conflict", root.ID, int64(conflictAccount["id"].(float64)), []*genidentity.PermissionGrant{
-		{Permission: "example:read", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.list", Effect: "allow", Scope: "ALL"},
 	})
 	other := loginTenantIAM(t, handler, "external-conflict", "tenant-a")
 	browser, payload = start("link", "valid")
@@ -237,9 +237,11 @@ func testIAMOIDC(t *testing.T, secondFactor bool) {
 	createdReviewer := checkIAMInvocation(t, owner.invoke(t, "identity.account.create", map[string]any{
 		"username": "external-reviewer", "fullName": "Independent reviewer", "initialStatus": "active", "password": "TestOnly!2026Secure",
 	}, true))
-	seedTenantRole(t, pool, "tenant-a", "external-reviewer", root.ID, int64(createdReviewer["id"].(float64)), []*genidentity.PermissionGrant{
-		{Permission: "access:manage", Effect: "allow", Scope: "ALL"},
-	})
+	reviewerGrants := []*genidentity.PermissionGrant{{Permission: "access:manage", Effect: "allow", Scope: "ALL"}}
+	for _, name := range expandPermissionGroups("access:manage") {
+		reviewerGrants = append(reviewerGrants, &genidentity.PermissionGrant{Permission: name, Effect: "allow", Scope: "ALL"})
+	}
+	seedTenantRole(t, pool, "tenant-a", "external-reviewer", root.ID, int64(createdReviewer["id"].(float64)), reviewerGrants)
 	reviewer := loginTenantIAM(t, handler, "external-reviewer", "tenant-a")
 	decide := func(decision string) {
 		t.Helper()

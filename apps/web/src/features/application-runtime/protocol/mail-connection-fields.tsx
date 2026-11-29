@@ -1,13 +1,10 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useEffect, useState } from "react";
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { FormField } from "@/components/shared/form-field";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import type { Mailbox } from "@/lib/capabilities";
 
 const host = z.string().trim().min(1, "required");
@@ -147,12 +144,11 @@ export function MailConnectionFields({
                 label={t("mailbox.smtpEncryption")}
                 error={fieldState.error?.message}
               >
-                <NativeSelect
+                <ChoiceSelect
                   className="w-full"
                   {...field}
-                  onChange={(event) => {
-                    const mode =
-                      event.currentTarget.value === "tls" ? "tls" : "starttls";
+                  onChange={(value) => {
+                    const mode = value === "tls" ? "tls" : "starttls";
                     if (
                       connecting &&
                       form.getValues("smtpPort") === smtpPorts[field.value]
@@ -163,14 +159,11 @@ export function MailConnectionFields({
                     }
                     field.onChange(mode);
                   }}
-                >
-                  <NativeSelectOption value="starttls">
-                    {t("mailbox.startTls")}
-                  </NativeSelectOption>
-                  <NativeSelectOption value="tls">
-                    {t("mailbox.implicitTls")}
-                  </NativeSelectOption>
-                </NativeSelect>
+                  options={[
+                    { value: "starttls", label: t("mailbox.startTls") },
+                    { value: "tls", label: t("mailbox.implicitTls") },
+                  ]}
+                />
               </FormField>
             )}
           />
@@ -190,12 +183,11 @@ export function MailConnectionFields({
                 error={fieldState.error?.message}
                 wide
               >
-                <NativeSelect
+                <ChoiceSelect
                   className="w-full"
                   {...field}
-                  onChange={({ currentTarget }) => {
-                    const next =
-                      currentTarget.value === "imap" ? "imap" : "pop3";
+                  onChange={(value) => {
+                    const next = value === "imap" ? "imap" : "pop3";
                     const previous = receiveServers[field.value];
                     const currentHost = form.getValues("receiveHost");
                     if (
@@ -218,14 +210,11 @@ export function MailConnectionFields({
                     form.setValue("receiveTls", "tls");
                     field.onChange(next);
                   }}
-                >
-                  <NativeSelectOption value="pop3">
-                    {t("mailbox.popProtocol")}
-                  </NativeSelectOption>
-                  <NativeSelectOption value="imap">
-                    {t("mailbox.imapProtocol")}
-                  </NativeSelectOption>
-                </NativeSelect>
+                  options={[
+                    { value: "pop3", label: t("mailbox.popProtocol") },
+                    { value: "imap", label: t("mailbox.imapProtocol") },
+                  ]}
+                />
               </FormField>
             )}
           />
@@ -265,12 +254,11 @@ export function MailConnectionFields({
                   label={t("mailbox.imapEncryption")}
                   error={fieldState.error?.message}
                 >
-                  <NativeSelect
+                  <ChoiceSelect
                     className="w-full"
                     {...field}
-                    onChange={({ currentTarget }) => {
-                      const mode =
-                        currentTarget.value === "starttls" ? "starttls" : "tls";
+                    onChange={(value) => {
+                      const mode = value === "starttls" ? "starttls" : "tls";
                       if (
                         form.getValues("receivePort") ===
                         receiveServers.imap[field.value]
@@ -283,14 +271,11 @@ export function MailConnectionFields({
                       }
                       field.onChange(mode);
                     }}
-                  >
-                    <NativeSelectOption value="tls">
-                      {t("mailbox.implicitTls")}
-                    </NativeSelectOption>
-                    <NativeSelectOption value="starttls">
-                      {t("mailbox.startTls")}
-                    </NativeSelectOption>
-                  </NativeSelect>
+                    options={[
+                      { value: "tls", label: t("mailbox.implicitTls") },
+                      { value: "starttls", label: t("mailbox.startTls") },
+                    ]}
+                  />
                 </FormField>
               )}
             />

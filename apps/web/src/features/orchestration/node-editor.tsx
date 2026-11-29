@@ -1,4 +1,9 @@
-import { useForm, useWatch } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { MultiChoiceSelect } from "@/components/shared/choice-select";
+import { FormChoiceSelect } from "@/components/shared/form-choice-select";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useId } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -214,7 +219,7 @@ export function NodeEditor({
       <form className="workflow-node-form" onSubmit={submit}>
         <label>
           <span>{t("editor.id")}</span>
-          <input
+          <Input
             {...reg("id")}
             autoFocus
             aria-invalid={!!form.formState.errors.id}
@@ -222,11 +227,15 @@ export function NodeEditor({
         </label>
         <label>
           <span>{t("editor.kind")}</span>
-          <select {...reg("kind")}>
-            <option value="step">{t("kind.step")}</option>
-            <option value="agent">{t("kind.agent")}</option>
-            <option value="poll">{t("kind.poll")}</option>
-          </select>
+          <FormChoiceSelect
+            control={form.control}
+            name="kind"
+            options={[
+              { value: "step", label: t("kind.step") },
+              { value: "agent", label: t("kind.agent") },
+              { value: "poll", label: t("kind.poll") },
+            ]}
+          />
         </label>
         {catalog.error && (
           <ErrorBanner
@@ -240,42 +249,51 @@ export function NodeEditor({
         {kind !== "agent" ? (
           <label>
             <span>{t("editor.capability")}</span>
-            <select {...reg("capability")}>
-              <option value="">
-                {t(
-                  catalog.isPending
-                    ? "editor.catalogLoading"
-                    : "editor.chooseCapability",
-                )}
-              </option>
-              {available.map((item) => (
-                <option
-                  key={`${item.name}@${item.version}`}
-                  value={`${item.name}@${item.version}`}
-                >{`${item.name}@${item.version}`}</option>
-              ))}
-            </select>
+            <FormChoiceSelect
+              control={form.control}
+              name="capability"
+              options={[
+                {
+                  value: "",
+                  label: t(
+                    catalog.isPending
+                      ? "editor.catalogLoading"
+                      : "editor.chooseCapability",
+                  ),
+                },
+                ...available.map((item) => ({
+                  value: String(`${item.name}@${item.version}`),
+                  label: `${item.name}@${item.version}`,
+                })),
+              ]}
+            />
           </label>
         ) : (
           <>
             <label>
               <span>{t("editor.instruction")}</span>
-              <textarea rows={3} {...reg("instruction")} />
+              <Textarea rows={3} {...reg("instruction")} />
             </label>
             <label>
               <span>{t("viewer.tools")}</span>
-              <select multiple {...reg("tools")}>
-                {contracts.map((item) => (
-                  <option
-                    key={`${item.name}@${item.version}`}
-                    value={`${item.name}@${item.version}`}
-                  >{`${item.name}@${item.version}`}</option>
-                ))}
-              </select>
+              <Controller
+                control={form.control}
+                name="tools"
+                render={({ field }) => (
+                  <MultiChoiceSelect
+                    {...field}
+                    value={field.value}
+                    options={contracts.map((item) => ({
+                      value: `${item.name}@${item.version}`,
+                      label: `${item.name}@${item.version}`,
+                    }))}
+                  />
+                )}
+              />
             </label>
             <label>
               <span>{t("editor.iterations")}</span>
-              <input
+              <Input
                 type="number"
                 min={1}
                 max={20}
@@ -284,7 +302,7 @@ export function NodeEditor({
             </label>
             <label>
               <span>{t("editor.output")}</span>
-              <textarea rows={3} {...reg("output")} />
+              <Textarea rows={3} {...reg("output")} />
             </label>
           </>
         )}
@@ -292,11 +310,11 @@ export function NodeEditor({
           <>
             <label>
               <span>{t("editor.doneField")}</span>
-              <input {...reg("doneField")} />
+              <Input {...reg("doneField")} />
             </label>
             <label>
               <span>{t("editor.maxSteps")}</span>
-              <input
+              <Input
                 type="number"
                 min={1}
                 max={100}
@@ -307,11 +325,11 @@ export function NodeEditor({
         )}
         <label>
           <span>{t("editor.constants")}</span>
-          <textarea rows={3} {...reg("constants")} />
+          <Textarea rows={3} {...reg("constants")} />
         </label>
         <label>
           <span>{t("editor.input")}</span>
-          <textarea
+          <Textarea
             rows={3}
             {...reg("input")}
             aria-label={t("editor.input")}
@@ -324,22 +342,26 @@ export function NodeEditor({
             <legend>{t("viewer.condition")}</legend>
             <label>
               <span>{t("viewer.conditionSource")}</span>
-              <select {...reg("from")} disabled={!!anchor?.when}>
-                <option value="">{t("editor.chooseSource")}</option>
-                {sources.map((source) => (
-                  <option key={source} value={source}>
-                    {source}
-                  </option>
-                ))}
-              </select>
+              <FormChoiceSelect
+                control={form.control}
+                name="from"
+                disabled={!!anchor?.when}
+                options={[
+                  { value: "", label: t("editor.chooseSource") },
+                  ...sources.map((source) => ({
+                    value: String(source),
+                    label: source,
+                  })),
+                ]}
+              />
             </label>
             <label>
               <span>{t("viewer.conditionField")}</span>
-              <input {...reg("field")} readOnly={!!anchor?.when} />
+              <Input {...reg("field")} readOnly={!!anchor?.when} />
             </label>
             <label>
               <span>{t("viewer.conditionValue")}</span>
-              <input
+              <Input
                 {...reg("equals")}
                 aria-label={t("viewer.conditionValue")}
                 aria-describedby={`${hintId}-value`}
@@ -349,7 +371,7 @@ export function NodeEditor({
             {!anchor?.when && (
               <label>
                 <span>{t("editor.originalCase")}</span>
-                <input
+                <Input
                   {...reg("originalCase")}
                   aria-label={t("editor.originalCase")}
                   aria-describedby={`${hintId}-original`}
@@ -367,14 +389,15 @@ export function NodeEditor({
           </p>
         )}
         <div className="orchestration-actions">
-          <button
+          <Button
+            variant="ghost"
             type="button"
             className="ai-button is-ghost"
             onClick={onClose}
           >
             {t("editor.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             className="ai-button"
             disabled={
@@ -384,7 +407,7 @@ export function NodeEditor({
             }
           >
             {t("editor.add")}
-          </button>
+          </Button>
         </div>
       </form>
     </EditorDialog>

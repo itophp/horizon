@@ -183,7 +183,7 @@ func (p Plugin) departmentsRead(ctx context.Context, _ contracts.Input) (contrac
 	departments, _ := data["departments"].([]any)
 	organizations, _ := data["organizations"].([]any)
 	accounts := []any{}
-	if p, err := iam.Current(ctx); err == nil && p.Can("accounts:read") {
+	if p, err := iam.Current(ctx); err == nil && p.Can("identity.accounts.read") {
 		if raw, ok := data["accounts"].([]any); ok {
 			for _, item := range projectList(raw, []string{"id", "memberships"}) {
 				account, ok := item.(map[string]any)

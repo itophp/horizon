@@ -44,7 +44,16 @@
   background: var(--card);
   color: var(--foreground);
 }
-.assistant-panel {
+.assistant-panel[data-slot="dialog-content"] {
+  top: auto;
+  left: auto;
+  right: 24px;
+  bottom: 88px;
+  z-index: 60;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+  translate: none;
   display: flex;
   flex-direction: column;
   width: 384px;
@@ -351,8 +360,10 @@
     left: 12px;
     align-items: flex-end;
   }
-  .assistant-panel {
-    width: 100%;
+  .assistant-panel[data-slot="dialog-content"] {
+    right: 12px;
+    bottom: 76px;
+    width: calc(100% - 24px);
     height: calc((100dvh - 88px) * 0.75);
   }
 }

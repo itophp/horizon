@@ -31,6 +31,15 @@ SELECT id, account_id, department_id, session_id, agent, model, instruction_vers
 FROM ai_runs
 WHERE tenant_id = $1 AND account_id = $2 AND id = $3;
 
+-- name: AILockApprovalParent :one
+SELECT id FROM ai_runs WHERE tenant_id = $1 AND account_id = $2 AND id = $3
+FOR UPDATE;
+
+-- name: AIFindApprovalContinuation :one
+SELECT id FROM ai_runs
+WHERE tenant_id = $1 AND account_id = $2 AND session_id = $3 AND causation_id = $4
+ORDER BY id LIMIT 1;
+
 -- name: AIListRuns :many
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
@@ -105,11 +114,23 @@ DO UPDATE SET archived_at = EXCLUDED.archived_at, updated_at = now();
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
-       created_at, finished_at
+       created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id,
+       EXISTS (SELECT 1 FROM orch_checkpoints c WHERE c.tenant_id = ai_runs.tenant_id
+               AND c.run_id = ai_runs.id AND c.checkpoint_key = 'workbench:attachment')::boolean AS has_attachment
 FROM ai_runs
-WHERE tenant_id = $1 AND account_id = $2 AND session_id = $3
-ORDER BY id DESC
+WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2 AND ai_runs.session_id = $3
+  AND (sqlc.arg(through_id)::bigint = 0 OR ai_runs.id <= sqlc.arg(through_id)::bigint)
+ORDER BY ai_runs.id DESC
 LIMIT sqlc.arg(max_rows)::int;
+
+-- name: AIGetRunAttachment :one
+SELECT c.payload
+FROM orch_checkpoints c
+JOIN ai_runs r ON r.tenant_id = c.tenant_id AND r.id = c.run_id
+WHERE r.tenant_id = sqlc.arg(tenant_id) AND r.account_id = sqlc.arg(account_id)
+  AND r.department_id = sqlc.arg(department_id)
+  AND r.identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
+  AND r.id = sqlc.arg(run_id) AND c.checkpoint_key = 'workbench:attachment';
 
 -- name: AIWaitForPageTool :execrows
 INSERT INTO orch_checkpoints(tenant_id, run_id, checkpoint_key, payload, lease_token, lease_until)

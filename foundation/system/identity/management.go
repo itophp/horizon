@@ -32,7 +32,7 @@ func (s *Service) writeAccountProfile(ctx context.Context, q *dbgen.Queries, ten
 }
 
 func (s *Service) CreateAccount(ctx context.Context, payload *AccountInput) (*genidentity.AccountRecord, error) {
-	actor, scope, err := s.Authorize(ctx, "accounts:create", true)
+	actor, scope, err := s.Authorize(ctx, "identity.account.create", true)
 	if err != nil || !scope.All {
 		return nil, problem("forbidden")
 	}
@@ -74,7 +74,7 @@ func validateAccountProfile(payload *AccountInput) error {
 }
 
 func (s *Service) UpdateAccount(ctx context.Context, payload *AccountInput) (*genidentity.AccountRecord, error) {
-	actor, scope, err := s.Authorize(ctx, "accounts:update", true)
+	actor, scope, err := s.Authorize(ctx, "identity.account.update", true)
 	if err != nil || (!scope.All && scope.OwnID != payload.ID) {
 		return nil, problem("forbidden")
 	}
@@ -129,7 +129,7 @@ func (s *Service) UpdateAccount(ctx context.Context, payload *AccountInput) (*ge
 }
 
 func (s *Service) DeleteAccount(ctx context.Context, payload *DeleteInput) error {
-	p, scope, err := s.Authorize(ctx, "accounts:delete", true)
+	p, scope, err := s.Authorize(ctx, "identity.account.delete", true)
 	if err != nil || !scope.All {
 		return problem("forbidden")
 	}
@@ -155,7 +155,7 @@ func (s *Service) roleAuthority(ctx context.Context, permission string) (*Princi
 	return base, nil
 }
 func (s *Service) CreateRole(ctx context.Context, payload *RoleInput) (*genidentity.RoleRecord, error) {
-	p, err := s.roleAuthority(ctx, "roles:create")
+	p, err := s.roleAuthority(ctx, "identity.role.create")
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (s *Service) CreateRole(ctx context.Context, payload *RoleInput) (*genident
 	return record, safe(err)
 }
 func (s *Service) UpdateRole(ctx context.Context, payload *RoleInput) (*genidentity.RoleRecord, error) {
-	p, err := s.roleAuthority(ctx, "roles:update")
+	p, err := s.roleAuthority(ctx, "identity.role.update")
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +195,7 @@ func (s *Service) UpdateRole(ctx context.Context, payload *RoleInput) (*genident
 	return record, safe(err)
 }
 func (s *Service) DeleteRole(ctx context.Context, payload *DeleteInput) error {
-	p, err := s.roleAuthority(ctx, "roles:delete")
+	p, err := s.roleAuthority(ctx, "identity.role.delete")
 	if err != nil {
 		return err
 	}

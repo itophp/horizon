@@ -34,7 +34,7 @@ func TestIAMMachineCredentials(t *testing.T) {
 		t.Helper()
 		return checkIAMInvocation(t, owner.invoke(t, "identity.machine.create", map[string]any{
 			"kind": kind, "name": kind + " integration principal", "password": password,
-			"grants": []map[string]any{{"permission": "example:create", "scope": "OWN", "effect": "allow"}},
+			"grants": []map[string]any{{"permission": "example.record.create", "scope": "OWN", "effect": "allow"}},
 		}, true))
 	}
 	service := create("service")
@@ -45,7 +45,7 @@ func TestIAMMachineCredentials(t *testing.T) {
 	}
 	rotate := func(target any, audience, key string) *httptest.ResponseRecorder {
 		t.Helper()
-		return owner.request(t, http.MethodPost, "/api/capabilities/identity.machine.credential.rotate/invocations", map[string]any{
+		return owner.request(t, http.MethodPost, "/api/capabilities/identity.machine.credential.rotate", map[string]any{
 			"idempotencyKey": key, "input": map[string]any{
 				"accountId": target, "audience": audience, "minutes": 30, "password": password,
 				"capabilities": []string{"example.record.create@1.0.0", "example.record.archive@1.0.0", "identity.accounts.read@1.0.0"},
@@ -60,7 +60,7 @@ func TestIAMMachineCredentials(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request := httptest.NewRequest(http.MethodPost, "/api/capabilities/"+name+"/machine-invocations", bytes.NewReader(body))
+		request := httptest.NewRequest(http.MethodPost, "/api/capabilities/machine/"+name, bytes.NewReader(body))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Authorization", "Bearer "+secret)
 		response := httptest.NewRecorder()
@@ -126,8 +126,9 @@ func TestIAMBoundAgentDelegationChecksResourceRelationship(t *testing.T) {
 	}, true))
 	accountID := int64(account["id"].(float64))
 	seedTenantRole(t, pool, "tenant-a", employee, root.ID, accountID, []*genidentity.PermissionGrant{
-		{Permission: "example:create", Effect: "allow", Scope: "ALL"},
-		{Permission: "example:read", Effect: "allow", Scope: "OWN"},
+		{Permission: "example.record.create", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.list", Effect: "allow", Scope: "OWN"},
+		{Permission: "example.record.get", Effect: "allow", Scope: "OWN"},
 	})
 	bound := loginTenantIAM(t, handler, employee, "tenant-a")
 	createRecord := func(title string) int64 {
@@ -143,8 +144,8 @@ func TestIAMBoundAgentDelegationChecksResourceRelationship(t *testing.T) {
 	role := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
 		"name": "Bound employee", "code": "bound-employee", "description": "", "status": "active",
 		"grants": []map[string]any{
-			{"permission": "assistant:use", "effect": "allow", "scope": "ALL"},
-			{"permission": "example:archive", "effect": "allow", "scope": "ALL"},
+			{"permission": "identity.agentDelegation.create", "effect": "allow", "scope": "ALL"},
+			{"permission": "example.record.archive", "effect": "allow", "scope": "ALL"},
 		},
 	}, true))
 	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", map[string]any{
@@ -156,7 +157,7 @@ func TestIAMBoundAgentDelegationChecksResourceRelationship(t *testing.T) {
 	bound.csrf = decodeBody[genidentity.SessionProfile](t, selected).CsrfToken
 	agent := checkIAMInvocation(t, admin.invoke(t, "identity.machine.create", map[string]any{
 		"kind": "agent", "name": "Bound agent", "password": password,
-		"grants": []map[string]any{{"permission": "example:archive", "scope": "ALL", "effect": "allow"}},
+		"grants": []map[string]any{{"permission": "example.record.archive", "scope": "ALL", "effect": "allow"}},
 	}, true))
 	entries := example.New(pool).Entries()
 	for i := range entries {
@@ -181,6 +182,23 @@ func TestIAMBoundAgentDelegationChecksResourceRelationship(t *testing.T) {
 		t.Fatal(err)
 	}
 	service.BindAuthorizationCatalog(catalog)
+	// The delegation validation resolves each action's authority as the
+	// capability's own name, so the delegator's binding-scoped role must also
+	// carry the test read capability (the catalog is bound at this point).
+	readerRole := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
+		"name": "Bound reader", "code": "bound-reader", "description": "", "status": "active",
+		"grants": []map[string]any{{"permission": readName, "effect": "allow", "scope": "ALL"}},
+	}, true))
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", map[string]any{
+		"accountId": accountID, "roleId": readerRole["id"], "bindingId": binding,
+		"minutes": 120, "reason": "Bound reader delegation test",
+	}, true))
+	// The agent credential lists the delegated actions, but the machine
+	// account still needs its own capability grant for the additional read;
+	// machine grants live on the account row, not in context role grants.
+	if _, err := pool.Exec(t.Context(), `UPDATE iam_accounts SET overrides = overrides || '[{"permission":"`+readName+`","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, agent["id"]); err != nil {
+		t.Fatal(err)
+	}
 	if err := service.RegisterResourceAttributeProvider("example_record", func(ctx context.Context, q *dbgen.Queries, tenant string, id int64) (identity.ResourceAttributes, error) {
 		record, err := q.ExampleRecordGet(ctx, dbgen.ExampleRecordGetParams{TenantID: tenant, ID: id, CreatedBy: accountID})
 		return identity.ResourceAttributes{
@@ -251,7 +269,7 @@ func TestIAMAgentDelegationApproval(t *testing.T) {
 	password := "TestOnly!2026Secure"
 	agent := checkIAMInvocation(t, owner.invoke(t, "identity.machine.create", map[string]any{
 		"kind": "agent", "name": "Integration agent", "password": password,
-		"grants": []map[string]any{{"permission": "example:archive", "scope": "ALL", "effect": "allow"}},
+		"grants": []map[string]any{{"permission": "example.record.archive", "scope": "ALL", "effect": "allow"}},
 	}, true))
 	credential := checkIAMInvocation(t, owner.invoke(t, "identity.machine.credential.rotate", map[string]any{
 		"accountId": agent["id"], "audience": "horizon-agent", "capabilities": []string{"example.record.archive@1.0.0"},
@@ -277,7 +295,7 @@ func TestIAMAgentDelegationApproval(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request := httptest.NewRequest(http.MethodPost, "/api/capabilities/example.record.archive/machine-invocations", bytes.NewReader(body))
+		request := httptest.NewRequest(http.MethodPost, "/api/capabilities/machine/example.record.archive", bytes.NewReader(body))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Authorization", "Bearer "+credential["secret"].(string))
 		request.Header.Set("X-Horizon-Delegation", id)

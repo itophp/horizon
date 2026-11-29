@@ -15,6 +15,9 @@ func TestIAMPolicyDiagnosticsAndSubjectApproval(t *testing.T) {
 	author := loginTenantIAM(t, handler, root.Username, "tenant-a")
 	reviewerID := createIAMGovernanceUser(t, author, "policy-governance-reviewer")
 	grants := []*genidentity.PermissionGrant{{Permission: "access:manage", Effect: "allow", Scope: "ALL"}}
+	for _, name := range expandPermissionGroups("access:manage") {
+		grants = append(grants, &genidentity.PermissionGrant{Permission: name, Effect: "allow", Scope: "ALL"})
+	}
 	seedTenantRole(t, pool, "tenant-a", "policy-reviewer", root.ID, reviewerID, grants)
 
 	rule := map[string]any{"action": "identity.roles.read", "resource": "role", "effect": "deny"}
@@ -74,21 +77,21 @@ func TestIAMAccessReviewRevokesDirectPermissionWithoutRestoringInheritedAccess(t
 	admin := loginIAM(t, handler, root.Username)
 	role := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
 		"name": "Inherited resource role", "code": "inherit-roles", "description": "", "status": "active",
-		"grants": []any{map[string]any{"permission": "roles:read", "effect": "allow", "scope": "ALL"}},
+		"grants": []any{map[string]any{"permission": "identity.roles.read", "effect": "allow", "scope": "ALL"}},
 	}, true))
 	var secondary int64
 	if err := pool.QueryRow(t.Context(), `SELECT id FROM identity_departments WHERE tenant_id = 'tenant-a'
 AND organization_id = $1 AND id <> $2 ORDER BY id LIMIT 1`, root.OrganizationID, root.DepartmentID).Scan(&secondary); err != nil {
 		t.Fatal(err)
 	}
-	readRoles := map[string]any{"permission": "roles:read", "effect": "allow", "scope": "ALL"}
+	readRoles := map[string]any{"permission": "identity.roles.read", "effect": "allow", "scope": "ALL"}
 	account := checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
 		"username": "direct-review-member", "fullName": "Direct review member", "initialStatus": "active",
 		"organizationId": root.OrganizationID, "departmentId": root.DepartmentID,
 		"roleIds": []any{role["id"]}, "password": accountCompletionPassword,
 		"overrides": []any{
 			readRoles,
-			map[string]any{"permission": "accounts:read", "effect": "allow", "scope": "ALL"},
+			map[string]any{"permission": "identity.accounts.read", "effect": "allow", "scope": "ALL"},
 		},
 		"departmentAccess": map[string]any{"memberships": []any{
 			map[string]any{"organizationId": root.OrganizationID, "departmentId": secondary, "roleIds": []any{role["id"]}, "overrides": []any{readRoles}},
@@ -121,19 +124,19 @@ AND organization_id = $1 AND id <> $2 ORDER BY id LIMIT 1`, root.OrganizationID,
 		}
 	}
 	checkIAMInvocation(t, admin.invoke(t, "identity.review.start", map[string]any{}, true))
-	stale := reviewID("account_override", "accounts:read")
+	stale := reviewID("account_override", "identity.accounts.read")
 	if _, err := pool.Exec(t.Context(), `UPDATE iam_accounts SET overrides = jsonb_set(overrides, '{1,Scope}', '"OWN"')
 WHERE tenant_id = 'tenant-a' AND id = $1`, account["id"]); err != nil {
 		t.Fatal(err)
 	}
 	decide(stale, "superseded")
-	decide(reviewID("account_override", "roles:read"), "revoked")
+	decide(reviewID("account_override", "identity.roles.read"), "revoked")
 	checkStatus(t, member.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
 	checkIAMInvocation(t, member.invoke(t, "identity.accounts.read", map[string]any{}, true))
 	selected := member.request(t, "POST", "/api/auth/identity", map[string]any{"tenantId": "tenant-a", "departmentId": secondary}, true)
 	checkStatus(t, selected, 200)
 	member.csrf = decodeBody[genidentity.SessionProfile](t, selected).CsrfToken
 	checkIAMInvocation(t, member.invoke(t, "identity.roles.read", map[string]any{}, true))
-	decide(reviewID("department_override", "roles:read"), "revoked")
+	decide(reviewID("department_override", "identity.roles.read"), "revoked")
 	checkStatus(t, member.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
 }

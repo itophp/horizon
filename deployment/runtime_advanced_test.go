@@ -71,7 +71,6 @@ func TestDynamicCloneValidation(t *testing.T) {
 	app.ApplicationVersion = "0.1.0.0"
 	app.PluginVersion = "1.0.0"
 	app.Components = nil
-	app.AgentTools = nil
 	app.PluginDependencies = nil
 	raw, _ := json.Marshal(app)
 	raw = []byte(strings.ReplaceAll(string(raw), "/projects", "/apps/operations"))

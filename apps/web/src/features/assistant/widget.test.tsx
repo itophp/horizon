@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
+import { MemoryRouter } from "react-router";
 import { i18n, changeLanguage } from "@/i18n";
 import { AssistantProvider } from "./provider";
 import { AssistantLauncher } from "./widget";
@@ -12,7 +13,12 @@ const mocks = vi.hoisted(() => ({
   chat: vi.fn(),
   agent: vi.fn(),
   runs: vi.fn(),
+  runDetail: vi.fn(),
+  continueAfterApprovals: vi.fn(),
+  approvals: vi.fn(),
+  decide: vi.fn(),
   invoke: vi.fn(),
+  capabilityInvoke: vi.fn(),
   departmentId: 1,
   permissions: ["assistant:use"] as string[],
   toolsAvailable: true,
@@ -23,6 +29,11 @@ vi.mock("@/api/generated/baseline", () => ({
   assistantChat: mocks.chat,
   assistantAgent: mocks.agent,
   aiRuns: mocks.runs,
+  aiRunDetail: mocks.runDetail,
+  aiContinueAfterApprovals: mocks.continueAfterApprovals,
+  capabilityApprovals: mocks.approvals,
+  capabilityDecide: mocks.decide,
+  capabilityInvoke: mocks.capabilityInvoke,
 }));
 
 vi.mock("@/features/identity/auth", () => ({
@@ -65,6 +76,67 @@ afterEach(() => {
   mocks.departmentId = 1;
   mocks.permissions = ["assistant:use"];
   mocks.toolsAvailable = true;
+});
+
+it("renders a record card for a project returned by the floating assistant", async () => {
+  await changeLanguage("en", false);
+  mocks.status.mockResolvedValue({
+    status: 200,
+    data: {
+      enabled: true,
+      configured: true,
+      agentEnabled: true,
+      model: "test",
+    },
+  });
+  mocks.agent.mockResolvedValueOnce({
+    status: 200,
+    data: { content: "I found a project.", tools: ["project.get"], runId: 31 },
+  });
+  mocks.runDetail.mockResolvedValueOnce({
+    status: 200,
+    data: {
+      id: 31,
+      status: "completed",
+      invocations: [
+        {
+          origin: "agent",
+          capability: "project.get",
+          status: "succeeded",
+          version: "1.0.0",
+          input: { id: 8 },
+        },
+      ],
+    },
+  });
+  mocks.capabilityInvoke.mockResolvedValueOnce({
+    status: 200,
+    data: {
+      status: "succeeded",
+      data: { id: 8, name: "Data migration", status: "active" },
+    },
+  });
+  const client = new QueryClient();
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <I18nextProvider i18n={i18n}>
+          <AssistantProvider>
+            <AssistantLauncher />
+          </AssistantProvider>
+        </I18nextProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Open agent" }));
+  await user.type(screen.getByRole("textbox"), "Find the migration project");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(
+    await screen.findByRole("link", { name: "View record" }),
+  ).toHaveAttribute("href", "/projects/8");
+  expect(screen.getByText("Data migration")).toBeVisible();
 });
 
 it("does not execute a page tool that disappeared while the agent was planning", async () => {
@@ -139,6 +211,125 @@ function renderAssistant() {
     </I18nextProvider>,
   );
 }
+
+it("shows and completes the original secure mailbox form in the assistant", async () => {
+  await changeLanguage("en");
+  mocks.status.mockResolvedValue({
+    status: 200,
+    data: { enabled: true, configured: true, agentEnabled: true },
+  });
+  mocks.agent.mockResolvedValue({
+    status: 200,
+    data: {
+      content: "Enter the code below.",
+      tools: [],
+      approvalIds: [7],
+      runId: 9,
+    },
+  });
+  const invocation = {
+    invocationId: "mailbox-invocation",
+    approvalId: 7,
+    capability: "mail.mailbox.onboard",
+    status: "awaiting_approval",
+  };
+  const run = {
+    id: 9,
+    status: "awaiting_approval",
+    origin: "human-ui",
+    causationId: "",
+    question: "Connect my email",
+    answer: "Enter the code below.",
+    invocations: [invocation],
+  };
+  const followUp = {
+    ...run,
+    id: 10,
+    status: "completed",
+    causationId: "approval-continuation:9",
+    invocations: [],
+    answer: "Your mailbox is connected. You can ask me to find a message.",
+  };
+  mocks.runDetail.mockResolvedValue({ status: 200, data: run });
+  mocks.continueAfterApprovals.mockResolvedValue({
+    status: 200,
+    data: { run: followUp },
+  });
+  mocks.approvals.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        id: 7,
+        invocationId: invocation.invocationId,
+        capability: "mail.mailbox.onboard",
+        risk: "high",
+        expiresAt: "2026-11-29T00:00:00Z",
+        arguments: { emailAddress: "user@example.test" },
+        secureFields: ["password"],
+      },
+    ],
+  });
+  mocks.decide.mockResolvedValue({
+    status: 200,
+    data: { status: "succeeded", data: { status: "active" } },
+  });
+  const view = renderAssistant();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Open agent" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "Ask the assistant…" }),
+    "Connect my email",
+  );
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await user.type(
+    await screen.findByLabelText("Mailbox authorization code"),
+    "secure-test-code",
+  );
+  mocks.approvals.mockResolvedValue({ status: 200, data: [] });
+  await user.click(screen.getByRole("button", { name: "Connect mailbox" }));
+  expect(mocks.decide).toHaveBeenCalledWith(7, {
+    approve: true,
+    note: "",
+    secureInput: { password: "secure-test-code" },
+  });
+  expect(mocks.agent).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByText(
+      "Mailbox connected. Sending and receiving were verified.",
+    ),
+  ).toBeVisible();
+  expect(await screen.findByText(followUp.answer)).toBeVisible();
+  expect(mocks.continueAfterApprovals).toHaveBeenCalledExactlyOnceWith(
+    9,
+    expect.anything(),
+  );
+  view.unmount();
+  mocks.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...run,
+        status: "completed",
+        invocations: [
+          {
+            ...invocation,
+            status: "succeeded",
+            result: { data: { status: "active" } },
+          },
+        ],
+      },
+      followUp,
+    ],
+  });
+  renderAssistant();
+  await user.click(await screen.findByRole("button", { name: "Open agent" }));
+  expect(await screen.findByText(followUp.answer)).toBeVisible();
+  expect(screen.getAllByText(run.question)).toHaveLength(1);
+  expect(
+    screen.getByText("Mailbox connected. Sending and receiving were verified."),
+  ).toBeVisible();
+  expect(mocks.continueAfterApprovals).toHaveBeenCalledTimes(1);
+});
 
 it("restores server history after a reload and starts a fresh session after clearing", async () => {
   await changeLanguage("en");

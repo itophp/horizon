@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { createContext, useContext, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -86,18 +88,18 @@ CascadeSelect.ParentSelect = function ParentSelect({
 }) {
   const { groups, parentId, choose } = useCascade();
   return (
-    <select
+    <ChoiceSelect
       value={String(parentId)}
       disabled={disabled}
-      onChange={(event) => choose(event.target.value, 0)}
-    >
-      <option value="0">{placeholder}</option>
-      {groups.map((group) => (
-        <option value={String(group.id)} key={String(group.id)}>
-          {group.label}
-        </option>
-      ))}
-    </select>
+      onChange={(nextValue) => choose(nextValue, 0)}
+      options={[
+        { value: "0", label: placeholder },
+        ...groups.map((group) => ({
+          value: String(group.id),
+          label: group.label,
+        })),
+      ]}
+    />
   );
 };
 
@@ -111,18 +113,18 @@ CascadeSelect.ChildSelect = function ChildSelect({
   const { groups, parentId, childId, choose } = useCascade();
   const group = groups.find((item) => String(item.id) === String(parentId));
   return (
-    <select
+    <ChoiceSelect
       value={String(childId)}
       disabled={disabled}
-      onChange={(event) => choose(parentId, event.target.value)}
-    >
-      <option value="0">{placeholder}</option>
-      {(group?.children ?? []).map((child) => (
-        <option value={String(child.id)} key={String(child.id)}>
-          {child.label}
-        </option>
-      ))}
-    </select>
+      onChange={(nextValue) => choose(parentId, nextValue)}
+      options={[
+        { value: "0", label: placeholder },
+        ...(group?.children ?? []).map((child) => ({
+          value: String(child.id),
+          label: child.label,
+        })),
+      ]}
+    />
   );
 };
 
@@ -136,7 +138,8 @@ export function ChipGroup({
   return (
     <div className="cell-tags">
       {items.map((item) => (
-        <button
+        <Button
+          variant="ghost"
           type="button"
           key={item.key}
           className="neutral-badge"
@@ -144,7 +147,7 @@ export function ChipGroup({
           onClick={() => onSelect(item.key)}
         >
           {item.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

@@ -1,5 +1,6 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { capabilityDefinitions } from "@/api/generated/baseline";
@@ -10,7 +11,6 @@ import { useSession } from "@/features/identity/auth";
 import {
   ErrorBanner,
   Loading,
-  PageHeading,
   SuccessNotice,
 } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
@@ -30,12 +30,23 @@ import {
   type Binding,
 } from "./state";
 
+// Every control is gated by the capability it invokes. Creating or copying a
+// draft submits execution.plan.create; the other actions keep their name.
+const planActionCapabilities: Record<string, string> = {
+  edit: "execution.plan.create",
+  validate: "execution.plan.validate",
+  publish: "execution.plan.publish",
+  bind: "execution.plan.bind",
+  rollback: "execution.plan.rollback",
+  records: "execution.plan.records",
+};
+
 export function CapabilityPlansPage() {
   const { t } = useTranslation("capability");
   const session = useSession();
   const { name } = useParams();
   const [params] = useSearchParams();
-  const allowed = session.permissions.includes("executionPlans:read");
+  const allowed = session.permissions.includes("execution.plan.list");
   const definitions = useQuery({
     queryKey: [
       "capability",
@@ -87,7 +98,8 @@ function PlanWorkspace({ contract }: { contract: CapabilityContract }) {
   }>();
   const [notice, setNotice] = useState("");
   const can = (action: string) =>
-    session.permissions.includes(`executionPlans:${action}`);
+    Object.hasOwn(planActionCapabilities, action) &&
+    session.permissions.includes(planActionCapabilities[action]);
   const list = useQuery({
     queryKey: [...scope, "list"],
     queryFn: ({ signal }) => executionPlans.list(target, signal),
@@ -173,9 +185,9 @@ function PlanWorkspace({ contract }: { contract: CapabilityContract }) {
           contract.name,
           contract.title || contract.name,
         )}
-        subtitle={t("plans.subtitle")}
+
+        parents={[{ label: t("title"), to: "/capabilities" }]}
       >
-        <Link to="/capabilities">{t("plans.back")}</Link>
         {can("edit") && (
           <Button onClick={() => setDraft({})}>{t("plans.create")}</Button>
         )}

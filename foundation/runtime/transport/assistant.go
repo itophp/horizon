@@ -65,7 +65,7 @@ func (a *assistantAdapter) Agent(ctx context.Context, payload *genassistant.Agen
 		if err != nil {
 			return nil, problem(err)
 		}
-		out := &genassistant.AssistantAgentReply{Content: reply.Content, Tools: reply.Tools, Model: reply.Model, Mode: reply.Mode, RunID: &reply.RunID}
+		out := &genassistant.AssistantAgentReply{Content: reply.Content, Tools: reply.Tools, ApprovalIds: reply.ApprovalIDs, Model: reply.Model, Mode: reply.Mode, RunID: &reply.RunID}
 		if reply.Call != nil {
 			out.ResumeToken = &reply.Token
 			out.PageCall = &genassistant.AssistantToolCall{ID: reply.Call.ID, Name: reply.Call.Name, Arguments: reply.Call.Arguments}
@@ -76,7 +76,7 @@ func (a *assistantAdapter) Agent(ctx context.Context, payload *genassistant.Agen
 	if err != nil {
 		return nil, problem(err)
 	}
-	return &genassistant.AssistantAgentReply{Content: reply.Content, Tools: reply.Tools, Model: reply.Model, Mode: reply.Mode}, nil
+	return &genassistant.AssistantAgentReply{Content: reply.Content, Tools: reply.Tools, ApprovalIds: reply.ApprovalIDs, Model: reply.Model, Mode: reply.Mode}, nil
 }
 
 func (a *assistantAdapter) Workflow(ctx context.Context, payload *genassistant.WorkflowPayload) (*genassistant.AssistantAgentReply, error) {

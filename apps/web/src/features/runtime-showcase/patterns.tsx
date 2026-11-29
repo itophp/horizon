@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -195,35 +200,47 @@ export function ComponentPatterns() {
             </Tooltip>
           </div>
           <p role="status">{message}</p>
-          <details open>
-            <summary>{t("tree")}</summary>
-            <ul className="sc-tree">
-              <li>
-                <details open>
-                  <summary>{t("patternLabel3")}</summary>
-                  <ul>
-                    <li>
-                      <Checkbox aria-label={t("patternLabel4")} />
-                      {t("patternLabel5")}
-                    </li>
-                    <li>
-                      <Checkbox aria-label={t("patternLabel6")} />
-                      {t("patternLabel7")}
-                    </li>
-                  </ul>
-                </details>
-              </li>
-              <li>
-                <details>
-                  <summary>{t("patternLabel8")}</summary>
-                  <ul>
-                    <li>{t("patternLabel9")}</li>
-                    <li>{t("patternLabel10")}</li>
-                  </ul>
-                </details>
-              </li>
-            </ul>
-          </details>
+          <Collapsible defaultOpen>
+            <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+              {t("tree")}
+            </CollapsibleTrigger>
+            <CollapsibleContent keepMounted>
+              <ul className="sc-tree">
+                <li>
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+                      {t("patternLabel3")}
+                    </CollapsibleTrigger>
+                    <CollapsibleContent keepMounted>
+                      <ul>
+                        <li>
+                          <Checkbox aria-label={t("patternLabel4")} />
+                          {t("patternLabel5")}
+                        </li>
+                        <li>
+                          <Checkbox aria-label={t("patternLabel6")} />
+                          {t("patternLabel7")}
+                        </li>
+                      </ul>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </li>
+                <li>
+                  <Collapsible>
+                    <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+                      {t("patternLabel8")}
+                    </CollapsibleTrigger>
+                    <CollapsibleContent keepMounted>
+                      <ul>
+                        <li>{t("patternLabel9")}</li>
+                        <li>{t("patternLabel10")}</li>
+                      </ul>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </li>
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
           <label className="sc-field">
             {t("upload")}
             <Input

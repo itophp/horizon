@@ -4,7 +4,7 @@
 
 部署交付可信代码和声明基线；数据库保存租户不可变应用版本，当前发布指针决定生效内容。Runtime 文档格式为 2.2，兼容旧格式的内存转换。Entity、Capability、SQL、组件实现和 Workflow 代码仍由正常部署交付，数据库只保存声明及固定代码引用，不执行脚本或远程代码。
 
-本轮使用现有 Capability Gateway、IAM/Policy、Plugin Manager、Eino ADK/Workflow、检查点、Outbox、TanStack Query、React Hook Form/Zod 和生成 SDK。没有新增依赖。Memory Center 继续沿用现有权限与渠道规则，不是定义或发布状态的事实源，其人工专用能力未加入设计 Agent。
+本轮使用现有 Capability Gateway、IAM/Policy、Plugin Manager、Eino ADK/Workflow、检查点、Outbox、TanStack Query、React Hook Form/Zod 和生成 SDK。没有新增依赖。Memory Center 继续沿用现有权限与渠道规则，不是定义或发布状态的事实源，其管理能力按 Gateway 权限和风险审批调用。
 
 ## 存储和版本
 
@@ -18,7 +18,7 @@
 
 ## 解析、启动和生命周期
 
-应用/页面解析、Provider、Action、语义上下文、AgentProfile、工具发现及调用新鲜度检查读取数据库已发布快照。内存目录仅用于可信代码可用性、部署基线和离线校验；数据库缺失时不回退为默认启用。
+应用/页面解析、Provider、Action、语义上下文及调用新鲜度检查读取数据库已发布快照。内存目录仅用于可信代码可用性、部署基线和离线校验。AI 工作台与内嵌助手直接从 Gateway 发现当前身份可调用的业务能力，应用生命周期检查仍使用数据库的安装、启用和发布状态。历史定义中的 `agentTools` 可读取，解析时会丢弃该字段。
 
 启动在就绪前通过固定 `application.runtime.catalog.reconcile` 能力登记部署快照。Gateway 和执行端同时限制系统账号及事件来源，自动化发现排除此能力。租户事务锁、唯一键与 Gateway 幂等避免重复登记；同部署重启不生成版本，也不覆盖业务应用的已发布定制。新租户通过显式初始化模板在事务内建立基线与发布指针。
 
@@ -35,7 +35,7 @@
 固定能力包括 definition 的 list/get/history/inspect/contracts/validate/diff/preview/create/propose/publish/discard/rollback/rebase，以及 baselines/rebase.check。定义仍只由模块 Entries 注册一次。
 
 - `applications:read` 读取授权定义；`applications:design` 为正式设计权限；`applications:manage` 管理发布、回退及生命周期。新权限不能临时申请，不自动授予普通角色。
-- 发布/回退为 high、manual-only、HumanUI-only。设计 Agent 固定工具集不含发布、回退、安装和权限管理。
+- 发布/回退为高风险能力，Agent 发起时须经 Gateway 确认。设计 Agent 固定工具集不含发布、回退、安装和权限管理。
 - 设计者与发布者都按当前正式权限重新验证引用。内层 Gateway 仍强制字段、范围、风险与来源；声明不能移除可信扩展的权限/依赖或覆盖能力政策。
 - 新应用由服务器生成稳定 ID，路由限定 `/apps/<slug>`；创建和首次发布保持停用，须显式启用。
 - 应用自有文本通过 `$app:key` 绑定到独立本地命名空间，要求双语完整；其他翻译只引用可信部署已有键。主题仅允许本应用前缀及受限 CSS 值。资源按不可变版本加载和释放。

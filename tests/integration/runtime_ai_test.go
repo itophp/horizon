@@ -13,16 +13,16 @@ import (
 )
 
 func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
-	handler, pool, rootAccount := iamFixture(t)
+	handler, pool, _ := iamFixture(t)
 	root := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	const plugin = "com.horizon.projects"
 	upgradeProjects := func(client iamClient) {
 		t.Helper()
 		installation := invokeCapability(t, client, "application.runtime.installation.get", map[string]any{"input": map[string]any{"pluginId": plugin}})
 		current := installation.Data.(map[string]any)["installation"].(map[string]any)
-		if current["version"] != "2.0.2" {
+		if current["version"] != "2.0.4" {
 			upgrade := invokeCapability(t, client, "application.runtime.installation.upgrade", map[string]any{
-				"input": map[string]any{"pluginId": plugin, "version": "2.0.2", "revision": current["revision"]}, "idempotencyKey": "runtime-ai-upgrade",
+				"input": map[string]any{"pluginId": plugin, "version": "2.0.4", "revision": current["revision"]}, "idempotencyKey": "runtime-ai-upgrade",
 			})
 			if upgrade.Status != "succeeded" {
 				t.Fatal(upgrade)
@@ -46,7 +46,7 @@ func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
 	}
 	ref := resolve(root)
 	body := map[string]any{"version": "1.0.0", "input": map[string]any{"componentId": "project-list", "sceneId": "aiRisk", "recordId": id}}
-	path := "/api/capabilities/" + ar.AnalyzeCapability + "/invocations"
+	path := "/api/capabilities/" + ar.AnalyzeCapability
 	checkStatus(t, root.request(t, http.MethodPost, path, body, true), http.StatusForbidden)
 
 	body["runtime"] = ref
@@ -68,14 +68,18 @@ func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
 
 	roleResponse := root.invoke(t, "identity.role.create", map[string]any{
 		"name": "Project reader", "code": "runtime-ai-reader", "description": "", "status": "active",
-		"grants": []map[string]any{{"permission": "projects:read", "effect": "allow", "scope": "ALL"}},
+		"grants": []map[string]any{{"permission": "project.list", "effect": "allow", "scope": "ALL"}},
 	}, true)
 	checkSucceeded(t, roleResponse)
 	role := decodeData[genidentity.RoleRecord](t, roleResponse)
-	checkSucceeded(t, root.invoke(t, "identity.account.create", map[string]any{
+	readerResponse := root.invoke(t, "identity.account.create", map[string]any{
 		"username": "ai-project-reader", "fullName": "Project reader", "email": "", "initialStatus": "active",
-		"organizationId": rootAccount.OrganizationID, "departmentId": rootAccount.DepartmentID,
-		"roleIds": []int64{role.ID}, "overrides": []map[string]any{}, "password": "TestOnly!2026Secure",
+		"password": "TestOnly!2026Secure",
+	}, true)
+	checkSucceeded(t, readerResponse)
+	readerAccount := decodeData[genidentity.AccountRecord](t, readerResponse)
+	checkIAMInvocation(t, root.invoke(t, "identity.roleGrant.create", map[string]any{
+		"accountId": readerAccount.ID, "roleId": role.ID, "minutes": 30, "reason": "Runtime analysis fixture",
 	}, true))
 	reader := loginIAM(t, handler, "ai-project-reader")
 	body["runtime"] = resolve(reader)
@@ -84,7 +88,7 @@ func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
 	if _, err := identity.Bootstrap(t.Context(), pool, "tenant-ai-other", "ai-other-admin", "TestOnly!2026Secure"); err != nil {
 		t.Fatal(err)
 	}
-	other := loginIAM(t, handler, "ai-other-admin")
+	other := loginTenantIAM(t, handler, "ai-other-admin", "tenant-ai-other")
 	upgradeProjects(other)
 	body["runtime"] = resolve(other)
 	failed := invokeCapability(t, other, ar.AnalyzeCapability, body)

@@ -41,7 +41,7 @@ type departmentInput struct {
 }
 
 func (s *structureService) permanentDepartmentAuthority(ctx context.Context, id, parent, org int64) error {
-	_, scope, err := s.iam.Authorize(ctx, "departments:update", true)
+	_, scope, err := s.iam.Authorize(ctx, "identity.department.update", true)
 	if err != nil {
 		return contracts.Problem("forbidden")
 	}
@@ -56,7 +56,7 @@ func (s *structureService) permanentDepartmentAuthority(ctx context.Context, id,
 }
 
 func (s *structureService) UpdateOrganization(ctx context.Context, payload *organizationInput) (*genidentity.OrganizationRecord, error) {
-	_, scope, err := s.iam.Authorize(ctx, "organizations:update", false)
+	_, scope, err := s.iam.Authorize(ctx, "identity.organization.update", false)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (s *structureService) validateDepartment(ctx context.Context, p *iam.Princi
 	return nil
 }
 func (s *structureService) CreateDepartment(ctx context.Context, payload *departmentInput) (*genidentity.DepartmentRecord, error) {
-	p, scope, err := s.iam.Authorize(ctx, "departments:create", false)
+	p, scope, err := s.iam.Authorize(ctx, "identity.department.create", false)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (s *structureService) CreateDepartment(ctx context.Context, payload *depart
 	return record, iam.MapStorageError(err)
 }
 func (s *structureService) UpdateDepartment(ctx context.Context, payload *departmentInput) (*genidentity.DepartmentRecord, error) {
-	p, scope, err := s.iam.Authorize(ctx, "departments:update", false)
+	p, scope, err := s.iam.Authorize(ctx, "identity.department.update", false)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +152,7 @@ func (s *structureService) UpdateDepartment(ctx context.Context, payload *depart
 	return record, iam.MapStorageError(err)
 }
 func (s *structureService) DeleteDepartment(ctx context.Context, payload *structureDeleteInput) error {
-	_, scope, err := s.iam.Authorize(ctx, "departments:delete", false)
+	_, scope, err := s.iam.Authorize(ctx, "identity.department.delete", false)
 	if err != nil {
 		return err
 	}

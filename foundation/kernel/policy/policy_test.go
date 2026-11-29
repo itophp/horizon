@@ -15,7 +15,7 @@ func definition(risk contracts.Risk, approval contracts.Approval) contracts.Defi
 }
 
 func TestHumanClicksRunDirectly(t *testing.T) {
-	caller := contracts.Caller{Grants: []string{"test:write"}}
+	caller := contracts.Caller{Grants: []string{"test.action"}}
 	high := definition(contracts.RiskHigh, contracts.ApprovalConfirm)
 	decision := Admit(high, caller, contracts.OriginHumanUI)
 	if !decision.Allowed || decision.Approval != contracts.ApprovalAuto {
@@ -24,7 +24,7 @@ func TestHumanClicksRunDirectly(t *testing.T) {
 }
 
 func TestAutomationMustConfirmHighRisk(t *testing.T) {
-	caller := contracts.Caller{Grants: []string{"test:write"}}
+	caller := contracts.Caller{Grants: []string{"test.action"}}
 	high := definition(contracts.RiskHigh, contracts.ApprovalConfirm)
 	for _, origin := range []contracts.Origin{contracts.OriginCapability, contracts.OriginAgent, contracts.OriginWorkflow, contracts.OriginEvent, contracts.OriginAPI, contracts.OriginAutomation} {
 		decision := Admit(high, caller, origin)
@@ -35,7 +35,7 @@ func TestAutomationMustConfirmHighRisk(t *testing.T) {
 }
 
 func TestSameMediumRiskCapabilityUsesOriginPolicy(t *testing.T) {
-	caller := contracts.Caller{Grants: []string{"test:write"}}
+	caller := contracts.Caller{Grants: []string{"test.action"}}
 	medium := definition(contracts.RiskMedium, contracts.ApprovalConfirm)
 
 	if decision := Admit(medium, caller, contracts.OriginHumanUI); !decision.Allowed || decision.Approval != contracts.ApprovalAuto {
@@ -47,7 +47,7 @@ func TestSameMediumRiskCapabilityUsesOriginPolicy(t *testing.T) {
 }
 
 func TestCriticalIsClosedToAutomation(t *testing.T) {
-	caller := contracts.Caller{Grants: []string{"test:write"}}
+	caller := contracts.Caller{Grants: []string{"test.action"}}
 	critical := definition(contracts.RiskCritical, contracts.ApprovalFourEyes)
 	if decision := Admit(critical, caller, contracts.OriginAgent); decision.Allowed {
 		t.Fatal("agents must never auto-execute critical capabilities")
@@ -78,7 +78,7 @@ func TestPermissionAndForbiddenPolicy(t *testing.T) {
 }
 
 func TestHighRiskDefaultsToConfirmation(t *testing.T) {
-	caller := contracts.Caller{Grants: []string{"test:write"}}
+	caller := contracts.Caller{Grants: []string{"test.action"}}
 	// A definition that forgot to declare confirm must not be silently downgraded.
 	high := definition(contracts.RiskHigh, contracts.ApprovalAuto)
 	if decision := Admit(high, caller, contracts.OriginAgent); decision.Approval != contracts.ApprovalConfirm {

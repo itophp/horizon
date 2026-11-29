@@ -101,15 +101,20 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 			TraceID: traceID, EventIDs: []string{},
 		}, nil
 	}
-	output.Data, err = projectOutput(p, entry.Definition, output.Data)
-	if err != nil {
-		_ = g.finish(ctx, p.TenantID, invocationID, contracts.StatusFailed, nil, "internal", time.Since(started))
-		return nil, err
+	if !p.IsAnonymous() {
+		output.Data, err = projectOutput(p, entry.Definition, output.Data)
+		if err != nil {
+			_ = g.finish(ctx, p.TenantID, invocationID, contracts.StatusFailed, nil, "internal", time.Since(started))
+			return nil, err
+		}
 	}
 	binding := request.executionBinding
 	stored := storedResult{ExecutionBinding: &binding, Data: output.Data, Summary: output.Summary, EventIDs: eventIDs}
 	if entry.Definition.TransientResult {
 		stored.Data = nil
+	}
+	if p.IsAnonymous() {
+		stored.Data, stored.Summary = nil, ""
 	}
 	raw, marshalErr := json.Marshal(stored)
 	if marshalErr != nil {
@@ -186,7 +191,7 @@ func (g *Gateway) execute(ctx context.Context, p *identity.Principal, entry regi
 		if err != nil {
 			return contracts.Output{}, nil, err
 		}
-		if p.MachineCredentialID() != "" || len(authorization.MaskedOutput) > 0 {
+		if p.IsAnonymous() || p.MachineCredentialID() != "" || len(authorization.MaskedOutput) > 0 {
 			output.Data, err = projectOutput(p, entry.Definition, output.Data, authorization.MaskedOutput...)
 			if err != nil {
 				return contracts.Output{}, nil, err
@@ -213,7 +218,7 @@ func (g *Gateway) execute(ctx context.Context, p *identity.Principal, entry regi
 	if err != nil {
 		return contracts.Output{}, nil, err
 	}
-	if len(authorization.MaskedOutput) > 0 {
+	if p.IsAnonymous() || len(authorization.MaskedOutput) > 0 {
 		output.Data, err = projectOutput(p, entry.Definition, output.Data, authorization.MaskedOutput...)
 		if err != nil {
 			return contracts.Output{}, nil, err

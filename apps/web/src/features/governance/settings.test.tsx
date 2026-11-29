@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -57,7 +58,7 @@ const workspace = {
   history: [],
 };
 const mocks = vi.hoisted(() => ({
-  permissions: ["settings:read", "settings:update"],
+  permissions: ["settings.workspace.read", "settings.draft.create"],
   read: vi.fn(),
   savedTheme: "light",
   execute: vi.fn(),
@@ -111,7 +112,7 @@ vi.mock("@/lib/capabilities", async (original) => {
 beforeEach(async () => {
   await changeLanguage("en", false);
   vi.clearAllMocks();
-  mocks.permissions = ["settings:read", "settings:update"];
+  mocks.permissions = ["settings.workspace.read", "settings.draft.create"];
   mocks.savedTheme = "light";
   mocks.workspace.mockResolvedValue(workspace);
   mocks.execute.mockImplementation(async (name, _version, input) => {
@@ -196,9 +197,10 @@ it("submits a settings draft from the Runtime route", async () => {
   const brandingTab = await screen.findByRole("tab", { name: "Branding" });
   await user.click(brandingTab);
   expect(brandingTab).toHaveAttribute("aria-selected", "true");
-  await user.selectOptions(
+  await chooseOption(
+    user,
     await screen.findByRole("combobox", { name: "Product name · Operation" }),
-    "set",
+    "Set value",
   );
   expect(
     screen.queryByRole("combobox", { name: "Brand logo · Operation" }),
@@ -237,7 +239,7 @@ it("submits a settings draft from the Runtime route", async () => {
 });
 
 it("opens the only authorized tab and binds the dictionary list through Runtime", async () => {
-  mocks.permissions = ["dictionaries:read"];
+  mocks.permissions = ["dictionary.list.read"];
   show("/settings?tab=config");
   expect(await screen.findByRole("button", { name: /Priority/ })).toBeVisible();
   expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
@@ -264,7 +266,7 @@ it("shows an access denial when neither settings tab is authorized", async () =>
 });
 
 it("renders workspace settings in preview with write controls disabled", async () => {
-  mocks.permissions.push("settings:publish", "settings:export");
+  mocks.permissions.push("settings.draft.publish", "settings.export.read");
   show("/settings", true);
   await userEvent
     .setup()
@@ -291,13 +293,15 @@ it("saves personal preferences and reapplies the theme without management permis
     expect(screen.getByLabelText("Applied theme")).toHaveTextContent("light"),
   );
   const user = userEvent.setup();
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Theme · Operation" }),
-    "set",
+    "Set value",
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Theme" }),
-    '"dark"',
+    "Dark",
   );
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
@@ -308,9 +312,10 @@ it("saves personal preferences and reapplies the theme without management permis
     "1.0.0",
     { changes: [{ key: "display.theme", operation: "set", value: '"dark"' }] },
   ]);
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Theme · Operation" }),
-    "reset",
+    "Use system default",
   );
   await user.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
@@ -324,7 +329,11 @@ it("saves personal preferences and reapplies the theme without management permis
 });
 
 it("previews a dictionary import and submits a draft from the Runtime table", async () => {
-  mocks.permissions = ["dictionaries:read", "dictionaries:import"];
+  mocks.permissions = [
+    "dictionary.list.read",
+    "dictionary.detail.read",
+    "dictionary.import.draft",
+  ];
   mocks.importPreview.mockResolvedValue({
     status: 200,
     data: {
@@ -374,7 +383,7 @@ it("previews a dictionary import and submits a draft from the Runtime table", as
 });
 
 it("submits a sensitive release with a proof that stays inside the current action", async () => {
-  mocks.permissions.push("settings:publish");
+  mocks.permissions.push("settings.draft.publish");
   mocks.workspace.mockResolvedValue({
     ...workspace,
     drafts: [

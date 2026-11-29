@@ -15,27 +15,31 @@ import (
 
 // Client is the "ai" service client.
 type Client struct {
-	StatusEndpoint             goa.Endpoint
-	RunEndpoint                goa.Endpoint
-	RunStreamEndpoint          goa.Endpoint
-	RunsEndpoint               goa.Endpoint
-	ConversationsEndpoint      goa.Endpoint
-	RunEventsEndpoint          goa.Endpoint
-	RunDetailEndpoint          goa.Endpoint
-	UpdateConversationEndpoint goa.Endpoint
+	StatusEndpoint                 goa.Endpoint
+	RunEndpoint                    goa.Endpoint
+	RunStreamEndpoint              goa.Endpoint
+	RunsEndpoint                   goa.Endpoint
+	ConversationsEndpoint          goa.Endpoint
+	RunEventsEndpoint              goa.Endpoint
+	RunDetailEndpoint              goa.Endpoint
+	RunAttachmentEndpoint          goa.Endpoint
+	ContinueAfterApprovalsEndpoint goa.Endpoint
+	UpdateConversationEndpoint     goa.Endpoint
 }
 
 // NewClient initializes a "ai" service client given the endpoints.
-func NewClient(status, run, runStream, runs, conversations, runEvents, runDetail, updateConversation goa.Endpoint) *Client {
+func NewClient(status, run, runStream, runs, conversations, runEvents, runDetail, runAttachment, continueAfterApprovals, updateConversation goa.Endpoint) *Client {
 	return &Client{
-		StatusEndpoint:             status,
-		RunEndpoint:                run,
-		RunStreamEndpoint:          runStream,
-		RunsEndpoint:               runs,
-		ConversationsEndpoint:      conversations,
-		RunEventsEndpoint:          runEvents,
-		RunDetailEndpoint:          runDetail,
-		UpdateConversationEndpoint: updateConversation,
+		StatusEndpoint:                 status,
+		RunEndpoint:                    run,
+		RunStreamEndpoint:              runStream,
+		RunsEndpoint:                   runs,
+		ConversationsEndpoint:          conversations,
+		RunEventsEndpoint:              runEvents,
+		RunDetailEndpoint:              runDetail,
+		RunAttachmentEndpoint:          runAttachment,
+		ContinueAfterApprovalsEndpoint: continueAfterApprovals,
+		UpdateConversationEndpoint:     updateConversation,
 	}
 }
 
@@ -164,6 +168,43 @@ func (c *Client) RunDetail(ctx context.Context, p *RunDetailPayload) (res *AIRun
 		return
 	}
 	return ires.(*AIRun), nil
+}
+
+// RunAttachment calls the "runAttachment" endpoint of the "ai" service.
+// RunAttachment may return the following errors:
+//   - "unauthenticated" (type *IAMProblem)
+//   - "forbidden" (type *IAMProblem)
+//   - "invalid" (type *IAMProblem)
+//   - "not_found" (type *IAMProblem)
+//   - "unavailable" (type *IAMProblem)
+//   - "internal" (type *IAMProblem)
+//   - error: internal error
+func (c *Client) RunAttachment(ctx context.Context, p *RunAttachmentPayload) (res *AIAttachment, err error) {
+	var ires any
+	ires, err = c.RunAttachmentEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*AIAttachment), nil
+}
+
+// ContinueAfterApprovals calls the "continueAfterApprovals" endpoint of the
+// "ai" service.
+// ContinueAfterApprovals may return the following errors:
+//   - "unauthenticated" (type *IAMProblem)
+//   - "forbidden" (type *IAMProblem)
+//   - "invalid" (type *IAMProblem)
+//   - "not_found" (type *IAMProblem)
+//   - "unavailable" (type *IAMProblem)
+//   - "internal" (type *IAMProblem)
+//   - error: internal error
+func (c *Client) ContinueAfterApprovals(ctx context.Context, p *ContinueAfterApprovalsPayload) (res *AIApprovalContinuation, err error) {
+	var ires any
+	ires, err = c.ContinueAfterApprovalsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*AIApprovalContinuation), nil
 }
 
 // UpdateConversation calls the "updateConversation" endpoint of the "ai"

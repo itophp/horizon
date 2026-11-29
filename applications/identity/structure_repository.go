@@ -72,8 +72,8 @@ func ReadDirectoryStructure(ctx context.Context, service *iam.Service, q *dbgen.
 	repo := &structureRepository{q: q}
 	organizations := []*genidentity.OrganizationRecord{}
 	departments := []*genidentity.DepartmentRecord{}
-	if actor.Can("organizations:read") {
-		scope, err := service.ScopeFor(ctx, actor, "organizations:read", false)
+	if actor.Can("identity.organizations.read") {
+		scope, err := service.ScopeFor(ctx, actor, "identity.organizations.read", false)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -89,8 +89,8 @@ func ReadDirectoryStructure(ctx context.Context, service *iam.Service, q *dbgen.
 			organizations = append(organizations, item)
 		}
 	}
-	if actor.Can("departments:read") {
-		scope, err := service.ScopeFor(ctx, actor, "departments:read", false)
+	if actor.Can("identity.departments.read") {
+		scope, err := service.ScopeFor(ctx, actor, "identity.departments.read", false)
 		if err != nil {
 			return nil, nil, err
 		}

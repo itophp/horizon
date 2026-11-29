@@ -12,7 +12,7 @@ func TestFieldPoliciesRejectWritesAndProjectNestedOutputWithoutMutation(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := contracts.Definition{InputAccess: []contracts.FieldAccess{{Path: "items.secret", Permission: "articles:review"}}, OutputAccess: []contracts.FieldAccess{{Path: "items.secret", Permission: "articles:review"}}}
+	d := contracts.Definition{InputAccess: []contracts.FieldAccess{{Path: "items.secret", Permission: "article.decide"}}, OutputAccess: []contracts.FieldAccess{{Path: "items.secret", Permission: "article.decide"}}}
 	input := contracts.Input{"items": []any{map[string]any{"name": "allowed", "secret": "private"}}}
 	if err = checkInputAccess(principal, d, input); err == nil {
 		t.Fatal("unauthorized nested write accepted")

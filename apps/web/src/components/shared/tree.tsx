@@ -47,7 +47,8 @@ export function TreePanel({
 }) {
   const allSelected = selectedKey === "";
   const node = (item: TreeItem, child = false) => (
-    <button
+    <Button
+      variant="ghost"
       type="button"
       key={item.key}
       className={`tree-node ${child ? "tree-child " : ""}${
@@ -59,7 +60,7 @@ export function TreePanel({
       {item.icon}
       <span>{item.label}</span>
       {item.badge !== undefined && <small>{item.badge}</small>}
-    </button>
+    </Button>
   );
   return (
     <aside className="admin-panel tree-panel">
@@ -68,7 +69,8 @@ export function TreePanel({
         {title}
       </div>
       {allLabel !== undefined && (
-        <button
+        <Button
+          variant="ghost"
           type="button"
           className={`tree-node ${allSelected ? "selected" : ""}`}
           aria-pressed={allSelected}
@@ -80,7 +82,7 @@ export function TreePanel({
           {allIcon}
           <span>{allLabel}</span>
           {allCount !== undefined && <small>{allCount}</small>}
-        </button>
+        </Button>
       )}
       <div>
         {items.map((item) => (
@@ -168,7 +170,8 @@ export function TreeTable<T>({
                           style={{ paddingLeft: row.depth * 19 }}
                         >
                           {row.hasChildren ? (
-                            <button
+                            <Button
+                              variant="ghost"
                               type="button"
                               aria-label={
                                 collapsed ? labels.expand : labels.collapse
@@ -180,7 +183,7 @@ export function TreeTable<T>({
                               ) : (
                                 <ChevronDown size={13} />
                               )}
-                            </button>
+                            </Button>
                           ) : (
                             <span className="tree-spacer" />
                           )}

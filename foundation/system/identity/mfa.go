@@ -36,8 +36,7 @@ func mfaStatusDefinition() contracts.Definition {
 		Description: "Read the current login account's authenticator status and unused recovery-code count without exposing secrets.",
 		Domain:      "identity", Entity: "totp_credential", Layer: contracts.LayerAtomic, Executor: "go:identity.mfa.status",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
-		Tags: []string{"identity", "manual-only", contracts.AuthenticatedActionTag}, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
-		Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{
+		Tags: []string{"identity", contracts.AuthenticatedActionTag}, Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{
 			"enabled": {Type: "boolean"}, "pending": {Type: "boolean"}, "recoveryRemaining": {Type: "integer"},
 		}, "enabled", "pending", "recoveryRemaining"),
 	}
@@ -66,8 +65,7 @@ func mfaEnrollDefinition() contracts.Definition {
 		Domain:      "identity", Entity: "totp_credential", Layer: contracts.LayerAtomic,
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto, TransientResult: true,
 		Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
-		Tags:        []string{"identity", "manual-only", contracts.AuthenticatedActionTag}, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
-		Executor: "go:identity.mfa.enroll", SuccessEvents: []string{"identity.mfa.enrollment.started"},
+		Tags:        []string{"identity", contracts.AuthenticatedActionTag}, Executor: "go:identity.mfa.enroll", SuccessEvents: []string{"identity.mfa.enrollment.started"},
 		Input:  contracts.Object(map[string]*contracts.Schema{"password": contracts.Str(1, 128)}, "password"),
 		Output: contracts.Object(map[string]*contracts.Schema{"uri": {Type: "string"}, "secret": {Type: "string"}, "expiresAt": {Type: "string"}}, "uri", "secret", "expiresAt"),
 	}
@@ -76,11 +74,11 @@ func mfaEnrollDefinition() contracts.Definition {
 func mfaActivateDefinition() contracts.Definition {
 	definition := identityWrite("identity.mfa.activate", "Activate authenticator", "Confirm an enrollment with a valid code and issue single-use recovery codes.",
 		"totp_credential", "", []string{mfaActivated},
-		contracts.Object(map[string]*contracts.Schema{"code": contracts.Str(6, 6)}, "code"))
+		contracts.Object(map[string]*contracts.Schema{"code": contracts.ConfidentialField(contracts.Str(6, 6))}, "code"))
 	definition.Entities = []string{"totp_credential", "mfa_recovery_code"}
 	definition.TransientResult = true
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = append(definition.Tags, "manual-only", contracts.AuthenticatedActionTag)
+
+	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"recoveryCodes": {Type: "array", Items: &contracts.Schema{Type: "string"}}}, "recoveryCodes")
 	return definition
 }

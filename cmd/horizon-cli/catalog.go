@@ -97,7 +97,8 @@ func loadCatalogKind(kind string) (catalog, *registry.Registry, error) {
 
 func runtimeItems(kind string, versions []ar.ApplicationV2) []item {
 	items := []item{}
-	for _, a := range versions {
+	for _, version := range versions {
+		a := ar.WithPageGrid(version)
 		if kind != "page" {
 			items = append(items, item{Kind: "application", ID: a.ID, Version: a.Version, Title: a.Protocol.LabelKey, Route: a.Protocol.Route, Description: fmt.Sprintf("Runtime application %s from %s with %d V3 pages.", a.ID, a.Source, len(a.Protocol.Pages)), Definition: a})
 		}

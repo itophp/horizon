@@ -45,6 +45,7 @@ type Run struct {
 	Model              string
 	InstructionVersion string
 	Question           string
+	HasAttachment      bool
 	Answer             string
 	Status             string
 	ErrorCode          string

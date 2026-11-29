@@ -36,6 +36,7 @@ func TestExecutionPlanInspectionAndTraceIsolation(t *testing.T) {
 		plans.Definitions[e.Definition.Key()] = e.Definition
 	}
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}
@@ -98,7 +99,7 @@ func TestExecutionPlanInspectionAndTraceIsolation(t *testing.T) {
 	}
 	limitedAccount := *p.Account
 	limitedAccount.IsAdmin = false
-	limited, e := iam.NewPrincipal(&limitedAccount, p.TenantID, []*gen.PermissionGrant{{Permission: "example:archive", Effect: "allow"}, {Permission: "executionPlans:read", Effect: "allow"}})
+	limited, e := iam.NewPrincipal(&limitedAccount, p.TenantID, []*gen.PermissionGrant{{Permission: "example.record.archive", Effect: "allow"}, {Permission: "execution.plan.list", Effect: "allow"}})
 	if e != nil {
 		t.Fatal(e)
 	}

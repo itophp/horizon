@@ -34,6 +34,7 @@ func TestAutomationApprovalBooking(t *testing.T) {
 		PublicWorkspace: "tenant-a",
 	})
 	catalog := registry.New(notifications.New(core).Entries())
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatalf("catalog invalid: %v", err)
 	}

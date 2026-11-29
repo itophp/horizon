@@ -120,6 +120,7 @@
   "management": "Management only",
   "visibility": "Visibility",
   "consumerPermission": "Additional consumer permission",
+  "consumerPermissionInvalid": "Enter a capability name (for example dictionary.options.read) or a kernel meta permission (access:manage, temporary:approve, capability:approve, assistant:use).",
   "allowExtensions": "Allow lower scopes to add items",
   "status": "Status",
   "active": "Active",
@@ -544,5 +545,15 @@
     "bind": "Change binding",
     "rollback": "Roll back binding",
     "records": "Read own execution records"
-  }
+  },
+  "menusTab": "Menu management",
+  "menusHint": "Adjust the order of the entries in your sidebar.",
+  "menusSave": "Save order",
+  "menusApplication": "Application",
+  "menusEmpty": "No menus are available for your account.",
+  "menusSaved": "Menu order saved.",
+  "menusDefault": "Default order",
+  "menusOrdered": "Position {{sort}}",
+  "menusMoveUp": "Move up",
+  "menusMoveDown": "Move down"
 }

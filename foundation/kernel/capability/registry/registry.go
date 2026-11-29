@@ -49,6 +49,12 @@ func New(entries []Entry) *Registry {
 			r.err = contracts.Problem("invalid")
 			return r
 		}
+		if definition.AllowsAnonymous() && !definition.ReadOnly && entry.Handler.ExecuteTx == nil {
+			r.err = contracts.Problem("invalid")
+			return r
+		}
+		entry.Definition.AllowedOrigins = slices.Clone(definition.AllowedOrigins)
+		entry.Definition.SecureInputFields = slices.Clone(definition.SecureInputFields)
 		entry.Definition.RowFilterAttributes = slices.Clone(definition.RowFilterAttributes)
 		if _, exists := r.byKey[definition.Key()]; exists {
 			r.err = contracts.Problem("invalid")
@@ -70,20 +76,17 @@ func New(entries []Entry) *Registry {
 		})
 	}
 	for _, entry := range r.byKey {
-		internal, manual, parents := false, false, []string{}
+		internal, parents := false, []string{}
 		for _, tag := range entry.Definition.Tags {
 			if tag == "internal-only" {
 				internal = true
-			}
-			if tag == "manual-only" {
-				manual = true
 			}
 			if strings.HasPrefix(tag, "parent:") {
 				parents = append(parents, strings.TrimPrefix(tag, "parent:"))
 			}
 		}
 		if internal {
-			if manual || len(parents) != 1 || entry.Definition.Layer != contracts.LayerAtomic {
+			if len(parents) != 1 || entry.Definition.Layer != contracts.LayerAtomic {
 				r.err = contracts.Problem("invalid")
 				return r
 			}
@@ -147,7 +150,7 @@ func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
 			continue
 		}
 		seen[definition.Name] = true
-		if caller.Allowed(definition.Permission) && definition.Approval != contracts.ApprovalForbidden {
+		if caller.Allowed(definition.Authority()) && definition.Approval != contracts.ApprovalForbidden {
 			out = append(out, definition)
 		}
 	}
@@ -159,7 +162,7 @@ func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
 func (r *Registry) DiscoverAutomated(caller contracts.Caller) []contracts.Definition {
 	definitions := r.Discover(caller)
 	return slices.DeleteFunc(definitions, func(d contracts.Definition) bool {
-		return slices.Contains(d.Tags, "manual-only") || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only")
+		return d.AllowsAnonymous() || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only")
 	})
 }
 

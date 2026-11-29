@@ -23,12 +23,16 @@ vi.mock("@/features/identity/auth", () => ({
     account: { id: 1 },
 
     authorizationVersion: 1,
+    // Reading definitions, proposing, validating and publishing are separate
+    // grants of the application definition.
     permissions: [
-      "applications:read",
-      "applications:design",
-      "applications:manage",
+      "application.runtime.definition.list",
+      "application.runtime.definition.get",
+      "application.runtime.definition.validate",
+      "application.runtime.definition.propose",
+      "application.runtime.definition.publish",
       "assistant:use",
-      "orchestration:run",
+      "orchestration.workflow.run",
     ],
   }),
 }));

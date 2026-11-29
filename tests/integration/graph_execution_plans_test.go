@@ -120,6 +120,7 @@ func runGraphPlanCase(t *testing.T, fake *riskGraphModel, success bool, wantCall
 		plans.Definitions[entry.Definition.Key()] = entry.Definition
 	}
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}
@@ -171,7 +172,7 @@ func runGraphPlanCase(t *testing.T, fake *riskGraphModel, success bool, wantCall
 		}
 	}
 	// Node tools must remain within the caller's current formal permission set.
-	limited, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example:archive", Effect: "allow"}})
+	limited, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example.record.archive", Effect: "allow"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +188,7 @@ func runGraphPlanCase(t *testing.T, fake *riskGraphModel, success bool, wantCall
 		t.Fatal(err)
 	}
 	// Source-read permission does not replace authority for the original plan.
-	readOnly, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example:read", Effect: "allow"}})
+	readOnly, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example.record.list", Effect: "allow"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,6 +301,7 @@ func TestStandaloneGraphPlanPreservesReadContractAndRollback(t *testing.T) {
 		plans.Definitions[entry.Definition.Key()] = entry.Definition
 	}
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}

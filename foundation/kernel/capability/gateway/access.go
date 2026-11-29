@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/identity"
@@ -10,13 +11,15 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // MachineDirectEntry checks whether a capability can execute as a bounded machine action.
 func MachineDirectEntry(entry registry.Entry) bool {
 	definition := entry.Definition
 	return definition.MachineCallable && definition.Layer == contracts.LayerAtomic && definition.Permission != "" && definition.Domain != "identity" &&
-		!slices.Contains(definition.Tags, "manual-only") && !slices.Contains(definition.Tags, "system-only") &&
+		!slices.Contains(definition.Tags, "system-only") &&
 		!slices.Contains(definition.Tags, "internal-only") &&
 		!definition.TransientResult && entry.Handler.ExecuteTx != nil &&
 		definition.Risk != contracts.RiskCritical && definition.Approval != contracts.ApprovalForbidden
@@ -33,7 +36,7 @@ func serviceAutomationTarget(entry registry.Entry) bool {
 func (g *Gateway) ValidateServiceAutomationTarget(p *identity.Principal, name, version string, input contracts.Input) error {
 	entry, ok := g.registry.Resolve(name, version)
 	if !ok || version == "" || !serviceAutomationTarget(entry) ||
-		!p.MachineAllows(entry.Definition, input, contracts.OriginAutomation) || !p.Can(entry.Definition.Permission) {
+		!p.MachineAllows(entry.Definition, input, contracts.OriginAutomation) || !p.MayInvoke(entry.Definition) {
 		return contracts.Problem("forbidden")
 	}
 	if err := entry.Definition.Input.Validate(input); err != nil {
@@ -106,7 +109,7 @@ func hasPath(v any, parts []string) bool {
 	return false
 }
 func projectOutput(p *identity.Principal, d contracts.Definition, value any, masks ...string) (any, error) {
-	if len(d.OutputAccess) == 0 && len(masks) == 0 {
+	if len(d.OutputAccess) == 0 && len(masks) == 0 && !p.IsAnonymous() {
 		return value, nil
 	}
 	raw, err := json.Marshal(value)
@@ -124,6 +127,9 @@ func projectOutput(p *identity.Principal, d contracts.Definition, value any, mas
 	}
 	for _, path := range masks {
 		removePath(out, strings.Split(path, "."))
+	}
+	if p.IsAnonymous() && d.Output.ValidateValue(out) != nil {
+		return nil, contracts.Problem("internal")
 	}
 	return out, nil
 }
@@ -143,44 +149,6 @@ func removePath(v any, parts []string) {
 			removePath(item, parts)
 		}
 	}
-}
-
-// DefinitionsFor resolves pinned tool references, including retained versions.
-// It never upgrades a requested tool to the catalog's newest version.
-func (g *Gateway) DefinitionsFor(ctx context.Context, keys []string) ([]contracts.Definition, error) {
-	p, err := identity.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	disabled, err := g.disabledResources(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	out := []contracts.Definition{}
-	for _, key := range keys {
-		name, version, ok := strings.Cut(key, "@")
-		if !ok {
-			return nil, contracts.Problem("invalid")
-		}
-		entry, ok := g.registry.Resolve(name, version)
-		if !ok {
-			return nil, contracts.Problem("invalid")
-		}
-		d := entry.Definition
-		if disabled[d.Entity] || !callerOf(p).Allowed(d.Permission) || !d.AllowsOrigin(contracts.OriginAgent) || g.available(ctx, dbgen.New(g.pool), p, d, false) != nil {
-			continue
-		}
-		d.Input = contracts.AuthorizedSchema(d.Input, d.InputAccess, p.Can)
-		if d.Input == nil {
-			continue
-		}
-		d.Output = contracts.AuthorizedSchema(d.Output, d.OutputAccess, p.Can)
-		if d.Output == nil {
-			continue
-		}
-		out = append(out, d)
-	}
-	return out, nil
 }
 
 func (g *Gateway) disabledResources(ctx context.Context, p *identity.Principal) (map[string]bool, error) {
@@ -220,6 +188,14 @@ func entrySources(entry registry.Entry, input contracts.Input) ([]contracts.Acti
 }
 func (g *Gateway) checkEntry(ctx context.Context, q *dbgen.Queries, p *identity.Principal, entry registry.Entry, request Request, lock bool) error {
 	definition := entry.Definition
+	if p.IsAnonymous() {
+		if _, err := q.IAMActiveAnonymousWorkspace(ctx, p.TenantID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return contracts.Problem("not_found")
+			}
+			return contracts.Problem("unavailable")
+		}
+	}
 	if p.ActingOrganization.OrganizationID != 0 && !slices.Contains(definition.Tags, contracts.OrganizationScopedTag) {
 		return contracts.Problem("forbidden")
 	}
@@ -259,7 +235,7 @@ func (g *Gateway) checkEntry(ctx context.Context, q *dbgen.Queries, p *identity.
 			}
 		}
 		authorization := identity.AuthorizationInput{
-			Principal: p, Action: definition.Name, Permission: definition.Permission, Resource: definition.Entity, Environment: origin,
+			Principal: p, Action: definition.Name, Permission: definition.Authority(), Resource: definition.Entity, Environment: origin,
 		}
 		authorization.ApplyCapabilityFields(definition)
 		resourceID := definition.ResourceAttributeID

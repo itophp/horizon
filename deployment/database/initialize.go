@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed init.sql
+//go:embed init.sql runtime_table_columns.sql runtime_menu_orders.sql runtime_permission_versions.sql capability_anonymous_origin.sql runtime_knowledge.sql
 var Files embed.FS
 
 type Options struct {
@@ -41,7 +41,7 @@ func Initialize(ctx context.Context, url string, options Options) (bool, error) 
 			return err
 		}
 		if baselineExists {
-			return nil
+			return applySchemaUpdates(ctx, tx)
 		}
 		if schemaInUse {
 			return errors.New("Horizon initialization requires an empty database schema")
@@ -66,8 +66,24 @@ func Initialize(ctx context.Context, url string, options Options) (bool, error) 
 		if _, err := tx.Exec(ctx, string(baseline)); err != nil {
 			return fmt.Errorf("apply initialization SQL: %w", err)
 		}
+		if err := applySchemaUpdates(ctx, tx); err != nil {
+			return err
+		}
 		initialized = true
 		return nil
 	})
 	return initialized && err == nil, err
+}
+
+func applySchemaUpdates(ctx context.Context, tx pgx.Tx) error {
+	for _, name := range []string{"runtime_table_columns.sql", "runtime_menu_orders.sql", "runtime_permission_versions.sql", "capability_anonymous_origin.sql", "runtime_knowledge.sql"} {
+		sql, err := Files.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, string(sql)); err != nil {
+			return fmt.Errorf("apply %s: %w", name, err)
+		}
+	}
+	return nil
 }

@@ -75,6 +75,7 @@
       "api": "外部 API",
       "event": "事件",
       "approval": "审批",
+      "anonymous": "匿名访问",
       "capability": "能力组合"
     },
     "status": {

@@ -60,16 +60,14 @@ func requireSystem(ctx context.Context) (*identity.Principal, error) {
 		return nil, contracts.Problem("unauthenticated")
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || meta.Origin != contracts.OriginEvent || p.Account.ID != 0 || !p.Can("drive:cleanup") {
+	if !ok || meta.Origin != contracts.OriginEvent || p.Account.ID != 0 ||
+		!(p.Can("drive.cleanup.claim") || p.Can("drive.cleanup.batch") || p.Can("drive.cleanup.upload")) {
 		return nil, contracts.Problem("forbidden")
 	}
 	return p, nil
 }
 
 func (m *Module) requestPurge(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")

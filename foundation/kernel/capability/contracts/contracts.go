@@ -55,6 +55,7 @@ const (
 	OriginAPI        Origin = "api"
 	OriginEvent      Origin = "event"
 	OriginApproval   Origin = "approval"
+	OriginAnonymous  Origin = "anonymous"
 	// OriginAutomation identifies scheduled work launched by the runtime.
 	// Direct Gateway calls from this origin require a Service credential and
 	// a low-risk capability with an explicit origin opt-in.
@@ -92,29 +93,36 @@ const OrganizationScopedTag = "organization-scoped"
 
 type Definition struct {
 	// Installation/Application are deployment-owned activation references, never client authority.
-	AllowedOrigins []Origin
-	Installation   string
-	Application    string
-	InputAccess    []FieldAccess
-	OutputAccess   []FieldAccess
-	Layer          Layer
-	Kind           Kind
-	Reads          []string
-	Writes         []string
-	Effect         Effect
-	RetrySafe      bool
-	Name           string
-	Version        string
-	Title          string
-	Description    string
-	Domain         string
-	Entity         string
+	AllowedOrigins    []Origin
+	Installation      string
+	Application       string
+	InputAccess       []FieldAccess
+	OutputAccess      []FieldAccess
+	SecureInputFields []string `json:",omitempty"`
+	Layer             Layer
+	Kind              Kind
+	Reads             []string
+	Writes            []string
+	Effect            Effect
+	RetrySafe         bool
+	Name              string
+	Version           string
+	Title             string
+	Description       string
+	Domain            string
+	Entity            string
 	// Entities lists every business object this capability reads or writes, the
 	// primary Entity first. Empty means the capability touches exactly one
 	// entity, which keeps single-entity capabilities unchanged.
-	Entities    []string
-	Input       *Schema
-	Output      *Schema
+	Entities []string
+	Input    *Schema
+	Output   *Schema
+	// Permission names the capability's policy group: the scope and temporary
+	// eligibility policy declared by the owning module, and the key a plugin
+	// manifest must reference. It is never the grant a caller holds; the
+	// grantable permission point of a capability is its own name, see
+	// Authority. Empty means the capability is gated by other means (tags,
+	// bindings, caller scope) and needs no grant.
 	Permission  string
 	Risk        Risk
 	Approval    Approval
@@ -142,6 +150,16 @@ type Definition struct {
 
 // Key identifies a capability version.
 func (d Definition) Key() string { return d.Name + "@" + d.Version }
+
+// Authority is the permission a caller must hold to invoke this capability:
+// the capability's own name, so every capability is the finest grantable
+// permission point. It is empty exactly when Permission is empty.
+func (d Definition) Authority() string {
+	if d.Permission == "" {
+		return ""
+	}
+	return d.Name
+}
 
 // ToolName is the model facing name. Chat completion tool names only accept word
 // characters, so the dotted capability name is flattened.
@@ -273,7 +291,11 @@ func (d Definition) Redact(in Input) map[string]any {
 	out := map[string]any{}
 	for _, key := range d.Loggable {
 		value, ok := in[key]
-		if !ok {
+		var field *Schema
+		if d.Input != nil {
+			field = d.Input.Properties[key]
+		}
+		if !ok || confidentialField(key, field) || field.NeedsConfidentialInput(value) {
 			continue
 		}
 		if text, isText := value.(string); isText {
@@ -317,8 +339,24 @@ func (d Definition) Validate() error {
 func (d Definition) Problems() []string {
 	var out []string
 	out = append(out, d.taxonomyProblems()...)
-	if d.TransientResult && !d.ReadOnly && (d.Layer != LayerAtomic || !slices.Contains(d.Tags, "manual-only")) {
-		out = append(out, "transient writes must be atomic and manual-only")
+	if len(d.SecureInputFields) > 0 && !d.validSecureInput() {
+		out = append(out, "secure input requires an idempotent atomic write with required confidential string fields and a public result")
+	}
+	if d.AllowsAnonymous() {
+		if len(d.AllowedOrigins) != 1 || d.Layer != LayerAtomic || d.Permission != "" ||
+			d.Risk != RiskLow || d.Approval != ApprovalAuto || d.MachineCallable ||
+			d.ResourceAttributeID != "" || len(d.RowFilterAttributes) != 0 || d.Output == nil {
+			out = append(out, "anonymous capabilities require a dedicated atomic, low-risk, auto-approved definition with an explicit output schema")
+		}
+		for _, tag := range d.Tags {
+			if tag == "system-only" || tag == "internal-only" || tag == "durable-system" ||
+				tag == "platform-operator" || tag == OrganizationScopedTag || strings.HasPrefix(tag, "parent:") {
+				out = append(out, "anonymous origin is incompatible with tag "+tag)
+			}
+		}
+	}
+	if d.TransientResult && !d.ReadOnly && d.Layer != LayerAtomic {
+		out = append(out, "transient writes must be atomic")
 	}
 	if len(d.RowFilterAttributes) > 0 {
 		if !d.TransientResult || d.Layer != LayerAtomic || d.Entity == "" {
@@ -411,15 +449,12 @@ func SortedDefinitions(definitions []Definition) []Definition {
 	return out
 }
 
+// AllowsAnonymous reports the explicit opt-in to the anonymous endpoint.
+func (d Definition) AllowsAnonymous() bool {
+	return slices.Contains(d.AllowedOrigins, OriginAnonymous)
+}
+
 // AllowsOrigin is a declaration filter, never a replacement for Gateway policy.
 func (d Definition) AllowsOrigin(origin Origin) bool {
-	if len(d.AllowedOrigins) == 0 {
-		return true
-	}
-	for _, value := range d.AllowedOrigins {
-		if value == origin {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(d.AllowedOrigins, origin) || (origin != OriginAnonymous && len(d.AllowedOrigins) == 0)
 }

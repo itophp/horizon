@@ -130,6 +130,14 @@ func definition(a string) contracts.Definition {
 		d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}
 		d.SuccessEvents = []string{events[a]}
 	}
+	switch a {
+	case "decide":
+		d.Risk = contracts.RiskHigh
+	case "record-review":
+		d.AllowedOrigins = []contracts.Origin{contracts.OriginWorkflow}
+	case "publish", "reject":
+		d.AllowedOrigins = []contracts.Origin{contracts.OriginWorkflow, contracts.OriginApproval}
+	}
 	row := map[string]*contracts.Schema{"id": {Type: "integer"}, "title": {Type: "string"}, "status": {Type: "string"}, "revision": {Type: "integer"}, "reviewCode": {Type: "string"}}
 	if a == "list" {
 		d.Output = contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: contracts.Object(row)}, "total": {Type: "integer"}, "page": {Type: "integer"}, "pageSize": {Type: "integer"}}, "items")
@@ -186,7 +194,7 @@ func (m *Module) list(ctx context.Context, in contracts.Input) (contracts.Output
 		sortKey = "id:desc"
 	}
 	q := dbgen.New(m.Pool)
-	rows, e := q.ArticleList(ctx, dbgen.ArticleListParams{TenantID: p.TenantID, CreatedBy: p.Account.ID, CanReview: p.Can("articles:review"), Keyword: keyword, StatusFilter: status, SortKey: sortKey, PageLimit: int32(size), PageOffset: int32((page - 1) * size)})
+	rows, e := q.ArticleList(ctx, dbgen.ArticleListParams{TenantID: p.TenantID, CreatedBy: p.Account.ID, CanReview: p.Can("article.decide"), Keyword: keyword, StatusFilter: status, SortKey: sortKey, PageLimit: int32(size), PageOffset: int32((page - 1) * size)})
 	if e != nil {
 		return contracts.Output{}, e
 	}
@@ -209,7 +217,7 @@ func (m *Module) list(ctx context.Context, in contracts.Input) (contracts.Output
 			}
 		}
 	}
-	total, e := q.ArticleCount(ctx, dbgen.ArticleCountParams{TenantID: p.TenantID, CreatedBy: p.Account.ID, CanReview: p.Can("articles:review"), Keyword: keyword, StatusFilter: status})
+	total, e := q.ArticleCount(ctx, dbgen.ArticleCountParams{TenantID: p.TenantID, CreatedBy: p.Account.ID, CanReview: p.Can("article.decide"), Keyword: keyword, StatusFilter: status})
 	if e != nil {
 		return contracts.Output{}, e
 	}
@@ -220,7 +228,7 @@ func (m *Module) get(ctx context.Context, in contracts.Input) (contracts.Output,
 	if e != nil {
 		return contracts.Output{}, e
 	}
-	r, e := dbgen.New(m.Pool).ArticleGet(ctx, dbgen.ArticleGetParams{TenantID: p.TenantID, ID: integer(in, "id"), CreatedBy: p.Account.ID, CanReview: p.Can("articles:review")})
+	r, e := dbgen.New(m.Pool).ArticleGet(ctx, dbgen.ArticleGetParams{TenantID: p.TenantID, ID: integer(in, "id"), CreatedBy: p.Account.ID, CanReview: p.Can("article.decide")})
 	if e != nil {
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
@@ -277,9 +285,6 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, a str
 	case "reject":
 		n, e = q.ArticleReject(ctx, dbgen.ArticleRejectParams{TenantID: p.TenantID, ID: id, CreatedBy: p.Account.ID, Revision: rev})
 	case "decide":
-		if meta.Origin != contracts.OriginHumanUI {
-			return contracts.Output{}, contracts.Problem("forbidden")
-		}
 		status := "rejected"
 		if in["approve"] == true {
 			status = "published"

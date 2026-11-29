@@ -1032,10 +1032,20 @@ type PermissionGrantResponseBody struct {
 // PermissionDefinitionResponseBody is used to define fields on response body
 // types.
 type PermissionDefinitionResponseBody struct {
-	Code              string `form:"code" json:"code" xml:"code"`
-	Module            string `form:"module" json:"module" xml:"module"`
-	Function          string `form:"function" json:"function" xml:"function"`
-	Action            string `form:"action" json:"action" xml:"action"`
+	// Capability name or kernel meta permission.
+	Code string `form:"code" json:"code" xml:"code"`
+	// First level: stable application id, framework or business.
+	Application string `form:"application" json:"application" xml:"application"`
+	// i18n key of the application label.
+	ApplicationLabelKey string `form:"applicationLabelKey" json:"applicationLabelKey" xml:"applicationLabelKey"`
+	// Second level: functional module id inside the application.
+	Module string `form:"module" json:"module" xml:"module"`
+	// Last name segment of the capability.
+	Action string `form:"action" json:"action" xml:"action"`
+	// Capability title; empty for meta permissions.
+	Title string `form:"title" json:"title" xml:"title"`
+	// Capability description; empty for meta permissions.
+	Description       string `form:"description" json:"description" xml:"description"`
 	TemporaryEligible bool   `form:"temporaryEligible" json:"temporaryEligible" xml:"temporaryEligible"`
 	ScopeConfigurable bool   `form:"scopeConfigurable" json:"scopeConfigurable" xml:"scopeConfigurable"`
 }

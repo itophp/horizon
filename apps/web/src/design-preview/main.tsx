@@ -1,3 +1,12 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import {
@@ -265,7 +274,8 @@ function App() {
                 rows.filter((r) => r.status === c.published).length,
               ],
             ].map(([label, count], i) => (
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 key={label}
                 onClick={() => setTab([c.all, c.review, c.published][i])}
@@ -276,262 +286,274 @@ function App() {
                   <small>{c.total}</small>
                 </strong>
                 {i === 1 && <span className="overview-dot" />}
-              </button>
+              </Button>
             ))}
           </div>
           <section className="content-surface" aria-label={c.title}>
-            <div className="view-tabs" role="tablist" aria-label={c.status}>
-              {[c.all, c.draft, c.review, c.published].map((label) => (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === label}
-                  key={label}
-                  onClick={() => {
-                    setTab(label);
-                    setSelected([]);
-                  }}
-                >
-                  {label}
-                  <span>
-                    {
-                      rows.filter((r) => label === c.all || r.status === label)
-                        .length
-                    }
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="content-tools">
-              <div className="article-search">
-                <Search size={17} />
-                <Input
-                  aria-label={c.search}
-                  placeholder={c.search}
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                />
-              </div>
-              <Select
-                value={category}
-                onValueChange={(v) => setCategory(String(v))}
+            <Tabs
+              value={tab}
+              onValueChange={(value) => {
+                setTab(value);
+                setSelected([]);
+              }}
+            >
+              <TabsList
+                className="view-tabs"
+                variant="line"
+                aria-label={c.status}
               >
-                <SelectTrigger aria-label={c.filter}>
-                  <SlidersHorizontal size={15} />
-                  <SelectValue>
-                    {category === "all" ? c.category : category}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {["all", ...c.categories].map((v) => (
-                    <SelectItem key={v} value={v}>
-                      {v === "all" ? c.category : v}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <div className="tool-spacer" />
-              <Button variant="ghost" onClick={() => setReverse(!reverse)}>
-                <Clock size={15} />
-                {reverse ? c.oldest : c.sort}
-                <ChevronDown size={13} />
-              </Button>
-              <div className="view-switch">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  data-active={!grid}
-                  aria-label={c.list}
-                  onClick={() => setGrid(false)}
-                >
-                  <List size={17} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  data-active={grid}
-                  aria-label={c.grid}
-                  onClick={() => setGrid(true)}
-                >
-                  <LayoutGrid size={16} />
-                </Button>
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
+                {[c.all, c.draft, c.review, c.published].map((label) => (
+                  <TabsTrigger key={label} value={label}>
+                    {label}
+                    <span>
+                      {
+                        rows.filter(
+                          (r) => label === c.all || r.status === label,
+                        ).length
+                      }
+                    </span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value={tab}>
+                <div className="content-tools">
+                  <div className="article-search">
+                    <Search size={17} />
+                    <Input
+                      aria-label={c.search}
+                      placeholder={c.search}
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                    />
+                  </div>
+                  <Select
+                    value={category}
+                    onValueChange={(v) => setCategory(String(v))}
+                  >
+                    <SelectTrigger aria-label={c.filter}>
+                      <SlidersHorizontal size={15} />
+                      <SelectValue>
+                        {category === "all" ? c.category : category}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {["all", ...c.categories].map((v) => (
+                        <SelectItem key={v} value={v}>
+                          {v === "all" ? c.category : v}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="tool-spacer" />
+                  <Button variant="ghost" onClick={() => setReverse(!reverse)}>
+                    <Clock size={15} />
+                    {reverse ? c.oldest : c.sort}
+                    <ChevronDown size={13} />
+                  </Button>
+                  <div className="view-switch">
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={c.columns}
-                    />
-                  }
-                >
-                  <Settings2 size={17} />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setShowAuthor(!showAuthor)}>
-                    {showAuthor && <Check size={14} />} {c.authorColumn}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            {selected.length > 0 && (
-              <div className="selection-bar">
-                <span>
-                  {selected.length} {c.selected}
-                </span>
-                <Button variant="ghost" onClick={() => setSelected([])}>
-                  {c.clear}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setRows((old) =>
-                      old.filter((r) => !selected.includes(r.id)),
-                    );
-                    setSelected([]);
-                    setNotice(c.archived);
-                  }}
-                >
-                  {c.archive}
-                </Button>
-                <small>{c.local}</small>
-              </div>
-            )}
-            {visible.length === 0 ? (
-              <div className="design-empty">
-                <Search size={28} />
-                <h2>{c.empty}</h2>
-                <p>{c.emptyHint}</p>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setQ("");
-                    setCategory("all");
-                    setTab(c.all);
-                  }}
-                >
-                  {c.reset}
-                </Button>
-              </div>
-            ) : grid ? (
-              <div className="article-grid">
-                {visible.map((row) => (
-                  <article key={row.id}>
-                    <div>
-                      <span className="category-text">{row.category}</span>
-                      <StateBadge status={row.status} />
-                    </div>
-                    <button
-                      type="button"
-                      className="title-link"
-                      onClick={() => setDetail(row)}
+                      data-active={!grid}
+                      aria-label={c.list}
+                      onClick={() => setGrid(false)}
                     >
-                      {row.title}
-                    </button>
-                    <p>{row.summary}</p>
-                    <footer>
-                      <span className="avatar small">{row.initials}</span>
-                      <span>{row.author}</span>
-                      <small>{row.date.slice(5)}</small>
-                      {actions(row)}
-                    </footer>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="article-table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th className="check-cell">
-                        <Checkbox
-                          aria-label={c.selectAll}
-                          checked={
-                            visible.length > 0 &&
-                            visible.every((r) => selected.includes(r.id))
-                          }
-                          onCheckedChange={(checked) =>
-                            setSelected(checked ? visible.map((r) => r.id) : [])
-                          }
+                      <List size={17} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      data-active={grid}
+                      aria-label={c.grid}
+                      onClick={() => setGrid(true)}
+                    >
+                      <LayoutGrid size={16} />
+                    </Button>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={c.columns}
                         />
-                      </th>
-                      <th>{c.fields[0]}</th>
-                      <th>{c.fields[1]}</th>
-                      {showAuthor && <th>{c.fields[2]}</th>}
-                      <th>{c.fields[3]}</th>
-                      <th>
-                        <span className="sr-only">{c.fields[4]}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visible.map((row) => (
-                      <tr
-                        key={row.id}
-                        data-selected={selected.includes(row.id)}
+                      }
+                    >
+                      <Settings2 size={17} />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={() => setShowAuthor(!showAuthor)}
                       >
-                        <td className="check-cell">
-                          <Checkbox
-                            aria-label={`${c.select} ${row.title}`}
-                            checked={selected.includes(row.id)}
-                            onCheckedChange={() => toggle(row.id)}
-                          />
-                        </td>
-                        <td className="article-title-cell">
-                          <button
-                            type="button"
-                            className="title-link"
-                            onClick={() => setDetail(row)}
-                          >
-                            {row.title}
-                          </button>
-                          <div>
-                            <span>{row.category}</span>
-                            <span className="meta-dot" />
-                            <span>
-                              {row.minutes} {c.minutes}
-                            </span>
-                          </div>
-                        </td>
-                        <td>
+                        {showAuthor && <Check size={14} />} {c.authorColumn}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                {selected.length > 0 && (
+                  <div className="selection-bar">
+                    <span>
+                      {selected.length} {c.selected}
+                    </span>
+                    <Button variant="ghost" onClick={() => setSelected([])}>
+                      {c.clear}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setRows((old) =>
+                          old.filter((r) => !selected.includes(r.id)),
+                        );
+                        setSelected([]);
+                        setNotice(c.archived);
+                      }}
+                    >
+                      {c.archive}
+                    </Button>
+                    <small>{c.local}</small>
+                  </div>
+                )}
+                {visible.length === 0 ? (
+                  <div className="design-empty">
+                    <Search size={28} />
+                    <h2>{c.empty}</h2>
+                    <p>{c.emptyHint}</p>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setQ("");
+                        setCategory("all");
+                        setTab(c.all);
+                      }}
+                    >
+                      {c.reset}
+                    </Button>
+                  </div>
+                ) : grid ? (
+                  <div className="article-grid">
+                    {visible.map((row) => (
+                      <article key={row.id}>
+                        <div>
+                          <span className="category-text">{row.category}</span>
                           <StateBadge status={row.status} />
-                        </td>
-                        {showAuthor && (
-                          <td>
-                            <span className={`author author-${row.id % 3}`}>
-                              <span className="avatar small">
-                                {row.initials}
-                              </span>
-                              {row.author}
-                            </span>
-                          </td>
-                        )}
-                        <td className="date-cell">
-                          {row.date}
-                          <small>{row.time}</small>
-                        </td>
-                        <td>{actions(row)}</td>
-                      </tr>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          type="button"
+                          className="title-link"
+                          onClick={() => setDetail(row)}
+                        >
+                          {row.title}
+                        </Button>
+                        <p>{row.summary}</p>
+                        <footer>
+                          <span className="avatar small">{row.initials}</span>
+                          <span>{row.author}</span>
+                          <small>{row.date.slice(5)}</small>
+                          {actions(row)}
+                        </footer>
+                      </article>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <footer className="content-footer">
-              <span>
-                {visible.length} {c.total}
-              </span>
-              <div>
-                <span>{c.page}</span>
-                <Button variant="outline" disabled>
-                  {c.previous}
-                </Button>
-                <Button variant="outline" disabled>
-                  {c.next}
-                </Button>
-              </div>
-            </footer>
+                  </div>
+                ) : (
+                  <div className="article-table-scroll">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="check-cell">
+                            <Checkbox
+                              aria-label={c.selectAll}
+                              checked={
+                                visible.length > 0 &&
+                                visible.every((r) => selected.includes(r.id))
+                              }
+                              onCheckedChange={(checked) =>
+                                setSelected(
+                                  checked ? visible.map((r) => r.id) : [],
+                                )
+                              }
+                            />
+                          </TableHead>
+                          <TableHead>{c.fields[0]}</TableHead>
+                          <TableHead>{c.fields[1]}</TableHead>
+                          {showAuthor && <TableHead>{c.fields[2]}</TableHead>}
+                          <TableHead>{c.fields[3]}</TableHead>
+                          <TableHead>
+                            <span className="sr-only">{c.fields[4]}</span>
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {visible.map((row) => (
+                          <TableRow
+                            key={row.id}
+                            data-selected={selected.includes(row.id)}
+                          >
+                            <TableCell className="check-cell">
+                              <Checkbox
+                                aria-label={`${c.select} ${row.title}`}
+                                checked={selected.includes(row.id)}
+                                onCheckedChange={() => toggle(row.id)}
+                              />
+                            </TableCell>
+                            <TableCell className="article-title-cell">
+                              <Button
+                                variant="ghost"
+                                type="button"
+                                className="title-link"
+                                onClick={() => setDetail(row)}
+                              >
+                                {row.title}
+                              </Button>
+                              <div>
+                                <span>{row.category}</span>
+                                <span className="meta-dot" />
+                                <span>
+                                  {row.minutes} {c.minutes}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <StateBadge status={row.status} />
+                            </TableCell>
+                            {showAuthor && (
+                              <TableCell>
+                                <span className={`author author-${row.id % 3}`}>
+                                  <span className="avatar small">
+                                    {row.initials}
+                                  </span>
+                                  {row.author}
+                                </span>
+                              </TableCell>
+                            )}
+                            <TableCell className="date-cell">
+                              {row.date}
+                              <small>{row.time}</small>
+                            </TableCell>
+                            <TableCell>{actions(row)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+                <footer className="content-footer">
+                  <span>
+                    {visible.length} {c.total}
+                  </span>
+                  <div>
+                    <span>{c.page}</span>
+                    <Button variant="outline" disabled>
+                      {c.previous}
+                    </Button>
+                    <Button variant="outline" disabled>
+                      {c.next}
+                    </Button>
+                  </div>
+                </footer>
+              </TabsContent>
+            </Tabs>
           </section>
           <p className="preview-footnote">
             <span />

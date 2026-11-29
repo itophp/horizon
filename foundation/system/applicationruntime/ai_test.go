@@ -3,13 +3,14 @@ package applicationruntime
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
 	gen "horizon/foundation/gen/identity"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/system/identity"
 )
 
 func aiFixture(t *testing.T) (*Module, ar.ApplicationV2) {
@@ -101,10 +102,9 @@ func TestRuntimeAIAnalysisOnlySendsConfiguredFields(t *testing.T) {
 func TestRuntimeAIFormRejectsUnlistedDraftAndModelFields(t *testing.T) {
 	m, app := aiFixture(t)
 	component, bindings := widgetAIBindings(t)
-	p, err := identity.NewPrincipal(&gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{{Permission: widgetWrite, Effect: "allow", Scope: "ALL"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := permissionPrincipal(t, &gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{
+		{Permission: "widget.task.create", Effect: "allow", Scope: "ALL"}, {Permission: "widget.task.update", Effect: "allow", Scope: "ALL"},
+	}, slices.Collect(maps.Values(m.Definitions))...)
 	m.Invoke = func(_ context.Context, name, version string, in contracts.Input, _ string) (*contracts.Result, error) {
 		if name != "widget.get" || version != "1.0.0" || in["id"] != 7 {
 			t.Fatal(name, version, in)
@@ -147,7 +147,7 @@ func TestRuntimeAIFormRejectsUnlistedDraftAndModelFields(t *testing.T) {
 func TestRuntimeAIRequiresGatewayRuntimeContext(t *testing.T) {
 	m, _ := aiFixture(t)
 	for _, entry := range m.AIEntries() {
-		if entry.Definition.AllowsOrigin(contracts.OriginAgent) || entry.Definition.AllowsOrigin(contracts.OriginAPI) ||
+		if !entry.Definition.AllowsOrigin(contracts.OriginAgent) || !entry.Definition.AllowsOrigin(contracts.OriginAPI) ||
 			!entry.Definition.TransientResult || strings.Contains(strings.Join(entry.Definition.Loggable, ","), "draft") {
 			t.Fatal(entry.Definition)
 		}
@@ -193,7 +193,7 @@ func TestRuntimeAIFormFillsTypedConditionalTargets(t *testing.T) {
 		Events: []ar.EventBinding{{Event: "suggest", Action: "invoke", Target: ar.SuggestCapability + "@1.0.0"}},
 	}
 	definition := contracts.Definition{
-		Name: "test.schedule.create", Version: "1.0.0", Permission: "automation:write",
+		Name: "test.schedule.create", Version: "1.0.0", Permission: "automation.task.update",
 		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"name": contracts.Str(1, 20), "kind": contracts.Enum("daily", "once"),
@@ -202,10 +202,7 @@ func TestRuntimeAIFormFillsTypedConditionalTargets(t *testing.T) {
 		}, "name", "kind"),
 	}
 	m := &Module{Definitions: map[string]contracts.Definition{definition.Key(): definition}}
-	p, err := identity.NewPrincipal(&gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{{Permission: definition.Permission, Effect: "allow", Scope: "ALL"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := permissionPrincipal(t, &gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{{Permission: definition.Name, Effect: "allow", Scope: "ALL"}}, definition)
 	response := `{"suggestions":[{"field":"name","value":"Daily report"},{"field":"kind","value":"daily"},{"field":"time","value":"09:00"}]}`
 	modelData := ""
 	m.GenerateAI = func(_ context.Context, _, data string) (string, error) {
@@ -285,10 +282,9 @@ func TestRuntimeAIFormFillsTypedConditionalTargets(t *testing.T) {
 func TestRuntimeAIFormSuggestsFromDraftWithoutRecord(t *testing.T) {
 	m, app := aiFixture(t)
 	component, bindings := widgetAIBindings(t)
-	p, err := identity.NewPrincipal(&gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{{Permission: widgetWrite, Effect: "allow", Scope: "ALL"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := permissionPrincipal(t, &gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{
+		{Permission: "widget.task.create", Effect: "allow", Scope: "ALL"}, {Permission: "widget.task.update", Effect: "allow", Scope: "ALL"},
+	}, slices.Collect(maps.Values(m.Definitions))...)
 	m.Invoke = func(context.Context, string, string, contracts.Input, string) (*contracts.Result, error) {
 		t.Fatal("draft-only suggestion must not read a business record")
 		return nil, nil

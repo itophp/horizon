@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -98,7 +103,9 @@ export function DesignVersion({
               type="button"
               disabled={
                 !installation.data ||
-                !session.permissions.includes("applications:manage")
+                !session.permissions.includes(
+                  "application.runtime.definition.publish",
+                )
               }
               onClick={() => {
                 setReviewed(current);
@@ -122,13 +129,15 @@ export function DesignVersion({
         revision={current.revision}
         identity={identity}
       />
-      <details className="design-definition">
-        <summary>
+      <Collapsible className="design-definition">
+        <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
           <Code2 size={14} />
           {t("design.definition")}
-        </summary>
-        <pre>{JSON.stringify(current.application, null, 2)}</pre>
-      </details>
+        </CollapsibleTrigger>
+        <CollapsibleContent keepMounted>
+          <pre>{JSON.stringify(current.application, null, 2)}</pre>
+        </CollapsibleContent>
+      </Collapsible>
       <EditorDialog
         open={preview}
         onOpenChange={setPreview}

@@ -69,8 +69,7 @@ func (m *Module) AIEntries() []registry.Entry {
 			Name: name, Version: "1.0.0", Title: name, Description: "Run a published Runtime AI action with authorized inputs.",
 			Domain: "runtime", Entity: "runtime_application_head", Layer: contracts.LayerOrchestration, Kind: contracts.KindExternal,
 			Permission: aiPermission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
-			Executor: "go:" + name, Tags: []string{"manual-only"}, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
-			Input: contracts.Object(properties, required...), Output: output,
+			Executor: "go:" + name, Input: contracts.Object(properties, required...), Output: output,
 			Loggable: []string{"componentId", "sceneId", "recordId", "mode"},
 		}
 		entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, input contracts.Input) (contracts.Output, error) {
@@ -84,7 +83,7 @@ func (m *Module) runAI(ctx context.Context, name string, in contracts.Input) (co
 	meta, ok := gateway.CurrentInvocation(ctx)
 	ref := meta.Runtime
 	p, err := identity.Current(ctx)
-	if !ok || meta.Origin != contracts.OriginHumanUI || ref == nil || err != nil || p.Account.ID <= 0 || !p.Can(aiPermission) {
+	if !ok || ref == nil || err != nil || p.Account.ID <= 0 || !p.Can(aiPermission) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if ref.MetadataVersion == "" || ref.ApplicationVersion == "" || ref.DefinitionDigest == "" || ref.InstallationRevision <= 0 || ref.CatalogRevision <= 0 || m.Pool == nil {
@@ -118,6 +117,10 @@ func (m *Module) runAI(ctx context.Context, name string, in contracts.Input) (co
 }
 
 func (m *Module) readAIProvider(ctx context.Context, app ar.ApplicationV2, binding ar.DataSpec, id any, related bool) (map[string]any, error) {
+	return m.readAIProviderRoute(ctx, app, binding, "id", id, related)
+}
+
+func (m *Module) readAIProviderRoute(ctx context.Context, app ar.ApplicationV2, binding ar.DataSpec, route string, id any, related bool) (map[string]any, error) {
 	for _, provider := range app.Providers {
 		if provider.ID != binding.Provider || provider.Capability.Name == "" {
 			continue
@@ -130,7 +133,7 @@ func (m *Module) readAIProvider(ctx context.Context, app ar.ApplicationV2, bindi
 		bound := false
 		for _, mapping := range mappings {
 			switch {
-			case mapping.Value.Kind == "path" && ar.NormalizePath(mapping.Value.Path) == "route.id":
+			case mapping.Value.Kind == "path" && ar.NormalizePath(mapping.Value.Path) == "route."+route:
 				input[mapping.Target] = id
 				bound = true
 			case mapping.Value.Kind == "literal":
@@ -255,7 +258,7 @@ func (m *Module) suggestAI(ctx context.Context, p *identity.Principal, app ar.Ap
 		command, scope = form.Create, spec.CreateScope
 	}
 	def, exists := m.Definitions[command.Capability.Name+"@"+command.Capability.Version]
-	if !exists || def.Permission == "" || !p.Can(def.Permission) || !def.AllowsOrigin(contracts.OriginHumanUI) {
+	if !exists || !p.MayInvoke(def) || !def.AllowsOrigin(contracts.OriginHumanUI) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if command.When.Kind != "" {

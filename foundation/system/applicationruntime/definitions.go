@@ -31,7 +31,7 @@ func (m *Module) definitionEntries() []registry.Entry {
 	for _, operation := range []string{"list", "get", "history", "validate", "diff", "preview", "inspect", "contracts", "baselines", "rebase.check", "propose", "publish", "discard", "rollback", "rebase"} {
 		op := operation
 		read := slices.Contains([]string{"list", "get", "history", "validate", "diff", "preview", "inspect", "contracts", "baselines", "rebase.check"}, op)
-		manual := op == "publish" || op == "rollback"
+		publication := op == "publish" || op == "rollback"
 		props := map[string]*contracts.Schema{"applicationId": contracts.Str(1, 100), "version": contracts.Str(1, 50), "baseVersion": contracts.Str(1, 50), "revision": contracts.Int(1, 1<<53), "digest": contracts.Str(1, 100), "targetDigest": contracts.Str(1, 100), "reason": contracts.Str(0, 1000), "changes": {Type: "array", Items: definitionChangeInput()}}
 		if op == "inspect" {
 			props["section"] = &contracts.Schema{Type: "string", Enum: []string{"summary", "page", "provider"}}
@@ -56,11 +56,11 @@ func (m *Module) definitionEntries() []registry.Entry {
 		if op == "propose" {
 			required = append(required, "baseVersion", "changes")
 		}
-		if manual {
+		if publication {
 			required = append(required, "version", "digest")
 		}
 		permission := "applications:design"
-		if manual {
+		if publication {
 			permission = "applications:manage"
 		}
 		if op == "list" || op == "get" || op == "history" {
@@ -93,10 +93,9 @@ func (m *Module) definitionEntries() []registry.Entry {
 			d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}
 			d.SuccessEvents = []string{"application.runtime.definition.changed"}
 		}
-		if manual {
+		if publication {
 			d.Risk = contracts.RiskHigh
-			d.Tags = []string{"manual-only"}
-			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+
 		}
 		h := contracts.Handler{}
 		if read {
@@ -113,17 +112,29 @@ func (m *Module) definitionEntries() []registry.Entry {
 	return entries
 }
 func decodeDefinition(raw []byte) (ar.ApplicationV2, error) {
-	var app ar.ApplicationV2
+	var stored struct {
+		ar.ApplicationV2
+		// Retained revisions may still contain the retired application tool list.
+		LegacyAgentTools json.RawMessage `json:"agentTools"`
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	if len(raw) > 1048576 || decoder.Decode(&app) != nil {
-		return app, contracts.Problem("invalid")
+	if len(raw) > 1048576 || decoder.Decode(&stored) != nil {
+		return ar.ApplicationV2{}, contracts.Problem("invalid")
 	}
 	if decoder.Decode(new(any)) != io.EOF {
-		return app, contracts.Problem("invalid")
+		return ar.ApplicationV2{}, contracts.Problem("invalid")
 	}
-	return app, nil
+	return stored.ApplicationV2, nil
 }
+
+// proposalAuthority and publishAuthority are the definition capabilities whose
+// grant lets a caller read a version that is not published yet.
+const (
+	proposalAuthority = "application.runtime.definition.propose"
+	publishAuthority  = "application.runtime.definition.publish"
+)
+
 func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Input) (contracts.Output, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
@@ -143,7 +154,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 			if m.isBasePlugin(app.Source) {
 				continue
 			}
-			if p.Can(app.Permission) || m.canManageSettingsDefinition(p, app, "applications:read") {
+			if p.Can(app.Permission) || m.canManageSettingsDefinition(p, app, "application.runtime.definition.list") {
 				labelEn, labelZhCN := "", ""
 				for _, message := range app.Messages {
 					if message.Key == app.LabelKey {
@@ -175,14 +186,11 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	readPermission := "applications:design"
-	if op == "get" || op == "history" {
-		readPermission = "applications:read"
-	}
-	if !p.Can(app.Permission) && !m.canManageSettingsDefinition(p, app, readPermission) {
+	// The executing capability is the authority that reads the definition.
+	if !p.Can(app.Permission) && !m.canManageSettingsDefinition(p, app, "application.runtime.definition."+op) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
-	if version != head.PublishedVersion && !p.CanPermanent("applications:design") && !p.CanPermanent("applications:manage") {
+	if version != head.PublishedVersion && !p.CanPermanent(proposalAuthority) && !p.CanPermanent(publishAuthority) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if app.Protocol == nil {
@@ -307,6 +315,9 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 	if e != nil {
 		return contracts.Output{}, e
 	}
+	if op == "preview" {
+		app = ar.WithPageGrid(app)
+	}
 	return contracts.Output{Data: map[string]any{"enabled": state.Enabled, "application": app, "version": version, "digest": row.Digest, "revision": head.Revision, "publishedVersion": head.PublishedVersion, "proposalVersion": head.ProposalVersion, "readOnly": op == "preview"}}, nil
 }
 
@@ -315,7 +326,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 func (m *Module) canManageSettingsDefinition(p *identity.Principal, app ar.ApplicationV2, permission string) bool {
 	return app.ID == "system-settings" && app.Source == "builtin:system-settings" &&
 		app.Permission == ar.AuthenticatedPermission &&
-		p.CanPermanent(permission) && p.CanPermanent("settings:read") &&
+		p.CanPermanent(permission) && p.CanPermanent("settings.workspace.read") &&
 		slices.ContainsFunc(m.contributions(), func(source ar.ApplicationV2) bool {
 			return source.ID == app.ID && source.Source == app.Source && source.Permission == app.Permission
 		})
@@ -361,7 +372,7 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 		authenticatedProvider := trustedAudience && d.ReadOnly && d.Permission == "" &&
 			slices.Contains(d.Tags, contracts.AuthenticatedProviderTag)
 		authenticatedAction := trustedAudience && isAuthenticatedAction(d)
-		if !ok || (!authenticatedProvider && !authenticatedAction && !isUploadParser(d) && !p.CanPermanent(d.Permission)) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
+		if !ok || (!authenticatedProvider && !authenticatedAction && !isUploadParser(d) && !p.CanPermanent(d.Authority())) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
 			return app, contracts.Problem("forbidden")
 		}
 	}
@@ -375,17 +386,11 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	if err != nil {
 		return app, err
 	}
-	sources := []ar.ApplicationV2{app}
-	for _, other := range existing {
-		if other.ID != app.ID {
-			sources = append(sources, other)
-		}
-	}
 	definitions := []contracts.Definition{}
 	for _, d := range m.Definitions {
 		definitions = append(definitions, d)
 	}
-	result, err := ar.Assemble(sources, m.Entities, definitions)
+	result, err := ar.Assemble(candidateAssemblySources(app, existing), m.Entities, definitions)
 	if err != nil {
 		return app, contracts.Problem("invalid")
 	}
@@ -396,15 +401,34 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	}
 	return app, contracts.Problem("invalid")
 }
+
+// Assemble checks every definition it receives. Include the candidate's
+// dependency graph so an unrelated published definition cannot block it.
+func candidateAssemblySources(app ar.ApplicationV2, published []ar.ApplicationV2) []ar.ApplicationV2 {
+	available := make(map[string]ar.ApplicationV2, len(published))
+	for _, current := range published {
+		available[current.ID] = current
+	}
+	delete(available, app.ID)
+	sources := []ar.ApplicationV2{app}
+	for i := 0; i < len(sources); i++ {
+		for _, id := range sources[i].Dependencies {
+			if dependency, ok := available[id]; ok {
+				sources = append(sources, dependency)
+				delete(available, id)
+			}
+		}
+	}
+	return sources
+}
+
 func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op string, in contracts.Input) (contracts.Output, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	permission := "applications:design"
-	if op == "publish" || op == "rollback" {
-		permission = "applications:manage"
-	}
+	// The executing capability is the authority that changes the definition.
+	permission := "application.runtime.definition." + op
 	if !p.CanPermanent(permission) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}

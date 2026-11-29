@@ -29,8 +29,7 @@ func analysisDefinition(name, title, description string) contracts.Definition {
 		Domain: "mail", Entity: "mail_message", Permission: "mail:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		TransientResult: true, Executor: "go:" + name,
-		Tags: []string{"mail", "manual-only"}, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
-	}
+		Tags: []string{"mail"}}
 }
 
 func recentAnalysisDefinition() contracts.Definition {

@@ -104,12 +104,13 @@ func protocolMergePanel(metadata, panel map[string]any) map[string]any {
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
-	return runtimeApplication("2.0.3")
+	return runtimeApplication("2.0.4")
 }
 
 func runtimeApplication(version string) ar.ApplicationV2 {
 	ai := version != "2.0.0"
-	withImport := version == "2.0.3"
+	withColumnManagement := version == "2.0.4"
+	withImport := version == "2.0.3" || withColumnManagement
 	updatedDetail := version == "2.0.2" || withImport
 	projectList := ar.Provider{
 		ID: "projects", Capability: ar.Ref("project.list"), KeyField: "id",
@@ -158,7 +159,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 	}
 
 	page := func(id, route, titleKey, subtitleKey, permission string, data []ar.DataSpec, children []ar.Node) ar.PageV3 {
-		return ar.PageV3{SchemaVersion: "3.0", ID: id, Route: route, TitleKey: titleKey, SubtitleKey: subtitleKey, Permission: ReadPermission, Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{ID: id + "-root", Kind: "stack", Props: ar.LayoutProps{Gap: "20px", Width: "full"}, Data: data, Children: children}}}
+		return ar.PageV3{SchemaVersion: "3.0", ID: id, Route: route, TitleKey: titleKey, SubtitleKey: subtitleKey, Permission: permission, Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{ID: id + "-root", Kind: "stack", Props: ar.LayoutProps{Gap: "20px", Width: "full"}, Data: data, Children: children}}}
 	}
 	heading := func(id, titleKey, subtitleKey string, actions []map[string]any) ar.Node {
 		props := map[string]any{"titleKey": titleKey, "subtitleKey": subtitleKey}
@@ -214,7 +215,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			return out
 		}()...)},
 		"columns": projectColumns, "totalKey": "projects:total", "createKey": "projects:create",
-		"createPermission": WritePermission, "createIcon": "plus", "forms": map[string]any{"create": projectForm, "edit": projectForm, "view": projectForm},
+		"createPermission": "project.create", "createIcon": "plus", "forms": map[string]any{"create": projectForm, "edit": projectForm, "view": projectForm},
 		"dialogTitles": map[string]any{
 			"create": map[string]any{"titleKey": "projects:create", "descriptionKey": "projects:dialog.projectHint"},
 			"edit":   map[string]any{"titleKey": "projects:edit", "descriptionKey": "projects:dialog.projectEditHint"},
@@ -241,11 +242,11 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			}},
 		},
 		"actions": []map[string]any{
-			{"labelKey": "projects:edit", "icon": "pencil", "permission": WritePermission, "mode": "dialog", "dialog": "edit"},
-			{"labelKey": "projects:statusActions.active", "icon": "play", "permission": WritePermission, "mode": "event", "event": "active", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"paused"`))},
-			{"labelKey": "projects:statusActions.paused", "icon": "refresh", "permission": WritePermission, "mode": "event", "event": "paused", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"active"`))},
-			{"labelKey": "projects:statusActions.completed", "icon": "check", "permission": WritePermission, "mode": "event", "event": "completed", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["active","paused"]`))},
-			{"labelKey": "projects:statusActions.archived", "icon": "reject", "permission": WritePermission, "mode": "event", "event": "archived", "confirmKey": "runtime:confirm", "when": ar.Condition("and", ar.Condition("in", ar.Path("record.status"), ar.Literal(`["active","paused","completed"]`)), ar.Condition("eq", ar.Path("record.ownerId"), ar.Path("context.accountId")))},
+			{"labelKey": "projects:edit", "icon": "pencil", "permission": "project.update", "mode": "dialog", "dialog": "edit"},
+			{"labelKey": "projects:statusActions.active", "icon": "play", "permission": "project.status.change", "mode": "event", "event": "active", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"paused"`))},
+			{"labelKey": "projects:statusActions.paused", "icon": "refresh", "permission": "project.status.change", "mode": "event", "event": "paused", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"active"`))},
+			{"labelKey": "projects:statusActions.completed", "icon": "check", "permission": "project.status.change", "mode": "event", "event": "completed", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["active","paused"]`))},
+			{"labelKey": "projects:statusActions.archived", "icon": "reject", "permission": "project.status.change", "mode": "event", "event": "archived", "confirmKey": "runtime:confirm", "when": ar.Condition("and", ar.Condition("in", ar.Path("record.status"), ar.Literal(`["active","paused","completed"]`)), ar.Condition("eq", ar.Path("record.ownerId"), ar.Path("context.accountId")))},
 		},
 		"forms": map[string]any{"edit": projectForm}, "dialogTitles": map[string]any{"edit": map[string]any{"titleKey": "projects:edit", "descriptionKey": "projects:dialog.projectEditHint"}},
 	}
@@ -268,7 +269,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 				{"value": "cancelled", "labelKey": "projects:tasks.states.cancelled"},
 			}},
 			"columns": taskColumns, "totalKey": totalKey, "createKey": "projects:tasks.new",
-			"createPermission": WritePermission, "createIcon": "plus",
+			"createPermission": "project.task.create", "createIcon": "plus",
 			"references": map[string]string{"plans": "_plans", "members": "_members"},
 			"forms":      map[string]any{"create": taskForm, "edit": taskForm, "view": taskForm, "access": assignForm},
 			"dialogTitles": map[string]any{
@@ -279,12 +280,12 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			},
 			"rowActions": []map[string]any{
 				{"labelKey": "projects:tasks.detail", "icon": "eye", "mode": "event", "event": "open"},
-				{"labelKey": "projects:edit", "icon": "pencil", "mode": "edit", "permission": WritePermission},
-				{"labelKey": "projects:tasks.assign", "icon": "users", "mode": "access", "permission": WritePermission},
-				{"labelKey": "projects:tasks.states.todo", "mode": "event", "event": "todo", "permission": WritePermission, "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"done"`))},
-				{"labelKey": "projects:tasks.states.in_progress", "mode": "event", "event": "in_progress", "permission": WritePermission, "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"todo"`))},
-				{"labelKey": "projects:tasks.states.done", "mode": "event", "event": "done", "permission": WritePermission, "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"in_progress"`))},
-				{"labelKey": "projects:tasks.states.cancelled", "mode": "event", "event": "cancelled", "permission": WritePermission, "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["todo","in_progress"]`))},
+				{"labelKey": "projects:edit", "icon": "pencil", "mode": "edit", "permission": "project.task.update"},
+				{"labelKey": "projects:tasks.assign", "icon": "users", "mode": "access", "permission": "project.task.assign"},
+				{"labelKey": "projects:tasks.states.todo", "mode": "event", "event": "todo", "permission": "project.task.status.change", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"done"`))},
+				{"labelKey": "projects:tasks.states.in_progress", "mode": "event", "event": "in_progress", "permission": "project.task.status.change", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"todo"`))},
+				{"labelKey": "projects:tasks.states.done", "mode": "event", "event": "done", "permission": "project.task.status.change", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"in_progress"`))},
+				{"labelKey": "projects:tasks.states.cancelled", "mode": "event", "event": "cancelled", "permission": "project.task.status.change", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["todo","in_progress"]`))},
 			},
 		}
 	}
@@ -310,12 +311,12 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			}},
 		},
 		"actions": []map[string]any{
-			{"labelKey": "projects:edit", "icon": "pencil", "permission": WritePermission, "mode": "dialog", "dialog": "edit"},
-			{"labelKey": "projects:tasks.assign", "icon": "users", "permission": WritePermission, "mode": "dialog", "dialog": "access"},
-			{"labelKey": "projects:tasks.states.todo", "permission": WritePermission, "mode": "event", "event": "todo", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"done"`))},
-			{"labelKey": "projects:tasks.states.in_progress", "permission": WritePermission, "mode": "event", "event": "in_progress", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"todo"`))},
-			{"labelKey": "projects:tasks.states.done", "permission": WritePermission, "mode": "event", "event": "done", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"in_progress"`))},
-			{"labelKey": "projects:tasks.states.cancelled", "permission": WritePermission, "mode": "event", "event": "cancelled", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["todo","in_progress"]`))},
+			{"labelKey": "projects:edit", "icon": "pencil", "permission": "project.plan.update", "mode": "dialog", "dialog": "edit"},
+			{"labelKey": "projects:tasks.assign", "icon": "users", "permission": "project.task.assign", "mode": "dialog", "dialog": "access"},
+			{"labelKey": "projects:tasks.states.todo", "permission": "project.task.status.change", "mode": "event", "event": "todo", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"done"`))},
+			{"labelKey": "projects:tasks.states.in_progress", "permission": "project.task.status.change", "mode": "event", "event": "in_progress", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"todo"`))},
+			{"labelKey": "projects:tasks.states.done", "permission": "project.task.status.change", "mode": "event", "event": "done", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"in_progress"`))},
+			{"labelKey": "projects:tasks.states.cancelled", "permission": "project.task.status.change", "mode": "event", "event": "cancelled", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["todo","in_progress"]`))},
 		},
 		"forms": map[string]any{"edit": taskForm, "access": assignForm},
 		"dialogTitles": map[string]any{
@@ -332,7 +333,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			{"name": "dueDate", "labelKey": "projects:dueDate", "display": "date", "emptyKey": "projects:dash"},
 			{"name": "status", "labelKey": "projects:status", "display": "enumBadge", "valueLabelPrefix": "projects:plans.states."},
 		},
-		"totalKey": "projects:plansCount", "createKey": "projects:plans.new", "createPermission": WritePermission,
+		"totalKey": "projects:plansCount", "createKey": "projects:plans.new", "createPermission": "project.plan.create",
 		"references": map[string]string{"members": "_members"},
 		"forms":      map[string]any{"create": planForm, "edit": planForm, "view": planForm},
 		"dialogTitles": map[string]any{
@@ -343,10 +344,10 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		"detailCapability": "project.plan.get", "detailVersion": "1.0.0",
 		"detailInput": []ar.Mapping{ar.Bind("id", "record.id")},
 		"rowActions": []map[string]any{
-			{"labelKey": "projects:edit", "icon": "pencil", "mode": "edit", "permission": WritePermission},
-			{"labelKey": "projects:plans.actions.in_progress", "mode": "event", "event": "planInProgress", "permission": WritePermission, "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["pending","done"]`))},
-			{"labelKey": "projects:plans.actions.done", "mode": "event", "event": "planDone", "permission": WritePermission, "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"in_progress"`))},
-			{"labelKey": "projects:plans.actions.cancelled", "mode": "event", "event": "planCancelled", "permission": WritePermission, "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["pending","in_progress"]`))},
+			{"labelKey": "projects:edit", "icon": "pencil", "mode": "edit", "permission": "project.plan.update"},
+			{"labelKey": "projects:plans.actions.in_progress", "mode": "event", "event": "planInProgress", "permission": "project.plan.status.change", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["pending","done"]`))},
+			{"labelKey": "projects:plans.actions.done", "mode": "event", "event": "planDone", "permission": "project.plan.status.change", "when": ar.Condition("eq", ar.Path("record.status"), ar.Literal(`"in_progress"`))},
+			{"labelKey": "projects:plans.actions.cancelled", "mode": "event", "event": "planCancelled", "permission": "project.plan.status.change", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["pending","in_progress"]`))},
 		},
 	}
 	memberTable := map[string]any{
@@ -358,8 +359,8 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		},
 		"totalKey": "projects:members.count", "search": false,
 		"rowActions": []map[string]any{
-			{"labelKey": "projects:members.makeOwner", "icon": "key", "mode": "event", "event": "transferOwner", "permission": WritePermission, "when": ar.Condition("eq", ar.Path("record.isOwner"), ar.Literal(`false`))},
-			{"labelKey": "projects:members.remove", "icon": "trash", "mode": "event", "event": "removeMember", "permission": WritePermission, "when": ar.Condition("eq", ar.Path("record.isOwner"), ar.Literal(`false`))},
+			{"labelKey": "projects:members.makeOwner", "icon": "key", "mode": "event", "event": "transferOwner", "permission": "project.owner.transfer", "when": ar.Condition("eq", ar.Path("record.isOwner"), ar.Literal(`false`))},
+			{"labelKey": "projects:members.remove", "icon": "trash", "mode": "event", "event": "removeMember", "permission": "project.member.remove", "when": ar.Condition("eq", ar.Path("record.isOwner"), ar.Literal(`false`))},
 		},
 	}
 	memberPanel := map[string]any{
@@ -368,7 +369,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		"resultTitleField": "name", "resultSubtitleField": "email", "descriptionKey": "projects:members.description",
 		"searchLabelKey": "projects:members.keyword", "searchButtonKey": "projects:members.search",
 		"emptyKey": "projects:members.noResult", "alreadyLabelKey": "projects:members.memberBadge",
-		"addLabelKey": "projects:members.add", "addPermission": WritePermission, "addIcon": "plus",
+		"addLabelKey": "projects:members.add", "addPermission": "project.member.add", "addIcon": "plus",
 		"addEvent": "addMember", "table": memberTable,
 	}
 	taskTabSpec := taskPanelSpec("projects:tabs.tasks")
@@ -457,7 +458,22 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		planProps := protocolMergePanel(nil, planPanel)
 		delete(planProps, "rowsPath") // The plans Provider already selects items.
 		plansPanel := panel("project-plans", "$_plans", planProps, projectDetailEvents(legacyEvents, "planInProgress", "planDone", "planCancelled"))
-		tasksPanel := panel("project-tasks", "$_tasks", taskPanelSpec("projects:tabs.tasks"), taskEvents)
+		taskProps := taskPanelSpec("projects:tabs.tasks")
+		if withColumnManagement {
+			taskProps["columnManagement"] = ar.TableColumnPolicy{
+				Hideable: []string{"title", "status", "priority", "assigneeName", "planTitle", "dueDate"},
+				Formula: map[string]string{
+					"id": "integer", "planId": "integer", "assigneeId": "integer", "title": "string",
+					"status": "string", "priority": "string", "dueDate": "string",
+					"assigneeName": "string", "planTitle": "string",
+				},
+				AI: &ar.TableColumnAI{
+					Fields:      []string{"title", "status", "priority", "dueDate", "planTitle"},
+					RowProvider: task.ID, RowInput: "id", Parent: "$project", ParentRoute: "id", ParentField: "projectId",
+				},
+			}
+		}
+		tasksPanel := panel("project-tasks", "$_tasks", taskProps, taskEvents)
 		membersPanel := componentLayout("project-members", &ar.ComponentSpec{
 			ID: "project-members", Kind: "search-picker-panel", Version: "1.0",
 			Props: memberPanel, Events: projectDetailEvents(legacyEvents, "addMember", "removeMember", "transferOwner"),
@@ -481,34 +497,34 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			}
 		}
 	}
-	listActions := []map[string]any{{"labelKey": "projects:create", "icon": "plus", "permission": WritePermission, "dialog": "create"}}
+	listActions := []map[string]any{{"labelKey": "projects:create", "icon": "plus", "permission": "project.create", "dialog": "create"}}
 	if withImport {
-		listActions = append(listActions, map[string]any{"labelKey": "projects:import.title", "permission": AdminPermission, "href": "/projects/import"})
+		listActions = append(listActions, map[string]any{"labelKey": "projects:import.title", "permission": "project.import.extract", "href": "/projects/import"})
 	}
 	protocol := &ar.ApplicationV3{
 		SchemaVersion: "3.0", ID: "projects", Version: version, Source: "com.horizon.projects",
-		RuntimeCompatibility: "3.0", LabelKey: "projects:heading", Permission: ReadPermission, Route: "/projects",
+		RuntimeCompatibility: "3.0", LabelKey: "projects:heading", Permission: "project.list", Route: "/projects",
 		Pages: []ar.PageV3{
-			page("project.list", "/projects", "projects:heading", "projects:description", ReadPermission, listData, []ar.Node{
+			page("project.list", "/projects", "projects:heading", "projects:description", "project.list", listData, []ar.Node{
 				heading("project-list", "projects:heading", "projects:description", listActions),
 				panel("project-list", "$projects", projectListPanel, listEvents),
 			}),
-			page("project.detail", "/projects/:id", "projects:title", "projects:description", ReadPermission, detailData, detailNodes),
-			page("project.tasks", "/projects/:id/tasks", "projects:tasks.heading", "projects:tasks.description", ReadPermission, taskListData, []ar.Node{
+			page("project.detail", "/projects/:id", "projects:title", "projects:description", "project.get", detailData, detailNodes),
+			page("project.tasks", "/projects/:id/tasks", "projects:tasks.heading", "projects:tasks.description", "project.task.list", taskListData, []ar.Node{
 				heading("project-tasks", "projects:tasks.heading", "projects:tasks.description", nil),
 				panel("project-task-list", "$tasks", taskPanelSpec("projects:tabs.tasks"), taskEvents),
 			}),
-			page("task.detail", "/projects/:projectId/tasks/:id", "projects:tasks.detail", "projects:dialog.taskDetailHint", ReadPermission, taskDetailData, []ar.Node{taskDetailComponent}),
+			page("task.detail", "/projects/:projectId/tasks/:id", "projects:tasks.detail", "projects:dialog.taskDetailHint", "project.task.get", taskDetailData, []ar.Node{taskDetailComponent}),
 		},
 		Providers:  []ar.Provider{projectList, project, tasks, task, members, memberSearch, plans},
 		Navigation: []ar.Navigation{{PageID: "project.list", LabelKey: "projects:heading", Icon: "grid"}},
 	}
 	if withImport {
-		importPage := page("project.import", "/projects/import", "projects:import.title", "projects:import.description", AdminPermission, nil, []ar.Node{
+		importPage := page("project.import", "/projects/import", "projects:import.title", "projects:import.description", "project.import.extract", nil, []ar.Node{
 			heading("project-import", "projects:import.title", "projects:import.description", nil),
 			projectImportNode(projectForm.Create.Fields),
 		})
-		importPage.Permission = AdminPermission
+		importPage.Permission = "project.import.extract"
 		protocol.Pages = append(protocol.Pages, importPage)
 	}
 	return ar.ApplicationV2{

@@ -29,7 +29,7 @@ func deploymentHandlerWithRuntime(service system.Service, core *governance.Core,
 	// contributions, so managed applications reconcile like production.
 	manager := deployment.BuiltinPlugins(core)
 	for _, iam := range identities {
-		_ = iam.ConfigurePluginPermissions(manager.Catalog.Permissions)
+		_ = iam.ConfigurePluginPermissions(manager.Catalog)
 	}
 	return transport.HandlerWithRegistration(service, core, deployment.WithPlugins(core, manager), identities...)
 }
@@ -46,8 +46,9 @@ func pluginIAM(t *testing.T, pool *pgxpool.Pool, extraPermissions ...plugin.Perm
 		StorageRoot:   t.TempDir(),
 	})
 	manager := deployment.BuiltinPlugins(core)
-	permissions := append(manager.Catalog.Permissions, extraPermissions...)
-	if err := iam.ConfigurePluginPermissions(permissions); err != nil {
+	catalog := manager.Catalog
+	catalog.Permissions = append(catalog.Permissions, extraPermissions...)
+	if err := iam.ConfigurePluginPermissions(catalog); err != nil {
 		t.Fatal(err)
 	}
 	return iam

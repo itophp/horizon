@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { LoginResult } from "../src/api/generated/models";
-import { resetPreferences } from "./helpers";
+import { chooseOption, resetPreferences } from "./helpers";
 async function signIn(page: Page) {
   await page.goto("/login");
   await page
@@ -48,9 +48,13 @@ test("settings draft, publish, runtime branding and server preferences persist",
   ).toHaveCount(0);
   const name = `Workspace ${Date.now()}`;
   const reason = `Brand update ${Date.now()}`;
-  await page
-    .getByRole("combobox", { name: "Product name · Operation", exact: true })
-    .selectOption("set");
+  await chooseOption(
+    page.getByRole("combobox", {
+      name: "Product name · Operation",
+      exact: true,
+    }),
+    "Set value",
+  );
   await page
     .getByRole("textbox", { name: "Product name", exact: true })
     .fill(name);
@@ -75,9 +79,13 @@ test("settings draft, publish, runtime branding and server preferences persist",
   await expect(
     page.getByRole("heading", { name: "Personal preferences", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Rows per page · Operation", exact: true })
-    .selectOption("set");
+  await chooseOption(
+    page.getByRole("combobox", {
+      name: "Rows per page · Operation",
+      exact: true,
+    }),
+    "Set value",
+  );
   await page
     .getByRole("textbox", { name: "Rows per page", exact: true })
     .fill("5");
@@ -264,9 +272,10 @@ test("dictionary editing, import preview and private file downloads use real ser
   await expect(
     page.getByRole("heading", { name: "Notification center", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Language", exact: true })
-    .selectOption("zh-CN");
+  await chooseOption(
+    page.getByRole("combobox", { name: "Language", exact: true }),
+    "Simplified Chinese",
+  );
   await expect(
     page.getByRole("heading", { name: "通知中心", exact: true }),
   ).toBeVisible();

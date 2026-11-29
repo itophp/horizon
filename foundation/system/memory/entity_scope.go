@@ -34,7 +34,7 @@ func entityDefinitions() []contracts.Definition {
 		parent.Description = "Authorize the source entity through its capability before accessing memory."
 		parent.Executor = "go:" + parent.Name
 		parent.Input = &input
-		parent.Tags = []string{"manual-only"}
+
 		if !parent.ReadOnly {
 			parent.SuccessEvents = []string{parent.Name + ".completed"}
 		}
@@ -63,9 +63,6 @@ func (m *Module) authorizeEntity(ctx context.Context, in contracts.Input) error 
 }
 
 func (m *Module) entityFlow(ctx context.Context, name string, in contracts.Input) (contracts.Output, error) {
-	if !manualInvocation(ctx) {
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
 	if m.gateway == nil {
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}

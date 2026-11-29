@@ -24,7 +24,7 @@ it("supplies an in-memory CSRF nonce only to mutations and clears it on logout",
   vi.stubGlobal("fetch", fetch);
   try {
     setCSRFToken("verified-nonce");
-    await request("/api/capabilities/identity.account.create/invocations", {
+    await request("/api/capabilities/identity.account.create", {
       method: "POST",
     });
     expect(fetch.mock.calls[0][1].headers.get("X-CSRF-Token")).toBe(
@@ -68,8 +68,6 @@ it("keeps the interactive timeout off agent tasks", () => {
   expect(requestTimeout("/api/assistant/chat")).toBe(180000);
   expect(requestTimeout("/api/assistant/agent")).toBe(180000);
   expect(requestTimeout("/api/assistant/status")).toBe(10000);
-  expect(requestTimeout("/api/capabilities/file.upload/invocations")).toBe(
-    180000,
-  );
+  expect(requestTimeout("/api/capabilities/file.upload")).toBe(180000);
   expect(requestTimeout("/api/admin/snapshot")).toBe(10000);
 });

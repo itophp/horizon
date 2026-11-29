@@ -8,6 +8,7 @@ import { Activity, ArrowRight, CheckCircle2, Globe2 } from "lucide-react";
 import { ApiError } from "@/api/client/request";
 import { useSystemEcho, useSystemHealth } from "@/api/generated/baseline";
 import { Button } from "@/components/ui/button";
+import { PageHeading } from "@/components/shared/page-heading";
 import { Input } from "@/components/ui/input";
 import {
   Card,
@@ -178,11 +179,7 @@ export function Overview() {
   const health = useSystemHealth();
   return (
     <>
-      <section className="page-intro">
-        <span className="eyebrow">{t("framework")}</span>
-        <h1>{t("title")}</h1>
-        <p>{t("subtitle")}</p>
-      </section>
+      <PageHeading title={t("navigation:overview")} includeHome={false} />
       <section className="health-strip" aria-live="polite">
         <span className="health-icon">
           <Activity size={21} />

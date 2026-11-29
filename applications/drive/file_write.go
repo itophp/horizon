@@ -69,9 +69,6 @@ func (m *Module) moveFile(ctx context.Context, tx pgx.Tx, in contracts.Input) (c
 }
 
 func (m *Module) changeFile(ctx context.Context, tx pgx.Tx, in contracts.Input, action string) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
@@ -106,9 +103,6 @@ func (m *Module) changeFile(ctx context.Context, tx pgx.Tx, in contracts.Input, 
 }
 
 func (m *Module) trashFile(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
@@ -137,9 +131,6 @@ func (m *Module) trashFile(ctx context.Context, tx pgx.Tx, in contracts.Input) (
 }
 
 func (m *Module) restoreFile(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")

@@ -123,7 +123,7 @@ func capabilityCatalog() ar.Node {
 	})
 	name["className"] = "ai-cell-stack"
 	name["actions"] = []viewProps{{
-		"id": "execution-plan", "labelKey": "capability:plans.entry", "permission": "executionPlans:read",
+		"id": "execution-plan", "labelKey": "capability:plans.entry", "permission": "execution.plan.list",
 		"href": operation("concat", constant("/capabilities/"), operation("encode", fieldPath("record.name")),
 			constant("?version="), operation("encode", fieldPath("record.version"))),
 	}}

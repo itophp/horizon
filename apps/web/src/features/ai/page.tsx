@@ -1,3 +1,4 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import {
 } from "@/api/generated/baseline";
 import type { AIConversation } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
-import { PageHeading } from "@/features/identity/shared";
+
 import { useSession } from "@/features/identity/auth";
 import { Workbench } from "./workbench";
 import { TaskList } from "./tasks";
@@ -32,7 +33,10 @@ export function AiPage() {
   );
   const active = params.get("session") || firstSession;
   const [opened, setOpened] = useState<string[]>([firstSession]);
-  const canManageAutomation = session.permissions.includes("automation:read");
+  // The automation entry opens the task list of the automation application.
+  const canManageAutomation = session.permissions.includes(
+    "automation.task.list",
+  );
   const [localTasks, setLocalTasks] = useState<AIConversation[]>([]);
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set());
   function open(sessionId: string) {
@@ -74,6 +78,16 @@ export function AiPage() {
     ),
   ];
   function runState(sessionId: string, title: string, busy: boolean) {
+    if (busy && sessionId === active && !params.get("session")) {
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.set("session", sessionId);
+          return next;
+        },
+        { replace: true },
+      );
+    }
     setRunning((current) => {
       const next = new Set(current);
       if (busy) next.add(sessionId);
@@ -115,18 +129,16 @@ export function AiPage() {
 
   if (!allowed) {
     return (
-      <section className="admin-page-heading">
-        <div>
-          <h1>{t("ai:title")}</h1>
-          <p>{t("ai:forbidden")}</p>
-        </div>
-      </section>
+      <>
+        <PageHeading title={t("ai:title")} />
+        <p role="alert">{t("ai:forbidden")}</p>
+      </>
     );
   }
 
   return (
     <div className="ai-workspace">
-      <PageHeading title={t("ai:title")} subtitle={t("ai:subtitle")}>
+      <PageHeading title={t("ai:title")}>
         {snapshot && (
           <Badge variant="outline">
             {snapshot.enabled ? t("ai:runtime.on") : t("ai:runtime.off")}

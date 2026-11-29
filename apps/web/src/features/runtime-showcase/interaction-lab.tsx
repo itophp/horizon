@@ -1,15 +1,16 @@
 import { CardComposition } from "./card-composition";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { CircleCheck, Command, TriangleAlert, X } from "lucide-react";
+import { Command as CommandIcon, X } from "lucide-react";
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Toaster, createToastManager } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,8 +41,7 @@ import { NotificationEditor } from "@/features/governance/notification-editor";
 import { Choice, Panel, Status } from "./primitives";
 import { patternIds, projects } from "./catalog";
 
-type Toast = { id: number; kind: "success" | "error"; text: string };
-type CommandItem = {
+type LabCommand = {
   id: string;
   label: string;
   group: "commandPages" | "commandAppearance";
@@ -71,33 +71,10 @@ const areaValues = {
   monthly: [14, 18, 16, 24, 21, 29, 26, 35, 31, 42, 38, 51],
 };
 
-function useToasts() {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const timers = useRef<number[]>([]);
-  useEffect(
-    () => () => timers.current.forEach((id) => window.clearTimeout(id)),
-    [],
-  );
-  const dismiss = useCallback((id: number) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id));
-  }, []);
-  const push = useCallback(
-    (kind: Toast["kind"], text: string) => {
-      const id = Date.now() + Math.random();
-      setToasts((current) => [...current.slice(-2), { id, kind, text }]);
-      timers.current.push(window.setTimeout(() => dismiss(id), 4000));
-    },
-    [dismiss],
-  );
-  return { toasts, push, dismiss };
-}
-
 export function InteractionLab() {
   const { t } = useTranslation("showcase");
   const [searchParams, setSearchParams] = useSearchParams();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
   const [markdown, setMarkdown] = useState(() => t("richInitial"));
   const [markdownSaved, setMarkdownSaved] = useState(false);
   const [orders, setOrders] = useState(initialOrders);
@@ -108,14 +85,14 @@ export function InteractionLab() {
   const [tags, setTags] = useState(["Design", "Operations"]);
   const [tagDraft, setTagDraft] = useState("");
   const [tagError, setTagError] = useState("");
-  const { toasts, push, dismiss } = useToasts();
+  const [toastManager] = useState(createToastManager);
   const percent = new Intl.NumberFormat(i18n.language, {
     style: "percent",
     maximumFractionDigits: 0,
   });
   const number = new Intl.NumberFormat(i18n.language);
 
-  const commands = useMemo<CommandItem[]>(
+  const commands = useMemo<LabCommand[]>(
     () => [
       ...patternIds.map(
         (id) =>
@@ -129,7 +106,7 @@ export function InteractionLab() {
               next.set("pattern", id);
               setSearchParams(next);
             },
-          }) satisfies CommandItem,
+          }) satisfies LabCommand,
       ),
       {
         id: "theme",
@@ -148,19 +125,10 @@ export function InteractionLab() {
     ],
     [t, searchParams, setSearchParams],
   );
-  const filtered = commands.filter((command) =>
-    `${command.label} ${command.keywords}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
-  const activeCommand = filtered[Math.min(active, filtered.length - 1)];
-
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setQuery("");
-        setActive(0);
         setPaletteOpen((open) => !open);
       }
     }
@@ -168,25 +136,10 @@ export function InteractionLab() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function runCommand(command: CommandItem | undefined) {
-    if (!command) return;
+  function runCommand(command: LabCommand) {
     command.run();
     setPaletteOpen(false);
-    setQuery("");
-    setActive(0);
-    push("success", t("commandExecuted"));
-  }
-  function onPaletteKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActive((value) => Math.min(value + 1, filtered.length - 1));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActive((value) => Math.max(value - 1, 0));
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      runCommand(activeCommand);
-    }
+    toastManager.add({ type: "success", title: t("commandExecuted") });
   }
   function addTag() {
     const value = tagDraft.trim();
@@ -236,7 +189,7 @@ export function InteractionLab() {
           <p className="sc-muted">{t("commandHint")}</p>
           <p className="sc-muted">{t("patternIntro")}</p>
           <Button onClick={() => setPaletteOpen(true)}>
-            <Command size={14} />
+            <CommandIcon size={14} />
             {t("commandOpen")}
           </Button>
         </Panel>
@@ -245,13 +198,20 @@ export function InteractionLab() {
           <div className="sc-lab-actions">
             <Button
               variant="outline"
-              onClick={() => push("success", t("toastSuccessText"))}
+              onClick={() =>
+                toastManager.add({
+                  type: "success",
+                  title: t("toastSuccessText"),
+                })
+              }
             >
               {t("toastSuccessAction")}
             </Button>
             <Button
               variant="outline"
-              onClick={() => push("error", t("toastErrorText"))}
+              onClick={() =>
+                toastManager.add({ type: "error", title: t("toastErrorText") })
+              }
             >
               {t("toastErrorAction")}
             </Button>
@@ -540,58 +500,30 @@ export function InteractionLab() {
           </CardContent>
         </Card>
       </div>
-      <div className="sc-toast-stack" aria-live="polite">
-        {toasts.map((toast) => (
-          <output className={`sc-toast sc-toast-${toast.kind}`} key={toast.id}>
-            {toast.kind === "success" ? (
-              <CircleCheck size={16} />
-            ) : (
-              <TriangleAlert size={16} />
-            )}
-            {toast.text}
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("toastDismiss")}
-              onClick={() => dismiss(toast.id)}
-            >
-              <X size={13} />
-            </Button>
-          </output>
-        ))}
-      </div>
+      <Toaster toastManager={toastManager} closeLabel={t("toastDismiss")} />
       <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <DialogContent className="sc-command-dialog">
           <DialogHeader>
             <DialogTitle>{t("commandTitle")}</DialogTitle>
             <DialogDescription>{t("commandHint")}</DialogDescription>
           </DialogHeader>
-          <Input
-            autoFocus
-            aria-label={t("commandTitle")}
-            placeholder={t("commandPlaceholder")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-            }}
-            onKeyDown={onPaletteKeyDown}
-          />
-          <ul
-            className="sc-command-list"
-            role="listbox"
-            aria-label={t("commandTitle")}
-          >
-            {filtered.map((command, index) => (
-              <li key={command.id}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={index === active}
+          <Command label={t("commandTitle")}>
+            <CommandInput
+              autoFocus
+              aria-label={t("commandTitle")}
+              placeholder={t("commandPlaceholder")}
+            />
+            <CommandList className="sc-command-list">
+              <CommandEmpty className="sc-command-empty">
+                {t("commandEmpty")}
+              </CommandEmpty>
+              {commands.map((command) => (
+                <CommandItem
+                  key={command.id}
+                  value={command.id}
+                  keywords={[command.label, command.keywords]}
                   className="sc-command-item"
-                  data-active={index === active || undefined}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => runCommand(command)}
+                  onSelect={() => runCommand(command)}
                 >
                   <span>
                     <small>{t(command.group)}</small>
@@ -600,13 +532,10 @@ export function InteractionLab() {
                   {command.group === "commandPages" && (
                     <Badge variant="secondary">{t(command.id)}</Badge>
                   )}
-                </button>
-              </li>
-            ))}
-            {filtered.length === 0 && (
-              <li className="sc-command-empty">{t("commandEmpty")}</li>
-            )}
-          </ul>
+                </CommandItem>
+              ))}
+            </CommandList>
+          </Command>
         </DialogContent>
       </Dialog>
     </div>

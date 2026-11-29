@@ -75,6 +75,7 @@
       "api": "API",
       "event": "Event",
       "approval": "Approval",
+      "anonymous": "Anonymous",
       "capability": "Capability composition"
     },
     "status": {

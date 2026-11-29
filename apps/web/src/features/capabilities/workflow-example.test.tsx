@@ -60,7 +60,7 @@ const contracts: CapabilityContract[] = [
     description: "Run",
     domain: "orchestration",
     entity: "orchestration_checkpoint",
-    permission: "orchestration:run",
+    permission: "orchestration.workflow.run",
     risk: "high",
     approval: "confirm",
     idempotent: true,
@@ -103,12 +103,13 @@ beforeEach(async () => {
   api.department = 1;
   api.status = "awaiting_approval";
   api.permissions = [
-    "orchestration:run",
-    "orchestration:read",
-    "orchestration:cancel",
-    "example:create",
-    "example:read",
-    "example:archive",
+    "orchestration.workflow.run",
+    "orchestration.workflow.list",
+    "orchestration.workflow.get",
+    "orchestration.workflow.cancel",
+    "example.record.create",
+    "example.record.list",
+    "example.record.archive",
   ];
   api.model.mockResolvedValue({
     status: 200,
@@ -176,7 +177,9 @@ it("starts the basic flow, waits for an explicit decision, then shows server com
     await screen.findByRole("button", { name: "Run basic test" }),
   );
   const panel = within(
-    (await screen.findByText("Workflow example test")).closest("section")!,
+    (
+      await screen.findByText("Workflow example test", { selector: "strong" })
+    ).closest("section")!,
   );
   await panel.findByRole("button", { name: "Confirm and run" });
   expect(api.invoke).toHaveBeenCalledWith(
@@ -236,7 +239,7 @@ it("keeps the basic flow available without a model, and enables the full flow on
   );
 });
 it("does not offer execution without the required permissions", async () => {
-  api.permissions = ["orchestration:read", "example:read"];
+  api.permissions = ["orchestration.workflow.list", "example.record.list"];
   show();
   await screen.findByText(/permissions are required/);
   expect(

@@ -293,7 +293,7 @@ func (s *Service) accountsRead(ctx context.Context, _ contracts.Input) (contract
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	scope, err := s.scope(ctx, p, "accounts:read")
+	scope, err := s.scope(ctx, p, "identity.accounts.read")
 	if err != nil {
 		return contracts.Output{}, err
 	}

@@ -65,9 +65,6 @@ func lockWriteSpace(ctx context.Context, q *dbgen.Queries, p *identity.Principal
 }
 
 func (m *Module) trashFolder(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
@@ -101,9 +98,6 @@ func (m *Module) trashFolder(ctx context.Context, tx pgx.Tx, in contracts.Input)
 }
 
 func (m *Module) restoreTrash(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")

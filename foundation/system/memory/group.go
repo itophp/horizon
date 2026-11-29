@@ -39,7 +39,7 @@ func groupDefinitions() []contracts.Definition {
 		if op.read {
 			permission = "memory:read"
 		}
-		d := contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1.0.0", Title: name, Description: "Manage memory within an IAM-authorized department or organization.", Domain: "memory", Entity: "memory_item", Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: op.read, TransientResult: op.read, Tags: []string{"manual-only"}, Executor: "go:" + name, Input: op.input, Output: op.output, Loggable: []string{"scopeType", "scopeId", "id", "version", "beforeId", "limit"}}
+		d := contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1.0.0", Title: name, Description: "Manage memory within an IAM-authorized department or organization.", Domain: "memory", Entity: "memory_item", Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: op.read, TransientResult: op.read, Executor: "go:" + name, Input: op.input, Output: op.output, Loggable: []string{"scopeType", "scopeId", "id", "version", "beforeId", "limit"}}
 		if op.read {
 			d.Entities = []string{"memory_item", "memory_access_audit"}
 		} else {
@@ -112,7 +112,7 @@ func (m *Module) readGroup(ctx context.Context, name string, in contracts.Input)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:read") {
+	if !p.Can(name) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if m.pool == nil {
@@ -177,7 +177,7 @@ func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in cont
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:write") {
+	if !p.Can(name) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	s, err := m.groupScope(ctx, tx, p, in, true)
@@ -298,5 +298,5 @@ func groupInvocationAllowed(ctx context.Context, name string) bool {
 		meta, ok := gateway.CurrentInvocation(ctx)
 		return ok && meta.Origin == contracts.OriginCapability
 	}
-	return manualInvocation(ctx)
+	return true
 }

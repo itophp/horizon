@@ -1,3 +1,5 @@
+import { PageHeading } from "@/components/shared/page-heading";
+import { FormChoiceSelect } from "@/components/shared/form-choice-select";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useForm } from "react-hook-form";
@@ -16,7 +18,6 @@ import type { ManagedFile } from "@/api/types";
 import { ApiError } from "@/api/client/request";
 import { useSession } from "@/features/identity/auth";
 import {
-  PageHeading,
   DataTable,
   EditorDialog,
   ShortDate,
@@ -43,7 +44,7 @@ export function FilesPage() {
   const q = useQuery({
     queryKey: useGovKey("files"),
     queryFn: () => filesList(),
-    enabled: session.permissions.includes("files:read"),
+    enabled: session.permissions.includes("file.list.read"),
     retry: false,
   });
   const columns: AdminColumn<ManagedFile>[] = [
@@ -85,7 +86,7 @@ export function FilesPage() {
           >
             <Download size={16} />
           </Button>
-          {session.permissions.includes("files:delete") && (
+          {session.permissions.includes("file.delete") && (
             <Button
               variant="ghost"
               aria-label={t("remove")}
@@ -98,11 +99,11 @@ export function FilesPage() {
       ),
     },
   ];
-  if (!session.permissions.includes("files:read")) return <NoAccess />;
+  if (!session.permissions.includes("file.list.read")) return <NoAccess />;
   return (
     <>
-      <PageHeading title={t("files")} subtitle={t("filesHint")}>
-        {session.permissions.includes("files:create") && (
+      <PageHeading title={t("files")}>
+        {session.permissions.includes("file.upload") && (
           <Button onClick={() => setUpload(true)}>
             <Upload size={16} />
             {t("upload")}
@@ -196,10 +197,14 @@ function UploadDialog({ onClose }: { onClose: () => void }) {
       >
         <label>
           <span>{t("purpose")}</span>
-          <select {...form.register("purpose")}>
-            <option value="attachment">{t("attachment")}</option>
-            <option value="logo">{t("logo")}</option>
-          </select>
+          <FormChoiceSelect
+            control={form.control}
+            name="purpose"
+            options={[
+              { value: "attachment", label: t("attachment") },
+              { value: "logo", label: t("logo") },
+            ]}
+          />
         </label>
         <label>
           <span>{t("filename")}</span>
@@ -225,16 +230,26 @@ function UploadDialog({ onClose }: { onClose: () => void }) {
 export function FileDownloadPage() {
   const { t } = useTranslation("governance");
   const { id } = useParams();
+  const session = useSession();
   const task = useGovTask();
   return (
     <>
-      <PageHeading title={t("attachment")} subtitle={t("downloadHint")} />
-      <Button
-        onClick={() => task.mutate(() => downloadFile(Number(id)))}
-        disabled={task.isPending}
+      <PageHeading
+        title={t("attachment")}
+        parents={
+          session.permissions.includes("file.list.read")
+            ? [{ label: t("files"), to: "/attachments" }]
+            : []
+        }
       >
-        {t("download")}
-      </Button>
+        <Button
+          onClick={() => task.mutate(() => downloadFile(Number(id)))}
+          disabled={task.isPending}
+        >
+          <Download size={16} aria-hidden />
+          {t("download")}
+        </Button>
+      </PageHeading>
       {task.error && <ErrorBanner error={task.error} />}
     </>
   );

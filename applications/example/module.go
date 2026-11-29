@@ -121,7 +121,7 @@ func (m *Module) list(ctx context.Context, in contracts.Input) (contracts.Output
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can(ReadPermission) {
+	if !p.Can("example.record.list") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	limit := int32(30)
@@ -146,7 +146,7 @@ func (m *Module) create(ctx context.Context, tx pgx.Tx, in contracts.Input) (con
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can(CreatePermission) {
+	if !p.Can("example.record.create") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	title, _ := in["title"].(string)
@@ -173,10 +173,10 @@ func (m *Module) archive(ctx context.Context, tx pgx.Tx, in contracts.Input) (co
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can(ArchivePermission) {
+	if !p.Can("example.record.archive") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
-	if p.MachineCredentialID() != "" && !p.HasTenantWideGrant(ArchivePermission) {
+	if p.MachineCredentialID() != "" && !p.HasTenantWideGrant("example.record.archive") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	id, ok := number(in["id"])
@@ -218,7 +218,7 @@ func (m *Module) get(ctx context.Context, in contracts.Input) (contracts.Output,
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if !p.Can(ReadPermission) {
+	if !p.Can("example.record.get") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	id, ok := number(in["id"])

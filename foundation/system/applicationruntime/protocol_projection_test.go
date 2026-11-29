@@ -26,10 +26,7 @@ func protocolProjectionFixture(t *testing.T) (*Module, *identity.Principal) {
 	for _, definition := range definitions {
 		definitionMap[definition.Key()] = definition
 	}
-	principal, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 1}, "tenant", []*genidentity.PermissionGrant{{Permission: "accounts:read", Effect: "allow"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	principal := permissionPrincipal(t, &genidentity.AccountRecord{ID: 1}, "tenant", []*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Effect: "allow"}}, definitions...)
 	return &Module{Applications: applications, Definitions: definitionMap}, principal
 }
 

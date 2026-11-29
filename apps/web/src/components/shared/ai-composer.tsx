@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { FileText, Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +14,44 @@ const extensions = [".png", ".jpg", ".jpeg", ".webp", ".docx", ".xlsx", ".pdf"];
 function fileExtension(name: string) {
   return name.slice(Math.max(0, name.lastIndexOf("."))).toLowerCase();
 }
-const imageTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
+const imageExtensions = new Map([
+  ["image/png", ".png"],
+  ["image/jpeg", ".jpg"],
+  ["image/webp", ".webp"],
+]);
+
+export function aiAttachmentImageType(name: string) {
+  const extension = fileExtension(name);
+  if (extension === ".png") return "image/png";
+  if (extension === ".jpg" || extension === ".jpeg") return "image/jpeg";
+  if (extension === ".webp") return "image/webp";
+  return "";
+}
+
+export function isAIAttachmentImage(file: File) {
+  return imageExtensions.has(file.type);
+}
+
+function pastedAttachment(clipboard: DataTransfer) {
+  let file: File | null | undefined = clipboard.files[0];
+  if (!file) {
+    for (const item of Array.from(clipboard.items)) {
+      if (item.kind !== "file") continue;
+      file = item.getAsFile();
+      if (file) break;
+    }
+  }
+  if (!file) return;
+
+  const extension = imageExtensions.get(file.type);
+  if (extension && !file.name.includes(".")) {
+    return new File([file], `${file.name || "image"}${extension}`, {
+      type: file.type,
+      lastModified: file.lastModified,
+    });
+  }
+  return file;
+}
 
 export function invalidAIAttachment(file?: File) {
   if (!file) return false;
@@ -25,7 +63,15 @@ export function invalidAIAttachment(file?: File) {
   );
 }
 
-function AttachmentPreview({ file }: { file: File }) {
+export function AIAttachmentPreview({
+  file,
+  imageClassName = "size-8 shrink-0 rounded object-cover",
+  alt = "",
+}: {
+  file: File;
+  imageClassName?: string;
+  alt?: string;
+}) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const preview = image.current;
@@ -37,12 +83,10 @@ function AttachmentPreview({ file }: { file: File }) {
       URL.revokeObjectURL(url);
     };
   }, [file]);
-  if (!imageTypes.has(file.type)) {
+  if (!isAIAttachmentImage(file)) {
     return <FileText className="size-5 shrink-0" aria-hidden="true" />;
   }
-  return (
-    <img ref={image} alt="" className="size-8 shrink-0 rounded object-cover" />
-  );
+  return <img ref={image} alt={alt} className={imageClassName} />;
 }
 
 export function AIComposer({
@@ -52,6 +96,7 @@ export function AIComposer({
   placeholder,
   maxLength,
   allowAttachments = true,
+  allowAttachmentPaste = false,
   file,
   onFileChange,
   onSubmit,
@@ -67,6 +112,7 @@ export function AIComposer({
   placeholder: string;
   maxLength: number;
   allowAttachments?: boolean;
+  allowAttachmentPaste?: boolean;
   file?: File;
   onFileChange: (file: File | undefined) => void;
   onSubmit: () => void;
@@ -109,7 +155,7 @@ export function AIComposer({
               {invalidFile ? (
                 <FileText className="size-5 shrink-0" aria-hidden="true" />
               ) : (
-                <AttachmentPreview file={file} />
+                <AIAttachmentPreview file={file} />
               )}
               <div className="min-w-0">
                 <p
@@ -147,6 +193,16 @@ export function AIComposer({
           placeholder={placeholder}
           disabled={disabled}
           aria-describedby={`${id}-hint`}
+          onPaste={(event) => {
+            if (!allowAttachments || !allowAttachmentPaste || disabled || busy)
+              return;
+
+            const pasted = pastedAttachment(event.clipboardData);
+            if (!pasted) return;
+
+            event.preventDefault();
+            onFileChange(pasted);
+          }}
           onKeyDown={(event) => {
             if (
               event.key !== "Enter" ||
@@ -185,7 +241,7 @@ export function AIComposer({
         </InputGroupAddon>
       </InputGroup>
       {allowAttachments && (
-        <input
+        <Input
           ref={picker}
           type="file"
           hidden

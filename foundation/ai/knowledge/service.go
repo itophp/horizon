@@ -29,7 +29,7 @@ func (s *Service) Ingest(ctx context.Context, title, content string) (int64, err
 	if err != nil {
 		return 0, governance.Problem("unauthenticated")
 	}
-	if !p.Can("knowledge:create") {
+	if !p.Can("knowledge.create") {
 		return 0, governance.Problem("forbidden")
 	}
 	title = strings.TrimSpace(title)
@@ -45,7 +45,7 @@ func (s *Service) Ingest(ctx context.Context, title, content string) (int64, err
 
 // Documents lists indexed documents for the tenant.
 func (s *Service) Documents(ctx context.Context) ([]Document, error) {
-	p, err := s.readPrincipal(ctx)
+	p, err := s.readPrincipal(ctx, "knowledge.list")
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return governance.Problem("unauthenticated")
 	}
-	if !p.Can("knowledge:delete") {
+	if !p.Can("knowledge.delete") {
 		return governance.Problem("forbidden")
 	}
 	if id < 1 {
@@ -85,7 +85,7 @@ func (s *Service) Reindex(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, governance.Problem("unauthenticated")
 	}
-	if !p.Can("knowledge:create") {
+	if !p.Can("knowledge.reindex") {
 		return 0, governance.Problem("forbidden")
 	}
 	if s == nil || s.Store == nil {

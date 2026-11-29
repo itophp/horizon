@@ -117,10 +117,6 @@ func (s *Service) machineEntries() []registry.Entry {
 		"machine_credential", "access:manage", []string{machineRevoked}, contracts.Object(map[string]*contracts.Schema{
 			"accountId": contracts.Int(1, 1<<53-1), "password": contracts.Str(1, 256),
 		}, "accountId", "password"), "accountId")
-	for _, definition := range []*contracts.Definition{&create, &rotate, &revoke} {
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-		definition.Tags = append(definition.Tags, "manual-only")
-	}
 	return []registry.Entry{
 		{Definition: create, Handler: contracts.Handler{ExecuteTx: s.createMachine}},
 		{Definition: rotate, Handler: contracts.Handler{ExecuteTx: s.changeMachineCredential(true)}},

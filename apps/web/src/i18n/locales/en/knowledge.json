@@ -30,7 +30,10 @@
     },
     "created": "Added {{time}}",
     "loading": "Loading documents…",
-    "meta": "{{chunks}} · {{source}} · {{created}}"
+    "meta": "{{chunks}} · {{source}} · {{created}}",
+    "sourceLabel": "Source",
+    "fragments": "Fragments",
+    "pagination": "Document pages"
   },
   "detail": {
     "title": "Knowledge document",
@@ -50,7 +53,8 @@
     "saving": "Saving and indexing…",
     "saved": "Document updated. Its new index is active.",
     "conflict": "This document has changed. Close the editor to load the latest version before editing again.",
-    "failed": "Could not update the document. Try again."
+    "failed": "Could not update the document. Try again.",
+    "suggestTitle": "Suggest a title"
   },
   "errors": {
     "forbidden": "You do not have permission to manage the knowledge base.",

@@ -49,7 +49,7 @@ func TestIAMRowPolicyBeforeSQL(t *testing.T) {
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"items": contracts.Array(&contracts.Schema{Type: "string"}, 0, 50), "total": {Type: "integer"}, "restricted": {Type: "string"},
 		}, "items", "total"),
-		OutputAccess: []contracts.FieldAccess{{Path: "restricted", Permission: "roles:read"}},
+		OutputAccess: []contracts.FieldAccess{{Path: "restricted", Permission: "identity.roles.read"}},
 	}
 	h := contracts.Handler{ExecuteScopedTx: func(ctx context.Context, tx pgx.Tx, _ contracts.Input, filters []contracts.RowPredicate) (contracts.Output, error) {
 		if len(filters) != 1 || filters[0].Attribute != "code" {
@@ -66,6 +66,7 @@ func TestIAMRowPolicyBeforeSQL(t *testing.T) {
 		return contracts.Output{Data: map[string]any{"items": rows, "total": total, "restricted": "private"}}, err
 	}}
 	catalog := registry.New([]registry.Entry{{Definition: d, Handler: h}})
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestIAMPolicyReviewReplayAndRollback(t *testing.T) {
 	}
 	before := profile()
 	call := func() *contracts.Result {
-		response := author.request(t, "POST", "/api/capabilities/example.record.create/invocations", map[string]any{
+		response := author.request(t, "POST", "/api/capabilities/example.record.create", map[string]any{
 			"input": map[string]any{"title": "Before authorization rule"}, "idempotencyKey": "before-authorization-rule",
 		}, true)
 		if response.Code == 403 {
@@ -134,7 +135,7 @@ func TestIAMPolicyReviewReplayAndRollback(t *testing.T) {
 	}
 	simulation := checkIAMInvocation(t, reviewer.invoke(t, "identity.policy.simulate", map[string]any{
 		"id": restriction["id"], "accountId": account.ID,
-		"action": "example.record.create", "resource": "example_record", "permission": "example:create",
+		"action": "example.record.create", "resource": "example_record", "permission": "example.record.create",
 	}, true))
 	if simulation["currentAllowed"] != true || simulation["proposedAllowed"] != false || simulation["proposedReason"] != "policy_deny" {
 		t.Fatalf("wrong policy simulation: %+v", simulation)
@@ -185,7 +186,7 @@ func TestIAMPolicyGovernanceScopeAndStaleDraft(t *testing.T) {
 		case "rollback":
 			input = map[string]any{"id": first["id"], "baseVersion": first["id"], "reason": "Limited reviewer may not roll back"}
 		case "simulate":
-			input = map[string]any{"id": stale["id"], "accountId": account.ID, "action": "example.record.create", "resource": "example_record", "permission": "example:create"}
+			input = map[string]any{"id": stale["id"], "accountId": account.ID, "action": "example.record.create", "resource": "example_record", "permission": "example.record.create"}
 		}
 		checkStatus(t, limited.invoke(t, "identity.policy."+operation, input, true), 403)
 	}
@@ -210,8 +211,12 @@ func policyTestAccount(t *testing.T, author iamClient, pool *pgxpool.Pool, grant
 	account := checkIAMInvocation(t, author.invoke(t, "identity.account.create", map[string]any{
 		"username": username, "fullName": username, "initialStatus": "active", "password": "TestOnly!2026Secure",
 	}, true))
-	seedTenantRole(t, pool, "tenant-a", username, grantorID, int64(account["id"].(float64)), []*genidentity.PermissionGrant{
-		{Permission: "access:manage", Effect: "allow", Scope: scope},
-	})
+	grants := []*genidentity.PermissionGrant{{Permission: "access:manage", Effect: "allow", Scope: scope}}
+	// Capability grants are the invocation permission points; the meta
+	// permission above stays for the workspace-admin scope guard.
+	for _, name := range expandPermissionGroups("access:manage") {
+		grants = append(grants, &genidentity.PermissionGrant{Permission: name, Effect: "allow", Scope: scope})
+	}
+	seedTenantRole(t, pool, "tenant-a", username, grantorID, int64(account["id"].(float64)), grants)
 	return loginTenantIAM(t, author.handler, username, "tenant-a")
 }

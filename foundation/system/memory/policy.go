@@ -15,7 +15,7 @@ func (m *Module) setPolicy(ctx context.Context, tx pgx.Tx, in contracts.Input) (
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:manage") {
+	if !p.Can("memory.policy.set") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	partition, _ := in["partition"].(string)

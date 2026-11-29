@@ -7,13 +7,7 @@ import type {
 } from "@/api/generated/capability-ai-config";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 
 export type AIConfigEntry = AiConfigReadOutput["entries"][number];
 export type AIConfigChange = AiConfigSaveInput["changes"][number];
@@ -121,24 +115,14 @@ export function Choice({
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Select
+      <ChoiceSelect
+        id={id}
+        className="w-full"
         value={selected}
         disabled={disabled}
-        onValueChange={(next) => next && onChange(next)}
-      >
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue>
-            {options.find((o) => o.id === selected)?.label}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {options.map(({ id, label }) => (
-            <SelectItem key={id} value={id}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onChange={onChange}
+        options={options.map(({ id, label }) => ({ value: id, label }))}
+      />
     </div>
   );
 }

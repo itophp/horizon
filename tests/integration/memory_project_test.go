@@ -34,12 +34,13 @@ func TestProjectMemoryRequiresMembershipAndParentCapability(t *testing.T) {
 		return contracts.Output{}, err
 	}}})
 	catalog := registry.New(entries)
+	h.iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
 	dispatcher = gateway.New(gateway.Options{Registry: catalog, Identity: h.iam, Pool: h.pool, Approvals: approval.NewStore(h.pool), Audit: audit.NewStore(h.pool), Events: eventhub.NewStore(h.pool)})
 	m.AttachGateway(dispatcher)
-	m.AttachProjectWritePermission("projects:write")
+	m.AttachProjectWritePermission("project.update")
 	m.AttachProjectAuthority(func(ctx context.Context, projectID int64) error {
 		result, err := dispatcher.Invoke(ctx, gateway.Request{Name: "project.get", Version: "1.0.0", Input: contracts.Input{"id": projectID}, Origin: contracts.OriginCapability})
 		if err != nil {

@@ -1,8 +1,15 @@
+import { PageHeading } from "@/components/shared/page-heading";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import { NotificationMarkdown } from "./markdown";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Bell, PenLine, ArrowLeft } from "lucide-react";
+import { Bell, PenLine } from "lucide-react";
 import {
   notificationsMessage,
   notificationsSent,
@@ -14,7 +21,6 @@ import {
 } from "@/lib/capabilities";
 import { useSession } from "@/features/identity/auth";
 import {
-  PageHeading,
   DataTable,
   ShortDate,
   ErrorBanner,
@@ -52,13 +58,15 @@ export function NotificationsPage() {
   const { t } = useTranslation("governance");
   const session = useSession();
   const [params, setParams] = useSearchParams();
-  const canSend = session.permissions.includes("notifications:send");
+  // Tabs and actions are gated by the capability each one reads or submits.
+  const canSend = session.permissions.includes("notification.send");
+  const canReadSent = session.permissions.includes("notification.sent.read");
   const canReadDeliveries =
-    session.permissions.includes("notifications:read") ||
-    session.permissions.includes("notifications:test");
+    session.permissions.includes("notification.delivery.read") ||
+    session.permissions.includes("notification.smtp.test");
   const tabs = [
     "inbox",
-    ...(canSend ? ["sent"] : []),
+    ...(canReadSent ? ["sent"] : []),
     ...(canReadDeliveries ? ["deliveries"] : []),
   ];
   const requested = params.get("tab");
@@ -71,10 +79,7 @@ export function NotificationsPage() {
     return <Navigate to={`/notifications/${legacyMessage}`} replace />;
   return (
     <>
-      <PageHeading
-        title={t("notificationCenter")}
-        subtitle={t("notificationCenterHint")}
-      >
+      <PageHeading title={t("notificationCenter")}>
         {canSend && (
           <Link
             to="/notifications/compose"
@@ -86,32 +91,32 @@ export function NotificationsPage() {
           </Link>
         )}
       </PageHeading>
-      <div
-        className="gov-tabs"
-        role="tablist"
-        aria-label={t("notificationCenter")}
-      >
-        {tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            aria-selected={tab === name}
-            onClick={() => select(name)}
-          >
-            {t(`notificationTabs.${name}`)}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel">
-        {tab === "inbox" ? (
+      <Tabs value={tab} onValueChange={select}>
+        <TabsList
+          className="gov-tabs"
+          variant="line"
+          aria-label={t("notificationCenter")}
+        >
+          {tabs.map((name) => (
+            <TabsTrigger key={name} value={name}>
+              {t(`notificationTabs.${name}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="inbox">
           <InboxPanel />
-        ) : tab === "sent" ? (
-          <SentPanel />
-        ) : (
-          <DeliveryPanel />
+        </TabsContent>
+        {canReadSent && (
+          <TabsContent value="sent">
+            <SentPanel />
+          </TabsContent>
         )}
-      </div>
+        {canReadDeliveries && (
+          <TabsContent value="deliveries">
+            <DeliveryPanel />
+          </TabsContent>
+        )}
+      </Tabs>
     </>
   );
 }
@@ -137,13 +142,17 @@ function SentPanel() {
                 <p>{t("recipientCount", { count: n.recipientCount })}</p>
                 <ShortDate value={n.createdAt} />
               </div>
-              <details className="gov-message-content">
-                <summary>{t("viewContent")}</summary>
-                <NotificationMarkdown
-                  markdown={n.markdown}
-                  attachments={n.attachments}
-                />
-              </details>
+              <Collapsible className="gov-message-content">
+                <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+                  {t("viewContent")}
+                </CollapsibleTrigger>
+                <CollapsibleContent keepMounted>
+                  <NotificationMarkdown
+                    markdown={n.markdown}
+                    attachments={n.attachments}
+                  />
+                </CollapsibleContent>
+              </Collapsible>
             </div>
           </article>
         ))
@@ -218,15 +227,10 @@ export function NotificationDetailPage() {
     : t("notificationDetail");
   return (
     <>
-      <PageHeading title={subject} subtitle={t("notificationDetailHint")}>
-        <Link
-          to="/notifications"
-          className={buttonVariants({ variant: "outline" })}
-          data-slot="button"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t("backToInbox")}
-        </Link>
+      <PageHeading
+        title={subject}
+        parents={[{ label: t("notificationCenter"), to: "/notifications" }]}
+      >
         {message && (
           <Button
             variant="outline"
@@ -283,7 +287,8 @@ export function NotificationDetailPage() {
 export function DeliveryPanel() {
   const { t } = useTranslation("governance");
   const session = useSession();
-  const canRead = session.permissions.includes("notifications:read");
+  const canRead = session.permissions.includes("notification.delivery.read");
+  const canTest = session.permissions.includes("notification.smtp.test");
   const task = useGovTask();
   const q = useQuery({
     queryKey: useGovKey("deliveries"),
@@ -327,7 +332,7 @@ export function DeliveryPanel() {
       id: "actions",
       header: t("retry"),
       cell: (r) =>
-        session.permissions.includes("notifications:retry") &&
+        session.permissions.includes("notification.delivery.retry") &&
         r.channel === "smtp" &&
         ["failed", "skipped"].includes(r.status) ? (
           <Button
@@ -340,14 +345,13 @@ export function DeliveryPanel() {
         ) : null,
     },
   ];
-  if (!canRead && !session.permissions.includes("notifications:test"))
-    return null;
+  if (!canRead && !canTest) return null;
   return (
     <section className="admin-panel entity-card gov-deliveries">
       <header className="gov-card-heading">
         <h2>{t("deliveries")}</h2>
         <p>{t("smtpHint")}</p>
-        {session.permissions.includes("notifications:test") && (
+        {canTest && (
           <div className="heading-actions">
             <Button
               variant="outline"

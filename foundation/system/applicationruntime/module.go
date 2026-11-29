@@ -111,7 +111,7 @@ func (m *Module) Entries() []registry.Entry {
 				app.Pages = []ar.PageV2{}
 				app.Providers = []ar.Provider{}
 				app.Extensions = []ar.ExtensionV2{}
-				app = ar.Canonical(app)
+				app = ar.Canonical(ar.WithPageGrid(app))
 				if name == "application.runtime.list" {
 					apps = append(apps, app)
 					continue
@@ -140,6 +140,7 @@ func (m *Module) Entries() []registry.Entry {
 			return contracts.Output{}, contracts.Problem("not_found")
 		}}})
 	}
+	entries = append(entries, m.tableColumnEntries()...)
 	return append(append(append(append(entries, m.lifecycleEntries()...), m.dataEntries()...), m.reconcileEntry()), append(m.definitionEntries(), m.createDefinitionEntry())...)
 }
 func projection(value any) (contracts.Output, error) {

@@ -20,7 +20,7 @@ func scheduleRecord(r dbgen.GovSettingsScheduleRow) *SettingSchedule {
 }
 func (s *Service) Schedules(ctx context.Context, _ *SchedulesPayload) (res []*SettingSchedule, err error) {
 	defer apiError(&err)
-	p, _, err := s.Check(ctx, "settings:read", "workspace", 0, true)
+	p, _, err := s.Check(ctx, "settings.schedule.list", "workspace", 0, true)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (s *Service) bound(q *dbgen.Queries) *Service {
 }
 func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *SettingSchedule, err error) {
 	defer apiError(&err)
-	_, _, err = s.Check(ctx, "settings:publish", "workspace", 0, true)
+	_, _, err = s.Check(ctx, "settings.schedule.create", "workspace", 0, true)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *
 	var id int64
 	err = s.Transaction(ctx, func(q *dbgen.Queries) error {
 		b := s.bound(q)
-		row, e := b.Core.Draft(ctx, "settings:publish", payload.ID)
+		row, e := b.Core.Draft(ctx, "settings.schedule.create", payload.ID)
 		if e != nil {
 			return e
 		}
@@ -120,7 +120,7 @@ func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *
 
 func (s *Service) CancelSchedule(ctx context.Context, payload *CancelSchedulePayload) (err error) {
 	defer apiError(&err)
-	p, t, err := s.Check(ctx, "settings:publish", "workspace", 0, true)
+	p, t, err := s.Check(ctx, "settings.schedule.cancel", "workspace", 0, true)
 	if err != nil {
 		return err
 	}
@@ -180,8 +180,8 @@ func (s *Service) executeScheduled(ctx context.Context, q *dbgen.Queries, job db
 		return 0, e
 	}
 	for _, check := range []identity.AuthorizationInput{
-		{Principal: p, Action: "settings.schedule.create", Permission: "settings:publish", Resource: "settings_schedule", Environment: contracts.OriginAutomation},
-		{Principal: p, Action: "settings.draft.publish", Permission: "settings:publish", Resource: "settings_draft", Environment: contracts.OriginAutomation},
+		{Principal: p, Action: "settings.schedule.create", Permission: "settings.schedule.create", Resource: "settings_schedule", Environment: contracts.OriginAutomation},
+		{Principal: p, Action: "settings.draft.publish", Permission: "settings.draft.publish", Resource: "settings_draft", Environment: contracts.OriginAutomation},
 	} {
 		decision, err := b.Identity.AuthorizeAction(ctx, q, check)
 		if err != nil {
@@ -192,10 +192,10 @@ func (s *Service) executeScheduled(ctx context.Context, q *dbgen.Queries, job db
 		}
 	}
 	ctx = identity.WithPrincipal(ctx, p)
-	if _, _, e = b.Check(ctx, "settings:publish", "workspace", 0, true); e != nil {
+	if _, _, e = b.Check(ctx, "settings.draft.publish", "workspace", 0, true); e != nil {
 		return 0, e
 	}
-	row, e := b.Core.Draft(ctx, "settings:publish", job.DraftID)
+	row, e := b.Core.Draft(ctx, "settings.draft.publish", job.DraftID)
 	if e != nil {
 		return 0, e
 	}

@@ -40,8 +40,7 @@ func deviceSessionsDefinition() contracts.Definition {
 		Description: "List the current login account's unexpired browser sessions across workspaces.",
 		Domain:      "identity", Entity: "session", Layer: contracts.LayerAtomic,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
-		Tags: []string{"identity", "manual-only", contracts.AuthenticatedActionTag}, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
-		Executor: "go:identity.session.list", Input: contracts.Object(nil),
+		Tags: []string{"identity", contracts.AuthenticatedActionTag}, Executor: "go:identity.session.list", Input: contracts.Object(nil),
 		Output: contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: item}}, "items"),
 	}
 }
@@ -51,8 +50,8 @@ func deviceSessionRevocationDefinition() contracts.Definition {
 		"Reauthenticate and revoke a browser session belonging to the current login account.",
 		"session", "", []string{"identity.session.revoked"},
 		contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36), "proof": contracts.Str(64, 64)}, "id", "proof"), "id")
-	definition.Tags = append(definition.Tags, "manual-only", contracts.AuthenticatedActionTag)
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
+
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
 	return definition
 }
@@ -63,8 +62,7 @@ func deviceSessionReauthenticationDefinition() contracts.Definition {
 		Description: "Verify your password and issue a single-use proof for signing out the selected device.",
 		Domain:      "identity", Entity: "session", Layer: contracts.LayerAtomic,
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
-		Tags: []string{"identity", "manual-only", contracts.AuthenticatedActionTag}, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
-		Executor: "go:identity.session.reauthenticate", Loggable: []string{"id"},
+		Tags: []string{"identity", contracts.AuthenticatedActionTag}, Executor: "go:identity.session.reauthenticate", Loggable: []string{"id"},
 		Input:  contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36), "password": contracts.Str(1, 128)}, "id", "password"),
 		Output: contracts.Object(map[string]*contracts.Schema{"proof": {Type: "string"}}, "proof"),
 	}

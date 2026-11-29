@@ -325,6 +325,74 @@ func BuildRunDetailPayload(aiRunDetailID *string, aiRunDetailCookie *string) (*a
 	return v, nil
 }
 
+// BuildRunAttachmentPayload builds the payload for the ai runAttachment
+// endpoint from CLI flags.
+func BuildRunAttachmentPayload(aiRunAttachmentID *string, aiRunAttachmentCookie *string) (*ai.RunAttachmentPayload, error) {
+	var err error
+	var id int64
+	{
+		if aiRunAttachmentID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id, err = strconv.ParseInt(*aiRunAttachmentID, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for id, must be INT64")
+		}
+		if id < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("id", id, 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cookie string
+	{
+		if aiRunAttachmentCookie == nil {
+			return nil, fmt.Errorf("missing required flag --cookie")
+		}
+		cookie = *aiRunAttachmentCookie
+	}
+	v := &ai.RunAttachmentPayload{}
+	v.ID = id
+	v.Cookie = cookie
+
+	return v, nil
+}
+
+// BuildContinueAfterApprovalsPayload builds the payload for the ai
+// continueAfterApprovals endpoint from CLI flags.
+func BuildContinueAfterApprovalsPayload(aiContinueAfterApprovalsID *string, aiContinueAfterApprovalsCookie *string) (*ai.ContinueAfterApprovalsPayload, error) {
+	var err error
+	var id int64
+	{
+		if aiContinueAfterApprovalsID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id, err = strconv.ParseInt(*aiContinueAfterApprovalsID, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for id, must be INT64")
+		}
+		if id < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("id", id, 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var cookie string
+	{
+		if aiContinueAfterApprovalsCookie == nil {
+			return nil, fmt.Errorf("missing required flag --cookie")
+		}
+		cookie = *aiContinueAfterApprovalsCookie
+	}
+	v := &ai.ContinueAfterApprovalsPayload{}
+	v.ID = id
+	v.Cookie = cookie
+
+	return v, nil
+}
+
 // BuildUpdateConversationPayload builds the payload for the ai
 // updateConversation endpoint from CLI flags.
 func BuildUpdateConversationPayload(aiUpdateConversationBody *string, aiUpdateConversationSessionID *string, aiUpdateConversationCookie *string) (*ai.UpdateConversationPayload, error) {

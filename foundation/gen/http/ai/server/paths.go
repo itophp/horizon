@@ -44,6 +44,16 @@ func RunDetailAiPath(id int64) string {
 	return fmt.Sprintf("/api/ai/runs/%v", id)
 }
 
+// RunAttachmentAiPath returns the URL path to the ai service runAttachment HTTP endpoint.
+func RunAttachmentAiPath(id int64) string {
+	return fmt.Sprintf("/api/ai/runs/%v/attachment", id)
+}
+
+// ContinueAfterApprovalsAiPath returns the URL path to the ai service continueAfterApprovals HTTP endpoint.
+func ContinueAfterApprovalsAiPath(id int64) string {
+	return fmt.Sprintf("/api/ai/runs/%v/continue-after-approvals", id)
+}
+
 // UpdateConversationAiPath returns the URL path to the ai service updateConversation HTTP endpoint.
 func UpdateConversationAiPath(sessionID string) string {
 	return fmt.Sprintf("/api/ai/conversations/%v", sessionID)

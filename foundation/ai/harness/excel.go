@@ -20,8 +20,7 @@ func ExcelParseEntry() registry.Entry {
 			Description: "Extract values and coordinates from one sheet of an uploaded workbook.",
 			Domain:      "documents", Layer: contracts.LayerAtomic, ReadOnly: true, TransientResult: true,
 			Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Executor: "go:" + workbook.ParseCapability,
-			AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginCapability},
-			Tags:           []string{"documents", "import"},
+			Tags: []string{"documents", "import"},
 			Input: contracts.Object(map[string]*contracts.Schema{
 				"content": contracts.Str(1, base64.StdEncoding.EncodedLen(workbook.MaxFile)),
 				"sheet":   contracts.Str(1, 31),

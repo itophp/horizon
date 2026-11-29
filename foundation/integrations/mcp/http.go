@@ -75,7 +75,7 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 			return
 		}
 		principalCtx := identity.WithPrincipal(ctx, p)
-		definitions, err := s.gateway.AutomatedDefinitions(principalCtx)
+		definitions, err := s.gateway.AgentDefinitions(principalCtx)
 		if err != nil {
 			http.Error(w, "unavailable", 503)
 			return
@@ -91,7 +91,7 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 			if d.Idempotency.Required {
 				description += " For safe retries, set a stable _meta.idempotencyKey for the same operation."
 			}
-			server.AddTool(&sdk.Tool{Name: d.ToolName(), Description: description, InputSchema: d.Input,
+			server.AddTool(&sdk.Tool{Name: d.ToolName(), Description: description, InputSchema: d.Input.ModelInput(),
 				Annotations: &sdk.ToolAnnotations{ReadOnlyHint: d.ReadOnly}}, func(callctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 				started := time.Now()
 				input := contracts.Input{}

@@ -36,24 +36,31 @@ func RegisterUIContracts(contracts ...UIContract) {
 }
 
 func builtinUIContracts() []UIContract {
+	gridColumns := map[string]any{"type": "integer", "enum": []int{12, 24}, "description": "Equal-width tracks for a grid layout. Omit columns and areas when using this setting."}
+	columnSpan := map[string]any{"type": "integer", "minimum": 1, "maximum": 24, "description": "Tracks occupied by this layout in its parent grid. Must fit the parent's gridColumns at every breakpoint."}
+	responsiveLayout := map[string]any{
+		"type": "object", "properties": map[string]any{"gridColumns": gridColumns, "columnSpan": columnSpan},
+	}
 	layoutProps := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"columns": map[string]any{"type": "string"},
-			"rows":    map[string]any{"type": "string"},
-			"gap":     map[string]any{"type": "string"},
-			"areas":   map[string]any{"type": "string"},
-			"justify": map[string]any{"type": "string", "enum": []string{"start", "center", "end", "stretch"}},
-			"align":   map[string]any{"type": "string", "enum": []string{"start", "center", "end", "stretch"}},
-			"padding": map[string]any{"type": "string"},
-			"width":   map[string]any{"type": "string", "enum": []string{"full", "reading", "form", "auto"}},
+			"gridColumns": gridColumns,
+			"columnSpan":  columnSpan,
+			"columns":     map[string]any{"type": "string"},
+			"rows":        map[string]any{"type": "string"},
+			"gap":         map[string]any{"type": "string"},
+			"areas":       map[string]any{"type": "string"},
+			"justify":     map[string]any{"type": "string", "enum": []string{"start", "center", "end", "stretch"}},
+			"align":       map[string]any{"type": "string", "enum": []string{"start", "center", "end", "stretch"}},
+			"padding":     map[string]any{"type": "string"},
+			"width":       map[string]any{"type": "string", "enum": []string{"full", "reading", "form", "auto"}},
 			"responsive": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"sm": map[string]any{"type": "object"},
-					"md": map[string]any{"type": "object"},
-					"lg": map[string]any{"type": "object"},
-					"xl": map[string]any{"type": "object"},
+					"sm": responsiveLayout,
+					"md": responsiveLayout,
+					"lg": responsiveLayout,
+					"xl": responsiveLayout,
 				},
 				"additionalProperties": false,
 			},
@@ -81,6 +88,9 @@ func builtinUIContracts() []UIContract {
 	}
 	for _, name := range []string{"grid", "stack", "sidebar", "tabs", "split"} {
 		add(name, "layout", "", nil, marshal(layoutProps))
+		if name == "grid" {
+			result[len(result)-1].Example = `{"type":"layout","layout":{"id":"summary","kind":"grid","props":{"gridColumns":12,"gap":"12px","responsive":{"lg":{"gridColumns":24}}},"children":[{"type":"layout","layout":{"id":"summary-item","kind":"grid","props":{"columnSpan":6,"responsive":{"lg":{"columnSpan":12}}},"children":[{"type":"component","component":{"id":"summary-title","kind":"text","version":"1.0","props":{"textKey":"runtime:total"}}}]}}]}}`
+		}
 	}
 	for _, item := range []struct {
 		name   string

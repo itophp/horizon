@@ -112,7 +112,7 @@ func (m *Module) listDefinition() contracts.Definition {
 			"page":     {Type: "integer"},
 			"pageSize": {Type: "integer"},
 		}, "items"),
-		TransientResult: true, Tags: []string{"manual-only"}, Loggable: []string{},
+		TransientResult: true, Loggable: []string{},
 	}
 	return d
 }
@@ -123,9 +123,9 @@ func (m *Module) getDefinition() contracts.Definition {
 		Description: "Read one of the caller's own automation tasks.", Domain: "automation", Entity: "automation_task",
 		Layer: contracts.LayerAtomic, Permission: ReadPermission, ReadOnly: true,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Executor: "go:automation.task.get",
-		Input:  contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<53)}, "id"),
-		Output: taskOutput(),
-		Tags:   []string{"manual-only"}, Loggable: []string{"id"},
+		Input:    contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<53)}, "id"),
+		Output:   taskOutput(),
+		Loggable: []string{"id"},
 	}
 	return d
 }
@@ -141,7 +141,7 @@ func (m *Module) runNowDefinition() contracts.Definition {
 		Output:        contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}}, "id"),
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+task+key"},
 		SuccessEvents: []string{events["run"]}, Executor: "go:automation.run.now",
-		Tags: []string{"manual-only"}, Loggable: []string{"id"},
+		Loggable: []string{"id"},
 	}
 }
 
@@ -161,7 +161,7 @@ func (m *Module) runListDefinition() contracts.Definition {
 			"page":     {Type: "integer"},
 			"pageSize": {Type: "integer"},
 		}, "items"),
-		TransientResult: true, Tags: []string{"manual-only"}, Loggable: []string{"taskId"},
+		TransientResult: true, Loggable: []string{"taskId"},
 	}
 	return d
 }
@@ -174,7 +174,7 @@ func (m *Module) runGetDefinition() contracts.Definition {
 		Layer: contracts.LayerAtomic, Permission: ReadPermission, ReadOnly: true,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Executor: "go:automation.run.get",
 		Input:  contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<53)}, "id"),
-		Output: runObject(), Tags: []string{"manual-only"}, Loggable: []string{"id"},
+		Output: runObject(), Loggable: []string{"id"},
 	}
 }
 
@@ -230,13 +230,8 @@ func taskWriteDefinition(action, title string) contracts.Definition {
 		Loggable: []string{"id", "name", "scheduleKind"},
 	}
 	if action == "create" {
-		// Agent conversations may create an automation, so this one capability is
-		// deliberately not manual-only. The handler rejects creation from a run
-		// launched by automation itself, which keeps the loop bounded.
 		d.Description = "Create an automation task that makes the workspace agent execute a described job on a schedule. The task then runs under the caller's current authority; an agent created task may not create further automations when it runs."
-		return d
 	}
-	d.Tags = []string{"manual-only"}
 	return d
 }
 
@@ -251,7 +246,7 @@ func idWriteDefinition(action, title string) contracts.Definition {
 		Output:        contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}}, "id"),
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{events[action]}, Executor: "go:automation." + action,
-		Tags: []string{"manual-only"}, Loggable: []string{"id"},
+		Loggable: []string{"id"},
 	}
 }
 

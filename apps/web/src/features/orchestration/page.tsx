@@ -1,3 +1,12 @@
+import { PageHeading } from "@/components/shared/page-heading";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +25,6 @@ import { ApiError } from "@/api/client/request";
 import {
   ErrorBanner,
   Loading,
-  PageHeading,
   SuccessNotice,
 } from "@/features/identity/shared";
 import { useSession } from "@/features/identity/auth";
@@ -122,7 +130,7 @@ export function OrchestrationPage() {
   const scope = useCapabilityKey();
   const [picked, setPicked] = useState("");
   const [search, setSearch] = useState("");
-  const canRead = session.permissions.includes("orchestration:read");
+  const canRead = session.permissions.includes(LIST);
 
   const list = useQuery({
     queryKey: [...scope, "workflows"],
@@ -156,7 +164,7 @@ export function OrchestrationPage() {
 
   return (
     <>
-      <PageHeading title={t("title")} subtitle={t("subtitle")}>
+      <PageHeading title={t("title")}>
         <span className="ai-badge">
           {t("summary.workflows", { total: workflows.length })}
         </span>
@@ -169,7 +177,8 @@ export function OrchestrationPage() {
               <strong>{t("list.title")}</strong>
               <small>{t("list.hint")}</small>
             </div>
-            <button
+            <Button
+              variant="ghost"
               type="button"
               className="ai-button is-ghost"
               onClick={() => {
@@ -179,12 +188,12 @@ export function OrchestrationPage() {
               aria-label={t("list.refresh")}
             >
               <RefreshCw size={14} aria-hidden="true" />
-            </button>
+            </Button>
           </header>
           {!workflows.length && (
             <p className="orchestration-empty">{t("list.empty")}</p>
           )}
-          <input
+          <Input
             className="orchestration-search"
             aria-label={t("list.search")}
             placeholder={t("list.search")}
@@ -208,7 +217,8 @@ export function OrchestrationPage() {
                 const key = `${item.name}@${item.version}`;
                 return (
                   <li key={key}>
-                    <button
+                    <Button
+                      variant="ghost"
                       type="button"
                       aria-pressed={selected === item}
                       className={selected === item ? "is-active" : ""}
@@ -221,7 +231,7 @@ export function OrchestrationPage() {
                           hash: item.hash.slice(0, 8),
                         })}
                       </small>
-                    </button>
+                    </Button>
                   </li>
                 );
               })}
@@ -273,8 +283,8 @@ function WorkflowDetail({
   const [runId, setRunId] = useState<number>();
   const [traceId, setTraceId] = useState("");
 
-  const canRun = session.permissions.includes("orchestration:run");
-  const canCancel = session.permissions.includes("orchestration:cancel");
+  const canRun = session.permissions.includes(RUN);
+  const canCancel = session.permissions.includes(CANCEL);
 
   const run = useQuery({
     queryKey: [...scope, "run", runId],
@@ -408,55 +418,61 @@ function WorkflowDetail({
         </header>
         <WorkflowViewer key={diagram.hash} diagram={diagram} />
         <p className="orchestration-empty">{t("editor.runtimeHint")}</p>
-        <details className="orchestration-step-table">
-          <summary>{t("viewer.stepTable")}</summary>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("columns.id")}</TableHead>
-                <TableHead>{t("columns.type")}</TableHead>
-                <TableHead>{t("columns.target")}</TableHead>
-                <TableHead>{t("columns.depends")}</TableHead>
-                <TableHead>{t("columns.extra")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {diagram.nodes
-                .filter((node) => node.kind !== "start" && node.kind !== "end")
-                .map((node) => (
-                  <TableRow key={node.id}>
-                    <TableCell>
-                      <code>{node.id}</code>
-                    </TableCell>
-                    <TableCell>{t(`kind.${node.kind}`)}</TableCell>
-                    <TableCell>
-                      {node.capability ? (
-                        <span>{node.capability}</span>
-                      ) : node.tools?.length ? (
-                        <span>{node.tools.join(", ")}</span>
-                      ) : (
-                        <span>{t("value.none")}</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {node.dependsOn?.length
-                        ? node.dependsOn.join(", ")
-                        : t("value.none")}
-                    </TableCell>
-                    <TableCell>
-                      {node.maxAttempts
-                        ? t("extra.retry", { total: node.maxAttempts })
-                        : node.compensation
-                          ? t("extra.compensation", {
-                              capability: node.compensation,
-                            })
+        <Collapsible className="orchestration-step-table">
+          <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+            {t("viewer.stepTable")}
+          </CollapsibleTrigger>
+          <CollapsibleContent keepMounted>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("columns.id")}</TableHead>
+                  <TableHead>{t("columns.type")}</TableHead>
+                  <TableHead>{t("columns.target")}</TableHead>
+                  <TableHead>{t("columns.depends")}</TableHead>
+                  <TableHead>{t("columns.extra")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {diagram.nodes
+                  .filter(
+                    (node) => node.kind !== "start" && node.kind !== "end",
+                  )
+                  .map((node) => (
+                    <TableRow key={node.id}>
+                      <TableCell>
+                        <code>{node.id}</code>
+                      </TableCell>
+                      <TableCell>{t(`kind.${node.kind}`)}</TableCell>
+                      <TableCell>
+                        {node.capability ? (
+                          <span>{node.capability}</span>
+                        ) : node.tools?.length ? (
+                          <span>{node.tools.join(", ")}</span>
+                        ) : (
+                          <span>{t("value.none")}</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {node.dependsOn?.length
+                          ? node.dependsOn.join(", ")
                           : t("value.none")}
-                    </TableCell>
-                  </TableRow>
-                ))}
-            </TableBody>
-          </Table>
-        </details>
+                      </TableCell>
+                      <TableCell>
+                        {node.maxAttempts
+                          ? t("extra.retry", { total: node.maxAttempts })
+                          : node.compensation
+                            ? t("extra.compensation", {
+                                capability: node.compensation,
+                              })
+                            : t("value.none")}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+          </CollapsibleContent>
+        </Collapsible>
       </section>
 
       <section className="admin-panel orchestration-run">
@@ -478,7 +494,7 @@ function WorkflowDetail({
           <>
             <label className="orchestration-field">
               <span>{t("run.input")}</span>
-              <textarea
+              <Textarea
                 value={input}
                 spellCheck={false}
                 rows={8}
@@ -497,7 +513,8 @@ function WorkflowDetail({
               </p>
             )}
             <div className="orchestration-actions">
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 className="ai-button"
                 disabled={start.isPending || running}
@@ -513,9 +530,10 @@ function WorkflowDetail({
                   <Play size={14} aria-hidden="true" />
                 )}
                 {running ? t("run.running") : t("run.start")}
-              </button>
+              </Button>
               {!!runId && canCancel && (
-                <button
+                <Button
+                  variant="ghost"
                   type="button"
                   className="ai-button is-ghost"
                   disabled={cancel.isPending}
@@ -523,7 +541,7 @@ function WorkflowDetail({
                 >
                   <Square size={13} aria-hidden="true" />
                   {t("run.cancel")}
-                </button>
+                </Button>
               )}
               {!!runId && (
                 <span className="orchestration-run-id">

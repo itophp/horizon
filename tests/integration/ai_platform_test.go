@@ -30,7 +30,7 @@ func (unavailableLauncher) RunTrigger(context.Context, harness.TriggerInput) (*h
 
 func invokeCapability(t *testing.T, client iamClient, name string, body map[string]any) gencapability.CapabilityResult {
 	t.Helper()
-	response := client.request(t, "POST", "/api/capabilities/"+name+"/invocations", body, true)
+	response := client.request(t, "POST", "/api/capabilities/"+name, body, true)
 	checkStatus(t, response, 200)
 	return decodeBody[gencapability.CapabilityResult](t, response)
 }
@@ -89,7 +89,7 @@ func TestCapabilityGatewayClosedLoop(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				response := owner.request(t, "POST", "/api/capabilities/example.record.create/invocations", map[string]any{
+				response := owner.request(t, "POST", "/api/capabilities/example.record.create", map[string]any{
 					"input":          map[string]any{"title": "Raced record"},
 					"idempotencyKey": "create-race",
 				}, true)
@@ -143,7 +143,7 @@ func TestCapabilityGatewayClosedLoop(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	invocations := decodeBody[[]*gencapability.CapabilityInvocation](t, owner.request(t, "GET", "/api/capabilities/invocations", nil, false))
+	invocations := decodeBody[[]*gencapability.CapabilityInvocation](t, owner.request(t, "GET", "/api/capabilities/history", nil, false))
 	if len(invocations) < 2 {
 		t.Fatalf("expected audited invocations, got %d", len(invocations))
 	}
@@ -151,6 +151,11 @@ func TestCapabilityGatewayClosedLoop(t *testing.T) {
 		if invocation.Origin != "human-ui" || invocation.TraceID == "" {
 			t.Fatalf("audit projection incomplete: %+v", invocation)
 		}
+	}
+	detail := owner.request(t, "GET", "/api/capabilities/history/"+create.InvocationID, nil, false)
+	checkStatus(t, detail, 200)
+	if audited := decodeBody[gencapability.CapabilityInvocation](t, detail); audited.InvocationID != create.InvocationID {
+		t.Fatalf("history detail returned the wrong invocation: %+v", audited)
 	}
 }
 
@@ -178,7 +183,7 @@ func TestCapabilityPermissionsAndTenantIsolation(t *testing.T) {
 		t.Fatal("created account missing from the snapshot")
 	}
 	seedTenantRole(t, pool, "tenant-a", "example-reader", root.ID, reader.ID, []*genidentity.PermissionGrant{
-		{Permission: "example:read", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.list", Effect: "allow", Scope: "ALL"},
 	})
 	readerClient := loginTenantIAM(t, handler, reader.Username, "tenant-a")
 
@@ -188,7 +193,7 @@ func TestCapabilityPermissionsAndTenantIsolation(t *testing.T) {
 			t.Fatalf("reader must not discover %s", definition.Name)
 		}
 	}
-	checkStatus(t, readerClient.request(t, "POST", "/api/capabilities/example.record.create/invocations", map[string]any{
+	checkStatus(t, readerClient.request(t, "POST", "/api/capabilities/example.record.create", map[string]any{
 		"input": map[string]any{"title": "forbidden"}, "idempotencyKey": "reader-1",
 	}, true), 403)
 	if result := invokeCapability(t, readerClient, "example.record.list", map[string]any{"input": map[string]any{}}); result.Status != "succeeded" {

@@ -55,7 +55,7 @@ const contracts: CapabilityContract[] = [
     description: "List records.",
     domain: "example",
     entity: "example_record",
-    permission: "example:read",
+    permission: "example.record.list",
     risk: "low",
     approval: "auto",
     idempotent: true,
@@ -73,7 +73,7 @@ const contracts: CapabilityContract[] = [
     description: "Archive a record.",
     domain: "example",
     entity: "example_record",
-    permission: "example:archive",
+    permission: "example.record.archive",
     risk: "high",
     approval: "confirm",
     idempotent: true,
@@ -116,7 +116,11 @@ function show(Fixture = CapabilityRuntimeFixture) {
 
 beforeEach(async () => {
   await changeLanguage("en", false);
-  api.permissions = ["example:read", "example:create", "example:archive"];
+  api.permissions = [
+    "example.record.list",
+    "example.record.create",
+    "example.record.archive",
+  ];
   api.application.mockImplementation(async (id: string) =>
     id === "example-playground" ? exampleDefinition : capabilityDefinition,
   );

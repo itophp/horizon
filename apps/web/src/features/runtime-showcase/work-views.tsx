@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Copy, Ellipsis } from "lucide-react";
@@ -221,7 +222,8 @@ export function WorkViews() {
                       >
                         <DropdownMenuTrigger
                           render={
-                            <button
+                            <Button
+                              variant="ghost"
                               type="button"
                               className="sc-board-menu"
                               aria-label={t("boardActionsFor", {
@@ -319,7 +321,8 @@ export function WorkViews() {
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <button
+                        <Button
+                          variant="ghost"
                           type="button"
                           className={`sc-gantt-bar sc-gantt-${task.status}`}
                           aria-label={task.name}
@@ -373,7 +376,8 @@ export function WorkViews() {
               {calendarDays.map((day) => {
                 const dayEventsList = dayEvents(day.getDate());
                 return (
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
                     key={day.toISOString()}
                     className="sc-calendar-day"
@@ -391,7 +395,7 @@ export function WorkViews() {
                         {t("calendarMore", { count: dayEventsList.length - 2 })}
                       </small>
                     )}
-                  </button>
+                  </Button>
                 );
               })}
             </div>

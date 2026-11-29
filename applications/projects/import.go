@@ -26,8 +26,7 @@ func importRows(item *contracts.Schema) *contracts.Schema {
 func (m *Module) importEntries() []registry.Entry {
 	commit := writeBase("project.import.commit", "Import projects", "Create all projects and their owner memberships atomically.", "project", AdminPermission, ProjectCreatedEvent)
 	commit.Entities = []string{"project", "project_member"}
-	commit.Tags = append(commit.Tags, "manual-only")
-	commit.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+
 	commit.Input = contracts.Object(map[string]*contracts.Schema{
 		"rows": importRows(contracts.Object(map[string]*contracts.Schema{
 			"rowId": contracts.Int(1, 1<<31-1), "values": createDefinition().Input,
@@ -43,8 +42,8 @@ func (m *Module) importEntries() []registry.Entry {
 	extract.Permission = AdminPermission
 	extract.Layer = contracts.LayerOrchestration
 	extract.Kind = contracts.KindExternal
-	extract.Tags = []string{"projects", "manual-only"}
-	extract.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	extract.Tags = []string{"projects"}
+
 	extract.TransientResult = true
 	extract.Input = contracts.Object(map[string]*contracts.Schema{
 		"content": contracts.Str(1, base64.StdEncoding.EncodedLen(workbook.MaxFile)),

@@ -1,3 +1,10 @@
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import {
   Table,
   TableBody,
@@ -19,11 +26,13 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
+  ArrowLeft,
   ArrowUpRight,
   Building2,
   Settings2,
   Pencil,
   Clock,
+  FileText,
   Send,
   Inbox,
   Play,
@@ -40,12 +49,15 @@ import {
   type ComponentRendererProps,
 } from "./component-registry";
 import type { Expression } from "./types";
+import { useRuntimeTableColumns } from "./table-columns";
 
 export const contentIcons = {
+  "arrow-left": ArrowLeft,
   building: Building2,
   inbox: Inbox,
   send: Send,
   clock: Clock,
+  file: FileText,
   pencil: Pencil,
   settings: Settings2,
   shield: ShieldCheck,
@@ -144,18 +156,24 @@ export function useContentFields(data: Record<string, unknown> | undefined) {
       const rows = Array.isArray(value) ? value : [];
       if (!rows.length) return null;
       return (
-        <details>
-          <summary>{t(String(field.labelKey ?? ""))}</summary>
-          <div className="gov-change-values">
-            {rows.map((row, index) => (
-              <p key={index}>
-                {field.itemFields?.map((config, position) => (
-                  <Fragment key={position}>{renderField(config, row)}</Fragment>
-                ))}
-              </p>
-            ))}
-          </div>
-        </details>
+        <Collapsible>
+          <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+            {t(String(field.labelKey ?? ""))}
+          </CollapsibleTrigger>
+          <CollapsibleContent keepMounted>
+            <div className="gov-change-values">
+              {rows.map((row, index) => (
+                <p key={index}>
+                  {field.itemFields?.map((config, position) => (
+                    <Fragment key={position}>
+                      {renderField(config, row)}
+                    </Fragment>
+                  ))}
+                </p>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       );
     }
     const raw = value == null ? "" : String(value);
@@ -275,7 +293,8 @@ export function ActionControl({
     );
   }
   return (
-    <button
+    <Button
+      variant="ghost"
       type="button"
       className={className}
       disabled={
@@ -305,7 +324,7 @@ export function ActionControl({
       <span className={action.iconOnly ? "sr-only" : undefined}>
         {t(busy && action.pendingKey ? action.pendingKey : action.labelKey)}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -399,8 +418,10 @@ export function ContentTable({
   dataMap,
   emit,
   readOnly,
+  componentId,
 }: ComponentRendererProps) {
   const { t, field } = useContentFields(dataMap);
+  const dynamic = useRuntimeTableColumns({ componentId, readOnly });
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const searchFields = (props.searchFields ?? []) as string[];
@@ -410,6 +431,13 @@ export function ContentTable({
     labelKey: string;
   }[];
   const columns = (props.columns ?? []) as Column[];
+  const visibleColumns = columns.filter(
+    (column) => !dynamic.hidden.has(column.labelKey),
+  );
+  const derived = dynamic.grid(new Set());
+  const editor = dynamic.editor(
+    columns.map(({ labelKey }) => ({ name: labelKey, labelKey })),
+  );
   const source =
     typeof props.rowsPath === "string" ? pathValue(data, props.rowsPath) : data;
   const rows = Array.isArray(source)
@@ -429,11 +457,16 @@ export function ContentTable({
   const searchKey = typeof props.searchKey === "string" ? props.searchKey : "";
   return (
     <>
+      {editor && (
+        <div className="table-toolbar">
+          <div className="toolbar-right ml-auto">{editor}</div>
+        </div>
+      )}
       {searchKey && (
         <header className="ai-toolbar">
           <label className="ai-search">
             <span className="sr-only">{t(searchKey)}</span>
-            <input
+            <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t(searchKey)}
@@ -446,14 +479,15 @@ export function ContentTable({
               aria-label={t(String(props.filterLabelKey ?? searchKey))}
             >
               {filters.map((option) => (
-                <button
+                <Button
+                  variant="ghost"
                   key={option.value}
                   type="button"
                   aria-pressed={filter === option.value}
                   onClick={() => setFilter(option.value)}
                 >
                   {t(option.labelKey)}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -469,10 +503,13 @@ export function ContentTable({
           <Table>
             <TableHeader>
               <TableRow>
-                {columns.map((column) => (
+                {visibleColumns.map((column) => (
                   <TableHead key={column.labelKey}>
                     {t(column.labelKey)}
                   </TableHead>
+                ))}
+                {derived.map((column) => (
+                  <TableHead key={column.id}>{column.header}</TableHead>
                 ))}
               </TableRow>
             </TableHeader>
@@ -488,7 +525,7 @@ export function ContentTable({
                           index),
                   )}
                 >
-                  {columns.map((column) => (
+                  {visibleColumns.map((column) => (
                     <TableCell key={column.labelKey}>
                       <div className={column.className}>
                         {column.fields?.map((config, position) => (
@@ -508,6 +545,9 @@ export function ContentTable({
                         ))}
                       </div>
                     </TableCell>
+                  ))}
+                  {derived.map((column) => (
+                    <TableCell key={column.id}>{column.cell?.(row)}</TableCell>
                   ))}
                 </TableRow>
               ))}
@@ -544,7 +584,7 @@ export function InlineInput({ props, emit, readOnly }: ComponentRendererProps) {
         {t(String(props.labelKey ?? ""))}
       </label>
       <div>
-        <input
+        <Input
           id={String(props.inputId ?? "runtime-input")}
           value={value}
           disabled={readOnly}
@@ -552,14 +592,14 @@ export function InlineInput({ props, emit, readOnly }: ComponentRendererProps) {
           onChange={(event) => setValue(event.target.value)}
           placeholder={t(String(props.placeholderKey ?? ""))}
         />
-        <button
+        <Button
           type="submit"
           className={String(props.buttonClassName ?? "")}
           disabled={readOnly || busy || !value.trim()}
         >
           <Plus size={14} aria-hidden />
           {t(String(busy ? props.pendingKey : props.submitKey))}
-        </button>
+        </Button>
       </div>
     </form>
   );

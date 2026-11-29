@@ -155,11 +155,11 @@ func exampleRecords() ar.Node {
 		"submitKey": "capability:records.create", "pendingKey": "capability:records.creating", "className": "capability-create", "buttonClassName": "ai-button",
 	}, ar.EventBinding{Event: "submit", Action: "invoke", Target: "example.record.create@1.0.0",
 		Payload: objectValue(mapping("title", fieldPath("event.value"))), ResultTarget: "_createdRecord", Result: &ar.Expression{Kind: "path", Path: "event.data.id"}})
-	createAllowed := permits("example:create")
+	createAllowed := permits("example.record.create")
 	componentOf(create).Visible = &createAllowed
 
 	archive := action("archive", "records.archive", "ai-button is-ghost", "archive")
-	archive["permission"], archive["pendingKey"] = "example:archive", "capability:records.archiving"
+	archive["permission"], archive["pendingKey"] = "example.record.archive", "capability:records.archiving"
 	archive["visible"] = operation("not", same("record.status", "archived"))
 	key := operation("concat", constant("archive:"), fieldPath("event.item.id"))
 	table := componentNode("record-table", "content-table", "$_records", viewProps{
@@ -172,7 +172,7 @@ func exampleRecords() ar.Node {
 	}, ar.EventBinding{Event: "action", Action: "invoke", Target: "example.record.archive@1.0.0",
 		Payload: objectValue(mapping("id", fieldPath("event.item.id"))), IdempotencyKey: &key,
 		ResultTarget: "_createdRecord", Result: &ar.Expression{Kind: "literal", Literal: "null"}})
-	read := permits("example:read")
+	read := permits("example.record.list")
 	componentOf(table).Visible = &read
 	forbidden := captions("records-forbidden", "", viewProps{"labelKey": "capability:forbidden", "className": "gov-empty"})
 	noRead := operation("not", read)
@@ -185,8 +185,8 @@ func exampleRecords() ar.Node {
 }
 
 func workflowExample() ar.Node {
-	canStart := operation("and", permits("orchestration:run"), permits("orchestration:read"),
-		permits("example:read"), permits("example:create"), permits("example:archive"))
+	canStart := operation("and", permits("orchestration.workflow.run"), permits("orchestration.workflow.list"),
+		permits("example.record.list"), permits("example.record.create"), permits("example.record.archive"))
 	modelReady := operation("and", permits("assistant:use"), fieldPath("data._model.enabled"), fieldPath("data._model.configured"))
 	running := operation("or",
 		operation("in", fieldPath("data._run.status"), constant([]string{"running", "awaiting_approval"})),
@@ -222,7 +222,7 @@ func workflowExample() ar.Node {
 			Payload:        objectValue(mapping("runId", fieldPath("data._runSelection.runId"))),
 			IdempotencyKey: &ar.Expression{Kind: "concat", Items: []ar.Expression{constant("workflow-demo:cancel:"), fieldPath("data._runSelection.runId")}},
 		})
-	canCancel := operation("and", permits("orchestration:cancel"), running, operation("exists", fieldPath("data._runSelection.runId")))
+	canCancel := operation("and", permits("orchestration.workflow.cancel"), running, operation("exists", fieldPath("data._runSelection.runId")))
 	componentOf(cancel).Visible = &canCancel
 	controls = append(controls, cancel)
 	toolbar := layoutNode("run-actions", ar.LayoutProps{Columns: "repeat(auto-fit, minmax(min(100%, 145px), max-content))", Gap: "10px"}, controls...)
@@ -289,7 +289,7 @@ func ExampleRuntimeApplication() ar.ApplicationV2 {
 	// The playground is the example application's own package, so the page
 	// permission comes from its declared catalog instead of the platform's
 	// authenticated wildcard reserved for builtin: sources.
-	const permission = "example:read"
+	const permission = "example.record.list"
 	root := layoutNode("example-playground", ar.LayoutProps{Width: "full"},
 		recordCreatedNotice(), workflowExample(), exampleRecords(),
 	)
@@ -327,9 +327,5 @@ func ExampleRuntimeApplication() ar.ApplicationV2 {
 	return ar.ApplicationV2{
 		Protocol: protocol, SchemaVersion: "3.0", ID: protocol.ID, Version: version,
 		Source: "com.horizon.example", RuntimeCompatibility: "3.0", LabelKey: protocol.LabelKey, Permission: permission, Route: protocol.Route,
-		// The assistant discovers example tools through the trusted
-		// contribution profile, never through kernel defaults.
-		AgentTools: []ar.CapabilityRef{ar.Ref("example.record.list"), ar.Ref("example.record.get"),
-			ar.Ref("example.record.create"), ar.Ref("example.record.archive")},
 	}
 }

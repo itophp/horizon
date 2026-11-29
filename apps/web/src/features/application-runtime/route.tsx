@@ -27,7 +27,11 @@ export function DynamicApplicationRoute() {
       if (match)
         return (
           <RuntimeRouteParams.Provider value={match.params}>
-            <ApplicationPage applicationId={application.id} pageId={page.id} />
+            <ApplicationPage
+              key={match.pathname}
+              applicationId={application.id}
+              pageId={page.id}
+            />
           </RuntimeRouteParams.Provider>
         );
     }

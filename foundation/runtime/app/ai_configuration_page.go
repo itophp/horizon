@@ -41,7 +41,7 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 	}, "governance:save")
 	general := componentNode("ai-services-editor", "change-list-form", "$"+aiConfigurationData, props, save)
 	componentOf(general).Bindings = []ar.Mapping{mapping("disabled", operation("not", editAllowed))}
-	if version == "1.0.3" {
+	if version == "1.0.3" || version == "1.0.4" {
 		for _, field := range props["fields"].([]viewProps) {
 			if field["key"] == governance.KnowledgeEmbeddingProfileKey {
 				delete(field, "options")
@@ -58,9 +58,9 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 	app := platformPageVersion(id, route, title, subtitle, version, []ar.Provider{{
 		ID: "ai-configuration", Capability: ar.Ref("ai.config.read"), KeyField: "revision", Pagination: "none",
 	}}, platformTabs(id+"-tabs", viewProps{"param": "tab", "tabs": tabs}, panels...))
-	app.Permission, app.Protocol.Permission = configuration.ReadPermission, configuration.ReadPermission
+	app.Permission, app.Protocol.Permission = "ai.config.read", "ai.config.read"
 	page := &app.Protocol.Pages[0]
-	page.Permission = configuration.ReadPermission
+	page.Permission = "ai.config.read"
 	page.Root.Layout.Props.ClassName = "ai-settings-page"
 	page.Root.Layout.Data = []ar.DataSpec{{ID: aiConfigurationData, Provider: "ai-configuration", NonBlocking: true}}
 	return app

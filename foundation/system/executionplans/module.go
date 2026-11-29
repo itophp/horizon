@@ -38,7 +38,7 @@ func (m *Module) Entries() []registry.Entry {
 	required := []string{"capability", "capabilityVersion"}
 	var entries []registry.Entry
 	add := func(action, permission, entity string, read bool, props map[string]*contracts.Schema, req []string) {
-		d := contracts.Definition{Name: "execution.plan." + action, Version: "1.0.0", Title: "Execution plan " + action, Description: "Manage versioned execution plans within the current tenant.", Domain: "executionplans", Entity: entity, Layer: contracts.LayerAtomic, Kind: contracts.KindService, Permission: "executionPlans:" + permission, ReadOnly: read, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(props, req...), Output: outputSchema(action), Executor: "go:executionplans." + action, Tags: []string{"manual-only"}, Loggable: []string{"capability", "capabilityVersion", "planId", "planVersion", "expectedRevision"}}
+		d := contracts.Definition{Name: "execution.plan." + action, Version: "1.0.0", Title: "Execution plan " + action, Description: "Manage versioned execution plans within the current tenant.", Domain: "executionplans", Entity: entity, Layer: contracts.LayerAtomic, Kind: contracts.KindService, Permission: "executionPlans:" + permission, ReadOnly: read, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(props, req...), Output: outputSchema(action), Executor: "go:executionplans." + action, Loggable: []string{"capability", "capabilityVersion", "planId", "planVersion", "expectedRevision"}}
 		h := contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 			return m.read(ctx, in, action)
 		}}
@@ -106,7 +106,7 @@ func (m *Module) target(p *identity.Principal, in contracts.Input) (contracts.De
 		return d, contracts.Problem("not_found")
 	}
 	// Management permission never grants access to an otherwise invisible target.
-	if d.Permission != "" && !p.Can(d.Permission) {
+	if !p.MayInvoke(d) {
 		return d, contracts.Problem("forbidden")
 	}
 	return d, nil

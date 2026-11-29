@@ -120,7 +120,7 @@ func handlerWithCore(systemService system.Service, options governance.Options, c
 		// A capability invocation may carry a base64 attachment; every other
 		// endpoint keeps the small default body.
 		limit := int64(1 << 20)
-		if r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/capabilities/") && strings.HasSuffix(r.URL.Path, "/invocations") {
+		if isCapabilityPost(r, "/api/capabilities/") {
 			// A capability input may carry a base64 attachment (file.upload).
 			limit = 29 << 20
 		}
@@ -132,6 +132,11 @@ func handlerWithCore(systemService system.Service, options governance.Options, c
 		mux.ServeHTTP(w, r)
 	})
 	return handler, start
+}
+
+func isCapabilityPost(r *http.Request, prefix string) bool {
+	name, ok := strings.CutPrefix(r.URL.Path, prefix)
+	return r.Method == http.MethodPost && ok && name != "" && !strings.ContainsRune(name, '/')
 }
 
 func deny(w http.ResponseWriter, status int, code string) {

@@ -30,8 +30,7 @@ func serviceScheduleDefinition() contracts.Definition {
 	d.Name = serviceScheduleCapability
 	d.Executor = "go:" + d.Name
 	d.Description = "Schedule one version of a low-risk capability under an issued Service credential."
-	d.Tags = []string{"manual-only"}
-	d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+
 	d.Input.Properties["description"].Description = "Description of the scheduled action."
 	d.Input.Properties["accountId"] = contracts.Int(1, 1<<53-1)
 	d.Input.Properties["credentialId"] = contracts.Str(36, 36)

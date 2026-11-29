@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import type { AIRun } from "@/api/generated/models";
 import type { Turn } from "./use-workbench";
+import {
+  approvalParentId,
+  orderApprovalContinuations,
+} from "./approval-results";
 
 export function useRunMessages(
   history: AIRun[] | undefined,
@@ -15,18 +19,23 @@ export function useRunMessages(
     const restored: Turn[] = [];
     for (const run of history ?? []) {
       if (localIds.has(run.id)) continue;
-      restored.push(
-        { id: `q-${run.id}`, role: "user", content: run.question },
-        {
-          id: `a-${run.id}`,
-          role: "assistant",
-          content: run.answer || emptyAnswer,
-          run,
-        },
-      );
+      const continuation = approvalParentId(run);
+      if (!continuation)
+        restored.push({
+          id: `q-${run.id}`,
+          role: "user",
+          content: run.question,
+          attachmentRunId: run.hasAttachment ? run.id : undefined,
+        });
+      restored.push({
+        id: `a-${run.id}`,
+        role: "assistant",
+        content: run.answer || (continuation ? "" : emptyAnswer),
+        run,
+      });
     }
     const authoritative = new Map((history ?? []).map((run) => [run.id, run]));
-    return [
+    return orderApprovalContinuations([
       ...restored,
       ...turns.map((turn) => {
         const stored = turn.run && authoritative.get(turn.run.id);
@@ -34,6 +43,6 @@ export function useRunMessages(
           ? { ...turn, run: stored }
           : turn;
       }),
-    ];
+    ]);
   }, [history, turns, busy, emptyAnswer]);
 }

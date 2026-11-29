@@ -1,23 +1,16 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import {
-  ArrowLeft,
-  Blocks,
-  ChevronRight,
-  GitMerge,
-  History,
-  RefreshCw,
-  Rocket,
-} from "lucide-react";
+import { Blocks, GitMerge, History, RefreshCw, Rocket } from "lucide-react";
 import { runtimeRead } from "@/lib/capabilities";
 import {
   runtimeDefinitionListSchema,
   runtimeDefinitionViewSchema,
 } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
-import { PageHeading, ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TaskPanel } from "./task-panel";
@@ -43,11 +36,15 @@ export function ApplicationDesignPage() {
     session.identityBindingId,
     session.authorizationVersion,
   ]);
-  const canDesign = session.permissions.includes("applications:design");
+  // The design page is gated by its proposal capability, as the design entry
+  // points are; generating a proposal runs the designer workflow.
+  const canDesign = session.permissions.includes(
+    "application.runtime.definition.propose",
+  );
   const canGenerate =
     canDesign &&
     session.permissions.includes("assistant:use") &&
-    session.permissions.includes("orchestration:run");
+    session.permissions.includes("orchestration.workflow.run");
   const list = useQuery({
     queryKey: ["runtime-design-list", identity],
     queryFn: async ({ signal }) =>
@@ -77,9 +74,9 @@ export function ApplicationDesignPage() {
   const label = entry
     ? (i18n.language.startsWith("zh") ? entry.labelZhCN : entry.labelEn) ||
       t(entry.labelKey)
-    : applicationId;
+    : t("design.heading");
   const title = isNew ? t("design.new") : label;
-  const subtitle = isNew ? t("design.newHint") : t("design.hint");
+  const parents = [{ label: t("applications"), to: "/applications" }];
   const requestedTab = params.get("tab");
   const tab: DesignTab = (tabs as readonly string[]).includes(
     requestedTab ?? "",
@@ -93,21 +90,11 @@ export function ApplicationDesignPage() {
     else next.set("tab", value);
     setParams(next, { replace: true });
   };
-  const back = (
-    <nav className="design-breadcrumb" aria-label={t("design.breadcrumb")}>
-      <Link to="/applications">
-        <ArrowLeft size={13} />
-        {t("applications")}
-      </Link>
-      <ChevronRight size={11} aria-hidden="true" />
-      <span>{t("design.heading")}</span>
-    </nav>
-  );
+  const heading = <PageHeading title={t("design.heading")} parents={parents} />;
   if (!canDesign) {
     return (
       <>
-        {back}
-        <PageHeading title={t("design.heading")} subtitle={t("design.hint")} />
+        {heading}
         <p role="status">{t("design.forbidden")}</p>
       </>
     );
@@ -115,7 +102,7 @@ export function ApplicationDesignPage() {
   if (list.isPending) {
     return (
       <>
-        {back}
+        {heading}
         <Loading />
       </>
     );
@@ -123,7 +110,7 @@ export function ApplicationDesignPage() {
   if (list.isError) {
     return (
       <>
-        {back}
+        {heading}
         <ErrorBanner error={list.error} />
       </>
     );
@@ -131,16 +118,14 @@ export function ApplicationDesignPage() {
   if (!isNew && !entry) {
     return (
       <>
-        {back}
-        <PageHeading title={t("design.heading")} subtitle={t("design.hint")} />
+        {heading}
         <p role="status">{t("design.unavailable")}</p>
       </>
     );
   }
   return (
     <>
-      {back}
-      <PageHeading title={title} subtitle={subtitle}>
+      <PageHeading title={title} parents={parents}>
         {!isNew && (
           <Button
             type="button"

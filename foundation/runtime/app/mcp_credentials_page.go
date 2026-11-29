@@ -3,9 +3,11 @@ package app
 import ar "horizon/foundation/kernel/applicationruntime"
 
 const (
-	mcpCredentialSelection = "_credentialSelection"
-	mcpCredentialNotice    = "_credentialRevoked"
-	mcpRevokePermission    = "mcp:revoke"
+	mcpCredentialSelection   = "_credentialSelection"
+	mcpCredentialNotice      = "_credentialRevoked"
+	mcpRotatePermission      = "mcp.token.rotate"
+	mcpRevokePermission      = "mcp.token.revoke"
+	mcpAdminRevokePermission = "mcp.token.admin_revoke"
 )
 
 // mcpCredentialPanel is the declarative credential section of the next Agent
@@ -23,7 +25,7 @@ func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, lega
 			Payload: objectValue(mapping("kind", constant(kind))),
 		}
 	}
-	allowed := permits(mcpRevokePermission)
+	allowed := permits(mcpAdminRevokePermission)
 	add := componentNode("add-credential", "button", "", viewProps{
 		"labelKey": "mcp:addToken", "variant": "default",
 	}, open("click", "create"))
@@ -49,7 +51,7 @@ func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, lega
 			platformColumn("departmentId", "mcp:department", ""), platformColumn("expiresAt", "mcp:expires", "date"), revocation,
 		},
 		"eventActions": []viewProps{
-			{"id": "rotate", "labelKey": "mcp:rotate", "visible": active, "permission": mcpRevokePermission, "className": "ai-button is-ghost"},
+			{"id": "rotate", "labelKey": "mcp:rotate", "visible": active, "permission": mcpRotatePermission, "className": "ai-button is-ghost"},
 			{"id": "revoke", "labelKey": "mcp:revoke", "visible": active, "permission": mcpRevokePermission, "className": "ai-button is-ghost"},
 		},
 		"search": false,
@@ -121,9 +123,11 @@ func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, lega
 	}
 	emergencyForm.Events[0].Payload = objectValue(mapping("id", fieldPath("event.values.id")), mapping("password", fieldPath("event.values.password")))
 	emergencyForm.Events = append(emergencyForm.Events, ar.EventBinding{Event: "success", Action: "setData", Target: mcpCredentialNotice, Payload: constant(true)})
-	for _, dialog := range []ar.Node{rotate, revoke, emergencyDialog} {
-		componentOf(dialog).Visible = &allowed
-	}
+	// Each dialog is visible to holders of the capability its submit invokes.
+	rotateAllowed, revokeAllowed := permits(mcpRotatePermission), permits(mcpRevokePermission)
+	componentOf(rotate).Visible = &rotateAllowed
+	componentOf(revoke).Visible = &revokeAllowed
+	componentOf(emergencyDialog).Visible = &allowed
 
 	if legacy {
 		for _, dialog := range []ar.Node{create, rotate, revoke, emergencyDialog} {

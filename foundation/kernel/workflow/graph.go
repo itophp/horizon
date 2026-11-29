@@ -52,7 +52,7 @@ func (e *Engine) authorizeGraph(ctx context.Context, g spec.GraphDefinition) err
 	}
 	for _, read := range g.Reads {
 		entry, _ := e.registry.Resolve(read.Capability, read.Version)
-		if entry.Definition.Permission != "" && !p.Can(entry.Definition.Permission) {
+		if !p.MayInvoke(entry.Definition) {
 			return contracts.Problem("forbidden")
 		}
 	}

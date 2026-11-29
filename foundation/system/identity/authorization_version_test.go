@@ -6,18 +6,18 @@ import (
 )
 
 func TestAuthorizationVersionTracksScopeWithoutPermissionCodeChange(t *testing.T) {
-	grant := &gen.PermissionGrant{Permission: "accounts:read", Effect: "allow", Scope: "OWN"}
+	grant := &gen.PermissionGrant{Permission: "access:manage", Effect: "allow", Scope: "OWN"}
 	p, err := NewPrincipal(&gen.AccountRecord{ID: 1}, "tenant-a", []*gen.PermissionGrant{grant})
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := authorizationVersion(p)
-	if len(before) != 64 || !p.Can("accounts:read") {
+	if len(before) != 64 || !p.Can("access:manage") {
 		t.Fatal("invalid initial revision")
 	}
 	grant.Scope = "ALL"
 	after := authorizationVersion(p)
-	if before == after || !p.Can("accounts:read") {
+	if before == after || !p.Can("access:manage") {
 		t.Fatal("scope-only change was not versioned")
 	}
 	p.CSRF = "secret-nonce"
@@ -26,7 +26,7 @@ func TestAuthorizationVersionTracksScopeWithoutPermissionCodeChange(t *testing.T
 	if authorizationVersion(p) != after {
 		t.Fatal("non-authorization data entered revision")
 	}
-	p.TemporaryScopes = map[string][]Scope{"accounts:read": {{TenantID: "tenant-a", OwnID: 1}}}
+	p.TemporaryScopes = map[string][]Scope{"identity.accounts.read": {{TenantID: "tenant-a", OwnID: 1}}}
 	if authorizationVersion(p) == after {
 		t.Fatal("temporary scope missing from revision")
 	}

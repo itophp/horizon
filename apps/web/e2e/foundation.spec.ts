@@ -1,3 +1,4 @@
+import { chooseOption } from "./helpers";
 import { test, expect } from "@playwright/test";
 test("real API → SDK → UI, validation, language persistence and navigation @smoke", async ({
   page,
@@ -30,9 +31,10 @@ test("real API → SDK → UI, validation, language persistence and navigation @
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Ada");
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText("Hello, Ada.")).toBeVisible();
-    await page
-      .getByRole("combobox", { name: "Language", exact: true })
-      .selectOption("zh-CN");
+    await chooseOption(
+      page.getByRole("combobox", { name: "Language", exact: true }),
+      "Simplified Chinese",
+    );
     await expect(
       page.getByRole("heading", { name: "从可靠的基础开始。" }),
     ).toBeVisible();

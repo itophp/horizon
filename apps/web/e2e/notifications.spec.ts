@@ -83,7 +83,10 @@ test("notification center lists title and time, opens the detail page and keeps 
   await expect(
     page.getByRole("button", { name: "Read", exact: true }),
   ).toBeDisabled();
-  await page.getByRole("link", { name: "Back to inbox", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb", exact: true })
+    .getByRole("link", { name: "Notification center", exact: true })
+    .click();
   await page.getByRole("tab", { name: "Sent", exact: true }).click();
   const sentRow = page.locator(".gov-sent").filter({ hasText: title });
   await expect(sentRow).toBeVisible();

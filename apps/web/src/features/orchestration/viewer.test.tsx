@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -49,7 +50,8 @@ it("inspects a branch and switches to the workflow input schema", async () => {
       />
     </I18nextProvider>,
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Selected node" }),
     "publish",
   );
@@ -102,9 +104,10 @@ it("shows a clicked connection predicate and clears it when a dependency or node
   expect(within(inspector).getByText("decision")).toBeInTheDocument();
   expect(within(inspector).getByText('"approve"')).toBeInTheDocument();
   expect(within(inspector).getByText("Equals (=)")).toBeInTheDocument();
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Selected connection" }),
-    JSON.stringify(["start", "publish", "data"]),
+    "start → publish · Data dependency",
   );
   expect(
     within(inspector).getByText(
@@ -117,7 +120,8 @@ it("shows a clicked connection predicate and clears it when a dependency or node
       "This root input data connection is hidden on the canvas.",
     ),
   ).toBeInTheDocument();
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Selected node" }),
     "publish",
   );
@@ -126,5 +130,5 @@ it("shows a clicked connection predicate and clears it when a dependency or node
   ).toBeInTheDocument();
   expect(
     screen.getByRole("combobox", { name: "Selected connection" }),
-  ).toHaveValue("");
+  ).toHaveTextContent("Selected connection");
 });

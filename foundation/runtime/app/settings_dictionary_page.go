@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	ar "horizon/foundation/kernel/applicationruntime"
-	"horizon/foundation/system/identity"
 )
 
 const (
@@ -33,8 +32,8 @@ func workspaceDictionaryProviders() []ar.Provider {
 func workspaceDictionaryContent(active ar.Expression) ar.Node {
 	listing := operation("not", operation("exists", fieldPath("data."+dictionarySelectedData+".id")))
 	detail := operation("and", active, operation("not", listing))
-	canOptions := operation("and", detail, permits("dictionaries:use"), operation("exists", fieldPath("data."+dictionarySelectedData+".code")))
-	canCreate := operation("and", permits("dictionaries:create"), permits("dictionaries:update"))
+	canOptions := operation("and", detail, permits("dictionary.options.read"), operation("exists", fieldPath("data."+dictionarySelectedData+".code")))
+	canCreate := permits("dictionary.draft.create")
 	fields := platformColumn("nameEn", "governance:dictionaries", "entity-link")
 	fields["subtitleField"] = "code"
 	fields["languageFields"] = viewProps{"zh-CN": "nameZh"}
@@ -54,7 +53,7 @@ func workspaceDictionaryContent(active ar.Expression) ar.Node {
 		"columns": []viewProps{fields, platformColumn("category", "governance:category", ""), kind, status, platformColumn("revision", "governance:history", "")},
 		"rowActions": []viewProps{
 			{"mode": "event", "event": "open", "labelKey": "governance:edit", "icon": "eye"},
-			{"mode": "event", "event": "remove", "labelKey": "governance:remove", "icon": "trash", "permission": "dictionaries:delete", "when": revisionZero},
+			{"mode": "event", "event": "remove", "labelKey": "governance:remove", "icon": "trash", "permission": "dictionary.delete", "when": revisionZero},
 		},
 	}, open, remove)
 	create := componentNode("create-dictionary", "button", "", viewProps{"labelKey": "governance:create", "hideInPreview": true},
@@ -89,13 +88,13 @@ func dictionaryTools() ar.Node {
 	available := operation("and", operation("exists", fieldPath(record+".id")), operation("not", same(record+".kind", "dynamic")))
 	refs := componentNode("dictionary-references", "text", "$"+dictionaryDetailData, viewProps{"textKey": "governance:references", "className": "muted-text"})
 	componentOf(refs).Bindings = []ar.Mapping{mapping("values", objectValue(mapping("count", fieldPath("record.references"))))}
-	importAllowed := operation("and", available, permits("dictionaries:import"))
+	importAllowed := operation("and", available, permits("dictionary.import.draft"))
 	button := componentNode("dictionary-import-button", "button", "", viewProps{"labelKey": "governance:import", "variant": "outline", "hideInPreview": true},
 		ar.EventBinding{Event: "click", Action: "setData", Target: dictionaryActionData, Payload: objectValue(mapping("kind", constant("import")))})
 	componentOf(button).Visible = &importAllowed
 	nodes := []ar.Node{refs, button}
 	for _, format := range []string{"csv", "json"} {
-		exportAllowed := operation("and", available, permits("dictionaries:export"))
+		exportAllowed := operation("and", available, permits("dictionary.export.read"))
 		node := componentNode("dictionary-export-"+format, "button", "", viewProps{
 			"labelKey": "governance:exportFormat", "labelArgs": viewProps{"format": strings.ToUpper(format)}, "variant": "outline", "hideInPreview": true,
 		}, ar.EventBinding{
@@ -123,7 +122,7 @@ func dictionaryOptions() ar.Node {
 		},
 	})
 	card := browserCard("dictionary-options-card", "governance:options", "", table)
-	allowed := permits("dictionaries:use")
+	allowed := permits("dictionary.options.read")
 	card.Layout.Visible = &allowed
 	return card
 }
@@ -229,7 +228,7 @@ func dictionaryEditor(create bool) ar.Node {
 		componentOf(form).Bindings = append(componentOf(form).Bindings,
 			mapping("initialValues", objectValue(mapping("definition", fieldPath(record)), mapping("items", fieldPath("data."+dictionaryDetailData+".document.items")))),
 			mapping("instanceKey", operation("concat", id, constant(":"), revision)),
-			mapping("disabled", operation("or", operation("not", permits("dictionaries:update")),
+			mapping("disabled", operation("or", operation("not", permits("dictionary.draft.create")),
 				operation("not", operation("eq", id, fieldPath("data."+dictionarySelectedData+".id"))))),
 		)
 	}
@@ -261,12 +260,11 @@ func dictionaryFields() []viewProps {
 		{"value": "roles", "labelKey": "admin:nav.roles"},
 		{"value": "accounts", "labelKey": "admin:nav.accounts"},
 	}
-	permission := choices("consumerPermission", "")
-	permissions := []viewProps{{"value": "", "labelKey": "governance:default"}}
-	for _, definition := range identity.PermissionCatalog() {
-		permissions = append(permissions, viewProps{"value": definition.Code})
-	}
-	permission["options"] = permissions
+	// The consumer permission is a capability name (or a kernel meta
+	// permission); the server validates it against the deployed catalog.
+	permission := text("consumerPermission", "", false)
+	permission["pattern"] = `^$|^(access:manage|temporary:approve|capability:approve|assistant:use)$|^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9_-]+)+$`
+	permission["invalidKey"] = "governance:consumerPermissionInvalid"
 	items := []viewProps{}
 	for _, name := range []string{"code", "labelEn", "labelZh", "parentCode", "sort", "startsAt", "endsAt", "color", "icon", "descriptionEn", "descriptionZh", "status", "isDefault", "id"} {
 		field := text(name, "", name == "code" || name == "labelEn")
@@ -305,9 +303,9 @@ func dictionaryFields() []viewProps {
 }
 
 func dictionaryHistory(history bool) ar.Node {
-	path, kind, permission, revision := "drafts", "publish", "dictionaries:publish", "baseRevision"
+	path, kind, permission, revision := "drafts", "publish", "dictionary.draft.publish", "baseRevision"
 	if history {
-		path, kind, permission, revision = "history", "rollback", "dictionaries:rollback", "revision"
+		path, kind, permission, revision = "history", "rollback", "dictionary.history.rollback", "revision"
 	}
 	base := fieldPath("event.item.baseRevision")
 	if history {

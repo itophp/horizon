@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -44,7 +45,7 @@ describe("CascadeSelect", () => {
         <CascadeSelect.ChildSelect placeholder="pick" />
       </CascadeSelect>,
     );
-    await user.selectOptions(screen.getAllByRole("combobox")[0], "2");
+    await chooseOption(user, screen.getAllByRole("combobox")[0], "South");
     expect(onChange).toHaveBeenCalledWith("2", 0);
     view.rerender(
       <CascadeSelect
@@ -57,8 +58,8 @@ describe("CascadeSelect", () => {
         <CascadeSelect.ChildSelect placeholder="pick" />
       </CascadeSelect>,
     );
-    const selects = document.querySelectorAll("select");
-    await user.selectOptions(selects[1], "21");
+    const selects = screen.getAllByRole("combobox");
+    await chooseOption(user, selects[1], "Gamma");
     expect(onChange.mock.calls).toEqual([
       ["2", 0],
       [2, "21"],

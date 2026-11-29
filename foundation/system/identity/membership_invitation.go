@@ -37,10 +37,9 @@ func membershipInvitationDefinition() contracts.Definition {
 			"realm":    contracts.Str(1, 63),
 		}, "username"))
 	definition.TransientResult = true
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = append(definition.Tags, "manual-only")
+
 	definition.Output = contracts.Object(map[string]*contracts.Schema{
-		"id": {Type: "string"}, "code": {Type: "string"}, "expiresAt": {Type: "string"},
+		"id": {Type: "string"}, "code": contracts.ConfidentialField(&contracts.Schema{Type: "string"}), "expiresAt": {Type: "string"},
 	}, "id", "code", "expiresAt")
 	return definition
 }
@@ -50,10 +49,10 @@ func membershipAcceptanceDefinition() contracts.Definition {
 		"Redeem an invitation issued to the current verified login account.",
 		"tenant_membership", "", []string{membershipJoined},
 		contracts.Object(map[string]*contracts.Schema{
-			"code": contracts.Str(64, 64),
+			"code": contracts.ConfidentialField(contracts.Str(64, 64)),
 		}, "code"))
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = append(definition.Tags, "manual-only", contracts.AuthenticatedActionTag)
+
+	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
 	definition.Output = contracts.Object(map[string]*contracts.Schema{
 		"tenantId": {Type: "string"},
 	}, "tenantId")
@@ -71,7 +70,7 @@ func (s *Service) createMembershipInvitation(ctx context.Context, tx pgx.Tx, inp
 	}
 	queries := dbgen.New(tx)
 	inviter, err := s.workspaceIAMAdmin(ctx, queries)
-	if err != nil || inviter.Account.DepartmentID != 0 || !inviter.HasTenantWideGrant("accounts:create") {
+	if err != nil || inviter.Account.DepartmentID != 0 || !inviter.HasTenantWideGrant("identity.membership.invite") {
 		return contracts.Output{}, problem("forbidden")
 	}
 	code, err := randomToken()
@@ -141,7 +140,7 @@ func (s *Service) redeemMembershipInvitation(ctx context.Context, queries *dbgen
 	bound := *s
 	bound.repo = &Repository{q: queries}
 	inviter, err := bound.PrincipalForTask(ctx, invitation.TenantID, invitation.InviterAccountID)
-	if err != nil || !inviter.HasTenantWideGrant("accounts:create") || !inviter.HasTenantWideGrant("access:manage") {
+	if err != nil || !inviter.HasTenantWideGrant("identity.membership.invite") || !inviter.HasTenantWideGrant("access:manage") {
 		return invitation, 0, problem("forbidden")
 	}
 	accountID, err := queries.IAMAcceptMembershipInvitation(ctx, dbgen.IAMAcceptMembershipInvitationParams{

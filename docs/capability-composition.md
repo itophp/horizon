@@ -10,6 +10,33 @@
 
 新增能力前执行 [能力复用优先步骤](agent-workflow.md#能力复用优先先发现再复用最后新增)：查实际 Entries/Definition 与共享能力，核对语义、Schema/版本、权限/范围和副作用，优先直接复用、Gateway 组合或兼容扩展。确有独立语义缺口才新增，并在架构决策中简述已有候选为何不适用；不为不同调用渠道重复实现同一业务动作，也不为复用扩大权限或削弱原子事务。
 
+### HTTP 入口
+
+| 操作 | 路径 |
+|---|---|
+| 会话调用 | `POST /api/capabilities/{name}` |
+| 匿名调用 | `POST /api/public/capabilities/{name}` |
+| 机器调用 | `POST /api/capabilities/machine/{name}` |
+| 查询调用记录 | `GET /api/capabilities/history` |
+| 查询调用详情 | `GET /api/capabilities/history/{invocationId}` |
+
+### 匿名调用
+
+在应用自己的 `Entries()` 中声明独立能力版本，设置 `AllowedOrigins: []contracts.Origin{contracts.OriginAnonymous}`。使用 `LayerAtomic`、`RiskLow` 和 `ApprovalAuto`，保持 `Permission` 为空并声明输出 Schema。读取能力标记 `ReadOnly`。提交能力使用 `ExecuteTx`，声明幂等和成功事件。Gateway 使用部署配置的工作空间，执行器通过可信上下文取得租户，并在数据操作中限定公开记录和允许的写入。
+
+访客发送 `POST /api/public/capabilities/{name}`。请求体必须包含 `version` 和 `input`。例如，以下是一次匿名表单提交的请求体。
+
+```json
+{
+  "version": "1.0.0",
+  "input": { "title": "访客提交" }
+}
+```
+
+每次新提交生成随机 UUID v4，并放入 `Idempotency-Key` 请求头。重试同一次提交时复用原值和输入，响应包含原调用状态及关联标识。读取无需幂等键。未声明匿名访问或不存在的能力版本统一返回 404。Web 客户端使用生成的 `capabilityInvokeAnonymous`，通过第三个参数的 `headers` 设置幂等键。
+
+现有数据库使用 `./horizon-cli bootstrap` 应用调用来源约束升级。访问边界见 [安全规则](security.md#匿名能力调用)。
+
 ## 2. 三种组合形态
 
 | 形态 | 职责 | 实现 |

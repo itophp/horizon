@@ -107,7 +107,10 @@ export function RemoteMcpSection({
     name: string;
   } | null>(null);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
-  const canEmergencyRevoke = auth.profile!.permissions.includes("mcp:revoke");
+  // The emergency revocation submits mcp.token.admin_revoke.
+  const canEmergencyRevoke = auth.profile!.permissions.includes(
+    "mcp.token.admin_revoke",
+  );
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: {

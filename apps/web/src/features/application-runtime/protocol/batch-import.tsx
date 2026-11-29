@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { readFileBase64 } from "@/components/shared/read-file";
 import { useId, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -14,7 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { RuntimeSelect } from "../table-select";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import type { Json } from "../expression";
 import type { ComponentRendererProps } from "./component-registry";
 import { ImportTable } from "./import-table";
@@ -230,7 +231,7 @@ export function BatchImport({
       : "runtime:batchImport.errors." + error;
   return (
     <section className="runtime-import" aria-label={label("title")}>
-      <input
+      <Input
         ref={fileInput}
         type="file"
         accept=".xlsx"
@@ -302,8 +303,8 @@ export function BatchImport({
         />
       </p>
       {source && sheets.length > 1 && (
-        <RuntimeSelect
-          label={label("sheet")}
+        <ChoiceSelect
+          aria-label={label("sheet")}
           value={sheet}
           options={[
             ...(!sheet ? [{ value: "", label: label("chooseSheet") }] : []),

@@ -101,7 +101,7 @@ func TestSingleOrganizationProvisionedWithTenant(t *testing.T) {
 	checkStatus(t, reader.request(t, "POST", "/api/auth/identity", contextInput, true), 403)
 	role := invoke("identity.role.create", map[string]any{
 		"name": "Tenant reader", "code": "tenant-base-reader", "description": "", "status": "active",
-		"grants": []map[string]any{{"permission": "accounts:read", "effect": "allow", "scope": "OWN"}},
+		"grants": []map[string]any{{"permission": "identity.accounts.read", "effect": "allow", "scope": "OWN"}},
 	})
 	grant := invoke("identity.roleGrant.create", map[string]any{
 		"accountId": testAccount["id"], "roleId": role["id"], "minutes": 30, "reason": "Tenant authorization regression coverage",
@@ -120,7 +120,7 @@ func TestSingleOrganizationProvisionedWithTenant(t *testing.T) {
 	checkStatus(t, reader.request(t, "POST", "/api/auth/identity", map[string]any{"tenantId": "tenant-owner-new"}, true), 403)
 	machine := invoke("identity.machine.create", map[string]any{
 		"kind": "service", "name": "Tenant service", "password": "TestOnly!2026Secure",
-		"grants": []map[string]any{{"permission": "example:create", "effect": "allow", "scope": "OWN"}},
+		"grants": []map[string]any{{"permission": "example.record.create", "effect": "allow", "scope": "OWN"}},
 	})
 	credential := invoke("identity.machine.credential.rotate", map[string]any{
 		"accountId": machine["id"], "audience": "horizon-capability", "minutes": 30,
@@ -134,7 +134,7 @@ func TestSingleOrganizationProvisionedWithTenant(t *testing.T) {
 	}
 	secret := credential["secret"].(string)
 	current, err := identityService.AuthenticateMachine(t.Context(), secret, "")
-	if err != nil || current.TenantID != "tenant-owner-cli" || current.Account.DepartmentID != 0 || !current.Can("example:create") {
+	if err != nil || current.TenantID != "tenant-owner-cli" || current.Account.DepartmentID != 0 || !current.Can("example.record.create") {
 		t.Fatalf("tenant machine authority did not restore: %v", err)
 	}
 	invoke("identity.machine.credential.revoke", map[string]any{"accountId": machine["id"], "password": "TestOnly!2026Secure"})

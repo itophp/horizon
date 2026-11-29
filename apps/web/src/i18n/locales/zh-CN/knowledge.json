@@ -30,7 +30,10 @@
     },
     "created": "添加于 {{time}}",
     "loading": "正在读取文档…",
-    "meta": "{{chunks}} · {{source}} · {{created}}"
+    "meta": "{{chunks}} · {{source}} · {{created}}",
+    "sourceLabel": "来源",
+    "fragments": "片段数",
+    "pagination": "文档分页"
   },
   "detail": {
     "title": "知识库文档",
@@ -50,7 +53,8 @@
     "saving": "正在保存并建立索引…",
     "saved": "文档已更新，新的索引已生效。",
     "conflict": "这份文档已被更新。关闭编辑窗口后会读取最新版，请核对后再编辑。",
-    "failed": "文档更新失败，请稍后重试。"
+    "failed": "文档更新失败，请稍后重试。",
+    "suggestTitle": "建议标题"
   },
   "errors": {
     "forbidden": "你没有管理知识库的权限。",

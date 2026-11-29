@@ -14,12 +14,18 @@ import {
   assistantStatus,
   aiRunDetail,
 } from "@/api/generated/baseline";
-import type { AssistantTool, AssistantReply } from "@/api/generated/models";
+import type {
+  AIRun,
+  AssistantTool,
+  AssistantReply,
+} from "@/api/generated/models";
 import { getPageReference } from "@/features/application-runtime/semantic-store";
 import { ApiError } from "@/api/client/request";
 import { useWebMcp } from "@/features/webmcp/provider";
 import { useSession } from "@/features/identity/auth";
+import { orderApprovalContinuations } from "@/features/ai/approval-results";
 import {
+  assistantRunTurn,
   readConversation,
   rememberConversation,
   useRestoredConversation,
@@ -31,6 +37,9 @@ export interface AssistantTurn {
   content: string;
   toolCalls?: AssistantReply["toolCalls"];
   tools?: string[];
+  approvalIds?: number[];
+  runId?: number;
+  run?: AIRun;
   toolCallId?: string;
   toolName?: string;
   status?: "pending" | "failed";
@@ -47,6 +56,7 @@ export interface AssistantContextValue {
   configured: boolean;
   toolCount: number;
   send: (text: string) => Promise<void>;
+  appendContinuation: (run: AIRun) => void;
   stop: () => void;
   clear: () => void;
 }
@@ -98,6 +108,7 @@ function ScopedAssistantProvider({
   const session = useSession();
   const allowed = session.permissions.includes("assistant:use");
   const [liveMessages, setMessages] = useState<AssistantTurn[]>([]);
+  const [followUps, setFollowUps] = useState<AssistantTurn[]>([]);
   const [restoredId, setRestoredId] = useState(() =>
     allowed ? readConversation(identityKey) : undefined,
   );
@@ -131,10 +142,22 @@ function ScopedAssistantProvider({
   const historyLoading =
     ready && Boolean(restoredId) && (history.isPending || history.isFetching);
   const historyFailed = ready && history.isError;
-  const messages = useMemo(
-    () => [...(history.data ?? []), ...liveMessages],
-    [history.data, liveMessages],
-  );
+  const messages = useMemo(() => {
+    const turns = new Map(
+      [...(history.data ?? []), ...liveMessages, ...followUps].map((turn) => [
+        turn.id,
+        turn,
+      ]),
+    );
+    return orderApprovalContinuations([...turns.values()]);
+  }, [history.data, liveMessages, followUps]);
+  const appendContinuation = useCallback((run: AIRun) => {
+    setFollowUps((current) =>
+      current.some((turn) => turn.run?.id === run.id)
+        ? current
+        : [...current, assistantRunTurn(run)],
+    );
+  }, []);
 
   // Page tools reach the model only when the workspace switch is on and a model is
   // configured; the same registry still powers the remote MCP connection.
@@ -167,6 +190,7 @@ function ScopedAssistantProvider({
   const clear = useCallback(() => {
     stop();
     setMessages([]);
+    setFollowUps([]);
     setRestoredId(undefined);
     sessionId.current = undefined;
     rememberConversation(identityKey);
@@ -226,10 +250,12 @@ function ScopedAssistantProvider({
             setMessages([
               ...history,
               {
-                id: identifier(),
+                id: reply.runId ? `run-${reply.runId}-answer` : identifier(),
                 role: "assistant",
                 content: reply.content,
                 tools: reply.tools,
+                approvalIds: reply.approvalIds,
+                runId: reply.runId,
               },
             ]);
             return;
@@ -391,6 +417,7 @@ function ScopedAssistantProvider({
       configured,
       toolCount,
       send,
+      appendContinuation,
       stop,
       clear,
     }),
@@ -405,6 +432,7 @@ function ScopedAssistantProvider({
       configured,
       toolCount,
       send,
+      appendContinuation,
       stop,
       clear,
     ],

@@ -14,7 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"goa.design/goa/v3/security"
 	genidentity "horizon/foundation/gen/identity"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/kernel/plugin"
 	"horizon/internal/repository/dbgen"
 	"log/slog"
 	"net/http"
@@ -28,7 +30,12 @@ type Service struct {
 	repo                            *Repository
 	SecureCookies                   bool
 	Policies                        PolicyProvider
-	pluginCatalog                   []*genidentity.PermissionDefinition
+	permissionPolicies              map[string]permissionPolicy
+	pluginApplications              map[string]permissionApplication
+	pluginPermissionDeclarations    []plugin.Permission
+	pluginConfigured                bool
+	capabilityPermissions           []*genidentity.PermissionDefinition
+	capabilityDefinitions           []contracts.Definition
 	platformOperators               map[string]bool
 	resourceAttributes              map[string]ResourceAttributeProvider
 	authorizationCatalog            *registry.Registry
@@ -274,8 +281,8 @@ func (s *Service) Snapshot(ctx context.Context, _ *genidentity.SnapshotPayload) 
 		return nil, problem("forbidden")
 	}
 	out := &genidentity.AdminSnapshot{Accounts: []*genidentity.AccountRecord{}, Organizations: []*genidentity.OrganizationRecord{}, Departments: []*genidentity.DepartmentRecord{}, Roles: []*genidentity.RoleRecord{}, Permissions: s.permissionCodes(), Catalog: s.permissionCatalog()}
-	if p.Can("accounts:read") {
-		scope, err := s.scope(ctx, p, "accounts:read")
+	if p.Can("identity.accounts.read") {
+		scope, err := s.scope(ctx, p, "identity.accounts.read")
 		if err != nil {
 			return nil, err
 		}
@@ -290,7 +297,7 @@ func (s *Service) Snapshot(ctx context.Context, _ *genidentity.SnapshotPayload) 
 			return nil, safe(err)
 		}
 	}
-	if p.Can("roles:read") {
+	if p.Can("identity.roles.read") {
 		out.Roles, err = s.repo.roles(ctx, tenantScope(p))
 		if err != nil {
 			return nil, safe(err)

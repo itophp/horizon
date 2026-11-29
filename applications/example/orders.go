@@ -14,12 +14,15 @@ import (
 )
 
 const (
-	orderRead       = "example-orders:read"
-	orderWrite      = "example-orders:write"
-	orderManage     = "example-orders:manage"
-	supplierContact = "com.horizon.example.supplier-contact"
-	orderCreated    = "example.order.created"
-	orderUpdated    = "example.order.updated"
+	orderRead   = "example-orders:read"
+	orderWrite  = "example-orders:write"
+	orderManage = "example-orders:manage"
+	// orderManageAuthority is the capability whose grant lets a caller read
+	// orders across all suppliers; the policy group above is never grantable.
+	orderManageAuthority = "example.order.batchUpdate"
+	supplierContact      = "com.horizon.example.supplier-contact"
+	orderCreated         = "example.order.created"
+	orderUpdated         = "example.order.updated"
 )
 
 func orderDefinition(action, title, description, permission string, input, output *contracts.Schema, event string) contracts.Definition {
@@ -72,7 +75,7 @@ func orderScope(ctx context.Context) (exampledb.ExampleOrderCountParams, error) 
 	switch {
 	case principal.IdentityBindingID != "" && principal.IdentityType == supplierContact && principal.IdentityEntityID > 0:
 		return exampledb.ExampleOrderCountParams{TenantID: principal.TenantID, SupplierID: principal.IdentityEntityID}, nil
-	case principal.IdentityBindingID == "" && principal.CanPermanent(orderManage):
+	case principal.IdentityBindingID == "" && principal.CanPermanent(orderManageAuthority):
 		return exampledb.ExampleOrderCountParams{TenantID: principal.TenantID, AllSuppliers: true}, nil
 	default:
 		return exampledb.ExampleOrderCountParams{}, contracts.Problem("forbidden")

@@ -30,13 +30,17 @@ func validateReferences(app ApplicationV2, definitions map[string]contracts.Defi
 	if strings.HasPrefix(app.Source, "builtin:") {
 		knownPermissions[AuthenticatedPermission] = true
 	}
+	// Runtime applications gate pages and providers by the grant a caller must
+	// hold, which is the capability's own name (its authority).
 	for _, definition := range definitions {
-		if definition.Permission != "" {
-			knownPermissions[definition.Permission] = true
+		if authority := definition.Authority(); authority != "" {
+			knownPermissions[authority] = true
 		}
 	}
-	if !knownPermissions[app.Permission] || !knownPermissions[app.Protocol.Permission] {
-		return fmt.Errorf("schema_invalid: unknown application permission")
+	for _, permission := range []string{app.Permission, app.Protocol.Permission} {
+		if !knownPermissions[permission] {
+			return fmt.Errorf("schema_invalid: unknown application permission %q on %s", permission, app.ID)
+		}
 	}
 	for _, provider := range app.Protocol.Providers {
 		systemSchema, systemPermission := systemProviderInput(provider.Adapter)
@@ -54,7 +58,7 @@ func validateReferences(app ApplicationV2, definitions map[string]contracts.Defi
 				return fmt.Errorf("schema_invalid: system provider permission")
 			}
 		} else if provider.Permission == "" || !knownPermissions[provider.Permission] {
-			return fmt.Errorf("schema_invalid: provider permission")
+			return fmt.Errorf("schema_invalid: provider permission %q on %s", provider.Permission, provider.ID)
 		}
 	}
 	for _, page := range app.Protocol.Pages {
@@ -62,7 +66,7 @@ func validateReferences(app ApplicationV2, definitions map[string]contracts.Defi
 			return fmt.Errorf("schema_invalid: route")
 		}
 		if page.Permission == "" || !knownPermissions[page.Permission] {
-			return fmt.Errorf("schema_invalid: unknown page permission")
+			return fmt.Errorf("schema_invalid: unknown page permission %q on %s", page.Permission, page.ID)
 		}
 	}
 	return nil

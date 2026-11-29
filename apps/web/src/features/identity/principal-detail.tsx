@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search, Shield } from "lucide-react";
@@ -220,11 +221,11 @@ function PrincipalDetails({
         >
           <label className="form-field">
             <span>{t("admin:principalDetails.risk")}</span>
-            <select
+            <ChoiceSelect
               className="border-input rounded-md border bg-background p-2"
               value={riskLevel}
-              onChange={(event) => {
-                const value = event.target.value;
+              onChange={(nextValue) => {
+                const value = nextValue;
                 if (
                   value === "none" ||
                   value === "elevated" ||
@@ -232,13 +233,12 @@ function PrincipalDetails({
                 )
                   setRisk(value);
               }}
-            >
-              <option value="none">{t(principalRiskLabels.none)}</option>
-              <option value="elevated">
-                {t(principalRiskLabels.elevated)}
-              </option>
-              <option value="high">{t(principalRiskLabels.high)}</option>
-            </select>
+              options={[
+                { value: "none", label: t(principalRiskLabels.none) },
+                { value: "elevated", label: t(principalRiskLabels.elevated) },
+                { value: "high", label: t(principalRiskLabels.high) },
+              ]}
+            />
           </label>
           <label className="form-field">
             <span>{t("admin:principalDetails.notes")}</span>

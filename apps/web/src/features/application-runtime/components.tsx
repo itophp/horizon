@@ -1,3 +1,6 @@
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { MarkdownControl, MarkdownDisplay } from "./markdown";
 import { createElement, type ComponentType } from "react";
 import { z } from "zod";
@@ -85,21 +88,21 @@ function DateControl(p: ControlProps) {
 }
 function BooleanControl(p: ControlProps) {
   return (
-    <input
+    <Checkbox
       id={p.id}
       autoFocus={p.autoFocus}
       name={p.name}
-      type="checkbox"
+
       disabled={p.disabled}
       checked={p.value === true}
       onBlur={p.onBlur}
-      onChange={(e) => p.onChange(e.target.checked)}
+      onCheckedChange={(checked) => p.onChange(checked)}
     />
   );
 }
 function TextareaControl(p: ControlProps) {
   return (
-    <textarea
+    <Textarea
       id={p.id}
       autoFocus={p.autoFocus}
       name={p.name}
@@ -115,27 +118,25 @@ function TextareaControl(p: ControlProps) {
 function SelectControl(p: ControlProps) {
   const { t } = useTranslation("runtime");
   return (
-    <select
+    <ChoiceSelect
       id={p.id}
       autoFocus={p.autoFocus}
       name={p.name}
       disabled={p.disabled}
       value={String(p.value ?? "")}
       onBlur={p.onBlur}
-      onChange={(e) => {
-        const option = p.options?.find(
-          (o) => String(o.value) === e.target.value,
-        );
-        p.onChange(option?.value ?? e.target.value);
+      onChange={(nextValue) => {
+        const option = p.options?.find((o) => String(o.value) === nextValue);
+        p.onChange(option?.value ?? nextValue);
       }}
-    >
-      <option value="">{t("choose")}</option>
-      {p.options?.map((o) => (
-        <option key={String(o.value)} value={String(o.value)}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      options={[
+        { value: "", label: t("choose") },
+        ...(p.options?.map((o) => ({
+          value: String(o.value),
+          label: o.label,
+        })) ?? []),
+      ]}
+    />
   );
 }
 function DefaultDisplay({

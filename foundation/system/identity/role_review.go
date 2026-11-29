@@ -33,8 +33,8 @@ func (s *Service) roleReviewEntries() []registry.Entry {
 		"context_role_grant", "access:manage", contracts.Object(impact, "principals", "sessions", "tasks"))
 	revoke.Input = contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36)}, "id")
 	for _, definition := range []*contracts.Definition{&preview, &copy, &revoke} {
-		definition.Tags = []string{"identity", "manual-only"}
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		definition.Tags = []string{"identity"}
+
 	}
 	return []registry.Entry{
 		{Definition: revoke, Handler: contracts.Handler{Execute: s.previewContextRevocation}},
@@ -63,7 +63,7 @@ func grantDifference(source, target []*genidentity.PermissionGrant) []*genidenti
 }
 
 func (s *Service) previewRole(ctx context.Context, input contracts.Input) (contracts.Output, error) {
-	actor, err := s.roleAuthority(ctx, "roles:update")
+	actor, err := s.roleAuthority(ctx, "identity.role.update")
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -101,7 +101,7 @@ func (s *Service) copyRole(ctx context.Context, input contracts.Input) (contract
 	if contracts.Bind(input, &request) != nil {
 		return contracts.Output{}, problem("invalid")
 	}
-	actor, err := s.roleAuthority(ctx, "roles:create")
+	actor, err := s.roleAuthority(ctx, "identity.role.create")
 	if err != nil {
 		return contracts.Output{}, err
 	}

@@ -237,7 +237,7 @@ it("does not query memberships in Runtime preview", async () => {
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("does not offer invitation creation without account creation permission", async () => {
+it("does not offer invitation creation without the membership invite grant", async () => {
   const view = setup();
   await screen.findByText("Purchasing");
   expect(
@@ -248,7 +248,7 @@ it("does not offer invitation creation without account creation permission", asy
 });
 
 it("invites into the deployment tenant and discloses the code only in the dialog", async () => {
-  actor.permissions = ["accounts:create"];
+  actor.permissions = ["identity.membership.invite"];
   const view = setup();
   const user = userEvent.setup();
   await user.click(

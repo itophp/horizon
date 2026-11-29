@@ -229,7 +229,7 @@ func (c *Client) BuildInvokeRequest(ctx context.Context, v any) (*http.Request, 
 		name = p.Name
 	}
 
-	rawPath := fmt.Sprintf("/api/capabilities/%v/invocations", url.PathEscape(fmt.Sprint(name)))
+	rawPath := fmt.Sprintf("/api/capabilities/%v", url.PathEscape(fmt.Sprint(name)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: InvokeCapabilityPath(name), RawPath: rawPath}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
@@ -418,6 +418,209 @@ func DecodeInvokeResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 	}
 }
 
+// BuildInvokeAnonymousRequest instantiates a HTTP request object with method
+// and path set to call the "capability" service "invoke_anonymous" endpoint
+func (c *Client) BuildInvokeAnonymousRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		name string
+	)
+	{
+		p, ok := v.(*capability.InvokeAnonymousPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("capability", "invoke_anonymous", "*capability.InvokeAnonymousPayload", v)
+		}
+		name = p.Name
+	}
+
+	rawPath := fmt.Sprintf("/api/public/capabilities/%v", url.PathEscape(fmt.Sprint(name)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: InvokeAnonymousCapabilityPath(name), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("capability", "invoke_anonymous", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeInvokeAnonymousRequest returns an encoder for requests sent to the
+// capability invoke_anonymous server.
+func EncodeInvokeAnonymousRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*capability.InvokeAnonymousPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("capability", "invoke_anonymous", "*capability.InvokeAnonymousPayload", v)
+		}
+		if p.IdempotencyKey != nil {
+			head := *p.IdempotencyKey
+			req.Header.Set("Idempotency-Key", head)
+		}
+		body := NewInvokeAnonymousRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("capability", "invoke_anonymous", err)
+		}
+		return nil
+	}
+}
+
+// DecodeInvokeAnonymousResponse returns a decoder for responses returned by
+// the capability invoke_anonymous endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeInvokeAnonymousResponse may return the following errors:
+//   - "unauthenticated" (type *capability.IAMProblem): http.StatusUnauthorized
+//   - "forbidden" (type *capability.IAMProblem): http.StatusForbidden
+//   - "invalid" (type *capability.IAMProblem): http.StatusBadRequest
+//   - "not_found" (type *capability.IAMProblem): http.StatusNotFound
+//   - "conflict" (type *capability.IAMProblem): http.StatusConflict
+//   - "unavailable" (type *capability.IAMProblem): http.StatusServiceUnavailable
+//   - "internal" (type *capability.IAMProblem): http.StatusInternalServerError
+//   - error: internal error
+func DecodeInvokeAnonymousResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("capability", "invoke_anonymous", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body InvokeAnonymousResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			res := NewInvokeAnonymousCapabilityResultOK(&body)
+			return res, nil
+		case http.StatusUnauthorized:
+			var (
+				body InvokeAnonymousUnauthenticatedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousUnauthenticatedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			return nil, NewInvokeAnonymousUnauthenticated(&body)
+		case http.StatusForbidden:
+			var (
+				body InvokeAnonymousForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			return nil, NewInvokeAnonymousForbidden(&body)
+		case http.StatusBadRequest:
+			var (
+				body InvokeAnonymousInvalidResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousInvalidResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			return nil, NewInvokeAnonymousInvalid(&body)
+		case http.StatusNotFound:
+			var (
+				body InvokeAnonymousNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			return nil, NewInvokeAnonymousNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body InvokeAnonymousConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			return nil, NewInvokeAnonymousConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body InvokeAnonymousUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			return nil, NewInvokeAnonymousUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body InvokeAnonymousInternalResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			err = ValidateInvokeAnonymousInternalResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_anonymous", err)
+			}
+			return nil, NewInvokeAnonymousInternal(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_anonymous", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("capability", "invoke_anonymous", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildInvokeMachineRequest instantiates a HTTP request object with method and
 // path set to call the "capability" service "invoke_machine" endpoint
 func (c *Client) BuildInvokeMachineRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -432,7 +635,7 @@ func (c *Client) BuildInvokeMachineRequest(ctx context.Context, v any) (*http.Re
 		name = p.Name
 	}
 
-	rawPath := fmt.Sprintf("/api/capabilities/%v/machine-invocations", url.PathEscape(fmt.Sprint(name)))
+	rawPath := fmt.Sprintf("/api/capabilities/machine/%v", url.PathEscape(fmt.Sprint(name)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: InvokeMachineCapabilityPath(name), RawPath: rawPath}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
@@ -835,7 +1038,7 @@ func (c *Client) BuildInvocationRequest(ctx context.Context, v any) (*http.Reque
 		invocationID = p.InvocationID
 	}
 
-	rawPath := fmt.Sprintf("/api/capabilities/invocations/%v", url.PathEscape(fmt.Sprint(invocationID)))
+	rawPath := fmt.Sprintf("/api/capabilities/history/%v", url.PathEscape(fmt.Sprint(invocationID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: InvocationCapabilityPath(invocationID), RawPath: rawPath}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
@@ -1617,24 +1820,25 @@ func DecodeEventsResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 // *CapabilityContractResponse.
 func unmarshalCapabilityContractResponseToCapabilityCapabilityContract(v *CapabilityContractResponse) *capability.CapabilityContract {
 	res := &capability.CapabilityContract{
-		Name:         *v.Name,
-		Version:      *v.Version,
-		Title:        *v.Title,
-		Description:  *v.Description,
-		Domain:       *v.Domain,
-		Entity:       *v.Entity,
-		Permission:   *v.Permission,
-		Risk:         *v.Risk,
-		Approval:     *v.Approval,
-		Idempotent:   *v.Idempotent,
-		ReadOnly:     *v.ReadOnly,
-		Executor:     *v.Executor,
-		Layer:        v.Layer,
-		Kind:         v.Kind,
-		Effect:       v.Effect,
-		RetrySafe:    v.RetrySafe,
-		InputSchema:  v.InputSchema,
-		OutputSchema: v.OutputSchema,
+		Name:              *v.Name,
+		Version:           *v.Version,
+		Title:             *v.Title,
+		Description:       *v.Description,
+		Domain:            *v.Domain,
+		Entity:            *v.Entity,
+		Permission:        *v.Permission,
+		AnonymousCallable: v.AnonymousCallable,
+		Risk:              *v.Risk,
+		Approval:          *v.Approval,
+		Idempotent:        *v.Idempotent,
+		ReadOnly:          *v.ReadOnly,
+		Executor:          *v.Executor,
+		Layer:             v.Layer,
+		Kind:              v.Kind,
+		Effect:            v.Effect,
+		RetrySafe:         v.RetrySafe,
+		InputSchema:       v.InputSchema,
+		OutputSchema:      v.OutputSchema,
 	}
 	if v.Reads != nil {
 		res.Reads = make([]string, len(v.Reads))
@@ -1740,6 +1944,12 @@ func unmarshalCapabilityApprovalResponseToCapabilityCapabilityApproval(v *Capabi
 		DecisionNote:  *v.DecisionNote,
 		ExecutionCode: *v.ExecutionCode,
 		Mine:          *v.Mine,
+	}
+	if v.SecureFields != nil {
+		res.SecureFields = make([]string, len(v.SecureFields))
+		for i, val := range v.SecureFields {
+			res.SecureFields[i] = val
+		}
 	}
 
 	return res

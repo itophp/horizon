@@ -40,7 +40,7 @@ func Entries(core *governance.Core) []registry.Entry {
 	}, "id", "label")
 	changeSchema := contracts.Object(map[string]*contracts.Schema{
 		"key": contracts.Str(1, 100), "operation": contracts.Enum("set", "reset", "clear"),
-		"value": contracts.Str(0, 4096),
+		"value": contracts.ConfidentialField(contracts.Str(0, 4096)),
 	}, "key", "operation")
 	return []registry.Entry{
 		{
@@ -49,16 +49,15 @@ func Entries(core *governance.Core) []registry.Entry {
 				Description: "Read active AI model and service settings with credentials redacted.",
 				Domain:      "aiConfig", Entity: "ai_configuration", Permission: ReadPermission,
 				Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
-				Executor: "go:ai.config.read", Tags: []string{"manual-only"}, TransientResult: true,
-				AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAPI},
-				Input:          contracts.Object(nil),
+				Executor: "go:ai.config.read", TransientResult: true,
+				Input: contracts.Object(nil),
 				Output: contracts.Object(map[string]*contracts.Schema{
 					"revision": revision, "entries": {Type: "array", Items: entry},
 					"embeddingModels": {Type: "array", Items: option},
 				}, "revision", "entries"),
 			},
 			Handler: contracts.Handler{Execute: func(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
-				p, scope, err := core.Identity.Authorize(ctx, ReadPermission, true)
+				p, scope, err := core.Identity.Authorize(ctx, "ai.config.read", true)
 				if err != nil || !scope.All {
 					return contracts.Output{}, contracts.Problem("forbidden")
 				}
@@ -75,10 +74,8 @@ func Entries(core *governance.Core) []registry.Entry {
 				Description: "Apply validated AI model and service settings immediately at the given revision.",
 				Domain:      "aiConfig", Entity: "ai_configuration", Permission: UpdatePermission,
 				Layer: contracts.LayerAtomic, Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
-				Executor: "go:ai.config.save", Tags: []string{"manual-only"},
-				AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAPI},
-				Idempotency:    contracts.Idempotency{Required: true, Scope: "tenant+account+key"},
-				SuccessEvents:  []string{"ai.config.changed"}, Loggable: []string{"baseRevision"},
+				Executor: "go:ai.config.save", Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+account+key"},
+				SuccessEvents: []string{"ai.config.changed"}, Loggable: []string{"baseRevision"},
 				Input: contracts.Object(map[string]*contracts.Schema{
 					"baseRevision": revision, "changes": contracts.Array(changeSchema, 1, 100),
 				}, "baseRevision", "changes"),
@@ -112,7 +109,7 @@ func save(ctx context.Context, core *governance.Core, tx pgx.Tx, in contracts.In
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
-	scope, err := core.Identity.ScopeForInTx(ctx, tx, p, UpdatePermission, true)
+	scope, err := core.Identity.ScopeForInTx(ctx, tx, p, "ai.config.save", true)
 	if err != nil || !scope.All {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}

@@ -8,7 +8,7 @@ import (
 func legacyAISettingsApplication() ar.ApplicationV2 {
 	const id = "ai-settings"
 	const route = "/ai-settings"
-	const permission = "settings:read"
+	const permission = "ai.config.read"
 	providers := workspaceSettingsProviders()[:2]
 	app := platformPage(id, route, "governance:aiSettings.title", "governance:aiSettings.hint", providers)
 	app.Permission, app.Protocol.Permission = permission, permission
@@ -17,7 +17,7 @@ func legacyAISettingsApplication() ar.ApplicationV2 {
 }
 
 func aiSettingsPage(id string, standalone bool) ar.PageV3 {
-	editAllowed := permits("settings:update")
+	editAllowed := permits("ai.config.save")
 	tabs := []viewProps{}
 	panels := []ar.Node{}
 	for _, tab := range []string{"default", "models", "routes"} {
@@ -70,6 +70,6 @@ func aiSettingsPage(id string, standalone bool) ar.PageV3 {
 	return ar.PageV3{
 		SchemaVersion: "3.0", ID: id, Route: "/ai-settings",
 		TitleKey: "governance:aiSettings.title", SubtitleKey: "governance:aiSettings.hint",
-		Permission: "settings:read", Root: root,
+		Permission: "ai.config.read", Root: root,
 	}
 }

@@ -104,7 +104,7 @@ func (s *Service) entries(values map[string]governance.Value, kind, own string, 
 }
 func (s *Service) Workspace(ctx context.Context, payload *WorkspacePayload) (res *SettingsWorkspace, err error) {
 	defer apiError(&err)
-	p, t, err := s.Check(ctx, "settings:read", payload.TargetKind, payload.TargetID, true)
+	p, t, err := s.Check(ctx, "settings.workspace.read", payload.TargetKind, payload.TargetID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -121,8 +121,8 @@ func (s *Service) Workspace(ctx context.Context, payload *WorkspacePayload) (res
 		return nil, err
 	}
 	res = &SettingsWorkspace{Target: target(t), Revision: rev, Definitions: s.definitions(t.Kind), Entries: s.entries(values, t.Kind, t.Key, false), Drafts: []*ChangeRecord{}, History: []*ChangeRecord{}}
-	if p.Can("settings:update") {
-		_, _, authErr := s.Check(ctx, "settings:update", t.Kind, t.ID, true)
+	if p.Can("settings.draft.create") {
+		_, _, authErr := s.Check(ctx, "settings.draft.create", t.Kind, t.ID, true)
 		if authErr == nil {
 			rows, e := s.Q.GovDrafts(ctx, dbgen.GovDraftsParams{TenantID: p.TenantID, ResourceKey: "settings:" + t.Key})
 			if e != nil {
@@ -141,8 +141,8 @@ func (s *Service) Workspace(ctx context.Context, payload *WorkspacePayload) (res
 			return nil, authErr
 		}
 	}
-	if p.Can("settings:history") {
-		_, _, authErr := s.Check(ctx, "settings:history", t.Kind, t.ID, true)
+	if p.Can("settings.history.rollback") {
+		_, _, authErr := s.Check(ctx, "settings.history.rollback", t.Kind, t.ID, true)
 		if authErr == nil {
 			rows, e := s.Q.GovVersions(ctx, dbgen.GovVersionsParams{TenantID: p.TenantID, ResourceKey: "settings:" + t.Key})
 			if e != nil {
@@ -313,7 +313,7 @@ func (s *Service) combined(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 }
 func (s *Service) Draft(ctx context.Context, payload *DraftPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
-	p, t, err := s.Check(ctx, "settings:update", payload.Target.Kind, payload.Target.ID, true)
+	p, t, err := s.Check(ctx, "settings.draft.create", payload.Target.Kind, payload.Target.ID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +340,7 @@ func (s *Service) Draft(ctx context.Context, payload *DraftPayload) (res *Change
 	if err != nil {
 		return nil, err
 	}
-	row, err := s.Core.Draft(ctx, "settings:update", id)
+	row, err := s.Core.Draft(ctx, "settings.draft.create", id)
 	if err != nil {
 		return nil, err
 	}
@@ -415,7 +415,7 @@ func (s *Service) write(ctx context.Context, q *dbgen.Queries, p *identity.Princ
 }
 func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
-	row, err := s.Core.Draft(ctx, "settings:publish", payload.ID)
+	row, err := s.Core.Draft(ctx, "settings.draft.publish", payload.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -448,7 +448,7 @@ func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *Ch
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.Version(ctx, "settings:publish", id)
+	v, err := s.Version(ctx, "settings.draft.publish", id)
 	if err != nil {
 		return nil, err
 	}
@@ -456,7 +456,7 @@ func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *Ch
 }
 func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
-	row, err := s.Version(ctx, "settings:rollback", payload.ID)
+	row, err := s.Version(ctx, "settings.history.rollback", payload.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -514,7 +514,7 @@ func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.Version(ctx, "settings:rollback", id)
+	v, err := s.Version(ctx, "settings.history.rollback", id)
 	if err != nil {
 		return nil, err
 	}
@@ -552,7 +552,7 @@ func (s *Service) Preferences(ctx context.Context, payload *PreferencesPayload) 
 }
 func (s *Service) Export(ctx context.Context, payload *ExportPayload) (res []*ChangeEntry, err error) {
 	defer apiError(&err)
-	p, t, err := s.Check(ctx, "settings:export", payload.TargetKind, payload.TargetID, true)
+	p, t, err := s.Check(ctx, "settings.export.read", payload.TargetKind, payload.TargetID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -582,7 +582,7 @@ func (s *Service) Reauthenticate(ctx context.Context, payload *ReauthenticatePay
 	var resource string
 	switch payload.Operation {
 	case "settings.publish", "settings.schedule":
-		r, e := s.Core.Draft(ctx, "settings:publish", payload.ResourceID)
+		r, e := s.Core.Draft(ctx, "settings.draft.publish", payload.ResourceID)
 		if e != nil {
 			return nil, e
 		}
@@ -591,9 +591,9 @@ func (s *Service) Reauthenticate(ctx context.Context, payload *ReauthenticatePay
 		}
 		resource = r.ResourceKey
 	case "settings.rollback", "dictionaries.rollback":
-		permission := "settings:rollback"
+		permission := "settings.history.rollback"
 		if payload.Operation == "dictionaries.rollback" {
-			permission = "dictionaries:rollback"
+			permission = "dictionary.history.rollback"
 		}
 		r, e := s.Version(ctx, permission, payload.ResourceID)
 		if e != nil {

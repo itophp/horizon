@@ -98,30 +98,27 @@ func mountIdentity(mux goahttp.Muxer, service *identity.Service, authentication 
 		if !guardedPath(r.URL.Path) {
 			return r, true
 		}
-		if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/capabilities/") && strings.HasSuffix(r.URL.Path, "/machine-invocations") {
-			parts := strings.Split(r.URL.Path, "/")
-			if len(parts) == 5 && parts[3] != "" {
-				scheme, secret, ok := strings.Cut(r.Header.Get("Authorization"), " ")
-				if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 || len(r.Header.Values("X-Horizon-Delegation")) > 1 {
-					deny(w, 401, "unauthenticated")
-					return r, false
-				}
-				principal, err := service.AuthenticateMachine(r.Context(), secret, r.Header.Get("X-Horizon-Delegation"))
-				if err != nil {
-					status := identityStatus(err)
-					code := "internal"
-					if status == 401 {
-						code = "unauthenticated"
-					} else if status == 403 {
-						code = "forbidden"
-					} else if status == 503 {
-						code = "unavailable"
-					}
-					deny(w, status, code)
-					return r, false
-				}
-				return r.WithContext(identity.WithPrincipal(r.Context(), principal)), true
+		if isCapabilityPost(r, "/api/capabilities/machine/") {
+			scheme, secret, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+			if !ok || !strings.EqualFold(scheme, "Bearer") || len(r.Header.Values("Authorization")) != 1 || len(r.Header.Values("X-Horizon-Delegation")) > 1 {
+				deny(w, 401, "unauthenticated")
+				return r, false
 			}
+			principal, err := service.AuthenticateMachine(r.Context(), secret, r.Header.Get("X-Horizon-Delegation"))
+			if err != nil {
+				status := identityStatus(err)
+				code := "internal"
+				if status == 401 {
+					code = "unauthenticated"
+				} else if status == 403 {
+					code = "forbidden"
+				} else if status == 503 {
+					code = "unavailable"
+				}
+				deny(w, status, code)
+				return r, false
+			}
+			return r.WithContext(identity.WithPrincipal(r.Context(), principal)), true
 		}
 		// Only the SAML protocol's exact ACS POST accepts a cross-site IdP.
 		// The service verifies the signed request correlation and one-use browser

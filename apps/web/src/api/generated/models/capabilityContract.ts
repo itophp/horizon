@@ -15,6 +15,8 @@ import type { CapabilityContractRisk } from "./capabilityContractRisk";
  * One registered business capability. The contract is machine readable and shared by every entry point.
  */
 export interface CapabilityContract {
+  /** Whether this version accepts calls through the anonymous invocation endpoint. */
+  anonymousCallable?: boolean;
   approval: CapabilityContractApproval;
   /** @maxLength 2000 */
   description: string;

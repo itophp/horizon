@@ -1,3 +1,12 @@
+import { PageHeading } from "@/components/shared/page-heading";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import { ChoiceSelect } from "@/components/shared/choice-select";
+import { FormChoiceSelect } from "@/components/shared/form-choice-select";
 import { useConfiguration } from "@/features/governance/runtime";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,10 +30,9 @@ import type {
 } from "@/api/generated/models";
 import { Button } from "@/components/ui/button";
 import { useSession } from "./auth";
-import { PermissionMatrix, permissionFunctionLabel } from "./permission-matrix";
+import { PermissionMatrix, permissionLabel } from "./permission-matrix";
 import { FormField } from "@/components/shared/form-field";
 import {
-  PageHeading,
   DataTable,
   EditorDialog,
   ErrorBanner,
@@ -189,21 +197,25 @@ function RequestEditor({
         </div>
       )}
       {record && (
-        <details className="request-original">
-          <summary>{t("admin:temporary.original")}</summary>
-          <p>
-            {t("admin:temporary.durationValue", {
-              count: record.requestedMinutes,
-            })}
-          </p>
-          <PermissionMatrix
-            grants={record.requestedGrants}
-            onChange={() => {}}
-            catalog={workspace.catalog}
-            request
-            disabled
-          />
-        </details>
+        <Collapsible className="request-original">
+          <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+            {t("admin:temporary.original")}
+          </CollapsibleTrigger>
+          <CollapsibleContent keepMounted>
+            <p>
+              {t("admin:temporary.durationValue", {
+                count: record.requestedMinutes,
+              })}
+            </p>
+            <PermissionMatrix
+              grants={record.requestedGrants}
+              onChange={() => {}}
+              catalog={workspace.catalog}
+              request
+              disabled
+            />
+          </CollapsibleContent>
+        </Collapsible>
       )}
       <fieldset disabled={readOnly || busy}>
         <div className="editor-grid">
@@ -213,25 +225,33 @@ function RequestEditor({
               wide
               error={form.formState.errors.reason ? "reason" : undefined}
             >
-              <textarea rows={3} {...form.register("reason")} />
+              <Textarea rows={3} {...form.register("reason")} />
             </FormField>
           )}
           {review && (
             <FormField label={t("admin:temporary.decision")}>
-              <select {...form.register("decision")}>
-                <option value="approve">{t("admin:temporary.approve")}</option>
-                <option value="reject">{t("admin:temporary.reject")}</option>
-              </select>
+              <FormChoiceSelect
+                control={form.control}
+                name="decision"
+                disabled={readOnly || busy}
+                options={[
+                  { value: "approve", label: t("admin:temporary.approve") },
+                  { value: "reject", label: t("admin:temporary.reject") },
+                ]}
+              />
             </FormField>
           )}
           <FormField label={t("admin:temporary.duration")}>
-            <select {...form.register("minutes", { valueAsNumber: true })}>
-              {availableDurations.map((minutes) => (
-                <option key={minutes} value={minutes}>
-                  {durationLabel(minutes, t)}
-                </option>
-              ))}
-            </select>
+            <FormChoiceSelect
+              control={form.control}
+              name="minutes"
+              asNumber
+              disabled={readOnly || busy}
+              options={availableDurations.map((minutes) => ({
+                value: String(minutes),
+                label: durationLabel(minutes, t),
+              }))}
+            />
           </FormField>
           {(review || readOnly) && (
             <FormField
@@ -239,7 +259,7 @@ function RequestEditor({
               error={form.formState.errors.note?.message}
               wide
             >
-              <textarea rows={2} {...form.register("note")} />
+              <Textarea rows={2} {...form.register("note")} />
             </FormField>
           )}
         </div>
@@ -379,6 +399,12 @@ export function TemporaryAccessPage() {
         : record.applicantId !== session.account.id) &&
       (status === "all" || record.status === status),
   );
+  // One badge per requested capability. A grant the catalog no longer lists
+  // keeps its code instead of disappearing from the request.
+  const requestedLabel = (code: string) => {
+    const definition = workspace.catalog.find((d) => d.code === code);
+    return definition ? permissionLabel(definition, t) : code;
+  };
   const columns: AdminColumn<TemporaryAccessRecord>[] = [
     {
       id: "applicant",
@@ -397,15 +423,11 @@ export function TemporaryAccessPage() {
         <div className="grant-badges">
           {[
             ...new Set(
-              record.requestedGrants.map(
-                (g) =>
-                  workspace.catalog.find((d) => d.code === g.permission)
-                    ?.function ?? g.permission,
-              ),
+              record.requestedGrants.map((g) => requestedLabel(g.permission)),
             ),
-          ].map((fn) => (
-            <span className="neutral-badge" key={fn}>
-              {permissionFunctionLabel(fn, t)}
+          ].map((label) => (
+            <span className="neutral-badge" key={label}>
+              {label}
             </span>
           ))}
         </div>
@@ -487,10 +509,7 @@ export function TemporaryAccessPage() {
   ];
   return (
     <>
-      <PageHeading
-        title={t("admin:temporary.title")}
-        subtitle={t("admin:temporary.subtitle")}
-      >
+      <PageHeading title={t("admin:temporary.title")}>
         <Button onClick={() => setEditor({})}>
           <Plus size={15} />
           {t("admin:temporary.create")}
@@ -505,43 +524,45 @@ export function TemporaryAccessPage() {
         <ShieldCheck size={20} />
       </div>
       <div className="permission-page-tabs">
-        <button
+        <Button
+          variant="ghost"
           className={tab === "mine" ? "active" : ""}
           onClick={() => setTab("mine")}
         >
           {t("admin:temporary.mine")}
-        </button>
+        </Button>
         {workspace.canReview && (
-          <button
+          <Button
+            variant="ghost"
             className={tab === "inbox" ? "active" : ""}
             onClick={() => setTab("inbox")}
           >
             {t("admin:temporary.inbox")}
-          </button>
+          </Button>
         )}
       </div>
       {!!error && <ErrorBanner error={error} />}
       <section className="admin-panel">
         <div className="table-toolbar">
-          <select
+          <ChoiceSelect
             aria-label={t("admin:fields.status")}
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="all">{t("admin:status.all")}</option>
-            {[
-              "pending",
-              "approved",
-              "expired",
-              "rejected",
-              "cancelled",
-              "revoked",
-            ].map((value) => (
-              <option value={value} key={value}>
-                {t(`admin:temporary.status.${value}`)}
-              </option>
-            ))}
-          </select>
+            onChange={(nextValue) => setStatus(nextValue)}
+            options={[
+              { value: "all", label: t("admin:status.all") },
+              ...[
+                "pending",
+                "approved",
+                "expired",
+                "rejected",
+                "cancelled",
+                "revoked",
+              ].map((value) => ({
+                value: String(value),
+                label: t(`admin:temporary.status.${value}`),
+              })),
+            ]}
+          />
         </div>
         <DataTable rows={rows} columns={columns} />
       </section>

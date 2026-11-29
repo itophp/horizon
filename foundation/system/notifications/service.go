@@ -103,7 +103,7 @@ func (s *Service) Read(ctx context.Context, payload *ReadPayload) (err error) {
 }
 func (s *Service) Deliveries(ctx context.Context, _ *DeliveriesPayload) (res []*DeliveryRecord, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "notifications:read", true)
+	p, scope, err := s.Identity.Authorize(ctx, "notification.delivery.read", true)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Service) Deliveries(ctx context.Context, _ *DeliveriesPayload) (res []*
 }
 func (s *Service) Retry(ctx context.Context, payload *RetryPayload) (err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "notifications:retry", true)
+	p, scope, err := s.Identity.Authorize(ctx, "notification.delivery.retry", true)
 	if err != nil {
 		return err
 	}
@@ -133,7 +133,7 @@ func (s *Service) Retry(ctx context.Context, payload *RetryPayload) (err error) 
 }
 func (s *Service) Test(ctx context.Context, payload *TestPayload) (res *TestResult, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "notifications:test", true)
+	p, scope, err := s.Identity.Authorize(ctx, "notification.smtp.test", true)
 	if err != nil {
 		return nil, err
 	}

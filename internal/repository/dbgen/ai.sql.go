@@ -159,6 +159,31 @@ func (q *Queries) AIExpirePageTools(ctx context.Context, arg AIExpirePageToolsPa
 	return err
 }
 
+const aIFindApprovalContinuation = `-- name: AIFindApprovalContinuation :one
+SELECT id FROM ai_runs
+WHERE tenant_id = $1 AND account_id = $2 AND session_id = $3 AND causation_id = $4
+ORDER BY id LIMIT 1
+`
+
+type AIFindApprovalContinuationParams struct {
+	TenantID    string
+	AccountID   int64
+	SessionID   string
+	CausationID string
+}
+
+func (q *Queries) AIFindApprovalContinuation(ctx context.Context, arg AIFindApprovalContinuationParams) (int64, error) {
+	row := q.db.QueryRow(ctx, aIFindApprovalContinuation,
+		arg.TenantID,
+		arg.AccountID,
+		arg.SessionID,
+		arg.CausationID,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const aIFinishRun = `-- name: AIFinishRun :exec
 UPDATE ai_runs
 SET status = $3, answer = $4, error_code = $5,
@@ -320,6 +345,37 @@ func (q *Queries) AIGetRun(ctx context.Context, arg AIGetRunParams) (AIGetRunRow
 	return i, err
 }
 
+const aIGetRunAttachment = `-- name: AIGetRunAttachment :one
+SELECT c.payload
+FROM orch_checkpoints c
+JOIN ai_runs r ON r.tenant_id = c.tenant_id AND r.id = c.run_id
+WHERE r.tenant_id = $1 AND r.account_id = $2
+  AND r.department_id = $3
+  AND r.identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
+  AND r.id = $5 AND c.checkpoint_key = 'workbench:attachment'
+`
+
+type AIGetRunAttachmentParams struct {
+	TenantID          string
+	AccountID         int64
+	DepartmentID      int64
+	IdentityBindingID string
+	RunID             int64
+}
+
+func (q *Queries) AIGetRunAttachment(ctx context.Context, arg AIGetRunAttachmentParams) (string, error) {
+	row := q.db.QueryRow(ctx, aIGetRunAttachment,
+		arg.TenantID,
+		arg.AccountID,
+		arg.DepartmentID,
+		arg.IdentityBindingID,
+		arg.RunID,
+	)
+	var payload string
+	err := row.Scan(&payload)
+	return payload, err
+}
+
 const aIListConversations = `-- name: AIListConversations :many
 SELECT r.session_id,
        COALESCE(NULLIF(c.title, ''), (array_agg(r.question ORDER BY r.id))[1])::text AS title,
@@ -479,17 +535,21 @@ const aIListSessionRuns = `-- name: AIListSessionRuns :many
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
-       created_at, finished_at
+       created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id,
+       EXISTS (SELECT 1 FROM orch_checkpoints c WHERE c.tenant_id = ai_runs.tenant_id
+               AND c.run_id = ai_runs.id AND c.checkpoint_key = 'workbench:attachment')::boolean AS has_attachment
 FROM ai_runs
-WHERE tenant_id = $1 AND account_id = $2 AND session_id = $3
-ORDER BY id DESC
-LIMIT $4::int
+WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2 AND ai_runs.session_id = $3
+  AND ($4::bigint = 0 OR ai_runs.id <= $4::bigint)
+ORDER BY ai_runs.id DESC
+LIMIT $5::int
 `
 
 type AIListSessionRunsParams struct {
 	TenantID  string
 	AccountID int64
 	SessionID string
+	ThroughID int64
 	MaxRows   int32
 }
 
@@ -519,6 +579,8 @@ type AIListSessionRunsRow struct {
 	EventID            string
 	CreatedAt          pgtype.Timestamptz
 	FinishedAt         pgtype.Timestamptz
+	IdentityBindingID  string
+	HasAttachment      bool
 }
 
 func (q *Queries) AIListSessionRuns(ctx context.Context, arg AIListSessionRunsParams) ([]AIListSessionRunsRow, error) {
@@ -526,6 +588,7 @@ func (q *Queries) AIListSessionRuns(ctx context.Context, arg AIListSessionRunsPa
 		arg.TenantID,
 		arg.AccountID,
 		arg.SessionID,
+		arg.ThroughID,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -561,6 +624,8 @@ func (q *Queries) AIListSessionRuns(ctx context.Context, arg AIListSessionRunsPa
 			&i.EventID,
 			&i.CreatedAt,
 			&i.FinishedAt,
+			&i.IdentityBindingID,
+			&i.HasAttachment,
 		); err != nil {
 			return nil, err
 		}
@@ -570,6 +635,24 @@ func (q *Queries) AIListSessionRuns(ctx context.Context, arg AIListSessionRunsPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const aILockApprovalParent = `-- name: AILockApprovalParent :one
+SELECT id FROM ai_runs WHERE tenant_id = $1 AND account_id = $2 AND id = $3
+FOR UPDATE
+`
+
+type AILockApprovalParentParams struct {
+	TenantID  string
+	AccountID int64
+	ID        int64
+}
+
+func (q *Queries) AILockApprovalParent(ctx context.Context, arg AILockApprovalParentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, aILockApprovalParent, arg.TenantID, arg.AccountID, arg.ID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const aIRenameConversation = `-- name: AIRenameConversation :exec

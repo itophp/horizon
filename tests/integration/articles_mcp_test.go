@@ -124,8 +124,8 @@ func TestMCPDiscoveryTracksPermissionChanges(t *testing.T) {
 		"password": "TestOnly!2026Secure",
 	}, true)
 	account := decodeData[genidentity.AccountRecord](t, created)
-	seedTenantRole(t, pool, "tenant-a", "mcp-base", root.ID, account.ID, []*genidentity.PermissionGrant{{Permission: "example:read", Effect: "allow", Scope: "ALL"}})
-	seedTenantRole(t, pool, "tenant-a", "mcp-articles", root.ID, account.ID, []*genidentity.PermissionGrant{{Permission: "articles:read", Effect: "allow", Scope: "OWN"}})
+	seedTenantRole(t, pool, "tenant-a", "mcp-base", root.ID, account.ID, []*genidentity.PermissionGrant{{Permission: "example.record.list", Effect: "allow", Scope: "ALL"}})
+	seedTenantRole(t, pool, "tenant-a", "mcp-articles", root.ID, account.ID, []*genidentity.PermissionGrant{{Permission: "article.list", Effect: "allow", Scope: "OWN"}})
 	user := loginTenantIAM(t, handler, "mcp-dynamic", "tenant-a")
 	token := decodeData[businessmcp.MCPTokenCreated](t, user.invoke(t, "mcp.token.create", map[string]any{
 		"name": "dynamic", "password": "TestOnly!2026Secure", "days": 1,

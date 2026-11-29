@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -131,15 +136,23 @@ export function DesignContracts({ identity }: { identity: string }) {
               <dd>{detail.data.contract.readOnly}</dd>
             </div>
           </dl>
-          <details className="design-definition">
-            <summary>{t("contracts.properties")}</summary>
-            <pre>{detail.data.contract.propsSchema}</pre>
-          </details>
+          <Collapsible className="design-definition">
+            <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+              {t("contracts.properties")}
+            </CollapsibleTrigger>
+            <CollapsibleContent keepMounted>
+              <pre>{detail.data.contract.propsSchema}</pre>
+            </CollapsibleContent>
+          </Collapsible>
           {detail.data.contract.example && (
-            <details className="design-definition">
-              <summary>{t("contracts.example")}</summary>
-              <pre>{detail.data.contract.example}</pre>
-            </details>
+            <Collapsible className="design-definition">
+              <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+                {t("contracts.example")}
+              </CollapsibleTrigger>
+              <CollapsibleContent keepMounted>
+                <pre>{detail.data.contract.example}</pre>
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </div>
       )}

@@ -74,9 +74,6 @@ func (m *Module) removeMember(ctx context.Context, tx pgx.Tx, in contracts.Input
 }
 
 func (m *Module) modifyMember(ctx context.Context, tx pgx.Tx, in contracts.Input, action string) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
@@ -122,7 +119,7 @@ func (m *Module) requireEffectiveAdmin(ctx context.Context, tx pgx.Tx, q *dbgen.
 	iam := m.identities
 	for _, candidate := range candidates {
 		principal, err := iam.PrincipalForTaskInTx(ctx, tx, tenant, candidate.AccountID)
-		if err == nil && principal.Can("drive:use") {
+		if err == nil && principal.Can("drive.file.list") {
 			return nil
 		}
 		if ctx.Err() != nil {
@@ -164,9 +161,6 @@ func (m *Module) listMembers(ctx context.Context, in contracts.Input) (contracts
 }
 
 func (m *Module) addMember(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")

@@ -134,7 +134,7 @@ export function SecurityMemberships({
           <Plus />
           {t("admin:security.memberships.accept")}
         </Button>
-        {session.permissions.includes("accounts:create") &&
+        {session.permissions.includes("identity.membership.invite") &&
           !session.identityBindingId && (
             <Button
               type="button"

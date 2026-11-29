@@ -67,7 +67,7 @@ func (g GraphDefinition) Validate(r *registry.Registry) error {
 	return nil
 }
 func GraphReadable(d contracts.Definition) bool {
-	return d.ReadOnly && d.Layer == contracts.LayerAtomic && !d.TransientResult && len(d.OutputAccess) == 0 && d.Approval == contracts.ApprovalAuto && d.Risk == contracts.RiskLow && d.AllowsOrigin(contracts.OriginAgent) && !slices.Contains(d.Tags, "manual-only") && !slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only")
+	return d.ReadOnly && d.Layer == contracts.LayerAtomic && !d.TransientResult && len(d.OutputAccess) == 0 && d.Approval == contracts.ApprovalAuto && d.Risk == contracts.RiskLow && d.AllowsOrigin(contracts.OriginAgent) && !slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only")
 }
 
 // GraphWorkflow is an infrastructure wrapper so standalone Graph plans reuse

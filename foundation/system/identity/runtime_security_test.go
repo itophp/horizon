@@ -33,7 +33,7 @@ func TestGovernanceRuntimeApplicationAssembles(t *testing.T) {
 	if _, _, err := ar.AssembleDeployment([]ar.ApplicationV2{app}, identity.Entities(), definitions); err != nil {
 		t.Fatal(err)
 	}
-	if len(app.Protocol.Providers) != 0 || app.Permission != "access:manage" {
+	if len(app.Protocol.Providers) != 0 || app.Permission != "identity.policy.draft" {
 		t.Fatal("policy governance must require management access and preview must not query")
 	}
 }

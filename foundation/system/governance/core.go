@@ -218,7 +218,7 @@ func (c *Core) Check(ctx context.Context, permission, kind string, id int64, per
 	if err != nil {
 		return nil, Target{}, err
 	}
-	if (strings.HasPrefix(permission, "settings:") || strings.HasPrefix(permission, "dictionaries:") && permission != "dictionaries:use") && (kind != "workspace" || id != 0) {
+	if (strings.HasPrefix(permission, "settings.") || strings.HasPrefix(permission, "dictionary.") && permission != "dictionary.options.read") && (kind != "workspace" || id != 0) {
 		return nil, Target{}, Problem("invalid")
 	}
 	t, err := c.Resolve(ctx, p.TenantID, kind, id)

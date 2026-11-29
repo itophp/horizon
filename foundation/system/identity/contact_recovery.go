@@ -46,26 +46,26 @@ func normalizeContact(channel, raw string) (string, bool) {
 
 func (s *Service) contactEntries() []registry.Entry {
 	const entity = "verified_login_contact"
-	tags := []string{"identity", "manual-only", contracts.AuthenticatedActionTag}
-	origins := []contracts.Origin{contracts.OriginHumanUI}
+	tags := []string{"identity", contracts.AuthenticatedActionTag}
+
 	channel := &contracts.Schema{Type: "string", Enum: []string{"email", "sms"}}
 	item := contracts.Object(map[string]*contracts.Schema{
 		"channel": channel, "destination": {Type: "string"}, "verifiedAt": {Type: "string"},
 	}, "channel", "destination", "verifiedAt")
 	list := readDefinition("identity.contact.list", "List verified contacts", "Read the current login account's verified recovery contacts.",
 		entity, "", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 2)}, "items"))
-	list.TransientResult, list.Tags, list.AllowedOrigins = true, tags, origins
+	list.TransientResult, list.Tags = true, tags
 	start := identityWrite("identity.contact.start", "Send contact verification", "Queue a one-time contact verification challenge after reauthentication.",
 		"iam_contact_challenge", "", []string{"identity.contact.challenge.queued"}, contracts.Object(map[string]*contracts.Schema{
 			"proof": contracts.Str(64, 64), "channel": channel, "destination": contracts.Str(3, 254),
 		}, "proof", "channel", "destination"), "channel")
 	start.Output = contracts.Object(map[string]*contracts.Schema{"queued": {Type: "boolean"}}, "queued")
 	verify := identityWrite("identity.contact.verify", "Verify recovery contact", "Consume the verification challenge and update the current login account's recovery contact.",
-		entity, "", []string{"identity.contact.verified"}, contracts.Object(map[string]*contracts.Schema{"code": contracts.Str(64, 64)}, "code"))
+		entity, "", []string{"identity.contact.verified"}, contracts.Object(map[string]*contracts.Schema{"code": contracts.ConfidentialField(contracts.Str(64, 64))}, "code"))
 	verify.Entities = []string{entity, "iam_contact_challenge"}
 	verify.Output = contracts.Object(map[string]*contracts.Schema{"channel": channel}, "channel")
 	for _, definition := range []*contracts.Definition{&start, &verify} {
-		definition.TransientResult, definition.Tags, definition.AllowedOrigins = true, tags, origins
+		definition.TransientResult, definition.Tags = true, tags
 	}
 	return []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.verifiedContacts}},

@@ -2,8 +2,14 @@ package identity
 
 import (
 	"context"
-	genidentity "horizon/foundation/gen/identity"
+	"strings"
 	"testing"
+
+	genidentity "horizon/foundation/gen/identity"
+	ar "horizon/foundation/kernel/applicationruntime"
+	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/kernel/plugin"
 )
 
 func TestPasswordHashing(t *testing.T) {
@@ -31,27 +37,28 @@ func TestPasswordHashing(t *testing.T) {
 }
 func TestAccountOverridesReplaceRoleScopeAndDenyWins(t *testing.T) {
 	account := &genidentity.AccountRecord{ID: 10}
-	roles := []*genidentity.PermissionGrant{{Permission: "accounts:read", Effect: "allow", Scope: "ALL"}, {Permission: "accounts:delete", Effect: "allow", Scope: "ALL"}}
-	overrides := []*genidentity.PermissionGrant{{Permission: "accounts:read", Effect: "allow", Scope: "OWN"}, {Permission: "accounts:delete", Effect: "deny", Scope: "ALL"}}
-	p, err := NewPrincipal(account, "tenant-a", MergeGrants(roles, overrides))
+	codes := []string{"identity.accounts.read", "identity.account.delete"}
+	roles := []*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Effect: "allow", Scope: "ALL"}, {Permission: "identity.account.delete", Effect: "allow", Scope: "ALL"}}
+	overrides := []*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Effect: "allow", Scope: "OWN"}, {Permission: "identity.account.delete", Effect: "deny", Scope: "ALL"}}
+	p, err := newPrincipal(account, "tenant-a", "", MergeGrants(roles, overrides), codes)
 	if err != nil {
 		t.Fatal(err)
 	}
 	service := &Service{}
-	scope, err := service.scope(t.Context(), p, "accounts:read")
+	scope, err := service.scope(t.Context(), p, "identity.accounts.read")
 	if err != nil || scope.All || scope.OwnID != 10 || scope.TenantID != "tenant-a" {
 		t.Fatal("account override did not narrow inherited scope", scope, err)
 	}
-	if _, err := service.scope(t.Context(), p, "accounts:delete"); err == nil {
+	if _, err := service.scope(t.Context(), p, "identity.account.delete"); err == nil {
 		t.Fatal("explicit denial bypassed")
 	}
 }
 func TestPolicyUnionsRolesAndRejectsMissingContext(t *testing.T) {
-	p, err := NewPrincipal(&genidentity.AccountRecord{ID: 1}, "t", []*genidentity.PermissionGrant{{Permission: "accounts:read", Effect: "allow", Scope: "OWN"}, {Permission: "roles:read", Effect: "allow", Scope: "ALL"}})
+	p, err := newPrincipal(&genidentity.AccountRecord{ID: 1}, "t", "", []*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Effect: "allow", Scope: "OWN"}, {Permission: "identity.role.update", Effect: "allow", Scope: "ALL"}}, []string{"identity.accounts.read", "identity.role.update", "identity.account.update"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !p.Can("accounts:read") || !p.Can("roles:read") || p.Can("accounts:update") {
+	if !p.Can("identity.accounts.read") || !p.Can("identity.role.update") || p.Can("identity.account.update") {
 		t.Fatal("role union is incorrect")
 	}
 	if _, err = Current(context.Background()); err == nil {
@@ -66,43 +73,162 @@ func TestPolicyUnionsRolesAndRejectsMissingContext(t *testing.T) {
 	}
 }
 
-func TestGovernanceCatalogDoesNotMakeManagementTemporary(t *testing.T) {
-	seen := map[string]bool{}
-	for _, d := range PermissionCatalog() {
-		if seen[d.Code] {
-			t.Fatal("duplicate permission", d.Code)
+// permissionFixture covers the application and module rules of the tree: kernel
+// domains with fixed or derived modules, multi-segment domain prefixes, plugin
+// capabilities and a capability that is gated without a policy group.
+func permissionFixture() []registry.Entry {
+	define := func(name, domain, policy, installation, application string, readOnly bool) registry.Entry {
+		definition := contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindService,
+			Name: name, Version: "1.0.0", Title: "Title " + name, Description: "Description " + name,
+			Domain: domain, Entity: "record", Permission: policy, Installation: installation, Application: application,
+			Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: readOnly, Executor: "go:" + name,
+			Input: contracts.Object(map[string]*contracts.Schema{}), Output: contracts.Object(map[string]*contracts.Schema{})}
+		if !readOnly {
+			definition.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}
+			definition.SuccessEvents = []string{name + ".succeeded"}
 		}
-		seen[d.Code] = true
-		if d.Module == "system" {
-			expected := d.Code == "files:read" || d.Code == "dictionaries:use"
-			if d.TemporaryEligible != expected {
-				t.Fatal("management became temporary", d.Code)
-			}
-			if seedViewerPermission(d.Code) {
-				t.Fatal("new privilege entered old viewer seed", d.Code)
-			}
-		}
+		return registry.Entry{Definition: definition, Handler: contracts.Handler{Execute: func(context.Context, contracts.Input) (contracts.Output, error) {
+			return contracts.Output{}, nil
+		}}}
 	}
-	for _, code := range []string{loginSecurityPermission, "executionPlans:read", "executionPlans:edit", "executionPlans:validate", "executionPlans:publish", "executionPlans:bind", "executionPlans:rollback", "executionPlans:records", "orchestration:read", "orchestration:run", "orchestration:cancel", "memory:read", "memory:write", "memory:collect", "memory:replay", "memory:manage", "applications:read", "applications:manage", "aiConfig:read", "aiConfig:update", "knowledge:update"} {
-		d := permissionDefinition(code)
-		if d == nil || d.TemporaryEligible || d.ScopeConfigurable {
-			t.Fatalf("unsafe management permission: %s", code)
-		}
+	return []registry.Entry{
+		define("identity.account.create", "identity", "accounts:create", "system.identity", "", false),
+		define("identity.accounts.read", "identity", "accounts:read", "", "", true),
+		define("identity.roles.read", "identity", "roles:read", "", "", true),
+		define("identity.login.freeze", "identity", "accounts:security", "", "", false),
+		define("project.plan.create", "projects", "projects:write", "com.horizon.projects", "projects", false),
+		define("project.create", "projects", "projects:write", "com.horizon.projects", "projects", false),
+		define("mail.message.send", "mail", "mail:send", "builtin:mail", "mail", false),
+		define("application.runtime.definition.rebase.check", "runtime", "applications:design", "", "", true),
+		define("application.runtime.list", "runtime", "applications:read", "", "", true),
+		define("settings.draft.publish", "settings", "settings:publish", "", "", false),
+		define("dictionary.options.read", "dictionaries", "dictionaries:use", "", "", true),
+		define("execution.plan.bind", "executionplans", "executionPlans:bind", "", "", false),
+		define("application.runtime.page.resolve", "runtime", "", "", "", true),
 	}
-	// Business application permissions are plugin catalog data; the central
-	// directory must never name them again.
-	for _, code := range []string{"articles:read", "drive:use", "mail:read", "projects:read", "example:create"} {
-		if permissionDefinition(code) != nil {
-			t.Fatalf("business permission returned to the central directory: %s", code)
-		}
-	}
+}
 
-	for _, code := range []string{"organizations:create", "organizations:delete"} {
-		if permissionDefinition(code) != nil {
-			t.Fatalf("retired organization permission is still registered: %s", code)
+func TestPermissionCatalogIsCapabilitiesPlusMetaPermissions(t *testing.T) {
+	service := New(nil, false)
+	if err := service.ConfigurePluginPermissions(plugin.Catalog{
+		Permissions:  []plugin.Permission{{Code: "mail:send", Module: "mail", Function: "mail", Action: "send"}},
+		Applications: []ar.ApplicationV2{{ID: "projects", Source: "com.horizon.projects", LabelKey: "projects:heading"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	service.BindAuthorizationCatalog(registry.New(permissionFixture()))
+	if err := service.authorizationCatalog.Err(); err != nil {
+		t.Fatal(err)
+	}
+	byCode := map[string]*genidentity.PermissionDefinition{}
+	for _, definition := range service.permissionCatalog() {
+		if _, duplicate := byCode[definition.Code]; duplicate {
+			t.Fatal("duplicate permission", definition.Code)
+		}
+		byCode[definition.Code] = definition
+	}
+	// Kernel authorities that are not one capability stay grantable.
+	for _, code := range []string{"access:manage", "temporary:approve", "capability:approve", "assistant:use"} {
+		if byCode[code] == nil {
+			t.Fatalf("meta permission missing: %s", code)
 		}
 	}
-	if len(seen) != 69 {
-		t.Fatal("unexpected catalog", len(seen))
+	// Resource:action codes, including every create/read/update/delete item, are gone.
+	for _, code := range []string{"accounts:read", "accounts:create", "accounts:update", "accounts:delete", "roles:read", "projects:write", "mail:send", "settings:publish", "dictionaries:use", "applications:design", "accounts:security", "mcp:revoke"} {
+		if byCode[code] != nil {
+			t.Fatalf("legacy permission is still grantable: %s", code)
+		}
+	}
+	// Capabilities gated by other means never become permission points.
+	if byCode["application.runtime.page.resolve"] != nil {
+		t.Fatal("capability without policy group became a permission point")
+	}
+	want := map[string][4]string{
+		"identity.account.create":                     {"identity", "admin:permissions.apps.identity", "account", "create"},
+		"identity.accounts.read":                      {"identity", "admin:permissions.apps.identity", "account", "read"},
+		"identity.login.freeze":                       {"identity", "admin:permissions.apps.identity", "login", "freeze"},
+		"project.plan.create":                         {"projects", "projects:heading", "plan", "create"},
+		"project.create":                              {"projects", "projects:heading", "project", "create"},
+		"mail.message.send":                           {"mail", "admin:permissions.apps.mail", "message", "send"},
+		"application.runtime.definition.rebase.check": {"applications", "admin:permissions.apps.applications", "definition", "check"},
+		"application.runtime.list":                    {"applications", "admin:permissions.apps.applications", "application", "list"},
+		"settings.draft.publish":                      {"system", "admin:permissions.apps.system", "settings", "publish"},
+		"dictionary.options.read":                     {"system", "admin:permissions.apps.system", "dictionary", "read"},
+		"execution.plan.bind":                         {"orchestration", "admin:permissions.apps.orchestration", "plan", "bind"},
+	}
+	for code, expected := range want {
+		definition := byCode[code]
+		if definition == nil {
+			t.Fatalf("capability permission missing: %s", code)
+		}
+		if definition.Application != expected[0] || definition.ApplicationLabelKey != expected[1] || definition.Module != expected[2] || definition.Action != expected[3] {
+			t.Fatalf("unexpected tree placement for %s: %s/%s/%s/%s", code, definition.Application, definition.ApplicationLabelKey, definition.Module, definition.Action)
+		}
+		if definition.Title != "Title "+code {
+			t.Fatalf("title not taken from the capability: %s", code)
+		}
+	}
+	// Scope and temporary eligibility follow the policy group of the capability.
+	if d := byCode["identity.account.create"]; !d.ScopeConfigurable || !d.TemporaryEligible {
+		t.Fatal("identity directory policy lost")
+	}
+	if d := byCode["identity.roles.read"]; d.ScopeConfigurable || !d.TemporaryEligible {
+		t.Fatal("role read policy lost")
+	}
+	if d := byCode["settings.draft.publish"]; d.ScopeConfigurable || d.TemporaryEligible {
+		t.Fatal("management capability became scoped or temporary")
+	}
+	if d := byCode["dictionary.options.read"]; !d.ScopeConfigurable || !d.TemporaryEligible {
+		t.Fatal("dictionary use policy lost")
+	}
+	if d := byCode["mail.message.send"]; d.ScopeConfigurable || d.TemporaryEligible {
+		t.Fatal("plugin policy group was not applied")
+	}
+	// The catalog is ordered for a stable tree: application, module, code.
+	catalog := service.permissionCatalog()
+	for i := 1; i < len(catalog); i++ {
+		previous, current := catalog[i-1], catalog[i]
+		if previous.Application > current.Application || previous.Application == current.Application && (previous.Module > current.Module || previous.Module == current.Module && previous.Code > current.Code) {
+			t.Fatalf("catalog is not ordered at %d: %s before %s", i, previous.Code, current.Code)
+		}
+	}
+	// Grants are capability names; legacy codes are rejected when written.
+	if err := service.validateTenantGrants([]*genidentity.PermissionGrant{{Permission: "accounts:read", Effect: "allow", Scope: "ALL"}}); err == nil {
+		t.Fatal("legacy permission accepted as a grant")
+	}
+	if err := service.validateTenantGrants([]*genidentity.PermissionGrant{{Permission: "project.plan.create", Effect: "allow", Scope: "ALL"}}); err != nil {
+		t.Fatalf("capability permission rejected: %v", err)
+	}
+	p, err := service.NewPrincipal(&genidentity.AccountRecord{ID: 7}, "tenant-a", []*genidentity.PermissionGrant{{Permission: "project.plan.create", Effect: "allow", Scope: "ALL"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, ok := service.authorizationCatalog.Resolve("project.plan.create", "1.0.0")
+	if !ok || !p.MayInvoke(entry.Definition) {
+		t.Fatal("capability grant does not authorize the capability")
+	}
+	if other, _ := service.authorizationCatalog.Resolve("project.create", "1.0.0"); p.MayInvoke(other.Definition) {
+		t.Fatal("grant leaked to a sibling capability of the same policy group")
+	}
+	if p.Can("project.update") {
+		t.Fatal("policy group is still a permission")
+	}
+}
+
+func TestStaticCatalogOnlyHoldsMetaPermissions(t *testing.T) {
+	catalog := PermissionCatalog()
+	if len(catalog) != len(metaPermissions) {
+		t.Fatal("unexpected static catalog", len(catalog))
+	}
+	for _, definition := range catalog {
+		if !strings.Contains(definition.Code, ":") {
+			t.Fatal("static catalog must only hold meta permissions", definition.Code)
+		}
+	}
+	if permissionDefinition("identity.accounts.read") != nil {
+		t.Fatal("legacy permission returned by the static catalog")
+	}
+	if len(Permissions) != len(metaPermissions) {
+		t.Fatal("unexpected static permission codes", Permissions)
 	}
 }

@@ -65,14 +65,15 @@ export function NotificationMarkdown({
             const id = Number(fileID(href));
             const file = attachments.find((f) => f.id === id);
             return file ? (
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 className="notification-file-link"
                 onClick={() => download(id)}
                 disabled={task.isPending}
               >
                 {children}
-              </button>
+              </Button>
             ) : id ? (
               <span>{children}</span>
             ) : (

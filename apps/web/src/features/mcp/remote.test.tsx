@@ -195,7 +195,7 @@ it("explains that credentials follow current permissions without selecting tools
 
 it("confirms rotating a listed token with the password inside a dialog", async () => {
   const user = userEvent.setup();
-  api.permissions = ["mcp:revoke"];
+  api.permissions = ["mcp.token.rotate"];
   api.list.mockResolvedValue([token]);
   api.rotate.mockResolvedValue({
     status: 200,
@@ -225,7 +225,7 @@ it("requires the management permission before offering an emergency revoke", asy
 
 it("revokes a token by id from the emergency revoke dialog", async () => {
   const user = userEvent.setup();
-  api.permissions = ["mcp:revoke"];
+  api.permissions = ["mcp.token.admin_revoke"];
   api.adminRevoke.mockResolvedValue({ status: 204, data: undefined });
   show();
 

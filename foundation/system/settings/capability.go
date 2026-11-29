@@ -264,7 +264,7 @@ func (s *Service) verifyDefinition() contracts.Definition {
 		Description: "Verify the caller's password and issue a short lived proof for a sensitive publication.",
 		Domain:      "settings", Entity: "settings", Permission: "",
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
-		Executor: "go:settings.reauthenticate", Tags: []string{"settings", "auth", "manual-only"},
+		Executor: "go:settings.reauthenticate", Tags: []string{"settings", "auth"},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"password":   contracts.Str(1, 128),
 			"operation":  contracts.Enum("settings.publish", "settings.schedule", "settings.rollback", "dictionaries.rollback"),

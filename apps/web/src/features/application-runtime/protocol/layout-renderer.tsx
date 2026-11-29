@@ -304,7 +304,13 @@ function useLayoutStyle(props: LayoutProps): CSSProperties {
 
 function layoutToStyle(props: LayoutProps): CSSProperties {
   const style: CSSProperties = {};
-  if (props.columns) style.gridTemplateColumns = props.columns;
+  if (props.gridColumns !== undefined) {
+    style.gridTemplateColumns = `repeat(${props.gridColumns}, minmax(0, 1fr))`;
+  } else if (props.columns) {
+    style.gridTemplateColumns = props.columns;
+  }
+  if (props.columnSpan !== undefined)
+    style.gridColumn = `span ${props.columnSpan}`;
   if (props.rows) style.gridTemplateRows = props.rows;
   if (props.gap) style.gap = props.gap;
   if (props.areas) style.gridTemplateAreas = props.areas;
@@ -319,6 +325,8 @@ function layoutToStyle(props: LayoutProps): CSSProperties {
 
 function buildClassName(spec: LayoutSpec): string {
   const classes = ["protocol-layout", `protocol-${spec.kind}`];
+  if (spec.children?.length === 1 && spec.children[0].type === "component")
+    classes.push("protocol-component-layout");
   if (spec.props.className) classes.push(spec.props.className);
   if (spec.props.width && spec.props.width !== "auto")
     classes.push(`protocol-width-${spec.props.width}`);

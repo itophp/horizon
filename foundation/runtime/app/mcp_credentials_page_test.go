@@ -10,6 +10,7 @@ import (
 	"horizon/foundation/integrations/mcp"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/applicationruntime"
 	"horizon/foundation/system/identity"
 )
@@ -17,10 +18,14 @@ import (
 func TestCredentialPanelCompilesAndProjectsForCurrentAccount(t *testing.T) {
 	definitions := []contracts.Definition{}
 	byKey := map[string]contracts.Definition{}
-	for _, entry := range mcp.New(nil, nil).Entries() {
+	entries := mcp.New(nil, nil).Entries()
+	for _, entry := range entries {
 		definitions = append(definitions, entry.Definition)
 		byKey[entry.Definition.Key()] = entry.Definition
 	}
+	// Grants are capability names; the identity service must know the catalog.
+	iam := identity.New(nil, false)
+	iam.BindAuthorizationCatalog(registry.New(entries))
 
 	const provider = "tokens"
 	application := platformPage("agent-collaboration", "/mcp", "mcp:hub.title", "mcp:hub.subtitle", []ar.Provider{
@@ -48,14 +53,11 @@ func TestCredentialPanelCompilesAndProjectsForCurrentAccount(t *testing.T) {
 		want   map[string]bool
 	}{
 		{"owner", nil, map[string]bool{"mcp.token.create@1.0.0": true}},
-		{"operator", []*genidentity.PermissionGrant{{Permission: mcpRevokePermission, Effect: "allow"}},
-			map[string]bool{
-				"mcp.token.create@1.0.0": true, "mcp.token.rotate@1.0.0": true,
-				"mcp.token.revoke@1.0.0": false, "mcp.token.admin_revoke@1.0.0": false,
-			}},
+		{"operator", []*genidentity.PermissionGrant{{Permission: "mcp.token.create", Effect: "allow"}, {Permission: "mcp.token.rotate", Effect: "allow"}},
+			map[string]bool{"mcp.token.create@1.0.0": true, "mcp.token.rotate@1.0.0": true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			principal, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 1}, "tenant", tc.grants)
+			principal, err := iam.NewPrincipal(&genidentity.AccountRecord{ID: 1}, "tenant", tc.grants)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -71,7 +71,7 @@ func (m *Module) allowedEventTargets(principal *identity.Principal, source ar.Ap
 		if principal.ActingOrganization.OrganizationID != 0 && !slices.Contains(definition.Tags, contracts.OrganizationScopedTag) {
 			continue
 		}
-		allowed[key] = principal.Can(definition.Permission) || (principal.Account.ID > 0 && isUploadParser(definition)) ||
+		allowed[key] = principal.Can(definition.Authority()) || (principal.Account.ID > 0 && isUploadParser(definition)) ||
 			(authenticated && isAuthenticatedAction(definition))
 	}
 	return allowed

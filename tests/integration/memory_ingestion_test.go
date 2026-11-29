@@ -75,7 +75,9 @@ func TestMemoryConsumerLateCommitAndDeduplication(t *testing.T) {
 
 func TestMemoryReplayIsTenantScopedAndIdempotent(t *testing.T) {
 	h := newProjectHarness(t)
-	h.gw = gateway.New(gateway.Options{Registry: registry.New(memory.New(h.pool).Entries()), Identity: h.iam, Pool: h.pool,
+	catalog := registry.New(memory.New(h.pool).Entries())
+	h.iam.BindAuthorizationCatalog(catalog)
+	h.gw = gateway.New(gateway.Options{Registry: catalog, Identity: h.iam, Pool: h.pool,
 		Approvals: approval.NewStore(h.pool), Audit: audit.NewStore(h.pool), Events: eventhub.NewStore(h.pool)})
 	ctx := context.Background()
 	_, err := h.pool.Exec(ctx, `INSERT INTO cap_events (tenant_id,event_id,event_type,aggregate_type,aggregate_id)
@@ -98,8 +100,10 @@ func TestMemoryReplayIsTenantScopedAndIdempotent(t *testing.T) {
 	if _, err = h.call(t, reader, "memory.ingestion.failures", map[string]any{}); err == nil {
 		t.Fatal("unprivileged failure listing succeeded")
 	}
-	if _, err = h.callWith(t, h.root, "memory.ingestion.replay", map[string]any{"eventId": "replay-me"}, "agent-replay", contracts.OriginAgent); err == nil {
-		t.Fatal("agent requested manual-only replay")
+	request := gateway.Request{Name: "memory.ingestion.replay", Version: "1.0.0", Origin: contracts.OriginAgent,
+		Input: contracts.Input{"eventId": "replay-me"}, IdempotencyKey: "agent-replay"}
+	if result, err := h.gw.Invoke(h.root.ctx, request); err != nil || result.Status != contracts.StatusAwaitingApproval {
+		t.Fatalf("Agent replay should await approval: %+v, %v", result, err)
 	}
 	if _, err = h.call(t, h.root, "memory.ingestion.replay", map[string]any{"eventId": "foreign"}); err == nil {
 		t.Fatal("unknown or cross-tenant event replayed")
@@ -280,7 +284,7 @@ func TestHTTPObservationCorrelatesCapabilityWithoutRequestContent(t *testing.T) 
 	defer cancel()
 	start(ctx)
 	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
-	w := client.request(t, "POST", "/api/capabilities/example.record.list/invocations?secret=private", map[string]any{"input": map[string]any{"limit": 1}}, true)
+	w := client.request(t, "POST", "/api/capabilities/example.record.list?secret=private", map[string]any{"input": map[string]any{"limit": 1}}, true)
 	checkStatus(t, w, 200)
 	requestID := w.Header().Get("X-Request-ID")
 	if requestID == "" {

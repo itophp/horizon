@@ -29,6 +29,7 @@ func TestAutomationCapabilities(t *testing.T) {
 	iam := identity.New(pool, false)
 	module := automation.New(pool)
 	catalog := registry.New(module.Entries())
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}
@@ -91,8 +92,12 @@ func TestAutomationCapabilities(t *testing.T) {
 		t.Fatalf("owner total = %v", total)
 	}
 
-	grants := func(permission string) *genidentity.PermissionGrant {
-		return &genidentity.PermissionGrant{Permission: permission, Effect: "allow", Scope: "ALL"}
+	grants := func(permission string) []*genidentity.PermissionGrant {
+		expanded := []*genidentity.PermissionGrant{}
+		for _, name := range expandPermissionGroups(permission) {
+			expanded = append(expanded, &genidentity.PermissionGrant{Permission: name, Effect: "allow", Scope: "ALL"})
+		}
+		return expanded
 	}
 	// A real second account is required: the gateway re-resolves every caller
 	// from the database, so a fabricated principal would only test rejection.
@@ -103,7 +108,7 @@ func TestAutomationCapabilities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedTenantRole(t, pool, "tenant-a", "foreign-automation", root.ID, foreignID, []*genidentity.PermissionGrant{grants("automation:read"), grants("automation:write")})
+	seedTenantRole(t, pool, "tenant-a", "foreign-automation", root.ID, foreignID, append(grants("automation:read"), grants("automation:write")...))
 	foreign, err := iam.PrincipalForTask(ctx, "tenant-a", foreignID)
 	if err != nil {
 		t.Fatal(err)
@@ -163,25 +168,18 @@ func TestAutomationCapabilities(t *testing.T) {
 	if err = json.Unmarshal(raw, &manual); err != nil || manual.ID == 0 {
 		t.Fatalf("manual run id: %s %v", raw, err)
 	}
-	if result, err := g.Invoke(ownerCtx, gateway.Request{
-		Name: "automation.run.now", Version: "1.0.0", Input: contracts.Input{"id": created.ID},
-		Origin: contracts.OriginAgent, IdempotencyKey: "manual-agent",
-	}); err == nil && result.Status == contracts.StatusSucceeded {
-		t.Fatal("manual-only run capability accepted an agent origin")
+	if result := run(contracts.OriginAgent, "agent-run"); result.Status != contracts.StatusSucceeded {
+		t.Fatalf("Agent run did not succeed: %+v", result)
 	}
 
-	// Only creation is exposed to automated callers; the rest stays page-only.
-	caller := contracts.Caller{Grants: []string{"automation:write", "automation:read"}}
+	caller := contracts.Caller{Grants: []string{"automation.task.create", "automation.task.update", "automation.task.delete", "automation.run.now", "automation.task.list"}}
 	discovered := map[string]bool{}
 	for _, definition := range catalog.DiscoverAutomated(caller) {
 		discovered[definition.Name] = true
 	}
-	if !discovered["automation.task.create"] {
-		t.Fatal("agent creation is not discoverable")
-	}
-	for _, name := range []string{"automation.task.update", "automation.task.delete", "automation.run.now", "automation.task.list"} {
-		if discovered[name] {
-			t.Fatalf("%s must stay manual-only", name)
+	for _, name := range caller.Grants {
+		if !discovered[name] {
+			t.Fatalf("authorized Agent capability %s was omitted", name)
 		}
 	}
 }

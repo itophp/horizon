@@ -68,7 +68,7 @@ func (m *Module) lifecycleEntries() []registry.Entry {
 			d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}
 			d.SuccessEvents = []string{"application.runtime.installation.changed"}
 		}
-		d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+
 		a := action
 		h := contracts.Handler{}
 		if read {
@@ -171,12 +171,21 @@ func inputInt(v any) int64 {
 	}
 	return 0
 }
+
+// lifecycleCapability is the capability name of one installation action.
+func lifecycleCapability(action string) string {
+	if strings.HasPrefix(action, "application.") {
+		return "application.runtime." + action
+	}
+	return "application.runtime.installation." + action
+}
+
 func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, in contracts.Input) (contracts.Output, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if !p.CanPermanent("applications:manage") {
+	if !p.CanPermanent(lifecycleCapability(action)) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	q := dbgen.New(tx)

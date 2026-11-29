@@ -626,7 +626,7 @@ xxh-baseline/
 
 ```
 React 组件 → lib/capabilities.ts（整形参数 + idempotencyKey）
-  → POST /api/capabilities/{name}/invocations → transport/capability.go
+  → POST /api/capabilities/{name} → transport/capability.go
   → gateway.Invoke：身份 → 权限 → Schema → 幂等 → policy → [审批] → TxExecutor
   → 业务数据 + cap_outbox（同事务）→ cap_invocations 审计 → 返回 CapabilityResult
 ```

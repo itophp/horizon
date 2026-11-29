@@ -149,23 +149,32 @@ paths:
                                       username: Veritatis aut blanditiis.
                                 catalog:
                                     - action: Veritatis ea rerum esse animi.
+                                      application: Sit assumenda.
+                                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                                       code: Dolorem neque reprehenderit autem autem.
-                                      function: Porro voluptatum et ut officiis accusantium.
+                                      description: Rem est quas.
                                       module: Voluptatem cum.
                                       scopeConfigurable: false
                                       temporaryEligible: true
+                                      title: Perferendis ullam quisquam.
                                     - action: Veritatis ea rerum esse animi.
+                                      application: Sit assumenda.
+                                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                                       code: Dolorem neque reprehenderit autem autem.
-                                      function: Porro voluptatum et ut officiis accusantium.
+                                      description: Rem est quas.
                                       module: Voluptatem cum.
                                       scopeConfigurable: false
                                       temporaryEligible: true
+                                      title: Perferendis ullam quisquam.
                                     - action: Veritatis ea rerum esse animi.
+                                      application: Sit assumenda.
+                                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                                       code: Dolorem neque reprehenderit autem autem.
-                                      function: Porro voluptatum et ut officiis accusantium.
+                                      description: Rem est quas.
                                       module: Voluptatem cum.
                                       scopeConfigurable: false
                                       temporaryEligible: true
+                                      title: Perferendis ullam quisquam.
                                 departments:
                                     - code: Nostrum perspiciatis molestiae facilis alias.
                                       createdAt: Iure qui voluptate sequi.
@@ -353,23 +362,32 @@ paths:
                                 canReview: true
                                 catalog:
                                     - action: Veritatis ea rerum esse animi.
+                                      application: Sit assumenda.
+                                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                                       code: Dolorem neque reprehenderit autem autem.
-                                      function: Porro voluptatum et ut officiis accusantium.
+                                      description: Rem est quas.
                                       module: Voluptatem cum.
                                       scopeConfigurable: false
                                       temporaryEligible: true
+                                      title: Perferendis ullam quisquam.
                                     - action: Veritatis ea rerum esse animi.
+                                      application: Sit assumenda.
+                                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                                       code: Dolorem neque reprehenderit autem autem.
-                                      function: Porro voluptatum et ut officiis accusantium.
+                                      description: Rem est quas.
                                       module: Voluptatem cum.
                                       scopeConfigurable: false
                                       temporaryEligible: true
+                                      title: Perferendis ullam quisquam.
                                     - action: Veritatis ea rerum esse animi.
+                                      application: Sit assumenda.
+                                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                                       code: Dolorem neque reprehenderit autem autem.
-                                      function: Porro voluptatum et ut officiis accusantium.
+                                      description: Rem est quas.
                                       module: Voluptatem cum.
                                       scopeConfigurable: false
                                       temporaryEligible: true
+                                      title: Perferendis ullam quisquam.
                                 effectiveGrants:
                                     - effect: allow
                                       permission: 2k
@@ -1281,6 +1299,7 @@ paths:
                                       errorCode: Dolor unde blanditiis quod.
                                       eventId: Ex in at minima dolorem fugiat ea.
                                       finishedAt: Provident occaecati.
+                                      hasAttachment: true
                                       id: 4997798868657085553
                                       instructionVersion: Qui qui eligendi modi.
                                       invocations:
@@ -1295,7 +1314,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -1312,7 +1331,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -1337,6 +1356,7 @@ paths:
                                       errorCode: Dolor unde blanditiis quod.
                                       eventId: Ex in at minima dolorem fugiat ea.
                                       finishedAt: Provident occaecati.
+                                      hasAttachment: true
                                       id: 4997798868657085553
                                       instructionVersion: Qui qui eligendi modi.
                                       invocations:
@@ -1351,7 +1371,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -1368,7 +1388,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -1393,6 +1413,7 @@ paths:
                                       errorCode: Dolor unde blanditiis quod.
                                       eventId: Ex in at minima dolorem fugiat ea.
                                       finishedAt: Provident occaecati.
+                                      hasAttachment: true
                                       id: 4997798868657085553
                                       instructionVersion: Qui qui eligendi modi.
                                       invocations:
@@ -1407,7 +1428,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -1424,7 +1445,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -1450,6 +1471,7 @@ paths:
                                   errorCode: Dolor unde blanditiis quod.
                                   eventId: Ex in at minima dolorem fugiat ea.
                                   finishedAt: Provident occaecati.
+                                  hasAttachment: true
                                   id: 4997798868657085553
                                   instructionVersion: Qui qui eligendi modi.
                                   invocations:
@@ -1464,7 +1486,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1481,7 +1503,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1506,6 +1528,7 @@ paths:
                                   errorCode: Dolor unde blanditiis quod.
                                   eventId: Ex in at minima dolorem fugiat ea.
                                   finishedAt: Provident occaecati.
+                                  hasAttachment: true
                                   id: 4997798868657085553
                                   instructionVersion: Qui qui eligendi modi.
                                   invocations:
@@ -1520,7 +1543,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1537,7 +1560,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1562,6 +1585,7 @@ paths:
                                   errorCode: Dolor unde blanditiis quod.
                                   eventId: Ex in at minima dolorem fugiat ea.
                                   finishedAt: Provident occaecati.
+                                  hasAttachment: true
                                   id: 4997798868657085553
                                   instructionVersion: Qui qui eligendi modi.
                                   invocations:
@@ -1576,7 +1600,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1593,7 +1617,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1706,6 +1730,7 @@ paths:
                                 errorCode: Recusandae nihil.
                                 eventId: Reprehenderit voluptatem doloremque doloribus suscipit.
                                 finishedAt: Consequatur suscipit dolores.
+                                hasAttachment: false
                                 id: 3018889593217872486
                                 instructionVersion: Aut maxime eaque asperiores itaque.
                                 invocations:
@@ -1720,7 +1745,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1737,7 +1762,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1754,7 +1779,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1771,7 +1796,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1879,6 +1904,7 @@ paths:
                                 errorCode: Repudiandae omnis explicabo explicabo.
                                 eventId: Quis sint eum placeat.
                                 finishedAt: Quaerat at assumenda in nulla.
+                                hasAttachment: false
                                 id: 6947151037520659477
                                 instructionVersion: Et in corporis sapiente est omnis.
                                 invocations:
@@ -1893,7 +1919,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1910,7 +1936,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1927,7 +1953,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -1990,6 +2016,216 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nisi maxime sed placeat.
+            security:
+                - browser_session_header_Cookie: []
+    /api/ai/runs/{id}/attachment:
+        get:
+            tags:
+                - ai
+            summary: runAttachment ai
+            description: Read the original attachment from a task owned by the caller's current identity.
+            operationId: ai#runAttachment
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    example: 5089903149161878260
+                    format: int64
+                    minimum: 1
+                  example: 5089903149161878260
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AIAttachment'
+                            example:
+                                content: 9zr
+                                name: cvr
+                "400":
+                    description: 'invalid: Bad Request response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Voluptas incidunt provident non tenetur porro.
+                "401":
+                    description: 'unauthenticated: Unauthorized response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Voluptatem quae quas sequi.
+                "403":
+                    description: 'forbidden: Forbidden response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Omnis voluptas suscipit perferendis earum atque.
+                "404":
+                    description: 'not_found: Not Found response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Quo ut.
+                "500":
+                    description: 'internal: Internal Server Error response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Eum velit nobis.
+                "503":
+                    description: 'unavailable: Service Unavailable response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Possimus et consequuntur numquam.
+            security:
+                - browser_session_header_Cookie: []
+    /api/ai/runs/{id}/continue-after-approvals:
+        post:
+            tags:
+                - ai
+            summary: continueAfterApprovals ai
+            description: Continue an authorized conversation after all of the turn's approvals have settled. Repeated requests return the same follow-up.
+            operationId: ai#continueAfterApprovals
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    example: 6765044941540482031
+                    format: int64
+                    minimum: 1
+                  example: 6765044941540482031
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AIApprovalContinuation'
+                            example:
+                                run:
+                                    agent: Vero molestiae culpa dignissimos.
+                                    answer: Quis expedita.
+                                    causationId: Culpa placeat voluptatem qui animi facilis vel.
+                                    completionTokens: 5529367383786657361
+                                    correlationId: Rem odit dolores unde dicta placeat error.
+                                    createdAt: Natus quibusdam.
+                                    durationMs: 8755897376742758011
+                                    errorCode: Dolor unde blanditiis quod.
+                                    eventId: Ex in at minima dolorem fugiat ea.
+                                    finishedAt: Provident occaecati.
+                                    hasAttachment: true
+                                    id: 4997798868657085553
+                                    instructionVersion: Qui qui eligendi modi.
+                                    invocations:
+                                        - approvalId: 6243873934051831685
+                                          capability: Vel explicabo ipsum nemo sed aut aut.
+                                          causationId: Labore qui et aliquid.
+                                          correlationId: Iste explicabo et aperiam possimus a nihil.
+                                          createdAt: Quis commodi.
+                                          durationMs: 3019834645638402625
+                                          errorCode: Vitae sunt ut rem voluptate unde.
+                                          finishedAt: Aut distinctio beatae architecto.
+                                          input: Sit illum non voluptates.
+                                          inputDigest: Deserunt inventore.
+                                          invocationId: Laudantium qui voluptatem voluptas vel quam optio.
+                                          origin: capability
+                                          result: Repellat fugiat non aliquam dolorum.
+                                          status: awaiting_approval
+                                          traceId: Eum aut.
+                                          triggerDepth: 3328960312055392617
+                                          version: Asperiores voluptatum blanditiis.
+                                        - approvalId: 6243873934051831685
+                                          capability: Vel explicabo ipsum nemo sed aut aut.
+                                          causationId: Labore qui et aliquid.
+                                          correlationId: Iste explicabo et aperiam possimus a nihil.
+                                          createdAt: Quis commodi.
+                                          durationMs: 3019834645638402625
+                                          errorCode: Vitae sunt ut rem voluptate unde.
+                                          finishedAt: Aut distinctio beatae architecto.
+                                          input: Sit illum non voluptates.
+                                          inputDigest: Deserunt inventore.
+                                          invocationId: Laudantium qui voluptatem voluptas vel quam optio.
+                                          origin: capability
+                                          result: Repellat fugiat non aliquam dolorum.
+                                          status: awaiting_approval
+                                          traceId: Eum aut.
+                                          triggerDepth: 3328960312055392617
+                                          version: Asperiores voluptatum blanditiis.
+                                    model: Aut aut ullam animi recusandae vel nihil.
+                                    origin: api
+                                    promptTokens: 1254517976634839703
+                                    question: Delectus vero enim perspiciatis provident doloremque.
+                                    status: awaiting_approval
+                                    toolCalls: 6046268502009396699
+                                    traceId: Quisquam quidem qui eos qui aut rerum.
+                                    triggerDepth: 1543835788976309250
+                                    triggerPolicy: Atque rerum vel commodi similique deleniti sunt.
+                "400":
+                    description: 'invalid: Bad Request response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Soluta architecto dolorum illum esse aut.
+                "401":
+                    description: 'unauthenticated: Unauthorized response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Sit voluptatibus quod ut.
+                "403":
+                    description: 'forbidden: Forbidden response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Qui libero molestias expedita omnis excepturi.
+                "404":
+                    description: 'not_found: Not Found response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Ex distinctio minima qui consequatur iste dicta.
+                "500":
+                    description: 'internal: Internal Server Error response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Nulla corrupti in explicabo.
+                "503":
+                    description: 'unavailable: Service Unavailable response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Consequatur dolores nobis.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/runs/{id}/events:
@@ -2148,6 +2384,7 @@ paths:
                                     errorCode: Dolor unde blanditiis quod.
                                     eventId: Ex in at minima dolorem fugiat ea.
                                     finishedAt: Provident occaecati.
+                                    hasAttachment: true
                                     id: 4997798868657085553
                                     instructionVersion: Qui qui eligendi modi.
                                     invocations:
@@ -2162,7 +2399,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -2179,7 +2416,7 @@ paths:
                                           input: Sit illum non voluptates.
                                           inputDigest: Deserunt inventore.
                                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                          origin: approval
+                                          origin: capability
                                           result: Repellat fugiat non aliquam dolorum.
                                           status: awaiting_approval
                                           traceId: Eum aut.
@@ -2373,6 +2610,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/AssistantAgentReply'
                             example:
+                                approvalIds:
+                                    - 7732293823587075727
+                                    - 6150440218924001025
+                                    - 1785178812562101259
                                 content: Qui repellat hic nulla vel.
                                 mode: workflow
                                 model: Commodi aut.
@@ -2791,6 +3032,9 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/AssistantAgentReply'
                             example:
+                                approvalIds:
+                                    - 5921875460125090211
+                                    - 2996038562474050275
                                 content: Minima aut.
                                 mode: workflow
                                 model: Aut voluptatum quae dolor quia repellat.
@@ -3926,7 +4170,8 @@ paths:
                                 items:
                                     $ref: '#/components/schemas/CapabilityContract'
                                 example:
-                                    - approval: auto
+                                    - anonymousCallable: true
+                                      approval: auto
                                       description: bdr
                                       domain: uza
                                       effect: none
@@ -3960,7 +4205,8 @@ paths:
                                         - Expedita enim dolores labore.
                                         - Quia omnis voluptatibus aut nihil molestiae enim.
                                         - Consequuntur vel.
-                                    - approval: auto
+                                    - anonymousCallable: true
+                                      approval: auto
                                       description: bdr
                                       domain: uza
                                       effect: none
@@ -3994,7 +4240,8 @@ paths:
                                         - Expedita enim dolores labore.
                                         - Quia omnis voluptatibus aut nihil molestiae enim.
                                         - Consequuntur vel.
-                                    - approval: auto
+                                    - anonymousCallable: true
+                                      approval: auto
                                       description: bdr
                                       domain: uza
                                       effect: none
@@ -4029,7 +4276,8 @@ paths:
                                         - Quia omnis voluptatibus aut nihil molestiae enim.
                                         - Consequuntur vel.
                             example:
-                                - approval: auto
+                                - anonymousCallable: true
+                                  approval: auto
                                   description: bdr
                                   domain: uza
                                   effect: none
@@ -4063,7 +4311,8 @@ paths:
                                     - Expedita enim dolores labore.
                                     - Quia omnis voluptatibus aut nihil molestiae enim.
                                     - Consequuntur vel.
-                                - approval: auto
+                                - anonymousCallable: true
+                                  approval: auto
                                   description: bdr
                                   domain: uza
                                   effect: none
@@ -4097,7 +4346,8 @@ paths:
                                     - Expedita enim dolores labore.
                                     - Quia omnis voluptatibus aut nihil molestiae enim.
                                     - Consequuntur vel.
-                                - approval: auto
+                                - anonymousCallable: true
+                                  approval: auto
                                   description: bdr
                                   domain: uza
                                   effect: none
@@ -4189,7 +4439,7 @@ paths:
                                 code: Mollitia nesciunt vero perferendis.
             security:
                 - browser_session_header_Cookie: []
-    /api/capabilities/{name}/invocations:
+    /api/capabilities/{name}:
         post:
             tags:
                 - capability
@@ -4305,118 +4555,6 @@ paths:
                                 code: Qui doloremque molestiae.
             security:
                 - browser_session_header_Cookie: []
-    /api/capabilities/{name}/machine-invocations:
-        post:
-            tags:
-                - capability
-            summary: invoke_machine capability
-            description: Invoke a pinned capability using an audience-bound machine credential.
-            operationId: capability#invoke_machine
-            parameters:
-                - name: name
-                  in: path
-                  required: true
-                  schema:
-                    type: string
-                    example: 5p
-                    minLength: 1
-                    maxLength: 80
-                  example: 5p
-                - name: X-Horizon-Delegation
-                  in: header
-                  schema:
-                    type: string
-                    example: CC03326f80175BA8-DeDCF4BF42d8b56A9a0
-                    pattern: ^[0-9a-fA-F-]{36}$
-                  example: CC03326f80175BA8-DeDCF4BF42d8b56A9a0
-            requestBody:
-                description: Request body for invoke_machine.
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: '#/components/schemas/InvokeMachineRequestBody'
-                        example:
-                            idempotencyKey: 94f
-                            input: Commodi voluptatum vel ut rerum.
-                            version: kwf
-            responses:
-                "200":
-                    description: OK response.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/CapabilityResult'
-                            example:
-                                approvalId: 4720710896375696468
-                                data: Voluptas doloremque ea totam.
-                                errorCode: In porro.
-                                eventIds:
-                                    - Rerum nihil possimus.
-                                    - Aliquam architecto.
-                                    - Adipisci laboriosam consequatur iusto ipsam sequi quia.
-                                invocationId: Quibusdam et maxime placeat corporis aut.
-                                replayed: true
-                                status: awaiting_approval
-                                traceId: Quia perferendis incidunt aut qui deserunt rem.
-                "400":
-                    description: 'invalid: Bad Request response.'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/IAMProblem'
-                            example:
-                                code: Omnis iusto officia ea neque velit eligendi.
-                "401":
-                    description: 'unauthenticated: Unauthorized response.'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/IAMProblem'
-                            example:
-                                code: Sit nobis sapiente sunt.
-                "403":
-                    description: 'forbidden: Forbidden response.'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/IAMProblem'
-                            example:
-                                code: Voluptatem quia vel aut porro voluptatem quo.
-                "404":
-                    description: 'not_found: Not Found response.'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/IAMProblem'
-                            example:
-                                code: Rerum repellendus deserunt aut voluptas.
-                "409":
-                    description: 'conflict: Conflict response.'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/IAMProblem'
-                            example:
-                                code: Ab inventore maiores est non.
-                "500":
-                    description: 'internal: Internal Server Error response.'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/IAMProblem'
-                            example:
-                                code: Doloremque repudiandae dolorem et natus.
-                "503":
-                    description: 'unavailable: Service Unavailable response.'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/IAMProblem'
-                            example:
-                                code: Enim pariatur quia cum.
-            security:
-                - machine_credential_header_Authorization: []
     /api/capabilities/approvals:
         get:
             tags:
@@ -4446,6 +4584,10 @@ paths:
                                       mine: false
                                       requestedAt: Rem voluptas sit libero.
                                       risk: Impedit porro.
+                                      secureFields:
+                                        - Temporibus quo animi quod aut enim.
+                                        - Perferendis dicta odit totam rerum itaque quas.
+                                        - Molestias ullam omnis nisi veniam dolorem.
                                       status: executed
                                       version: Incidunt omnis recusandae debitis harum a mollitia.
                                     - approval: Architecto qui cum.
@@ -4460,6 +4602,10 @@ paths:
                                       mine: false
                                       requestedAt: Rem voluptas sit libero.
                                       risk: Impedit porro.
+                                      secureFields:
+                                        - Temporibus quo animi quod aut enim.
+                                        - Perferendis dicta odit totam rerum itaque quas.
+                                        - Molestias ullam omnis nisi veniam dolorem.
                                       status: executed
                                       version: Incidunt omnis recusandae debitis harum a mollitia.
                                     - approval: Architecto qui cum.
@@ -4474,6 +4620,10 @@ paths:
                                       mine: false
                                       requestedAt: Rem voluptas sit libero.
                                       risk: Impedit porro.
+                                      secureFields:
+                                        - Temporibus quo animi quod aut enim.
+                                        - Perferendis dicta odit totam rerum itaque quas.
+                                        - Molestias ullam omnis nisi veniam dolorem.
                                       status: executed
                                       version: Incidunt omnis recusandae debitis harum a mollitia.
                             example:
@@ -4489,6 +4639,10 @@ paths:
                                   mine: false
                                   requestedAt: Rem voluptas sit libero.
                                   risk: Impedit porro.
+                                  secureFields:
+                                    - Temporibus quo animi quod aut enim.
+                                    - Perferendis dicta odit totam rerum itaque quas.
+                                    - Molestias ullam omnis nisi veniam dolorem.
                                   status: executed
                                   version: Incidunt omnis recusandae debitis harum a mollitia.
                                 - approval: Architecto qui cum.
@@ -4503,6 +4657,10 @@ paths:
                                   mine: false
                                   requestedAt: Rem voluptas sit libero.
                                   risk: Impedit porro.
+                                  secureFields:
+                                    - Temporibus quo animi quod aut enim.
+                                    - Perferendis dicta odit totam rerum itaque quas.
+                                    - Molestias ullam omnis nisi veniam dolorem.
                                   status: executed
                                   version: Incidunt omnis recusandae debitis harum a mollitia.
                                 - approval: Architecto qui cum.
@@ -4517,6 +4675,10 @@ paths:
                                   mine: false
                                   requestedAt: Rem voluptas sit libero.
                                   risk: Impedit porro.
+                                  secureFields:
+                                    - Temporibus quo animi quod aut enim.
+                                    - Perferendis dicta odit totam rerum itaque quas.
+                                    - Molestias ullam omnis nisi veniam dolorem.
                                   status: executed
                                   version: Incidunt omnis recusandae debitis harum a mollitia.
                 "400":
@@ -4604,6 +4766,10 @@ paths:
                         example:
                             approve: false
                             note: afq
+                            secureInput:
+                                "1": fhf
+                                q: "1"
+                                xph: si
             responses:
                 "200":
                     description: OK response.
@@ -4820,7 +4986,7 @@ paths:
                                 code: Maiores et voluptatem in aliquid voluptatem.
             security:
                 - browser_session_header_Cookie: []
-    /api/capabilities/invocations:
+    /api/capabilities/history:
         get:
             tags:
                 - capability
@@ -4860,7 +5026,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -4877,7 +5043,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -4894,7 +5060,7 @@ paths:
                                       input: Sit illum non voluptates.
                                       inputDigest: Deserunt inventore.
                                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                      origin: approval
+                                      origin: capability
                                       result: Repellat fugiat non aliquam dolorum.
                                       status: awaiting_approval
                                       traceId: Eum aut.
@@ -4912,7 +5078,7 @@ paths:
                                   input: Sit illum non voluptates.
                                   inputDigest: Deserunt inventore.
                                   invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                  origin: approval
+                                  origin: capability
                                   result: Repellat fugiat non aliquam dolorum.
                                   status: awaiting_approval
                                   traceId: Eum aut.
@@ -4929,7 +5095,7 @@ paths:
                                   input: Sit illum non voluptates.
                                   inputDigest: Deserunt inventore.
                                   invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                  origin: approval
+                                  origin: capability
                                   result: Repellat fugiat non aliquam dolorum.
                                   status: awaiting_approval
                                   traceId: Eum aut.
@@ -4946,7 +5112,7 @@ paths:
                                   input: Sit illum non voluptates.
                                   inputDigest: Deserunt inventore.
                                   invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                                  origin: approval
+                                  origin: capability
                                   result: Repellat fugiat non aliquam dolorum.
                                   status: awaiting_approval
                                   traceId: Eum aut.
@@ -5010,7 +5176,7 @@ paths:
                                 code: Voluptatem consectetur soluta fuga.
             security:
                 - browser_session_header_Cookie: []
-    /api/capabilities/invocations/{invocationId}:
+    /api/capabilities/history/{invocationId}:
         get:
             tags:
                 - capability
@@ -5110,6 +5276,118 @@ paths:
                                 code: Inventore harum.
             security:
                 - browser_session_header_Cookie: []
+    /api/capabilities/machine/{name}:
+        post:
+            tags:
+                - capability
+            summary: invoke_machine capability
+            description: Invoke a pinned capability using an audience-bound machine credential.
+            operationId: capability#invoke_machine
+            parameters:
+                - name: name
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                    example: 5p
+                    minLength: 1
+                    maxLength: 80
+                  example: 5p
+                - name: X-Horizon-Delegation
+                  in: header
+                  schema:
+                    type: string
+                    example: CC03326f80175BA8-DeDCF4BF42d8b56A9a0
+                    pattern: ^[0-9a-fA-F-]{36}$
+                  example: CC03326f80175BA8-DeDCF4BF42d8b56A9a0
+            requestBody:
+                description: Request body for invoke_machine.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/InvokeMachineRequestBody'
+                        example:
+                            idempotencyKey: 94f
+                            input: Commodi voluptatum vel ut rerum.
+                            version: kwf
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CapabilityResult'
+                            example:
+                                approvalId: 4720710896375696468
+                                data: Voluptas doloremque ea totam.
+                                errorCode: In porro.
+                                eventIds:
+                                    - Rerum nihil possimus.
+                                    - Aliquam architecto.
+                                    - Adipisci laboriosam consequatur iusto ipsam sequi quia.
+                                invocationId: Quibusdam et maxime placeat corporis aut.
+                                replayed: true
+                                status: awaiting_approval
+                                traceId: Quia perferendis incidunt aut qui deserunt rem.
+                "400":
+                    description: 'invalid: Bad Request response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Omnis iusto officia ea neque velit eligendi.
+                "401":
+                    description: 'unauthenticated: Unauthorized response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Sit nobis sapiente sunt.
+                "403":
+                    description: 'forbidden: Forbidden response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Voluptatem quia vel aut porro voluptatem quo.
+                "404":
+                    description: 'not_found: Not Found response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Rerum repellendus deserunt aut voluptas.
+                "409":
+                    description: 'conflict: Conflict response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Ab inventore maiores est non.
+                "500":
+                    description: 'internal: Internal Server Error response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Doloremque repudiandae dolorem et natus.
+                "503":
+                    description: 'unavailable: Service Unavailable response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Enim pariatur quia cum.
+            security:
+                - machine_credential_header_Authorization: []
     /api/echo:
         get:
             tags:
@@ -5221,8 +5499,185 @@ paths:
                             example:
                                 code: Neque cumque dicta est consequatur aperiam.
             security: []
+    /api/public/capabilities/{name}:
+        post:
+            tags:
+                - capability
+            summary: invoke_anonymous capability
+            description: Invoke an explicitly public capability version in the deployment's public workspace.
+            operationId: capability#invoke_anonymous
+            parameters:
+                - name: name
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                    example: 95r
+                    minLength: 1
+                    maxLength: 80
+                  example: 95r
+                - name: Idempotency-Key
+                  in: header
+                  description: Random UUID v4 required for public writes. Reuse it only when retrying the same submission.
+                  schema:
+                    type: string
+                    description: Random UUID v4 required for public writes. Reuse it only when retrying the same submission.
+                    example: d0b402de-ff68-413f-a1eb-bd131b2681bc
+                    pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+                  example: d0b402de-ff68-413f-a1eb-bd131b2681bc
+            requestBody:
+                description: Request body for invoke_anonymous.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/InvokeAnonymousRequestBody'
+                        example:
+                            input: Quo nisi delectus officiis a.
+                            version: m
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CapabilityResult'
+                            example:
+                                approvalId: 1459518572209433345
+                                data: Voluptate qui ratione.
+                                errorCode: Nisi aliquam perferendis neque.
+                                eventIds:
+                                    - Autem sed consectetur voluptas et voluptatem.
+                                    - Commodi et.
+                                    - Pariatur consequatur.
+                                invocationId: Dolorem et perferendis placeat non eum.
+                                replayed: false
+                                status: failed
+                                traceId: Voluptas officia laboriosam voluptatibus officia vitae.
+                "400":
+                    description: 'invalid: Bad Request response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Iure enim similique.
+                "401":
+                    description: 'unauthenticated: Unauthorized response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Fugiat debitis quia qui eaque aut.
+                "403":
+                    description: 'forbidden: Forbidden response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Dolore sapiente blanditiis.
+                "404":
+                    description: 'not_found: Not Found response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Tempore et.
+                "409":
+                    description: 'conflict: Conflict response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Eum ut sed ad.
+                "500":
+                    description: 'internal: Internal Server Error response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Sed delectus.
+                "503":
+                    description: 'unavailable: Service Unavailable response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Iusto quas.
+            security: []
 components:
     schemas:
+        AIApprovalContinuation:
+            type: object
+            properties:
+                run:
+                    $ref: '#/components/schemas/AIRun'
+            description: Result of settling an agent turn's approvals. The run is present once the follow-up has been started.
+            example:
+                run:
+                    agent: Vero molestiae culpa dignissimos.
+                    answer: Quis expedita.
+                    causationId: Culpa placeat voluptatem qui animi facilis vel.
+                    completionTokens: 5529367383786657361
+                    correlationId: Rem odit dolores unde dicta placeat error.
+                    createdAt: Natus quibusdam.
+                    durationMs: 8755897376742758011
+                    errorCode: Dolor unde blanditiis quod.
+                    eventId: Ex in at minima dolorem fugiat ea.
+                    finishedAt: Provident occaecati.
+                    hasAttachment: true
+                    id: 4997798868657085553
+                    instructionVersion: Qui qui eligendi modi.
+                    invocations:
+                        - approvalId: 6243873934051831685
+                          capability: Vel explicabo ipsum nemo sed aut aut.
+                          causationId: Labore qui et aliquid.
+                          correlationId: Iste explicabo et aperiam possimus a nihil.
+                          createdAt: Quis commodi.
+                          durationMs: 3019834645638402625
+                          errorCode: Vitae sunt ut rem voluptate unde.
+                          finishedAt: Aut distinctio beatae architecto.
+                          input: Sit illum non voluptates.
+                          inputDigest: Deserunt inventore.
+                          invocationId: Laudantium qui voluptatem voluptas vel quam optio.
+                          origin: capability
+                          result: Repellat fugiat non aliquam dolorum.
+                          status: awaiting_approval
+                          traceId: Eum aut.
+                          triggerDepth: 3328960312055392617
+                          version: Asperiores voluptatum blanditiis.
+                        - approvalId: 6243873934051831685
+                          capability: Vel explicabo ipsum nemo sed aut aut.
+                          causationId: Labore qui et aliquid.
+                          correlationId: Iste explicabo et aperiam possimus a nihil.
+                          createdAt: Quis commodi.
+                          durationMs: 3019834645638402625
+                          errorCode: Vitae sunt ut rem voluptate unde.
+                          finishedAt: Aut distinctio beatae architecto.
+                          input: Sit illum non voluptates.
+                          inputDigest: Deserunt inventore.
+                          invocationId: Laudantium qui voluptatem voluptas vel quam optio.
+                          origin: capability
+                          result: Repellat fugiat non aliquam dolorum.
+                          status: awaiting_approval
+                          traceId: Eum aut.
+                          triggerDepth: 3328960312055392617
+                          version: Asperiores voluptatum blanditiis.
+                    model: Aut aut ullam animi recusandae vel nihil.
+                    origin: api
+                    promptTokens: 1254517976634839703
+                    question: Delectus vero enim perspiciatis provident doloremque.
+                    status: awaiting_approval
+                    toolCalls: 6046268502009396699
+                    traceId: Quisquam quidem qui eos qui aut rerum.
+                    triggerDepth: 1543835788976309250
+                    triggerPolicy: Atque rerum vel commodi similique deleniti sunt.
         AIAttachment:
             type: object
             properties:
@@ -5236,7 +5691,7 @@ components:
                     example: 2u
                     minLength: 1
                     maxLength: 255
-            description: One transient source file for the current turn, encoded in base64.
+            description: One source file attached to a turn, encoded in base64.
             example:
                 content: p6s
                 name: 2u
@@ -5365,6 +5820,10 @@ components:
                 finishedAt:
                     type: string
                     example: Consequatur suscipit dolores.
+                hasAttachment:
+                    type: boolean
+                    description: Whether the current identity can read an attachment for this turn.
+                    example: false
                 id:
                     type: integer
                     example: 3018889593217872486
@@ -5388,7 +5847,7 @@ components:
                           input: Sit illum non voluptates.
                           inputDigest: Deserunt inventore.
                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                          origin: approval
+                          origin: capability
                           result: Repellat fugiat non aliquam dolorum.
                           status: awaiting_approval
                           traceId: Eum aut.
@@ -5405,7 +5864,7 @@ components:
                           input: Sit illum non voluptates.
                           inputDigest: Deserunt inventore.
                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                          origin: approval
+                          origin: capability
                           result: Repellat fugiat non aliquam dolorum.
                           status: awaiting_approval
                           traceId: Eum aut.
@@ -5422,7 +5881,7 @@ components:
                           input: Sit illum non voluptates.
                           inputDigest: Deserunt inventore.
                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                          origin: approval
+                          origin: capability
                           result: Repellat fugiat non aliquam dolorum.
                           status: awaiting_approval
                           traceId: Eum aut.
@@ -5439,7 +5898,7 @@ components:
                           input: Sit illum non voluptates.
                           inputDigest: Deserunt inventore.
                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                          origin: approval
+                          origin: capability
                           result: Repellat fugiat non aliquam dolorum.
                           status: awaiting_approval
                           traceId: Eum aut.
@@ -5501,6 +5960,7 @@ components:
                 errorCode: Recusandae nihil.
                 eventId: Reprehenderit voluptatem doloremque doloribus suscipit.
                 finishedAt: Consequatur suscipit dolores.
+                hasAttachment: false
                 id: 3018889593217872486
                 instructionVersion: Aut maxime eaque asperiores itaque.
                 invocations:
@@ -5515,7 +5975,7 @@ components:
                       input: Sit illum non voluptates.
                       inputDigest: Deserunt inventore.
                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                      origin: approval
+                      origin: capability
                       result: Repellat fugiat non aliquam dolorum.
                       status: awaiting_approval
                       traceId: Eum aut.
@@ -5532,7 +5992,7 @@ components:
                       input: Sit illum non voluptates.
                       inputDigest: Deserunt inventore.
                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                      origin: approval
+                      origin: capability
                       result: Repellat fugiat non aliquam dolorum.
                       status: awaiting_approval
                       traceId: Eum aut.
@@ -5549,7 +6009,7 @@ components:
                       input: Sit illum non voluptates.
                       inputDigest: Deserunt inventore.
                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                      origin: approval
+                      origin: capability
                       result: Repellat fugiat non aliquam dolorum.
                       status: awaiting_approval
                       traceId: Eum aut.
@@ -5566,7 +6026,7 @@ components:
                       input: Sit illum non voluptates.
                       inputDigest: Deserunt inventore.
                       invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                      origin: approval
+                      origin: capability
                       result: Repellat fugiat non aliquam dolorum.
                       status: awaiting_approval
                       traceId: Eum aut.
@@ -5787,6 +6247,7 @@ components:
                     errorCode: Dolor unde blanditiis quod.
                     eventId: Ex in at minima dolorem fugiat ea.
                     finishedAt: Provident occaecati.
+                    hasAttachment: true
                     id: 4997798868657085553
                     instructionVersion: Qui qui eligendi modi.
                     invocations:
@@ -5801,7 +6262,7 @@ components:
                           input: Sit illum non voluptates.
                           inputDigest: Deserunt inventore.
                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                          origin: approval
+                          origin: capability
                           result: Repellat fugiat non aliquam dolorum.
                           status: awaiting_approval
                           traceId: Eum aut.
@@ -5818,7 +6279,7 @@ components:
                           input: Sit illum non voluptates.
                           inputDigest: Deserunt inventore.
                           invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                          origin: approval
+                          origin: capability
                           result: Repellat fugiat non aliquam dolorum.
                           status: awaiting_approval
                           traceId: Eum aut.
@@ -6163,23 +6624,32 @@ components:
                         $ref: '#/components/schemas/PermissionDefinition'
                     example:
                         - action: Veritatis ea rerum esse animi.
+                          application: Sit assumenda.
+                          applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                           code: Dolorem neque reprehenderit autem autem.
-                          function: Porro voluptatum et ut officiis accusantium.
+                          description: Rem est quas.
                           module: Voluptatem cum.
                           scopeConfigurable: false
                           temporaryEligible: true
+                          title: Perferendis ullam quisquam.
                         - action: Veritatis ea rerum esse animi.
+                          application: Sit assumenda.
+                          applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                           code: Dolorem neque reprehenderit autem autem.
-                          function: Porro voluptatum et ut officiis accusantium.
+                          description: Rem est quas.
                           module: Voluptatem cum.
                           scopeConfigurable: false
                           temporaryEligible: true
+                          title: Perferendis ullam quisquam.
                         - action: Veritatis ea rerum esse animi.
+                          application: Sit assumenda.
+                          applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                           code: Dolorem neque reprehenderit autem autem.
-                          function: Porro voluptatum et ut officiis accusantium.
+                          description: Rem est quas.
                           module: Voluptatem cum.
                           scopeConfigurable: false
                           temporaryEligible: true
+                          title: Perferendis ullam quisquam.
                 departments:
                     type: array
                     items:
@@ -6463,23 +6933,32 @@ components:
                       username: Veritatis aut blanditiis.
                 catalog:
                     - action: Veritatis ea rerum esse animi.
+                      application: Sit assumenda.
+                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                       code: Dolorem neque reprehenderit autem autem.
-                      function: Porro voluptatum et ut officiis accusantium.
+                      description: Rem est quas.
                       module: Voluptatem cum.
                       scopeConfigurable: false
                       temporaryEligible: true
+                      title: Perferendis ullam quisquam.
                     - action: Veritatis ea rerum esse animi.
+                      application: Sit assumenda.
+                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                       code: Dolorem neque reprehenderit autem autem.
-                      function: Porro voluptatum et ut officiis accusantium.
+                      description: Rem est quas.
                       module: Voluptatem cum.
                       scopeConfigurable: false
                       temporaryEligible: true
+                      title: Perferendis ullam quisquam.
                     - action: Veritatis ea rerum esse animi.
+                      application: Sit assumenda.
+                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                       code: Dolorem neque reprehenderit autem autem.
-                      function: Porro voluptatum et ut officiis accusantium.
+                      description: Rem est quas.
                       module: Voluptatem cum.
                       scopeConfigurable: false
                       temporaryEligible: true
+                      title: Perferendis ullam quisquam.
                 departments:
                     - code: Nostrum perspiciatis molestiae facilis alias.
                       createdAt: Iure qui voluptate sequi.
@@ -6703,6 +7182,17 @@ components:
         AssistantAgentReply:
             type: object
             properties:
+                approvalIds:
+                    type: array
+                    items:
+                        type: integer
+                        example: 7732293823587075727
+                        format: int64
+                    description: Pending capability confirmations belonging to this response.
+                    example:
+                        - 7732293823587075727
+                        - 6150440218924001025
+                        - 1785178812562101259
                 content:
                     type: string
                     example: Qui repellat hic nulla vel.
@@ -6736,6 +7226,10 @@ components:
                         - Commodi repellat aut.
             description: Eino agent answer. Tool names are labels only; arguments and payloads stay server side.
             example:
+                approvalIds:
+                    - 7732293823587075727
+                    - 6150440218924001025
+                    - 1785178812562101259
                 content: Qui repellat hic nulla vel.
                 mode: workflow
                 model: Commodi aut.
@@ -6961,6 +7455,16 @@ components:
                 risk:
                     type: string
                     example: Impedit porro.
+                secureFields:
+                    type: array
+                    items:
+                        type: string
+                        example: Temporibus quo animi quod aut enim.
+                    description: Protected fields the original session can submit with its confirmation.
+                    example:
+                        - Temporibus quo animi quod aut enim.
+                        - Perferendis dicta odit totam rerum itaque quas.
+                        - Molestias ullam omnis nisi veniam dolorem.
                 status:
                     type: string
                     example: executed
@@ -6988,6 +7492,10 @@ components:
                 mine: false
                 requestedAt: Rem voluptas sit libero.
                 risk: Impedit porro.
+                secureFields:
+                    - Temporibus quo animi quod aut enim.
+                    - Perferendis dicta odit totam rerum itaque quas.
+                    - Molestias ullam omnis nisi veniam dolorem.
                 status: executed
                 version: Incidunt omnis recusandae debitis harum a mollitia.
             required:
@@ -7008,6 +7516,10 @@ components:
         CapabilityContract:
             type: object
             properties:
+                anonymousCallable:
+                    type: boolean
+                    description: Whether this version accepts calls through the anonymous invocation endpoint.
+                    example: true
                 approval:
                     type: string
                     example: auto
@@ -7131,6 +7643,7 @@ components:
                         - Consequuntur vel.
             description: One registered business capability. The contract is machine readable and shared by every entry point.
             example:
+                anonymousCallable: true
                 approval: auto
                 description: bdr
                 domain: uza
@@ -7293,7 +7806,7 @@ components:
                     example: Laudantium qui voluptatem voluptas vel quam optio.
                 origin:
                     type: string
-                    example: approval
+                    example: capability
                     enum:
                         - human-ui
                         - agent
@@ -7302,6 +7815,7 @@ components:
                         - event
                         - approval
                         - capability
+                        - anonymous
                 result:
                     example: Repellat fugiat non aliquam dolorum.
                 status:
@@ -7337,7 +7851,7 @@ components:
                 input: Sit illum non voluptates.
                 inputDigest: Deserunt inventore.
                 invocationId: Laudantium qui voluptatem voluptas vel quam optio.
-                origin: approval
+                origin: capability
                 result: Repellat fugiat non aliquam dolorum.
                 status: awaiting_approval
                 traceId: Eum aut.
@@ -7674,10 +8188,26 @@ components:
                     type: string
                     example: afq
                     maxLength: 500
+                secureInput:
+                    type: object
+                    description: Protected values supplied by the requester for this confirmation.
+                    example:
+                        "1": fhf
+                        q: "1"
+                        xph: si
+                    additionalProperties:
+                        type: string
+                        example: fhf
+                        minLength: 1
+                        maxLength: 4096
             description: Request body for decide.
             example:
                 approve: false
                 note: afq
+                secureInput:
+                    "1": fhf
+                    q: "1"
+                    xph: si
             required:
                 - approve
         DepartmentMembership:
@@ -7965,6 +8495,23 @@ components:
             required:
                 - title
                 - content
+        InvokeAnonymousRequestBody:
+            type: object
+            properties:
+                input:
+                    example: Quo nisi delectus officiis a.
+                version:
+                    type: string
+                    example: m
+                    minLength: 1
+                    maxLength: 16
+            description: Request body for invoke_anonymous.
+            example:
+                input: Quo nisi delectus officiis a.
+                version: m
+            required:
+                - version
+                - input
         InvokeMachineRequestBody:
             type: object
             properties:
@@ -8180,15 +8727,27 @@ components:
             properties:
                 action:
                     type: string
+                    description: Last name segment of the capability.
                     example: Veritatis ea rerum esse animi.
+                application:
+                    type: string
+                    description: 'First level: stable application id, framework or business.'
+                    example: Sit assumenda.
+                applicationLabelKey:
+                    type: string
+                    description: i18n key of the application label.
+                    example: Ipsa vero explicabo non aut voluptatibus.
                 code:
                     type: string
+                    description: Capability name or kernel meta permission.
                     example: Dolorem neque reprehenderit autem autem.
-                function:
+                description:
                     type: string
-                    example: Porro voluptatum et ut officiis accusantium.
+                    description: Capability description; empty for meta permissions.
+                    example: Rem est quas.
                 module:
                     type: string
+                    description: 'Second level: functional module id inside the application.'
                     example: Voluptatem cum.
                 scopeConfigurable:
                     type: boolean
@@ -8196,18 +8755,28 @@ components:
                 temporaryEligible:
                     type: boolean
                     example: true
+                title:
+                    type: string
+                    description: Capability title; empty for meta permissions.
+                    example: Perferendis ullam quisquam.
             example:
                 action: Veritatis ea rerum esse animi.
+                application: Sit assumenda.
+                applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                 code: Dolorem neque reprehenderit autem autem.
-                function: Porro voluptatum et ut officiis accusantium.
+                description: Rem est quas.
                 module: Voluptatem cum.
                 scopeConfigurable: false
                 temporaryEligible: true
+                title: Perferendis ullam quisquam.
             required:
                 - code
+                - application
+                - applicationLabelKey
                 - module
-                - function
                 - action
+                - title
+                - description
                 - temporaryEligible
                 - scopeConfigurable
         PermissionGrant:
@@ -8893,23 +9462,32 @@ components:
                         $ref: '#/components/schemas/PermissionDefinition'
                     example:
                         - action: Veritatis ea rerum esse animi.
+                          application: Sit assumenda.
+                          applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                           code: Dolorem neque reprehenderit autem autem.
-                          function: Porro voluptatum et ut officiis accusantium.
+                          description: Rem est quas.
                           module: Voluptatem cum.
                           scopeConfigurable: false
                           temporaryEligible: true
+                          title: Perferendis ullam quisquam.
                         - action: Veritatis ea rerum esse animi.
+                          application: Sit assumenda.
+                          applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                           code: Dolorem neque reprehenderit autem autem.
-                          function: Porro voluptatum et ut officiis accusantium.
+                          description: Rem est quas.
                           module: Voluptatem cum.
                           scopeConfigurable: false
                           temporaryEligible: true
+                          title: Perferendis ullam quisquam.
                         - action: Veritatis ea rerum esse animi.
+                          application: Sit assumenda.
+                          applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                           code: Dolorem neque reprehenderit autem autem.
-                          function: Porro voluptatum et ut officiis accusantium.
+                          description: Rem est quas.
                           module: Voluptatem cum.
                           scopeConfigurable: false
                           temporaryEligible: true
+                          title: Perferendis ullam quisquam.
                 effectiveGrants:
                     type: array
                     items:
@@ -9014,23 +9592,32 @@ components:
                 canReview: true
                 catalog:
                     - action: Veritatis ea rerum esse animi.
+                      application: Sit assumenda.
+                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                       code: Dolorem neque reprehenderit autem autem.
-                      function: Porro voluptatum et ut officiis accusantium.
+                      description: Rem est quas.
                       module: Voluptatem cum.
                       scopeConfigurable: false
                       temporaryEligible: true
+                      title: Perferendis ullam quisquam.
                     - action: Veritatis ea rerum esse animi.
+                      application: Sit assumenda.
+                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                       code: Dolorem neque reprehenderit autem autem.
-                      function: Porro voluptatum et ut officiis accusantium.
+                      description: Rem est quas.
                       module: Voluptatem cum.
                       scopeConfigurable: false
                       temporaryEligible: true
+                      title: Perferendis ullam quisquam.
                     - action: Veritatis ea rerum esse animi.
+                      application: Sit assumenda.
+                      applicationLabelKey: Ipsa vero explicabo non aut voluptatibus.
                       code: Dolorem neque reprehenderit autem autem.
-                      function: Porro voluptatum et ut officiis accusantium.
+                      description: Rem est quas.
                       module: Voluptatem cum.
                       scopeConfigurable: false
                       temporaryEligible: true
+                      title: Perferendis ullam quisquam.
                 effectiveGrants:
                     - effect: allow
                       permission: 2k

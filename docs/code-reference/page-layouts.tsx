@@ -6,22 +6,25 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { PageHeading } from "@/features/identity/shared";
+import {
+  PageHeading,
+  type PageBreadcrumb,
+} from "@/components/shared/page-heading";
 
 export function TemplatePage({
   title,
-  description,
+  parents,
   actions,
   children,
 }: {
   title: string;
-  description: string;
+  parents?: readonly PageBreadcrumb[];
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="min-w-0 space-y-6">
-      <PageHeading title={title} subtitle={description}>
+      <PageHeading title={title} parents={parents}>
         {actions}
       </PageHeading>
       {children}

@@ -51,12 +51,14 @@ type LayoutSpec struct {
 // LayoutProps holds CSS Grid and general layout properties.
 type LayoutProps struct {
 	// CSS Grid properties
-	Columns string `json:"columns,omitempty"` // grid-template-columns: "1fr 2fr" | "repeat(3, 1fr)"
-	Rows    string `json:"rows,omitempty"`    // grid-template-rows: "auto 1fr"
-	Gap     string `json:"gap,omitempty"`     // gap: "16px" | "8px 16px"
-	Areas   string `json:"areas,omitempty"`   // grid-template-areas: '"header header" "sidebar main"'
-	Justify string `json:"justify,omitempty"` // justify-items: "start" | "center" | "end" | "stretch"
-	Align   string `json:"align,omitempty"`   // align-items: "start" | "center" | "end" | "stretch"
+	GridColumns *int   `json:"gridColumns,omitempty"` // Equal-width tracks, either 12 or 24.
+	ColumnSpan  *int   `json:"columnSpan,omitempty"`  // Tracks occupied in the parent grid.
+	Columns     string `json:"columns,omitempty"`     // grid-template-columns: "1fr 2fr" | "repeat(3, 1fr)"
+	Rows        string `json:"rows,omitempty"`        // grid-template-rows: "auto 1fr"
+	Gap         string `json:"gap,omitempty"`         // gap: "16px" | "8px 16px"
+	Areas       string `json:"areas,omitempty"`       // grid-template-areas: '"header header" "sidebar main"'
+	Justify     string `json:"justify,omitempty"`     // justify-items: "start" | "center" | "end" | "stretch"
+	Align       string `json:"align,omitempty"`       // align-items: "start" | "center" | "end" | "stretch"
 
 	// General properties
 	Padding   string `json:"padding,omitempty"`   // padding: "16px"
@@ -344,7 +346,7 @@ func bindProtocolForm(value any, providers map[string]*Provider, definitions map
 		if command.ActionType != "capability" && command.ActionType != "batch" {
 			return fmt.Errorf("form %s action type", form.ID)
 		}
-		command.Permission = definition.Permission
+		command.Permission = definition.Authority()
 		command.InputSchema = JSONSchema(definition.Input)
 		if err := checkMappings(command.Input, definition.Input); err != nil {
 			return fmt.Errorf("form %s %s input: %w", form.ID, commandName, err)
@@ -459,7 +461,7 @@ func ValidateProtocol(app ApplicationV3) error {
 		for _, p := range app.Providers {
 			providerIDs[p.ID] = true
 		}
-		if err := validateLayout(page.Root.Layout, providerIDs, nil, 0, 10); err != nil {
+		if err := validateLayout(page.Root.Layout, nil, providerIDs, nil, 0, 10); err != nil {
 			return fmt.Errorf("page %s: %w", page.ID, err)
 		}
 	}
@@ -484,6 +486,12 @@ func validateStyleString(name, value string) error {
 }
 
 func validateLayoutProps(props LayoutProps) error {
+	if props.GridColumns != nil && *props.GridColumns != 12 && *props.GridColumns != 24 {
+		return fmt.Errorf("gridColumns must be 12 or 24")
+	}
+	if props.ColumnSpan != nil && (*props.ColumnSpan < 1 || *props.ColumnSpan > 24) {
+		return fmt.Errorf("columnSpan must be between 1 and 24")
+	}
 	for name, value := range map[string]string{
 		"columns": props.Columns, "rows": props.Rows, "gap": props.Gap,
 		"areas": props.Areas, "padding": props.Padding, "className": props.ClassName,
@@ -498,6 +506,60 @@ func validateLayoutProps(props LayoutProps) error {
 	for breakpoint, override := range props.Responsive {
 		if err := validateLayoutProps(override); err != nil {
 			return fmt.Errorf("responsive %s: %w", breakpoint, err)
+		}
+	}
+	return nil
+}
+
+var layoutBreakpoints = [...]string{"sm", "md", "lg", "xl"}
+
+// Match the renderer's most specific available override. The sm override is
+// exclusive to viewports below md, and the other overrides inherit the base.
+func gridPropsAt(props LayoutProps, viewport int) LayoutProps {
+	first := 1
+	if viewport == 0 {
+		first = 0
+	}
+	for i := viewport; i >= first; i-- {
+		override, ok := props.Responsive[layoutBreakpoints[i]]
+		if !ok {
+			continue
+		}
+		if override.GridColumns != nil {
+			props.GridColumns = override.GridColumns
+		}
+		if override.ColumnSpan != nil {
+			props.ColumnSpan = override.ColumnSpan
+		}
+		if override.Columns != "" {
+			props.Columns = override.Columns
+		}
+		if override.Areas != "" {
+			props.Areas = override.Areas
+		}
+		break
+	}
+	return props
+}
+
+func validateGridPlacement(layout, parent *LayoutSpec) error {
+	for viewport, breakpoint := range layoutBreakpoints {
+		props := gridPropsAt(layout.Props, viewport)
+		if props.GridColumns != nil && (layout.Kind != "grid" || props.Columns != "" || props.Areas != "") {
+			return fmt.Errorf("%s: gridColumns requires a grid without columns or areas", breakpoint)
+		}
+		if props.ColumnSpan == nil {
+			continue
+		}
+		var columns *int
+		if parent != nil {
+			columns = gridPropsAt(parent.Props, viewport).GridColumns
+		}
+		if columns == nil {
+			return fmt.Errorf("%s: columnSpan requires a parent with gridColumns", breakpoint)
+		}
+		if *props.ColumnSpan > *columns {
+			return fmt.Errorf("%s: columnSpan %d exceeds parent gridColumns %d", breakpoint, *props.ColumnSpan, *columns)
 		}
 	}
 	return nil
@@ -557,7 +619,7 @@ func assembleProtocol(wrapper *ApplicationV2, definitions map[string]contracts.D
 		if provider.Adapter == "" {
 			provider.Adapter = "capability"
 		}
-		provider.Permission = definition.Permission
+		provider.Permission = definition.Authority()
 		if provider.Permission == "" && app.Permission == AuthenticatedPermission &&
 			strings.HasPrefix(app.Source, "builtin:") && slices.Contains(definition.Tags, contracts.AuthenticatedProviderTag) {
 			provider.Permission = AuthenticatedPermission
@@ -758,7 +820,7 @@ func validateInvocationResult(event EventBinding, definition contracts.Definitio
 }
 
 // validateLayout recursively validates a layout node and its children.
-func validateLayout(layout *LayoutSpec, providers, dataScope map[string]bool, depth, maxDepth int) error {
+func validateLayout(layout, parent *LayoutSpec, providers, dataScope map[string]bool, depth, maxDepth int) error {
 	if depth > maxDepth {
 		return fmt.Errorf("schema_invalid: max nesting depth %d exceeded", maxDepth)
 	}
@@ -774,6 +836,9 @@ func validateLayout(layout *LayoutSpec, providers, dataScope map[string]bool, de
 		}
 	}
 	if err := validateLayoutProps(layout.Props); err != nil {
+		return fmt.Errorf("schema_invalid: layout %s %w", layout.ID, err)
+	}
+	if err := validateGridPlacement(layout, parent); err != nil {
 		return fmt.Errorf("schema_invalid: layout %s %w", layout.ID, err)
 	}
 
@@ -814,7 +879,7 @@ func validateLayout(layout *LayoutSpec, providers, dataScope map[string]bool, de
 				return fmt.Errorf("layout %s child %d: %w", layout.ID, i, err)
 			}
 			if content := child.Component.Content; content != nil {
-				if err := validateLayout(content, providers, scope, depth+1, maxDepth); err != nil {
+				if err := validateLayout(content, nil, providers, scope, depth+1, maxDepth); err != nil {
 					return err
 				}
 			}
@@ -822,7 +887,7 @@ func validateLayout(layout *LayoutSpec, providers, dataScope map[string]bool, de
 			if child.Layout == nil {
 				return fmt.Errorf("schema_invalid: child %d missing layout spec", i)
 			}
-			if err := validateLayout(child.Layout, providers, scope, depth+1, maxDepth); err != nil {
+			if err := validateLayout(child.Layout, layout, providers, scope, depth+1, maxDepth); err != nil {
 				return fmt.Errorf("layout %s child %d: %w", layout.ID, i, err)
 			}
 		default:

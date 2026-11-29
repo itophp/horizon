@@ -45,6 +45,7 @@ func TestExecutionPlanLifecycleAndIsolation(t *testing.T) {
 		m.Definitions[entry.Definition.Key()] = entry.Definition
 	}
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}
@@ -168,7 +169,7 @@ func TestExecutionPlanLifecycleAndIsolation(t *testing.T) {
 		t.Fatal(count, err)
 	}
 	// Unauthorized callers cannot discover or invoke management actions.
-	limited, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example:read", Effect: "allow"}})
+	limited, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example.record.list", Effect: "allow"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,14 +183,14 @@ func TestExecutionPlanLifecycleAndIsolation(t *testing.T) {
 		}
 	}
 
-	editor, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example:read", Effect: "allow"}, {Permission: "executionPlans:edit", Effect: "allow"}})
+	editor, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "example.record.list", Effect: "allow"}, {Permission: "execution.plan.create", Effect: "allow"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err = restricted.Invoke(identity.WithPrincipal(context.Background(), editor), gateway.Request{Name: "execution.plan.publish", Input: planInput, Origin: contracts.OriginHumanUI, IdempotencyKey: "editor-publish"}); contracts.Code(err) != "forbidden" {
 		t.Fatal("editor obtained publish permission", err)
 	}
-	foreign, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-b", []*gen.PermissionGrant{{Permission: "example:read", Effect: "allow"}, {Permission: "executionPlans:bind", Effect: "allow"}})
+	foreign, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-b", []*gen.PermissionGrant{{Permission: "execution.plan.bind", Effect: "allow"}, {Permission: "test.execution.read", Effect: "allow"}})
 	if err != nil {
 		t.Fatal(err)
 	}

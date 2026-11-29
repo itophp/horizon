@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { I18nextProvider } from "react-i18next";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { i18n, changeLanguage } from "@/i18n";
 import { ComponentRegistry } from "./component-registry";
+import { ProtocolRenderer } from "./layout-renderer";
 import { DynamicApplicationRoute } from "../route";
 import { ProtocolPage } from "./protocol-page";
 import type {
@@ -42,9 +43,9 @@ vi.mock("@/features/identity/auth", () => ({
 
     permissions: [
       "runtime.protocol.view",
-      "accounts:read",
-      "projects:write",
-      "automation:write",
+      "identity.accounts.read",
+      "project.update",
+      "automation.task.update",
     ],
   }),
 }));
@@ -246,7 +247,12 @@ const application: ApplicationV3 = {
   ],
 };
 
-function mount(readOnly = false, renderedPage = page) {
+function mount(
+  readOnly = false,
+  renderedPage = page,
+  renderedApplication = application,
+  pathname = "/protocol",
+) {
   return render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider
@@ -256,9 +262,9 @@ function mount(readOnly = false, renderedPage = page) {
           })
         }
       >
-        <MemoryRouter initialEntries={["/protocol"]}>
+        <MemoryRouter initialEntries={[pathname]}>
           <ProtocolPage
-            application={application}
+            application={renderedApplication}
             page={renderedPage}
             allowed
             readOnly={readOnly}
@@ -285,6 +291,62 @@ beforeEach(async () => {
   );
   api.execute.mockResolvedValue({ status: "succeeded" });
 });
+
+it.each([
+  [false, 12, 6],
+  [true, 24, 18],
+])(
+  "renders grid tracks and child span for wide viewport %s",
+  (wide, columns, span) => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: wide,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const { container } = render(
+      <ProtocolRenderer
+        node={{
+          type: "layout",
+          layout: {
+            id: "grid-root",
+            kind: "grid",
+            props: { gridColumns: 12, responsive: { lg: { gridColumns: 24 } } },
+            children: [
+              {
+                type: "layout",
+                layout: {
+                  id: "grid-item",
+                  kind: "stack",
+                  props: {
+                    columnSpan: 6,
+                    responsive: { lg: { columnSpan: 18 } },
+                  },
+                },
+              },
+            ],
+          },
+        }}
+        dataMap={{}}
+        dataIndex={{}}
+        registry={new ComponentRegistry()}
+        onEvent={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('[data-layout-id="grid-root"]')).toHaveStyle(
+      {
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+      },
+    );
+    expect(container.querySelector('[data-layout-id="grid-item"]')).toHaveStyle(
+      {
+        gridColumn: `span ${span}`,
+      },
+    );
+  },
+);
 
 it("loads scoped provider data and renders it through registered components", async () => {
   mount();
@@ -354,15 +416,64 @@ it("routes the deployment catalog through the V3 protocol renderer", async () =>
   );
 
   expect(await screen.findByText("alice")).toBeInTheDocument();
+  const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+  expect(trail.getByRole("link", { name: "Home" })).toHaveAttribute(
+    "href",
+    "/",
+  );
   expect(
-    screen.getByRole("heading", { name: "Runtime protocol preview" }),
+    trail.getByRole("heading", { level: 1, name: "Runtime protocol preview" }),
   ).toBeInTheDocument();
+  expect(trail.getByText("Runtime protocol preview")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   expect(api.read).toHaveBeenCalledWith(
     "identity.accounts.read",
     {},
     expect.any(AbortSignal),
     "1.0.0",
   );
+});
+
+it("supplies the Runtime page breadcrumb and links only to permitted ancestors", async () => {
+  await changeLanguage("zh-CN", false);
+  const list = { ...page, titleKey: "projects:heading" };
+  const restricted = {
+    ...page,
+    id: "protocol.detail",
+    route: "/protocol/:projectId",
+    titleKey: "projects:title",
+    permission: "project.get",
+  };
+  const detail: PageV3 = {
+    ...page,
+    id: "protocol.task",
+    route: "/protocol/:projectId/tasks/:id",
+    titleKey: "projects:tasks.detail",
+    root: {
+      type: "layout",
+      layout: { id: "task-root", kind: "stack", props: {} },
+    },
+  };
+  mount(
+    false,
+    detail,
+    { ...application, pages: [list, restricted, detail] },
+    "/protocol/17/tasks/33",
+  );
+
+  const trail = within(screen.getByRole("navigation", { name: "面包屑导航" }));
+  expect(trail.getByRole("link", { name: "首页" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  expect(trail.getByRole("link", { name: "项目协作" })).toHaveAttribute(
+    "href",
+    "/protocol",
+  );
+  expect(trail.getByRole("heading", { level: 1, name: "详情" })).toBeVisible();
+  expect(trail.queryByText("项目详情")).not.toBeInTheDocument();
 });
 
 it("rejects duplicate component registrations deterministically", () => {
@@ -1057,9 +1168,9 @@ it("fills the automation name and schedule from the same description", async () 
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/,
   );
   expect(dialog.getByLabelText("Name")).toHaveValue("Daily sales report");
-  expect(dialog.getByLabelText("Schedule")).toHaveValue("daily");
+  expect(dialog.getByLabelText("Schedule")).toHaveTextContent("Daily");
   expect(dialog.getByLabelText("Time")).toHaveValue("09:00");
-  expect(dialog.getByLabelText("Time zone")).toHaveValue("Asia/Shanghai");
+  expect(dialog.getByLabelText("Time zone")).toHaveTextContent("Asia/Shanghai");
   await user.click(dialog.getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
     expect(api.execute).toHaveBeenLastCalledWith(

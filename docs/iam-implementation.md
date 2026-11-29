@@ -114,7 +114,7 @@ SP 请求 SHA-256 签名，回调验证 persistent NameID、issuer、受众、�
 - 定向前端：成员/邀请、安全页/MFA/审计 4 文件 18 用例通过；成员目录与登录状态最终 2 文件 10 用例通过。中途成员目录夹具错误地把管理员也标为 revoked，导致单值定位命中两行；已修夹具并保留“目标状态变为已撤销”的断言。
 - `TestIAMTenantMemberDirectory`、`TestIAMInvitationExpiryAndAuthority`：真实 PostgreSQL 13.317 秒通过，覆盖跨租户、分页/投影、管理员保护、撤销、过期和邀请人撤权。追加受限正式范围与绑定身份拒绝后，目录与 `TestIAMIdentityBindingLifecycle` 15.095 秒通过。
 - 邀请阶段 ci-fast 退出 0（60 文件/295 用例）；后续目录/冻结 UI 的最终 ci-fast 已退出 0（62 文件/305 用例，含生成一致性、实体、Go、lint、类型、i18n 与构建）；新目录的完整 test-security 已退出 0，真实数据库集成 844.222 秒。SQL/能力源的完整 generate 退出 0；首次由源码 CLI 编译时因新 sqlc 方法尚未生成而失败，已先用仓库锁定的 `.tools/bin/sqlc` 从 SQL 源生成，再完整 generate，没有手改生成代码。
-- E2E 未执行（按当前指示暂停）；实际响应式、焦点、浅暗主题视觉未验收。MCP 管理能力保持人工专用，未为调试扩大暴露面。
+- E2E 未执行（按当前指示暂停）；实际响应式、焦点、浅暗主题视觉未验收。MCP 凭证通过受保护的客户端表单发放和轮换。
 
 ## 原文验收补强
 

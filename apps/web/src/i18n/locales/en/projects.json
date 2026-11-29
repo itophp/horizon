@@ -18,7 +18,7 @@
   "denied": "No access to projects.",
   "invalid": "Check the required fields and the date format (YYYY-MM-DD).",
   "ratio": "{{done}}/{{total}}",
-  "title": "{{code}} · {{name}}",
+  "title": "Project details",
   "dash": "—",
   "summary": "Owner: {{owner}} · Status: {{status}} · Tasks: {{progress}} · Overdue: {{overdue}}",
   "all": "All",
@@ -154,6 +154,10 @@
   "permission": {
     "write": "Edit projects",
     "admin": "Manage projects"
+  },
+  "permissionModules": {
+    "project": "Project",
+    "import": "Import"
   },
   "import": {
     "atomic": "If any project fails to import, the entire batch is rolled back.",

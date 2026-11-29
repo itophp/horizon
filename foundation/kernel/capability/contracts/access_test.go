@@ -4,7 +4,7 @@ import "testing"
 
 func TestAccessSchemaIsDerivedAndGatedOutputMustBeOptional(t *testing.T) {
 	schema := Object(map[string]*Schema{"title": Str(1, 100), "private": Str(0, 100)}, "title")
-	rules := []FieldAccess{{Path: "private", Permission: "articles:review"}}
+	rules := []FieldAccess{{Path: "private", Permission: "article.decide"}}
 	result := AuthorizedSchema(schema, rules, func(string) bool { return false })
 	if result == nil || result.Properties["private"] != nil || schema.Properties["private"] == nil {
 		t.Fatal("projection drift")

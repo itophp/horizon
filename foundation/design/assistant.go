@@ -50,6 +50,7 @@ var AssistantAgentReply = Type("AssistantAgentReply", func() {
 	Description("Eino agent answer. Tool names are labels only; arguments and payloads stay server side.")
 	Attribute("content", String)
 	Attribute("tools", ArrayOf(String))
+	Attribute("approvalIds", ArrayOf(Int64), "Pending capability confirmations belonging to this response.")
 	Attribute("model", String)
 	Attribute("mode", String, func() { Enum("agent", "workflow") })
 	Attribute("runId", Int64)

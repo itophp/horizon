@@ -20,7 +20,7 @@ func (s *Service) audience(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 }
 func (s *Service) Audience(ctx context.Context, _ *AudiencePayload) (res []*NotificationAudience, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "notifications:send", true)
+	p, scope, err := s.Identity.Authorize(ctx, "notification.send", true)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) recipients(ctx context.Context, q *dbgen.Queries, p *identity.
 }
 func (s *Service) Preview(ctx context.Context, payload *PreviewPayload) (res *PreviewResult, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "notifications:send", true)
+	p, scope, err := s.Identity.Authorize(ctx, "notification.send", true)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func validateContent(title, markdown string, ids []int64) error {
 }
 func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNotification, err error) {
 	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "notifications:send", true)
+	p, scope, err := s.Identity.Authorize(ctx, "notification.send", true)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +195,7 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 }
 func (s *Service) Sent(ctx context.Context, _ *SentPayload) (res []*SentNotification, err error) {
 	defer apiError(&err)
-	p, _, err := s.Identity.Authorize(ctx, "notifications:send", true)
+	p, _, err := s.Identity.Authorize(ctx, "notification.sent.read", true)
 	if err != nil {
 		return nil, err
 	}

@@ -4,8 +4,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "builtin:automation",
-    version: "1.0.1",
-    digest: "5cb20085bf644b5d25946dda091d277f0ca2c7581e475331749da8d53ddefc4e",
+    version: "1.0.2",
+    digest: "fbb184d1b00afcb2408f3f32c0f9a06e9d458877b3e2f3adaf04cb183afb6576",
     applications: ["automation"],
     dependencies: [],
     base: true,
@@ -29,7 +29,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:iam-governance",
     version: "1.0.0",
-    digest: "283f25015f8cdbb4bb5ed8bfaf1cee94c10b0918863387b69766fd2f49228057",
+    digest: "9dab02eb19205181569f06e5e69c5938686ea8b15a56305d881791a9aaa925e8",
     applications: ["iam-governance"],
     dependencies: [],
     base: true,
@@ -40,20 +40,12 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "system.identity",
-    version: "2.3.0",
-    digest: "c964962998f2b7db40fa7d1c725e08fffbc5c8893d35948bfe8f6f6e52867a9a",
-    applications: [
-      "runtime-protocol",
-      "accounts",
-      "organizations",
-      "permissions",
-    ],
+    version: "2.3.1",
+    digest: "91420a4ff8071180fc199829252656d2e611cea5ea9e524a12da6d4a5d2f4368",
+    applications: ["runtime-protocol"],
     dependencies: [],
     base: true,
     labelKeys: {
-      accounts: "admin:accounts.title",
-      organizations: "admin:organizations.title",
-      permissions: "admin:permissions.title",
       "runtime-protocol": "runtime:protocol.heading",
     },
   },
@@ -61,7 +53,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:analytics",
     version: "1.0.0",
-    digest: "e1bab3048f153d85e7e8131b3c6ad0391087d5c8ec4cc5fadd0b8b6a5757ce61",
+    digest: "2221ab0255cd3fb9631ece4bf02b54264a68e162a6a008ca014142f8e0503fac",
     applications: ["analytics"],
     dependencies: [],
     base: true,
@@ -73,7 +65,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:analytics",
     version: "1.0.1",
-    digest: "718e020fd465cd652a8acbc6d6cf78b8e940b4c40499bcb324b2efd9fda53275",
+    digest: "3fd86331fd266fa6591ba4a779ef57f983a9c4f5ca152b23877863c2be686a3a",
     applications: ["analytics"],
     dependencies: [],
     base: true,
@@ -85,7 +77,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:agent-collaboration",
     version: "1.0.0",
-    digest: "20d02bd61e7a02ea0e5e71011a73e8b35918b28b5b80fb3d02e6ef240d130535",
+    digest: "4c721e9929004475d548d2921614021ac62467118fbfa8d0bb2a943cc4a5d101",
     applications: ["agent-collaboration"],
     dependencies: [],
     base: true,
@@ -97,7 +89,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:agent-collaboration",
     version: "1.0.1",
-    digest: "f4be1dc4ea2bda664789c96b1dc3a0b6503104eb12d49d22648382e0c6639d0d",
+    digest: "dce650e8e2c47fbf72138c8af4db3aa9704bc595756c03b3432aebbc9a719c96",
     applications: ["agent-collaboration"],
     dependencies: [],
     base: true,
@@ -109,7 +101,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:agent-collaboration",
     version: "1.0.2",
-    digest: "ed6a344a8c47c5ee9c7efda9ca29bfeaaaf7966373a04f295bd73711aa81aba6",
+    digest: "9a0afec044f9dcb0bd31df09917304ab40468b2375a38c7cf3ce3e42062256ac",
     applications: ["agent-collaboration"],
     dependencies: [],
     base: true,
@@ -121,7 +113,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:agent-collaboration",
     version: "1.0.3",
-    digest: "31f20e0ba3bbae787be6ba6388c307069ff0680d3ffda15536c217969497d184",
+    digest: "ce9e6766e38d8743a0a322f58b4daae28b8aeebb9787a9a486f77e737181f09f",
     applications: ["agent-collaboration"],
     dependencies: [],
     base: true,
@@ -157,7 +149,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.0",
-    digest: "8dc299a337c5b596b09179f583e98634dad6fd818e31fcd18a2616ef3ef97675",
+    digest: "c1e538743bbd58789bb2a199d498c5dc5d63cb83b7eb735441685f6c24d858ad",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -169,7 +161,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.1",
-    digest: "a4e8b0db49be0b3ada4c47dd4d71187696c35d41474d7464dec4d501cd90d66f",
+    digest: "495daf756c95e829b6ef5b08e33e9143b8e4ad4083abb98d2d27f3d9d661e92a",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -181,7 +173,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.2",
-    digest: "a082c334bc0a90a45d5aea5a2c0b5ebe1cf963d19cd798fa02a5fbe553a1d9ba",
+    digest: "41a3e4f1d156a6e042a5312d1c0d4fb5c20636e053bf0b760ef081fc8df7dfe5",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -193,7 +185,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.3",
-    digest: "f8ab8be54075be1109468b0f077e31ed0c683c212744b430bcf2494918fd5502",
+    digest: "66b42767cba8888365eed1e7c83ef2d65a2b3337a3d1b788f218cead6dcfa5b6",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -205,7 +197,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.4",
-    digest: "ab6fc2b36157562b35d35afc29b4f1ccef997507fff364476fb15fb28cc12e34",
+    digest: "81bea7141363be230da3943f238e78a7bb8ff235793ea6368056274d460ccc1d",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -217,7 +209,31 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.5",
-    digest: "a17567dc1aa81b6b01fa5cc1ade232d163a384acf715ea4e1114095416bbd9de",
+    digest: "a8e5e19aa4e29d9aefcd870743e10ec574f87d08052527b4484231e23762032c",
+    applications: ["system-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "system-settings": "governance:settings",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:system-settings",
+    version: "1.0.6",
+    digest: "f82800dc59b5b36fb95f3119518fc6aa8974aa3d9f05350018aed82dac1c26a7",
+    applications: ["system-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "system-settings": "governance:settings",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:system-settings",
+    version: "1.0.7",
+    digest: "f99004781294e3f438db87466bf2100fe53dc6d2235ffa6a03ed2ecb568d00a3",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -229,7 +245,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.0",
-    digest: "35d9a61944393f26a6a82f2d6d922866a20ef216509b982bd2acf036b341e037",
+    digest: "73322e14adab4cccea3e3c2f59518f4c34b347708830e5f1fdf7ef5424ab289b",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -241,7 +257,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.1",
-    digest: "827c111b02dc6e17e664ed1bd68a579fa84dc06d99d18cf54d75af5235a70ebf",
+    digest: "3e28eed55616543fd950c1964c330157044af8bb3b72dfb81dbe2909aefc0d05",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -253,7 +269,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.2",
-    digest: "65f7334b5e187e3c367e719ec03ccd1efaf013a0af0d7b5b4c34e14c23f0dbdf",
+    digest: "54a9a909958ab20445d7f909d3256a4847dd3461f7b69f2110f7bcc7927b0449",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -265,7 +281,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.3",
-    digest: "290c487f1d9cf356c5f037e729fbd716c4849a42dd003064b118669a94ad49e7",
+    digest: "ec0cd41ed9122ece4605417de6cfc57d4378296df8de11914cdecdd3c7b11cea",
+    applications: ["ai-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "ai-settings": "governance:aiSettings.title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:ai-settings",
+    version: "1.0.4",
+    digest: "ce3c13257b3b07c8d8a6cbb3559ab7d524446c4934d21d8e1c07a5a259d9503e",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -277,7 +305,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:capabilities",
     version: "1.1.0",
-    digest: "17db45122a083f9a0fdf4cdbed8aca09d2bfae39929c46c7b5f9d8059ffe573d",
+    digest: "ff36294f5446e72b7e16c26d1ac6afd577c78835156a2ae29e144c3e317c1b4d",
     applications: ["capabilities"],
     dependencies: [],
     base: true,
@@ -289,22 +317,48 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.example",
     version: "1.0.2",
-    digest: "d6bf942e4161bb5768e77cf3b6e2fa8c8126058d4caac086f846ee31e5200979",
+    digest: "94cbb75115737af59f471af8d0ee18bd9acbeff7fd404e86b1f969bd85f5f99b",
     applications: ["example-playground"],
     dependencies: [],
-    base: false,
+    base: true,
     labelKeys: {
       "example-playground": "capability:demo.title",
     },
   },
   {
     dependencyVersions: [],
+    pluginId: "system.identity",
+    version: "2.3.2",
+    digest: "e560e82cae31d5d274d952e72c77942893edfc1fb29d76f689e880d6e7960c6e",
+    applications: ["accounts", "organizations", "permissions"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      accounts: "admin:accounts.title",
+      organizations: "admin:organizations.title",
+      permissions: "admin:permissions.title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:knowledge",
+    version: "1.0.0",
+    digest: "46816b43c2fe694651c69d3a062efdebd22841250f2708431229dd465c68ab98",
+    applications: ["knowledge"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      knowledge: "knowledge:title",
+    },
+  },
+  {
+    dependencyVersions: [],
     pluginId: "builtin:mail",
-    version: "1.1.11",
-    digest: "6ba48271968dbb8b3fad155193939a5712f6cd42fc86e21eaecd0c361d4b26b0",
+    version: "1.1.15",
+    digest: "1df085754e42bae76debb0e0fb66ea6ce7f538ebf37bf7ab2f1e20ceafcdcb1f",
     applications: ["mail"],
     dependencies: [],
-    base: false,
+    base: true,
     labelKeys: {
       mail: "mail:heading",
     },
@@ -313,7 +367,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.0",
-    digest: "310af6a5671a3d73aa67877eca1eb3d3c401de1d019c2876003d98bad8f0734f",
+    digest: "377e2afdfd3da500e016b5561be69ca9a2c0e48cd24bf8632ae2a4739f3a2eff",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -325,7 +379,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.1",
-    digest: "40e086097ec6c09c534775597ebceaea129d8d4c01fdce5a8d47745059f32327",
+    digest: "ea0ecbba379497a8f6254213253ba988ec2addf9817013b88af17f320caa0838",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -337,7 +391,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.2",
-    digest: "18e4ba993ff058e1141f87d2eba92aedb4c4b7d9a9a8adfd2110a56ba0d6774d",
+    digest: "c1b3b66b6498b6c48ac1da7c009a918696cb6a9385c2c58e53a2b33c8a8d996e",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -349,7 +403,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.3",
-    digest: "2259aec91f8cf9435ded12b298d45e27c1ee73405a46be960fcf38639885ecc6",
+    digest: "70070174493c08aa5209a585482c78c6ee74307284b5c10bf3bc3b870977e096",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.4",
+    digest: "cf0797ee5893f8f47aea22a15b2afec023a8c50ab5b1da9a25e6fc5804fc1bb8",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -365,14 +431,14 @@ export const runtimeUIContracts = [
     category: "layout",
     description: "Trusted ApplicationRuntime protocol layout contract.",
     propsSchema:
-      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columns":{"type":"string"},"gap":{"type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"type":"object"},"md":{"type":"object"},"sm":{"type":"object"},"xl":{"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"columns":{"type":"string"},"gap":{"type":"string"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"md":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"sm":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"xl":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
     slots: [],
     events: [],
     binding: "",
     readOnly:
       "Preserve presentation; Gateway rechecks every provider and action.",
     example:
-      '{"type":"layout","id":"grid","layout":{"kind":"grid","version":"1.0"}}',
+      '{"type":"layout","layout":{"id":"summary","kind":"grid","props":{"gridColumns":12,"gap":"12px","responsive":{"lg":{"gridColumns":24}}},"children":[{"type":"layout","layout":{"id":"summary-item","kind":"grid","props":{"columnSpan":6,"responsive":{"lg":{"columnSpan":12}}},"children":[{"type":"component","component":{"id":"summary-title","kind":"text","version":"1.0","props":{"textKey":"runtime:total"}}}]}}]}}',
   },
   {
     name: "stack",
@@ -380,7 +446,7 @@ export const runtimeUIContracts = [
     category: "layout",
     description: "Trusted ApplicationRuntime protocol layout contract.",
     propsSchema:
-      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columns":{"type":"string"},"gap":{"type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"type":"object"},"md":{"type":"object"},"sm":{"type":"object"},"xl":{"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"columns":{"type":"string"},"gap":{"type":"string"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"md":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"sm":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"xl":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
     slots: [],
     events: [],
     binding: "",
@@ -395,7 +461,7 @@ export const runtimeUIContracts = [
     category: "layout",
     description: "Trusted ApplicationRuntime protocol layout contract.",
     propsSchema:
-      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columns":{"type":"string"},"gap":{"type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"type":"object"},"md":{"type":"object"},"sm":{"type":"object"},"xl":{"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"columns":{"type":"string"},"gap":{"type":"string"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"md":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"sm":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"xl":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
     slots: [],
     events: [],
     binding: "",
@@ -410,7 +476,7 @@ export const runtimeUIContracts = [
     category: "layout",
     description: "Trusted ApplicationRuntime protocol layout contract.",
     propsSchema:
-      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columns":{"type":"string"},"gap":{"type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"type":"object"},"md":{"type":"object"},"sm":{"type":"object"},"xl":{"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"columns":{"type":"string"},"gap":{"type":"string"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"md":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"sm":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"xl":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
     slots: [],
     events: [],
     binding: "",
@@ -425,7 +491,7 @@ export const runtimeUIContracts = [
     category: "layout",
     description: "Trusted ApplicationRuntime protocol layout contract.",
     propsSchema:
-      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columns":{"type":"string"},"gap":{"type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"type":"object"},"md":{"type":"object"},"sm":{"type":"object"},"xl":{"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"type":"string"},"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"columns":{"type":"string"},"gap":{"type":"string"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"md":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"sm":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"},"xl":{"properties":{"columnSpan":{"description":"Tracks occupied by this layout in its parent grid. Must fit the parent\'s gridColumns at every breakpoint.","maximum":24,"minimum":1,"type":"integer"},"gridColumns":{"description":"Equal-width tracks for a grid layout. Omit columns and areas when using this setting.","enum":[12,24],"type":"integer"}},"type":"object"}},"type":"object"},"rows":{"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
     slots: [],
     events: [],
     binding: "",
@@ -2090,6 +2156,46 @@ export const runtimeUIContracts = [
       '{"component":{"id":"typography","kind":"typography","props":{"labelKey":"runtime:components.loading"},"version":"1.0"},"type":"component"}',
   },
   {
+    name: "knowledge-search",
+    version: "1.0",
+    category: "element",
+    description: "Keyword search and index rebuild controls.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: ["search", "reindex"],
+    binding: "data",
+    readOnly: "Disable actions in read-only preview.",
+    example:
+      '{"type":"component","component":{"id":"knowledge-search","kind":"knowledge-search","version":"1.0","props":{}}}',
+  },
+  {
+    name: "knowledge-pagination",
+    version: "1.0",
+    category: "element",
+    description: "Cursor navigation for a knowledge query result.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: ["page"],
+    binding: "data",
+    readOnly: "Disable actions in read-only preview.",
+    example:
+      '{"type":"component","component":{"id":"knowledge-pagination","kind":"knowledge-pagination","version":"1.0","props":{}}}',
+  },
+  {
+    name: "knowledge-document-text",
+    version: "1.0",
+    category: "element",
+    description:
+      "Displays the original document text with line breaks preserved.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: null,
+    binding: "data",
+    readOnly: "Disable actions in read-only preview.",
+    example:
+      '{"type":"component","component":{"id":"knowledge-document-text","kind":"knowledge-document-text","version":"1.0","props":{}}}',
+  },
+  {
     name: "mail-message-list",
     version: "1.0",
     category: "element",
@@ -2177,6 +2283,21 @@ export const runtimeUIContracts = [
     example:
       '{"type":"component","id":"governance","component":{"kind":"identity-governance-panel","version":"1.0","props":{}}}',
   },
+  {
+    name: "menu-order-panel",
+    version: "1.0",
+    category: "element",
+    description:
+      "Ordered menu management list. Reads the projected menu items, moves rows with move events and submits the complete order.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: ["save", "saved"],
+    binding: "data",
+    readOnly:
+      "Preview keeps the projected order and disables moving and saving.",
+    example:
+      '{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.0","props":{}}}',
+  },
 ] as const;
 export const runtimeProtocolRoutes = [
   {
@@ -2189,7 +2310,7 @@ export const runtimeProtocolRoutes = [
     applicationId: "accounts",
     pageId: "accounts.console",
     route: "/accounts",
-    permission: "accounts:read",
+    permission: "identity.accounts.admin.read",
   },
   {
     applicationId: "agent-collaboration",
@@ -2201,7 +2322,7 @@ export const runtimeProtocolRoutes = [
     applicationId: "ai-settings",
     pageId: "ai-settings.home",
     route: "/ai-settings",
-    permission: "aiConfig:read",
+    permission: "ai.config.read",
   },
   {
     applicationId: "analytics",
@@ -2213,19 +2334,19 @@ export const runtimeProtocolRoutes = [
     applicationId: "automation",
     pageId: "automation.list",
     route: "/automation",
-    permission: "automation:read",
+    permission: "automation.task.list",
   },
   {
     applicationId: "automation",
     pageId: "automation.detail",
     route: "/automation/:id",
-    permission: "automation:read",
+    permission: "automation.task.get",
   },
   {
     applicationId: "automation",
     pageId: "automation.run.detail",
     route: "/automation/runs/:runId",
-    permission: "automation:read",
+    permission: "automation.run.get",
   },
   {
     applicationId: "capabilities",
@@ -2237,61 +2358,73 @@ export const runtimeProtocolRoutes = [
     applicationId: "example-playground",
     pageId: "example.playground",
     route: "/example",
-    permission: "example:read",
+    permission: "example.record.list",
   },
   {
     applicationId: "iam-governance",
     pageId: "iam-governance.policies",
     route: "/iam-governance",
-    permission: "access:manage",
+    permission: "identity.policy.draft",
+  },
+  {
+    applicationId: "knowledge",
+    pageId: "knowledge.list",
+    route: "/knowledge",
+    permission: "knowledge.query",
+  },
+  {
+    applicationId: "knowledge",
+    pageId: "knowledge.detail",
+    route: "/knowledge/:id",
+    permission: "knowledge.read",
   },
   {
     applicationId: "mail",
     pageId: "mail.inbox",
     route: "/mail",
-    permission: "mail:read",
+    permission: "mail.message.list",
   },
   {
     applicationId: "mail",
     pageId: "mail.sent-page",
     route: "/mail/sent",
-    permission: "mail:read",
+    permission: "mail.message.list",
   },
   {
     applicationId: "mail",
     pageId: "mail.compose-page",
     route: "/mail/compose",
-    permission: "mail:send",
+    permission: "mail.message.send",
   },
   {
     applicationId: "mail",
     pageId: "mail.delivery-page",
     route: "/mail/deliveries",
-    permission: "mail:read",
+    permission: "mail.delivery.list",
   },
   {
     applicationId: "mail",
     pageId: "mail.mailbox-page",
     route: "/mail/mailboxes",
-    permission: "mail:configure",
+    permission: "mail.mailbox.list",
   },
   {
     applicationId: "mail",
     pageId: "mail.detail-page",
     route: "/mail/:id",
-    permission: "mail:read",
+    permission: "mail.message.get",
   },
   {
     applicationId: "organizations",
     pageId: "organizations.console",
     route: "/organizations",
-    permission: "organizations:read",
+    permission: "identity.organizations.read",
   },
   {
     applicationId: "permissions",
     pageId: "permissions.console",
     route: "/permissions",
-    permission: "roles:read",
+    permission: "identity.roles.read",
   },
   {
     applicationId: "personal-preferences",
@@ -2303,43 +2436,85 @@ export const runtimeProtocolRoutes = [
     applicationId: "projects",
     pageId: "project.list",
     route: "/projects",
-    permission: "projects:read",
+    permission: "project.list",
   },
   {
     applicationId: "projects",
     pageId: "project.detail",
     route: "/projects/:id",
-    permission: "projects:read",
+    permission: "project.get",
   },
   {
     applicationId: "projects",
     pageId: "project.tasks",
     route: "/projects/:id/tasks",
-    permission: "projects:read",
+    permission: "project.task.list",
   },
   {
     applicationId: "projects",
     pageId: "task.detail",
     route: "/projects/:projectId/tasks/:id",
-    permission: "projects:read",
+    permission: "project.task.get",
   },
   {
     applicationId: "projects",
     pageId: "project.import",
     route: "/projects/import",
-    permission: "projects:admin",
+    permission: "project.import.extract",
   },
   {
     applicationId: "runtime-protocol",
     pageId: "runtime-protocol.accounts",
     route: "/runtime-protocol",
-    permission: "accounts:read",
+    permission: "identity.accounts.read",
   },
   {
     applicationId: "system-settings",
     pageId: "system-settings.home",
     route: "/settings",
     permission: "authenticated",
+  },
+] as const;
+export const platformMenus = [
+  {
+    key: "platform/applications",
+    route: "/applications",
+    labelKey: "runtime:applications",
+    icon: "network",
+    permissions: ["application.runtime.installation.list"],
+    requiresRuntimePage: false,
+  },
+  {
+    key: "platform/ai",
+    route: "/ai",
+    labelKey: "ai:nav",
+    icon: "sparkles",
+    permissions: ["assistant:use"],
+    requiresRuntimePage: false,
+  },
+  {
+    key: "platform/knowledge",
+    route: "/knowledge",
+    labelKey: "knowledge:nav",
+    icon: "book-open",
+    permissions: ["knowledge.query"],
+    requiresRuntimePage: false,
+  },
+  {
+    key: "platform/ai-settings",
+    route: "/ai-settings",
+    labelKey: "governance:aiSettings.title",
+    icon: "sliders",
+    permissions: ["ai.config.read"],
+    requiresRuntimePage: true,
+  },
+  {
+    key: "platform/settings",
+    route: "/settings",
+    labelKey: "governance:settings",
+    icon: "settings",
+    permissions: ["settings.workspace.read", "dictionary.list.read"],
+    requiresRuntimePage: true,
   },
 ] as const;
 export interface RuntimeUIContract {
@@ -2353,6 +2528,20 @@ export interface RuntimeUIContract {
   binding: string;
   readOnly: string;
   example: string;
+}
+export interface RuntimeTableColumnPolicy {
+  hideable: string[];
+  formula: Record<string, string>;
+  ai?: RuntimeTableColumnAI;
+}
+export interface RuntimeTableColumnAI {
+  list?: boolean;
+  fields: string[];
+  rowProvider: string;
+  rowInput?: string;
+  parent?: string;
+  parentRoute?: string;
+  parentField?: string;
 }
 export interface RuntimeAIColumn {
   name: string;
@@ -2419,7 +2608,6 @@ export interface RuntimeApplicationV2 {
   theme?: RuntimeThemeToken[];
   pluginVersion?: string;
   pluginDependencies?: RuntimePluginDependency[];
-  agentTools?: RuntimeCapabilityRef[];
   applicationRevision?: number;
   installationRevision?: number;
   navigation?: RuntimeNavigation[];
@@ -2485,6 +2673,8 @@ export interface RuntimeMapping {
   value: RuntimeExpression;
 }
 export interface RuntimeLayoutProps {
+  gridColumns?: number;
+  columnSpan?: number;
   columns?: string;
   rows?: string;
   gap?: string;
@@ -2956,6 +3146,25 @@ export const runtimeUIContractSchema: z.ZodType<RuntimeUIContract> = z
     example: z.string(),
   })
   .strict();
+export const runtimeTableColumnPolicySchema: z.ZodType<RuntimeTableColumnPolicy> =
+  z
+    .object({
+      hideable: z.array(z.string()),
+      formula: z.record(z.string(), z.string()),
+      ai: z.lazy(() => runtimeTableColumnAISchema).optional(),
+    })
+    .strict();
+export const runtimeTableColumnAISchema: z.ZodType<RuntimeTableColumnAI> = z
+  .object({
+    list: z.boolean().optional(),
+    fields: z.array(z.string()),
+    rowProvider: z.string(),
+    rowInput: z.string().optional(),
+    parent: z.string().optional(),
+    parentRoute: z.string().optional(),
+    parentField: z.string().optional(),
+  })
+  .strict();
 export const runtimeAIColumnSchema: z.ZodType<RuntimeAIColumn> = z
   .object({
     name: z.string(),
@@ -3031,7 +3240,6 @@ export const runtimeApplicationV2Schema: z.ZodType<RuntimeApplicationV2> = z
     pluginDependencies: z
       .array(z.lazy(() => runtimePluginDependencySchema))
       .optional(),
-    agentTools: z.array(z.lazy(() => runtimeCapabilityRefSchema)).optional(),
     applicationRevision: z.number().int().optional(),
     installationRevision: z.number().int().optional(),
     navigation: z.array(z.lazy(() => runtimeNavigationSchema)).optional(),
@@ -3110,6 +3318,8 @@ export const runtimeMappingSchema: z.ZodType<RuntimeMapping> = z
   .strict();
 export const runtimeLayoutPropsSchema: z.ZodType<RuntimeLayoutProps> = z
   .object({
+    gridColumns: z.number().int().optional(),
+    columnSpan: z.number().int().optional(),
     columns: z.string().optional(),
     rows: z.string().optional(),
     gap: z.string().optional(),

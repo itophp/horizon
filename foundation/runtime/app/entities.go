@@ -13,6 +13,7 @@ import (
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/identity"
 	"horizon/foundation/system/memory"
+	"horizon/foundation/system/navigation"
 	"horizon/foundation/system/notifications"
 	"horizon/foundation/system/orchestration"
 	"horizon/foundation/system/settings"
@@ -40,6 +41,7 @@ func EntitiesWithRegistration(registration Registration) []contracts.Entity {
 	out = append(out, files.Entities()...)
 	out = append(out, dictionaries.Entities()...)
 	out = append(out, settings.Entities()...)
+	out = append(out, navigation.Entities()...)
 	out = append(out, mcp.Entities()...)
 	return out
 }

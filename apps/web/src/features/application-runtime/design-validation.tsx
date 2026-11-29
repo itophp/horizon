@@ -26,7 +26,9 @@ export function DesignValidation({
       version,
       revision,
     ],
-    enabled: session.permissions.includes("applications:design"),
+    enabled: session.permissions.includes(
+      "application.runtime.definition.validate",
+    ),
     queryFn: async ({ signal }) =>
       runtimeDefinitionValidationSchema.parse(
         await runtimeRead(

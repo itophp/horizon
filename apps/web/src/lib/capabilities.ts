@@ -1540,8 +1540,8 @@ export const projectsList = (params?: {
   limit?: number;
 }) => invoke<{ items: Project[] }>("project.list", { ...params });
 
-export const projectGet = (id: number) =>
-  invoke<Project>("project.get", { id });
+export const projectGet = (id: number, signal?: AbortSignal) =>
+  invoke<Project>("project.get", { id }, undefined, signal);
 
 export const projectCreate = (value: {
   code: string;
@@ -1567,7 +1567,7 @@ export const projectStatusChange = (id: number, from: string, status: string) =>
 export const projectMembers = (projectId: number) =>
   invoke<{ items: ProjectMember[] }>("project.member.list", { projectId });
 
-// The directory search exists because a plain member has no accounts:read.
+// The directory search exists because a plain member has no identity.accounts.read.
 export const projectMemberSearch = (projectId: number, keyword: string) =>
   invoke<{ items: ProjectAccount[] }>("project.member.search", {
     projectId,
@@ -1630,8 +1630,8 @@ export const projectTasks = (
     ...params,
   });
 
-export const projectTaskGet = (id: number) =>
-  invoke<ProjectTask>("project.task.get", { id });
+export const projectTaskGet = (id: number, signal?: AbortSignal) =>
+  invoke<ProjectTask>("project.task.get", { id }, undefined, signal);
 
 export const projectTaskCreate = (
   value: ProjectTaskInput & { projectId: number },

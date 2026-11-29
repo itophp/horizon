@@ -38,7 +38,7 @@ func TestIAMServiceAutomationUsesOriginalCredential(t *testing.T) {
 	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
 	machineInput := map[string]any{
 		"kind": "service", "name": "Scheduled service", "password": password,
-		"grants": []map[string]any{{"permission": "automation:read", "scope": "OWN", "effect": "allow"}},
+		"grants": []map[string]any{{"permission": "automation.task.list", "scope": "OWN", "effect": "allow"}},
 	}
 	service := checkIAMInvocation(t, admin.invoke(t, "identity.machine.create", machineInput, true))
 	issue := func() string {
@@ -66,6 +66,20 @@ func TestIAMServiceAutomationUsesOriginalCredential(t *testing.T) {
 	}}}
 	catalog := registry.New(append(module.Entries(), entry))
 	if err := catalog.Err(); err != nil {
+		t.Fatal(err)
+	}
+	// Authority checks resolve the target capability's own name, so the test
+	// registry must be a known permission source and the service principal
+	// needs its grant on the account row.
+	// Keep the deployed identity permission points and add the test catalog's
+	// own definitions instead of replacing the bound catalog wholesale.
+	definitions := make([]contracts.Definition, 0, len(catalog.All())+64)
+	for _, e := range iam.Entries() {
+		definitions = append(definitions, e.Definition)
+	}
+	definitions = append(definitions, catalog.All()...)
+	iam.BindCapabilityDefinitions(definitions)
+	if _, err := pool.Exec(t.Context(), `UPDATE iam_accounts SET overrides = overrides || '[{"permission":"`+target+`","effect":"allow","scope":"OWN"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, service["id"]); err != nil {
 		t.Fatal(err)
 	}
 	g := gateway.New(gateway.Options{Pool: pool, Identity: iam, Registry: catalog, Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool)})

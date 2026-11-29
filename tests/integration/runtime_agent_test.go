@@ -72,13 +72,14 @@ func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 	iam := identity.New(pool, false)
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
 	manager := deployment.BuiltinPlugins(core)
-	if err := iam.ConfigurePluginPermissions(manager.Catalog.Permissions); err != nil {
+	if err := iam.ConfigurePluginPermissions(manager.Catalog); err != nil {
 		t.Fatal(err)
 	}
 	registration := deployment.WithPlugins(core, manager)
 	engine := workflow.NewWithGraphs(core, deployment.WorkflowDefinitions(), example.Graphs())
 	module := &runtimeModule.Module{}
 	catalog := registry.New((app.CapabilityModules{Core: core, Runtime: module, Orchestration: engine, Registration: registration}).Entries())
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}
@@ -150,18 +151,17 @@ func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 		}
 	}
 	var published, proposal string
-	if e = pool.QueryRow(ctx, `SELECT published_version,proposal_version FROM runtime_application_heads WHERE tenant_id='tenant-a' AND application_id='projects'`).Scan(&published, &proposal); e != nil || published != "2.0.0.0" || proposal != "2.0.0.1" {
+	if e = pool.QueryRow(ctx, `SELECT published_version,proposal_version FROM runtime_application_heads WHERE tenant_id='tenant-a' AND application_id='projects'`).Scan(&published, &proposal); e != nil || published != "2.0.4.0" || proposal != "2.0.4.1" {
 		t.Fatal(published, proposal, e)
 	}
 
 	var authorRun int64
-	if e = pool.QueryRow(ctx, `SELECT agent_run_id FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='projects' AND version='2.0.0.1'`).Scan(&authorRun); e != nil || authorRun <= 0 {
+	if e = pool.QueryRow(ctx, `SELECT agent_run_id FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='projects' AND version='2.0.4.1'`).Scan(&authorRun); e != nil || authorRun <= 0 {
 		t.Fatal(authorRun, e)
 	}
-	// An automated call cannot execute the same human publication capability.
-	forbidden, e := g.Invoke(ctx, gateway.Request{Name: "application.runtime.definition.publish", Version: "1.0.0", Origin: contracts.OriginAgent, Input: contracts.Input{"applicationId": "projects", "version": "2.0.0.1", "digest": "not-authority", "revision": 2}, IdempotencyKey: "agent-publish"})
-	if contracts.Code(e) != "forbidden" {
-		t.Fatal(forbidden, e)
+	publication, e := g.Invoke(ctx, gateway.Request{Name: "application.runtime.definition.publish", Version: "1.0.0", Origin: contracts.OriginAgent, Input: contracts.Input{"applicationId": "projects", "version": "2.0.4.1", "digest": "not-authority", "revision": 2}, IdempotencyKey: "agent-publish"})
+	if e != nil || publication.Status != contracts.StatusAwaitingApproval {
+		t.Fatal(publication, e)
 	}
 	// Simulate a new compiled presentation package and keep the original package
 	// available. Tenant proposals survive reconciliation and require explicit review.

@@ -26,7 +26,7 @@ func (s *Service) loginMergeEntries() []registry.Entry {
 	}, "id", "primaryUsername", "secondaryUsername", "status", "reason", "decisionReason", "createdAt", "expiresAt", "canConfirm")
 	list := readDefinition("identity.loginMerge.list", "List login merge reviews", "List reviews for the current login or authorized workspace reviewer.",
 		loginMergeEntity, "", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 50), "nextBefore": contracts.Str(0, 36)}, "items", "nextBefore"))
-	list.Tags, list.AllowedOrigins = []string{"identity", "manual-only"}, []contracts.Origin{contracts.OriginHumanUI}
+	list.Tags = []string{"identity"}
 	list.Input = contracts.Object(map[string]*contracts.Schema{"reviewer": {Type: "boolean"}, "before": id})
 	entries := []registry.Entry{{Definition: list, Handler: contracts.Handler{Execute: s.listLoginMerges}}}
 	for _, action := range []string{"request", "confirm", "decide"} {

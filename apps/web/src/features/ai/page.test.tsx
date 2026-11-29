@@ -5,11 +5,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { changeLanguage, i18n } from "@/i18n";
 import { ApiError } from "@/api/client/request";
 import type { AIRun, CapabilityApproval } from "@/api/generated/models";
@@ -21,6 +22,10 @@ const api = vi.hoisted(() => ({
   stream: vi.fn(),
   runs: vi.fn(),
   runDetail: vi.fn(),
+  runAttachment: vi.fn(),
+  invocation: vi.fn(),
+  invoke: vi.fn(),
+  continueAfterApprovals: vi.fn(),
   conversations: vi.fn(),
   updateConversation: vi.fn(),
   approvals: vi.fn(),
@@ -37,6 +42,10 @@ vi.mock("@/api/generated/baseline", async (original) => ({
   aiConversations: api.conversations,
   aiUpdateConversation: api.updateConversation,
   aiRunDetail: api.runDetail,
+  aiRunAttachment: api.runAttachment,
+  capabilityInvocation: api.invocation,
+  capabilityInvoke: api.invoke,
+  aiContinueAfterApprovals: api.continueAfterApprovals,
   capabilityApprovals: api.approvals,
   capabilityDecide: api.decide,
 }));
@@ -116,7 +125,15 @@ const card: CapabilityApproval = {
   mine: true,
 };
 
-function show(path = "/ai") {
+function SessionLocation() {
+  return (
+    <output data-testid="session-url" hidden>
+      {useLocation().search}
+    </output>
+  );
+}
+
+function show(path = "/ai", captureLocation = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -124,6 +141,7 @@ function show(path = "/ai") {
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
+          {captureLocation && <SessionLocation />}
           <Routes>
             <Route path="/ai" element={<AiPage />} />
             <Route
@@ -193,6 +211,8 @@ beforeEach(async () => {
     },
   });
   api.runs.mockResolvedValue({ status: 200, data: [] });
+  api.continueAfterApprovals.mockResolvedValue({ status: 200, data: {} });
+  api.invocation.mockResolvedValue({ status: 200, data: run.invocations[0] });
   api.conversations.mockResolvedValue({ status: 200, data: [] });
   api.approvals.mockResolvedValue({ status: 200, data: [card] });
   api.run.mockResolvedValue({ status: 201, data: run });
@@ -217,6 +237,75 @@ beforeEach(async () => {
       replayed: false,
     },
   });
+});
+
+it("keeps the first conversation in the URL and restores its image after a reload", async () => {
+  const first = show("/ai", true);
+  const user = userEvent.setup();
+  const composer = await screen.findByRole("textbox", {
+    name: "Ask the agent",
+  });
+  const content =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l0QAAAAASUVORK5CYII=";
+  const name = "chart.PNG";
+  fireEvent.paste(composer, {
+    clipboardData: {
+      files: [
+        new File(
+          [Uint8Array.from(atob(content), (char) => char.charCodeAt(0))],
+          name,
+          { type: "image/png" },
+        ),
+      ],
+    },
+  });
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(api.stream).toHaveBeenCalled());
+  const search = screen.getByTestId("session-url").textContent ?? "";
+  const session = new URLSearchParams(search).get("session");
+  expect(session).toBeTruthy();
+  expect(api.stream).toHaveBeenCalledWith(
+    expect.objectContaining({ sessionId: session }),
+    expect.anything(),
+  );
+  first.unmount();
+
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...run,
+        status: "completed",
+        invocations: [],
+        question: "Summarize the attached file.",
+        hasAttachment: true,
+      },
+      {
+        ...run,
+        id: run.id + 1,
+        status: "completed",
+        invocations: [],
+        question: "Older text message",
+      },
+    ],
+  });
+  api.runAttachment.mockResolvedValueOnce({
+    status: 200,
+    data: { name, content },
+  });
+  show(`/ai${search}`);
+
+  const log = within(screen.getByRole("log", { name: "Conversation" }));
+  const image = await log.findByRole("img", { name });
+  expect(image).toBeVisible();
+  expect(
+    log.getByRole("button", { name: `View attachment ${name}` }),
+  ).toContainElement(image);
+  expect(log.getByText("Older text message")).toBeVisible();
+  expect(api.runAttachment).toHaveBeenCalledExactlyOnceWith(
+    run.id,
+    expect.anything(),
+  );
 });
 
 it("keeps the workbench closed without the AI grant", async () => {
@@ -303,6 +392,137 @@ it("requires an explicit confirmation before a high risk capability runs", async
   );
   expect(await screen.findByText("Completed")).toBeVisible();
   expect(screen.queryByText("Awaiting approval")).not.toBeInTheDocument();
+});
+
+it("submits the mailbox code through the task's secure form", async () => {
+  const secureCard = {
+    ...card,
+    capability: "mail.mailbox.onboard",
+    secureFields: ["password"],
+    arguments: { emailAddress: "user@example.test" },
+  };
+  const invocation = {
+    ...run.invocations[0],
+    capability: secureCard.capability,
+  };
+  api.run.mockResolvedValue({
+    status: 201,
+    data: { ...run, invocations: [invocation] },
+  });
+  api.runDetail.mockResolvedValue({
+    status: 200,
+    data: {
+      ...run,
+      status: "completed",
+      invocations: [
+        {
+          ...invocation,
+          status: "succeeded",
+          result: { data: { status: "unverified" } },
+        },
+      ],
+    },
+  });
+  api.approvals.mockResolvedValue({ status: 200, data: [secureCard] });
+  api.decide.mockResolvedValue({
+    status: 200,
+    data: { status: "succeeded", data: { status: "unverified" } },
+  });
+  show();
+  const composer = await screen.findByLabelText("Ask the agent");
+  await userEvent.type(composer, "Connect my IMAP mailbox");
+  await userEvent.click(screen.getByRole("button", { name: /^Send$/ }));
+
+  const credential = await screen.findByLabelText("Mailbox authorization code");
+  expect(screen.getByRole("log", { name: "Conversation" })).toContainElement(
+    credential,
+  );
+  expect(credential).toHaveAttribute("type", "password");
+  expect(screen.getByText("user@example.test")).toBeVisible();
+  await userEvent.type(credential, "secure-test-code");
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Connect mailbox" }),
+  );
+  expect(api.decide).toHaveBeenCalledWith(5, {
+    approve: true,
+    note: "",
+    secureInput: { password: "secure-test-code" },
+  });
+  expect(api.run).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByText(/Mailbox saved. Connection verification failed/i),
+  ).toBeVisible();
+  expect(composer).not.toHaveValue("secure-test-code");
+});
+
+it("shows each approval result and then adds one Agent reply to the same turn", async () => {
+  const second = {
+    ...card,
+    id: 6,
+    invocationId: "inv_2",
+    arguments: { id: 8 },
+  };
+  const firstInvocation = run.invocations[0];
+  const secondInvocation = {
+    ...firstInvocation,
+    approvalId: 6,
+    invocationId: "inv_2",
+  };
+  const pending = { ...run, invocations: [firstInvocation, secondInvocation] };
+  const afterFirst = {
+    ...pending,
+    invocations: [
+      { ...firstInvocation, status: "succeeded" },
+      secondInvocation,
+    ],
+  };
+  const next: AIRun = {
+    ...run,
+    id: 10,
+    status: "completed",
+    causationId: "approval-continuation:9",
+    invocations: [],
+    answer: "I archived the first record. The second archive was cancelled.",
+  };
+  api.approvals.mockResolvedValue({ status: 200, data: [card, second] });
+  api.run.mockResolvedValue({ status: 201, data: pending });
+  api.runDetail.mockResolvedValue({ status: 200, data: afterFirst });
+  api.continueAfterApprovals.mockResolvedValue({
+    status: 200,
+    data: { run: next },
+  });
+  show();
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Ask the agent"), run.question);
+  await user.click(screen.getByRole("button", { name: /^Send$/ }));
+  const confirm = await screen.findByRole("button", {
+    name: "Confirm and run",
+  });
+  api.approvals.mockResolvedValue({ status: 200, data: [second] });
+  await user.click(confirm);
+  expect(
+    await screen.findByText("Archive example record completed."),
+  ).toBeVisible();
+  expect(api.continueAfterApprovals).not.toHaveBeenCalled();
+  await screen.findByText("8");
+
+  api.decide.mockResolvedValue({ status: 200, data: { status: "cancelled" } });
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await user.click(await screen.findByRole("button", { name: "Reject" }));
+  expect(
+    await screen.findByText("Archive example record was cancelled."),
+  ).toBeVisible();
+  const reply = await screen.findByText(next.answer);
+  expect(reply).toBeVisible();
+  expect(screen.getByRole("log", { name: "Conversation" })).toContainElement(
+    reply,
+  );
+  expect(api.continueAfterApprovals).toHaveBeenCalledExactlyOnceWith(
+    9,
+    expect.anything(),
+  );
+  expect(api.run).toHaveBeenCalledTimes(1);
 });
 
 it("lists tasks and reopens one with its history", async () => {
@@ -495,6 +715,9 @@ it("shows a PDF above the workbench textbox and sends its contents on an attachm
     ),
   ).toBeVisible();
   expect(screen.getByText("report.pdf")).toBeVisible();
+  const log = within(screen.getByRole("log", { name: "Conversation" }));
+  expect(log.queryByText("report.pdf")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Remove file" })).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() =>
     expect(api.stream).toHaveBeenNthCalledWith(
@@ -506,11 +729,232 @@ it("shows a PDF above the workbench textbox and sends its contents on an attachm
       expect.anything(),
     ),
   );
-  await waitFor(() => expect(screen.queryByText("report.pdf")).toBeNull());
+  expect(log.getByText("report.pdf")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Remove file" })).toBeNull();
+});
+
+it("pastes a file into the workbench without changing the prompt or sending it", async () => {
+  show();
+  const user = userEvent.setup();
+  const composer = await screen.findByRole("textbox", {
+    name: "Ask the agent",
+  });
+  await user.click(composer);
+  await user.paste("Read this report");
+
+  fireEvent.paste(composer, {
+    clipboardData: {
+      files: [
+        new File(["%PDF-1.4"], "report.pdf", { type: "application/pdf" }),
+      ],
+    },
+  });
+  expect(composer).toHaveValue("Read this report");
+  expect(screen.getByText("report.pdf")).toBeVisible();
+  expect(api.stream).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() =>
+    expect(api.stream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        question: "Read this report",
+        attachment: { name: "report.pdf", content: "JVBERi0xLjQ=" },
+      }),
+      expect.anything(),
+    ),
+  );
+});
+
+it.each([
+  [
+    "meeting-notes.docx",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ],
+  [
+    "quarterly-results.xlsx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ],
+])(
+  "sends %s and displays its filename in the conversation",
+  async (name, type) => {
+    show();
+    const user = userEvent.setup();
+    const composer = await screen.findByRole("textbox", {
+      name: "Ask the agent",
+    });
+    fireEvent.paste(composer, {
+      clipboardData: { files: [new File(["test document"], name, { type })] },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    const log = within(screen.getByRole("log", { name: "Conversation" }));
+    expect(log.getByText(name)).toBeVisible();
+    expect(log.getByText(name)).toHaveAttribute("title", name);
+    expect(log.queryByRole("img", { name })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.stream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attachment: { name, content: "dGVzdCBkb2N1bWVudA==" },
+        }),
+        expect.anything(),
+      ),
+    );
+  },
+);
+
+it("moves a pasted screenshot into the message before the agent replies", async () => {
+  let resolveRun!: (value: AIRun) => void;
+  api.stream.mockImplementationOnce(
+    () =>
+      new Promise<AIRun>((resolve) => {
+        resolveRun = resolve;
+      }),
+  );
+  show();
+  const user = userEvent.setup();
+  const composer = await screen.findByRole("textbox", {
+    name: "Ask the agent",
+  });
+  const send = screen.getByRole("button", { name: "Send" });
+
+  fireEvent.paste(composer, {
+    clipboardData: { files: [new File(["data"], "notes.txt")] },
+  });
+  expect(
+    screen.getByText(
+      "The file is unsupported, empty, too large, or could not be read.",
+    ),
+  ).toBeVisible();
+  expect(send).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Remove file" }));
+  expect(screen.queryByText("notes.txt")).toBeNull();
+
+  const screenshot = new File(
+    [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])],
+    "",
+    { type: "image/png" },
+  );
+  fireEvent.paste(composer, {
+    clipboardData: {
+      files: [],
+      items: [{ kind: "file", getAsFile: () => screenshot }],
+    },
+  });
+  expect(screen.getByText("image.png")).toBeVisible();
+  await user.click(send);
+  const log = within(screen.getByRole("log", { name: "Conversation" }));
+  expect(log.getByRole("img", { name: "image.png" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Remove file" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Stop waiting" })).toBeVisible();
+  await waitFor(() =>
+    expect(api.stream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        question: "Summarize the attached file.",
+        attachment: { name: "image.png", content: "iVBORw0KGgo=" },
+      }),
+      expect.anything(),
+    ),
+  );
+  await act(async () => resolveRun(run));
+  expect(log.getByRole("img", { name: "image.png" })).toBeVisible();
+  expect(log.getByText(run.answer)).toBeVisible();
+});
+
+it.each([
+  [
+    "project.get",
+    { id: 7, name: "Migration project", status: "active" },
+    "/projects/7",
+  ],
+  [
+    "project.task.get",
+    { id: 7, title: "Prepare migration", projectId: 4, status: "todo" },
+    "/projects/4/tasks/7",
+  ],
+] as const)(
+  "shows an authorized card after an agent lookup with %s",
+  async (capability, record, route) => {
+    const invocation = {
+      ...run.invocations[0],
+      capability,
+      status: "succeeded" as const,
+      approvalId: 0,
+      errorCode: "",
+      result: {},
+    };
+    api.run.mockResolvedValueOnce({
+      status: 201,
+      data: {
+        ...run,
+        status: "completed",
+        answer: "I found the record.",
+        invocations: [invocation],
+      },
+    });
+    api.invoke.mockResolvedValueOnce({
+      status: 200,
+      data: { status: "succeeded", data: record },
+    });
+    show();
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: "Ask the agent" }),
+      "Find this record",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    const log = within(screen.getByRole("log", { name: "Conversation" }));
+    expect(
+      await log.findByRole("link", { name: "View record" }),
+    ).toHaveAttribute("href", route);
+    expect(log.getByText("I found the record.")).toBeVisible();
+    expect(
+      log.getByText("name" in record ? record.name : record.title),
+    ).toBeVisible();
+    expect(api.invoke).toHaveBeenCalledWith(
+      capability,
+      expect.objectContaining({ input: { id: 7 } }),
+      expect.anything(),
+    );
+  },
+);
+
+it("shows no card if the recorded lookup is no longer authorized", async () => {
+  api.run.mockResolvedValueOnce({
+    status: 201,
+    data: {
+      ...run,
+      status: "completed",
+      answer: "Lookup finished.",
+      invocations: [
+        {
+          ...run.invocations[0],
+          capability: "project.get",
+          status: "succeeded",
+          approvalId: 0,
+          result: { data: { id: 7, name: "Revoked project" } },
+        },
+      ],
+    },
+  });
+  api.invoke.mockRejectedValueOnce(new ApiError("forbidden", 403));
+  show();
+  await userEvent.type(
+    await screen.findByRole("textbox", { name: "Ask the agent" }),
+    "Find this record",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("Lookup finished.")).toBeVisible();
+  await waitFor(() => expect(api.invoke).toHaveBeenCalled());
+  expect(screen.queryByText("Revoked project")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "View record" }),
+  ).not.toBeInTheDocument();
 });
 
 it("opens automation management on its own route from the workbench header", async () => {
-  api.permissions = ["assistant:use", "automation:read"];
+  api.permissions = ["assistant:use", "automation.task.list"];
   show();
   const entry = screen.getByRole("button", { name: "Automations" });
   expect(entry).toHaveAttribute("href", "/ai/automation");

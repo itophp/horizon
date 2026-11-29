@@ -95,7 +95,7 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		}, true))
 		profile := decodeBody[genidentity.SessionProfile](t, root.request(t, "GET", "/api/auth/me", nil, false))
 		seedTenantRole(t, pool, tenant, "platform-reader", profile.Account.ID, int64(account["id"].(float64)),
-			[]*genidentity.PermissionGrant{{Permission: "applications:read", Effect: "allow", Scope: "ALL"}})
+			[]*genidentity.PermissionGrant{{Permission: "application.runtime.installation.list", Effect: "allow", Scope: "ALL"}})
 		reader := loginTenantIAM(t, handler, readerName, tenant)
 		catalog := decodeData[map[string]any](t, reader.invoke(t, "application.runtime.list", map[string]any{}, true))
 		for _, app := range catalog["items"].([]any) {
@@ -119,7 +119,7 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		if form["kind"] != "change-list-form" || len(form["events"].([]any)) != 1 {
 			t.Fatal("personal preferences require a declared form and projected action")
 		}
-		checkSucceeded(t, reader.request(t, "POST", "/api/capabilities/settings.preferences.update/invocations", map[string]any{
+		checkSucceeded(t, reader.request(t, "POST", "/api/capabilities/settings.preferences.update", map[string]any{
 			"version": "1.0.0", "idempotencyKey": "runtime-test-preferences",
 			"input": map[string]any{"changes": []map[string]string{{"key": "display.theme", "operation": "set", "value": "\"dark\""}}},
 			"runtime": map[string]any{

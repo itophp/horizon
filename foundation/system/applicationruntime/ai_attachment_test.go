@@ -14,19 +14,18 @@ import (
 	gen "horizon/foundation/gen/identity"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/system/identity"
 )
 
 func TestRuntimeAIFormUsesAttachmentContent(t *testing.T) {
 	app := automation.RuntimeApplication()
 	module := &Module{Definitions: map[string]contracts.Definition{}}
+	definitions := []contracts.Definition{}
 	for _, entry := range automation.New(nil).Entries() {
 		module.Definitions[entry.Definition.Key()] = entry.Definition
+		definitions = append(definitions, entry.Definition)
 	}
-	principal, err := identity.NewPrincipal(&gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{{Permission: automation.WritePermission, Effect: "allow", Scope: "ALL"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	principal := permissionPrincipal(t, &gen.AccountRecord{ID: 1}, "test-tenant",
+		[]*gen.PermissionGrant{{Permission: "automation.task.create", Effect: "allow", Scope: "ALL"}, {Permission: "automation.task.update", Effect: "allow", Scope: "ALL"}}, definitions...)
 	component, bindings := ar.FindAIComponent(app.Protocol.Pages[0].Root, "automation-task-list")
 	input := contracts.Input{
 		"sceneId": "automation.task.form", "mode": "create", "recordId": 0, "draft": map[string]any{},

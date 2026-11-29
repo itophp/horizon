@@ -84,6 +84,8 @@ type RunResponseBody struct {
 	CreatedAt          *string                 `form:"createdAt,omitempty" json:"createdAt,omitempty" xml:"createdAt,omitempty"`
 	FinishedAt         *string                 `form:"finishedAt,omitempty" json:"finishedAt,omitempty" xml:"finishedAt,omitempty"`
 	Invocations        []*CapabilityInvocation `form:"invocations,omitempty" json:"invocations,omitempty" xml:"invocations,omitempty"`
+	// Whether the current identity can read an attachment for this turn.
+	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
 }
 
 // RunStreamResponseBody is the type of the "ai" service "runStream" endpoint
@@ -138,6 +140,21 @@ type RunDetailResponseBody struct {
 	CreatedAt          *string                 `form:"createdAt,omitempty" json:"createdAt,omitempty" xml:"createdAt,omitempty"`
 	FinishedAt         *string                 `form:"finishedAt,omitempty" json:"finishedAt,omitempty" xml:"finishedAt,omitempty"`
 	Invocations        []*CapabilityInvocation `form:"invocations,omitempty" json:"invocations,omitempty" xml:"invocations,omitempty"`
+	// Whether the current identity can read an attachment for this turn.
+	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
+}
+
+// RunAttachmentResponseBody is the type of the "ai" service "runAttachment"
+// endpoint HTTP response body.
+type RunAttachmentResponseBody struct {
+	Name    *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	Content *string `form:"content,omitempty" json:"content,omitempty" xml:"content,omitempty"`
+}
+
+// ContinueAfterApprovalsResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body.
+type ContinueAfterApprovalsResponseBody struct {
+	Run *AIRun `form:"run,omitempty" json:"run,omitempty" xml:"run,omitempty"`
 }
 
 // UpdateConversationResponseBody is the type of the "ai" service
@@ -409,6 +426,83 @@ type RunDetailInternalResponseBody struct {
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 }
 
+// RunAttachmentUnauthenticatedResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "unauthenticated" error.
+type RunAttachmentUnauthenticatedResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// RunAttachmentForbiddenResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "forbidden" error.
+type RunAttachmentForbiddenResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// RunAttachmentInvalidResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "invalid" error.
+type RunAttachmentInvalidResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// RunAttachmentNotFoundResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "not_found" error.
+type RunAttachmentNotFoundResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// RunAttachmentUnavailableResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "unavailable" error.
+type RunAttachmentUnavailableResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// RunAttachmentInternalResponseBody is the type of the "ai" service
+// "runAttachment" endpoint HTTP response body for the "internal" error.
+type RunAttachmentInternalResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// ContinueAfterApprovalsUnauthenticatedResponseBody is the type of the "ai"
+// service "continueAfterApprovals" endpoint HTTP response body for the
+// "unauthenticated" error.
+type ContinueAfterApprovalsUnauthenticatedResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// ContinueAfterApprovalsForbiddenResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "forbidden"
+// error.
+type ContinueAfterApprovalsForbiddenResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// ContinueAfterApprovalsInvalidResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "invalid" error.
+type ContinueAfterApprovalsInvalidResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// ContinueAfterApprovalsNotFoundResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "not_found"
+// error.
+type ContinueAfterApprovalsNotFoundResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// ContinueAfterApprovalsUnavailableResponseBody is the type of the "ai"
+// service "continueAfterApprovals" endpoint HTTP response body for the
+// "unavailable" error.
+type ContinueAfterApprovalsUnavailableResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
+// ContinueAfterApprovalsInternalResponseBody is the type of the "ai" service
+// "continueAfterApprovals" endpoint HTTP response body for the "internal"
+// error.
+type ContinueAfterApprovalsInternalResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
 // UpdateConversationUnauthenticatedResponseBody is the type of the "ai"
 // service "updateConversation" endpoint HTTP response body for the
 // "unauthenticated" error.
@@ -491,6 +585,8 @@ type AIRun struct {
 	CreatedAt          *string                 `form:"createdAt,omitempty" json:"createdAt,omitempty" xml:"createdAt,omitempty"`
 	FinishedAt         *string                 `form:"finishedAt,omitempty" json:"finishedAt,omitempty" xml:"finishedAt,omitempty"`
 	Invocations        []*CapabilityInvocation `form:"invocations,omitempty" json:"invocations,omitempty" xml:"invocations,omitempty"`
+	// Whether the current identity can read an attachment for this turn.
+	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
 }
 
 // AIConversationResponse is used to define fields on response body types.
@@ -663,6 +759,7 @@ func NewRunAIRunCreated(body *RunResponseBody) *ai.AIRun {
 		EventID:            *body.EventID,
 		CreatedAt:          *body.CreatedAt,
 		FinishedAt:         *body.FinishedAt,
+		HasAttachment:      body.HasAttachment,
 	}
 	v.Invocations = make([]*ai.CapabilityInvocation, len(body.Invocations))
 	for i, val := range body.Invocations {
@@ -1059,6 +1156,7 @@ func NewRunDetailAIRunOK(body *RunDetailResponseBody) *ai.AIRun {
 		EventID:            *body.EventID,
 		CreatedAt:          *body.CreatedAt,
 		FinishedAt:         *body.FinishedAt,
+		HasAttachment:      body.HasAttachment,
 	}
 	v.Invocations = make([]*ai.CapabilityInvocation, len(body.Invocations))
 	for i, val := range body.Invocations {
@@ -1121,6 +1219,148 @@ func NewRunDetailUnavailable(body *RunDetailUnavailableResponseBody) *ai.IAMProb
 
 // NewRunDetailInternal builds a ai service runDetail endpoint internal error.
 func NewRunDetailInternal(body *RunDetailInternalResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewRunAttachmentAIAttachmentOK builds a "ai" service "runAttachment"
+// endpoint result from a HTTP "OK" response.
+func NewRunAttachmentAIAttachmentOK(body *RunAttachmentResponseBody) *ai.AIAttachment {
+	v := &ai.AIAttachment{
+		Name:    *body.Name,
+		Content: *body.Content,
+	}
+
+	return v
+}
+
+// NewRunAttachmentUnauthenticated builds a ai service runAttachment endpoint
+// unauthenticated error.
+func NewRunAttachmentUnauthenticated(body *RunAttachmentUnauthenticatedResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewRunAttachmentForbidden builds a ai service runAttachment endpoint
+// forbidden error.
+func NewRunAttachmentForbidden(body *RunAttachmentForbiddenResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewRunAttachmentInvalid builds a ai service runAttachment endpoint invalid
+// error.
+func NewRunAttachmentInvalid(body *RunAttachmentInvalidResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewRunAttachmentNotFound builds a ai service runAttachment endpoint
+// not_found error.
+func NewRunAttachmentNotFound(body *RunAttachmentNotFoundResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewRunAttachmentUnavailable builds a ai service runAttachment endpoint
+// unavailable error.
+func NewRunAttachmentUnavailable(body *RunAttachmentUnavailableResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewRunAttachmentInternal builds a ai service runAttachment endpoint internal
+// error.
+func NewRunAttachmentInternal(body *RunAttachmentInternalResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewContinueAfterApprovalsAIApprovalContinuationOK builds a "ai" service
+// "continueAfterApprovals" endpoint result from a HTTP "OK" response.
+func NewContinueAfterApprovalsAIApprovalContinuationOK(body *ContinueAfterApprovalsResponseBody) *ai.AIApprovalContinuation {
+	v := &ai.AIApprovalContinuation{}
+	if body.Run != nil {
+		v.Run = unmarshalAIRunToAiAIRun(body.Run)
+	}
+
+	return v
+}
+
+// NewContinueAfterApprovalsUnauthenticated builds a ai service
+// continueAfterApprovals endpoint unauthenticated error.
+func NewContinueAfterApprovalsUnauthenticated(body *ContinueAfterApprovalsUnauthenticatedResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewContinueAfterApprovalsForbidden builds a ai service
+// continueAfterApprovals endpoint forbidden error.
+func NewContinueAfterApprovalsForbidden(body *ContinueAfterApprovalsForbiddenResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewContinueAfterApprovalsInvalid builds a ai service continueAfterApprovals
+// endpoint invalid error.
+func NewContinueAfterApprovalsInvalid(body *ContinueAfterApprovalsInvalidResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewContinueAfterApprovalsNotFound builds a ai service continueAfterApprovals
+// endpoint not_found error.
+func NewContinueAfterApprovalsNotFound(body *ContinueAfterApprovalsNotFoundResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewContinueAfterApprovalsUnavailable builds a ai service
+// continueAfterApprovals endpoint unavailable error.
+func NewContinueAfterApprovalsUnavailable(body *ContinueAfterApprovalsUnavailableResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
+// NewContinueAfterApprovalsInternal builds a ai service continueAfterApprovals
+// endpoint internal error.
+func NewContinueAfterApprovalsInternal(body *ContinueAfterApprovalsInternalResponseBody) *ai.IAMProblem {
 	v := &ai.IAMProblem{
 		Code: *body.Code,
 	}
@@ -1479,6 +1719,45 @@ func ValidateRunDetailResponseBody(body *RunDetailResponseBody) (err error) {
 			if err2 := validateCapabilityInvocation(e, "body.invocations[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateRunAttachmentResponseBody runs the validations defined on
+// RunAttachmentResponseBody
+func ValidateRunAttachmentResponseBody(body *RunAttachmentResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Content == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Name) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 255, false))
+		}
+	}
+	if body.Content != nil {
+		if utf8.RuneCountInString(*body.Content) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.content", *body.Content, utf8.RuneCountInString(*body.Content), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Content) > 2796204 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.content", *body.Content, utf8.RuneCountInString(*body.Content), 2796204, false))
+		}
+	}
+	return
+}
+
+// ValidateContinueAfterApprovalsResponseBody runs the validations defined on
+// ContinueAfterApprovalsResponseBody
+func ValidateContinueAfterApprovalsResponseBody(body *ContinueAfterApprovalsResponseBody) (err error) {
+	if body.Run != nil {
+		if err2 := validateAIRun(body.Run, "body.run"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -1892,6 +2171,114 @@ func ValidateRunDetailInternalResponseBody(body *RunDetailInternalResponseBody) 
 	return
 }
 
+// ValidateRunAttachmentUnauthenticatedResponseBody runs the validations
+// defined on RunAttachmentUnauthenticatedResponseBody
+func ValidateRunAttachmentUnauthenticatedResponseBody(body *RunAttachmentUnauthenticatedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateRunAttachmentForbiddenResponseBody runs the validations defined on
+// RunAttachmentForbiddenResponseBody
+func ValidateRunAttachmentForbiddenResponseBody(body *RunAttachmentForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateRunAttachmentInvalidResponseBody runs the validations defined on
+// RunAttachmentInvalidResponseBody
+func ValidateRunAttachmentInvalidResponseBody(body *RunAttachmentInvalidResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateRunAttachmentNotFoundResponseBody runs the validations defined on
+// RunAttachmentNotFoundResponseBody
+func ValidateRunAttachmentNotFoundResponseBody(body *RunAttachmentNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateRunAttachmentUnavailableResponseBody runs the validations defined on
+// RunAttachmentUnavailableResponseBody
+func ValidateRunAttachmentUnavailableResponseBody(body *RunAttachmentUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateRunAttachmentInternalResponseBody runs the validations defined on
+// RunAttachmentInternalResponseBody
+func ValidateRunAttachmentInternalResponseBody(body *RunAttachmentInternalResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterApprovalsUnauthenticatedResponseBody runs the
+// validations defined on ContinueAfterApprovalsUnauthenticatedResponseBody
+func ValidateContinueAfterApprovalsUnauthenticatedResponseBody(body *ContinueAfterApprovalsUnauthenticatedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterApprovalsForbiddenResponseBody runs the validations
+// defined on ContinueAfterApprovalsForbiddenResponseBody
+func ValidateContinueAfterApprovalsForbiddenResponseBody(body *ContinueAfterApprovalsForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterApprovalsInvalidResponseBody runs the validations
+// defined on ContinueAfterApprovalsInvalidResponseBody
+func ValidateContinueAfterApprovalsInvalidResponseBody(body *ContinueAfterApprovalsInvalidResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterApprovalsNotFoundResponseBody runs the validations
+// defined on ContinueAfterApprovalsNotFoundResponseBody
+func ValidateContinueAfterApprovalsNotFoundResponseBody(body *ContinueAfterApprovalsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterApprovalsUnavailableResponseBody runs the validations
+// defined on ContinueAfterApprovalsUnavailableResponseBody
+func ValidateContinueAfterApprovalsUnavailableResponseBody(body *ContinueAfterApprovalsUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateContinueAfterApprovalsInternalResponseBody runs the validations
+// defined on ContinueAfterApprovalsInternalResponseBody
+func ValidateContinueAfterApprovalsInternalResponseBody(body *ContinueAfterApprovalsInternalResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
 // ValidateUpdateConversationUnauthenticatedResponseBody runs the validations
 // defined on UpdateConversationUnauthenticatedResponseBody
 func ValidateUpdateConversationUnauthenticatedResponseBody(body *UpdateConversationUnauthenticatedResponseBody) (err error) {
@@ -1998,8 +2385,8 @@ func ValidateCapabilityInvocation(body *CapabilityInvocation) (err error) {
 		err = goa.MergeErrors(err, goa.MissingFieldError("finishedAt", "body"))
 	}
 	if body.Origin != nil {
-		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability"}))
+		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability" || *body.Origin == "anonymous") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability", "anonymous"}))
 		}
 	}
 	if body.Status != nil {
@@ -2062,8 +2449,8 @@ func validateCapabilityInvocation(body *CapabilityInvocation, path string) (err 
 		err = goa.MergeErrors(err, goa.MissingFieldError("finishedAt", path))
 	}
 	if body.Origin != nil {
-		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability"}))
+		if !(*body.Origin == "human-ui" || *body.Origin == "agent" || *body.Origin == "workflow" || *body.Origin == "api" || *body.Origin == "event" || *body.Origin == "approval" || *body.Origin == "capability" || *body.Origin == "anonymous") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".origin", *body.Origin, []any{"human-ui", "agent", "workflow", "api", "event", "approval", "capability", "anonymous"}))
 		}
 	}
 	if body.Status != nil {

@@ -22,7 +22,7 @@ func TestKnowledgeUpdatePermissionsAndFailedIndex(t *testing.T) {
 	checkSucceeded(t, root.invoke(t, "identity.account.create", map[string]any{
 		"username": "reader", "fullName": "Reader", "organizationId": admin.OrganizationID,
 		"departmentId": admin.DepartmentID, "initialStatus": "active", "roleIds": []int64{},
-		"overrides": []map[string]any{{"permission": "knowledge:read", "effect": "allow", "scope": "ALL"}},
+		"overrides": []map[string]any{{"permission": "knowledge.read", "effect": "allow", "scope": "ALL"}},
 		"password":  "TestOnly!2026Secure",
 	}, true))
 	reader := loginIAM(t, handler, "reader")

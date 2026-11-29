@@ -1,4 +1,5 @@
-import { ArrowLeft, HardDrive, ChevronRight, Folder } from "lucide-react";
+import { PageHeading } from "@/components/shared/page-heading";
+import { HardDrive, ChevronRight, Folder } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SpaceNavigation } from "./space-navigation";
 import { UploadStatus } from "./upload-progress";
@@ -7,10 +8,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DriveItemsTable, type Item, type DriveDialog } from "./items-table";
 import { useTranslation } from "react-i18next";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner, Loading, PageHeading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/features/identity/shared";
 import {
   driveFiles,
   driveFolderPath,
@@ -35,8 +36,9 @@ export function DriveDetailPage() {
   const sort = params.get("sort") ?? "name";
   const identity = `${session.tenantId}:${session.account.id}:${session.identityBindingId}`;
   const uploadKey = `drive-upload:${identity}:${spaceId}:${folderId}`;
+  // The file view lists the files of the folder through drive.file.list.
   const canUse =
-    session.permissions.includes("drive:use") &&
+    session.permissions.includes("drive.file.list") &&
     Number.isSafeInteger(spaceId) &&
     spaceId > 0 &&
     Number.isSafeInteger(folderId) &&
@@ -183,13 +185,8 @@ export function DriveDetailPage() {
     <>
       <PageHeading
         title={space.kind === "personal" ? t("drive:personal") : space.name}
-        subtitle={t("drive:description")}
-      >
-        <Button variant="outline" render={<Link to="/drive" />}>
-          <ArrowLeft />
-          {t("drive:back")}
-        </Button>
-      </PageHeading>
+        parents={[{ label: t("drive:heading"), to: "/drive" }]}
+      />
       <section className="admin-panel mb-5 flex flex-wrap items-center gap-4 p-4">
         <span className="flex size-10 items-center justify-center rounded-lg bg-muted">
           <HardDrive aria-hidden="true" size={20} />

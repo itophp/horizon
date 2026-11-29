@@ -12,7 +12,8 @@ import type { ApplicationV3 } from "./types";
 const api = vi.hoisted(() => ({
   application: vi.fn(),
   read: vi.fn(),
-  permissions: ["accounts:read"],
+  // The analytics shortcuts are gated by the directory reads they link to.
+  permissions: ["identity.accounts.admin.read"],
 }));
 
 vi.mock("@/lib/capabilities", async (original) => ({
@@ -86,7 +87,7 @@ function mount(path: string) {
 
 beforeEach(async () => {
   vi.resetAllMocks();
-  api.permissions = ["accounts:read"];
+  api.permissions = ["identity.accounts.admin.read"];
   await changeLanguage("en", false);
   if (!dashboard) throw new Error("Missing analytics deployment definition");
   api.application.mockResolvedValue(dashboard);
@@ -153,10 +154,10 @@ it("lets a signed-in user retry the provider and see an empty activity view", as
 
 it("shows the department count, footer link, pie, icon navigation and access model", async () => {
   api.permissions = [
-    "accounts:read",
-    "departments:read",
-    "organizations:read",
-    "roles:read",
+    "identity.accounts.admin.read",
+    "identity.departments.read",
+    "identity.organizations.read",
+    "identity.roles.read",
   ];
   api.read.mockImplementation(async (name: string) =>
     name === "application.runtime.list"

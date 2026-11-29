@@ -21,11 +21,11 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 	}
 	form := accountRuntimeForm()
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "accounts", Version: "2.3.0", Source: installation,
-		RuntimeCompatibility: "3.0", LabelKey: "admin:accounts.title", Permission: "accounts:read", Route: "/accounts",
+		SchemaVersion: "3.0", ID: "accounts", Version: runtimeVersion, Source: installation,
+		RuntimeCompatibility: "3.0", LabelKey: "admin:accounts.title", Permission: "identity.accounts.admin.read", Route: "/accounts",
 		Pages: []ar.PageV3{{
 			SchemaVersion: "3.0", ID: "accounts.console", Route: "/accounts",
-			TitleKey: "admin:accounts.title", SubtitleKey: "admin:accounts.subtitle", Permission: "accounts:read",
+			TitleKey: "admin:accounts.title", SubtitleKey: "admin:accounts.subtitle", Permission: "identity.accounts.admin.read",
 			Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
 				ID: "accounts-root", Kind: "stack", Props: ar.LayoutProps{Gap: "20px", Width: "full"},
 				Data: []ar.DataSpec{{ID: "directory", Provider: accounts.ID}},
@@ -34,7 +34,7 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 						ID: "accounts-heading", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"},
 						Children: []ar.Node{{Type: "component", Component: &ar.ComponentSpec{
 							ID: "heading", Kind: "page-heading", Version: "1.0",
-							Props: map[string]any{"titleKey": "admin:accounts.title", "subtitleKey": "admin:accounts.subtitle", "actions": []map[string]any{{"labelKey": "admin:accounts.create", "icon": "plus", "permission": "accounts:create", "dialog": "create"}}},
+							Props: map[string]any{"titleKey": "admin:accounts.title", "subtitleKey": "admin:accounts.subtitle", "actions": []map[string]any{{"labelKey": "admin:accounts.create", "icon": "plus", "permission": "identity.account.create", "dialog": "create"}}},
 						}}},
 					}},
 					{Type: "layout", Layout: &ar.LayoutSpec{
@@ -63,8 +63,8 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 								},
 								"rowActions": []map[string]any{
 									{"labelKey": "admin:actions.details", "icon": "eye", "mode": "view"},
-									{"labelKey": "admin:actions.edit", "icon": "pencil", "mode": "edit", "permission": "accounts:update"},
-									{"labelKey": "admin:actions.delete", "icon": "trash", "mode": "delete", "permission": "accounts:delete", "notFlagField": "isAdmin", "notSelf": true},
+									{"labelKey": "admin:actions.edit", "icon": "pencil", "mode": "edit", "permission": "identity.account.update"},
+									{"labelKey": "admin:actions.delete", "icon": "trash", "mode": "delete", "permission": "identity.account.delete", "notFlagField": "isAdmin", "notSelf": true},
 								},
 								"createInHeading": true,
 								"forms":           map[string]any{"create": form, "edit": form, "view": form},
@@ -86,7 +86,7 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 	}
 	return ar.ApplicationV2{
 		Protocol: protocol, SchemaVersion: "3.0", ID: protocol.ID, Version: protocol.Version,
-		PluginVersion: "2.3.0", MetadataVersion: "1", Source: protocol.Source,
+		PluginVersion: runtimeVersion, MetadataVersion: "1", Source: protocol.Source,
 		RuntimeCompatibility: "3.0", LabelKey: protocol.LabelKey, Permission: protocol.Permission, Route: protocol.Route,
 	}
 }

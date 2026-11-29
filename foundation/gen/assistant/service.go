@@ -83,8 +83,10 @@ type AgentPayload struct {
 
 // AssistantAgentReply is the result type of the assistant service agent method.
 type AssistantAgentReply struct {
-	Content     string
-	Tools       []string
+	Content string
+	Tools   []string
+	// Pending capability confirmations belonging to this response.
+	ApprovalIds []int64
 	Model       string
 	Mode        string
 	RunID       *int64

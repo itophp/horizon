@@ -26,12 +26,12 @@ func TestIAMRiskReportScopeAndSignals(t *testing.T) {
 	}, true))
 	targetID := int64(target["id"].(float64))
 	seedTenantRole(t, pool, "tenant-a", "risk-member", account.ID, targetID,
-		[]*genidentity.PermissionGrant{{Permission: "example:read", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{{Permission: "example.record.list", Effect: "allow", Scope: "ALL"}})
 	member := loginTenantIAM(t, handler, "risk-review-target", "tenant-a")
 	checkStatus(t, member.invoke(t, "identity.governance.report", map[string]any{}, true), 403)
 	role := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
 		"name": "Sensitive security role", "code": "risk-security", "description": "", "status": "active",
-		"grants": []map[string]any{grant("accounts:security", "ALL")},
+		"grants": []map[string]any{grant("identity.login.freeze", "ALL")},
 	}, true))
 	assign := func(binding any) map[string]any {
 		t.Helper()

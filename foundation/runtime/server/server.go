@@ -62,7 +62,7 @@ func Run(ctx context.Context, c config.Config, register app.Register) error {
 	}
 	plugins := registration.Plugins
 	if plugins != nil {
-		if err := iam.ConfigurePluginPermissions(plugins.Catalog.Permissions); err != nil {
+		if err := iam.ConfigurePluginPermissions(plugins.Catalog); err != nil {
 			return err
 		}
 		if err := plugins.Start(ctx); err != nil {

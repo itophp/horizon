@@ -43,7 +43,10 @@ func TestAnalyticsRuntimeGatewayPermissions(t *testing.T) {
 
 	roleInput := map[string]any{
 		"name": "Analytics reader", "code": "analytics-reader", "description": "", "status": "active",
-		"grants": []map[string]any{{"permission": "accounts:read", "effect": "allow", "scope": "OWN"}},
+		"grants": []map[string]any{
+			{"permission": "identity.accounts.admin.read", "effect": "allow", "scope": "OWN"},
+			{"permission": "identity.accounts.read", "effect": "allow", "scope": "OWN"},
+		},
 	}
 	response := root.invoke(t, "identity.role.create", roleInput, true)
 	checkSucceeded(t, response)
@@ -55,7 +58,7 @@ func TestAnalyticsRuntimeGatewayPermissions(t *testing.T) {
 	checkSucceeded(t, response)
 	account := decodeData[genidentity.AccountRecord](t, response)
 	seedTenantRole(t, pool, "tenant-a", "analytics-base", rootAccount.ID, account.ID, []*genidentity.PermissionGrant{
-		{Permission: "example:read", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.list", Effect: "allow", Scope: "ALL"},
 	})
 	checkSucceeded(t, root.invoke(t, "identity.roleGrant.create", map[string]any{
 		"accountId": account.ID, "roleId": role.ID, "minutes": 120, "reason": "Verify analytics own scope",

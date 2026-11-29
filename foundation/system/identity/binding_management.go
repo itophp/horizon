@@ -15,8 +15,8 @@ import (
 
 func (s *Service) bindingManagementEntries() []registry.Entry {
 	const entity = "identity_binding"
-	tags := []string{"identity", "manual-only"}
-	origins := []contracts.Origin{contracts.OriginHumanUI}
+	tags := []string{"identity"}
+
 	item := contracts.Object(map[string]*contracts.Schema{
 		"id": contracts.Str(36, 36), "principalId": contracts.Str(36, 36), "identityType": {Type: "string"},
 		"identityVersion": {Type: "string"}, "entityId": {Type: "integer"}, "status": {Type: "string"},
@@ -27,7 +27,7 @@ func (s *Service) bindingManagementEntries() []registry.Entry {
 			"items": contracts.Array(item, 0, 50), "nextAfter": contracts.Str(0, 36),
 		}, "items", "nextAfter"))
 	list.Input = contracts.Object(map[string]*contracts.Schema{"after": contracts.Str(36, 36)})
-	list.TransientResult, list.Tags, list.AllowedOrigins = true, tags, origins
+	list.TransientResult, list.Tags = true, tags
 	change := func(operation, next string, previous ...string) registry.Entry {
 		name := "identity.binding." + operation
 		event := name + ".completed"
@@ -36,7 +36,7 @@ func (s *Service) bindingManagementEntries() []registry.Entry {
 				"id": contracts.Str(36, 36), "reason": contracts.Str(5, 500),
 			}, "id", "reason"), "id", "reason")
 		d.Output = contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36)}, "id")
-		d.Tags, d.AllowedOrigins = tags, origins
+		d.Tags = tags
 		return registry.Entry{Definition: d, Handler: contracts.Handler{ExecuteTx: s.changeBinding(event, next, previous)}}
 	}
 	return []registry.Entry{

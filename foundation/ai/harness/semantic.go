@@ -9,7 +9,6 @@ import (
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
-	"strings"
 )
 
 func (s *Service) resolveSemantic(ctx context.Context, page aicontext.Page) (*ar.SemanticContext, error) {
@@ -43,31 +42,6 @@ func (s *Service) resolveSemantic(ctx context.Context, page aicontext.Page) (*ar
 		return nil, err
 	}
 	return &semantic, nil
-}
-
-func (s *Service) toolProfile(ctx context.Context) ([]string, error) {
-	// The default profile carries platform knowledge tools only; application
-	// tools arrive through the trusted contribution profile.
-	keys := []string{
-		"knowledge.search@1.0.0", "knowledge.query@1.0.0",
-		"knowledge.read@1.0.0", "knowledge.update@1.0.0",
-	}
-	if s.Profile != nil {
-		extra, err := s.Profile(ctx)
-		if err != nil {
-			return nil, err
-		}
-		keys = append(keys, extra...)
-	}
-	// Test and reduced deployments may omit optional core modules; never invent a handler.
-	out := []string{}
-	for _, key := range keys {
-		name, version, _ := strings.Cut(key, "@")
-		if _, ok := s.registry.Resolve(name, version); ok {
-			out = append(out, key)
-		}
-	}
-	return out, nil
 }
 
 func (s *Service) authorityStamp(ctx context.Context) (string, error) {

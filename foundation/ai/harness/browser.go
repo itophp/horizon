@@ -22,6 +22,7 @@ import (
 	"horizon/foundation/ai/modelclient"
 	capabilitytools "horizon/foundation/ai/tools"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 	"horizon/internal/repository/dbgen"
 )
@@ -320,11 +321,15 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
 		return nil, err
 	}
-	keys, profileErr := s.toolProfile(ctx)
-	if profileErr != nil {
-		return nil, profileErr
+	adapter := &capabilitytools.Adapter{
+		Gateway: s.gateway, TraceID: run.TraceID,
+		Task: gateway.TaskReference{RunID: run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID},
 	}
-	adapter := &capabilitytools.Adapter{AllowedKeys: keys, Gateway: s.gateway, Registry: s.registry, Caller: callerOf(p), TraceID: run.TraceID, RunID: run.ID}
+	available, err := adapter.Tools(ctx)
+	if err != nil {
+		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+		return nil, err
+	}
 	messages := s.history(ctx, p, in.SessionID)
 	messages = append(messages, schema.UserMessage(in.Question))
 	trusted := s.contextOf(ctx, p, manifest.Page, nil)
@@ -336,7 +341,7 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		}
 		return nil, err
 	}
-	answer, pending, err := browserIteration(ctx, chat, adapter.Tools(ctx), manifest.Tools, checkpoint, messages, result, trusted.Prompt())
+	answer, pending, err := browserIteration(ctx, chat, available, manifest.Tools, checkpoint, messages, result, trusted.Prompt())
 	if err != nil {
 		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
 		return nil, err
@@ -351,7 +356,7 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 			status = StatusAwaitingApproval
 		}
 	}
-	reply := &BrowserReply{Reply: Reply{Content: answer, Tools: names, Model: run.Model, Mode: "agent", RunID: run.ID}, Call: pending}
+	reply := &BrowserReply{Reply: Reply{Content: answer, Tools: names, ApprovalIDs: pendingApprovalIDs(run), Model: run.Model, Mode: "agent", RunID: run.ID}, Call: pending}
 	if pending != nil {
 		if manifest.Turns >= 12 {
 			_, err = fail(ctx, s.runs, p.TenantID, run, "invalid", started)

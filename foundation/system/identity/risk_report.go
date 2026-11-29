@@ -27,16 +27,22 @@ func riskReportDefinition() contracts.Definition {
 		}, "asOf", "windowHours", "authenticationFailures", "authorizationDenials", "privilegedGrantTotal", "repeatedDenials", "privilegedGrants"))
 	definition.Input = contracts.Object(map[string]*contracts.Schema{"windowHours": contracts.Int(1, 168)})
 	definition.Entities = []string{"security_audit_event", "context_role_grant", "role", "tenant_membership", "identity_binding", "security_principal", "login_account", "account", "tenant"}
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = []string{"identity", "manual-only"}
+
+	definition.Tags = []string{"identity"}
 	return definition
 }
 
 // These explicit criteria identify management assignments worth reviewing.
 // They do not classify every plugin permission or override effective deny rules.
 var sensitiveManagementPermissions = []string{
-	"access:manage", "accounts:security", "accounts:create", "accounts:update", "accounts:delete",
-	"roles:create", "roles:update", "roles:delete", "capability:approve", "applications:manage", "settings:publish",
+	"access:manage", "temporary:approve", "capability:approve",
+	"identity.account.create", "identity.account.update", "identity.account.delete",
+	"identity.login.freeze", "identity.login.restore",
+	"identity.role.create", "identity.role.update", "identity.role.delete",
+	"application.runtime.definition.publish", "application.runtime.definition.rollback",
+	"application.runtime.installation.install", "application.runtime.installation.uninstall", "application.runtime.installation.upgrade",
+	"application.runtime.application.enable", "application.runtime.application.disable",
+	"settings.draft.publish", "settings.schedule.create",
 }
 
 func (s *Service) riskReport(ctx context.Context, input contracts.Input) (contracts.Output, error) {

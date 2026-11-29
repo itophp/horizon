@@ -71,14 +71,15 @@ func bootstrapTenant(ctx context.Context, q *dbgen.Queries, tenant, username, ha
 	if err := q.IAMEnsureBootstrapTenant(ctx, tenant); err != nil {
 		return 0, err
 	}
+	// The administrator account resolves every catalog permission dynamically
+	// (see newWorkPrincipal); the role lists the kernel meta permissions that
+	// are not a capability, without the independent temporary-access approval.
 	all := []*genidentity.PermissionGrant{}
 	for _, permission := range Permissions {
-		if permission == "temporary:approve" || (permission != "access:manage" && !strings.HasPrefix(permission, "accounts:") && !strings.HasPrefix(permission, "organizations:") && !strings.HasPrefix(permission, "departments:") && !strings.HasPrefix(permission, "roles:")) {
+		if permission == "temporary:approve" {
 			continue
 		}
-		g := &genidentity.PermissionGrant{Permission: permission, Effect: "allow", Scope: "ALL"}
-		all = append(all, g)
-
+		all = append(all, &genidentity.PermissionGrant{Permission: permission, Effect: "allow", Scope: "ALL"})
 	}
 	allJSON, err := encodeTenantGrants(all)
 	if err != nil {

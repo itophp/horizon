@@ -2,6 +2,20 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { aiRuns } from "@/api/generated/baseline";
 import { ApiError } from "@/api/client/request";
 import type { AssistantTurn } from "./provider";
+import type { AIRun } from "@/api/generated/models";
+import { approvalParentId } from "@/features/ai/approval-results";
+
+export function assistantRunTurn(run: AIRun): AssistantTurn {
+  return {
+    id: `run-${run.id}-answer`,
+    role: "assistant",
+    content: run.answer,
+    run,
+    approvalIds: (run.invocations ?? [])
+      .filter((invocation) => invocation.approvalId > 0)
+      .map((invocation) => invocation.approvalId),
+  };
+}
 
 const storageKey = "baseline.assistant.conversation";
 
@@ -52,20 +66,19 @@ export function useRestoredConversation(
             if (response.status !== 200)
               throw new ApiError("unavailable", response.status);
             return response.data.flatMap((run) => {
-              const turns: AssistantTurn[] = [
-                {
+              const turns: AssistantTurn[] = [];
+              if (!approvalParentId(run))
+                turns.push({
                   id: `run-${run.id}-question`,
                   role: "user",
                   content: run.question,
-                },
-              ];
-              if (run.answer) {
-                turns.push({
-                  id: `run-${run.id}-answer`,
-                  role: "assistant",
-                  content: run.answer,
                 });
-              }
+              if (
+                run.answer ||
+                approvalParentId(run) ||
+                run.invocations?.some((invocation) => invocation.approvalId > 0)
+              )
+                turns.push(assistantRunTurn(run));
               return turns;
             });
           }

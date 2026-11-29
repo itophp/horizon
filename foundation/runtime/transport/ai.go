@@ -156,12 +156,31 @@ func (a *aiAdapter) RunDetail(ctx context.Context, payload *genai.RunDetailPaylo
 	return aiRunProjection(run), nil
 }
 
+func (a *aiAdapter) RunAttachment(ctx context.Context, payload *genai.RunAttachmentPayload) (*genai.AIAttachment, error) {
+	file, err := a.harness.RunAttachment(ctx, payload.ID)
+	if err != nil {
+		return nil, aiProblem(err)
+	}
+	return &genai.AIAttachment{Name: file.Name, Content: file.Content}, nil
+}
+
+func (a *aiAdapter) ContinueAfterApprovals(ctx context.Context, payload *genai.ContinueAfterApprovalsPayload) (*genai.AIApprovalContinuation, error) {
+	run, err := a.harness.ContinueAfterApprovals(ctx, payload.ID)
+	if err != nil {
+		return nil, aiProblem(err)
+	}
+	if run == nil {
+		return &genai.AIApprovalContinuation{}, nil
+	}
+	return &genai.AIApprovalContinuation{Run: aiRunProjection(run)}, nil
+}
+
 func aiRunProjection(run *harness.Run) *genai.AIRun {
 	invocations := make([]*genai.CapabilityInvocation, 0, len(run.Invocations))
 	for i := range run.Invocations {
 		invocations = append(invocations, aiInvocationProjection(&run.Invocations[i]))
 	}
-	return &genai.AIRun{
+	projection := &genai.AIRun{
 		ID: run.ID, Question: run.Question, Answer: run.Answer, Status: run.Status,
 		Agent: run.Agent, Model: run.Model, InstructionVersion: run.InstructionVersion,
 		Origin: run.Origin, ErrorCode: run.ErrorCode, ToolCalls: run.ToolCalls,
@@ -171,6 +190,10 @@ func aiRunProjection(run *harness.Run) *genai.AIRun {
 		TriggerDepth: run.TriggerDepth, TriggerPolicy: run.TriggerPolicy, EventID: run.EventID,
 		CreatedAt: stamp(run.CreatedAt), FinishedAt: stamp(run.FinishedAt), Invocations: invocations,
 	}
+	if run.HasAttachment {
+		projection.HasAttachment = &run.HasAttachment
+	}
+	return projection
 }
 
 func aiInvocationProjection(item *audit.Invocation) *genai.CapabilityInvocation {

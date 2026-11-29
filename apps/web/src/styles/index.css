@@ -183,11 +183,11 @@ body {
   color: #7a8494;
   margin-top: 3px;
 }
-nav {
+.app-shell > .sidebar > nav {
   display: grid;
   gap: 6px;
 }
-nav a {
+.app-shell > .sidebar > nav a {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -198,11 +198,11 @@ nav a {
   text-decoration: none;
   font-weight: 500;
 }
-nav a.active {
+.app-shell > .sidebar > nav a.active {
   background: #edf3ff;
   color: #275ed8;
 }
-nav a svg:last-child:not(:first-child) {
+.app-shell > .sidebar > nav a svg:last-child:not(:first-child) {
   margin-left: auto;
 }
 .sidebar-note {
@@ -242,15 +242,7 @@ nav a svg:last-child:not(:first-child) {
   align-items: center;
   gap: 9px;
 }
-.language select {
-  background: white;
-  color: #374151;
-  border: 1px solid #e4e7ec;
-  border-radius: 6px;
-  font: inherit;
-  padding: 7px 10px;
-}
-main {
+:where(.app-shell) main {
   max-width: 1250px;
   margin: auto;
   padding: 46px 44px 32px;
@@ -264,7 +256,7 @@ main {
   color: #65748b;
   letter-spacing: 0.7px;
 }
-h1 {
+:where(.app-shell) h1 {
   font-size: clamp(26px, 3vw, 36px);
   line-height: 1.2;
   font-weight: 600;
@@ -330,27 +322,27 @@ h1 {
   border-radius: 9px;
   margin-bottom: 8px;
 }
-[data-slot="card"] {
+:where(.app-shell) [data-slot="card"] {
   box-shadow: 0 2px 3px #15284403;
   border: 1px solid #e3e8ef;
   background: white;
 }
-[data-slot="card-title"] {
+:where(.app-shell) [data-slot="card-title"] {
   font-size: 15px;
   font-weight: 600;
 }
-[data-slot="card-description"] {
+:where(.app-shell) [data-slot="card-description"] {
   font-size: 12px;
   line-height: 1.7;
   color: #7a8392;
 }
-[data-slot="card-header"] {
+:where(.app-shell) [data-slot="card-header"] {
   gap: 6px;
 }
-[data-slot="card-content"] {
+:where(.app-shell) [data-slot="card-content"] {
   padding-top: 10px;
 }
-form label {
+:where(.app-shell) form label {
   display: block;
   font-size: 12px;
   font-weight: 500;
@@ -447,7 +439,7 @@ form label {
 .prose p + p {
   margin-top: 12px;
 }
-footer {
+:where(.app-shell) footer {
   padding: 0 44px 24px;
   text-align: center;
   font-size: 10px;
@@ -464,8 +456,7 @@ footer {
 .skip-link:focus {
   top: 10px;
 }
-a:focus-visible,
-select:focus-visible {
+:where(.app-shell) a:focus-visible {
   outline: 2px solid #275ed8;
   outline-offset: 3px;
 }
@@ -479,7 +470,7 @@ select:focus-visible {
     margin-left: 210px;
     width: calc(100% - 210px);
   }
-  main {
+  :where(.app-shell) main {
     padding: 32px 24px;
   }
   .topbar {
@@ -506,7 +497,7 @@ select:focus-visible {
   .brand {
     padding: 0 0 16px;
   }
-  nav {
+  .app-shell > .sidebar > nav {
     display: flex;
   }
   .sidebar-note {
@@ -521,7 +512,7 @@ select:focus-visible {
     padding: 0 20px;
     font-size: 10px;
   }
-  main {
+  :where(.app-shell) main {
     padding: 30px 20px;
   }
   .health-strip {
@@ -550,7 +541,7 @@ select:focus-visible {
   .format-list dd {
     font-size: 11px;
   }
-  footer {
+  :where(.app-shell) footer {
     padding: 0 20px 20px;
   }
 }

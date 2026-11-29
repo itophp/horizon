@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, LoaderCircle, X } from "lucide-react";
@@ -82,21 +83,20 @@ export function WorkspaceRegistrationPolicy({
         >
           <label className="form-field">
             <span>{t("admin:registration.mode")}</span>
-            <select
+            <ChoiceSelect
               value={channel}
-              onChange={(event) => {
-                const value = event.target.value;
+              onChange={(nextValue) => {
+                const value = nextValue;
                 if (value === "email" || value === "sms" || value === "invite")
                   setSelected(value);
               }}
               disabled={pending}
-            >
-              <option value="invite">
-                {t("admin:registration.inviteOnly")}
-              </option>
-              <option value="email">{t("admin:recovery.verifyEmail")}</option>
-              <option value="sms">{t("admin:recovery.verifyPhone")}</option>
-            </select>
+              options={[
+                { value: "invite", label: t("admin:registration.inviteOnly") },
+                { value: "email", label: t("admin:recovery.verifyEmail") },
+                { value: "sms", label: t("admin:recovery.verifyPhone") },
+              ]}
+            />
           </label>
           <div className="form-actions">
             <Button

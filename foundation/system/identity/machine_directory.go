@@ -28,10 +28,10 @@ func (s *Service) machineDirectoryEntries() []registry.Entry {
 		return contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 50), "nextAfter": contracts.Str(0, 36)}, "items", "nextAfter")
 	}
 	machine := readDefinition("identity.machine.credential.list", "List machine credentials", "Read credential metadata for a machine in the current workspace.", "machine_credential", "access:manage", page(credential))
-	machine.AllowedOrigins, machine.Tags = []contracts.Origin{contracts.OriginHumanUI}, []string{"identity", "manual-only"}
+	machine.Tags = []string{"identity"}
 	machine.Input = contracts.Object(map[string]*contracts.Schema{"accountId": contracts.Int(1, 1<<53-1), "after": uuid}, "accountId")
 	agent := readDefinition("identity.agentDelegation.list", "List agent delegations", "Read delegations issued from the current login context.", "agent_delegation", "", page(delegation))
-	agent.AllowedOrigins, agent.Tags = []contracts.Origin{contracts.OriginHumanUI}, []string{"identity", "manual-only", contracts.AuthenticatedActionTag}
+	agent.Tags = []string{"identity", contracts.AuthenticatedActionTag}
 	agent.Input = contracts.Object(map[string]*contracts.Schema{"after": uuid})
 	return []registry.Entry{
 		{Definition: machine, Handler: contracts.Handler{Execute: s.listMachineCredentials}},

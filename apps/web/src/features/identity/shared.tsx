@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { useConfiguration } from "@/features/governance/runtime";
 import { useSession } from "./auth";
 import { useMemo, useState, type ReactNode, type CSSProperties } from "react";
@@ -232,25 +233,6 @@ export function ShortDate({ value }: { value: string }) {
     </time>
   );
 }
-export function PageHeading({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="admin-page-heading">
-      <div>
-        <h1>{title}</h1>
-        <p>{subtitle}</p>
-      </div>
-      <div className="heading-actions">{children}</div>
-    </div>
-  );
-}
 export function ErrorBanner({
   error,
   onRetry,
@@ -264,7 +246,9 @@ export function ErrorBanner({
       <AlertCircle size={17} />
       <span>{errorText(error, t)}</span>
       {onRetry && (
-        <button onClick={onRetry}>{t("admin:feedback.retry")}</button>
+        <Button variant="ghost" onClick={onRetry}>
+          {t("admin:feedback.retry")}
+        </Button>
       )}
     </div>
   );
@@ -281,9 +265,13 @@ export function SuccessNotice({
     <div className="admin-toast" role="status">
       <Check size={17} />
       {message}
-      <button onClick={onClose} aria-label={t("admin:actions.close")}>
+      <Button
+        variant="ghost"
+        onClick={onClose}
+        aria-label={t("admin:actions.close")}
+      >
         <X size={15} />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -317,9 +305,13 @@ export function RowActions({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button className="row-more" aria-label={t("admin:fields.actions")}>
+          <Button
+            variant="ghost"
+            className="row-more"
+            aria-label={t("admin:fields.actions")}
+          >
             <MoreHorizontal size={18} />
-          </button>
+          </Button>
         }
       />
       <DropdownMenuContent align="end">
@@ -439,16 +431,15 @@ export function DataTable<T extends { id: number | string }>({
               <TableRow key={group.id}>
                 {selectable && (
                   <TableHead className="selection-cell">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={t("admin:actions.selectAll")}
                       checked={
                         visible.length > 0 &&
                         visible.every((row) => selected.has(row.id))
                       }
-                      onChange={(event) =>
+                      onCheckedChange={(checked) =>
                         setSelected(
-                          event.target.checked
+                          checked
                             ? new Set(visible.map((row) => row.id))
                             : new Set(),
                         )
@@ -504,11 +495,10 @@ export function DataTable<T extends { id: number | string }>({
               >
                 {selectable && (
                   <TableCell className="selection-cell">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={t("admin:accounts.details")}
                       checked={selected.has(row.original.id)}
-                      onChange={() => toggle(row.original.id)}
+                      onCheckedChange={() => toggle(row.original.id)}
                     />
                   </TableCell>
                 )}

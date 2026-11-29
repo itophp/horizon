@@ -76,7 +76,7 @@ func settingsChangeFormProps(include func(governance.Definition) bool, saveLabel
 func workspaceSettingsForm(active ar.Expression, include func(governance.Definition) bool) ar.Node {
 	props, hasBranding := settingsChangeFormProps(include, "governance:draft")
 	props["reasonKey"] = "governance:reason"
-	editAllowed := permits("settings:update")
+	editAllowed := permits("settings.draft.create")
 	editor := componentNode("workspace-config-editor", "change-list-form", "$"+workspaceSettingsData, props, ar.EventBinding{
 		Event: "submit", Action: "invoke", Target: "settings.draft.create@1.0.0", When: &editAllowed,
 		Payload: objectValue(
@@ -88,7 +88,7 @@ func workspaceSettingsForm(active ar.Expression, include func(governance.Definit
 	})
 	componentOf(editor).Bindings = []ar.Mapping{mapping("disabled", operation("not", editAllowed))}
 	if hasBranding {
-		componentOf(editor).Bindings = append(componentOf(editor).Bindings, mapping("optionData", objectValue(mapping("brandingLogo", operation("if", permits("files:read"),
+		componentOf(editor).Bindings = append(componentOf(editor).Bindings, mapping("optionData", objectValue(mapping("brandingLogo", operation("if", permits("file.list.read"),
 			operation("filter", fieldPath("data."+workspaceLogoData), same("record.purpose", "logo")),
 			constant(nil),
 		)))))
@@ -146,7 +146,7 @@ func workspaceSettingsContent(active ar.Expression, version string) ar.Node {
 		children = append([]ar.Node{workspaceSettingsToolbar()}, children...)
 	}
 	root := layoutNode("workspace-config-content", ar.LayoutProps{Gap: "16px"}, children...)
-	allowed := permits("settings:read")
+	allowed := permits("settings.workspace.read")
 	root.Layout.Visible = &allowed
 	root.Layout.Data = []ar.DataSpec{
 		{ID: workspaceSettingsData, Provider: "workspace-settings", EnabledWhen: &active, NonBlocking: true, PollMs: 5000},
@@ -161,7 +161,7 @@ func workspaceSettingsToolbar() ar.Node {
 	componentOf(revision).Bindings = []ar.Mapping{mapping("values", objectValue(
 		mapping("version", fieldPath("record.revision")),
 	))}
-	exportAllowed := permits("settings:export")
+	exportAllowed := permits("settings.export.read")
 	export := componentNode("workspace-settings-export", "button", "", viewProps{
 		"labelKey": "governance:export", "variant": "outline", "hideInPreview": true,
 	}, ar.EventBinding{
@@ -179,15 +179,15 @@ func workspaceDrafts() ar.Node {
 		operation("and", same("record.status", "pending"), operation("eq", fieldPath("record.draftId"), fieldPath("event.id"))),
 	))
 	table := workspaceChangeTable("drafts", "baseRevision", []viewProps{
-		{"id": "publish", "labelKey": "governance:publish", "permission": "settings:publish", "disabled": pending, "className": "ai-button is-ghost"},
-		{"id": "schedule", "labelKey": "governance:schedulePublish", "permission": "settings:publish", "disabled": pending, "className": "ai-button is-ghost"},
+		{"id": "publish", "labelKey": "governance:publish", "permission": "settings.draft.publish", "disabled": pending, "className": "ai-button is-ghost"},
+		{"id": "schedule", "labelKey": "governance:schedulePublish", "permission": "settings.schedule.create", "disabled": pending, "className": "ai-button is-ghost"},
 	}, workspaceSelectAction("publish"), workspaceSelectAction("schedule"))
 	return browserCard("workspace-drafts", "governance:drafts", "", table)
 }
 
 func workspaceHistory() ar.Node {
 	table := workspaceChangeTable("history", "revision", []viewProps{
-		{"id": "rollback", "labelKey": "governance:rollback", "permission": "settings:rollback", "className": "ai-button is-ghost"},
+		{"id": "rollback", "labelKey": "governance:rollback", "permission": "settings.history.rollback", "className": "ai-button is-ghost"},
 	}, workspaceSelectAction("rollback"))
 	return browserCard("workspace-history", "governance:history", "", table)
 }
@@ -227,7 +227,7 @@ func workspaceSelectAction(kind string) ar.EventBinding {
 }
 
 func workspaceScheduleQueue() ar.Node {
-	cancel := operation("and", same("event.action", "cancel"), permits("settings:publish"), same("event.item.status", "pending"))
+	cancel := operation("and", same("event.action", "cancel"), permits("settings.schedule.cancel"), same("event.item.status", "pending"))
 	key := fieldPath("event.operationKey")
 	table := componentNode("workspace-schedules-table", "content-table", "$"+workspaceSchedulesData, viewProps{
 		"emptyKey": "governance:empty",
@@ -239,7 +239,7 @@ func workspaceScheduleQueue() ar.Node {
 			{"labelKey": "governance:scheduleFinished", "fields": []viewProps{{"path": "finishedAt", "format": "dateTime"}}},
 			{"labelKey": "governance:scheduleResult", "fields": []viewProps{{"path": "errorCode", "labelPrefix": "governance:scheduleErrors."}}},
 			{"labelKey": "governance:cancelSchedule", "actions": []viewProps{
-				{"id": "cancel", "labelKey": "governance:cancelSchedule", "permission": "settings:publish",
+				{"id": "cancel", "labelKey": "governance:cancelSchedule", "permission": "settings.schedule.cancel",
 					"visible": same("record.status", "pending"), "className": "ai-button is-ghost"},
 			}},
 		},

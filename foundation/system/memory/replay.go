@@ -15,7 +15,7 @@ func (m *Module) replay(ctx context.Context, tx pgx.Tx, in contracts.Input) (con
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:replay") {
+	if !p.Can("memory.ingestion.replay") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	eventID, _ := in["eventId"].(string)
@@ -34,7 +34,7 @@ func (m *Module) replayRange(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:replay") {
+	if !p.Can("memory.ingestion.replay_range") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	first, last, limit := valueInt(in["firstSourceId"]), valueInt(in["lastSourceId"]), valueInt(in["limit"])

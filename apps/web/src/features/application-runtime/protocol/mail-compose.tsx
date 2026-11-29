@@ -1,3 +1,4 @@
+import { FormChoiceSelect } from "@/components/shared/form-choice-select";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -7,10 +8,6 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { FormField } from "@/components/shared/form-field";
 import { ApiError } from "@/api/client/request";
 import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
@@ -171,21 +168,22 @@ export function ComposePanel({
       <fieldset disabled={readOnly || isSubmitting}>
         <div className="mail-compose-fields">
           <FormField label={t("compose.from")} wide>
-            <NativeSelect
+            <FormChoiceSelect
               className="w-full"
-              {...form.register("mailboxId", { valueAsNumber: true })}
-            >
-              {!defaultMailbox && (
-                <NativeSelectOption value={0}>
-                  {t("compose.noMailbox")}
-                </NativeSelectOption>
-              )}
-              {activeMailboxes.map((mailbox) => (
-                <NativeSelectOption key={mailbox.id} value={mailbox.id}>
-                  {mailbox.emailAddress}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              control={form.control}
+              name="mailboxId"
+              asNumber
+              disabled={readOnly || isSubmitting}
+              options={[
+                ...(!defaultMailbox
+                  ? [{ value: "0", label: t("compose.noMailbox") }]
+                  : []),
+                ...activeMailboxes.map((mailbox) => ({
+                  value: String(mailbox.id),
+                  label: mailbox.emailAddress,
+                })),
+              ]}
+            />
           </FormField>
           <FormField label={t("compose.to")} error={errors.to?.message}>
             <Input {...form.register("to")} />
@@ -260,7 +258,6 @@ export function ComposePanel({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="submit"
-            className="mail-compose-send"
             disabled={readOnly || isSubmitting || uploading || !defaultMailbox}
           >
             {isSubmitting ? (
@@ -277,7 +274,7 @@ export function ComposePanel({
               <Paperclip className="size-4" />
             )}
             <span>{t("compose.attachments")}</span>
-            <input
+            <Input
               className="sr-only"
               type="file"
               multiple

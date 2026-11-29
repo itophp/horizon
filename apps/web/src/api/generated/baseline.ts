@@ -22,6 +22,8 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AIApprovalContinuation,
+  AIAttachment,
   AIConversation,
   AIRun,
   AIRunEvent,
@@ -57,6 +59,7 @@ import type {
   HealthResponseBody,
   IAMProblem,
   IngestRequestBody,
+  InvokeAnonymousRequestBody,
   InvokeMachineRequestBody,
   InvokeRequestBody,
   KnowledgeDocument,
@@ -2351,6 +2354,379 @@ export function useAiRunDetail<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type aiRunAttachmentResponse200 = {
+  data: AIAttachment;
+  status: 200;
+};
+
+export type aiRunAttachmentResponse400 = {
+  data: IAMProblem;
+  status: 400;
+};
+
+export type aiRunAttachmentResponse401 = {
+  data: IAMProblem;
+  status: 401;
+};
+
+export type aiRunAttachmentResponse403 = {
+  data: IAMProblem;
+  status: 403;
+};
+
+export type aiRunAttachmentResponse404 = {
+  data: IAMProblem;
+  status: 404;
+};
+
+export type aiRunAttachmentResponse500 = {
+  data: IAMProblem;
+  status: 500;
+};
+
+export type aiRunAttachmentResponse503 = {
+  data: IAMProblem;
+  status: 503;
+};
+
+export type aiRunAttachmentResponseSuccess = aiRunAttachmentResponse200 & {
+  headers: Headers;
+};
+export type aiRunAttachmentResponseError = (
+  | aiRunAttachmentResponse400
+  | aiRunAttachmentResponse401
+  | aiRunAttachmentResponse403
+  | aiRunAttachmentResponse404
+  | aiRunAttachmentResponse500
+  | aiRunAttachmentResponse503
+) & {
+  headers: Headers;
+};
+
+export type aiRunAttachmentResponse =
+  aiRunAttachmentResponseSuccess | aiRunAttachmentResponseError;
+
+export const getAiRunAttachmentUrl = (id: number) => {
+  return `/api/ai/runs/${id}/attachment`;
+};
+
+/**
+ * Read the original attachment from a task owned by the caller's current identity.
+ * @summary runAttachment ai
+ */
+export const aiRunAttachment = async (
+  id: number,
+  options?: Parameters<typeof request>[1],
+): Promise<aiRunAttachmentResponse> => {
+  return request<aiRunAttachmentResponse>(getAiRunAttachmentUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAiRunAttachmentQueryKey = (id: number) => {
+  return [`/api/ai/runs/${id}/attachment`] as const;
+};
+
+export const getAiRunAttachmentQueryOptions = <
+  TData = Awaited<ReturnType<typeof aiRunAttachment>>,
+  TError = IAMProblem,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof aiRunAttachment>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAiRunAttachmentQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof aiRunAttachment>>> = ({
+    signal,
+  }) => aiRunAttachment(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof aiRunAttachment>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AiRunAttachmentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof aiRunAttachment>>
+>;
+export type AiRunAttachmentQueryError = IAMProblem;
+
+export function useAiRunAttachment<
+  TData = Awaited<ReturnType<typeof aiRunAttachment>>,
+  TError = IAMProblem,
+>(
+  id: number,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof aiRunAttachment>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof aiRunAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof aiRunAttachment>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAiRunAttachment<
+  TData = Awaited<ReturnType<typeof aiRunAttachment>>,
+  TError = IAMProblem,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof aiRunAttachment>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof aiRunAttachment>>,
+          TError,
+          Awaited<ReturnType<typeof aiRunAttachment>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAiRunAttachment<
+  TData = Awaited<ReturnType<typeof aiRunAttachment>>,
+  TError = IAMProblem,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof aiRunAttachment>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary runAttachment ai
+ */
+
+export function useAiRunAttachment<
+  TData = Awaited<ReturnType<typeof aiRunAttachment>>,
+  TError = IAMProblem,
+>(
+  id: number,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof aiRunAttachment>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getAiRunAttachmentQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type aiContinueAfterApprovalsResponse200 = {
+  data: AIApprovalContinuation;
+  status: 200;
+};
+
+export type aiContinueAfterApprovalsResponse400 = {
+  data: IAMProblem;
+  status: 400;
+};
+
+export type aiContinueAfterApprovalsResponse401 = {
+  data: IAMProblem;
+  status: 401;
+};
+
+export type aiContinueAfterApprovalsResponse403 = {
+  data: IAMProblem;
+  status: 403;
+};
+
+export type aiContinueAfterApprovalsResponse404 = {
+  data: IAMProblem;
+  status: 404;
+};
+
+export type aiContinueAfterApprovalsResponse500 = {
+  data: IAMProblem;
+  status: 500;
+};
+
+export type aiContinueAfterApprovalsResponse503 = {
+  data: IAMProblem;
+  status: 503;
+};
+
+export type aiContinueAfterApprovalsResponseSuccess =
+  aiContinueAfterApprovalsResponse200 & {
+    headers: Headers;
+  };
+export type aiContinueAfterApprovalsResponseError = (
+  | aiContinueAfterApprovalsResponse400
+  | aiContinueAfterApprovalsResponse401
+  | aiContinueAfterApprovalsResponse403
+  | aiContinueAfterApprovalsResponse404
+  | aiContinueAfterApprovalsResponse500
+  | aiContinueAfterApprovalsResponse503
+) & {
+  headers: Headers;
+};
+
+export type aiContinueAfterApprovalsResponse =
+  | aiContinueAfterApprovalsResponseSuccess
+  | aiContinueAfterApprovalsResponseError;
+
+export const getAiContinueAfterApprovalsUrl = (id: number) => {
+  return `/api/ai/runs/${id}/continue-after-approvals`;
+};
+
+/**
+ * Continue an authorized conversation after all of the turn's approvals have settled. Repeated requests return the same follow-up.
+ * @summary continueAfterApprovals ai
+ */
+export const aiContinueAfterApprovals = async (
+  id: number,
+  options?: Parameters<typeof request>[1],
+): Promise<aiContinueAfterApprovalsResponse> => {
+  return request<aiContinueAfterApprovalsResponse>(
+    getAiContinueAfterApprovalsUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getAiContinueAfterApprovalsMutationKey = () =>
+  ["aiContinueAfterApprovals"] as const;
+
+export const getAiContinueAfterApprovalsMutationOptions = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof aiContinueAfterApprovals>>,
+    TError,
+    AiContinueAfterApprovalsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof request>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof aiContinueAfterApprovals>>,
+  TError,
+  AiContinueAfterApprovalsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAiContinueAfterApprovalsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof aiContinueAfterApprovals>>,
+    AiContinueAfterApprovalsMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return aiContinueAfterApprovals(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AiContinueAfterApprovalsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof aiContinueAfterApprovals>>
+>;
+
+export type AiContinueAfterApprovalsMutationError = IAMProblem;
+export type AiContinueAfterApprovalsMutationVariables = { id: number };
+
+/**
+ * @summary continueAfterApprovals ai
+ */
+export const useAiContinueAfterApprovals = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof aiContinueAfterApprovals>>,
+      TError,
+      AiContinueAfterApprovalsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof aiContinueAfterApprovals>>,
+  TError,
+  AiContinueAfterApprovalsMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getAiContinueAfterApprovalsMutationOptions(options),
+    queryClient,
+  );
+};
 
 export type aiRunEventsResponse200 = {
   data: AIRunEvent;
@@ -7399,8 +7775,8 @@ export const getCapabilityInvocationsUrl = (
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/api/capabilities/invocations?${stringifiedParams}`
-    : `/api/capabilities/invocations`;
+    ? `/api/capabilities/history?${stringifiedParams}`
+    : `/api/capabilities/history`;
 };
 
 /**
@@ -7423,10 +7799,7 @@ export const capabilityInvocations = async (
 export const getCapabilityInvocationsQueryKey = (
   params?: CapabilityInvocationsParams,
 ) => {
-  return [
-    `/api/capabilities/invocations`,
-    ...(params ? [params] : []),
-  ] as const;
+  return [`/api/capabilities/history`, ...(params ? [params] : [])] as const;
 };
 
 export const getCapabilityInvocationsQueryOptions = <
@@ -7633,7 +8006,7 @@ export type capabilityInvocationResponse =
   capabilityInvocationResponseSuccess | capabilityInvocationResponseError;
 
 export const getCapabilityInvocationUrl = (invocationId: string) => {
-  return `/api/capabilities/invocations/${invocationId}`;
+  return `/api/capabilities/history/${invocationId}`;
 };
 
 /**
@@ -7654,7 +8027,7 @@ export const capabilityInvocation = async (
 };
 
 export const getCapabilityInvocationQueryKey = (invocationId: string) => {
-  return [`/api/capabilities/invocations/${invocationId}`] as const;
+  return [`/api/capabilities/history/${invocationId}`] as const;
 };
 
 export const getCapabilityInvocationQueryOptions = <
@@ -7809,183 +8182,6 @@ export function useCapabilityInvocation<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export type capabilityInvokeResponse200 = {
-  data: CapabilityResult;
-  status: 200;
-};
-
-export type capabilityInvokeResponse400 = {
-  data: IAMProblem;
-  status: 400;
-};
-
-export type capabilityInvokeResponse401 = {
-  data: IAMProblem;
-  status: 401;
-};
-
-export type capabilityInvokeResponse403 = {
-  data: IAMProblem;
-  status: 403;
-};
-
-export type capabilityInvokeResponse404 = {
-  data: IAMProblem;
-  status: 404;
-};
-
-export type capabilityInvokeResponse409 = {
-  data: IAMProblem;
-  status: 409;
-};
-
-export type capabilityInvokeResponse500 = {
-  data: IAMProblem;
-  status: 500;
-};
-
-export type capabilityInvokeResponse503 = {
-  data: IAMProblem;
-  status: 503;
-};
-
-export type capabilityInvokeResponseSuccess = capabilityInvokeResponse200 & {
-  headers: Headers;
-};
-export type capabilityInvokeResponseError = (
-  | capabilityInvokeResponse400
-  | capabilityInvokeResponse401
-  | capabilityInvokeResponse403
-  | capabilityInvokeResponse404
-  | capabilityInvokeResponse409
-  | capabilityInvokeResponse500
-  | capabilityInvokeResponse503
-) & {
-  headers: Headers;
-};
-
-export type capabilityInvokeResponse =
-  capabilityInvokeResponseSuccess | capabilityInvokeResponseError;
-
-export const getCapabilityInvokeUrl = (name: string) => {
-  return `/api/capabilities/${name}/invocations`;
-};
-
-/**
- * Invoke one capability through the full gateway pipeline.
- * @summary invoke capability
- */
-export const capabilityInvoke = async (
-  name: string,
-  invokeRequestBody: InvokeRequestBody,
-  options?: Parameters<typeof request>[1],
-): Promise<capabilityInvokeResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<
-      string | readonly string[] | undefined
-    >(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return request<capabilityInvokeResponse>(getCapabilityInvokeUrl(name), {
-    ...options,
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...getHeaders(options?.headers),
-    },
-    body: JSON.stringify(invokeRequestBody),
-  });
-};
-
-export const getCapabilityInvokeMutationKey = () =>
-  ["capabilityInvoke"] as const;
-
-export const getCapabilityInvokeMutationOptions = <
-  TError = IAMProblem,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof capabilityInvoke>>,
-    TError,
-    CapabilityInvokeMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof request>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof capabilityInvoke>>,
-  TError,
-  CapabilityInvokeMutationVariables,
-  TContext
-> => {
-  const mutationKey = getCapabilityInvokeMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof capabilityInvoke>>,
-    CapabilityInvokeMutationVariables
-  > = (props) => {
-    const { name, data } = props ?? {};
-
-    return capabilityInvoke(name, data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type CapabilityInvokeMutationResult = NonNullable<
-  Awaited<ReturnType<typeof capabilityInvoke>>
->;
-export type CapabilityInvokeMutationBody = InvokeRequestBody;
-export type CapabilityInvokeMutationError = IAMProblem;
-export type CapabilityInvokeMutationVariables = {
-  name: string;
-  data: InvokeRequestBody;
-};
-
-/**
- * @summary invoke capability
- */
-export const useCapabilityInvoke = <TError = IAMProblem, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof capabilityInvoke>>,
-      TError,
-      CapabilityInvokeMutationVariables,
-      TContext
-    >;
-    request?: SecondParameter<typeof request>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof capabilityInvoke>>,
-  TError,
-  CapabilityInvokeMutationVariables,
-  TContext
-> => {
-  return useMutation(getCapabilityInvokeMutationOptions(options), queryClient);
-};
-
 export type capabilityInvokeMachineResponse200 = {
   data: CapabilityResult;
   status: 200;
@@ -8046,7 +8242,7 @@ export type capabilityInvokeMachineResponse =
   capabilityInvokeMachineResponseSuccess | capabilityInvokeMachineResponseError;
 
 export const getCapabilityInvokeMachineUrl = (name: string) => {
-  return `/api/capabilities/${name}/machine-invocations`;
+  return `/api/capabilities/machine/${name}`;
 };
 
 /**
@@ -8171,6 +8367,183 @@ export const useCapabilityInvokeMachine = <
     getCapabilityInvokeMachineMutationOptions(options),
     queryClient,
   );
+};
+
+export type capabilityInvokeResponse200 = {
+  data: CapabilityResult;
+  status: 200;
+};
+
+export type capabilityInvokeResponse400 = {
+  data: IAMProblem;
+  status: 400;
+};
+
+export type capabilityInvokeResponse401 = {
+  data: IAMProblem;
+  status: 401;
+};
+
+export type capabilityInvokeResponse403 = {
+  data: IAMProblem;
+  status: 403;
+};
+
+export type capabilityInvokeResponse404 = {
+  data: IAMProblem;
+  status: 404;
+};
+
+export type capabilityInvokeResponse409 = {
+  data: IAMProblem;
+  status: 409;
+};
+
+export type capabilityInvokeResponse500 = {
+  data: IAMProblem;
+  status: 500;
+};
+
+export type capabilityInvokeResponse503 = {
+  data: IAMProblem;
+  status: 503;
+};
+
+export type capabilityInvokeResponseSuccess = capabilityInvokeResponse200 & {
+  headers: Headers;
+};
+export type capabilityInvokeResponseError = (
+  | capabilityInvokeResponse400
+  | capabilityInvokeResponse401
+  | capabilityInvokeResponse403
+  | capabilityInvokeResponse404
+  | capabilityInvokeResponse409
+  | capabilityInvokeResponse500
+  | capabilityInvokeResponse503
+) & {
+  headers: Headers;
+};
+
+export type capabilityInvokeResponse =
+  capabilityInvokeResponseSuccess | capabilityInvokeResponseError;
+
+export const getCapabilityInvokeUrl = (name: string) => {
+  return `/api/capabilities/${name}`;
+};
+
+/**
+ * Invoke one capability through the full gateway pipeline.
+ * @summary invoke capability
+ */
+export const capabilityInvoke = async (
+  name: string,
+  invokeRequestBody: InvokeRequestBody,
+  options?: Parameters<typeof request>[1],
+): Promise<capabilityInvokeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return request<capabilityInvokeResponse>(getCapabilityInvokeUrl(name), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(invokeRequestBody),
+  });
+};
+
+export const getCapabilityInvokeMutationKey = () =>
+  ["capabilityInvoke"] as const;
+
+export const getCapabilityInvokeMutationOptions = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof capabilityInvoke>>,
+    TError,
+    CapabilityInvokeMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof request>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof capabilityInvoke>>,
+  TError,
+  CapabilityInvokeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCapabilityInvokeMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof capabilityInvoke>>,
+    CapabilityInvokeMutationVariables
+  > = (props) => {
+    const { name, data } = props ?? {};
+
+    return capabilityInvoke(name, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CapabilityInvokeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof capabilityInvoke>>
+>;
+export type CapabilityInvokeMutationBody = InvokeRequestBody;
+export type CapabilityInvokeMutationError = IAMProblem;
+export type CapabilityInvokeMutationVariables = {
+  name: string;
+  data: InvokeRequestBody;
+};
+
+/**
+ * @summary invoke capability
+ */
+export const useCapabilityInvoke = <TError = IAMProblem, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof capabilityInvoke>>,
+      TError,
+      CapabilityInvokeMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof capabilityInvoke>>,
+  TError,
+  CapabilityInvokeMutationVariables,
+  TContext
+> => {
+  return useMutation(getCapabilityInvokeMutationOptions(options), queryClient);
 };
 
 export type systemEchoResponse200 = {
@@ -8799,3 +9172,191 @@ export function useBrandingLogo<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type capabilityInvokeAnonymousResponse200 = {
+  data: CapabilityResult;
+  status: 200;
+};
+
+export type capabilityInvokeAnonymousResponse400 = {
+  data: IAMProblem;
+  status: 400;
+};
+
+export type capabilityInvokeAnonymousResponse401 = {
+  data: IAMProblem;
+  status: 401;
+};
+
+export type capabilityInvokeAnonymousResponse403 = {
+  data: IAMProblem;
+  status: 403;
+};
+
+export type capabilityInvokeAnonymousResponse404 = {
+  data: IAMProblem;
+  status: 404;
+};
+
+export type capabilityInvokeAnonymousResponse409 = {
+  data: IAMProblem;
+  status: 409;
+};
+
+export type capabilityInvokeAnonymousResponse500 = {
+  data: IAMProblem;
+  status: 500;
+};
+
+export type capabilityInvokeAnonymousResponse503 = {
+  data: IAMProblem;
+  status: 503;
+};
+
+export type capabilityInvokeAnonymousResponseSuccess =
+  capabilityInvokeAnonymousResponse200 & {
+    headers: Headers;
+  };
+export type capabilityInvokeAnonymousResponseError = (
+  | capabilityInvokeAnonymousResponse400
+  | capabilityInvokeAnonymousResponse401
+  | capabilityInvokeAnonymousResponse403
+  | capabilityInvokeAnonymousResponse404
+  | capabilityInvokeAnonymousResponse409
+  | capabilityInvokeAnonymousResponse500
+  | capabilityInvokeAnonymousResponse503
+) & {
+  headers: Headers;
+};
+
+export type capabilityInvokeAnonymousResponse =
+  | capabilityInvokeAnonymousResponseSuccess
+  | capabilityInvokeAnonymousResponseError;
+
+export const getCapabilityInvokeAnonymousUrl = (name: string) => {
+  return `/api/public/capabilities/${name}`;
+};
+
+/**
+ * Invoke an explicitly public capability version in the deployment's public workspace.
+ * @summary invoke_anonymous capability
+ */
+export const capabilityInvokeAnonymous = async (
+  name: string,
+  invokeAnonymousRequestBody: InvokeAnonymousRequestBody,
+  options?: Parameters<typeof request>[1],
+): Promise<capabilityInvokeAnonymousResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return request<capabilityInvokeAnonymousResponse>(
+    getCapabilityInvokeAnonymousUrl(name),
+    {
+      ...options,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(invokeAnonymousRequestBody),
+    },
+  );
+};
+
+export const getCapabilityInvokeAnonymousMutationKey = () =>
+  ["capabilityInvokeAnonymous"] as const;
+
+export const getCapabilityInvokeAnonymousMutationOptions = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof capabilityInvokeAnonymous>>,
+    TError,
+    CapabilityInvokeAnonymousMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof request>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof capabilityInvokeAnonymous>>,
+  TError,
+  CapabilityInvokeAnonymousMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCapabilityInvokeAnonymousMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof capabilityInvokeAnonymous>>,
+    CapabilityInvokeAnonymousMutationVariables
+  > = (props) => {
+    const { name, data } = props ?? {};
+
+    return capabilityInvokeAnonymous(name, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CapabilityInvokeAnonymousMutationResult = NonNullable<
+  Awaited<ReturnType<typeof capabilityInvokeAnonymous>>
+>;
+export type CapabilityInvokeAnonymousMutationBody = InvokeAnonymousRequestBody;
+export type CapabilityInvokeAnonymousMutationError = IAMProblem;
+export type CapabilityInvokeAnonymousMutationVariables = {
+  name: string;
+  data: InvokeAnonymousRequestBody;
+};
+
+/**
+ * @summary invoke_anonymous capability
+ */
+export const useCapabilityInvokeAnonymous = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof capabilityInvokeAnonymous>>,
+      TError,
+      CapabilityInvokeAnonymousMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof capabilityInvokeAnonymous>>,
+  TError,
+  CapabilityInvokeAnonymousMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getCapabilityInvokeAnonymousMutationOptions(options),
+    queryClient,
+  );
+};

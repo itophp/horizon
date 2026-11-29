@@ -67,12 +67,14 @@ type ChatResponseBody struct {
 // AgentResponseBody is the type of the "assistant" service "agent" endpoint
 // HTTP response body.
 type AgentResponseBody struct {
-	Content     string   `form:"content" json:"content" xml:"content"`
-	Tools       []string `form:"tools" json:"tools" xml:"tools"`
-	Model       string   `form:"model" json:"model" xml:"model"`
-	Mode        string   `form:"mode" json:"mode" xml:"mode"`
-	RunID       *int64   `form:"runId,omitempty" json:"runId,omitempty" xml:"runId,omitempty"`
-	ResumeToken *string  `form:"resumeToken,omitempty" json:"resumeToken,omitempty" xml:"resumeToken,omitempty"`
+	Content string   `form:"content" json:"content" xml:"content"`
+	Tools   []string `form:"tools" json:"tools" xml:"tools"`
+	// Pending capability confirmations belonging to this response.
+	ApprovalIds []int64 `form:"approvalIds,omitempty" json:"approvalIds,omitempty" xml:"approvalIds,omitempty"`
+	Model       string  `form:"model" json:"model" xml:"model"`
+	Mode        string  `form:"mode" json:"mode" xml:"mode"`
+	RunID       *int64  `form:"runId,omitempty" json:"runId,omitempty" xml:"runId,omitempty"`
+	ResumeToken *string `form:"resumeToken,omitempty" json:"resumeToken,omitempty" xml:"resumeToken,omitempty"`
 	// One WebMCP call to execute in the originating browser before resuming this
 	// task.
 	PageCall *AssistantToolCallResponseBody `form:"pageCall,omitempty" json:"pageCall,omitempty" xml:"pageCall,omitempty"`
@@ -81,12 +83,14 @@ type AgentResponseBody struct {
 // WorkflowResponseBody is the type of the "assistant" service "workflow"
 // endpoint HTTP response body.
 type WorkflowResponseBody struct {
-	Content     string   `form:"content" json:"content" xml:"content"`
-	Tools       []string `form:"tools" json:"tools" xml:"tools"`
-	Model       string   `form:"model" json:"model" xml:"model"`
-	Mode        string   `form:"mode" json:"mode" xml:"mode"`
-	RunID       *int64   `form:"runId,omitempty" json:"runId,omitempty" xml:"runId,omitempty"`
-	ResumeToken *string  `form:"resumeToken,omitempty" json:"resumeToken,omitempty" xml:"resumeToken,omitempty"`
+	Content string   `form:"content" json:"content" xml:"content"`
+	Tools   []string `form:"tools" json:"tools" xml:"tools"`
+	// Pending capability confirmations belonging to this response.
+	ApprovalIds []int64 `form:"approvalIds,omitempty" json:"approvalIds,omitempty" xml:"approvalIds,omitempty"`
+	Model       string  `form:"model" json:"model" xml:"model"`
+	Mode        string  `form:"mode" json:"mode" xml:"mode"`
+	RunID       *int64  `form:"runId,omitempty" json:"runId,omitempty" xml:"runId,omitempty"`
+	ResumeToken *string `form:"resumeToken,omitempty" json:"resumeToken,omitempty" xml:"resumeToken,omitempty"`
 	// One WebMCP call to execute in the originating browser before resuming this
 	// task.
 	PageCall *AssistantToolCallResponseBody `form:"pageCall,omitempty" json:"pageCall,omitempty" xml:"pageCall,omitempty"`
@@ -384,6 +388,12 @@ func NewAgentResponseBody(res *assistant.AssistantAgentReply) *AgentResponseBody
 	} else {
 		body.Tools = []string{}
 	}
+	if res.ApprovalIds != nil {
+		body.ApprovalIds = make([]int64, len(res.ApprovalIds))
+		for i, val := range res.ApprovalIds {
+			body.ApprovalIds[i] = val
+		}
+	}
 	if res.PageCall != nil {
 		body.PageCall = marshalAssistantAssistantToolCallToAssistantToolCallResponseBody(res.PageCall)
 	}
@@ -407,6 +417,12 @@ func NewWorkflowResponseBody(res *assistant.AssistantAgentReply) *WorkflowRespon
 		}
 	} else {
 		body.Tools = []string{}
+	}
+	if res.ApprovalIds != nil {
+		body.ApprovalIds = make([]int64, len(res.ApprovalIds))
+		for i, val := range res.ApprovalIds {
+			body.ApprovalIds[i] = val
+		}
 	}
 	if res.PageCall != nil {
 		body.PageCall = marshalAssistantAssistantToolCallToAssistantToolCallResponseBody(res.PageCall)

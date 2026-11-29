@@ -10,7 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"horizon/applications/example"
-	"horizon/applications/identity"
+	identityapp "horizon/applications/identity"
+	"horizon/applications/knowledge"
 	"horizon/applications/mail"
 	"horizon/applications/projects"
 	ar "horizon/foundation/kernel/applicationruntime"
@@ -60,10 +61,10 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 		// Application-domain wiring for platform services; see the
 		// Registration field docs. The names are deployment composition data.
 		MemoryActivityPages:    []string{"projects"},
-		MemoryProjectWrite:     "projects:write",
+		MemoryProjectWrite:     "project.update",
 		MemoryProjectAuthority: "project.get@1.0.0",
 		MemoryEntityScopes: []app.MemoryEntityScope{{
-			Resource: "example_record", Permission: "example:read", AggregateType: "example_record", Authority: "example.record.get@1.0.0",
+			Resource: "example_record", Permission: "example.record.get", AggregateType: "example_record", Authority: "example.record.get@1.0.0",
 		}},
 	}
 }
@@ -81,6 +82,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	core.Identity.ConfigureAccountProfileWriter(identityapp.StoreAccountProfile)
 	manager := plugin.New(
 		identityapp.Plugin{IAM: core.Identity},
+		knowledge.Plugin{},
 		projects.Plugin{Module: projects.New(core.Pool)},
 		mail.Plugin{Module: mail.New(core, mailOptions)},
 		example.Plugin{Module: exampleModule},
@@ -88,7 +90,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	if err := manager.Register(context.Background()); err != nil {
 		panic(err)
 	}
-	if err := identity.New(nil, false).ConfigurePluginPermissions(manager.Catalog.Permissions); err != nil {
+	if err := identity.New(nil, false).ConfigurePluginPermissions(manager.Catalog); err != nil {
 		panic(err)
 	}
 	governance.RegisterDefinitions(PluginSettings(manager)...)

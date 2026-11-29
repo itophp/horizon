@@ -16,14 +16,16 @@ import (
 
 // Endpoints wraps the "ai" service endpoints.
 type Endpoints struct {
-	Status             goa.Endpoint
-	Run                goa.Endpoint
-	RunStream          goa.Endpoint
-	Runs               goa.Endpoint
-	Conversations      goa.Endpoint
-	RunEvents          goa.Endpoint
-	RunDetail          goa.Endpoint
-	UpdateConversation goa.Endpoint
+	Status                 goa.Endpoint
+	Run                    goa.Endpoint
+	RunStream              goa.Endpoint
+	Runs                   goa.Endpoint
+	Conversations          goa.Endpoint
+	RunEvents              goa.Endpoint
+	RunDetail              goa.Endpoint
+	RunAttachment          goa.Endpoint
+	ContinueAfterApprovals goa.Endpoint
+	UpdateConversation     goa.Endpoint
 }
 
 // RunStreamEndpointInput holds both the payload and the server stream of the
@@ -49,14 +51,16 @@ func NewEndpoints(s Service) *Endpoints {
 	// Casting service to Auther interface
 	a := s.(Auther)
 	return &Endpoints{
-		Status:             NewStatusEndpoint(s, a.APIKeyAuth),
-		Run:                NewRunEndpoint(s, a.APIKeyAuth),
-		RunStream:          NewRunStreamEndpoint(s, a.APIKeyAuth),
-		Runs:               NewRunsEndpoint(s, a.APIKeyAuth),
-		Conversations:      NewConversationsEndpoint(s, a.APIKeyAuth),
-		RunEvents:          NewRunEventsEndpoint(s, a.APIKeyAuth),
-		RunDetail:          NewRunDetailEndpoint(s, a.APIKeyAuth),
-		UpdateConversation: NewUpdateConversationEndpoint(s, a.APIKeyAuth),
+		Status:                 NewStatusEndpoint(s, a.APIKeyAuth),
+		Run:                    NewRunEndpoint(s, a.APIKeyAuth),
+		RunStream:              NewRunStreamEndpoint(s, a.APIKeyAuth),
+		Runs:                   NewRunsEndpoint(s, a.APIKeyAuth),
+		Conversations:          NewConversationsEndpoint(s, a.APIKeyAuth),
+		RunEvents:              NewRunEventsEndpoint(s, a.APIKeyAuth),
+		RunDetail:              NewRunDetailEndpoint(s, a.APIKeyAuth),
+		RunAttachment:          NewRunAttachmentEndpoint(s, a.APIKeyAuth),
+		ContinueAfterApprovals: NewContinueAfterApprovalsEndpoint(s, a.APIKeyAuth),
+		UpdateConversation:     NewUpdateConversationEndpoint(s, a.APIKeyAuth),
 	}
 }
 
@@ -69,6 +73,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.Conversations = m(e.Conversations)
 	e.RunEvents = m(e.RunEvents)
 	e.RunDetail = m(e.RunDetail)
+	e.RunAttachment = m(e.RunAttachment)
+	e.ContinueAfterApprovals = m(e.ContinueAfterApprovals)
 	e.UpdateConversation = m(e.UpdateConversation)
 }
 
@@ -202,6 +208,44 @@ func NewRunDetailEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) goa.E
 			return nil, err
 		}
 		return s.RunDetail(ctx, p)
+	}
+}
+
+// NewRunAttachmentEndpoint returns an endpoint function that calls the method
+// "runAttachment" of service "ai".
+func NewRunAttachmentEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RunAttachmentPayload)
+		var err error
+		sc := security.APIKeyScheme{
+			Name:           "browser_session",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		ctx, err = authAPIKeyFn(ctx, string(p.Cookie), &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.RunAttachment(ctx, p)
+	}
+}
+
+// NewContinueAfterApprovalsEndpoint returns an endpoint function that calls
+// the method "continueAfterApprovals" of service "ai".
+func NewContinueAfterApprovalsEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ContinueAfterApprovalsPayload)
+		var err error
+		sc := security.APIKeyScheme{
+			Name:           "browser_session",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		ctx, err = authAPIKeyFn(ctx, string(p.Cookie), &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ContinueAfterApprovals(ctx, p)
 	}
 }
 

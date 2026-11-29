@@ -1,6 +1,14 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import { ChoiceSelect } from "@/components/shared/choice-select";
+import { FormChoiceSelect } from "@/components/shared/form-choice-select";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useForm, useFieldArray, useWatch } from "react-hook-form";
+import { Controller, useForm, useFieldArray, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
@@ -61,7 +69,7 @@ export function DictionarySection({
           {t("edit")}
         </Button>
         {revision === 0 &&
-          session.permissions.includes("dictionaries:delete") && (
+          session.permissions.includes("dictionary.delete") && (
             <Button
               variant="ghost"
               aria-label={t("remove")}
@@ -78,7 +86,8 @@ export function DictionarySection({
       </div>
     );
   }
-  if (!session.permissions.includes("dictionaries:read")) return <NoAccess />;
+  if (!session.permissions.includes("dictionary.list.read"))
+    return <NoAccess />;
   return (
     <>
       <div className="standalone-toolbar">
@@ -96,7 +105,7 @@ export function DictionarySection({
               {t("dictionaries")}
             </Button>
           ) : (
-            session.permissions.includes("dictionaries:create") && (
+            session.permissions.includes("dictionary.draft.create") && (
               <Button onClick={() => setCreate(true)}>
                 <Plus size={16} />
                 {t("create")}
@@ -164,14 +173,14 @@ function DictionaryEditor({
             {t("references", { count: detail.references })}
           </span>
           <div className="heading-actions">
-            {session.permissions.includes("dictionaries:import") &&
+            {session.permissions.includes("dictionary.import.draft") &&
               detail.document.definition.kind !== "dynamic" && (
                 <Button variant="outline" onClick={() => setImporting(true)}>
                   <Upload size={15} />
                   {t("import")}
                 </Button>
               )}
-            {session.permissions.includes("dictionaries:export") &&
+            {session.permissions.includes("dictionary.export.read") &&
               detail.document.definition.kind !== "dynamic" &&
               ["csv", "json"].map((format) => (
                 <Button
@@ -285,9 +294,8 @@ function DictionaryForm({
   const task = useGovTask();
   const original = detail?.document;
   const d = original?.definition;
-  const writable = session.permissions.includes(
-    d ? "dictionaries:update" : "dictionaries:create",
-  );
+  // Creating and editing both save a draft of the dictionary definition.
+  const writable = session.permissions.includes("dictionary.draft.create");
   const form = useForm({
     resolver: zodResolver(dictionarySchema),
     defaultValues: {
@@ -361,63 +369,71 @@ function DictionaryForm({
           ))}
           <label>
             <span>{t("kind")}</span>
-            <select
-              {...form.register("kind")}
+            <FormChoiceSelect
+              control={form.control}
+              name="kind"
               disabled={!writable || !!d?.revision}
-            >
-              {["flat", "tree", "dynamic"].map((v) => (
-                <option value={v} key={v}>
-                  {t(v)}
-                </option>
-              ))}
-            </select>
+              options={["flat", "tree", "dynamic"].map((v) => ({
+                value: String(v),
+                label: t(v),
+              }))}
+            />
           </label>
           <label>
             <span>{t("status")}</span>
-            <select {...form.register("status")} disabled={!writable}>
-              <option value="active">{t("active")}</option>
-              <option value="inactive">{t("inactive")}</option>
-              <option value="archived">{t("archived")}</option>
-            </select>
+            <FormChoiceSelect
+              control={form.control}
+              name="status"
+              disabled={!writable}
+              options={[
+                { value: "active", label: t("active") },
+                { value: "inactive", label: t("inactive") },
+                { value: "archived", label: t("archived") },
+              ]}
+            />
           </label>
           {kind === "dynamic" && (
             <label>
               <span>{t("provider")}</span>
-              <select
-                {...form.register("provider")}
+              <FormChoiceSelect
+                control={form.control}
+                name="provider"
                 disabled={!writable || !!d?.revision}
-              >
-                <option value="">{t("select")}</option>
-                {["organizations", "departments", "roles", "accounts"].map(
-                  (p) => (
-                    <option key={p} value={p}>
-                      {t(`admin:nav.${p}`)}
-                    </option>
+                options={[
+                  { value: "", label: t("select") },
+                  ...["organizations", "departments", "roles", "accounts"].map(
+                    (p) => ({ value: String(p), label: t(`admin:nav.${p}`) }),
                   ),
-                )}
-              </select>
+                ]}
+              />
             </label>
           )}
           <label>
             <span>{t("visibility")}</span>
-            <select {...form.register("visibility")} disabled={!writable}>
-              <option value="shared">{t("shared")}</option>
-              <option value="management">{t("management")}</option>
-            </select>
+            <FormChoiceSelect
+              control={form.control}
+              name="visibility"
+              disabled={!writable}
+              options={[
+                { value: "shared", label: t("shared") },
+                { value: "management", label: t("management") },
+              ]}
+            />
           </label>
           <label>
             <span>{t("consumerPermission")}</span>
-            <select
-              {...form.register("consumerPermission")}
+            <FormChoiceSelect
+              control={form.control}
+              name="consumerPermission"
               disabled={!writable}
-            >
-              <option value="">{t("default")}</option>
-              {admin.catalog.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.code}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: t("default") },
+                ...admin.catalog.map((p) => ({
+                  value: String(p.code),
+                  label: p.code,
+                })),
+              ]}
+            />
           </label>
         </div>
         <label>
@@ -447,85 +463,99 @@ function DictionaryForm({
             {fields.fields.map((item, index) => {
               const stable = !!item.id;
               return (
-                <details
+                <Collapsible
                   key={item.fieldKey}
-                  open={!stable}
+                  defaultOpen={!stable}
                   className="gov-item"
                 >
-                  <summary>
+                  <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
                     <code>{watchedItems[index]?.code || t("code")}</code>
                     <span>{watchedItems[index]?.labelEn}</span>
-                  </summary>
-                  <div className="form-grid">
-                    {(
-                      [
-                        "code",
-                        "labelEn",
-                        "labelZh",
-                        "parentCode",
-                        "sort",
-                        "startsAt",
-                        "endsAt",
-                        "color",
-                        "icon",
-                        "descriptionEn",
-                        "descriptionZh",
-                      ] as const
-                    )
-                      .filter((key) => key !== "parentCode" || kind === "tree")
-                      .map((key) => (
-                        <label key={key}>
-                          <span>
-                            {t(
-                              key === "descriptionEn" || key === "descriptionZh"
-                                ? key === "descriptionEn"
-                                  ? "nameEn"
-                                  : "nameZh"
-                                : key,
-                            )}
-                          </span>
-                          <Input
-                            {...form.register(
-                              `items.${index}.${key}`,
-                              key === "sort" ? { valueAsNumber: true } : {},
-                            )}
-                            type={key === "sort" ? "number" : "text"}
-                            disabled={!writable || (key === "code" && stable)}
-                          />
-                        </label>
-                      ))}
-                    <label>
-                      <span>{t("status")}</span>
-                      <select
-                        {...form.register(`items.${index}.status`)}
-                        disabled={!writable}
-                      >
-                        {["active", "inactive", "archived"].map((v) => (
-                          <option key={v} value={v}>
-                            {t(v)}
-                          </option>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent keepMounted>
+                    <div className="form-grid">
+                      {(
+                        [
+                          "code",
+                          "labelEn",
+                          "labelZh",
+                          "parentCode",
+                          "sort",
+                          "startsAt",
+                          "endsAt",
+                          "color",
+                          "icon",
+                          "descriptionEn",
+                          "descriptionZh",
+                        ] as const
+                      )
+                        .filter(
+                          (key) => key !== "parentCode" || kind === "tree",
+                        )
+                        .map((key) => (
+                          <label key={key}>
+                            <span>
+                              {t(
+                                key === "descriptionEn" ||
+                                  key === "descriptionZh"
+                                  ? key === "descriptionEn"
+                                    ? "nameEn"
+                                    : "nameZh"
+                                  : key,
+                              )}
+                            </span>
+                            <Input
+                              {...form.register(
+                                `items.${index}.${key}`,
+                                key === "sort" ? { valueAsNumber: true } : {},
+                              )}
+                              type={key === "sort" ? "number" : "text"}
+                              disabled={!writable || (key === "code" && stable)}
+                            />
+                          </label>
                         ))}
-                      </select>
-                    </label>
-                    <label className="checkbox-label">
-                      <input
-                        type="checkbox"
-                        {...form.register(`items.${index}.isDefault`)}
-                        disabled={!writable}
-                      />
-                      {t("isDefault")}
-                    </label>
-                  </div>
-                  {!stable && writable && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => fields.remove(index)}
-                    >
-                      {t("remove")}
-                    </Button>
-                  )}
-                </details>
+                      <label>
+                        <span>{t("status")}</span>
+                        <FormChoiceSelect
+                          control={form.control}
+                          name={`items.${index}.status`}
+                          disabled={!writable}
+                          options={["active", "inactive", "archived"].map(
+                            (v) => ({
+                              value: String(v),
+                              label: t(v),
+                            }),
+                          )}
+                        />
+                      </label>
+                      <label className="checkbox-label">
+                        <Controller
+                          control={form.control}
+                          name={`items.${index}.isDefault`}
+                          render={({ field }) => (
+                            <Checkbox
+                              {...field}
+                              value={undefined}
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              disabled={!writable}
+                            />
+                          )}
+                        />
+                        {t("isDefault")}
+                      </label>
+                    </div>
+                    {!stable && writable && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => fields.remove(index)}
+                      >
+                        {t("remove")}
+                      </Button>
+                    )}
+                  </CollapsibleContent>
+                </Collapsible>
               );
             })}
           </div>
@@ -567,7 +597,7 @@ export function DictionaryOptions({
       dictionariesOptions(code, {
         language: i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : "en",
       }),
-    enabled: session.permissions.includes("dictionaries:use"),
+    enabled: session.permissions.includes("dictionary.options.read"),
     retry: false,
   });
   return (
@@ -576,24 +606,23 @@ export function DictionaryOptions({
       {q.error ? (
         <ErrorBanner error={q.error} />
       ) : (
-        <select
+        <ChoiceSelect
           aria-label={t("options")}
           defaultValue=""
-          onChange={(e) => onSelect?.(Number(e.target.value))}
-        >
-          <option value="">{t("select")}</option>
-          {q.data?.status === 200 &&
-            q.data.data.map((o) => (
-              <option
-                key={`${o.source}:${o.id}`}
-                value={o.id}
-                disabled={o.disabled}
-              >
-                {o.parentCode ? `${o.parentCode} / ` : ""}
-                {o.label}
-              </option>
-            ))}
-        </select>
+          onChange={(value) => onSelect?.(Number(value))}
+          options={[
+            { value: "", label: t("select") },
+            ...(q.data?.status === 200
+              ? q.data.data.map((option) => ({
+                  value: String(option.id),
+                  disabled: option.disabled,
+                  label: option.parentCode
+                    ? `${option.parentCode} / ${option.label}`
+                    : option.label,
+                }))
+              : []),
+          ]}
+        />
       )}
     </section>
   );

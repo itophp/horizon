@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator } from "@playwright/test";
 
 // The console and the browser fixtures share one entry point: every write is a
 // capability invocation, so a test cannot drift from what the UI actually calls.
@@ -8,7 +8,7 @@ export async function invoke<T>(
   name: string,
   input: Record<string, unknown>,
 ): Promise<T> {
-  const response = await request.post(`/api/capabilities/${name}/invocations`, {
+  const response = await request.post(`/api/capabilities/${name}`, {
     headers,
     data: { input, idempotencyKey: crypto.randomUUID() },
   });
@@ -35,4 +35,9 @@ export async function resetPreferences(
       { key: "display.theme", operation: "reset", value: "" },
     ],
   });
+}
+
+export async function chooseOption(select: Locator, name: string) {
+  await select.click();
+  await select.page().getByRole("option", { name, exact: true }).click();
 }

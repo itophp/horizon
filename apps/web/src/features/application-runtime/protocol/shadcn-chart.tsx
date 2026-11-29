@@ -1,4 +1,9 @@
 import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import {
   Area,
   AreaChart,
   Bar,
@@ -210,33 +215,37 @@ export function RuntimeChart(p: ComponentRendererProps) {
               </BarChart>
             )}
           </ChartContainer>
-          <details>
-            <summary>{t("components.chartData")}</summary>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("components.chartCategory")}</TableHead>
-                  {series.map(({ key, label }) => (
-                    <TableHead key={key}>{label}</TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map(({ name, values }, index) => (
-                  <TableRow key={index}>
-                    <TableCell>{name}</TableCell>
-                    {series.map(({ key }, index) => (
-                      <TableCell key={key}>
-                        {values[index] === null
-                          ? null
-                          : formatter.format(values[index])}
-                      </TableCell>
+          <Collapsible>
+            <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+              {t("components.chartData")}
+            </CollapsibleTrigger>
+            <CollapsibleContent keepMounted>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("components.chartCategory")}</TableHead>
+                    {series.map(({ key, label }) => (
+                      <TableHead key={key}>{label}</TableHead>
                     ))}
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </details>
+                </TableHeader>
+                <TableBody>
+                  {rows.map(({ name, values }, index) => (
+                    <TableRow key={index}>
+                      <TableCell>{name}</TableCell>
+                      {series.map(({ key }, index) => (
+                        <TableCell key={key}>
+                          {values[index] === null
+                            ? null
+                            : formatter.format(values[index])}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CollapsibleContent>
+          </Collapsible>
         </>
       )}
     </figure>

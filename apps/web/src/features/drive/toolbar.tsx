@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { FolderPlus, Upload } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -58,7 +59,7 @@ export function DriveToolbar({
             <FolderPlus />
             {t("drive:createFolder")}
           </Button>
-          <input
+          <Input
             ref={fileInput}
             type="file"
             multiple

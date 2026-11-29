@@ -16,9 +16,11 @@ type AnalysisState =
 export function MailAnalysis({
   event,
   emit,
+  pagination,
 }: {
   event: "recommend" | "analyze";
   emit: ComponentRendererProps["emit"];
+  pagination?: ReactNode;
 }) {
   const { t, i18n } = useTranslation("mail");
   const [state, setState] = useState<AnalysisState>({ status: "idle" });
@@ -46,25 +48,29 @@ export function MailAnalysis({
 
   return (
     <section className="grid gap-3 text-sm">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-describedby={hint}
-          disabled={state.status === "pending"}
-          onClick={() => void analyze()}
-        >
-          {state.status === "pending" ? (
-            <Spinner aria-hidden />
-          ) : (
-            <Sparkles aria-hidden />
-          )}
-          {t(recent ? "analysis.recommend" : "analysis.analyze")}
-        </Button>
-        <p id={hint} className="text-xs text-muted-foreground">
-          {t(recent ? "analysis.recommendHint" : "analysis.analyzeHint")}
-        </p>
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-7 max-w-full whitespace-normal"
+            aria-describedby={hint}
+            disabled={state.status === "pending"}
+            onClick={() => void analyze()}
+          >
+            {state.status === "pending" ? (
+              <Spinner aria-hidden />
+            ) : (
+              <Sparkles aria-hidden />
+            )}
+            {t(recent ? "analysis.recommend" : "analysis.analyze")}
+          </Button>
+          <p id={hint} className="text-xs text-muted-foreground">
+            {t(recent ? "analysis.recommendHint" : "analysis.analyzeHint")}
+          </p>
+        </div>
+        {pagination}
       </div>
       {state.status === "pending" && (
         <p role="status">{t("analysis.pending")}</p>

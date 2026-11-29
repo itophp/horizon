@@ -7,27 +7,29 @@ import { i18n, changeLanguage } from "@/i18n";
 import { runtimeFieldV2Schema } from "@/api/generated/runtime";
 import { BatchImport } from "./batch-import";
 import type { ComponentRendererProps } from "./component-registry";
+import type { ComponentSpec, ProtocolNode } from "./types";
 
 const applications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
 ) as {
   id: string;
   version: string;
-  protocol: { pages: { id: string; root: unknown }[] };
+  protocol: { pages: { id: string; root: ProtocolNode }[] };
 }[];
+
+function findImport(node: ProtocolNode): ComponentSpec | undefined {
+  if (node.component?.kind === "batch-import") return node.component;
+  return node.layout?.children?.map(findImport).find(Boolean);
+}
 
 function fields() {
   const page = applications
-    .find((app) => app.id === "projects" && app.version === "2.0.3")
+    .find((app) => app.id === "projects")
     ?.protocol.pages.find((page) => page.id === "project.import");
-  const children = (
-    page?.root as {
-      layout: { children: { component?: { props: { fields: unknown } } }[] };
-    }
-  ).layout.children;
+  if (!page) throw new Error("Project import page is missing");
   return runtimeFieldV2Schema
     .array()
-    .parse(children.find((node) => node.component)?.component?.props.fields);
+    .parse(findImport(page.root)?.props.fields);
 }
 
 function excel(count: number, extra: string[] = []) {

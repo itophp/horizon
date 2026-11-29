@@ -1,3 +1,10 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -67,8 +74,8 @@ export function RecordListField({
               ),
             );
           return (
-            <details className="gov-item" key={key} open={!stable}>
-              <summary>
+            <Collapsible className="gov-item" key={key} defaultOpen={!stable}>
+              <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
                 <code>
                   {String(
                     pathValue(value, field.rowTitlePath ?? "name") ||
@@ -80,76 +87,80 @@ export function RecordListField({
                     {String(pathValue(value, field.rowSubtitlePath) ?? "")}
                   </span>
                 )}
-              </summary>
-              <div className="form-grid">
-                {fields
-                  .filter((item) => !item.hidden)
-                  .map((item) => {
-                    const locked = disabled || (stable && item.lockStable);
-                    const current = value[item.name] ?? item.defaultValue ?? "";
-                    return (
-                      <label key={item.name}>
-                        <span>{t(item.labelKey)}</span>
-                        {item.type === "select" ? (
-                          <select
-                            value={String(current)}
-                            disabled={locked}
-                            onChange={(e) => update(item.name, e.target.value)}
-                          >
-                            {item.options?.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.labelKey
-                                  ? t(option.labelKey)
-                                  : (option.label ?? option.value)}
-                              </option>
-                            ))}
-                          </select>
-                        ) : item.type === "boolean" ? (
-                          <input
-                            type="checkbox"
-                            disabled={locked}
-                            checked={current === true}
-                            onChange={(e) =>
-                              update(item.name, e.target.checked)
-                            }
-                          />
-                        ) : (
-                          <Input
-                            type={item.type === "integer" ? "number" : "text"}
-                            value={String(current)}
-                            disabled={locked}
-                            required={item.required}
-                            pattern={item.pattern}
-                            minLength={item.minLength}
-                            maxLength={item.maxLength}
-                            onChange={(e) =>
-                              update(
-                                item.name,
-                                item.type === "integer"
-                                  ? Number(e.target.value)
-                                  : e.target.value,
-                              )
-                            }
-                          />
-                        )}
-                      </label>
-                    );
-                  })}
-              </div>
-              {!stable && !disabled && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() =>
-                    setRows((previous) =>
-                      previous.filter((row) => row.key !== key),
-                    )
-                  }
-                >
-                  {t(field.removeKey ?? "admin:actions.delete")}
-                </Button>
-              )}
-            </details>
+              </CollapsibleTrigger>
+              <CollapsibleContent keepMounted>
+                <div className="form-grid">
+                  {fields
+                    .filter((item) => !item.hidden)
+                    .map((item) => {
+                      const locked = disabled || (stable && item.lockStable);
+                      const current =
+                        value[item.name] ?? item.defaultValue ?? "";
+                      return (
+                        <label key={item.name}>
+                          <span>{t(item.labelKey)}</span>
+                          {item.type === "select" ? (
+                            <ChoiceSelect
+                              value={String(current)}
+                              disabled={locked}
+                              onChange={(nextValue) =>
+                                update(item.name, nextValue)
+                              }
+                              options={
+                                item.options?.map((option) => ({
+                                  value: String(option.value),
+                                  label: option.labelKey
+                                    ? t(option.labelKey)
+                                    : (option.label ?? option.value),
+                                })) ?? []
+                              }
+                            />
+                          ) : item.type === "boolean" ? (
+                            <Checkbox
+                              disabled={locked}
+                              checked={current === true}
+                              onCheckedChange={(checked) =>
+                                update(item.name, checked)
+                              }
+                            />
+                          ) : (
+                            <Input
+                              type={item.type === "integer" ? "number" : "text"}
+                              value={String(current)}
+                              disabled={locked}
+                              required={item.required}
+                              pattern={item.pattern}
+                              minLength={item.minLength}
+                              maxLength={item.maxLength}
+                              onChange={(e) =>
+                                update(
+                                  item.name,
+                                  item.type === "integer"
+                                    ? Number(e.target.value)
+                                    : e.target.value,
+                                )
+                              }
+                            />
+                          )}
+                        </label>
+                      );
+                    })}
+                </div>
+                {!stable && !disabled && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() =>
+                      setRows((previous) =>
+                        previous.filter((row) => row.key !== key),
+                      )
+                    }
+                  >
+                    {t(field.removeKey ?? "admin:actions.delete")}
+                  </Button>
+                )}
+              </CollapsibleContent>
+            </Collapsible>
           );
         })}
       </div>

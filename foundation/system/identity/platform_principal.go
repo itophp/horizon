@@ -73,7 +73,7 @@ func (s *Service) platformActor(ctx context.Context, q *dbgen.Queries) (*Princip
 
 func (s *Service) principalEntries() []registry.Entry {
 	const entity = "security_principal"
-	tags := []string{"identity", "manual-only", PlatformOperatorTag}
+	tags := []string{"identity", PlatformOperatorTag}
 	item := contracts.Object(map[string]*contracts.Schema{
 		"id": contracts.Str(36, 36), "kind": {Type: "string"}, "status": {Type: "string"},
 		"displayName": {Type: "string"}, "source": {Type: "string"}, "createdAt": {Type: "string"},
@@ -85,7 +85,7 @@ func (s *Service) principalEntries() []registry.Entry {
 	list.Input = contracts.Object(map[string]*contracts.Schema{
 		"targetTenantId": contracts.Str(1, 256), "after": contracts.Str(36, 36), "principalId": contracts.Str(36, 36),
 	}, "targetTenantId")
-	list.TransientResult, list.AllowedOrigins, list.Tags = true, []contracts.Origin{contracts.OriginHumanUI}, tags
+	list.TransientResult, list.Tags = true, tags
 
 	proof := readDefinition("identity.principal.reauthenticate", "Confirm principal management",
 		"Issue one single-use proof bound to the target tenant, target and reason.", entity, "access:manage",
@@ -96,7 +96,7 @@ func (s *Service) principalEntries() []registry.Entry {
 		"password":  contracts.Str(1, 128), "riskLevel": contracts.Enum("none", "elevated", "high"), "securityNotes": contracts.Str(0, 500),
 		"factor": contracts.Str(6, 32),
 	}, "targetTenantId", "target", "reason", "operation", "password")
-	proof.TransientResult, proof.AllowedOrigins, proof.Tags = true, []contracts.Origin{contracts.OriginHumanUI}, tags
+	proof.TransientResult, proof.Tags = true, tags
 	entries := []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.platformPrincipals}},
 		{Definition: proof, Handler: contracts.Handler{Execute: s.principalProof}},
@@ -119,7 +119,7 @@ func (s *Service) principalEntries() []registry.Entry {
 		definition := identityWrite(name, "Manage security principal", fmt.Sprintf("Apply %s to the selected principal with explicit platform authority.", action),
 			entity, "access:manage", []string{platformPrincipalChanged}, contracts.Object(fields, required...), "targetTenantId", "target", "reason")
 		definition.Output = contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36)}, "id")
-		definition.AllowedOrigins, definition.Tags = []contracts.Origin{contracts.OriginHumanUI}, tags
+		definition.Tags = tags
 		// The password and proof can never be queued or persisted in an approval.
 		definition.TransientResult = true
 		if action == "create" {

@@ -79,7 +79,7 @@ func (c iamClient) invoke(t *testing.T, name string, input any, csrf bool) *http
 		"input":          input,
 		"idempotencyKey": fmt.Sprintf("test-%d-%s", time.Now().UnixNano(), name),
 	}
-	return c.request(t, "POST", "/api/capabilities/"+name+"/invocations", body, csrf)
+	return c.request(t, "POST", "/api/capabilities/"+name, body, csrf)
 }
 
 func loginIAM(t *testing.T, handler http.Handler, username string) iamClient {
@@ -233,7 +233,7 @@ func TestPersistentIdentityAuthorization(t *testing.T) {
 	t.Run("origin and CSRF enforce write boundaries", func(t *testing.T) {
 		input := map[string]any{"id": initial.Organizations[0].ID}
 		checkStatus(t, root.invoke(t, "identity.organization.update", input, false), 403)
-		r := httptest.NewRequest("POST", "http://console.test/api/capabilities/identity.organization.update/invocations", strings.NewReader(`{"input":{}}`))
+		r := httptest.NewRequest("POST", "http://console.test/api/capabilities/identity.organization.update", strings.NewReader(`{"input":{}}`))
 		r.Header.Set("Origin", "https://attacker.test")
 		r.Header.Set("X-CSRF-Token", root.csrf)
 		r.AddCookie(root.cookie)
@@ -259,7 +259,7 @@ func TestPersistentIdentityAuthorization(t *testing.T) {
 		t.Fatalf("unexpected organization after renaming: %+v", renamed)
 	}
 
-	grants := []map[string]any{{"permission": "accounts:read", "effect": "allow", "scope": "ALL"}}
+	grants := []map[string]any{{"permission": "identity.accounts.read", "effect": "allow", "scope": "ALL"}}
 	response := root.invoke(t, "identity.role.create", map[string]any{
 		"name": "Scoped manager", "code": "scoped-manager", "description": "", "status": "active", "grants": grants,
 	}, true)

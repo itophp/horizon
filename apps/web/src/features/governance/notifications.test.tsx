@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,7 +25,11 @@ const mocks = vi.hoisted(() => ({
     status: 200,
     data: undefined as InboxMessage | undefined,
   })),
-  permissions: ["notifications:send", "files:create"] as string[],
+  permissions: [
+    "notification.send",
+    "notification.sent.read",
+    "file.upload",
+  ] as string[],
 }));
 vi.mock("./shared", async (original) => ({
   ...(await original<typeof import("./shared")>()),
@@ -133,9 +138,10 @@ it("previews recipients and submits the editor Markdown via the generated SDK", 
     "Maintenance",
   );
   await user.click(await screen.findByRole("checkbox", { name: /Alice/ }));
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Recipient type" }),
-    "company",
+    "Companies",
   );
   await user.click(screen.getByRole("checkbox", { name: /Company B/ }));
   expect(screen.getByText("2 targets selected")).toBeVisible();
@@ -198,7 +204,7 @@ it("opens the sent tab from the URL after a successful send", async () => {
 });
 it("hides the compose entry and page without the send permission", async () => {
   await changeLanguage("en");
-  mocks.permissions = ["notifications:read"];
+  mocks.permissions = ["notification.delivery.read"];
   try {
     const { unmount } = render(notificationsApp());
     expect(
@@ -210,7 +216,11 @@ it("hides the compose entry and page without the send permission", async () => {
       screen.getByText("You do not have access to this page."),
     ).toBeVisible();
   } finally {
-    mocks.permissions = ["notifications:send", "files:create"];
+    mocks.permissions = [
+      "notification.send",
+      "notification.sent.read",
+      "file.upload",
+    ];
   }
 });
 const announcement: InboxMessage = {
@@ -278,14 +288,13 @@ it("keeps the sent body collapsed until it is expanded", async () => {
   render(notificationsApp("/notifications?tab=sent"));
   expect(await screen.findByText("Quarterly notice")).toBeVisible();
   expect(screen.getByText("3 recipients")).toBeVisible();
-  // jsdom 不计算 details 内容的可见性，用 open 属性确认默认收起。
-  const disclosure = screen.getByText("View content").closest("details");
-  expect(disclosure).not.toHaveAttribute("open");
-  expect(disclosure).toContainElement(
-    screen.getByRole("heading", { name: "Body block" }),
-  );
-  await user.click(screen.getByText("View content"));
-  expect(disclosure).toHaveAttribute("open");
+  const disclosure = screen.getByRole("button", { name: "View content" });
+  expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  expect(
+    screen.queryByRole("heading", { name: "Body block" }),
+  ).not.toBeInTheDocument();
+  await user.click(disclosure);
+  expect(disclosure).toHaveAttribute("aria-expanded", "true");
   expect(
     await screen.findByRole("heading", { name: "Body block" }),
   ).toBeVisible();

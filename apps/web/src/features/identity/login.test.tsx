@@ -12,7 +12,7 @@ import { LoginPage } from "./login";
 const profile: SessionProfile = {
   tenantId: "t",
   csrfToken: "server-csrf",
-  permissions: ["accounts:read"],
+  permissions: ["identity.accounts.admin.read"],
 
   account: {
     id: 1,

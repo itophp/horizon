@@ -21,8 +21,7 @@ func (s *Service) externalIdentityEntries() []registry.Entry {
 		Domain:      "identity", Entity: "external_identity", Layer: contracts.LayerAtomic, Executor: "go:identity.externalIdentity.list",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: item}}, "items"),
-		Tags: []string{"identity", "manual-only", contracts.AuthenticatedActionTag}, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
-	}
+		Tags: []string{"identity", contracts.AuthenticatedActionTag}}
 	link := identityWrite("identity.externalIdentity.link", "Link an external login", "Verify local ownership and consume a short-lived proof from a completed external authentication. Conflicts are audited for manual review.",
 		"external_identity", "", []string{"identity.externalIdentity.linked", "identity.externalIdentity.conflict"},
 		contracts.Object(map[string]*contracts.Schema{"proof": contracts.Str(64, 64), "password": contracts.Str(1, 128)}, "proof", "password"))
@@ -38,8 +37,8 @@ func (s *Service) externalIdentityEntries() []registry.Entry {
 		contracts.Object(map[string]*contracts.Schema{"confirm": {Type: "boolean"}}, "confirm"))
 	externalOnly.Output = contracts.Object(map[string]*contracts.Schema{"enabled": {Type: "boolean"}}, "enabled")
 	for _, definition := range []*contracts.Definition{&link, &unlink, &externalOnly} {
-		definition.Tags = append(definition.Tags, "manual-only", contracts.AuthenticatedActionTag)
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
+
 	}
 	return []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.listExternalIdentities}},

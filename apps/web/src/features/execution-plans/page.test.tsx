@@ -96,7 +96,7 @@ function show(search = "?version=1.0.0") {
 beforeEach(async () => {
   vi.resetAllMocks();
   await changeLanguage("en", false);
-  api.permissions = ["executionPlans:read"];
+  api.permissions = ["execution.plan.list"];
   api.definitions.mockResolvedValue({
     status: 200,
     data: [{ name: target.capability, version: "1.0.0", readOnly: false }],
@@ -162,7 +162,7 @@ it("does not substitute the active plan for an inaccessible version in a URL", a
   expect(api.inspect).not.toHaveBeenCalled();
 });
 it("loads actual node observations for an owned invocation through the gateway API", async () => {
-  api.permissions.push("executionPlans:records");
+  api.permissions.push("execution.plan.records");
   api.records.mockResolvedValue({
     data: {
       records: [

@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -99,31 +100,36 @@ it("inserts a configured node into a local draft and can undo it", async () => {
     within(dialog).getByRole("textbox", { name: "Step ID" }),
     "audit",
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     within(dialog).getByRole("combobox", { name: "Capability and version" }),
-    await screen.findByRole("option", { name: "example.record.get@1.0.0" }),
+    "example.record.get@1.0.0",
   );
   await user.click(
     within(dialog).getByRole("button", { name: "Add to draft" }),
   );
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Selected node" })).toHaveValue(
-    "audit",
-  );
+  expect(
+    screen.getByRole("combobox", { name: "Selected node" }),
+  ).toHaveTextContent("audit");
   expect(screen.getByText(/Unpublished local draft/)).toBeInTheDocument();
   expect(
     screen.getByText(/"capability": "example.record.get"/),
   ).toBeInTheDocument();
+  const selectedNode = screen.getByRole("combobox", { name: "Selected node" });
+  async function hasAuditOption() {
+    await user.click(selectedNode);
+    const list = await screen.findByRole("listbox");
+    const option = within(list).queryByRole("option", { name: "audit" });
+    await user.keyboard("{Escape}");
+    return option !== null;
+  }
   await user.click(screen.getByRole("button", { name: "Remove node" }));
-  expect(
-    screen.queryByRole("option", { name: "audit" }),
-  ).not.toBeInTheDocument();
+  expect(await hasAuditOption()).toBe(false);
   await user.click(screen.getByRole("button", { name: "Undo change" }));
-  expect(screen.getByRole("option", { name: "audit" })).toBeInTheDocument();
+  expect(await hasAuditOption()).toBe(true);
   await user.click(screen.getByRole("button", { name: "Undo change" }));
-  expect(
-    screen.queryByRole("option", { name: "audit" }),
-  ).not.toBeInTheDocument();
+  expect(await hasAuditOption()).toBe(false);
 });
 
 it("requires a distinct JSON when value for a sibling and cancels without modifying the graph", async () => {
@@ -135,9 +141,10 @@ it("requires a distinct JSON when value for a sibling and cancels without modify
     within(dialog).getByRole("textbox", { name: "Step ID" }),
     "reject",
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     within(dialog).getByRole("combobox", { name: "Capability and version" }),
-    await screen.findByRole("option", { name: "example.record.get@1.0.0" }),
+    "example.record.get@1.0.0",
   );
   await user.type(
     within(dialog).getByRole("textbox", { name: "Comparison value" }),
@@ -158,9 +165,10 @@ it("requires a distinct JSON when value for a sibling and cancels without modify
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Add peer" }));
   await user.type(screen.getByRole("textbox", { name: "Step ID" }), "reject");
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Capability and version" }),
-    await screen.findByRole("option", { name: "example.record.get@1.0.0" }),
+    "example.record.get@1.0.0",
   );
   await user.type(
     screen.getByRole("textbox", { name: "Comparison value" }),
@@ -168,9 +176,9 @@ it("requires a distinct JSON when value for a sibling and cancels without modify
   );
   await user.click(screen.getByRole("button", { name: "Add to draft" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Selected node" })).toHaveValue(
-    "reject",
-  );
+  expect(
+    screen.getByRole("combobox", { name: "Selected node" }),
+  ).toHaveTextContent("reject");
 });
 
 it("configures an Agent node using the registered tool allowlist", async () => {
@@ -183,23 +191,24 @@ it("configures an Agent node using the registered tool allowlist", async () => {
     screen.getByRole("textbox", { name: "Step ID" }),
     "investigate",
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Node type" }),
-    "agent",
+    "Agent",
   );
   await user.type(
     screen.getByRole("textbox", { name: "Agent instruction" }),
     "Review the record",
   );
-  await user.selectOptions(
-    screen.getByRole("listbox", { name: "Allowed tools" }),
-    await screen.findByRole("option", { name: "example.record.get@1.0.0" }),
-  );
+  const tools = screen.getByRole("combobox", { name: "Allowed tools" });
+  expect(tools).toHaveTextContent("Choose a value");
+  await chooseOption(user, tools, "example.record.get@1.0.0");
+  expect(tools).toHaveTextContent("example.record.get@1.0.0");
   await user.click(screen.getByRole("button", { name: "Add to draft" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Selected node" })).toHaveValue(
-    "investigate",
-  );
+  expect(
+    screen.getByRole("combobox", { name: "Selected node" }),
+  ).toHaveTextContent("investigate");
   expect(
     screen.getByText(/"instruction": "Review the record"/),
   ).toBeInTheDocument();
@@ -208,7 +217,8 @@ it("configures an Agent node using the registered tool allowlist", async () => {
 it("keeps a condition source in place and explains why removal is blocked", async () => {
   show();
   const user = userEvent.setup();
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Selected node" }),
     "review",
   );
@@ -216,9 +226,9 @@ it("keeps a condition source in place and explains why removal is blocked", asyn
   expect(screen.getByRole("alert")).toHaveTextContent(
     "Other branches use this node as their condition source.",
   );
-  expect(screen.getByRole("combobox", { name: "Selected node" })).toHaveValue(
-    "review",
-  );
+  expect(
+    screen.getByRole("combobox", { name: "Selected node" }),
+  ).toHaveTextContent("review");
   expect(
     screen.queryByRole("button", { name: "Undo change" }),
   ).not.toBeInTheDocument();
@@ -234,13 +244,15 @@ it("rejects malformed mapping JSON before creating a polling node", async () => 
     screen.getByRole("textbox", { name: "Step ID" }),
     "waitReady",
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Node type" }),
-    "poll",
+    "Poll",
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     screen.getByRole("combobox", { name: "Capability and version" }),
-    await screen.findByRole("option", { name: "example.record.get@1.0.0" }),
+    "example.record.get@1.0.0",
   );
   await user.type(
     screen.getByRole("textbox", { name: "Polling completion field" }),

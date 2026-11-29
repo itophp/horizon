@@ -184,4 +184,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	var tableColumns strings.Builder
+	tableColumns.WriteString("// Code generated from Runtime table column capability definitions. DO NOT EDIT.\n\n")
+	for _, entry := range entries {
+		d := entry.Definition
+		if strings.HasPrefix(d.Name, "application.runtime.tableColumns.") {
+			fmt.Fprintf(&tableColumns, "export type %sInput = %s;\n", nameOf(d.Name), tsType(d.Input))
+			fmt.Fprintf(&tableColumns, "export type %sOutput = %s;\n\n", nameOf(d.Name), tsType(d.Output))
+		}
+	}
+	if err := os.WriteFile("../apps/web/src/api/generated/capability-table-columns.ts", []byte(tableColumns.String()), 0644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

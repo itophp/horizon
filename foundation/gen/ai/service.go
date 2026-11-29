@@ -35,6 +35,12 @@ type Service interface {
 	RunEvents(context.Context, *RunEventsPayload, RunEventsServerStream) (err error)
 	// Read one task with the capability calls it caused.
 	RunDetail(context.Context, *RunDetailPayload) (res *AIRun, err error)
+	// Read the original attachment from a task owned by the caller's current
+	// identity.
+	RunAttachment(context.Context, *RunAttachmentPayload) (res *AIAttachment, err error)
+	// Continue an authorized conversation after all of the turn's approvals have
+	// settled. Repeated requests return the same follow-up.
+	ContinueAfterApprovals(context.Context, *ContinueAfterApprovalsPayload) (res *AIApprovalContinuation, err error)
 	// Rename or archive one conversation of the caller. A renamed title replaces
 	// the derived first question; an archived conversation stays readable and is
 	// restored with archived=false.
@@ -61,7 +67,7 @@ const ServiceName = "ai"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [8]string{"status", "run", "runStream", "runs", "conversations", "runEvents", "runDetail", "updateConversation"}
+var MethodNames = [10]string{"status", "run", "runStream", "runs", "conversations", "runEvents", "runDetail", "runAttachment", "continueAfterApprovals", "updateConversation"}
 
 // RunStreamServerStream allows streaming instances of *AIStreamEvent to the
 // client.
@@ -104,7 +110,13 @@ type RunEventsClientStream interface {
 	RecvWithContext(context.Context) (*AIRunEvent, error)
 }
 
-// One transient source file for the current turn, encoded in base64.
+// AIApprovalContinuation is the result type of the ai service
+// continueAfterApprovals method.
+type AIApprovalContinuation struct {
+	Run *AIRun
+}
+
+// AIAttachment is the result type of the ai service runAttachment method.
 type AIAttachment struct {
 	Name    string
 	Content string
@@ -157,6 +169,8 @@ type AIRun struct {
 	CreatedAt          string
 	FinishedAt         string
 	Invocations        []*CapabilityInvocation
+	// Whether the current identity can read an attachment for this turn.
+	HasAttachment *bool
 }
 
 // AIRunEvent is the result type of the ai service runEvents method.
@@ -222,6 +236,13 @@ type CapabilityInvocation struct {
 	FinishedAt    string
 }
 
+// ContinueAfterApprovalsPayload is the payload type of the ai service
+// continueAfterApprovals method.
+type ContinueAfterApprovalsPayload struct {
+	Cookie string
+	ID     int64
+}
+
 // ConversationsPayload is the payload type of the ai service conversations
 // method.
 type ConversationsPayload struct {
@@ -231,6 +252,13 @@ type ConversationsPayload struct {
 
 type IAMProblem struct {
 	Code string
+}
+
+// RunAttachmentPayload is the payload type of the ai service runAttachment
+// method.
+type RunAttachmentPayload struct {
+	Cookie string
+	ID     int64
 }
 
 // RunDetailPayload is the payload type of the ai service runDetail method.

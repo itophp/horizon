@@ -30,7 +30,7 @@ func TestIAMTenantMemberDirectory(t *testing.T) {
 		"username": "member-no-management", "fullName": "Member without management", "initialStatus": "active", "password": "TestOnly!2026Secure",
 	}, true))
 	seedTenantRole(t, pool, "tenant-a", "workspace-member-reader", account.ID, int64(created["id"].(float64)),
-		[]*genidentity.PermissionGrant{{Permission: "accounts:read", Scope: "OWN", Effect: "allow"}})
+		[]*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Scope: "OWN", Effect: "allow"}})
 	member := loginTenantIAM(t, handler, "member-no-management", "tenant-a")
 	checkStatus(t, member.invoke(t, "identity.membership.list", map[string]any{}, true), 403)
 	// Seed additional existing placements without paying for unused password
@@ -136,7 +136,7 @@ func TestIAMInvitationExpiryAndAuthority(t *testing.T) {
 	issuedBy := checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
 		"username": "invitation-issuer", "fullName": "Invitation issuer", "initialStatus": "active", "organizationId": account.OrganizationID,
 		"departmentId": account.DepartmentID, "roleIds": []int64{}, "password": "TestOnly!2026Secure",
-		"overrides": []map[string]any{{"permission": "accounts:create", "effect": "allow", "scope": "ALL"}},
+		"overrides": []map[string]any{{"permission": "identity.account.create", "effect": "allow", "scope": "ALL"}},
 	}, true))
 	inviter := loginIAM(t, handler, "invitation-issuer")
 	current := checkIAMInvocation(t, inviter.invoke(t, "identity.membership.invite", map[string]any{
@@ -200,12 +200,12 @@ INSERT INTO iam_password_credentials(login_account_id, password_hash) SELECT id,
 		t.Fatal(err)
 	}
 	seedTenantRole(t, pool, "tenant-a", "first-member-reader", root.ID, accountID,
-		[]*genidentity.PermissionGrant{{Permission: "accounts:read", Scope: "OWN", Effect: "allow"}})
+		[]*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Scope: "OWN", Effect: "allow"}})
 	selected := newLogin.request(t, "POST", "/api/auth/identity", selection, true)
 	checkStatus(t, selected, 200)
 	active := decodeBody[genidentity.SessionProfile](t, selected)
 	if active.Account == nil || active.Account.Username != recipient || active.TenantID != "tenant-a" ||
-		active.CsrfToken == newLogin.csrf || len(active.Permissions) != 1 || active.Permissions[0] != "accounts:read" {
+		active.CsrfToken == newLogin.csrf || len(active.Permissions) != 1 || active.Permissions[0] != "identity.accounts.read" {
 		t.Fatalf("unexpected invitation context: %+v", active)
 	}
 	checkStatus(t, newLogin.request(t, "POST", "/api/auth/identity", selection, true), 403)
@@ -328,7 +328,7 @@ func TestIAMAccessReviewRevokesMembership(t *testing.T) {
 		"password": "TestOnly!2026Secure",
 	}, true))
 	seedTenantRole(t, pool, "tenant-a", "review-subject", root.ID, int64(created["id"].(float64)), []*genidentity.PermissionGrant{
-		{Permission: "example:read", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.list", Effect: "allow", Scope: "ALL"},
 	})
 	member := loginTenantIAM(t, handler, "review-subject", "tenant-a")
 	checkStatus(t, member.invoke(t, "identity.review.list", map[string]any{}, true), 403)
@@ -364,6 +364,7 @@ func TestIAMScheduledReviewUsesDedicatedServicePrincipal(t *testing.T) {
 	_, pool, _ := iamFixture(t)
 	iam := identity.New(pool, false)
 	catalog := registry.New(iam.Entries())
+	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +427,7 @@ func TestIAMAccessReviewRevokesOnlyCurrentRoleAssignment(t *testing.T) {
 	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
 	role := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
 		"name": "Reviewed role", "code": "reviewed-role", "description": "", "status": "active",
-		"grants": []map[string]any{{"permission": "roles:read", "effect": "allow", "scope": "ALL"}},
+		"grants": []map[string]any{{"permission": "identity.roles.read", "effect": "allow", "scope": "ALL"}},
 	}, true))
 	account := checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
 		"username": "role-review-subject", "fullName": "Role review subject", "initialStatus": "active",
@@ -440,7 +441,7 @@ func TestIAMAccessReviewRevokesOnlyCurrentRoleAssignment(t *testing.T) {
 	}
 	first := grant()
 	seedTenantRole(t, pool, "tenant-a", "role-review-base", root.ID, int64(account["id"].(float64)), []*genidentity.PermissionGrant{
-		{Permission: "example:read", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.list", Effect: "allow", Scope: "ALL"},
 	})
 	member := loginTenantIAM(t, handler, "role-review-subject", "tenant-a")
 	snapshot := func(grant map[string]any) int64 {

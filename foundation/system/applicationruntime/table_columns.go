@@ -1,0 +1,608 @@
+package applicationruntime
+
+import (
+	"context"
+	"crypto/sha512"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	ar "horizon/foundation/kernel/applicationruntime"
+	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
+)
+
+const (
+	tableColumnsRead       = "application.runtime.tableColumns.read"
+	tableColumnsSave       = "application.runtime.tableColumns.savePersonal"
+	tableColumnsSaveGlobal = "application.runtime.tableColumns.saveGlobal"
+	tableColumnsGenerate   = "application.runtime.tableColumns.generate"
+	tableColumnsChanged    = "application.runtime.tableColumns.changed"
+	tableColumnsEntity     = "runtime_table_column_revision"
+)
+
+type dynamicTableColumn struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Kind    string   `json:"kind"`
+	Output  string   `json:"output"`
+	Formula string   `json:"formula,omitempty"`
+	Prompt  string   `json:"prompt,omitempty"`
+	Fields  []string `json:"fields,omitempty"`
+	Labels  []string `json:"labels,omitempty"`
+}
+
+type tableColumnConfig struct {
+	Hidden  []string             `json:"hidden"`
+	Columns []dynamicTableColumn `json:"columns"`
+}
+
+type projectedTableColumn struct {
+	dynamicTableColumn
+	Unavailable bool          `json:"unavailable"`
+	Program     []formulaStep `json:"program,omitempty"`
+}
+
+type tableColumnRevision struct {
+	Revision int64
+	Config   tableColumnConfig
+}
+
+type tableColumnTarget struct {
+	app      ar.ApplicationV2
+	policy   ar.TableColumnPolicy
+	bindings map[string]ar.DataSpec
+	listPath string
+	key      dbgen.RuntimeTableColumnCurrentParams
+}
+
+var tableColumnID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
+
+func (m *Module) tableColumnEntries() []registry.Entry {
+	column := contracts.Object(map[string]*contracts.Schema{
+		"id": contracts.Str(1, 64), "name": contracts.Str(1, 80),
+		"kind": contracts.Enum("formula", "ai"), "output": contracts.Enum("number", "boolean", "text", "label"),
+		"formula": contracts.Str(1, 500), "prompt": contracts.Str(1, 2000),
+		"fields": contracts.Array(contracts.Str(1, 80), 1, 20),
+		"labels": contracts.Array(contracts.Str(1, 60), 2, 10),
+	}, "id", "name", "kind", "output")
+	revision := contracts.Int(0, 1<<53-2)
+	revisionResult := contracts.Object(map[string]*contracts.Schema{"revision": revision}, "revision")
+	entries := []registry.Entry{}
+	for _, name := range []string{tableColumnsRead, tableColumnsSave, tableColumnsSaveGlobal, tableColumnsGenerate} {
+		props := map[string]*contracts.Schema{
+			"applicationId": contracts.Str(1, 80), "pageId": contracts.Str(1, 100),
+			"componentId": contracts.Str(1, 100), "metadataVersion": contracts.Str(1, 100),
+			"panelId": contracts.Str(1, 100),
+		}
+		required := []string{"applicationId", "pageId", "componentId", "metadataVersion"}
+		d := contracts.Definition{
+			Name: name, Version: "1.0.0", Domain: "runtime", Entity: tableColumnsEntity,
+			Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
+			Executor: "go:" + name, Tags: []string{contracts.OrganizationScopedTag},
+			Loggable: []string{"applicationId", "pageId", "componentId", "panelId", "revision"},
+		}
+		var handler contracts.Handler
+		switch name {
+		case tableColumnsRead:
+			d.Title, d.Description = "Read table columns", "Read the global and current account column configurations for an accessible Runtime table."
+			d.ReadOnly, d.TransientResult = true, true
+			d.Reads = []string{tableColumnsEntity}
+			projected := maps.Clone(column.Properties)
+			projected["id"] = contracts.Str(1, 80)
+			projected["unavailable"] = &contracts.Schema{Type: "boolean"}
+			projected["program"] = contracts.Array(contracts.Object(map[string]*contracts.Schema{
+				"op": contracts.Str(1, 12), "value": contracts.Str(0, 3000), "arity": contracts.Int(1, 12),
+			}, "op"), 1, 80)
+			config := contracts.Object(map[string]*contracts.Schema{
+				"revision": revision, "hidden": contracts.Array(contracts.Str(1, 80), 0, 100),
+				"columns": contracts.Array(contracts.Object(projected, "id", "name", "kind", "output", "unavailable"), 0, 20),
+			}, "revision", "hidden", "columns")
+			d.Output = contracts.Object(map[string]*contracts.Schema{
+				"global": config, "personal": config, "canManageGlobal": {Type: "boolean"}, "canGenerate": {Type: "boolean"},
+				"policy": {Type: "object", AdditionalProperties: true},
+			}, "global", "personal", "canManageGlobal", "canGenerate")
+			handler.Execute = m.readTableColumns
+		case tableColumnsSave, tableColumnsSaveGlobal:
+			global := name == tableColumnsSaveGlobal
+			d.Title, d.Description = "Save personal table columns", "Save a revision of the signed-in account's Runtime table columns."
+			if global {
+				d.Title, d.Description = "Manage global table columns", "Save a workspace-wide column configuration for a Runtime table."
+				d.Permission = "applications:manage"
+			}
+			props["revision"] = revision
+			props["hidden"] = contracts.Array(contracts.Str(1, 80), 0, 100)
+			props["columns"] = contracts.Array(column, 0, 20)
+			required = append(required, "revision", "hidden", "columns")
+			d.Writes = []string{tableColumnsEntity}
+			d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+account+operation+key"}
+			d.Output = revisionResult
+			d.SuccessEvents = []string{tableColumnsChanged}
+			handler.ExecuteTx = func(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
+				return m.saveTableColumns(ctx, dbgen.New(tx), in, global)
+			}
+		case tableColumnsGenerate:
+			d.Title, d.Description = "Generate a table cell", "Evaluate a saved AI column against a freshly authorized Runtime table row."
+			d.Layer, d.Kind, d.ReadOnly, d.TransientResult = contracts.LayerOrchestration, contracts.KindExternal, true, true
+			d.Reads = []string{tableColumnsEntity}
+			props["columnId"] = contracts.Str(1, 80)
+			props["revision"] = revision
+			props["recordId"] = contracts.Int(1, 1<<53-1)
+			props["parentId"] = contracts.Int(1, 1<<53-1)
+			props["locale"] = contracts.Enum("en", "zh-CN")
+			required = append(required, "columnId", "revision", "recordId")
+			d.Output = contracts.Object(map[string]*contracts.Schema{"value": contracts.Str(1, 1200)}, "value")
+			handler.Execute = m.generateTableColumn
+		}
+		d.Input = contracts.Object(props, required...)
+		entries = append(entries, registry.Entry{Definition: d, Handler: handler})
+	}
+	return entries
+}
+
+func (m *Module) tableColumnTarget(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (tableColumnTarget, error) {
+	app, page, err := m.activePageWith(ctx, q, p, in)
+	if err != nil {
+		return tableColumnTarget{}, err
+	}
+	if app.Protocol != nil {
+		protocol := m.projectProtocol(*app.Protocol, p)
+		for _, candidate := range protocol.Pages {
+			if candidate.ID != page.ID {
+				continue
+			}
+			component, bindings := ar.FindAIComponent(candidate.Root, in["componentId"].(string))
+			panelID, _ := in["panelId"].(string)
+			table, key := managedTableComponent(component, panelID, p)
+			if table == nil {
+				break
+			}
+			var provider *ar.Provider
+			binding := bindings[table.Data]
+			if id := binding.Provider; id != "" {
+				index := slices.IndexFunc(protocol.Providers, func(provider ar.Provider) bool { return provider.ID == id })
+				if index < 0 {
+					break
+				}
+				provider = &protocol.Providers[index]
+			}
+			policy, err := ar.TableColumnPolicyFor(table)
+			if err != nil || (policy != nil && provider == nil) {
+				break
+			}
+			if policy != nil && policy.AI != nil && policy.AI.List {
+				sources := make(map[string]*ar.Provider, len(app.Providers))
+				for i := range app.Providers {
+					source := &app.Providers[i]
+					sources[source.ID] = source
+				}
+				if err := ar.ValidateBoundTableColumnPolicy(table, bindings, sources, m.Definitions); err != nil {
+					return tableColumnTarget{}, contracts.Problem("invalid")
+				}
+			}
+			if policy == nil {
+				var definition contracts.Definition
+				if provider != nil && binding.Transform.Kind == "" {
+					definition = m.Definitions[provider.Capability.Name+"@"+provider.Capability.Version]
+				}
+				resolved := ar.DefaultTableColumnPolicy(table, provider, definition)
+				policy = &resolved
+			}
+			rowPath, _ := table.Props["rowsPath"].(string)
+			if provider != nil {
+				rowPath = strings.Trim(provider.ResultPath+"."+rowPath, ".")
+			}
+			return tableColumnTarget{app: app, policy: *policy, bindings: bindings, listPath: rowPath,
+				key: dbgen.RuntimeTableColumnCurrentParams{
+					TenantID: p.TenantID, ApplicationID: app.ID, PageID: page.ID, ComponentID: key,
+				}}, nil
+		}
+	}
+	return tableColumnTarget{}, contracts.Problem("not_found")
+}
+
+func managedTableComponent(component *ar.ComponentSpec, panelID string, p *identity.Principal) (*ar.ComponentSpec, string) {
+	if component == nil {
+		return nil, ""
+	}
+	if panelID == "" && ar.TableSupportsColumnManagement(component.Kind) {
+		return component, component.ID
+	}
+	var props map[string]any
+	key := component.ID
+	if component.Kind == "search-picker-panel" && panelID == "" {
+		props, _ = component.Props["table"].(map[string]any)
+	}
+	if component.Kind == "page-tabs" && panelID != "" {
+		panels, _ := component.Props["panels"].([]any)
+		for _, entry := range panels {
+			panel, _ := entry.(map[string]any)
+			if panel["id"] != panelID {
+				continue
+			}
+			kind, _ := panel["type"].(string)
+			permission, _ := panel["permission"].(string)
+			if (kind == "table" || kind == "tree-table" || kind == "cards" || kind == "search-picker") &&
+				(permission == "" || canOpenRuntime(p, permission)) {
+				props, _ = panel["props"].(map[string]any)
+				if props == nil {
+					props = panel
+				}
+				if kind == "search-picker" {
+					props, _ = props["table"].(map[string]any)
+				}
+				// The hash is longer than an addressable top-level component ID.
+				// Its storage key cannot overlap a legacy standalone table.
+				identity := fmt.Sprintf("%d:%s:%s", len(component.ID), component.ID, panelID)
+				key = fmt.Sprintf("panel:%x", sha512.Sum512([]byte(identity)))
+			}
+			break
+		}
+	}
+	if props == nil {
+		return nil, ""
+	}
+	return ar.TableColumnPanel(component, props), key
+}
+
+func (t tableColumnTarget) canGenerate(p *identity.Principal) bool {
+	ai := t.policy.AI
+	if ai == nil || !p.Can(aiPermission) {
+		return false
+	}
+	ids := []string{ai.RowProvider}
+	if !ai.List {
+		parentProvider := t.bindings[ai.Parent].Provider
+		if parentProvider == "" {
+			return false
+		}
+		ids = append(ids, parentProvider)
+	}
+	for _, id := range ids {
+		if !slices.ContainsFunc(t.app.Providers, func(provider ar.Provider) bool {
+			return provider.ID == id && canOpenRuntime(p, provider.Permission)
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+func (t tableColumnTarget) read(ctx context.Context, q *dbgen.Queries, owner int64) (tableColumnRevision, error) {
+	params := t.key
+	params.OwnerID = owner
+	row, err := q.RuntimeTableColumnCurrent(ctx, params)
+	result := tableColumnRevision{Config: tableColumnConfig{Hidden: []string{}, Columns: []dynamicTableColumn{}}}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return result, nil
+	}
+	if err != nil {
+		return result, err
+	}
+	result.Revision = row.Revision
+	err = json.Unmarshal(row.Configuration, &result.Config)
+	return result, err
+}
+
+func (m *Module) readTableColumns(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+	p, err := identity.Current(ctx)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if m.Pool == nil || p.Account.ID <= 0 {
+		return contracts.Output{}, contracts.Problem("unavailable")
+	}
+	q := dbgen.New(m.Pool)
+	target, err := m.tableColumnTarget(ctx, q, p, in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	global, err := target.read(ctx, q, 0)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	personal, err := target.read(ctx, q, p.Account.ID)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	return projection(map[string]any{
+		"global": target.project(global, "global"), "personal": target.project(personal, "personal"),
+		"canManageGlobal": p.HasTenantWideGrant(tableColumnsSaveGlobal), "canGenerate": target.canGenerate(p), "policy": target.policy,
+	})
+}
+
+func (t tableColumnTarget) project(revision tableColumnRevision, scope string) map[string]any {
+	columns := make([]projectedTableColumn, 0, len(revision.Config.Columns))
+	for _, column := range revision.Config.Columns {
+		program, err := checkedTableColumn(column, t.policy)
+		column.ID = scope + "/" + column.ID
+		columns = append(columns, projectedTableColumn{dynamicTableColumn: column, Unavailable: err != nil, Program: program})
+	}
+	return map[string]any{"revision": revision.Revision, "hidden": revision.Config.Hidden, "columns": columns}
+}
+
+func (m *Module) saveTableColumns(ctx context.Context, q *dbgen.Queries, in contracts.Input, global bool) (contracts.Output, error) {
+	p, err := identity.Current(ctx)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if p.Account.ID <= 0 || (global && !p.HasTenantWideGrant(tableColumnsSaveGlobal)) {
+		return contracts.Output{}, contracts.Problem("forbidden")
+	}
+	target, err := m.tableColumnTarget(ctx, q, p, in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	var config tableColumnConfig
+	raw, err := json.Marshal(in)
+	if err != nil || json.Unmarshal(raw, &config) != nil {
+		return contracts.Output{}, contracts.Problem("invalid")
+	}
+	var globalColumns []dynamicTableColumn
+	owner := p.Account.ID
+	scope := "personal"
+	if global {
+		owner, scope = 0, "global"
+	} else {
+		current, err := target.read(ctx, q, 0)
+		if err != nil {
+			return contracts.Output{}, err
+		}
+		globalColumns = current.Config.Columns
+	}
+	if err := validateTableColumnConfig(config, target.policy, scope, globalColumns); err != nil {
+		return contracts.Output{}, contracts.Problem("invalid")
+	}
+	raw, err = json.Marshal(config)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	revision, err := q.RuntimeTableColumnAppend(ctx, dbgen.RuntimeTableColumnAppendParams{
+		TenantID: p.TenantID, ApplicationID: target.key.ApplicationID, PageID: target.key.PageID,
+		ComponentID: target.key.ComponentID, OwnerID: owner, UpdatedBy: p.Account.ID,
+		Configuration: raw, ExpectedRevision: aiInteger(in, "revision"),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return contracts.Output{}, contracts.Problem("conflict")
+	}
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	return contracts.Output{Data: map[string]any{"revision": revision}, Events: []contracts.Event{{
+		Type: tableColumnsChanged, AggregateType: tableColumnsEntity,
+		AggregateID: target.key.ApplicationID + "/" + target.key.PageID + "/" + target.key.ComponentID,
+		Payload:     map[string]any{"scope": scope, "revision": revision},
+	}}}, nil
+}
+
+func validateTableColumnConfig(config tableColumnConfig, policy ar.TableColumnPolicy, scope string, global []dynamicTableColumn) error {
+	hideable := map[string]bool{}
+	for _, name := range policy.Hideable {
+		hideable[name] = true
+	}
+	for _, column := range global {
+		hideable["global/"+column.ID] = true
+	}
+	seen := map[string]bool{}
+	for _, column := range config.Columns {
+		if seen[column.ID] {
+			return fmt.Errorf("duplicate column ID")
+		}
+		seen[column.ID] = true
+		if _, err := checkedTableColumn(column, policy); err != nil {
+			return err
+		}
+		hideable[scope+"/"+column.ID] = true
+	}
+	for _, name := range config.Hidden {
+		if !hideable[name] {
+			return fmt.Errorf("invalid hidden column")
+		}
+		delete(hideable, name)
+	}
+	return nil
+}
+
+func checkedTableColumn(column dynamicTableColumn, policy ar.TableColumnPolicy) ([]formulaStep, error) {
+	if !tableColumnID.MatchString(column.ID) || strings.TrimSpace(column.Name) == "" {
+		return nil, fmt.Errorf("invalid column identity")
+	}
+	switch column.Kind {
+	case "formula":
+		kind := column.Output
+		if kind == "text" {
+			kind = "string"
+		}
+		if (kind != "string" && kind != "number" && kind != "boolean") || column.Prompt != "" || len(column.Fields) != 0 || len(column.Labels) != 0 {
+			return nil, fmt.Errorf("invalid formula column")
+		}
+		return compileTableFormula(column.Formula, kind, policy.Formula)
+	case "ai":
+		if policy.AI == nil || column.Formula != "" || strings.TrimSpace(column.Prompt) == "" || len(column.Fields) == 0 ||
+			(column.Output != "text" && column.Output != "label") {
+			return nil, fmt.Errorf("invalid AI column")
+		}
+		fields := map[string]bool{}
+		for _, field := range column.Fields {
+			if fields[field] || !slices.Contains(policy.AI.Fields, field) {
+				return nil, fmt.Errorf("invalid AI field")
+			}
+			fields[field] = true
+		}
+		if column.Output == "text" && len(column.Labels) != 0 || column.Output == "label" && len(column.Labels) < 2 {
+			return nil, fmt.Errorf("invalid AI labels")
+		}
+		labels := map[string]bool{}
+		for _, label := range column.Labels {
+			if strings.TrimSpace(label) != label || label == "" || labels[label] {
+				return nil, fmt.Errorf("invalid AI label")
+			}
+			labels[label] = true
+		}
+		return nil, nil
+	default:
+		return nil, fmt.Errorf("invalid column kind")
+	}
+}
+
+func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+	p, err := identity.Current(ctx)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if m.Pool == nil || p.Account.ID <= 0 {
+		return contracts.Output{}, contracts.Problem("unavailable")
+	}
+	q := dbgen.New(m.Pool)
+	target, err := m.tableColumnTarget(ctx, q, p, in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if !target.canGenerate(p) {
+		return contracts.Output{}, contracts.Problem("forbidden")
+	}
+	if target.policy.AI.List {
+		invocation, ok := gateway.CurrentInvocation(ctx)
+		if !ok || invocation.Origin != contracts.OriginHumanUI {
+			return contracts.Output{}, contracts.Problem("forbidden")
+		}
+	}
+	scope, id, ok := strings.Cut(in["columnId"].(string), "/")
+	if !ok || (scope != "global" && scope != "personal") {
+		return contracts.Output{}, contracts.Problem("invalid")
+	}
+	owner := p.Account.ID
+	if scope == "global" {
+		owner = 0
+	}
+	revision, err := target.read(ctx, q, owner)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if revision.Revision != aiInteger(in, "revision") {
+		return contracts.Output{}, contracts.Problem("conflict")
+	}
+	index := slices.IndexFunc(revision.Config.Columns, func(c dynamicTableColumn) bool { return c.ID == id && c.Kind == "ai" })
+	if index < 0 {
+		return contracts.Output{}, contracts.Problem("not_found")
+	}
+	column := revision.Config.Columns[index]
+	if slices.Contains(revision.Config.Hidden, in["columnId"].(string)) {
+		return contracts.Output{}, contracts.Problem("not_found")
+	}
+	if _, err := checkedTableColumn(column, target.policy); err != nil {
+		return contracts.Output{}, contracts.Problem("invalid")
+	}
+	var row map[string]any
+	if target.policy.AI.List {
+		row, err = m.readTableAIListRow(ctx, target, aiInteger(in, "recordId"))
+	} else {
+		row, err = m.readTableAIRelatedRow(ctx, target, aiInteger(in, "parentId"), aiInteger(in, "recordId"))
+	}
+	if err != nil {
+		return contracts.Output{}, err
+	}
+
+	data := aiFields(row, column.Fields)
+	if len(data) == 0 {
+		return contracts.Output{}, contracts.Problem("invalid")
+	}
+	value := contracts.Str(1, 1200)
+	if column.Output == "label" {
+		value = contracts.Enum(column.Labels...)
+	}
+	output := contracts.Object(map[string]*contracts.Schema{"value": value}, "value")
+	result, err := m.generateAI(ctx, column.Prompt, aiLocale(in), data, output, nil)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if strings.TrimSpace(result["value"].(string)) == "" {
+		return contracts.Output{}, contracts.Problem("invalid")
+	}
+	return contracts.Output{Data: result}, nil
+}
+
+// readTableAIListRow reuses the current user's table provider and selects
+// a single row before any fields are passed to the model.
+func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarget, recordID int64) (map[string]any, error) {
+	provider := target.policy.AI.RowProvider
+	result, err := m.providerCall(ctx, target.app, provider, contracts.Input{})
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(result)
+	var value any
+	if err != nil || json.Unmarshal(raw, &value) != nil {
+		return nil, contracts.Problem("invalid")
+	}
+	if target.listPath != "" {
+		data, _ := value.(map[string]any)
+		value, err = ar.Evaluate(ar.Path(target.listPath), data)
+		if err != nil {
+			return nil, contracts.Problem("invalid")
+		}
+	}
+	rows, ok := value.([]any)
+	if !ok {
+		return nil, contracts.Problem("invalid")
+	}
+	key := target.providerKey(provider)
+	var matching map[string]any
+	for _, item := range rows {
+		row, _ := item.(map[string]any)
+		if aiInteger(row, key) == recordID {
+			if matching != nil {
+				return nil, contracts.Problem("invalid")
+			}
+			matching = row
+		}
+	}
+	if matching == nil {
+		return nil, contracts.Problem("not_found")
+	}
+	return matching, nil
+}
+
+func (m *Module) readTableAIRelatedRow(ctx context.Context, target tableColumnTarget, parent, recordID int64) (map[string]any, error) {
+	ai := target.policy.AI
+	if parent <= 0 {
+		return nil, contracts.Problem("invalid")
+	}
+	parentBinding := target.bindings[ai.Parent]
+	parentRow, err := m.readAIProviderRoute(ctx, target.app, parentBinding, ai.ParentRoute, parent, false)
+	if err != nil {
+		return nil, err
+	}
+	if aiInteger(parentRow, target.providerKey(parentBinding.Provider)) != parent {
+		return nil, contracts.Problem("not_found")
+	}
+	record, err := m.providerCall(ctx, target.app, ai.RowProvider, contracts.Input{ai.RowInput: recordID})
+	if err != nil {
+		return nil, err
+	}
+	row, err := normalized(record)
+	if err != nil {
+		return nil, err
+	}
+	if aiInteger(row, ai.ParentField) != parent || aiInteger(row, target.providerKey(ai.RowProvider)) != recordID {
+		return nil, contracts.Problem("not_found")
+	}
+	return row, nil
+}
+
+func (t tableColumnTarget) providerKey(id string) string {
+	for _, provider := range t.app.Providers {
+		if provider.ID == id {
+			return provider.KeyField
+		}
+	}
+	return ""
+}

@@ -56,7 +56,7 @@ func (e *Engine) ValidatePlanWithQueries(ctx context.Context, q *dbgen.Queries, 
 			continue
 		}
 		entry, ok := e.registry.Resolve(s.Capability, s.Version)
-		if !ok || s.Compensation != nil || entry.Definition.TransientResult || (entry.Definition.Permission != "" && !p.Can(entry.Definition.Permission)) || !entry.Definition.AllowsOrigin(contracts.OriginWorkflow) || slices.Contains(entry.Definition.Tags, "manual-only") || slices.Contains(entry.Definition.Tags, "internal-only") || slices.Contains(entry.Definition.Tags, "system-only") {
+		if !ok || s.Compensation != nil || entry.Definition.TransientResult || !p.MayInvoke(entry.Definition) || !entry.Definition.AllowsOrigin(contracts.OriginWorkflow) || slices.Contains(entry.Definition.Tags, "internal-only") || slices.Contains(entry.Definition.Tags, "system-only") {
 			return "", contracts.Problem("forbidden")
 		}
 		if target.ReadOnly && !entry.Definition.ReadOnly {
@@ -141,7 +141,7 @@ func (e *Engine) planAgentToolsAllowed(step Step, p *identity.Principal, target 
 		d := entry.Definition
 		if !ok || key == target || !d.ReadOnly || d.TransientResult || d.Layer != contracts.LayerAtomic ||
 			d.Risk != contracts.RiskLow || d.Approval != contracts.ApprovalAuto || !d.AllowsOrigin(contracts.OriginAgent) ||
-			(d.Permission != "" && !p.Can(d.Permission)) || slices.Contains(d.Tags, "manual-only") ||
+			!p.MayInvoke(d) ||
 			slices.Contains(d.Tags, "system-only") || slices.Contains(d.Tags, "internal-only") {
 			return false
 		}

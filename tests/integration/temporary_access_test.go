@@ -8,6 +8,7 @@ import (
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/foundation/system/notifications"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,8 +45,8 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		}, true))
 		return &created
 	}
-	applicant := account("temporary-applicant", grant("example:read", "ALL"))
-	reviewerAccount := account("limited-reviewer", grant("temporary:approve", "ALL"), grant("accounts:read", "OWN"))
+	applicant := account("temporary-applicant", grant("example.record.list", "ALL"))
+	reviewerAccount := account("limited-reviewer", grant("temporary:approve", "ALL"), grant("identity.accounts.read", "OWN"))
 	managerAccount := account("policy-manager", grant("access:manage", "ALL"))
 	applicantClient := loginTenantIAM(t, handler, applicant.Username, "tenant-a")
 	reviewer := loginTenantIAM(t, handler, reviewerAccount.Username, "tenant-a")
@@ -82,22 +83,29 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		for _, permission := range workspace.Catalog {
 			workspaceCodes[permission.Code] = true
 			delete(platformCodes, permission.Code)
-			if permission.Function == "memory" && permission.TemporaryEligible {
+			if strings.HasPrefix(permission.Code, "memory.") && permission.TemporaryEligible {
 				t.Fatal("memory permissions must not be eligible for temporary access")
 			}
 		}
 		if workspace.CanReview || len(platformCodes) != 0 {
 			t.Fatal("request directory or independent approval permission incorrect")
 		}
-		if workspaceCodes["drive:use"] || workspaceCodes["drive:create"] || workspaceCodes["drive:cleanup"] {
-			t.Fatal("retired cloud drive permissions are still in the workspace catalog")
+		if workspaceCodes["drive.file.list"] || workspaceCodes["drive.file.upload"] {
+			t.Fatal("cloud drive permissions must stay permanent-only")
 		}
-		if workspaceCodes["articles:read"] || workspaceCodes["articles:write"] || workspaceCodes["articles:review"] {
-			t.Fatal("retired article permissions are still in the workspace catalog")
+		if workspaceCodes["article.list"] || workspaceCodes["article.update"] || workspaceCodes["article.decide"] {
+			t.Fatal("article permissions must stay permanent-only")
 		}
-		for _, declared := range []string{"projects:read", "mail:send", "example:read"} {
-			if !workspaceCodes[declared] {
-				t.Fatalf("plugin permission %s missing from workspace catalog", declared)
+		// The catalog is capability names now; legacy resource:action codes and
+		// the policy groups behind them must not come back as requestable items.
+		for _, legacy := range []string{"projects:read", "mail:send", "example:read", "accounts:read", "memory:write"} {
+			if workspaceCodes[legacy] {
+				t.Fatalf("legacy permission %s returned by the workspace catalog", legacy)
+			}
+		}
+		for _, capability := range []string{"project.list", "mail.message.send", "example.record.list", "identity.accounts.read"} {
+			if !workspaceCodes[capability] {
+				t.Fatalf("capability permission %s missing from the workspace catalog", capability)
 			}
 		}
 		response = manager.request(t, "GET", "/api/admin/temporary-access", nil, false)
@@ -106,7 +114,7 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 			t.Fatal("access manager implicitly received approval")
 		}
 	})
-	request := create(applicantClient, grant("accounts:read", "ALL"))
+	request := create(applicantClient, grant("identity.accounts.read", "ALL"))
 	t.Run("notify tenant reviewers without a department", func(t *testing.T) {
 		if err := notifier.ProcessOnce(t.Context()); err != nil {
 			t.Fatal(err)
@@ -125,23 +133,23 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		}
 	})
 	t.Run("reject missing approval permission, self approval, administrative leases and invalid input", func(t *testing.T) {
-		checkStatus(t, manager.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("accounts:read", "ALL")), true), 403)
-		self := create(reviewer, grant("accounts:read", "ALL"))
-		checkStatus(t, reviewer.request(t, "POST", reviewPath(self.ID), reviewPayload(30, grant("accounts:read", "ALL")), true), 403)
-		for _, permission := range []string{"access:manage", "temporary:approve", "roles:update"} {
+		checkStatus(t, manager.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("identity.accounts.read", "ALL")), true), 403)
+		self := create(reviewer, grant("identity.accounts.read", "ALL"))
+		checkStatus(t, reviewer.request(t, "POST", reviewPath(self.ID), reviewPayload(30, grant("identity.accounts.read", "ALL")), true), 403)
+		for _, permission := range []string{"access:manage", "temporary:approve", "identity.role.update"} {
 			checkStatus(t, applicantClient.request(t, "POST", "/api/admin/temporary-access", &genidentity.RequestTemporaryAccessPayload{Minutes: 60, Reason: "Valid request reason", Grants: []*genidentity.PermissionGrant{grant(permission, "ALL")}}, true), 400)
 		}
-		checkStatus(t, applicantClient.request(t, "POST", "/api/admin/temporary-access", &genidentity.RequestTemporaryAccessPayload{Minutes: 61, Reason: "Valid request reason", Grants: []*genidentity.PermissionGrant{grant("accounts:read", "ALL")}}, true), 400)
+		checkStatus(t, applicantClient.request(t, "POST", "/api/admin/temporary-access", &genidentity.RequestTemporaryAccessPayload{Minutes: 61, Reason: "Valid request reason", Grants: []*genidentity.PermissionGrant{grant("identity.accounts.read", "ALL")}}, true), 400)
 	})
 	t.Run("approval cannot exceed permanent authority", func(t *testing.T) {
-		checkStatus(t, reviewer.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("accounts:read", "ALL")), true), 403)
+		checkStatus(t, reviewer.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("identity.accounts.read", "ALL")), true), 403)
 		// Even an approved broader temporary range cannot be re-delegated.
-		broader := create(reviewer, grant("accounts:read", "ALL"))
-		checkStatus(t, root.request(t, "POST", reviewPath(broader.ID), reviewPayload(30, grant("accounts:read", "ALL")), true), 200)
-		checkStatus(t, reviewer.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("accounts:read", "ALL")), true), 403)
+		broader := create(reviewer, grant("identity.accounts.read", "ALL"))
+		checkStatus(t, root.request(t, "POST", reviewPath(broader.ID), reviewPayload(30, grant("identity.accounts.read", "ALL")), true), 200)
+		checkStatus(t, reviewer.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("identity.accounts.read", "ALL")), true), 403)
 	})
 	t.Run("approver edits duration and scope without altering original request", func(t *testing.T) {
-		response := root.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("accounts:read", "OWN")), true)
+		response := root.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("identity.accounts.read", "OWN")), true)
 		checkStatus(t, response, 200)
 		approved := decodeBody[genidentity.TemporaryAccessRecord](t, response)
 		if approved.RequestedMinutes != 60 || approved.RequestedGrants[0].Scope != "ALL" || approved.ApprovedMinutes != 30 || approved.ApprovedGrants[0].Scope != "OWN" || approved.ReviewerID != adminAccount.ID {
@@ -159,7 +167,7 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		if len(visible) != 1 || visible[0].ID != applicant.ID {
 			t.Fatal("approved temporary permission did not stay within the applicant's own scope")
 		}
-		checkStatus(t, root.request(t, "POST", reviewPath(request.ID), reviewPayload(60, grant("accounts:read", "ALL")), true), 409)
+		checkStatus(t, root.request(t, "POST", reviewPath(request.ID), reviewPayload(60, grant("identity.accounts.read", "ALL")), true), 409)
 	})
 	t.Run("database clock expiration immediately removes operation and data access", func(t *testing.T) {
 		if _, err := pool.Exec(t.Context(), "UPDATE iam_temporary_requests SET reviewed_at=now()-interval '31 minutes',expires_at=now()-interval '1 second' WHERE id=$1", request.ID); err != nil {
@@ -176,8 +184,8 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		}
 	})
 	t.Run("revocation removes temporary scope", func(t *testing.T) {
-		lease := create(applicantClient, grant("accounts:read", "ALL"))
-		checkStatus(t, root.request(t, "POST", reviewPath(lease.ID), reviewPayload(60, grant("accounts:read", "ALL")), true), 200)
+		lease := create(applicantClient, grant("identity.accounts.read", "ALL"))
+		checkStatus(t, root.request(t, "POST", reviewPath(lease.ID), reviewPayload(60, grant("identity.accounts.read", "ALL")), true), 200)
 		if len(snapshot(applicantClient).Accounts) != 4 {
 			t.Fatal("tenant-wide temporary scope did not activate")
 		}
@@ -191,11 +199,11 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		}
 	})
 	t.Run("withdrawal, rejection and owner boundaries", func(t *testing.T) {
-		pending := create(applicantClient, grant("departments:read", "ALL"))
+		pending := create(applicantClient, grant("identity.departments.read", "ALL"))
 		checkStatus(t, reviewer.request(t, "POST", fmt.Sprintf("/api/admin/temporary-access/%d/cancel", pending.ID), nil, true), 404)
 		checkStatus(t, applicantClient.request(t, "POST", fmt.Sprintf("/api/admin/temporary-access/%d/cancel", pending.ID), nil, true), 200)
-		checkStatus(t, root.request(t, "POST", reviewPath(pending.ID), reviewPayload(30, grant("departments:read", "ALL")), true), 409)
-		reject := create(applicantClient, grant("departments:read", "ALL"))
+		checkStatus(t, root.request(t, "POST", reviewPath(pending.ID), reviewPayload(30, grant("identity.departments.read", "ALL")), true), 409)
+		reject := create(applicantClient, grant("identity.departments.read", "ALL"))
 		response := root.request(t, "POST", reviewPath(reject.ID), &genidentity.ReviewTemporaryAccessPayload{Decision: "reject", Minutes: 30, Grants: []*genidentity.PermissionGrant{}, Note: "Not required"}, true)
 		checkStatus(t, response, 200)
 		if decodeBody[genidentity.TemporaryAccessRecord](t, response).Status != "rejected" {
@@ -203,11 +211,11 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		}
 	})
 	t.Run("parallel approval has one winner and cannot double activate", func(t *testing.T) {
-		pending := create(applicantClient, grant("departments:read", "ALL"))
+		pending := create(applicantClient, grant("identity.departments.read", "ALL"))
 		codes := make(chan int, 2)
 		for range 2 {
 			go func() {
-				codes <- root.request(t, "POST", reviewPath(pending.ID), reviewPayload(30, grant("departments:read", "ALL")), true).Code
+				codes <- root.request(t, "POST", reviewPath(pending.ID), reviewPayload(30, grant("identity.departments.read", "ALL")), true).Code
 			}()
 		}
 		first, second := <-codes, <-codes
@@ -216,7 +224,7 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		}
 	})
 	t.Run("temporary writes cannot change accounts or issue permanent roles", func(t *testing.T) {
-		requested := []*genidentity.PermissionGrant{grant("accounts:update", "ALL"), grant("accounts:create", "ALL")}
+		requested := []*genidentity.PermissionGrant{grant("identity.account.update", "ALL"), grant("identity.account.create", "ALL")}
 		lease := create(manager, requested...)
 		checkStatus(t, root.request(t, "POST", reviewPath(lease.ID), reviewPayload(30, requested...), true), 200)
 		checkStatus(t, manager.invoke(t, "identity.account.update", map[string]any{
@@ -236,8 +244,8 @@ func TestTemporaryAccessLifecycleAndBoundaries(t *testing.T) {
 		if len(decodeBody[genidentity.TemporaryAccessWorkspace](t, response).Requests) != 0 {
 			t.Fatal("cross tenant inbox leak")
 		}
-		checkStatus(t, foreign.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("accounts:read", "ALL")), true), 404)
+		checkStatus(t, foreign.request(t, "POST", reviewPath(request.ID), reviewPayload(30, grant("identity.accounts.read", "ALL")), true), 404)
 		checkStatus(t, foreign.request(t, "POST", fmt.Sprintf("/api/admin/temporary-access/%d/revoke", request.ID), nil, true), 404)
-		checkStatus(t, foreign.request(t, "POST", "/api/admin/temporary-access", &genidentity.RequestTemporaryAccessPayload{Minutes: 60, Reason: "Valid request reason", Grants: []*genidentity.PermissionGrant{grant("accounts:read", "CUSTOM")}}, true), 400)
+		checkStatus(t, foreign.request(t, "POST", "/api/admin/temporary-access", &genidentity.RequestTemporaryAccessPayload{Minutes: 60, Reason: "Valid request reason", Grants: []*genidentity.PermissionGrant{grant("identity.accounts.read", "CUSTOM")}}, true), 400)
 	})
 }

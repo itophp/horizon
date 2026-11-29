@@ -19,7 +19,7 @@
 
 可用 shadcn MCP/Registry 搜索时复用；不可用时按官方文档与锁定 CLI 继续，不自动修改用户全局配置。不批量安装未使用组件，不为了“完全使用组件库”在页面堆满组件。
 
-当前库存（2026-11-04 源码核对）：Badge、Button、Card、Checkbox、Dialog、DropdownMenu、Input、Select、Separator、Table、Tabs、Tooltip。PageHeading、DataTable、RowActions、EditorDialog 位于 administration/shared.tsx。AI 工作台表现层已进一步引入 Message、Bubble、Message Scroller、Trace、Collapsible、Input Group、Textarea、Empty、Skeleton；见 [AI 界面参考](ui-ai-patterns.md)。其余未在本地源码中的组件仍为选型目标，使用前需按流程引入。
+当前库存（2026-11-04 源码核对）：Badge、Breadcrumb、Button、Card、Checkbox、Dialog、DropdownMenu、Input、Select、Separator、Table、Tabs、Tooltip。PageHeading 位于 components/shared/page-heading.tsx，DataTable、RowActions、EditorDialog 位于 features/identity/shared.tsx。AI 工作台表现层已进一步引入 Message、Bubble、Message Scroller、Trace、Collapsible、Input Group、Textarea、Empty、Skeleton；见 [AI 界面参考](ui-ai-patterns.md)。其余未在本地源码中的组件仍为选型目标，使用前需按流程引入。
 
 ## 按钮、命令和导航
 

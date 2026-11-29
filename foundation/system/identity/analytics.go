@@ -53,19 +53,20 @@ func analyticsDefinition() contracts.Definition {
 		}, "activity"))
 	d.Layer = contracts.LayerOrchestration
 	d.Reads = []string{"account", "organization", "department", "role"}
-	d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	d.Tags = append(d.Tags, "manual-only", contracts.AuthenticatedProviderTag)
+
+	d.Tags = append(d.Tags, contracts.AuthenticatedProviderTag)
 	d.Input = contracts.Object(map[string]*contracts.Schema{"timeZone": contracts.Str(1, 100)})
 	return d
 }
 
+// Each section is visible to callers holding the capability that reads it.
 var analyticsSources = []struct {
-	kind, permission, capability string
+	kind, capability string
 }{
-	{"account", "accounts:read", "identity.accounts.admin.read"},
-	{"organization", "organizations:read", "identity.organizations.read"},
-	{"department", "departments:read", "identity.departments.read"},
-	{"role", "roles:read", "identity.roles.read"},
+	{"account", "identity.accounts.admin.read"},
+	{"organization", "identity.organizations.read"},
+	{"department", "identity.departments.read"},
+	{"role", "identity.roles.read"},
 }
 
 func (s *Service) analyticsRead(ctx context.Context, input contracts.Input) (contracts.Output, error) {
@@ -87,7 +88,7 @@ func (s *Service) analyticsRead(ctx context.Context, input contracts.Input) (con
 
 	sections := make(map[string][]map[string]any, len(analyticsSources))
 	for _, source := range analyticsSources {
-		if !principal.Can(source.permission) {
+		if !principal.Can(source.capability) {
 			continue
 		}
 		if s.analyticsInvoke == nil {

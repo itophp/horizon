@@ -38,7 +38,7 @@ func projectDefinitions() []contracts.Definition {
 	}, "id", "eventId", "eventType", "occurredAt", "correlationId", "resourceType", "resourceId")
 	eventsOutput := contracts.Object(map[string]*contracts.Schema{"events": {Type: "array", Items: event}}, "events")
 	outer := func(name, permission string, input, output *contracts.Schema, read bool) contracts.Definition {
-		d := contracts.Definition{Layer: contracts.LayerOrchestration, Name: name, Version: "1.0.0", Title: name, Description: "Authorize the project and manage its memory through registered capabilities.", Domain: "memory", Entity: "memory_item", Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: read, TransientResult: read, Tags: []string{"manual-only"}, Executor: "go:" + name, Input: input, Output: output, Loggable: []string{"projectId", "beforeId", "limit"}}
+		d := contracts.Definition{Layer: contracts.LayerOrchestration, Name: name, Version: "1.0.0", Title: name, Description: "Authorize the project and manage its memory through registered capabilities.", Domain: "memory", Entity: "memory_item", Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: read, TransientResult: read, Executor: "go:" + name, Input: input, Output: output, Loggable: []string{"projectId", "beforeId", "limit"}}
 		if !read {
 			d.Risk = contracts.RiskMedium
 			d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}
@@ -100,9 +100,6 @@ func projectDefinitions() []contracts.Definition {
 // It never accesses business storage directly; Gateway preserves principal,
 // correlation, depth and a stable child idempotency key.
 func (m *Module) projectFlow(ctx context.Context, name string, in contracts.Input) (contracts.Output, error) {
-	if !manualInvocation(ctx) {
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
 	if m.gateway == nil {
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
@@ -151,7 +148,7 @@ func (m *Module) readProjectData(ctx context.Context, name string, in contracts.
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:read") {
+	if !p.Can(name) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if m.pool == nil {
@@ -232,7 +229,7 @@ func (m *Module) createProjectData(ctx context.Context, tx pgx.Tx, in contracts.
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:write") || m.projectWritePermission == "" || !p.Can(m.projectWritePermission) {
+	if !p.Can("memory.project.data.create") || m.projectWritePermission == "" || !p.Can(m.projectWritePermission) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	partition, _ := in["partition"].(string)
@@ -274,7 +271,7 @@ func (m *Module) writeProjectData(ctx context.Context, tx pgx.Tx, name string, i
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:write") || m.projectWritePermission == "" || !p.Can(m.projectWritePermission) {
+	if !p.Can(name) || m.projectWritePermission == "" || !p.Can(m.projectWritePermission) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	q := dbgen.New(tx)

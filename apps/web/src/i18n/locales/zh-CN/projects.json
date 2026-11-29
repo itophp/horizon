@@ -18,7 +18,7 @@
   "denied": "没有项目访问权限。",
   "invalid": "请检查必填项与日期格式（YYYY-MM-DD）。",
   "ratio": "{{done}}/{{total}}",
-  "title": "{{code}} · {{name}}",
+  "title": "项目详情",
   "dash": "—",
   "summary": "负责人：{{owner}} · 状态：{{status}} · 任务：{{progress}} · 逾期：{{overdue}}",
   "all": "全部",
@@ -154,6 +154,10 @@
   "permission": {
     "write": "编辑项目",
     "admin": "管理项目"
+  },
+  "permissionModules": {
+    "project": "项目",
+    "import": "导入"
   },
   "import": {
     "atomic": "任一项目创建失败时，整批回滚。",

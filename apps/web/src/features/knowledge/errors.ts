@@ -1,5 +1,3 @@
-import { ApiError } from "@/api/client/request";
-
 const embeddingErrors = {
   unavailable: "notConfigured",
   ai_embedding_incomplete: "errors.embeddingIncomplete",
@@ -10,8 +8,8 @@ const embeddingErrors = {
   knowledge_vector_store_unavailable: "errors.vectorStore",
 } as const;
 
-export function knowledgeEmbeddingError(error: unknown) {
-  if (error instanceof ApiError && Object.hasOwn(embeddingErrors, error.code)) {
-    return embeddingErrors[error.code as keyof typeof embeddingErrors];
+export function knowledgeEmbeddingError(code: string | undefined) {
+  if (code && Object.hasOwn(embeddingErrors, code)) {
+    return embeddingErrors[code as keyof typeof embeddingErrors];
   }
 }

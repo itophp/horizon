@@ -42,11 +42,11 @@ func (s *Service) accessReviewEntries() []registry.Entry {
 	list.Input = contracts.Object(map[string]*contracts.Schema{
 		"after": id, "status": {Type: "string", Enum: []string{"pending", "retained", "revoked", "superseded"}},
 	})
-	list.TransientResult, list.Tags, list.AllowedOrigins = true, []string{"identity", "manual-only"}, []contracts.Origin{contracts.OriginHumanUI}
+	list.TransientResult, list.Tags = true, []string{"identity"}
 
 	write := func(name, title, event, entity string, input, output *contracts.Schema, loggable ...string) contracts.Definition {
 		def := identityWrite(name, title, title, entity, "access:manage", []string{event}, input, loggable...)
-		def.Output, def.Tags, def.AllowedOrigins = output, []string{"identity", "manual-only"}, []contracts.Origin{contracts.OriginHumanUI}
+		def.Output, def.Tags = output, []string{"identity"}
 		return def
 	}
 	configure := write("identity.review.configure", "Set access review interval", "identity.review.schedule.changed", "tenant",

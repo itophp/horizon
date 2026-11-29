@@ -82,7 +82,7 @@ func (s *Service) readContext(ctx context.Context, permission, kind string, id i
 }
 func (s *Service) List(ctx context.Context, payload *ListPayload) (res *DictionaryWorkspace, err error) {
 	defer apiError(&err)
-	p, t, chain, all, err := s.readContext(ctx, "dictionaries:read", payload.TargetKind, payload.TargetID)
+	p, t, chain, all, err := s.readContext(ctx, "dictionary.list.read", payload.TargetKind, payload.TargetID)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func overlayKey(id int64, target string) string {
 }
 func (s *Service) Get(ctx context.Context, payload *GetPayload) (res *DictionaryDetail, err error) {
 	defer apiError(&err)
-	p, t, chain, all, err := s.readContext(ctx, "dictionaries:read", payload.TargetKind, payload.TargetID)
+	p, t, chain, all, err := s.readContext(ctx, "dictionary.detail.read", payload.TargetKind, payload.TargetID)
 	if err != nil {
 		return nil, err
 	}
@@ -191,8 +191,8 @@ func (s *Service) Get(ctx context.Context, payload *GetPayload) (res *Dictionary
 		if resource == dictionaryKey(row.ID) {
 			kind, id = doc.Definition.Target.Kind, doc.Definition.Target.ID
 		}
-		if p.Can("dictionaries:update") {
-			_, _, e := s.Check(ctx, "dictionaries:update", kind, id, true)
+		if p.Can("dictionary.draft.create") {
+			_, _, e := s.Check(ctx, "dictionary.draft.create", kind, id, true)
 			if e == nil {
 				drafts, e := s.Q.GovDrafts(ctx, dbgen.GovDraftsParams{TenantID: p.TenantID, ResourceKey: resource})
 				if e != nil {
@@ -209,8 +209,8 @@ func (s *Service) Get(ctx context.Context, payload *GetPayload) (res *Dictionary
 				return nil, e
 			}
 		}
-		if p.Can("dictionaries:history") {
-			_, _, e := s.Check(ctx, "dictionaries:history", kind, id, true)
+		if p.Can("dictionary.history.rollback") {
+			_, _, e := s.Check(ctx, "dictionary.history.rollback", kind, id, true)
 			if e == nil {
 				versions, e := s.Q.GovVersions(ctx, dbgen.GovVersionsParams{TenantID: p.TenantID, ResourceKey: resource})
 				if e != nil {
@@ -228,7 +228,7 @@ func (s *Service) Get(ctx context.Context, payload *GetPayload) (res *Dictionary
 			}
 		}
 	}
-	if _, _, e := s.Check(ctx, "dictionaries:read", doc.Definition.Target.Kind, doc.Definition.Target.ID, true); e == nil {
+	if _, _, e := s.Check(ctx, "dictionary.list.read", doc.Definition.Target.Kind, doc.Definition.Target.ID, true); e == nil {
 		res.References, err = s.Q.GovDictionaryReferences(ctx, dbgen.GovDictionaryReferencesParams{TenantID: p.TenantID, DictionaryID: row.ID})
 	} else if governance.Code(e) != "forbidden" {
 		return nil, e
@@ -312,14 +312,8 @@ func (s *Service) validateDocument(ctx context.Context, p *identity.Principal, t
 	} else if d.Provider != "" {
 		return governance.Problem("invalid")
 	}
-	if d.ConsumerPermission != "" {
-		known := false
-		for _, x := range identity.Permissions {
-			known = known || x == d.ConsumerPermission
-		}
-		if !known {
-			return governance.Problem("invalid")
-		}
+	if d.ConsumerPermission != "" && !s.Identity.KnowsPermission(d.ConsumerPermission) {
+		return governance.Problem("invalid")
 	}
 	if len(doc.Items) > 10000 {
 		return governance.Problem("invalid")
@@ -348,10 +342,7 @@ func (s *Service) Draft(ctx context.Context, payload *DraftPayload) (res *Change
 }
 func (s *Service) draft(ctx context.Context, payload *DraftPayload, requested string) (res *ChangeRecord, err error) {
 	d := payload.Document.Definition
-	permission := "dictionaries:update"
-	if d.ID == 0 {
-		permission = "dictionaries:create"
-	}
+	permission := "dictionary.draft.create"
 	if requested != "" {
 		permission = requested
 	}
@@ -523,7 +514,7 @@ func (s *Service) validateOverlay(ctx context.Context, q *dbgen.Queries, p *iden
 }
 func (s *Service) Override(ctx context.Context, _ *OverridePayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
-	if _, _, err = s.Identity.Authorize(ctx, "dictionaries:update", true); err != nil {
+	if _, _, err = s.Identity.Authorize(ctx, "dictionary.override.save", true); err != nil {
 		return nil, err
 	}
 	return nil, governance.Problem("invalid")
@@ -618,7 +609,7 @@ func (s *Service) apply(ctx context.Context, q *dbgen.Queries, p *identity.Princ
 }
 func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
-	row, err := s.Core.Draft(ctx, "dictionaries:publish", payload.ID)
+	row, err := s.Core.Draft(ctx, "dictionary.draft.publish", payload.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -687,7 +678,7 @@ func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *Ch
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.Version(ctx, "dictionaries:publish", id)
+	v, err := s.Version(ctx, "dictionary.draft.publish", id)
 	if err != nil {
 		return nil, err
 	}
@@ -695,7 +686,7 @@ func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *Ch
 }
 func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
-	row, err := s.Version(ctx, "dictionaries:rollback", payload.ID)
+	row, err := s.Version(ctx, "dictionary.history.rollback", payload.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -751,7 +742,7 @@ func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.Version(ctx, "dictionaries:rollback", id)
+	v, err := s.Version(ctx, "dictionary.history.rollback", id)
 	if err != nil {
 		return nil, err
 	}
@@ -759,7 +750,7 @@ func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *
 }
 func (s *Service) Remove(ctx context.Context, payload *RemovePayload) (err error) {
 	defer apiError(&err)
-	p, all, keys, err := s.AllowedScopes(ctx, "dictionaries:delete", true)
+	p, all, keys, err := s.AllowedScopes(ctx, "dictionary.delete", true)
 	if err != nil {
 		return err
 	}
@@ -813,7 +804,7 @@ func (s *Service) Options(ctx context.Context, payload *OptionsPayload) (res []*
 	if err != nil {
 		return nil, err
 	}
-	p, _, err := s.Check(ctx, "dictionaries:use", "department", current.Account.DepartmentID, false)
+	p, _, err := s.Check(ctx, "dictionary.options.read", "department", current.Account.DepartmentID, false)
 	if err != nil {
 		return nil, err
 	}
@@ -823,8 +814,8 @@ func (s *Service) Options(ctx context.Context, payload *OptionsPayload) (res []*
 	}
 	all := false
 	keys := []string{}
-	if p.Can("dictionaries:read") {
-		_, all, keys, err = s.AllowedScopes(ctx, "dictionaries:read", true)
+	if p.Can("dictionary.list.read") {
+		_, all, keys, err = s.AllowedScopes(ctx, "dictionary.list.read", true)
 		if err != nil {
 			return nil, err
 		}
@@ -942,8 +933,8 @@ func (s *Service) ReplaceReferences(ctx context.Context, q *dbgen.Queries, code,
 	}
 	all := false
 	keys := []string{}
-	if p.Can("dictionaries:read") {
-		_, all, keys, err = bound.AllowedScopes(ctx, "dictionaries:read", true)
+	if p.Can("dictionary.list.read") {
+		_, all, keys, err = bound.AllowedScopes(ctx, "dictionary.list.read", true)
 		if err != nil {
 			return err
 		}

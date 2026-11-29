@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	gen "horizon/foundation/gen/capability"
@@ -71,11 +72,13 @@ func (a *capabilityAdapter) Definitions(ctx context.Context, _ *gen.DefinitionsP
 	for _, definition := range definitions {
 		layer, kind, effect := string(definition.Layer), string(definition.Kind), string(definition.Effect)
 		retry := definition.RetrySafe
+		anonymous := definition.AllowsAnonymous()
 		out = append(out, &gen.CapabilityContract{
 			Layer: &layer, Kind: &kind, Effect: &effect, Reads: definition.Reads, Writes: definition.Writes, RetrySafe: &retry,
-			Name: definition.Name, Version: definition.Version, Title: definition.Title,
+			AnonymousCallable: &anonymous,
+			Name:              definition.Name, Version: definition.Version, Title: definition.Title,
 			Description: definition.Description, Domain: definition.Domain, Entity: definition.Entity,
-			Permission: definition.Permission, Risk: string(definition.Risk), Approval: string(definition.Approval),
+			Permission: definition.Authority(), Risk: string(definition.Risk), Approval: string(definition.Approval),
 			Idempotent: definition.Idempotency.Required, ReadOnly: definition.ReadOnly,
 			Executor: definition.Executor, Tags: definition.Tags, SuccessEvents: definition.SuccessEvents,
 			InputSchema: definition.Input.JSON(), OutputSchema: schemaOrEmpty(definition.Output),
@@ -138,6 +141,23 @@ func (a *capabilityAdapter) Invoke(ctx context.Context, payload *gen.InvokePaylo
 	return resultProjection(result), nil
 }
 
+func (a *capabilityAdapter) InvokeAnonymous(ctx context.Context, payload *gen.InvokeAnonymousPayload) (*gen.CapabilityResult, error) {
+	input, ok := payload.Input.(map[string]any)
+	if !ok {
+		return nil, capabilityProblem(contracts.Problem("invalid"))
+	}
+	key := ""
+	if payload.IdempotencyKey != nil {
+		key = *payload.IdempotencyKey
+	}
+	correlation, _ := ctx.Value(requestCorrelationKey{}).(string)
+	result, err := a.gateway.InvokeAnonymous(ctx, payload.Name, payload.Version, input, key, correlation)
+	if err != nil {
+		return nil, capabilityProblem(err)
+	}
+	return resultProjection(result), nil
+}
+
 func (a *capabilityAdapter) InvokeMachine(ctx context.Context, payload *gen.InvokeMachinePayload) (*gen.CapabilityResult, error) {
 	input, ok := payload.Input.(map[string]any)
 	if !ok {
@@ -191,13 +211,19 @@ func (a *capabilityAdapter) Approvals(ctx context.Context, _ *gen.ApprovalsPaylo
 	if err != nil {
 		return nil, capabilityProblem(err)
 	}
-	owner, err := currentAccount(ctx)
+	principal, err := identity.Current(ctx)
 	if err != nil {
 		return nil, capabilityProblem(err)
 	}
 	out := make([]*gen.CapabilityApproval, 0, len(items))
 	for i := range items {
-		out = append(out, a.approvalProjection(&items[i], owner))
+		fields, protected := a.gateway.SecureApprovalFields(&items[i], principal)
+		if protected && len(fields) == 0 {
+			continue
+		}
+		card := a.approvalProjection(&items[i], principal.Account.ID)
+		card.SecureFields = fields
+		out = append(out, card)
 	}
 	return out, nil
 }
@@ -207,7 +233,7 @@ func (a *capabilityAdapter) Decide(ctx context.Context, payload *gen.DecidePaylo
 	if payload.Note != nil {
 		note = *payload.Note
 	}
-	result, err := a.gateway.Decide(ctx, payload.ID, payload.Approve, note)
+	result, err := a.gateway.DecideWithSecureInput(ctx, payload.ID, payload.Approve, note, payload.SecureInput)
 	if err != nil {
 		return nil, capabilityProblem(err)
 	}
@@ -284,26 +310,16 @@ func (a *capabilityAdapter) redact(card *approval.Approval) any {
 	if !ok {
 		return map[string]any{}
 	}
-	for _, tag := range definition.Definition.Tags {
-		if tag == contracts.TagSealedApprovalInput {
-			var envelope approval.SealedArguments
-			if json.Unmarshal(card.Arguments, &envelope) != nil || envelope.Ciphertext == "" {
-				return map[string]any{}
-			}
-			return definition.Definition.Redact(envelope.Projection)
-		}
+	var envelope approval.SealedArguments
+	if json.Unmarshal(card.Arguments, &envelope) == nil && envelope.Ciphertext != "" {
+		return definition.Definition.Redact(envelope.Projection)
+	}
+	if slices.Contains(definition.Definition.Tags, contracts.TagSealedApprovalInput) {
+		return map[string]any{}
 	}
 	input := contracts.Input{}
 	if err := json.Unmarshal(card.Arguments, &input); err != nil {
 		return map[string]any{}
 	}
 	return definition.Definition.Redact(input)
-}
-
-func currentAccount(ctx context.Context) (int64, error) {
-	p, err := identity.Current(ctx)
-	if err != nil {
-		return 0, err
-	}
-	return p.Account.ID, nil
 }

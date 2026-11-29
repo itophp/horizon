@@ -1,3 +1,9 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useBranding, PublishedLogo } from "@/features/governance/branding";
 import { useState } from "react";
 import { Navigate, useParams, useLocation } from "react-router";
@@ -175,23 +181,25 @@ export function LoginPage() {
         </section>
         <section className="login-form-side">
           <div className="login-controls">
-            <select
+            <ChoiceSelect
               aria-label={t("common:language")}
-              value={i18n.resolvedLanguage}
-              onChange={(event) => {
-                void changeLanguage(event.target.value);
+              value={i18n.resolvedLanguage ?? "en"}
+              onChange={(nextValue) => {
+                void changeLanguage(nextValue);
               }}
-            >
-              <option value="en">{t("admin:locale.en")}</option>
-              <option value="zh-CN">{t("admin:locale.zh")}</option>
-            </select>
-            <button
+              options={[
+                { value: "en", label: t("admin:locale.en") },
+                { value: "zh-CN", label: t("admin:locale.zh") },
+              ]}
+            />
+            <Button
+              variant="ghost"
               className="icon-button"
               aria-label={t("admin:theme.toggle")}
               onClick={toggle}
             >
               {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
+            </Button>
           </div>
           <div className="login-form-wrap">
             <div className="login-lock">
@@ -253,9 +261,13 @@ export function LoginPage() {
                 <label htmlFor="sign-in-password">
                   {t("admin:login.password")}
                 </label>
-                <button type="button" onClick={() => setHelp(true)}>
+                <Button
+                  variant="ghost"
+                  type="button"
+                  onClick={() => setHelp(true)}
+                >
                   {t("admin:login.forgot")}
-                </button>
+                </Button>
               </div>
               <div className="password-input">
                 <Input
@@ -266,7 +278,8 @@ export function LoginPage() {
                   aria-invalid={!!form.formState.errors.password}
                   {...form.register("password")}
                 />
-                <button
+                <Button
+                  variant="ghost"
                   type="button"
                   aria-label={
                     visible
@@ -276,33 +289,37 @@ export function LoginPage() {
                   onClick={() => setVisible((value) => !value)}
                 >
                   {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
+                </Button>
               </div>
               {form.formState.errors.password && (
                 <small className="field-error" role="alert">
                   {validationText(form.formState.errors.password.message, t)}
                 </small>
               )}
-              <details className="login-field">
-                <summary>{t("admin:login.signInOptions")}</summary>
-                <label htmlFor="sign-in-second-factor">
-                  {t("admin:login.secondFactorCode")}
-                </label>
-                <Input
-                  id="sign-in-second-factor"
-                  autoComplete="one-time-code"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={32}
-                  aria-invalid={!!form.formState.errors.secondFactor}
-                  {...form.register("secondFactor")}
-                />
-                {form.formState.errors.secondFactor && (
-                  <small className="field-error" role="alert">
-                    {t("admin:login.secondFactorInvalid")}
-                  </small>
-                )}
-              </details>
+              <Collapsible className="login-field">
+                <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+                  {t("admin:login.signInOptions")}
+                </CollapsibleTrigger>
+                <CollapsibleContent keepMounted>
+                  <label htmlFor="sign-in-second-factor">
+                    {t("admin:login.secondFactorCode")}
+                  </label>
+                  <Input
+                    id="sign-in-second-factor"
+                    autoComplete="one-time-code"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={32}
+                    aria-invalid={!!form.formState.errors.secondFactor}
+                    {...form.register("secondFactor")}
+                  />
+                  {form.formState.errors.secondFactor && (
+                    <small className="field-error" role="alert">
+                      {t("admin:login.secondFactorInvalid")}
+                    </small>
+                  )}
+                </CollapsibleContent>
+              </Collapsible>
               <Button
                 className="login-submit"
                 type="submit"

@@ -46,7 +46,7 @@ func runOnce(ctx context.Context, pool *pgxpool.Pool, gw *gateway.Gateway) {
 		}
 		principal, err := identity.NewPrincipal(&genidentity.AccountRecord{
 			ID: 0, DepartmentID: 0, Status: "active",
-		}, tenant, []*genidentity.PermissionGrant{{Permission: "mail:sync", Effect: "allow", Scope: "ALL"}})
+		}, tenant, []*genidentity.PermissionGrant{{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"}, {Permission: "mail.inbox.imap.sync", Effect: "allow", Scope: "ALL"}, {Permission: "mail.outbound.process", Effect: "allow", Scope: "ALL"}})
 		if err != nil {
 			slog.Error("mail worker identity failed", "code", "internal")
 			continue

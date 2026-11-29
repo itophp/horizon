@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -32,17 +32,26 @@ export function LegacyAutomationRedirect() {
 export function AutomationView() {
   const { t } = useTranslation(["ai", "runtime"]);
   const { permissions } = useSession();
+  const { id: taskId = "", runId = "" } = useParams();
   if (!permissions.includes("assistant:use")) {
     return <p role="alert">{t("ai:forbidden")}</p>;
   }
-  if (!permissions.includes("automation:read")) {
+  // Each page of the automation application reads its own capability: the task
+  // list, one task or one run.
+  const readPermission = runId
+    ? "automation.run.get"
+    : taskId
+      ? "automation.task.get"
+      : "automation.task.list";
+  if (!permissions.includes(readPermission)) {
     return <p role="alert">{t("runtime:denied")}</p>;
   }
   return <AutomationContent />;
 }
 
 function AutomationContent() {
-  const { t } = useTranslation("ai");
+  const { t } = useTranslation(["ai", "automation"]);
+  const { permissions } = useSession();
   const { id: taskId = "", runId = "" } = useParams();
   const runKey = useAiKey("automation-run", runId);
   const id = Number(runId);
@@ -54,55 +63,56 @@ function AutomationContent() {
     refetchInterval: 15000,
   });
   const result = run.data as { aiRunId?: number; taskId?: number } | undefined;
-  const backPath = runId
-    ? automationPath(result?.taskId ? String(result.taskId) : undefined)
-    : taskId
-      ? automationPath()
-      : "/ai";
+  const parents = [
+    { label: t("ai:title"), to: "/ai" },
+    ...(runId || taskId
+      ? [
+          {
+            label: t("automation:heading"),
+            to: permissions.includes("automation.task.list")
+              ? automationPath()
+              : undefined,
+          },
+        ]
+      : []),
+    ...(result?.taskId && permissions.includes("automation.task.get")
+      ? [
+          {
+            label: t("automation:details"),
+            to: automationPath(String(result.taskId)),
+          },
+        ]
+      : []),
+  ];
   return (
-    <section className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button
-          variant="ghost"
-          nativeButton={false}
-          render={<Link to={backPath} />}
-        >
-          <ArrowLeft aria-hidden />
-          {t(
-            runId && result?.taskId
-              ? "automation.backToTask"
-              : runId || taskId
-                ? "automation.back"
-                : "automation.backToWorkbench",
-          )}
-        </Button>
-        {runId && !!result?.aiRunId && (
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={
-              <Link
-                to={`/ai?session=${encodeURIComponent(`automation:${runId}`)}`}
-              />
-            }
-          >
-            <MessageSquare aria-hidden />
-            {t("automation.openConversation")}
-          </Button>
-        )}
-      </div>
-      <RuntimeRouteParams.Provider value={{ id: taskId, runId }}>
-        <ApplicationPage
-          applicationId="automation"
-          pageId={
-            runId
-              ? "automation.run.detail"
-              : taskId
-                ? "automation.detail"
-                : "automation.list"
-          }
-        />
-      </RuntimeRouteParams.Provider>
-    </section>
+    <RuntimeRouteParams.Provider value={{ id: taskId, runId }}>
+      <ApplicationPage
+        applicationId="automation"
+        pageId={
+          runId
+            ? "automation.run.detail"
+            : taskId
+              ? "automation.detail"
+              : "automation.list"
+        }
+        heading={{
+          parents,
+          children: runId && !!result?.aiRunId && (
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={
+                <Link
+                  to={`/ai?session=${encodeURIComponent(`automation:${runId}`)}`}
+                />
+              }
+            >
+              <MessageSquare aria-hidden />
+              {t("ai:automation.openConversation")}
+            </Button>
+          ),
+        }}
+      />
+    </RuntimeRouteParams.Provider>
   );
 }

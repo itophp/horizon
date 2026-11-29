@@ -188,8 +188,14 @@ function MemberDirectory({
             onClick: () =>
               setMembershipChange({ member: row, operation: "restore" }),
           });
+        // The dialog freezes an active login or restores a frozen one, so the
+        // row action needs the grant of the change it would submit.
         if (
-          session.permissions.includes("accounts:security") &&
+          session.permissions.includes(
+            row.loginStatus === "frozen"
+              ? "identity.login.restore"
+              : "identity.login.freeze",
+          ) &&
           session.account.id !== row.id &&
           ["active", "frozen"].includes(row.loginStatus)
         )

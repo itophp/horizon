@@ -17,6 +17,7 @@ import (
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/foundation/system/memory"
+	"horizon/foundation/system/navigation"
 	"horizon/foundation/system/notifications"
 	"horizon/foundation/system/orchestration"
 	"horizon/foundation/system/settings"
@@ -36,6 +37,7 @@ type CapabilityModules struct {
 	Documents      *knowledge.Store
 	Knowledge      *knowledge.Service
 	Memory         *memory.Module
+	Navigation     *navigation.Module
 }
 
 func (m CapabilityModules) Entries() []registry.Entry {
@@ -86,6 +88,10 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	entries = append(entries, dictionaries.New(m.Core).Entries()...)
 	entries = append(entries, fileService.Entries()...)
 	entries = append(entries, notifications.New(m.Core).Entries()...)
+	if m.Navigation == nil {
+		m.Navigation = navigation.New(m.Core.Pool)
+	}
+	entries = append(entries, m.Navigation.Entries()...)
 	entries = append(entries, m.MCP.Entries()...)
 	if m.Memory == nil {
 		m.Memory = memory.New(m.Core.Pool)
@@ -150,7 +156,9 @@ func RuntimeContributions(registration Registration) []ar.ApplicationV2 {
 		legacyPersonalPreferencesApplication(), personalPreferencesApplication(),
 		legacySystemSettingsApplication(), systemSettingsApplication("1.0.1"), systemSettingsApplication("1.0.2"),
 		systemSettingsApplication("1.0.3"), systemSettingsApplication("1.0.4"), systemSettingsApplication("1.0.5"),
+		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"),
 		legacyAISettingsApplication(), activeAISettingsApplication("1.0.1"), activeAISettingsApplication("1.0.2"), activeAISettingsApplication("1.0.3"),
+		activeAISettingsApplication("1.0.4"),
 	}
 	contributions = append(contributions, registration.Applications...)
 	if plugins := registration.Plugins; plugins != nil {

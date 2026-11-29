@@ -1,3 +1,4 @@
+import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -55,7 +56,7 @@ export function DesignRequest({
     >
       <label>
         {t("design.request")}
-        <textarea
+        <Textarea
           className="editor-textarea"
           rows={6}
           placeholder={t("design.requestHint")}

@@ -16,6 +16,11 @@ import (
 )
 
 const agentDelegationCreated = "identity.agentDelegation.created"
+
+// createAuthority is the grantable permission point of the delegation create
+// capability (its own name). The historical assistant:use group is a policy
+// group that no principal holds since capability grants became the model.
+const createAuthority = "identity.agentDelegation.create"
 const agentDelegationRevoked = "identity.agentDelegation.revoked"
 
 type agentDelegation struct {
@@ -77,10 +82,6 @@ func (s *Service) agentDelegationEntries() []registry.Entry {
 			"id": contracts.Str(36, 36), "password": contracts.Str(1, 256),
 		}, "id", "password"), "id")
 	revoke.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
-	for _, definition := range []*contracts.Definition{&create, &revoke} {
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-		definition.Tags = append(definition.Tags, "manual-only")
-	}
 	return []registry.Entry{
 		{Definition: create, Handler: contracts.Handler{ExecuteTx: s.createAgentDelegation}},
 		{Definition: revoke, Handler: contracts.Handler{ExecuteTx: s.revokeAgentDelegation}},
@@ -121,7 +122,7 @@ func (s *Service) createAgentDelegation(ctx context.Context, tx pgx.Tx, input co
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if !actor.CanPermanent("assistant:use") {
+	if !actor.CanPermanent(createAuthority) {
 		return contracts.Output{}, problem("forbidden")
 	}
 	actions := append([]string{request.Capability}, request.AdditionalCapabilities...)
@@ -134,7 +135,7 @@ func (s *Service) createAgentDelegation(ctx context.Context, tx pgx.Tx, input co
 		entry, ok := s.authorizationCatalog.Resolve(name, version)
 		d := entry.Definition
 		if !ok || !d.MachineCallable || d.DelegationResourceID == "" ||
-			(resource != "" && resource != d.Entity) || !actor.CanPermanent(d.Permission) {
+			(resource != "" && resource != d.Entity) || !actor.CanPermanent(d.Authority()) {
 			return contracts.Output{}, problem("forbidden")
 		}
 		if actor.IdentityBindingID != "" && !s.delegatedBindingAllows(ctx, queries, actor, d, request.ResourceID) {
@@ -212,7 +213,7 @@ func (s *Service) attachAgentDelegation(ctx context.Context, principal *Principa
 		return nil, problem("forbidden")
 	}
 	delegator, err := s.PrincipalForBoundTask(ctx, principal.TenantID, row.DelegatorAccountID, row.BindingID)
-	if err != nil || !delegator.CanPermanent("assistant:use") {
+	if err != nil || !delegator.CanPermanent(createAuthority) {
 		return nil, problem("forbidden")
 	}
 	var grants []*genidentity.PermissionGrant

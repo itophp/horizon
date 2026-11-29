@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
@@ -8,7 +9,7 @@ import enGovernance from "@/i18n/locales/en/governance.json";
 import { ProjectForm } from "./form";
 import { Records } from "./records";
 import { projects } from "./catalog";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 function LocationProbe() {
   const location = useLocation();
   return <output data-testid="showcase-location">{location.search}</output>;
@@ -135,19 +136,43 @@ it("moves kanban cards by drag and drop and through the card menu", async () => 
 });
 
 it("filters the command palette and navigates with the keyboard", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const scroll = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "scrollIntoView",
+  );
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: vi.fn(),
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    if (scroll)
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scroll);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  });
   const { InteractionLab } = await import("./interaction-lab");
   const user = userEvent.setup();
   render(
     <MemoryRouter initialEntries={["/?pattern=interactionLab"]}>
       <LocationProbe />
       <I18nextProvider i18n={await language()}>
-        <InteractionLab />
+        <QueryClientProvider client={new QueryClient()}>
+          <InteractionLab />
+        </QueryClientProvider>
       </I18nextProvider>
     </MemoryRouter>,
   );
   await user.click(screen.getByRole("button", { name: en.commandOpen }));
   await user.type(
-    screen.getByRole("textbox", { name: en.commandTitle }),
+    screen.getByRole("combobox", { name: en.commandTitle }),
     "review",
   );
   expect(
@@ -165,7 +190,9 @@ it("validates inline edits before saving a row", async () => {
   render(
     <MemoryRouter initialEntries={["/?pattern=interactionLab"]}>
       <I18nextProvider i18n={await language()}>
-        <InteractionLab />
+        <QueryClientProvider client={new QueryClient()}>
+          <InteractionLab />
+        </QueryClientProvider>
       </I18nextProvider>
     </MemoryRouter>,
   );
@@ -191,7 +218,9 @@ it("adds, rejects duplicate, and removes tags", async () => {
   render(
     <MemoryRouter initialEntries={["/?pattern=interactionLab"]}>
       <I18nextProvider i18n={await language()}>
-        <InteractionLab />
+        <QueryClientProvider client={new QueryClient()}>
+          <InteractionLab />
+        </QueryClientProvider>
       </I18nextProvider>
     </MemoryRouter>,
   );

@@ -64,6 +64,37 @@ it("dispatches a typed checkbox event through the Runtime renderer", async () =>
   expect(handleEvent).toHaveBeenCalledWith(events, "change", true, undefined);
 });
 
+it("prompts for a choice when a saved select option is unavailable", async () => {
+  const user = userEvent.setup();
+  const events = [{ event: "change", action: "setData", target: "_choice" }];
+  const handleEvent = view({
+    id: "choice",
+    kind: "select",
+    version: "1.0",
+    props: {
+      labelKey: "components.loading",
+      value: "retired",
+      options: [{ value: "current", labelKey: "components.notifications" }],
+    },
+    events,
+  });
+
+  const select = screen.getByRole("combobox", { name: "Loading" });
+  expect(select).toHaveTextContent("Choose a value");
+  expect(handleEvent).not.toHaveBeenCalled();
+  await user.click(select);
+  await user.click(
+    await screen.findByRole("option", { name: "Notifications" }),
+  );
+  expect(select).toHaveTextContent("Notifications");
+  expect(handleEvent).toHaveBeenCalledWith(
+    events,
+    "change",
+    "current",
+    undefined,
+  );
+});
+
 it("allows local pagination with existing query parameters", async () => {
   const handleEvent = view({
     id: "paging",

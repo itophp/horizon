@@ -24,6 +24,10 @@ type Client struct {
 	// Invoke Doer is the HTTP client used to make requests to the invoke endpoint.
 	InvokeDoer goahttp.Doer
 
+	// InvokeAnonymous Doer is the HTTP client used to make requests to the
+	// invoke_anonymous endpoint.
+	InvokeAnonymousDoer goahttp.Doer
+
 	// InvokeMachine Doer is the HTTP client used to make requests to the
 	// invoke_machine endpoint.
 	InvokeMachineDoer goahttp.Doer
@@ -68,6 +72,7 @@ func NewClient(
 	return &Client{
 		DefinitionsDoer:     doer,
 		InvokeDoer:          doer,
+		InvokeAnonymousDoer: doer,
 		InvokeMachineDoer:   doer,
 		InvocationsDoer:     doer,
 		InvocationDoer:      doer,
@@ -125,6 +130,30 @@ func (c *Client) Invoke() goa.Endpoint {
 		resp, err := c.InvokeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("capability", "invoke", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// InvokeAnonymous returns an endpoint that makes HTTP requests to the
+// capability service invoke_anonymous server.
+func (c *Client) InvokeAnonymous() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeInvokeAnonymousRequest(c.encoder)
+		decodeResponse = DecodeInvokeAnonymousResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildInvokeAnonymousRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.InvokeAnonymousDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("capability", "invoke_anonymous", err)
 		}
 		return decodeResponse(resp)
 	}

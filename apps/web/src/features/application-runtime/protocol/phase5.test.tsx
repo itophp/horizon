@@ -1,6 +1,7 @@
+import { chooseOption } from "@/test/choose-option";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
@@ -26,8 +27,31 @@ vi.mock("@/features/identity/auth", () => ({
   useSession: () => ({
     tenantId: "tenant",
     account: { id: 1 },
-
-    permissions: ["orchestration:run", "projects:read", "projects:write"],
+    // Permission points are capabilities: a project manager holds the reads
+    // and the write capabilities the project pages gate.
+    permissions: [
+      "orchestration.workflow.run",
+      "project.list",
+      "project.get",
+      "project.create",
+      "project.update",
+      "project.status.change",
+      "project.plan.list",
+      "project.plan.get",
+      "project.plan.create",
+      "project.plan.update",
+      "project.plan.status.change",
+      "project.task.list",
+      "project.task.get",
+      "project.task.create",
+      "project.task.update",
+      "project.task.assign",
+      "project.task.status.change",
+      "project.member.list",
+      "project.member.search",
+      "project.member.add",
+      "project.member.remove",
+    ],
   }),
 }));
 
@@ -166,18 +190,76 @@ it("paginates the project's V3 list through its registered provider", async () =
   const user = userEvent.setup();
   mount("/projects");
   expect(await screen.findByText("Operations")).toBeInTheDocument();
+  const manageColumns = screen.getByRole("button", { name: "Manage columns" });
+  const actions = manageColumns.closest(".toolbar-right");
+  expect(actions).toHaveClass("ml-auto");
+  expect(actions?.lastElementChild).toBe(manageColumns);
+  expect(manageColumns).not.toHaveTextContent(/\S/);
   expect(document.querySelector(".table-pagination")?.textContent).toContain(
     "21",
   );
   await user.click(screen.getByRole("button", { name: "Next" }));
   await waitFor(() =>
-    expect(api.read).toHaveBeenLastCalledWith(
+    expect(api.read).toHaveBeenCalledWith(
       "project.list",
       expect.objectContaining({ page: 2, pageSize: 20 }),
       expect.any(AbortSignal),
       "1.0.0",
     ),
   );
+});
+
+it("switches project status tabs by keyboard and shows the server's filtered total", async () => {
+  const user = userEvent.setup();
+  const read = api.read.getMockImplementation()!;
+  api.read.mockImplementation((name: string, input?: { status?: string }) =>
+    name === "project.list" && input?.status === "archived"
+      ? Promise.resolve({ items: [], total: 0, page: 1, pageSize: 20 })
+      : read(name, input),
+  );
+  mount("/projects");
+  const all = await screen.findByRole("tab", { name: "All", selected: true });
+  expect(screen.getByText("21 projects")).toBeVisible();
+  expect(screen.getByRole("tabpanel", { name: "All" })).toContainElement(
+    screen.getByRole("table"),
+  );
+
+  all.focus();
+  await user.keyboard("{ArrowLeft}{Enter}");
+  expect(
+    await screen.findByRole("tab", { name: "Archived", selected: true }),
+  ).toBeVisible();
+  expect(await screen.findByText("0 projects")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "All" })).toBeVisible();
+  expect(api.read).toHaveBeenCalledWith(
+    "project.list",
+    expect.objectContaining({ status: "archived" }),
+    expect.any(AbortSignal),
+    "1.0.0",
+  );
+});
+
+it("shows the default project priority filter and restores it when cleared", async () => {
+  const user = userEvent.setup();
+  mount("/projects");
+  const filter = () => screen.getByRole("combobox", { name: "Priority" });
+  expect(
+    await screen.findByRole("combobox", { name: "Priority" }),
+  ).toHaveTextContent("All");
+
+  await chooseOption(user, filter(), "High");
+  await waitFor(() =>
+    expect(api.read).toHaveBeenCalledWith(
+      "project.list",
+      expect.objectContaining({ priority: "high" }),
+      expect.any(AbortSignal),
+      "1.0.0",
+    ),
+  );
+  await waitFor(() => expect(filter()).toHaveTextContent("High"));
+
+  await chooseOption(user, filter(), "All");
+  await waitFor(() => expect(filter()).toHaveTextContent("All"));
 });
 
 it.each(["/articles", "/articles/8"])(
@@ -197,11 +279,11 @@ it("creates a project through the schema-declared V3 form command", async () => 
   await user.click(
     screen.getAllByRole("button", { name: /New project/i }).at(-1)!,
   );
-  expect(await screen.findByRole("dialog")).toBeInTheDocument();
-  await user.type(screen.getByLabelText("Code"), "HR");
-  await user.type(screen.getByLabelText("Name"), "Human resources");
-  await user.selectOptions(screen.getByLabelText("Priority"), "high");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText("Code"), "HR");
+  await user.type(dialog.getByLabelText("Name"), "Human resources");
+  await chooseOption(user, dialog.getByLabelText("Priority"), "High");
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(api.execute).toHaveBeenCalled());
   expect(api.execute).toHaveBeenCalledWith(
     "project.create",
@@ -225,8 +307,8 @@ it("assigns a task from schema-declared project-scoped references", async () => 
   await user.click(screen.getByRole("button", { name: /Assign/i }));
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
   const assignee = screen.getByRole("combobox");
-  expect(assignee).toHaveTextContent("Alice Chen");
-  await user.selectOptions(assignee, "11");
+  expect(assignee).toHaveTextContent("None");
+  await chooseOption(user, assignee, "Alice Chen");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(api.execute).toHaveBeenCalled());
   expect(api.execute).toHaveBeenCalledWith(

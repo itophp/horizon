@@ -120,6 +120,7 @@
   "management": "仅管理端",
   "visibility": "可见性",
   "consumerPermission": "附加消费权限",
+  "consumerPermissionInvalid": "请输入能力名（如 dictionary.options.read）或内核元权限（access:manage、temporary:approve、capability:approve、assistant:use）。",
   "allowExtensions": "允许下级扩展字典项",
   "status": "状态",
   "active": "启用",
@@ -544,5 +545,15 @@
     "bind": "切换绑定",
     "rollback": "回滚绑定",
     "records": "查看本人执行记录"
-  }
+  },
+  "menusTab": "菜单管理",
+  "menusHint": "调整侧栏菜单的显示顺序。",
+  "menusSave": "保存排序",
+  "menusApplication": "应用",
+  "menusEmpty": "当前账号没有可见菜单。",
+  "menusSaved": "菜单排序已保存。",
+  "menusDefault": "默认顺序",
+  "menusOrdered": "第 {{sort}} 位",
+  "menusMoveUp": "上移",
+  "menusMoveDown": "下移"
 }

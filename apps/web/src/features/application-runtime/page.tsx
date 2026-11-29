@@ -10,14 +10,17 @@ import {
   Diagnostic,
 } from "./definition-validation";
 import { ProtocolPage } from "./protocol";
+import type { RuntimePageHeading } from "./protocol/protocol-page";
 import "./runtime.css";
 
 export function ApplicationPage({
   applicationId,
   pageId,
+  heading,
 }: {
   applicationId: string;
   pageId: string;
+  heading?: RuntimePageHeading;
 }) {
   const session = useSession();
   const { i18n } = useTranslation();
@@ -36,6 +39,7 @@ export function ApplicationPage({
         applicationId={applicationId}
         pageId={pageId}
         identity={identity}
+        heading={heading}
       />
     </LocalBoundary>
   );
@@ -45,10 +49,12 @@ function ApplicationLoader({
   applicationId,
   pageId,
   identity,
+  heading,
 }: {
   applicationId: string;
   pageId: string;
   identity: string;
+  heading?: RuntimePageHeading;
 }) {
   const query = useQuery({
     queryKey: ["runtime-definition", identity, applicationId],
@@ -65,6 +71,7 @@ function ApplicationLoader({
         application={query.data}
         pageId={pageId}
         readOnly={query.isError}
+        heading={heading}
       />
     );
   if (query.isError && !(query.error instanceof ApiError))
@@ -85,10 +92,12 @@ function DefinitionView({
   application,
   pageId,
   readOnly,
+  heading,
 }: {
   application: import("@/api/generated/runtime").RuntimeApplicationV2;
   pageId: string;
   readOnly: boolean;
+  heading?: RuntimePageHeading;
 }) {
   const { t } = useTranslation("runtime");
   const protocol = application.protocol;
@@ -101,6 +110,7 @@ function DefinitionView({
         application={protocol}
         page={protocolPage}
         readOnly={readOnly}
+        heading={heading}
         invocation={{
           applicationId: application.id,
           applicationVersion: application.applicationVersion,

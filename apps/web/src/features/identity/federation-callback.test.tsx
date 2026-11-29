@@ -22,6 +22,9 @@ const profile: SessionProfile = {
     isAdmin: false,
   },
 };
+const externalIdentityLinkUrl =
+  "/api/capabilities/identity.externalIdentity.link";
+
 afterEach(() => vi.unstubAllGlobals());
 
 async function setup(
@@ -51,7 +54,7 @@ async function setup(
         if ("profile" in result && status === 200) authenticated = true;
         return Response.json(result, { status });
       }
-      if (url.includes("/identity.externalIdentity.link/"))
+      if (url === externalIdentityLinkUrl)
         return Response.json({
           status: "succeeded",
           data: { linked: true, reviewRequired: false },
@@ -130,7 +133,7 @@ it("requires the current account password before sending a verified external pro
   await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
   await screen.findByRole("button", { name: "Verify password and link" });
   expect(
-    calls.filter(({ url }) => url.includes("/identity.externalIdentity.link/")),
+    calls.filter(({ url }) => url === externalIdentityLinkUrl),
   ).toHaveLength(0);
   await user.type(
     screen.getByLabelText("Password", { exact: true }),
@@ -142,9 +145,7 @@ it("requires the current account password before sending a verified external pro
   expect(await screen.findByRole("status")).toHaveTextContent(
     "The external identity is now linked",
   );
-  const invocation = calls.find(({ url }) =>
-    url.includes("/identity.externalIdentity.link/"),
-  );
+  const invocation = calls.find(({ url }) => url === externalIdentityLinkUrl);
   expect(JSON.parse(String(invocation?.init?.body))).toMatchObject({
     input: { proof: "b".repeat(64), password: "TestOnly!2026Secure" },
     idempotencyKey: expect.any(String),
@@ -211,9 +212,7 @@ it("requires local ownership before linking a SAML identity", async () => {
   );
   await user.click(screen.getByRole("button", { name: "Complete sign-in" }));
   await screen.findByRole("button", { name: "Verify password and link" });
-  expect(
-    calls.some(({ url }) => url.includes("/identity.externalIdentity.link/")),
-  ).toBe(false);
+  expect(calls.some(({ url }) => url === externalIdentityLinkUrl)).toBe(false);
   await user.type(
     screen.getByLabelText("Password", { exact: true }),
     "TestOnly!2026Secure",
@@ -224,9 +223,7 @@ it("requires local ownership before linking a SAML identity", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent(
     "The external identity is now linked",
   );
-  const invocation = calls.find(({ url }) =>
-    url.includes("/identity.externalIdentity.link/"),
-  );
+  const invocation = calls.find(({ url }) => url === externalIdentityLinkUrl);
   expect(JSON.parse(String(invocation?.init?.body))).toMatchObject({
     input: { proof: "d".repeat(64), password: "TestOnly!2026Secure" },
   });

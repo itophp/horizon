@@ -13,8 +13,8 @@ import (
 // structure, not business content.
 
 const (
-	widgetRead  = "applications:read"
-	widgetWrite = "applications:manage"
+	widgetRead  = "widget.read"
+	widgetWrite = "widget.update"
 )
 
 func widgetForm() ar.FormV2 {
@@ -143,6 +143,7 @@ func widgetApplication() ar.ApplicationV2 {
 
 func widgetDefinitions() map[string]contracts.Definition {
 	return map[string]contracts.Definition{
+		"widget.read@1.0.0":   {Name: "widget.read", Version: "1.0.0", Permission: widgetRead},
 		"widget.update@1.0.0": {Name: "widget.update", Version: "1.0.0", Permission: widgetWrite},
 	}
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/registry"
 	"horizon/internal/repository/dbgen"
 )
 
@@ -36,10 +35,6 @@ type AuthorizationDecision struct {
 	RequiresBinding bool
 	RowPredicates   []contracts.RowPredicate
 	MaskedOutput    []string
-}
-
-func (s *Service) BindAuthorizationCatalog(catalog *registry.Registry) {
-	s.authorizationCatalog = catalog
 }
 
 type authorizationRule struct {

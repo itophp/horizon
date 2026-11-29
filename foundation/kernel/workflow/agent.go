@@ -9,6 +9,7 @@ import (
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	"log/slog"
@@ -57,7 +58,7 @@ func (e *Engine) agent(ctx context.Context, s Step, args contracts.Input, onInte
 		if !ok || entry.Definition.Layer != contracts.LayerAtomic {
 			return nil, contracts.Problem("invalid")
 		}
-		if !p.Can(entry.Definition.Permission) {
+		if !p.MayInvoke(entry.Definition) {
 			continue
 		}
 		tools = append(tools, &agentTool{engine: e, definition: entry.Definition, step: s.ID})
@@ -248,7 +249,7 @@ type agentTool struct {
 }
 
 func (t *agentTool) Info(context.Context) (*schema.ToolInfo, error) {
-	document, err := t.definition.Input.Document()
+	document, err := t.definition.Input.ModelInput().Document()
 	if err != nil {
 		return nil, err
 	}
@@ -258,6 +259,9 @@ func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Opti
 	var args map[string]any
 	if json.Unmarshal([]byte(raw), &args) != nil {
 		return "", contracts.Problem("invalid")
+	}
+	if t.definition.Input.NeedsConfidentialInput(args) || t.definition.Output.HasConfidentialFields() {
+		return "", contracts.Problem("secure_exchange_required")
 	}
 	// Persist the ADK decision before any write. If the process dies after
 	// committing the tool but before the next model turn, Runner resumes this
@@ -278,7 +282,7 @@ func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Opti
 		step.PlanID = contracts.DefaultExecutionBinding(t.definition).Plan.PlanID
 		step.PlanVersion = 1
 	}
-	out, err := t.engine.step(ctx, step, map[string]any{}, 0)
+	out, err := t.engine.step(gateway.WithModelContext(ctx), step, map[string]any{}, 0)
 	if err != nil {
 		return "", err
 	}

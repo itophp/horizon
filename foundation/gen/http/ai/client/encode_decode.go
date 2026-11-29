@@ -1304,6 +1304,375 @@ func DecodeRunDetailResponse(decoder func(*http.Response) goahttp.Decoder, resto
 	}
 }
 
+// BuildRunAttachmentRequest instantiates a HTTP request object with method and
+// path set to call the "ai" service "runAttachment" endpoint
+func (c *Client) BuildRunAttachmentRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id int64
+	)
+	{
+		p, ok := v.(*ai.RunAttachmentPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("ai", "runAttachment", "*ai.RunAttachmentPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/api/ai/runs/%v/attachment", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RunAttachmentAiPath(id), RawPath: rawPath}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("ai", "runAttachment", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRunAttachmentRequest returns an encoder for requests sent to the ai
+// runAttachment server.
+func EncodeRunAttachmentRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*ai.RunAttachmentPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("ai", "runAttachment", "*ai.RunAttachmentPayload", v)
+		}
+		{
+			head := p.Cookie
+			req.Header.Set("Cookie", head)
+		}
+		return nil
+	}
+}
+
+// DecodeRunAttachmentResponse returns a decoder for responses returned by the
+// ai runAttachment endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+// DecodeRunAttachmentResponse may return the following errors:
+//   - "unauthenticated" (type *ai.IAMProblem): http.StatusUnauthorized
+//   - "forbidden" (type *ai.IAMProblem): http.StatusForbidden
+//   - "invalid" (type *ai.IAMProblem): http.StatusBadRequest
+//   - "not_found" (type *ai.IAMProblem): http.StatusNotFound
+//   - "unavailable" (type *ai.IAMProblem): http.StatusServiceUnavailable
+//   - "internal" (type *ai.IAMProblem): http.StatusInternalServerError
+//   - error: internal error
+func DecodeRunAttachmentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("ai", "runAttachment", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RunAttachmentResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			err = ValidateRunAttachmentResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runAttachment", err)
+			}
+			res := NewRunAttachmentAIAttachmentOK(&body)
+			return res, nil
+		case http.StatusUnauthorized:
+			var (
+				body RunAttachmentUnauthenticatedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			err = ValidateRunAttachmentUnauthenticatedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runAttachment", err)
+			}
+			return nil, NewRunAttachmentUnauthenticated(&body)
+		case http.StatusForbidden:
+			var (
+				body RunAttachmentForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			err = ValidateRunAttachmentForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runAttachment", err)
+			}
+			return nil, NewRunAttachmentForbidden(&body)
+		case http.StatusBadRequest:
+			var (
+				body RunAttachmentInvalidResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			err = ValidateRunAttachmentInvalidResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runAttachment", err)
+			}
+			return nil, NewRunAttachmentInvalid(&body)
+		case http.StatusNotFound:
+			var (
+				body RunAttachmentNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			err = ValidateRunAttachmentNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runAttachment", err)
+			}
+			return nil, NewRunAttachmentNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RunAttachmentUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			err = ValidateRunAttachmentUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runAttachment", err)
+			}
+			return nil, NewRunAttachmentUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body RunAttachmentInternalResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			err = ValidateRunAttachmentInternalResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runAttachment", err)
+			}
+			return nil, NewRunAttachmentInternal(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runAttachment", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("ai", "runAttachment", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildContinueAfterApprovalsRequest instantiates a HTTP request object with
+// method and path set to call the "ai" service "continueAfterApprovals"
+// endpoint
+func (c *Client) BuildContinueAfterApprovalsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id int64
+	)
+	{
+		p, ok := v.(*ai.ContinueAfterApprovalsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("ai", "continueAfterApprovals", "*ai.ContinueAfterApprovalsPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/api/ai/runs/%v/continue-after-approvals", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ContinueAfterApprovalsAiPath(id), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("ai", "continueAfterApprovals", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeContinueAfterApprovalsRequest returns an encoder for requests sent to
+// the ai continueAfterApprovals server.
+func EncodeContinueAfterApprovalsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*ai.ContinueAfterApprovalsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("ai", "continueAfterApprovals", "*ai.ContinueAfterApprovalsPayload", v)
+		}
+		{
+			head := p.Cookie
+			req.Header.Set("Cookie", head)
+		}
+		return nil
+	}
+}
+
+// DecodeContinueAfterApprovalsResponse returns a decoder for responses
+// returned by the ai continueAfterApprovals endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeContinueAfterApprovalsResponse may return the following errors:
+//   - "unauthenticated" (type *ai.IAMProblem): http.StatusUnauthorized
+//   - "forbidden" (type *ai.IAMProblem): http.StatusForbidden
+//   - "invalid" (type *ai.IAMProblem): http.StatusBadRequest
+//   - "not_found" (type *ai.IAMProblem): http.StatusNotFound
+//   - "unavailable" (type *ai.IAMProblem): http.StatusServiceUnavailable
+//   - "internal" (type *ai.IAMProblem): http.StatusInternalServerError
+//   - error: internal error
+func DecodeContinueAfterApprovalsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ContinueAfterApprovalsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			err = ValidateContinueAfterApprovalsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "continueAfterApprovals", err)
+			}
+			res := NewContinueAfterApprovalsAIApprovalContinuationOK(&body)
+			return res, nil
+		case http.StatusUnauthorized:
+			var (
+				body ContinueAfterApprovalsUnauthenticatedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			err = ValidateContinueAfterApprovalsUnauthenticatedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "continueAfterApprovals", err)
+			}
+			return nil, NewContinueAfterApprovalsUnauthenticated(&body)
+		case http.StatusForbidden:
+			var (
+				body ContinueAfterApprovalsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			err = ValidateContinueAfterApprovalsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "continueAfterApprovals", err)
+			}
+			return nil, NewContinueAfterApprovalsForbidden(&body)
+		case http.StatusBadRequest:
+			var (
+				body ContinueAfterApprovalsInvalidResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			err = ValidateContinueAfterApprovalsInvalidResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "continueAfterApprovals", err)
+			}
+			return nil, NewContinueAfterApprovalsInvalid(&body)
+		case http.StatusNotFound:
+			var (
+				body ContinueAfterApprovalsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			err = ValidateContinueAfterApprovalsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "continueAfterApprovals", err)
+			}
+			return nil, NewContinueAfterApprovalsNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ContinueAfterApprovalsUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			err = ValidateContinueAfterApprovalsUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "continueAfterApprovals", err)
+			}
+			return nil, NewContinueAfterApprovalsUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ContinueAfterApprovalsInternalResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			err = ValidateContinueAfterApprovalsInternalResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "continueAfterApprovals", err)
+			}
+			return nil, NewContinueAfterApprovalsInternal(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "continueAfterApprovals", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("ai", "continueAfterApprovals", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildUpdateConversationRequest instantiates a HTTP request object with
 // method and path set to call the "ai" service "updateConversation" endpoint
 func (c *Client) BuildUpdateConversationRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -1607,6 +1976,7 @@ func unmarshalAIRunToAiAIRun(v *AIRun) *ai.AIRun {
 		EventID:            *v.EventID,
 		CreatedAt:          *v.CreatedAt,
 		FinishedAt:         *v.FinishedAt,
+		HasAttachment:      v.HasAttachment,
 	}
 	res.Invocations = make([]*ai.CapabilityInvocation, len(v.Invocations))
 	for i, val := range v.Invocations {

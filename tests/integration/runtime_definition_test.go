@@ -27,7 +27,7 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 		return r.Data.(map[string]any)
 	}
 	base := call("application.runtime.definition.get", map[string]any{"applicationId": "projects"})
-	if base["version"] != "2.0.0.0" {
+	if base["version"] != "2.0.4.0" {
 		t.Fatal(base)
 	}
 	navigation := map[string]any{"pageId": "project.list", "labelKey": "projects:heading", "icon": "boxes"}
@@ -37,18 +37,18 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	}
 	input := map[string]any{"applicationId": "projects", "baseVersion": base["version"], "revision": base["revision"], "changes": []any{map[string]any{"section": "navigation", "id": "project.list", "operation": "upsert", "value": string(raw)}}}
 	candidate := call("application.runtime.definition.propose", input)
-	if candidate["version"] != "2.0.0.1" {
+	if candidate["version"] != "2.0.4.1" {
 		t.Fatal(candidate)
 	}
 	// Saving a candidate must leave the published application unchanged.
 	active := call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
-	if active["applicationVersion"] != "2.0.0.0" {
+	if active["applicationVersion"] != "2.0.4.0" {
 		t.Fatal(active)
 	}
 	proposal := call("application.runtime.definition.get", map[string]any{"applicationId": "projects"})
 	call("application.runtime.definition.publish", map[string]any{"applicationId": "projects", "version": proposal["version"], "digest": proposal["digest"], "revision": proposal["revision"]})
 	active = call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
-	if active["applicationVersion"] != "2.0.0.1" {
+	if active["applicationVersion"] != "2.0.4.1" {
 		t.Fatal(active)
 	}
 	var count int
@@ -58,10 +58,12 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	// Rebuild the actual HTTP composition root against the same database. Startup
 	// reconciliation must retain the published customization and version count.
 	iam := identity.New(pool, false)
-	restarted := deploymentHandler(app.System{}, governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")}), iam)
+	restarted := deploymentHandler(app.System{}, governance.New(pool, iam, governance.Options{
+		PublicWorkspace: "tenant-a", EncryptionKey: []byte("01234567890123456789012345678901"),
+	}), iam)
 	again := loginTenantIAM(t, restarted, "root-admin", "tenant-a")
 	restored := invokeCapability(t, again, "application.runtime.resolve", map[string]any{"input": map[string]any{"applicationId": "projects"}})
-	if restored.Status != "succeeded" || restored.Data.(map[string]any)["applicationVersion"] != "2.0.0.1" {
+	if restored.Status != "succeeded" || restored.Data.(map[string]any)["applicationVersion"] != "2.0.4.1" {
 		t.Fatal(restored)
 	}
 	if err = pool.QueryRow(t.Context(), `SELECT count(*) FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='projects'`).Scan(&count); err != nil || count != 2 {
@@ -72,18 +74,18 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	if _, err = identity.Bootstrap(t.Context(), pool, "tenant-runtime-new", "runtime-new-admin", "TestOnly!2026Secure"); err != nil {
 		t.Fatal(err)
 	}
-	if err = pool.QueryRow(t.Context(), `SELECT count(*) FROM runtime_application_heads WHERE tenant_id='tenant-runtime-new' AND published_version='2.0.0.0'`).Scan(&count); err != nil || count != 2 {
+	if err = pool.QueryRow(t.Context(), `SELECT count(*) FROM runtime_application_heads WHERE tenant_id='tenant-runtime-new' AND application_id='projects' AND published_version='2.0.4.0'`).Scan(&count); err != nil || count != 1 {
 		t.Fatal(count, err)
 	}
 	// Even SQL cannot point this new tenant at a version owned only by tenant-a.
-	if _, err = pool.Exec(t.Context(), `UPDATE runtime_application_heads SET published_version='2.0.0.1' WHERE tenant_id='tenant-runtime-new' AND application_id='projects'`); err == nil {
+	if _, err = pool.Exec(t.Context(), `UPDATE runtime_application_heads SET published_version='2.0.4.1' WHERE tenant_id='tenant-runtime-new' AND application_id='projects'`); err == nil {
 		t.Fatal("cross tenant version pointer accepted")
 	}
-	old := call("application.runtime.definition.get", map[string]any{"applicationId": "projects", "version": "2.0.0.0"})
+	old := call("application.runtime.definition.get", map[string]any{"applicationId": "projects", "version": "2.0.4.0"})
 	current := call("application.runtime.definition.get", map[string]any{"applicationId": "projects"})
 	call("application.runtime.definition.rollback", map[string]any{"applicationId": "projects", "version": old["version"], "digest": old["digest"], "revision": current["revision"]})
 	rolled := call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
-	if rolled["applicationVersion"] != "2.0.0.2" {
+	if rolled["applicationVersion"] != "2.0.4.2" {
 		t.Fatal(rolled)
 	}
 	// A different operation with the stale revision cannot overwrite the newer candidate.
@@ -189,7 +191,7 @@ func TestRuntimeDefinitionConcurrentProposals(t *testing.T) {
 	for i := range 2 {
 		go func() {
 			<-start
-			results <- client.request(t, "POST", "/api/capabilities/application.runtime.definition.propose/invocations",
+			results <- client.request(t, "POST", "/api/capabilities/application.runtime.definition.propose",
 				map[string]any{"input": input, "idempotencyKey": fmt.Sprintf("concurrent-proposal-%d", i)}, true)
 		}()
 	}
@@ -250,6 +252,21 @@ func TestCapabilityConsoleRuntimeDeployment(t *testing.T) {
 	pages := protocol["pages"].([]any)
 	if len(pages) != 1 || pages[0].(map[string]any)["route"] != "/capabilities" {
 		t.Fatal("capability console missing from the published runtime", protocol)
+	}
+	layout := pages[0].(map[string]any)["root"].(map[string]any)["layout"].(map[string]any)
+	if layout["kind"] != "grid" || layout["props"].(map[string]any)["gridColumns"] != float64(12) {
+		t.Fatal("platform grid missing from the resolved definition", layout["props"])
+	}
+	for _, node := range layout["children"].([]any) {
+		region := node.(map[string]any)["layout"].(map[string]any)
+		if region["props"].(map[string]any)["columnSpan"] != float64(12) {
+			t.Fatal("existing region did not retain its full width", region["id"])
+		}
+	}
+	var originalSnapshot bool
+	if err := pool.QueryRow(t.Context(), `SELECT (definition #> '{protocol,pages,0,root,layout,props,gridColumns}') IS NULL
+		FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='capabilities' AND digest=$1`, view["definitionDigest"]).Scan(&originalSnapshot); err != nil || !originalSnapshot {
+		t.Fatal("resolved grid changed the stored definition", err)
 	}
 
 	// example.record.create belongs to the example application package since

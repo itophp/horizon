@@ -2,14 +2,37 @@ package design
 
 import . "goa.design/goa/v3/dsl"
 
+// PermissionDefinition is one grantable permission point of the three-level
+// permission tree: application → module → permission. A capability is its own
+// permission point (code = capability name, module derived from the
+// <domain>.<object>.<action> naming convention); the few kernel authorities that
+// are not a single capability (approval, access management, account security,
+// assistant entry) remain as meta permissions.
 var PermissionDefinition = Type("PermissionDefinition", func() {
-	Attribute("code", String)
-	Attribute("module", String)
-	Attribute("function", String)
-	Attribute("action", String)
+	Attribute("code", String, func() {
+		Description("Capability name or kernel meta permission.")
+	})
+	Attribute("application", String, func() {
+		Description("First level: stable application id, framework or business.")
+	})
+	Attribute("applicationLabelKey", String, func() {
+		Description("i18n key of the application label.")
+	})
+	Attribute("module", String, func() {
+		Description("Second level: functional module id inside the application.")
+	})
+	Attribute("action", String, func() {
+		Description("Last name segment of the capability.")
+	})
+	Attribute("title", String, func() {
+		Description("Capability title; empty for meta permissions.")
+	})
+	Attribute("description", String, func() {
+		Description("Capability description; empty for meta permissions.")
+	})
 	Attribute("temporaryEligible", Boolean)
 	Attribute("scopeConfigurable", Boolean)
-	Required("code", "module", "function", "action", "temporaryEligible", "scopeConfigurable")
+	Required("code", "application", "applicationLabelKey", "module", "action", "title", "description", "temporaryEligible", "scopeConfigurable")
 })
 var TemporaryAccessRecord = Type("TemporaryAccessRecord", func() {
 	Attribute("id", Int64)

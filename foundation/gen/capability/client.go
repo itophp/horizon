@@ -15,27 +15,29 @@ import (
 
 // Client is the "capability" service client.
 type Client struct {
-	DefinitionsEndpoint   goa.Endpoint
-	InvokeEndpoint        goa.Endpoint
-	InvokeMachineEndpoint goa.Endpoint
-	InvocationsEndpoint   goa.Endpoint
-	InvocationEndpoint    goa.Endpoint
-	ApprovalsEndpoint     goa.Endpoint
-	DecideEndpoint        goa.Endpoint
-	EventsEndpoint        goa.Endpoint
+	DefinitionsEndpoint     goa.Endpoint
+	InvokeEndpoint          goa.Endpoint
+	InvokeAnonymousEndpoint goa.Endpoint
+	InvokeMachineEndpoint   goa.Endpoint
+	InvocationsEndpoint     goa.Endpoint
+	InvocationEndpoint      goa.Endpoint
+	ApprovalsEndpoint       goa.Endpoint
+	DecideEndpoint          goa.Endpoint
+	EventsEndpoint          goa.Endpoint
 }
 
 // NewClient initializes a "capability" service client given the endpoints.
-func NewClient(definitions, invoke, invokeMachine, invocations, invocation, approvals, decide, events goa.Endpoint) *Client {
+func NewClient(definitions, invoke, invokeAnonymous, invokeMachine, invocations, invocation, approvals, decide, events goa.Endpoint) *Client {
 	return &Client{
-		DefinitionsEndpoint:   definitions,
-		InvokeEndpoint:        invoke,
-		InvokeMachineEndpoint: invokeMachine,
-		InvocationsEndpoint:   invocations,
-		InvocationEndpoint:    invocation,
-		ApprovalsEndpoint:     approvals,
-		DecideEndpoint:        decide,
-		EventsEndpoint:        events,
+		DefinitionsEndpoint:     definitions,
+		InvokeEndpoint:          invoke,
+		InvokeAnonymousEndpoint: invokeAnonymous,
+		InvokeMachineEndpoint:   invokeMachine,
+		InvocationsEndpoint:     invocations,
+		InvocationEndpoint:      invocation,
+		ApprovalsEndpoint:       approvals,
+		DecideEndpoint:          decide,
+		EventsEndpoint:          events,
 	}
 }
 
@@ -71,6 +73,26 @@ func (c *Client) Definitions(ctx context.Context, p *DefinitionsPayload) (res []
 func (c *Client) Invoke(ctx context.Context, p *InvokePayload) (res *CapabilityResult, err error) {
 	var ires any
 	ires, err = c.InvokeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CapabilityResult), nil
+}
+
+// InvokeAnonymous calls the "invoke_anonymous" endpoint of the "capability"
+// service.
+// InvokeAnonymous may return the following errors:
+//   - "unauthenticated" (type *IAMProblem)
+//   - "forbidden" (type *IAMProblem)
+//   - "invalid" (type *IAMProblem)
+//   - "not_found" (type *IAMProblem)
+//   - "conflict" (type *IAMProblem)
+//   - "unavailable" (type *IAMProblem)
+//   - "internal" (type *IAMProblem)
+//   - error: internal error
+func (c *Client) InvokeAnonymous(ctx context.Context, p *InvokeAnonymousPayload) (res *CapabilityResult, err error) {
+	var ires any
+	ires, err = c.InvokeAnonymousEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

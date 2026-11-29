@@ -8,7 +8,7 @@ import (
 func TestPromptRendersEntityBlock(t *testing.T) {
 	context := Context{
 		AccountName: "Ada", Username: "ada", DepartmentID: 3,
-		Permissions: []string{"example:archive"},
+		Permissions: []string{"example.record.archive"},
 		Page:        Page{Route: "/capabilities", Entity: "example_record", EntityID: 7},
 		Entities: []EntityContext{
 			{Name: "example_record", Fields: []string{"title*"}, State: "status: draft|active|archived",

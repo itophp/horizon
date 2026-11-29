@@ -12,6 +12,8 @@ import type { AssistantToolCall } from "./assistantToolCall";
  * Eino agent answer. Tool names are labels only; arguments and payloads stay server side.
  */
 export interface AssistantAgentReply {
+  /** Pending capability confirmations belonging to this response. */
+  approvalIds?: number[];
   content: string;
   mode: AssistantAgentReplyMode;
   model: string;

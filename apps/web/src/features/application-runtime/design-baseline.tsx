@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import {
   runtimeDefinitionBaselineListSchema,
   runtimeDefinitionMergeReportSchema,
@@ -59,20 +60,20 @@ export function DesignBaseline({
       <div className="design-field">
         <label>
           {t("design.baseline")}
-          <select
+          <ChoiceSelect
             value={digest}
-            onChange={(event) => setDigest(event.target.value)}
-          >
-            <option value="">{t("choose")}</option>
-            {query.data?.items.map((item) => (
-              <option key={item.digest} value={item.digest}>
-                {t("design.baselineVersion", {
+            onChange={(nextValue) => setDigest(nextValue)}
+            options={[
+              { value: "", label: t("choose") },
+              ...(query.data?.items.map((item) => ({
+                value: item.digest,
+                label: t("design.baselineVersion", {
                   version: item.version,
                   pluginVersion: item.pluginVersion,
-                })}
-              </option>
-            ))}
-          </select>
+                }),
+              })) ?? []),
+            ]}
+          />
         </label>
         <Button
           type="button"
@@ -80,7 +81,9 @@ export function DesignBaseline({
           disabled={
             !digest ||
             pending ||
-            !session.permissions.includes("applications:design")
+            !session.permissions.includes(
+              "application.runtime.definition.rebase",
+            )
           }
           onClick={async () => {
             setPending(true);

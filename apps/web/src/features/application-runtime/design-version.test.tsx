@@ -17,7 +17,9 @@ vi.mock("@/lib/capabilities", async (original) => ({
   runtimeExecute: api.execute,
 }));
 vi.mock("@/features/identity/auth", () => ({
-  useSession: () => ({ permissions: ["applications:manage"] }),
+  useSession: () => ({
+    permissions: ["application.runtime.definition.publish"],
+  }),
 }));
 vi.mock("./design-activation", () => ({ DesignActivation: () => null }));
 vi.mock("./design-history", () => ({ DesignHistory: () => null }));

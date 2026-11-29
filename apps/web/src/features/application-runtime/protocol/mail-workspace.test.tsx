@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { readFileSync } from "node:fs";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import {
@@ -19,15 +20,40 @@ import { DynamicApplicationRoute } from "../route";
 import { EmailHtml } from "./email-html";
 import { ProtocolPage } from "./protocol-page";
 
-const api = vi.hoisted(() => ({
-  permissions: ["mail:read", "mail:send", "mail:configure"],
-  read: vi.fn(),
-  execute: vi.fn(),
-  upload: vi.fn(async () => ({
-    status: 200,
-    data: { id: 30, name: "evidence.txt" },
-  })),
-}));
+const api = vi.hoisted(() => {
+  // Permission points are capabilities: reading, sending and configuring
+  // mail are separate grants of the mail pages.
+  const mailRead = [
+    "mail.message.list",
+    "mail.message.get",
+    "mail.delivery.list",
+  ];
+  const mailSend = [
+    "mail.message.send",
+    "mail.delivery.retry",
+    "mail.delivery.cancel",
+  ];
+  const mailConfigure = [
+    "mail.mailbox.list",
+    "mail.mailbox.update",
+    "mail.mailbox.credential.replace",
+    "mail.mailbox.connection.test",
+    "mail.mailbox.enable",
+    "mail.mailbox.disable",
+  ];
+  const mailManager = [...mailRead, ...mailSend, ...mailConfigure];
+  return {
+    permissions: [...mailManager] as string[],
+    mailRead,
+    mailManager,
+    read: vi.fn(),
+    execute: vi.fn(),
+    upload: vi.fn(async () => ({
+      status: 200,
+      data: { id: 30, name: "evidence.txt" },
+    })),
+  };
+});
 vi.mock("@/features/identity/auth", () => ({
   useSession: () => ({
     tenantId: "tenant-a",
@@ -103,7 +129,7 @@ const message = {
 };
 
 beforeEach(() => {
-  api.permissions = ["mail:read", "mail:send", "mail:configure"];
+  api.permissions = [...api.mailManager];
   api.read.mockReset();
   api.execute.mockReset();
   api.read.mockImplementation(
@@ -189,6 +215,47 @@ function invoked(name: string, payload: Record<string, unknown>) {
   );
 }
 
+it.each([
+  ["/mail/deliveries", "Delivery queue"],
+  ["/mail/mailboxes", "Mailboxes"],
+])("keeps the back link in the page heading at %s", async (path, title) => {
+  const user = userEvent.setup();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  view(
+    <Routes>
+      <Route path="/mail/*" element={<DynamicApplicationRoute />} />
+    </Routes>,
+    path,
+  );
+  const heading = await screen.findByRole("heading", { name: title });
+  const back = screen.getByRole("link", { name: "Back to inbox" });
+
+  const titleGroup = heading.closest(
+    '[data-layout-id="mail-management-title"]',
+  );
+  expect(titleGroup).toContainElement(back);
+  expect(titleGroup).toHaveStyle({
+    gridColumn: "span 12",
+    gridTemplateColumns: "max-content minmax(0, 1fr)",
+    gap: "12px",
+  });
+  const grid = titleGroup?.parentElement;
+  expect(grid).toHaveStyle({
+    gridTemplateColumns: "repeat(24, minmax(0, 1fr))",
+  });
+  expect(back.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+
+  await user.click(back);
+  expect(await screen.findByRole("heading", { name: "Inbox" })).toBeVisible();
+});
+
 it("shows message headers and opens the detail directly from the subject", async () => {
   const user = userEvent.setup();
   api.read.mockResolvedValueOnce({
@@ -239,6 +306,36 @@ it("shows message headers and opens the detail directly from the subject", async
   await waitFor(() =>
     invoked("mail.message.flag.update", { id: 20, read: true }),
   );
+});
+
+it("puts paging beside the recommendation action and updates the range", async () => {
+  const user = userEvent.setup();
+  api.read
+    .mockResolvedValueOnce({ items: [message], total: 2, page: 1, pageSize: 1 })
+    .mockResolvedValueOnce({
+      items: [{ ...message, id: 21 }],
+      total: 2,
+      page: 2,
+      pageSize: 1,
+    });
+  open("/mail");
+  const navigation = await screen.findByRole("navigation", {
+    name: "Message pages",
+  });
+  expect(navigation.parentElement).toContainElement(
+    screen.getByRole("button", { name: "Find emails worth reading" }),
+  );
+  const paging = within(navigation);
+  expect(paging.getByText("1–1 of 2")).toBeVisible();
+  expect(paging.getByRole("button", { name: "Previous page" })).toBeDisabled();
+
+  await user.click(paging.getByRole("button", { name: "Next page" }));
+  expect(await screen.findByText("2–2 of 2")).toBeVisible();
+  const lastPage = within(
+    screen.getByRole("navigation", { name: "Message pages" }),
+  );
+  expect(lastPage.getByRole("button", { name: "Previous page" })).toBeEnabled();
+  expect(lastPage.getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
 it("provides a detail entry even when the message has no subject or sender", async () => {
@@ -402,7 +499,7 @@ it("validates ports and submits custom settings when connecting a mailbox", asyn
     "mail@example.test",
   );
 
-  await user.selectOptions(encryption, "tls");
+  await chooseOption(user, encryption, "TLS (SSL)");
   expect(smtpPort).toHaveValue(465);
   await user.clear(smtpPort);
   await user.type(smtpPort, "2465");
@@ -449,16 +546,18 @@ it("connects an IMAP mailbox and submits the selected encryption mode and port",
     dialog.getByLabelText("Password or app password"),
     "app-password",
   );
-  await user.selectOptions(
+  await chooseOption(
+    user,
     dialog.getByLabelText("Incoming mail protocol"),
-    "imap",
+    "IMAP",
   );
   expect(dialog.getByLabelText("IMAP host")).toHaveValue("imap.example.test");
   const port = dialog.getByLabelText("IMAP port");
   expect(port).toHaveValue(993);
-  await user.selectOptions(
+  await chooseOption(
+    user,
     dialog.getByLabelText("IMAP encryption"),
-    "starttls",
+    "STARTTLS",
   );
   expect(port).toHaveValue(143);
   await user.clear(port);
@@ -488,7 +587,7 @@ it("loads and edits saved connection options and submits credential changes sepa
   const smtpEncryption = screen.getByLabelText("SMTP encryption");
   expect(smtpPort).toHaveValue(465);
   expect(smtpUsername).toHaveValue("ada@example.test");
-  expect(smtpEncryption).toHaveValue("tls");
+  expect(smtpEncryption).toHaveTextContent("TLS (SSL)");
   expect(screen.getByLabelText("POP3 port")).toHaveValue(995);
   await user.clear(smtp);
   await user.type(smtp, "smtp.new.test");
@@ -496,7 +595,7 @@ it("loads and edits saved connection options and submits credential changes sepa
   await user.type(smtpPort, "2587");
   await user.clear(smtpUsername);
   await user.type(smtpUsername, "outgoing-user");
-  await user.selectOptions(smtpEncryption, "starttls");
+  await chooseOption(user, smtpEncryption, "STARTTLS");
   await user.click(screen.getByRole("button", { name: "Save mailbox" }));
   await waitFor(() =>
     invoked(
@@ -548,8 +647,12 @@ it("loads an existing IMAP mailbox and targets its receiving credential", async 
   });
   open("/mail/mailboxes");
   await choose(user, "Edit");
-  expect(screen.getByLabelText("Incoming mail protocol")).toHaveValue("imap");
-  expect(screen.getByLabelText("IMAP encryption")).toHaveValue("starttls");
+  expect(screen.getByLabelText("Incoming mail protocol")).toHaveTextContent(
+    "IMAP",
+  );
+  expect(screen.getByLabelText("IMAP encryption")).toHaveTextContent(
+    "STARTTLS",
+  );
   expect(screen.getByLabelText("IMAP port")).toHaveValue(1143);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await choose(user, "New incoming mail password");
@@ -586,7 +689,7 @@ it("uses Runtime actions for retries and confirms delivery cancellation", async 
 });
 
 it("hides delivery mutations for an account with only read permission", async () => {
-  api.permissions = ["mail:read"];
+  api.permissions = [...api.mailRead];
   open("/mail/deliveries");
   expect(await screen.findByText(delivery.subject)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
@@ -627,7 +730,8 @@ it("uploads a private attachment and submits its ID through the Runtime action",
   });
   const user = userEvent.setup();
   open("/mail/compose");
-  expect(await screen.findByText(mailbox.emailAddress)).toBeVisible();
+  const sender = await screen.findByRole("combobox", { name: "From" });
+  await waitFor(() => expect(sender).toHaveTextContent(mailbox.emailAddress));
   await user.type(screen.getByLabelText("To"), "recipient@example.test");
   await user.type(screen.getByLabelText("Subject"), "With attachment");
   const editor = screen.getByRole("textbox", { name: "Message body" });

@@ -102,7 +102,7 @@ func TestRuntimeContextAndStaleUIReference(t *testing.T) {
 	}
 	call("application.runtime.installation.disable", map[string]any{"pluginId": "builtin:articles", "revision": 1})
 	call("application.runtime.installation.enable", map[string]any{"pluginId": "builtin:articles", "revision": 2})
-	response := client.request(t, "POST", "/api/capabilities/article.update/invocations", map[string]any{"version": "2.0.0", "input": map[string]any{"id": article["id"], "revision": article["revision"], "title": "Stale save", "body": "Private article body"}, "idempotencyKey": "stale-save", "runtime": map[string]any{"applicationId": "articles", "pageId": "article.detail", "metadataVersion": definition["metadataVersion"], "installationRevision": 1}}, true)
+	response := client.request(t, "POST", "/api/capabilities/article.update", map[string]any{"version": "2.0.0", "input": map[string]any{"id": article["id"], "revision": article["revision"], "title": "Stale save", "body": "Private article body"}, "idempotencyKey": "stale-save", "runtime": map[string]any{"applicationId": "articles", "pageId": "article.detail", "metadataVersion": definition["metadataVersion"], "installationRevision": 1}}, true)
 	if response.Code == 200 {
 		r := decodeBody[gencap.CapabilityResult](t, response)
 		if r.Status == "succeeded" {

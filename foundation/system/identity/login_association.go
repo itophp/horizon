@@ -43,8 +43,8 @@ func (s *Service) loginAssociationEntries() []registry.Entry {
 		action.TransientResult = true
 	}
 	for _, action := range []*contracts.Definition{&list, &link, &unlink} {
-		action.Tags = []string{"identity", "manual-only", contracts.AuthenticatedActionTag}
-		action.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		action.Tags = []string{"identity", contracts.AuthenticatedActionTag}
+
 	}
 	return []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.listLoginAssociations}},

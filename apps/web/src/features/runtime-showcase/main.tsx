@@ -1,3 +1,4 @@
+import { PageHeading } from "@/components/shared/page-heading";
 import { ErpWorkspace } from "./erp-workspace";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
@@ -20,7 +21,7 @@ import {
   MousePointerClick,
 } from "lucide-react";
 import { i18n, changeLanguage } from "@/i18n";
-import { PageHeading } from "@/features/identity/shared";
+
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -37,13 +38,6 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
-import {
-  Breadcrumb,
-  BreadcrumbList,
-  BreadcrumbItem,
-  BreadcrumbSeparator,
-  BreadcrumbPage,
-} from "@/components/ui/breadcrumb";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Choice } from "./primitives";
@@ -200,15 +194,6 @@ function Showcase() {
       </aside>
       <main className="sc-main">
         <header className="sc-topbar">
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>{t("patternLibrary")}</BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{t(pattern)}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
           <div>
             <Button
               variant="ghost"
@@ -244,7 +229,8 @@ function Showcase() {
         <div className="sc-content">
           <PageHeading
             title={t(pattern === "dashboard" ? "erpTitle" : pattern)}
-            subtitle={t("patternIntro")}
+            includeHome={false}
+            parents={[{ label: t("patternLibrary") }]}
           >
             <Choice
               labelKey="state"

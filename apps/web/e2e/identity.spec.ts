@@ -1,4 +1,4 @@
-import { invoke, resetPreferences } from "./helpers";
+import { chooseOption, invoke, resetPreferences } from "./helpers";
 import type {
   AccountRecord,
   AdminSnapshot,
@@ -173,9 +173,10 @@ test("organization, department, role and account changes persist through real AP
     await dialog
       .getByLabel("Code", { exact: true })
       .fill(`acceptance-${unique}-team`);
-    await dialog
-      .getByLabel("Company", { exact: true })
-      .selectOption({ label: "Horizon Technology" });
+    await chooseOption(
+      dialog.getByLabel("Company", { exact: true }),
+      "Horizon Technology",
+    );
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog).not.toBeVisible();
     await expect(
@@ -193,12 +194,16 @@ test("organization, department, role and account changes persist through real AP
     await dialog
       .getByLabel("Code", { exact: true })
       .fill(`acceptance-${unique}-reader`);
+    await expect(
+      dialog.getByRole("table", { name: "Permission matrix" }),
+    ).toBeVisible();
     await dialog
-      .getByRole("checkbox", { name: "Accounts View", exact: true })
+      .getByRole("checkbox", { name: "Accounts · Admin · Read", exact: true })
       .check();
-    await dialog
-      .getByRole("combobox", { name: "Data scope", exact: true })
-      .selectOption("DEPARTMENT");
+    await chooseOption(
+      dialog.getByRole("combobox", { name: "Data scope", exact: true }),
+      "Own account only",
+    );
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog).not.toBeVisible();
     await expect(
@@ -214,12 +219,14 @@ test("organization, department, role and account changes persist through real AP
     await dialog
       .getByLabel("Account", { exact: true })
       .fill(`acceptance.${unique}`);
-    await dialog
-      .getByLabel("Company", { exact: true })
-      .selectOption({ label: "Horizon Technology" });
-    await dialog
-      .getByLabel("Department", { exact: true })
-      .selectOption({ label: departmentName });
+    await chooseOption(
+      dialog.getByLabel("Company", { exact: true }),
+      "Horizon Technology",
+    );
+    await chooseOption(
+      dialog.getByLabel("Department", { exact: true }),
+      departmentName,
+    );
     await dialog
       .getByLabel("Initial password", { exact: true })
       .fill("Acceptance!2026Secure");
@@ -227,13 +234,15 @@ test("organization, department, role and account changes persist through real AP
       .getByRole("button", { name: "Departments & permissions", exact: true })
       .click();
     await dialog.getByRole("checkbox", { name: new RegExp(roleName) }).check();
+    // Account overrides decide per capability in the same permission table.
     await dialog
-      .getByRole("group", { name: "Accounts View", exact: true })
+      .getByRole("group", { name: "Accounts · Admin · Read", exact: true })
       .getByRole("button", { name: "Allow", exact: true })
       .click();
-    await dialog
-      .getByRole("combobox", { name: "Data scope", exact: true })
-      .selectOption("OWN");
+    await chooseOption(
+      dialog.getByRole("combobox", { name: "Data scope", exact: true }),
+      "Own account only",
+    );
     await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog).not.toBeVisible();
     await expect(
@@ -254,7 +263,7 @@ test("organization, department, role and account changes persist through real AP
     ).toHaveValue("OWN");
     await expect(
       dialog
-        .getByRole("group", { name: "Accounts View", exact: true })
+        .getByRole("group", { name: "Accounts · Admin · Read", exact: true })
         .getByRole("button", { name: "Allow", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -393,18 +402,21 @@ test("an account without resource permissions can request temporary access", asy
   await dialog
     .getByLabel("Reason for request", { exact: true })
     .fill("Investigate a scoped support incident");
+  await chooseOption(
+    dialog.getByRole("combobox", { name: "Validity period", exact: true }),
+    "2 hours",
+  );
+  await chooseOption(
+    dialog.getByRole("combobox", { name: "Data scope", exact: true }),
+    "All tenant data",
+  );
+  // Temporary requests select capabilities that may be granted temporarily.
   await dialog
-    .getByRole("combobox", { name: "Validity period", exact: true })
-    .selectOption("120");
-  await dialog
-    .getByRole("combobox", { name: "Data scope", exact: true })
-    .selectOption("ALL");
-  await dialog
-    .getByRole("checkbox", { name: "Accounts View", exact: true })
+    .getByRole("checkbox", { name: "Accounts · Read", exact: true })
     .check();
   await expect(
     dialog.getByRole("checkbox", {
-      name: "Temporary access approval",
+      name: "Temporary Access Approval",
       exact: true,
     }),
   ).not.toBeVisible();
@@ -425,7 +437,7 @@ test("an account without resource permissions can request temporary access", asy
   expect(data.requests[0].requestedMinutes).toBe(120);
   expect(data.requests[0].requestedGrants).toEqual([
     {
-      permission: "accounts:read",
+      permission: "identity.accounts.read",
       effect: "allow",
       scope: "ALL",
       departmentIds: [],
@@ -464,7 +476,7 @@ test("approver amends temporary authorization and revokes it through the UI", as
         minutes: 120,
         grants: [
           {
-            permission: "accounts:read",
+            permission: "identity.accounts.read",
             effect: "allow",
             scope: "ALL",
           },
@@ -476,8 +488,8 @@ test("approver amends temporary authorization and revokes it through the UI", as
     await signIn(page);
     await page.getByRole("link", { name: "Permissions", exact: true }).click();
     await expect(
-      page.locator("th").getByText("Administration", { exact: true }),
-    ).toHaveAttribute("rowspan", "4");
+      page.getByRole("heading", { name: "Permission management", exact: true }),
+    ).toBeVisible();
     await page
       .getByRole("banner")
       .getByRole("link", { name: "Request temporary access", exact: true })
@@ -492,12 +504,14 @@ test("approver amends temporary authorization and revokes it through the UI", as
       .getByRole("button", { name: "Review request", exact: true })
       .click();
     let dialog = page.getByRole("dialog");
-    await dialog
-      .getByRole("combobox", { name: "Validity period", exact: true })
-      .selectOption("30");
-    await dialog
-      .getByRole("combobox", { name: "Data scope", exact: true })
-      .selectOption("OWN");
+    await chooseOption(
+      dialog.getByRole("combobox", { name: "Validity period", exact: true }),
+      "30 minutes",
+    );
+    await chooseOption(
+      dialog.getByRole("combobox", { name: "Data scope", exact: true }),
+      "Own account only",
+    );
     await dialog
       .getByLabel("Review notes", { exact: true })
       .fill("Own records for 30 minutes only");
@@ -580,7 +594,9 @@ async function temporaryApplicantFixture(request: APIRequestContext) {
       code: `temporary-${suffix}`,
       description: "",
       status: "active",
-      grants: [{ permission: "roles:read", effect: "allow", scope: "ALL" }],
+      grants: [
+        { permission: "identity.roles.read", effect: "allow", scope: "ALL" },
+      ],
     },
   );
   await invoke(request, headers, "identity.roleGrant.create", {
@@ -617,7 +633,7 @@ test("the work session exposes tenant account authority without application prof
       status: "active",
       isAdmin: false,
     });
-    expect(selected.permissions).toEqual(["roles:read"]);
+    expect(selected.permissions).toEqual(["identity.roles.read"]);
     const current = await applicant.get("/api/auth/me");
     expect(current.ok()).toBeTruthy();
     expect(await current.json()).toMatchObject({
@@ -636,7 +652,7 @@ test("the built-in administrator cannot be suspended or revoked", async ({
   const { admin, adminAccount } = await temporaryApplicantFixture(request);
   for (const operation of ["suspend", "revoke"]) {
     const response = await request.post(
-      `/api/capabilities/identity.membership.${operation}/invocations`,
+      `/api/capabilities/identity.membership.${operation}`,
       {
         headers: {
           Origin: "http://127.0.0.1:5179",

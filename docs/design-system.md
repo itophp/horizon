@@ -30,6 +30,8 @@ Tailwind 4 Vite 插件，基础 tokens 在 styles/index.css，后台在 styles/a
 
 管理页面使用同一 PageHeading、DataTable、EditorDialog、状态徽标及权限矩阵；统计只来自实际授权数据。Dialog、Checkbox、DropdownMenu 等采用 Base UI/shadcn 源码，前端 label/description/error 保持关联，错误不改变控件可访问名称。图标用 lucide，不依赖远程图片或字体。历史技术示例保留自己的 .app-shell 布局，后台不要复制其旧配色。
 
+PageHeading 左侧使用 shadcn Breadcrumb 显示首页、可访问的父级页面和当前位置。面包屑字号为 12px，行高为 16px，当前项保留一级标题语义。页头操作在右侧，窄屏时可以换行。普通页头下方留 8px，Runtime 页头与正文的间距由布局定义提供。页面说明按任务需要放在正文对应位置。
+
 后台外层统一使用侧栏底色；侧栏本身不画右边框。console-main 是独立的有边框内容面板，左上角 28px 圆角，固定在视口内；顶栏与页脚不参与正文滚动，只有 console-content 独立滚动。不要恢复 window 滚动或把圆角只画在顶栏上，否则正文滚动会盖住包裹式圆角。
 
 浅色主题的顶栏、正文滚动区和页脚统一使用白色面板色 `--app-panel`。

@@ -150,7 +150,7 @@ func parseImport(format, content string) ([]*DictionaryItem, []string) {
 	return items, errs
 }
 func (s *Service) preview(ctx context.Context, payload *ImportPayload) (*ImportPreview, error) {
-	p, t, doc, err := s.owned(ctx, "dictionaries:import", payload.ID)
+	p, t, doc, err := s.owned(ctx, "dictionary.import.preview", payload.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -214,11 +214,11 @@ func (s *Service) ImportDraft(ctx context.Context, payload *ImportDraftPayload) 
 	if len(preview.Errors) > 0 {
 		return nil, governance.Problem("invalid")
 	}
-	return s.draft(ctx, &DraftPayload{Document: preview.Document, BaseRevision: payload.BaseRevision, Reason: payload.Reason}, "dictionaries:import")
+	return s.draft(ctx, &DraftPayload{Document: preview.Document, BaseRevision: payload.BaseRevision, Reason: payload.Reason}, "dictionary.import.draft")
 }
 func (s *Service) Export(ctx context.Context, payload *ExportPayload) (res *ExportResult, err error) {
 	defer apiError(&err)
-	_, _, doc, err := s.owned(ctx, "dictionaries:export", payload.ID)
+	_, _, doc, err := s.owned(ctx, "dictionary.export.read", payload.ID)
 	if err != nil {
 		return nil, err
 	}

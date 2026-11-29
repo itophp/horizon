@@ -42,8 +42,8 @@ func (s *Service) auditExportControlEntries() []registry.Entry {
 	request.Approval = contracts.ApprovalFourEyes
 	request.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
 	for _, definition := range []*contracts.Definition{&read, &configure, &request, &list} {
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-		definition.Tags = []string{"identity", "manual-only"}
+
+		definition.Tags = []string{"identity"}
 	}
 	request.Tags = append(request.Tags, contracts.AuthenticatedActionTag, contracts.TagSeparatePrincipalApproval)
 	read.Tags = append(read.Tags, contracts.AuthenticatedActionTag)

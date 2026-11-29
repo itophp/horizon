@@ -68,7 +68,13 @@ func TestApplicationRuntimeArticleQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := pluginIAM(t, pool, (articles.Plugin{}).Manifest().Permissions...).NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "articles:read", Effect: "allow"}})
+	iam := pluginIAM(t, pool, (articles.Plugin{}).Manifest().Permissions...)
+	definitions := make([]contracts.Definition, 0, 8)
+	for _, entry := range (&articles.Module{Pool: pool}).Entries() {
+		definitions = append(definitions, entry.Definition)
+	}
+	iam.BindCapabilityDefinitions(definitions)
+	p, err := iam.NewPrincipal(&gen.AccountRecord{ID: root.ID}, "tenant-a", []*gen.PermissionGrant{{Permission: "article.list", Effect: "allow"}})
 	if err != nil {
 		t.Fatal(err)
 	}

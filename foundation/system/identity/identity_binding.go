@@ -49,8 +49,8 @@ func bindingDefinition(name string, events []string) contracts.Definition {
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
 	definition.Risk = contracts.RiskLow
 	definition.Approval = contracts.ApprovalAuto
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = []string{"identity", "manual-only", contracts.AuthenticatedActionTag}
+
+	definition.Tags = []string{"identity", contracts.AuthenticatedActionTag}
 	return definition
 }
 

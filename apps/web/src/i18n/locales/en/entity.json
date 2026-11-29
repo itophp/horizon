@@ -5,29 +5,75 @@
   "authorization_resource_state": {
     "label": "Authorization resource availability"
   },
-  "login_merge_review": { "label": "Login merge review" },
-  "external_identity": { "label": "External identity" },
-  "account_role": { "label": "Primary department role" },
-  "department_role": { "label": "Additional department role" },
-  "external_identity_review": { "label": "External identity transfer" },
-  "login_association": { "label": "Associated sign-in account" },
-  "external_identity_proof": { "label": "External identity proof" },
-  "federation_flow": { "label": "External sign-in flow" },
-  "federation_assertion_use": { "label": "Consumed federation assertion" },
-  "security_principal": { "label": "Security principal" },
-  "login_account": { "label": "Login account" },
-  "password_credential": { "label": "Password credential" },
-  "machine_credential": { "label": "Machine credential" },
-  "agent_delegation": { "label": "Agent delegation" },
-  "tenant": { "label": "Tenant" },
-  "tenant_membership": { "label": "Tenant membership" },
-  "iam_access_review": { "label": "Access review" },
-  "verified_login_contact": { "label": "Verified recovery contact" },
-  "iam_contact_challenge": { "label": "Contact challenge" },
-  "pending_registration": { "label": "Pending registration" },
-  "login_session": { "label": "Login session" },
-  "membership_invitation": { "label": "Membership invitation" },
-  "identity_binding": { "label": "Identity binding" },
+  "login_merge_review": {
+    "label": "Login merge review"
+  },
+  "external_identity": {
+    "label": "External identity"
+  },
+  "account_role": {
+    "label": "Primary department role"
+  },
+  "department_role": {
+    "label": "Additional department role"
+  },
+  "external_identity_review": {
+    "label": "External identity transfer"
+  },
+  "login_association": {
+    "label": "Associated sign-in account"
+  },
+  "external_identity_proof": {
+    "label": "External identity proof"
+  },
+  "federation_flow": {
+    "label": "External sign-in flow"
+  },
+  "federation_assertion_use": {
+    "label": "Consumed federation assertion"
+  },
+  "security_principal": {
+    "label": "Security principal"
+  },
+  "login_account": {
+    "label": "Login account"
+  },
+  "password_credential": {
+    "label": "Password credential"
+  },
+  "machine_credential": {
+    "label": "Machine credential"
+  },
+  "agent_delegation": {
+    "label": "Agent delegation"
+  },
+  "tenant": {
+    "label": "Tenant"
+  },
+  "tenant_membership": {
+    "label": "Tenant membership"
+  },
+  "iam_access_review": {
+    "label": "Access review"
+  },
+  "verified_login_contact": {
+    "label": "Verified recovery contact"
+  },
+  "iam_contact_challenge": {
+    "label": "Contact challenge"
+  },
+  "pending_registration": {
+    "label": "Pending registration"
+  },
+  "login_session": {
+    "label": "Login session"
+  },
+  "membership_invitation": {
+    "label": "Membership invitation"
+  },
+  "identity_binding": {
+    "label": "Identity binding"
+  },
   "ai_configuration": {
     "label": "AI configuration"
   },
@@ -93,9 +139,15 @@
   "account": {
     "label": "Account"
   },
-  "context_role_grant": { "label": "Context role assignment" },
-  "totp_credential": { "label": "Authenticator credential" },
-  "mfa_recovery_code": { "label": "Recovery code" },
+  "context_role_grant": {
+    "label": "Context role assignment"
+  },
+  "totp_credential": {
+    "label": "Authenticator credential"
+  },
+  "mfa_recovery_code": {
+    "label": "Recovery code"
+  },
   "session": {
     "label": "Session"
   },
@@ -332,5 +384,11 @@
   },
   "mail_inbox_sync": {
     "label": "Inbox sync"
+  },
+  "runtime_menu_order": {
+    "label": "Menu order"
+  },
+  "runtime_table_column_revision": {
+    "label": "Runtime table column revision"
   }
 }

@@ -13,7 +13,7 @@ func TestIAMSupplierOrderIsolation(t *testing.T) {
 	handler, _, account := iamFixture(t)
 	admin := loginIAM(t, handler, account.Username)
 	grants := []map[string]any{}
-	for _, permission := range []string{"example:read", "example:create", "example-orders:read", "example-orders:write"} {
+	for _, permission := range []string{"example.record.list", "example.record.get", "example.record.create", "example.order.list", "example.order.export", "example.order.get", "example.order.update", "example.order.batchUpdate"} {
 		grants = append(grants, map[string]any{"permission": permission, "effect": "allow", "scope": "ALL"})
 	}
 	role := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{

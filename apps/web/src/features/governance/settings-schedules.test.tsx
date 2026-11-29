@@ -21,7 +21,14 @@ vi.mock("@/features/identity/auth", () => ({
     tenantId: "t",
 
     account: { id: 1 },
-    permissions: ["settings:read", "settings:publish"],
+    // The schedule queue, publication, scheduling and cancellation are
+    // separate capabilities of the settings change history.
+    permissions: [
+      "settings.schedule.list",
+      "settings.draft.publish",
+      "settings.schedule.create",
+      "settings.schedule.cancel",
+    ],
   }),
 }));
 vi.mock("@/lib/capabilities", async (original) => ({

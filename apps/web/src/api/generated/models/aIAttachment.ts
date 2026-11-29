@@ -7,7 +7,7 @@
  */
 
 /**
- * One transient source file for the current turn, encoded in base64.
+ * One source file attached to a turn, encoded in base64.
  */
 export interface AIAttachment {
   /**

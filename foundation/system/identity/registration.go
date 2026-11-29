@@ -22,8 +22,8 @@ func (s *Service) registrationPolicyEntry() registry.Entry {
 			"channel": {Type: "string", Enum: []string{"invite", "email", "sms"}},
 		}, "channel"), "channel")
 	def.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}, "channel": {Type: "string"}}, "id", "channel")
-	def.Tags = []string{"identity", "manual-only"}
-	def.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	def.Tags = []string{"identity"}
+
 	return registry.Entry{Definition: def, Handler: contracts.Handler{ExecuteTx: s.configureRegistration}}
 }
 
@@ -33,8 +33,8 @@ func (s *Service) registrationPolicyReadEntry() registry.Entry {
 		contracts.Object(map[string]*contracts.Schema{
 			"channel": {Type: "string", Enum: []string{"invite", "email", "sms"}},
 		}, "channel"))
-	def.Tags = []string{"identity", "manual-only"}
-	def.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	def.Tags = []string{"identity"}
+
 	return registry.Entry{Definition: def, Handler: contracts.Handler{Execute: s.readRegistrationPolicy}}
 }
 

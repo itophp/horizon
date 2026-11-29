@@ -1,3 +1,10 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import { Button } from "@/components/ui/button";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WorkflowGraph, type Diagram } from "./graph";
@@ -51,7 +58,8 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
       )}
       {history.length > 1 && (
         <div className="orchestration-actions">
-          <button
+          <Button
+            variant="ghost"
             type="button"
             className="ai-button is-ghost"
             onClick={() => {
@@ -61,8 +69,9 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
             }}
           >
             {t("editor.undo")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
             type="button"
             className="ai-button is-ghost"
             onClick={() => {
@@ -72,7 +81,7 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
             }}
           >
             {t("editor.reset")}
-          </button>
+          </Button>
         </div>
       )}
       {request && (
@@ -94,22 +103,24 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
         role="group"
         aria-label={t("viewer.views")}
       >
-        <button
+        <Button
+          variant="ghost"
           type="button"
           className="ai-button is-ghost"
           aria-pressed={tab === "graph"}
           onClick={() => setTab("graph")}
         >
           {t("viewer.graph")}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
           type="button"
           className="ai-button is-ghost"
           aria-pressed={tab === "input"}
           onClick={() => setTab("input")}
         >
           {t("viewer.input")}
-        </button>
+        </Button>
       </div>
       {tab === "input" ? (
         <pre className="workflow-schema">
@@ -141,42 +152,43 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
               <p className="orchestration-empty">{t("viewer.hint")}</p>
               <label className="orchestration-field">
                 <span>{t("viewer.select")}</span>
-                <select
+                <ChoiceSelect
                   value={selected}
-                  onChange={(event) => selectNode(event.target.value)}
-                >
-                  <option value="" disabled>
-                    {t("viewer.select")}
-                  </option>
-                  {diagram.nodes.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.id}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(nextValue) => selectNode(nextValue)}
+                  options={[
+                    { value: "", label: t("viewer.select"), disabled: true },
+                    ...diagram.nodes.map((item) => ({
+                      value: String(item.id),
+                      label: item.id,
+                    })),
+                  ]}
+                />
               </label>
               <label className="orchestration-field">
                 <span>{t("viewer.selectEdge")}</span>
-                <select
+                <ChoiceSelect
                   value={selectedEdge}
-                  onChange={(event) => selectEdge(event.target.value)}
-                >
-                  <option value="" disabled>
-                    {t("viewer.selectEdge")}
-                  </option>
-                  {diagram.edges.map((item) => (
-                    <option key={connectionId(item)} value={connectionId(item)}>
-                      {t("viewer.connectionOption", {
+                  onChange={(nextValue) => selectEdge(nextValue)}
+                  options={[
+                    {
+                      value: "",
+                      label: t("viewer.selectEdge"),
+                      disabled: true,
+                    },
+                    ...diagram.edges.map((item) => ({
+                      value: String(connectionId(item)),
+                      label: t("viewer.connectionOption", {
                         from: item.from,
                         to: item.to,
                         kind: t(`viewer.edge.${item.kind}`),
-                      })}
-                    </option>
-                  ))}
-                </select>
+                      }),
+                    })),
+                  ]}
+                />
               </label>
               {edge && edge.kind !== "data" && (
-                <button
+                <Button
+                  variant="ghost"
                   type="button"
                   className="ai-button is-ghost"
                   onClick={() =>
@@ -184,18 +196,20 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
                   }
                 >
                   {t("editor.insert")}
-                </button>
+                </Button>
               )}
               {node && node.kind !== "start" && node.kind !== "end" && (
                 <div className="orchestration-actions">
-                  <button
+                  <Button
+                    variant="ghost"
                     type="button"
                     className="ai-button is-ghost"
                     onClick={() => removeNode(node.id)}
                   >
                     {t("editor.remove")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
                     type="button"
                     className="ai-button is-ghost"
                     onClick={() =>
@@ -207,8 +221,9 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
                     }
                   >
                     {t(direction === "TB" ? "editor.addLeft" : "editor.addTop")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
                     type="button"
                     className="ai-button is-ghost"
                     onClick={() =>
@@ -224,16 +239,20 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
                         ? "editor.addRight"
                         : "editor.addBottom",
                     )}
-                  </button>
+                  </Button>
                 </div>
               )}
               {node?.draftStep && (
-                <details open>
-                  <summary>{t("editor.configuration")}</summary>
-                  <pre className="workflow-schema">
-                    {JSON.stringify(node.draftStep, null, 2)}
-                  </pre>
-                </details>
+                <Collapsible defaultOpen>
+                  <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+                    {t("editor.configuration")}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent keepMounted>
+                    <pre className="workflow-schema">
+                      {JSON.stringify(node.draftStep, null, 2)}
+                    </pre>
+                  </CollapsibleContent>
+                </Collapsible>
               )}
               {edge && (
                 <dl>
@@ -345,7 +364,8 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
                         )
                         .map((edge, index) => (
                           <li key={index}>
-                            <button
+                            <Button
+                              variant="ghost"
                               type="button"
                               className="workflow-connection"
                               onClick={() => selectEdge(connectionId(edge))}
@@ -354,7 +374,7 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
                                 from: edge.from,
                                 to: edge.to,
                               })}
-                            </button>
+                            </Button>
                             <small>{t(`viewer.edge.${edge.kind}`)}</small>
                           </li>
                         ))}

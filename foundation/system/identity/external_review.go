@@ -36,8 +36,8 @@ func (s *Service) externalReviewEntries() []registry.Entry {
 		externalReviewEntity, "", []string{externalReviewConfirmed}, contracts.Object(map[string]*contracts.Schema{"id": id}, "id"), "id")
 	confirm.Output = contracts.Object(map[string]*contracts.Schema{"id": id, "status": text}, "id", "status")
 	for _, definition := range []*contracts.Definition{&list, &confirm} {
-		definition.Tags = []string{"identity", "manual-only", contracts.AuthenticatedActionTag}
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		definition.Tags = []string{"identity", contracts.AuthenticatedActionTag}
+
 	}
 	decide := identityWrite("identity.externalReview.decide", "Decide external identity transfer",
 		"An independent workspace reviewer may apply, reject or roll back the confirmed mapping change.",
@@ -47,8 +47,8 @@ func (s *Service) externalReviewEntries() []registry.Entry {
 		}, "id", "decision", "reason"), "id", "decision", "reason")
 	decide.Entities = []string{externalReviewEntity, "external_identity"}
 	decide.Output = contracts.Object(map[string]*contracts.Schema{"id": id, "status": text}, "id", "status")
-	decide.Tags = []string{"identity", "manual-only"}
-	decide.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+	decide.Tags = []string{"identity"}
+
 	return []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.listExternalReviews}},
 		{Definition: confirm, Handler: contracts.Handler{ExecuteTx: s.confirmExternalReview}},

@@ -17,4 +17,5 @@ export const CapabilityInvocationOrigin = {
   event: "event",
   approval: "approval",
   capability: "capability",
+  anonymous: "anonymous",
 } as const;

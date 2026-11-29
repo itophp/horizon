@@ -1,3 +1,5 @@
+import { Input } from "@/components/ui/input";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RuntimeDefinitionView } from "@/api/generated/runtime";
@@ -23,20 +25,18 @@ export function DesignPreview({ current }: { current: RuntimeDefinitionView }) {
     <>
       <label>
         {t("design.previewPage")}
-        <select
+        <ChoiceSelect
           value={page.id}
-          onChange={(event) => {
-            setSelected(event.target.value);
+          onChange={(nextValue) => {
+            setSelected(nextValue);
             setParams({});
             setInputs({});
           }}
-        >
-          {protocol.pages.map((page) => (
-            <option key={page.id} value={page.id}>
-              {t(page.titleKey)}
-            </option>
-          ))}
-        </select>
+          options={protocol.pages.map((page) => ({
+            value: String(page.id),
+            label: t(page.titleKey),
+          }))}
+        />
       </label>
       {routeKeys.length > 0 && (
         <form
@@ -48,7 +48,7 @@ export function DesignPreview({ current }: { current: RuntimeDefinitionView }) {
           {routeKeys.map((key) => (
             <label key={key}>
               {t("design.previewParameter", { name: key })}
-              <input
+              <Input
                 value={inputs[key] ?? ""}
                 onChange={(event) =>
                   setInputs({ ...inputs, [key]: event.target.value })
@@ -67,6 +67,7 @@ export function DesignPreview({ current }: { current: RuntimeDefinitionView }) {
             application={protocol}
             page={page}
             readOnly
+            heading={{ includeHome: false }}
           />
         </RuntimeRouteParams.Provider>
       )}

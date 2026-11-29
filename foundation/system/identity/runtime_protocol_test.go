@@ -25,7 +25,7 @@ func TestRuntimeProtocolApplicationAssembles(t *testing.T) {
 		t.Fatal("protocol application missing")
 	}
 	provider := applications[0].Protocol.Providers[0]
-	if provider.Permission != "accounts:read" || provider.InputSchema == "" || provider.OutputSchema == "" {
+	if provider.Permission != "identity.accounts.read" || provider.InputSchema == "" || provider.OutputSchema == "" {
 		t.Fatalf("provider not bound to capability contract: %+v", provider)
 	}
 }

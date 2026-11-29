@@ -48,7 +48,9 @@ export function DesignActivation({
         disabled={
           pending ||
           !installation.data ||
-          !session.permissions.includes("applications:manage")
+          !session.permissions.includes(
+            `application.runtime.application.${enabled ? "disable" : "enable"}`,
+          )
         }
         onClick={async () => {
           if (!installation.data) return;

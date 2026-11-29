@@ -108,9 +108,6 @@ func (m *Module) moveFolder(ctx context.Context, tx pgx.Tx, in contracts.Input) 
 }
 
 func (m *Module) changeFolder(ctx context.Context, tx pgx.Tx, in contracts.Input, action string) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
@@ -150,9 +147,6 @@ func (m *Module) changeFolder(ctx context.Context, tx pgx.Tx, in contracts.Input
 func optionalID(id int64) pgtype.Int8 { return pgtype.Int8{Int64: id, Valid: id > 0} }
 
 func (m *Module) createFolder(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	if err := requireHuman(ctx); err != nil {
-		return contracts.Output{}, err
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")

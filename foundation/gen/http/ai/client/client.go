@@ -45,6 +45,14 @@ type Client struct {
 	// endpoint.
 	RunDetailDoer goahttp.Doer
 
+	// RunAttachment Doer is the HTTP client used to make requests to the
+	// runAttachment endpoint.
+	RunAttachmentDoer goahttp.Doer
+
+	// ContinueAfterApprovals Doer is the HTTP client used to make requests to the
+	// continueAfterApprovals endpoint.
+	ContinueAfterApprovalsDoer goahttp.Doer
+
 	// UpdateConversation Doer is the HTTP client used to make requests to the
 	// updateConversation endpoint.
 	UpdateConversationDoer goahttp.Doer
@@ -69,19 +77,21 @@ func NewClient(
 	restoreBody bool,
 ) *Client {
 	return &Client{
-		StatusDoer:             doer,
-		RunDoer:                doer,
-		RunStreamDoer:          doer,
-		RunsDoer:               doer,
-		ConversationsDoer:      doer,
-		RunEventsDoer:          doer,
-		RunDetailDoer:          doer,
-		UpdateConversationDoer: doer,
-		RestoreResponseBody:    restoreBody,
-		scheme:                 scheme,
-		host:                   host,
-		decoder:                dec,
-		encoder:                enc,
+		StatusDoer:                 doer,
+		RunDoer:                    doer,
+		RunStreamDoer:              doer,
+		RunsDoer:                   doer,
+		ConversationsDoer:          doer,
+		RunEventsDoer:              doer,
+		RunDetailDoer:              doer,
+		RunAttachmentDoer:          doer,
+		ContinueAfterApprovalsDoer: doer,
+		UpdateConversationDoer:     doer,
+		RestoreResponseBody:        restoreBody,
+		scheme:                     scheme,
+		host:                       host,
+		decoder:                    dec,
+		encoder:                    enc,
 	}
 }
 
@@ -282,6 +292,54 @@ func (c *Client) RunDetail() goa.Endpoint {
 		resp, err := c.RunDetailDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("ai", "runDetail", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RunAttachment returns an endpoint that makes HTTP requests to the ai service
+// runAttachment server.
+func (c *Client) RunAttachment() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRunAttachmentRequest(c.encoder)
+		decodeResponse = DecodeRunAttachmentResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRunAttachmentRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RunAttachmentDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("ai", "runAttachment", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ContinueAfterApprovals returns an endpoint that makes HTTP requests to the
+// ai service continueAfterApprovals server.
+func (c *Client) ContinueAfterApprovals() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeContinueAfterApprovalsRequest(c.encoder)
+		decodeResponse = DecodeContinueAfterApprovalsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildContinueAfterApprovalsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ContinueAfterApprovalsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("ai", "continueAfterApprovals", err)
 		}
 		return decodeResponse(resp)
 	}

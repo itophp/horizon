@@ -29,9 +29,9 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"system (health|echo)",
-		"ai (status|run|run-stream|runs|conversations|run-events|run-detail|update-conversation)",
+		"ai (status|run|run-stream|runs|conversations|run-events|run-detail|run-attachment|continue-after-approvals|update-conversation)",
 		"assistant (status|chat|agent|workflow|knowledge|ingest)",
-		"capability (definitions|invoke|invoke-machine|invocations|invocation|approvals|decide|events)",
+		"capability (definitions|invoke|invoke-anonymous|invoke-machine|invocations|invocation|approvals|decide|events)",
 		"branding (get|logo)",
 		"identity (saml-callback|complete-saml|federation-providers|start-federation|complete-federation|temporary-access|request-temporary-access|review-temporary-access|cancel-temporary-access|revoke-temporary-access|list-sign-in-identities|select-sign-in-identity|redeem-sign-in-invitation|login|request-registration|complete-registration|request-password-reset|complete-password-reset|me|logout|refresh-session|snapshot)",
 	}
@@ -115,6 +115,14 @@ func ParseEndpoint(
 		aiRunDetailIDFlag     = new(cliStringFlag)
 		aiRunDetailCookieFlag = new(cliStringFlag)
 
+		aiRunAttachmentFlags      = flag.NewFlagSet("run-attachment", flag.ExitOnError)
+		aiRunAttachmentIDFlag     = new(cliStringFlag)
+		aiRunAttachmentCookieFlag = new(cliStringFlag)
+
+		aiContinueAfterApprovalsFlags      = flag.NewFlagSet("continue-after-approvals", flag.ExitOnError)
+		aiContinueAfterApprovalsIDFlag     = new(cliStringFlag)
+		aiContinueAfterApprovalsCookieFlag = new(cliStringFlag)
+
 		aiUpdateConversationFlags         = flag.NewFlagSet("update-conversation", flag.ExitOnError)
 		aiUpdateConversationBodyFlag      = new(cliStringFlag)
 		aiUpdateConversationSessionIDFlag = new(cliStringFlag)
@@ -153,6 +161,11 @@ func ParseEndpoint(
 		capabilityInvokeBodyFlag   = new(cliStringFlag)
 		capabilityInvokeNameFlag   = new(cliStringFlag)
 		capabilityInvokeCookieFlag = new(cliStringFlag)
+
+		capabilityInvokeAnonymousFlags              = flag.NewFlagSet("invoke-anonymous", flag.ExitOnError)
+		capabilityInvokeAnonymousBodyFlag           = new(cliStringFlag)
+		capabilityInvokeAnonymousNameFlag           = new(cliStringFlag)
+		capabilityInvokeAnonymousIdempotencyKeyFlag = new(cliStringFlag)
 
 		capabilityInvokeMachineFlags             = flag.NewFlagSet("invoke-machine", flag.ExitOnError)
 		capabilityInvokeMachineBodyFlag          = new(cliStringFlag)
@@ -279,6 +292,10 @@ func ParseEndpoint(
 	aiRunEventsFlags.Var(aiRunEventsLastEventIDFlag, "last-event-id", "")
 	aiRunDetailFlags.Var(aiRunDetailIDFlag, "id", "")
 	aiRunDetailFlags.Var(aiRunDetailCookieFlag, "cookie", "")
+	aiRunAttachmentFlags.Var(aiRunAttachmentIDFlag, "id", "")
+	aiRunAttachmentFlags.Var(aiRunAttachmentCookieFlag, "cookie", "")
+	aiContinueAfterApprovalsFlags.Var(aiContinueAfterApprovalsIDFlag, "id", "")
+	aiContinueAfterApprovalsFlags.Var(aiContinueAfterApprovalsCookieFlag, "cookie", "")
 	aiUpdateConversationFlags.Var(aiUpdateConversationBodyFlag, "body", "")
 	aiUpdateConversationFlags.Var(aiUpdateConversationSessionIDFlag, "session-id", "Session the tasks of the conversation belong to.")
 	aiUpdateConversationFlags.Var(aiUpdateConversationCookieFlag, "cookie", "")
@@ -296,6 +313,9 @@ func ParseEndpoint(
 	capabilityInvokeFlags.Var(capabilityInvokeBodyFlag, "body", "")
 	capabilityInvokeFlags.Var(capabilityInvokeNameFlag, "name", "")
 	capabilityInvokeFlags.Var(capabilityInvokeCookieFlag, "cookie", "")
+	capabilityInvokeAnonymousFlags.Var(capabilityInvokeAnonymousBodyFlag, "body", "")
+	capabilityInvokeAnonymousFlags.Var(capabilityInvokeAnonymousNameFlag, "name", "")
+	capabilityInvokeAnonymousFlags.Var(capabilityInvokeAnonymousIdempotencyKeyFlag, "idempotency-key", "")
 	capabilityInvokeMachineFlags.Var(capabilityInvokeMachineBodyFlag, "body", "")
 	capabilityInvokeMachineFlags.Var(capabilityInvokeMachineNameFlag, "name", "")
 	capabilityInvokeMachineFlags.Var(capabilityInvokeMachineAuthorizationFlag, "authorization", "")
@@ -354,6 +374,8 @@ func ParseEndpoint(
 	aiConversationsFlags.Usage = aiConversationsUsage
 	aiRunEventsFlags.Usage = aiRunEventsUsage
 	aiRunDetailFlags.Usage = aiRunDetailUsage
+	aiRunAttachmentFlags.Usage = aiRunAttachmentUsage
+	aiContinueAfterApprovalsFlags.Usage = aiContinueAfterApprovalsUsage
 	aiUpdateConversationFlags.Usage = aiUpdateConversationUsage
 
 	assistantFlags.Usage = assistantUsage
@@ -367,6 +389,7 @@ func ParseEndpoint(
 	capabilityFlags.Usage = capabilityUsage
 	capabilityDefinitionsFlags.Usage = capabilityDefinitionsUsage
 	capabilityInvokeFlags.Usage = capabilityInvokeUsage
+	capabilityInvokeAnonymousFlags.Usage = capabilityInvokeAnonymousUsage
 	capabilityInvokeMachineFlags.Usage = capabilityInvokeMachineUsage
 	capabilityInvocationsFlags.Usage = capabilityInvocationsUsage
 	capabilityInvocationFlags.Usage = capabilityInvocationUsage
@@ -477,6 +500,12 @@ func ParseEndpoint(
 			case "run-detail":
 				epf = aiRunDetailFlags
 
+			case "run-attachment":
+				epf = aiRunAttachmentFlags
+
+			case "continue-after-approvals":
+				epf = aiContinueAfterApprovalsFlags
+
 			case "update-conversation":
 				epf = aiUpdateConversationFlags
 
@@ -511,6 +540,9 @@ func ParseEndpoint(
 
 			case "invoke":
 				epf = capabilityInvokeFlags
+
+			case "invoke-anonymous":
+				epf = capabilityInvokeAnonymousFlags
 
 			case "invoke-machine":
 				epf = capabilityInvokeMachineFlags
@@ -665,6 +697,12 @@ func ParseEndpoint(
 			case "run-detail":
 				endpoint = c.RunDetail()
 				data, err = aic.BuildRunDetailPayload(aiRunDetailIDFlag.value, aiRunDetailCookieFlag.value)
+			case "run-attachment":
+				endpoint = c.RunAttachment()
+				data, err = aic.BuildRunAttachmentPayload(aiRunAttachmentIDFlag.value, aiRunAttachmentCookieFlag.value)
+			case "continue-after-approvals":
+				endpoint = c.ContinueAfterApprovals()
+				data, err = aic.BuildContinueAfterApprovalsPayload(aiContinueAfterApprovalsIDFlag.value, aiContinueAfterApprovalsCookieFlag.value)
 			case "update-conversation":
 				endpoint = c.UpdateConversation()
 				data, err = aic.BuildUpdateConversationPayload(aiUpdateConversationBodyFlag.value, aiUpdateConversationSessionIDFlag.value, aiUpdateConversationCookieFlag.value)
@@ -700,6 +738,9 @@ func ParseEndpoint(
 			case "invoke":
 				endpoint = c.Invoke()
 				data, err = capabilityc.BuildInvokePayload(capabilityInvokeBodyFlag.value, capabilityInvokeNameFlag.value, capabilityInvokeCookieFlag.value)
+			case "invoke-anonymous":
+				endpoint = c.InvokeAnonymous()
+				data, err = capabilityc.BuildInvokeAnonymousPayload(capabilityInvokeAnonymousBodyFlag.value, capabilityInvokeAnonymousNameFlag.value, capabilityInvokeAnonymousIdempotencyKeyFlag.value)
 			case "invoke-machine":
 				endpoint = c.InvokeMachine()
 				data, err = capabilityc.BuildInvokeMachinePayload(capabilityInvokeMachineBodyFlag.value, capabilityInvokeMachineNameFlag.value, capabilityInvokeMachineAuthorizationFlag.value, capabilityInvokeMachineDelegationIDFlag.value)
@@ -862,6 +903,8 @@ func aiUsage() {
 	fmt.Fprintln(os.Stderr, `    conversations: List the caller's conversations, newest first. The workbench uses it as its task list.`)
 	fmt.Fprintln(os.Stderr, `    run-events: Read authorized task lifecycle events. Disconnecting never cancels business execution.`)
 	fmt.Fprintln(os.Stderr, `    run-detail: Read one task with the capability calls it caused.`)
+	fmt.Fprintln(os.Stderr, `    run-attachment: Read the original attachment from a task owned by the caller's current identity.`)
+	fmt.Fprintln(os.Stderr, `    continue-after-approvals: Continue an authorized conversation after all of the turn's approvals have settled. Repeated requests return the same follow-up.`)
 	fmt.Fprintln(os.Stderr, `    update-conversation: Rename or archive one conversation of the caller. A renamed title replaces the derived first question; an archived conversation stays readable and is restored with archived=false.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -1009,6 +1052,46 @@ func aiRunDetailUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "ai run-detail --id 3986194929418862693 --cookie \"Maiores eveniet.\"")
+}
+
+func aiRunAttachmentUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] ai run-attachment", os.Args[0])
+	fmt.Fprint(os.Stderr, " -id INT64")
+	fmt.Fprint(os.Stderr, " -cookie STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the original attachment from a task owned by the caller's current identity.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -id INT64: `)
+	fmt.Fprintln(os.Stderr, `    -cookie STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "ai run-attachment --id 5089903149161878260 --cookie \"Iusto praesentium est pariatur dolor aut.\"")
+}
+
+func aiContinueAfterApprovalsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] ai continue-after-approvals", os.Args[0])
+	fmt.Fprint(os.Stderr, " -id INT64")
+	fmt.Fprint(os.Stderr, " -cookie STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Continue an authorized conversation after all of the turn's approvals have settled. Repeated requests return the same follow-up.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -id INT64: `)
+	fmt.Fprintln(os.Stderr, `    -cookie STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "ai continue-after-approvals --id 6765044941540482031 --cookie \"Assumenda ut.\"")
 }
 
 func aiUpdateConversationUsage() {
@@ -1173,6 +1256,7 @@ func capabilityUsage() {
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    definitions: List the capabilities the caller may use, with their policy and contracts.`)
 	fmt.Fprintln(os.Stderr, `    invoke: Invoke one capability through the full gateway pipeline.`)
+	fmt.Fprintln(os.Stderr, `    invoke-anonymous: Invoke an explicitly public capability version in the deployment's public workspace.`)
 	fmt.Fprintln(os.Stderr, `    invoke-machine: Invoke a pinned capability using an audience-bound machine credential.`)
 	fmt.Fprintln(os.Stderr, `    invocations: List the caller's own capability invocations, newest first.`)
 	fmt.Fprintln(os.Stderr, `    invocation: Read one invocation owned by the caller.`)
@@ -1221,6 +1305,28 @@ func capabilityInvokeUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "capability invoke --body '{\n      \"causationId\": \"6zz\",\n      \"correlationId\": \"ja4\",\n      \"idempotencyKey\": \"yqh\",\n      \"input\": \"Nam praesentium hic velit officia debitis enim.\",\n      \"runtime\": {\n         \"applicationId\": \"9\",\n         \"applicationVersion\": \"1.7.00.34\",\n         \"catalogRevision\": 1575874148522468624,\n         \"definitionDigest\": \"2e57bc2fba7db27a035a9e911fd569fe237ce41e8a7665888d062a680ca5b1e7\",\n         \"installationRevision\": 8502953085697194992,\n         \"metadataVersion\": \"d381b35ef1ee7401cbad64ca844d52605e16ea69bd0a758c0bc98e5bd0b29d14\",\n         \"pageId\": \"ka4\"\n      },\n      \"version\": \"a58\"\n   }' --name \"0k\" --cookie \"Voluptatum aut culpa.\"")
+}
+
+func capabilityInvokeAnonymousUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] capability invoke-anonymous", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -name STRING")
+	fmt.Fprint(os.Stderr, " -idempotency-key STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Invoke an explicitly public capability version in the deployment's public workspace.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -name STRING: `)
+	fmt.Fprintln(os.Stderr, `    -idempotency-key STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "capability invoke-anonymous --body '{\n      \"input\": \"Quo nisi delectus officiis a.\",\n      \"version\": \"m\"\n   }' --name \"95r\" --idempotency-key \"d0b402de-ff68-413f-a1eb-bd131b2681bc\"")
 }
 
 func capabilityInvokeMachineUsage() {
@@ -1324,7 +1430,7 @@ func capabilityDecideUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "capability decide --body '{\n      \"approve\": false,\n      \"note\": \"afq\"\n   }' --id 7461141593857126586 --cookie \"Magni magnam et ipsam.\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "capability decide --body '{\n      \"approve\": false,\n      \"note\": \"afq\",\n      \"secureInput\": {\n         \"1\": \"fhf\",\n         \"q\": \"1\",\n         \"xph\": \"si\"\n      }\n   }' --id 7461141593857126586 --cookie \"Magni magnam et ipsam.\"")
 }
 
 func capabilityEventsUsage() {

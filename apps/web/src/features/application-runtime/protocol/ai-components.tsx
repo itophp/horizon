@@ -1,3 +1,8 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, LoaderCircle, Sparkles } from "lucide-react";
@@ -125,15 +130,15 @@ export function AIResult({
         <span className="text-muted-foreground">{t("ai.stale")}</span>
       )}
       {compact && label ? (
-        <details className="ai-result-expand">
-          <summary>
+        <Collapsible className="ai-result-expand">
+          <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
             <Badge variant="outline" className="ai-result-badge">
               {label}
             </Badge>
             <ChevronDown size={14} aria-hidden />
-          </summary>
-          {details}
-        </details>
+          </CollapsibleTrigger>
+          <CollapsibleContent keepMounted>{details}</CollapsibleContent>
+        </Collapsible>
       ) : (
         <>
           {label && (

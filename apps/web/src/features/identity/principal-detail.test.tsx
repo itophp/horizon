@@ -1,3 +1,4 @@
+import { chooseOption } from "@/test/choose-option";
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -76,7 +77,7 @@ it("requires the reason before reading a principal and binds the security proof 
   await user.click(
     screen.getByRole("button", { name: "Edit security profile" }),
   );
-  await user.selectOptions(screen.getByLabelText("Risk level"), "high");
+  await chooseOption(user, screen.getByLabelText("Risk level"), "High risk");
   await user.type(
     screen.getByLabelText("Security notes"),
     "Follow-up required",

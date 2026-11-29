@@ -191,7 +191,7 @@ func (s *Service) Capabilities(ctx context.Context, _ *CapabilitiesPayload) (out
 	if s.gateway == nil {
 		return nil, problem("unavailable")
 	}
-	definitions, e := s.gateway.AutomatedDefinitions(identity.WithPrincipal(ctx, p))
+	definitions, e := s.gateway.AgentDefinitions(identity.WithPrincipal(ctx, p))
 	if e != nil {
 		return nil, e
 	}
@@ -213,7 +213,7 @@ func (s *Service) AdminRevoke(ctx context.Context, in *AdminRevokePayload) (err 
 	if s.pool == nil {
 		return problem("unavailable")
 	}
-	_, scope, err := s.identity.Authorize(ctx, "mcp:revoke", true)
+	_, scope, err := s.identity.Authorize(ctx, "mcp.token.admin_revoke", true)
 	if err != nil {
 		return err
 	}

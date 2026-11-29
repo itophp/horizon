@@ -23,6 +23,8 @@ export interface AIRun {
   errorCode: string;
   eventId: string;
   finishedAt: string;
+  /** Whether the current identity can read an attachment for this turn. */
+  hasAttachment?: boolean;
   id: number;
   instructionVersion: string;
   invocations: CapabilityInvocation[];

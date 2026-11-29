@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { RuntimeSelect } from "@/features/application-runtime/table-select";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Badge } from "@/components/ui/badge";
 import type { ReactNode } from "react";
 export function Choice({
@@ -15,8 +15,8 @@ export function Choice({
 }) {
   const { t } = useTranslation("showcase");
   return (
-    <RuntimeSelect
-      label={t(labelKey)}
+    <ChoiceSelect
+      aria-label={t(labelKey)}
       value={value}
       options={options.map((value) => ({ value, label: t(value) }))}
       onChange={onChange}

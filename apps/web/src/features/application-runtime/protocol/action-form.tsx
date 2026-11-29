@@ -1,3 +1,5 @@
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import {
   useContext,
   useEffect,
@@ -207,38 +209,29 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
 
   const errorKey =
     errorCode && errorPrefix ? errorPrefix + "." + errorCode : undefined;
+  function fieldChanged(name: string) {
+    setSaved(false);
+    operationKey.current = null;
+    touched.current.add(name);
+    setInvalidFields((previous) => {
+      if (!Object.hasOwn(previous, name)) return previous;
+      const next = { ...previous };
+      delete next[name];
+      return next;
+    });
+  }
   return (
     <form
       className="entity-form"
       ref={formElement}
       onSubmit={(event) => void submit(event)}
       onChange={(event) => {
-        setSaved(false);
-        operationKey.current = null;
         const input = event.target;
-        if (
-          input instanceof HTMLInputElement ||
-          input instanceof HTMLSelectElement
-        ) {
-          const name = input.name;
-          touched.current.add(name);
-          if (input instanceof HTMLSelectElement)
-            setChoices((previous) => ({ ...previous, [name]: input.value }));
-          setInvalidFields((previous) => {
-            if (!Object.hasOwn(previous, name)) return previous;
-            const next = { ...previous };
-            delete next[name];
-            return next;
-          });
-        }
+        if (input instanceof HTMLInputElement) fieldChanged(input.name);
       }}
       onInvalidCapture={(event) => {
         const input = event.target;
-        if (!(
-          input instanceof HTMLInputElement ||
-          input instanceof HTMLSelectElement
-        ))
-          return;
+        if (!(input instanceof HTMLInputElement)) return;
         const field = fields.find((item) => item.name === input.name);
         if (field) {
           event.preventDefault();
@@ -288,26 +281,32 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
             <div className="editor-field" key={field.name}>
               <label htmlFor={fieldId}>{t(field.labelKey)}</label>
               {field.type === "select" ? (
-                <select {...common}>
-                  {field.options?.map((option) => (
-                    <option
-                      key={option.value}
-                      value={option.value}
-                      disabled={option.disabled}
-                    >
-                      {option.labelKey
+                <ChoiceSelect
+                  {...common}
+                  onChange={(value) => {
+                    fieldChanged(field.name);
+                    setChoices((previous) => ({
+                      ...previous,
+                      [field.name]: value,
+                    }));
+                  }}
+                  options={
+                    field.options?.map((option) => ({
+                      value: String(option.value),
+                      label: option.labelKey
                         ? t(option.labelKey)
-                        : (option.label ?? option.value)}
-                    </option>
-                  ))}
-                </select>
+                        : (option.label ?? option.value),
+                      disabled: option.disabled,
+                    })) ?? []
+                  }
+                />
               ) : field.type === "boolean" ? (
-                <input
-                  type="checkbox"
+                <Checkbox
                   name={field.name}
                   id={fieldId}
                   disabled={common.disabled}
                   defaultChecked={initial(field) === true}
+                  onCheckedChange={() => fieldChanged(field.name)}
                 />
               ) : (
                 <Input

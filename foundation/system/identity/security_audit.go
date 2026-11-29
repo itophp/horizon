@@ -40,8 +40,8 @@ func (s *Service) securityAuditEntries() []registry.Entry {
 	export.Input = auditFilterSchema()
 	export.Input.Properties["requestId"] = contracts.Str(36, 36)
 	for _, definition := range []*contracts.Definition{&list, &export} {
-		definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-		definition.Tags = []string{"identity", "manual-only", contracts.AuthenticatedActionTag}
+
+		definition.Tags = []string{"identity", contracts.AuthenticatedActionTag}
 	}
 	return append([]registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.securityAuditList}},

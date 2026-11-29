@@ -1,4 +1,12 @@
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Button } from "@/components/ui/button";
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useApplicationCatalog } from "@/features/application-runtime/catalog";
+import { platformMenus } from "@/api/generated/runtime";
 import { WorkspaceHost } from "@/features/application-runtime/workspace";
 import { canShowMenu } from "@/app/plugins/registry";
 import { WebMcpProvider } from "@/features/webmcp/provider";
@@ -53,6 +61,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { changeLanguage } from "@/i18n";
 import { useTheme } from "@/app/providers/theme";
 import { AuthProvider, useAuth, useSession } from "./auth";
+import { useMenuOrder, sortByMenuOrder } from "./menu-order";
 import { ActivityCapture } from "./activity-capture";
 import { recordNavigation } from "@/lib/activity";
 import {
@@ -99,7 +108,9 @@ export function RequireSession() {
         <AssistantProvider>
           <ActivityCapture
             key={`${auth.profile.tenantId}:${auth.profile.account.id}:${auth.profile.identityBindingId}`}
-            enabled={auth.profile.permissions.includes("memory:collect")}
+            enabled={auth.profile.permissions.includes(
+              "memory.activity.collect",
+            )}
           />
           <Outlet />
           {!onAgentPage && <AssistantLauncher />}
@@ -149,89 +160,82 @@ export function AdminLayout() {
     users: Users,
     network: Building2,
     shield: KeyRound,
+    sparkles: Sparkles,
+    "book-open": BookOpen,
+    sliders: SlidersHorizontal,
+    settings: Settings2,
   };
-  const links = [
-    ...(applicationCatalog.data?.items ?? [])
-      .filter((application) => application.id !== "automation")
-      .flatMap((application) =>
-        (application.navigation ?? []).flatMap(
-          (nav: { pageId: string; labelKey: string; icon?: string }) => {
-            const page = (
-              application.protocol?.pages ?? application.pages
-            ).find(
-              (page: { id: string; route: string }) => page.id === nav.pageId,
-            );
-            if (page?.route === "/runtime-protocol") return [];
-            return page && !page.route.includes(":")
-              ? [
-                  {
-                    to: page.route,
-                    label:
-                      application.messages?.find(
-                        (message) => message.key === nav.labelKey,
-                      )?.[i18n.language.startsWith("zh") ? "zhCN" : "en"] ??
-                      t(nav.labelKey),
-                    icon: runtimeIcons[nav.icon ?? "boxes"] ?? Boxes,
-                    permissions:
-                      application.permission === "authenticated"
-                        ? []
-                        : [application.permission],
-                  },
-                ]
-              : [];
-          },
-        ),
+  const catalogLinks = (applicationCatalog.data?.items ?? [])
+    .filter((application) => application.id !== "automation")
+    .flatMap((application) =>
+      (application.navigation ?? []).flatMap(
+        (nav: { pageId: string; labelKey: string; icon?: string }) => {
+          const page = (application.protocol?.pages ?? application.pages).find(
+            (page: { id: string; route: string }) => page.id === nav.pageId,
+          );
+          if (page?.route === "/runtime-protocol") return [];
+          return page?.route &&
+            !page.route.split("/").some((segment) => segment.startsWith(":"))
+            ? [
+                {
+                  to: page.route,
+                  label:
+                    application.messages?.find(
+                      (message) => message.key === nav.labelKey,
+                    )?.[i18n.language.startsWith("zh") ? "zhCN" : "en"] ??
+                    t(nav.labelKey),
+                  icon: runtimeIcons[nav.icon ?? "boxes"] ?? Boxes,
+                  permissions:
+                    application.permission === "authenticated"
+                      ? []
+                      : [application.permission],
+                  menuKey: `${application.id}/${nav.pageId}`,
+                },
+              ]
+            : [];
+        },
       ),
-    {
-      to: "/applications",
-      label: t("runtime:applications"),
-      icon: Building2,
-      permissions: ["applications:read"],
-    },
-    {
-      to: "/ai",
-      label: t("ai:nav"),
-      icon: Sparkles,
-      permissions: ["assistant:use"],
-    },
-    {
-      to: "/knowledge",
-      label: t("knowledge:nav"),
-      icon: BookOpen,
-      permissions: ["knowledge:read"],
-    },
-    {
-      to: hasRuntimePage("/ai-settings") ? "/ai-settings" : "",
-      label: t("governance:aiSettings.title"),
-      icon: SlidersHorizontal,
-      permissions: ["aiConfig:read"],
-    },
-    {
-      to: hasRuntimePage("/settings") ? "/settings" : "",
-      label: t("governance:settings"),
-      icon: Settings2,
-      permissions: ["settings:read", "dictionaries:read"],
-    },
+    );
+  const links = [
+    ...catalogLinks,
+    ...platformMenus
+      .filter(
+        (menu) =>
+          (!menu.requiresRuntimePage || hasRuntimePage(menu.route)) &&
+          !catalogLinks.some((link) => link.to === menu.route),
+      )
+      .map((menu) => ({
+        to: menu.route,
+        label: t(menu.labelKey),
+        icon: runtimeIcons[menu.icon],
+        permissions: menu.permissions,
+        menuKey: menu.key,
+      })),
   ];
+  // Menu entries are gated by the capability their page reads (the same grant
+  // the Runtime page declares); the Gateway stays authoritative.
   const advancedLinks = [
     {
       to: "/capabilities",
       label: t("capability:nav"),
       icon: Boxes,
-      permissions: ["example:read", "executionPlans:read"],
+      permissions: ["example.record.list", "execution.plan.list"],
     },
     {
       to: "/orchestration",
       label: t("orchestration:nav"),
       icon: Workflow,
-      permissions: ["orchestration:read"],
+      permissions: ["orchestration.workflow.list"],
     },
   ];
-  const permitted = (items: typeof links) =>
-    items.filter(
-      (link) =>
-        link.to !== "" && canShowMenu(link.permissions, session.permissions),
-    );
+  const menuOrder = useMenuOrder();
+  const permitted = (link: { permissions: readonly string[] }) =>
+    canShowMenu(link.permissions, session.permissions);
+  const sidebarLinks = sortByMenuOrder(
+    links.filter(permitted),
+    menuOrder.data,
+    (link) => link.menuKey,
+  );
   const matched = search.trim().toLowerCase();
   const results = matched
     ? [
@@ -298,34 +302,45 @@ export function AdminLayout() {
               <span>{brand.text("branding.tagline", t("admin:subtitle"))}</span>
             </div>
           </Link>
-          <nav className="console-nav" aria-label={t("navigation:main")}>
+          <nav
+            id="console-navigation"
+            className="console-nav"
+            aria-label={t("navigation:main")}
+          >
             <div className="nav-section-label">{t("admin:nav.main")}</div>
-            {permitted(links.slice(0, 3)).map((link) => (
+            {sidebarLinks.slice(0, 3).map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
+                aria-label={link.label}
+                title={link.label}
                 onClick={() => recordNavigation(link.to)}
                 end
                 className={({ isActive }) => (isActive ? "active" : "")}
               >
-                <link.icon size={17} />
-                <span>{link.label}</span>
-                <ArrowUpRight size={13} />
+                <link.icon className="console-nav-icon" size={17} aria-hidden />
+                <span className="console-nav-label">{link.label}</span>
+                <ArrowUpRight
+                  className="console-nav-decoration"
+                  size={13}
+                  aria-hidden
+                />
               </NavLink>
             ))}
             <div className="nav-section-label second-label">
               {t("admin:nav.management")}
             </div>
-            {permitted(links.slice(3)).map((link) => (
+            {sidebarLinks.slice(3).map((link) => (
               <NavLink
                 to={link.to}
                 onClick={() => recordNavigation(link.to)}
                 aria-label={link.label}
+                title={link.label}
                 key={link.to}
                 className={({ isActive }) => (isActive ? "active" : "")}
               >
-                <link.icon size={17} />
-                <span>{link.label}</span>
+                <link.icon className="console-nav-icon" size={17} aria-hidden />
+                <span className="console-nav-label">{link.label}</span>
                 {link.to === "/accounts" && (
                   <small>{data.accounts.length}</small>
                 )}
@@ -333,14 +348,15 @@ export function AdminLayout() {
             ))}
           </nav>
           <div className="sidebar-bottom">
-            <button
+            <Button
+              variant="ghost"
               className="sidebar-guide"
               onClick={() => setAdvancedOpen(true)}
             >
               <Settings2 size={16} />
               <span>{t("admin:nav.advanced")}</span>
               <ArrowUpRight size={13} />
-            </button>
+            </Button>
             <div className="sidebar-security">
               <ShieldCheck size={17} />
               <div>
@@ -351,7 +367,7 @@ export function AdminLayout() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <button className="sidebar-profile">
+                  <Button variant="ghost" className="sidebar-profile">
                     <span className="person-avatar tone-1">
                       {initials(displayName)}
                     </span>
@@ -359,7 +375,7 @@ export function AdminLayout() {
                       <strong>{displayName}</strong>
                     </span>
                     <ChevronDown size={13} />
-                  </button>
+                  </Button>
                 }
               />
               <DropdownMenuContent align="start">
@@ -401,17 +417,22 @@ export function AdminLayout() {
         </aside>
         <div className="console-main">
           <header className="console-topbar">
-            <button
+            <Button
+              variant="ghost"
               className="icon-button sidebar-toggle"
               onClick={() => setCollapsed((value) => !value)}
               aria-label={t("admin:actions.collapse")}
+              aria-controls="console-navigation"
+              aria-pressed={collapsed}
             >
               <PanelLeft size={17} />
-            </button>
+            </Button>
             <span className="topbar-divider" />
-            <div className="global-search">
-              <Search size={16} />
-              <input
+            <InputGroup className="global-search">
+              <InputGroupAddon className="p-0">
+                <Search size={16} aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
                 ref={searchRef}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -423,10 +444,12 @@ export function AdminLayout() {
                 aria-expanded={!!matched}
                 aria-controls="workspace-search-results"
               />
-              <kbd>
-                <Command size={11} />
-                {t("admin:search.shortcut")}
-              </kbd>
+              <InputGroupAddon align="inline-end" className="p-0">
+                <kbd>
+                  <Command size={11} />
+                  {t("admin:search.shortcut")}
+                </kbd>
+              </InputGroupAddon>
               {matched && (
                 <div
                   className="global-search-results"
@@ -434,12 +457,13 @@ export function AdminLayout() {
                 >
                   <div>
                     {t("admin:search.results")}
-                    <button
+                    <Button
+                      variant="ghost"
                       aria-label={t("admin:actions.close")}
                       onClick={() => setSearch("")}
                     >
                       <X size={13} />
-                    </button>
+                    </Button>
                   </div>
                   {results.map((result) => (
                     <Link
@@ -458,7 +482,7 @@ export function AdminLayout() {
                   {!results.length && <p>{t("admin:search.none")}</p>}
                 </div>
               )}
-            </div>
+            </InputGroup>
             <div className="topbar-actions">
               <NavLink
                 to="/temporary-access"
@@ -469,17 +493,19 @@ export function AdminLayout() {
                 <KeyRound aria-hidden="true" />
               </NavLink>
               <NotificationBell />
-              <select
+              <ChoiceSelect
                 aria-label={t("common:language")}
-                value={i18n.resolvedLanguage}
-                onChange={(event) => {
-                  void changeLanguage(event.target.value);
+                value={i18n.resolvedLanguage ?? "en"}
+                onChange={(nextValue) => {
+                  void changeLanguage(nextValue);
                 }}
-              >
-                <option value="en">{t("admin:locale.en")}</option>
-                <option value="zh-CN">{t("admin:locale.zh")}</option>
-              </select>
-              <button
+                options={[
+                  { value: "en", label: t("admin:locale.en") },
+                  { value: "zh-CN", label: t("admin:locale.zh") },
+                ]}
+              />
+              <Button
+                variant="ghost"
                 className="icon-button"
                 onClick={toggle}
                 aria-label={t("admin:theme.toggle")}
@@ -490,15 +516,16 @@ export function AdminLayout() {
                 }
               >
                 {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-              </button>
+              </Button>
               {hasRuntimePage("/preferences") && (
-                <button
+                <Button
+                  variant="ghost"
                   className="icon-button"
                   onClick={() => navigate("/preferences")}
                   aria-label={t("governance:preferences")}
                 >
                   <Settings2 size={17} />
-                </button>
+                </Button>
               )}
             </div>
           </header>
@@ -543,7 +570,7 @@ export function AdminLayout() {
         description={t("admin:nav.advancedDescription")}
       >
         <div className="access-guide">
-          {permitted(advancedLinks).map((link) => (
+          {advancedLinks.filter(permitted).map((link) => (
             <div key={link.to}>
               <link.icon size={17} />
               <Link to={link.to} onClick={() => setAdvancedOpen(false)}>

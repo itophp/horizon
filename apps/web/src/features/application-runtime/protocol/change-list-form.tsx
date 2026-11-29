@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -227,50 +228,50 @@ export function ChangeListForm({
                   )}
               </div>
               <div className="gov-setting-controls">
-                <select
+                <ChoiceSelect
                   aria-label={t(String(props.operationLabelKey), {
                     field: label,
                   })}
                   value={current.operation}
                   disabled={fieldDisabled}
-                  onChange={(event) =>
+                  onChange={(nextValue) =>
                     edit(field.key, {
                       ...current,
                       operation:
-                        event.target.value === "set"
+                        nextValue === "set"
                           ? "set"
-                          : event.target.value === "clear"
+                          : nextValue === "clear"
                             ? "clear"
                             : "reset",
                     })
                   }
-                >
-                  <option value="reset">
-                    {t(String(props.resetLabelKey))}
-                  </option>
-                  <option value="set">{t(String(props.setLabelKey))}</option>
-                  {field.clearable && (
-                    <option value="clear">
-                      {t(String(props.clearLabelKey))}
-                    </option>
-                  )}
-                </select>
+                  options={[
+                    { value: "reset", label: t(String(props.resetLabelKey)) },
+                    { value: "set", label: t(String(props.setLabelKey)) },
+                    ...(field.clearable
+                      ? [
+                          {
+                            value: "clear",
+                            label: t(String(props.clearLabelKey)),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
                 {field.type === "select" ? (
-                  <select
+                  <ChoiceSelect
                     id={id}
                     disabled={locked}
                     required
                     value={current.value}
-                    onChange={(event) => changeValue(event.target.value)}
-                  >
-                    {fieldOptions(field).map((option) => (
-                      <option value={option.value} key={option.value}>
-                        {option.labelKey
-                          ? t(option.labelKey)
-                          : (option.label ?? option.value)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(nextValue) => changeValue(nextValue)}
+                    options={fieldOptions(field).map((option) => ({
+                      value: String(option.value),
+                      label: option.labelKey
+                        ? t(option.labelKey)
+                        : (option.label ?? option.value),
+                    }))}
+                  />
                 ) : (
                   <Input
                     id={id}

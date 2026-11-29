@@ -311,8 +311,7 @@
 .workflow-inspector pre {
   white-space: pre-wrap;
 }
-.orchestration-search,
-.workflow-inspector select {
+.orchestration-search {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--app-line);
@@ -370,7 +369,7 @@
 .orchestration-step-table {
   margin-top: 16px;
 }
-.orchestration-step-table summary {
+.orchestration-step-table [data-slot="collapsible-trigger"] {
   cursor: pointer;
   font-size: 12px;
   padding: 8px 0;
@@ -442,8 +441,7 @@
   gap: 6px;
   font-size: 12px;
 }
-.workflow-node-form input,
-.workflow-node-form select,
+.workflow-node-form input[data-slot="input"],
 .workflow-node-form textarea {
   width: 100%;
   min-width: 0;
@@ -452,6 +450,11 @@
   border-radius: 6px;
   background: var(--app-panel);
   color: var(--app-ink);
+}
+.workflow-inspector [data-slot="select-trigger"],
+.workflow-node-form [data-slot="select-trigger"] {
+  width: 100%;
+  min-width: 0;
 }
 .workflow-node-form textarea {
   font-family: ui-monospace, monospace;

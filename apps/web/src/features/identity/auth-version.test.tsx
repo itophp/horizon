@@ -15,7 +15,7 @@ function profile(version: string): SessionProfile {
     tenantId: "tenant-a",
 
     csrfToken: "test-nonce",
-    permissions: ["accounts:read"],
+    permissions: ["identity.accounts.admin.read"],
     account: {
       id: 1,
       username: "demo",

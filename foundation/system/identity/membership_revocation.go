@@ -17,8 +17,7 @@ func tenantMembershipRevocationDefinition() contracts.Definition {
 		"Remove a subject's access to the current tenant and expire its sessions and machine tokens.",
 		"tenant_membership", "access:manage", []string{membershipRevoked},
 		contracts.Object(map[string]*contracts.Schema{"accountId": contracts.Int(1, 1<<53-1)}, "accountId"), "accountId")
-	definition.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-	definition.Tags = append(definition.Tags, "manual-only")
+
 	return definition
 }
 

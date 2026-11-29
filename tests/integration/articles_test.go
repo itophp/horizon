@@ -129,6 +129,7 @@ func TestArticlePublishFlow(t *testing.T) {
 	engine := runtime.New(core, []runtime.Definition{definition})
 	entries := append(module.Entries(), (&orchmodule.Module{Engine: engine}).Entries()...)
 	catalog := registry.New(entries)
+	iam.BindAuthorizationCatalog(catalog)
 	if catalog.Err() != nil {
 		t.Fatal(catalog.Err())
 	}

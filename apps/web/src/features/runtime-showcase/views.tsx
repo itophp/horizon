@@ -1,3 +1,9 @@
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "@/components/ui/collapsible";
+import { Progress } from "@/components/ui/progress";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -117,7 +123,7 @@ export function Detail({ name, onEdit }: { name: string; onEdit: () => void }) {
                 {t("progressValue")}
                 <span>{t("progressUnit")}</span>
               </div>
-              <progress max="100" value="72" />
+              <Progress value={72} />
               <p>
                 {t("milestones")}
                 {t("milestoneCount")}
@@ -141,16 +147,20 @@ export function Detail({ name, onEdit }: { name: string; onEdit: () => void }) {
           <Timeline />
         </TabsContent>
       </Tabs>
-      <details>
-        <summary>{t("expand")}</summary>
-        <pre>
-          {JSON.stringify(
-            { schemaVersion: "3.0", source: "showcase:local", name },
-            null,
-            2,
-          )}
-        </pre>
-      </details>
+      <Collapsible>
+        <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+          {t("expand")}
+        </CollapsibleTrigger>
+        <CollapsibleContent keepMounted>
+          <pre>
+            {JSON.stringify(
+              { schemaVersion: "3.0", source: "showcase:local", name },
+              null,
+              2,
+            )}
+          </pre>
+        </CollapsibleContent>
+      </Collapsible>
     </>
   );
 }
@@ -229,7 +239,7 @@ export function Workbench({ engine }: { engine: number }) {
                 {68 + selected * 4}
                 <span>{t("workProgressUnit")}</span>
               </div>
-              <progress max="100" value={68 + selected * 4} />
+              <Progress value={68 + selected * 4} />
             </Panel>
             <Timeline />
           </>

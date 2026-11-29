@@ -16,14 +16,15 @@ import (
 
 // Endpoints wraps the "capability" service endpoints.
 type Endpoints struct {
-	Definitions   goa.Endpoint
-	Invoke        goa.Endpoint
-	InvokeMachine goa.Endpoint
-	Invocations   goa.Endpoint
-	Invocation    goa.Endpoint
-	Approvals     goa.Endpoint
-	Decide        goa.Endpoint
-	Events        goa.Endpoint
+	Definitions     goa.Endpoint
+	Invoke          goa.Endpoint
+	InvokeAnonymous goa.Endpoint
+	InvokeMachine   goa.Endpoint
+	Invocations     goa.Endpoint
+	Invocation      goa.Endpoint
+	Approvals       goa.Endpoint
+	Decide          goa.Endpoint
+	Events          goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "capability" service with endpoints.
@@ -31,14 +32,15 @@ func NewEndpoints(s Service) *Endpoints {
 	// Casting service to Auther interface
 	a := s.(Auther)
 	return &Endpoints{
-		Definitions:   NewDefinitionsEndpoint(s, a.APIKeyAuth),
-		Invoke:        NewInvokeEndpoint(s, a.APIKeyAuth),
-		InvokeMachine: NewInvokeMachineEndpoint(s, a.APIKeyAuth),
-		Invocations:   NewInvocationsEndpoint(s, a.APIKeyAuth),
-		Invocation:    NewInvocationEndpoint(s, a.APIKeyAuth),
-		Approvals:     NewApprovalsEndpoint(s, a.APIKeyAuth),
-		Decide:        NewDecideEndpoint(s, a.APIKeyAuth),
-		Events:        NewEventsEndpoint(s, a.APIKeyAuth),
+		Definitions:     NewDefinitionsEndpoint(s, a.APIKeyAuth),
+		Invoke:          NewInvokeEndpoint(s, a.APIKeyAuth),
+		InvokeAnonymous: NewInvokeAnonymousEndpoint(s),
+		InvokeMachine:   NewInvokeMachineEndpoint(s, a.APIKeyAuth),
+		Invocations:     NewInvocationsEndpoint(s, a.APIKeyAuth),
+		Invocation:      NewInvocationEndpoint(s, a.APIKeyAuth),
+		Approvals:       NewApprovalsEndpoint(s, a.APIKeyAuth),
+		Decide:          NewDecideEndpoint(s, a.APIKeyAuth),
+		Events:          NewEventsEndpoint(s, a.APIKeyAuth),
 	}
 }
 
@@ -46,6 +48,7 @@ func NewEndpoints(s Service) *Endpoints {
 func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.Definitions = m(e.Definitions)
 	e.Invoke = m(e.Invoke)
+	e.InvokeAnonymous = m(e.InvokeAnonymous)
 	e.InvokeMachine = m(e.InvokeMachine)
 	e.Invocations = m(e.Invocations)
 	e.Invocation = m(e.Invocation)
@@ -89,6 +92,15 @@ func NewInvokeEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) goa.Endp
 			return nil, err
 		}
 		return s.Invoke(ctx, p)
+	}
+}
+
+// NewInvokeAnonymousEndpoint returns an endpoint function that calls the
+// method "invoke_anonymous" of service "capability".
+func NewInvokeAnonymousEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*InvokeAnonymousPayload)
+		return s.InvokeAnonymous(ctx, p)
 	}
 }
 

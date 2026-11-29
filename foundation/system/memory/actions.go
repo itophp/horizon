@@ -83,21 +83,11 @@ func itemProjection(id int64, partition, kind, title, summary, status, verificat
 }
 
 func (m *Module) read(ctx context.Context, name string, in contracts.Input) (contracts.Output, error) {
-	if !manualInvocation(ctx) {
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	permission := "memory:read"
-	if name == "memory.ingestion.failures" {
-		permission = "memory:replay"
-	}
-	if name == "memory.policy.list" {
-		permission = "memory:manage"
-	}
-	if !p.Can(permission) {
+	if !p.Can(name) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if m.pool == nil {
@@ -228,9 +218,6 @@ func auditedRead(ctx context.Context, q *dbgen.Queries, p *identity.Principal, a
 }
 
 func (m *Module) write(ctx context.Context, tx pgx.Tx, name string, in contracts.Input) (contracts.Output, error) {
-	if !manualInvocation(ctx) {
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
 	if name == "memory.activity.collect" {
 		return m.collectActivity(ctx, tx, in)
 	}
@@ -247,7 +234,8 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, name string, in contracts
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
-	if !p.Can("memory:write") {
+	// The executing capability is the authority that writes memory items.
+	if !p.Can(name) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	q, scope := dbgen.New(tx), strconv.FormatInt(p.Account.ID, 10)
@@ -330,9 +318,4 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, name string, in contracts
 	}
 	data := map[string]any{"id": id, "version": version, "status": status}
 	return contracts.Output{Data: data, Summary: fmt.Sprintf("memory=%d", id), Events: []contracts.Event{{Type: name + ".completed", AggregateType: "memory_item", AggregateID: strconv.FormatInt(id, 10), Payload: map[string]any{"id": id, "version": version, "status": status}}}}, nil
-}
-
-func manualInvocation(ctx context.Context) bool {
-	meta, ok := gateway.CurrentInvocation(ctx)
-	return ok && (meta.Origin == contracts.OriginHumanUI || meta.Origin == contracts.OriginAPI || meta.Origin == contracts.OriginApproval)
 }
