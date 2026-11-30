@@ -60,6 +60,7 @@ export function ResourceDirectory({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) => (
         <RowActions
@@ -92,9 +93,9 @@ export function ResourceDirectory({
     },
   ];
   return (
-    <div className="space-y-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <form
-        className="standalone-toolbar"
+        className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           setSearch(keyword.trim());
@@ -126,6 +127,7 @@ export function ResourceDirectory({
         <ErrorBanner error={resources.error} />
       ) : (
         <DataTable
+          framed
           rows={resources.data.data.items.map((row) => ({
             ...row,
             id: row.resource,
@@ -135,7 +137,7 @@ export function ResourceDirectory({
         />
       )}
       {(after || resources.data?.data.nextAfter) && (
-        <div className="form-actions">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"

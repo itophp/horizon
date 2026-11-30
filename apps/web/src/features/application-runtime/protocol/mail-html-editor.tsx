@@ -174,7 +174,7 @@ function InsertSuggestedBody({
   insertion,
   onChange,
 }: {
-  insertion?: { text: string };
+  insertion?: { text: string; onApplied?: (value: string) => void };
   onChange: (html: string) => void;
 }) {
   const [editor] = useLexicalComposerContext();
@@ -196,7 +196,9 @@ function InsertSuggestedBody({
       },
       { discrete: true, tag: HISTORY_PUSH_TAG },
     );
-    onChange(editor.getEditorState().read(() => editorHTML(editor)));
+    const html = editor.getEditorState().read(() => editorHTML(editor));
+    onChange(html);
+    insertion.onApplied?.(html);
   }, [editor, insertion, onChange]);
   return null;
 }
@@ -213,7 +215,7 @@ export function MailHtmlEditor({
 }: {
   quote: string;
   html: string;
-  insertion?: { text: string };
+  insertion?: { text: string; onApplied?: (value: string) => void };
   readOnly: boolean;
   labelledBy: string;
   errorId?: string;

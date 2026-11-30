@@ -38,6 +38,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  ChevronRight,
   ShieldCheck,
   Square,
 } from "lucide-react";
@@ -65,6 +66,7 @@ export const contentIcons = {
   play: Play,
   plus: Plus,
   refresh: RefreshCw,
+  "chevron-right": ChevronRight,
   stop: Square,
 };
 

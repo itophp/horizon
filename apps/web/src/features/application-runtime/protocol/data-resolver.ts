@@ -29,6 +29,7 @@ export interface DataOccurrence {
 export type BindingState = {
   pending: boolean;
   placeholder?: boolean;
+  providerInput?: Record<string, unknown>;
   error: unknown;
   refetch: () => void;
 };
@@ -155,23 +156,13 @@ export function coerceProviderInput(
 }
 
 async function readOccurrence(
-  application: ApplicationV3,
-  page: PageV3,
   occurrence: DataOccurrence,
   provider: ProtocolProvider,
+  input: Record<string, unknown>,
   scope: ProtocolScope,
   signal: AbortSignal,
 ): Promise<unknown> {
-  let input = buildInput(
-    occurrence.spec.input?.length ? occurrence.spec.input : provider.input,
-    scope,
-  );
-  if (provider.pageSize > 0 && input.pageSize === undefined)
-    input.pageSize = provider.pageSize;
-  if (provider.inputSchema) {
-    input = coerceProviderInput(input, provider.inputSchema);
-    validateInput(input, provider.inputSchema);
-  }
+  if (provider.inputSchema) validateInput(input, provider.inputSchema);
   const raw =
     !provider.adapter || provider.adapter === "capability"
       ? await runtimeRead(
@@ -189,6 +180,22 @@ async function readOccurrence(
     ...scope,
     data: value,
   });
+}
+
+function occurrenceInput(
+  occurrence: DataOccurrence,
+  provider: ProtocolProvider,
+  scope: ProtocolScope,
+) {
+  const input = buildInput(
+    occurrence.spec.input?.length ? occurrence.spec.input : provider.input,
+    scope,
+  );
+  if (provider.pageSize > 0 && input.pageSize === undefined)
+    input.pageSize = provider.pageSize;
+  return provider.inputSchema
+    ? coerceProviderInput(input, provider.inputSchema)
+    : input;
 }
 
 export function useProtocolData(options: {
@@ -209,13 +216,11 @@ export function useProtocolData(options: {
     const provider = occurrence.spec.provider
       ? providers.get(occurrence.spec.provider)
       : undefined;
-    const input = buildInput(
-      occurrence.spec.input?.length ? occurrence.spec.input : provider?.input,
-      scope,
-    );
+    const input = provider ? occurrenceInput(occurrence, provider, scope) : {};
     return {
       occurrence,
       provider,
+      input,
       queryKey: [
         "protocol-v3",
         identity,
@@ -228,61 +233,57 @@ export function useProtocolData(options: {
       ],
     };
   });
-  const queryOptions = resolved.map(({ occurrence, provider, queryKey }) => {
-    return {
-      queryKey,
-      enabled:
-        Boolean(provider) &&
-        (!occurrence.spec.enabledWhen?.kind ||
-          Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope))),
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        if (!provider) throw new Error("provider_not_found");
-        return readOccurrence(
-          application,
-          page,
-          occurrence,
-          provider,
-          scope,
-          signal,
-        );
-      },
-      staleTime:
-        occurrence.spec.staleMs ??
-        provider?.staleTimeMs ??
-        provider?.pollInterval ??
-        15000,
-      refetchInterval: (query: { state: { data: unknown } }) =>
-        !occurrence.spec.pollWhen?.kind ||
-        evaluateExpression(occurrence.spec.pollWhen, {
-          ...scope,
-          data: {
-            ...(scope.data as Record<string, unknown>),
-            ...Object.fromEntries(
-              resolved.map(({ occurrence, queryKey }) => [
-                occurrence.spec.id,
-                client.getQueryData(queryKey),
-              ]),
-            ),
-          },
-          record: query.state.data,
-        })
-          ? (occurrence.spec.pollMs ?? provider?.pollInterval ?? false)
-          : false,
-      retry: false,
-      placeholderData: keepPreviousData,
-    };
-  });
+  const queryOptions = resolved.map(
+    ({ occurrence, provider, input, queryKey }) => {
+      return {
+        queryKey,
+        enabled:
+          Boolean(provider) &&
+          (!occurrence.spec.enabledWhen?.kind ||
+            Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope))),
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          if (!provider) throw new Error("provider_not_found");
+          return readOccurrence(occurrence, provider, input, scope, signal);
+        },
+        staleTime:
+          occurrence.spec.staleMs ??
+          provider?.staleTimeMs ??
+          provider?.pollInterval ??
+          15000,
+        refetchInterval: (query: { state: { data: unknown } }) =>
+          !occurrence.spec.pollWhen?.kind ||
+          evaluateExpression(occurrence.spec.pollWhen, {
+            ...scope,
+            data: {
+              ...(scope.data as Record<string, unknown>),
+              ...Object.fromEntries(
+                resolved.map(({ occurrence, queryKey }) => [
+                  occurrence.spec.id,
+                  client.getQueryData(queryKey),
+                ]),
+              ),
+            },
+            record: query.state.data,
+          })
+            ? (occurrence.spec.pollMs ?? provider?.pollInterval ?? false)
+            : false,
+        retry: false,
+        placeholderData: keepPreviousData,
+      };
+    },
+  );
   const queries = useQueries({ queries: queryOptions });
 
   const bindings: Record<string, BindingState> = {};
   const values: Record<string, unknown> = {};
   queryOccurrences.forEach((occurrence, index) => {
     const query = queries[index];
-    if (
-      queryOptions[index]?.enabled &&
-      (occurrence.spec.nonBlocking || query.isPlaceholderData)
-    ) {
+    if (queryOptions[index]?.enabled) {
       bindings[occurrence.key] = {
+        providerInput:
+          query.isSuccess && !query.isPlaceholderData
+            ? resolved[index]?.input
+            : undefined,
         pending: occurrence.spec.nonBlocking === true && query.isPending,
         placeholder: query.isPlaceholderData,
         error: occurrence.spec.nonBlocking ? query.error : null,

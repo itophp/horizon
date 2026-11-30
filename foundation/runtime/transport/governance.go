@@ -17,6 +17,7 @@ import (
 	brandinghttp "horizon/foundation/gen/http/branding/server"
 	capabilityhttp "horizon/foundation/gen/http/capability/server"
 	"horizon/foundation/integrations/mcp"
+	"horizon/foundation/integrations/mcp/outbound"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
 	"horizon/foundation/kernel/capability/contracts"
@@ -55,6 +56,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	// The MCP protocol endpoint is not a business command: it authenticates a
 	// token and then invokes capabilities like any other adapter.
 	mcpService := mcp.New(core.Pool, core.Identity)
+	outboundMCP := outbound.New(core)
 	for _, method := range []string{"GET", "POST", "DELETE"} {
 		mux.Handle(method, "/mcp", mcpService.Handler(core).ServeHTTP)
 	}
@@ -81,7 +83,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	runtimeModule := &applicationruntime.Module{}
 	automationModule := &automation.Module{Pool: core.Pool, Core: core}
 	navigationModule := navigation.New(core.Pool)
-	entries := (app.CapabilityModules{Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule, Navigation: navigationModule}).Entries()
+	entries := (app.CapabilityModules{Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, OutboundMCP: outboundMCP, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule, Navigation: navigationModule}).Entries()
 	catalog := registry.New(entries)
 	if err := catalog.Err(); err != nil {
 		panic("capability catalog is invalid: " + err.Error())
@@ -179,6 +181,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	}
 	mcpService.AttachGateway(dispatcher)
 	agentService := harness.New(core, catalog, dispatcher, runs, auditStore, documents)
+	agentService.ToolProvider = outbound.AgentTools
 	runtimeModule.GenerateAI = agentService.GenerateRuntimeAI
 	runtimeModule.GenerateAIWithImage = agentService.GenerateRuntimeAIWithImage
 	if plugins != nil {

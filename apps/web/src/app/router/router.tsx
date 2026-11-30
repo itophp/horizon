@@ -82,6 +82,15 @@ function DefaultLanding() {
     />
   );
 }
+function McpCollaborationRoute() {
+  const [params] = useSearchParams();
+  return params.get("tab") === "outbound" ? (
+    <Navigate to="/ai-settings?tab=outbound" replace />
+  ) : (
+    <DynamicApplicationRoute />
+  );
+}
+
 function LegacyDesignRedirect() {
   const [params] = useSearchParams();
   const application = params.get("application");
@@ -180,7 +189,7 @@ export const router = createBrowserRouter([
                 element: <Navigate to="/permissions?type=roles" replace />,
               },
               { path: "/settings", element: <DynamicApplicationRoute /> },
-              { path: "/mcp", element: <DynamicApplicationRoute /> },
+              { path: "/mcp", element: <McpCollaborationRoute /> },
               {
                 path: "/mcp-settings",
                 element: <Navigate to="/mcp?tab=remote" replace />,

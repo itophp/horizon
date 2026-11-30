@@ -9,6 +9,8 @@ import (
 
 func TestDefaultTableColumnPolicyUsesDisplayedProjectedScalars(t *testing.T) {
 	definition := contracts.Definition{
+		ReadOnly: true,
+		Input:    contracts.Object(map[string]*contracts.Schema{"page": contracts.Int(1, 100)}),
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"items": contracts.Array(contracts.Object(map[string]*contracts.Schema{
 				"id": {Type: "integer"}, "title": {Type: "string"}, "private": {Type: "string"}, "unprojected": {Type: "string"},
@@ -23,11 +25,20 @@ func TestDefaultTableColumnPolicyUsesDisplayedProjectedScalars(t *testing.T) {
 			{"labelKey": "list:missing", "fields": []map[string]any{{"path": "unprojected"}}},
 		},
 	}}
-	policy := DefaultTableColumnPolicy(component, &Provider{
+	provider := &Provider{ID: "paged", Pagination: "server",
 		KeyField: "id", ResultPath: "items", Select: []string{"title", "private"},
-	}, definition)
+	}
+	policy := DefaultTableColumnPolicy(component, provider, definition)
 	if !reflect.DeepEqual(policy.Hideable, []string{"list:title", "list:private", "list:missing"}) ||
 		!reflect.DeepEqual(policy.Formula, map[string]string{"title": "string"}) || policy.AI != nil {
 		t.Fatal(policy)
+	}
+	ai := DefaultTableColumnAI(component, provider, definition, policy.Formula)
+	if ai == nil || !ai.List || ai.RowProvider != provider.ID || !reflect.DeepEqual(ai.Fields, []string{"title"}) {
+		t.Fatal(ai)
+	}
+	provider.KeyField = "missing"
+	if ai := DefaultTableColumnAI(component, provider, definition, policy.Formula); ai != nil {
+		t.Fatal(ai)
 	}
 }

@@ -86,7 +86,9 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 		return g.startWorkflowInvocation(ctx, p, entry, request, invocationID, traceID, digest, redacted, resumed)
 	}
 
-	output, eventIDs, err := g.execute(ctx, p, entry, request, invocationID, traceID)
+	observation := &aiObservation{}
+	output, eventIDs, err := g.execute(context.WithValue(ctx, aiObservationKey{}, observation), p, entry, request, invocationID, traceID)
+	g.persistAIObservation(ctx, p.TenantID, invocationID, observation, output.Data, err != nil)
 	if err != nil {
 		code := mapCode(err)
 		_ = g.finish(ctx, p.TenantID, invocationID, contracts.StatusFailed, nil, code, time.Since(started))

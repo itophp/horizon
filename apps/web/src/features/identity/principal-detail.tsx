@@ -7,7 +7,10 @@ import type { IdentityPrincipalDetailOutput } from "@/api/generated/capability-i
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  RuntimeTabs,
+  TabsContent,
+} from "@/features/application-runtime/protocol/runtime-tabs";
 import {
   identityPlatformProof,
   identityPrincipalDetail,
@@ -56,8 +59,8 @@ export function PlatformPrincipalDetail({
       ),
   });
   return (
-    <div className="space-y-4">
-      <div className="standalone-toolbar">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" onClick={onBack}>
           <ArrowLeft />
           {t("admin:platform.subjects")}
@@ -72,7 +75,7 @@ export function PlatformPrincipalDetail({
         />
       ) : (
         <form
-          className="entity-form admin-panel"
+          className="entity-form admin-panel max-w-lg p-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (reason.trim().length >= 5) void detail.refetch();
@@ -110,13 +113,14 @@ function PrincipalDetails({
   refresh: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
+  const [tab, setTab] = useState("logins");
   const [editing, setEditing] = useState(false);
   const [riskLevel, setRisk] = useState(item.riskLevel);
   const [securityNotes, setNotes] = useState(item.securityNotes);
   const [reason, setReason] = useState("");
   return (
-    <div className="space-y-4">
-      <section className="admin-panel space-y-2">
+    <div className="flex min-w-0 flex-col gap-4">
+      <section className="admin-panel space-y-3 p-4">
         <h2 className="font-semibold">{item.displayName || item.id}</h2>
         <p className="break-all">{item.id}</p>
         <div className="flex flex-wrap gap-3">
@@ -140,17 +144,16 @@ function PrincipalDetails({
           {t("admin:principalDetails.edit")}
         </Button>
       </section>
-      <Tabs defaultValue="logins">
-        <TabsList className="flex-wrap h-auto">
-          {sections.map(([key, label]) => (
-            <TabsTrigger key={key} value={key}>
-              {t(label)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <RuntimeTabs
+        value={tab}
+        onValueChange={setTab}
+        label={t("admin:platform.subjects")}
+        tabs={sections.map(([id, label]) => ({ id, label: t(label) }))}
+      >
         {sections.map(([key, label]) => (
           <TabsContent key={key} value={key}>
             <DataTable
+              framed
               rows={item[key]}
               columns={[
                 {
@@ -183,7 +186,7 @@ function PrincipalDetails({
             />
           </TabsContent>
         ))}
-      </Tabs>
+      </RuntimeTabs>
       {editing && (
         <SecurityConfirm
           title={t("admin:principalDetails.edit")}

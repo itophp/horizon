@@ -6,6 +6,7 @@ const runtimeRoutePolicy: Record<
 > = {
   "/capabilities": { module: "capability", permission: "example.record.list" },
   "/analytics": { module: "workspace" },
+  "/ai-settings": { module: "ai-settings", permission: "ai.config.read" },
   "/mcp": { module: "development" },
   "/settings": {
     module: "governance",
@@ -17,17 +18,20 @@ const runtimeRoutePolicy: Record<
   "/knowledge/:id": { module: "knowledge", connected: false },
 };
 
-const runtimeRoutes = runtimeProtocolRoutes.map((route) => {
-  const policy = runtimeRoutePolicy[route.route];
-  return {
-    path: route.route,
-    module: policy?.module ?? route.applicationId,
-    permission:
-      policy?.permission ??
-      (route.permission === "authenticated" ? "" : route.permission),
-    connected: policy?.connected ?? true,
-  };
-});
+const runtimeRoutes = runtimeProtocolRoutes
+  // The standalone AI settings page owns this route in the WebMCP inventory.
+  .filter((route) => route.pageId !== "system-settings.ai")
+  .map((route) => {
+    const policy = runtimeRoutePolicy[route.route];
+    return {
+      path: route.route,
+      module: policy?.module ?? route.applicationId,
+      permission:
+        policy?.permission ??
+        (route.permission === "authenticated" ? "" : route.permission),
+      connected: policy?.connected ?? true,
+    };
+  });
 
 // Route permissions are capability names: the grant the page's primary read or
 // action needs. They mirror the permission the Runtime page declares.

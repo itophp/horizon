@@ -41,7 +41,7 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 	}, "governance:save")
 	general := componentNode("ai-services-editor", "change-list-form", "$"+aiConfigurationData, props, save)
 	componentOf(general).Bindings = []ar.Mapping{mapping("disabled", operation("not", editAllowed))}
-	if version == "1.0.3" || version == "1.0.4" {
+	if version == "1.0.3" || version == "1.0.4" || version == "1.0.5" || version == "1.0.6" {
 		for _, field := range props["fields"].([]viewProps) {
 			if field["key"] == governance.KnowledgeEmbeddingProfileKey {
 				delete(field, "options")
@@ -55,13 +55,34 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 	tabs = append(tabs, viewProps{"id": "general", "labelKey": "governance:aiSettings.tabs.general", "icon": "sliders"})
 	panels = append(panels, platformTab("general", general))
 
-	app := platformPageVersion(id, route, title, subtitle, version, []ar.Provider{{
+	providers := []ar.Provider{{
 		ID: "ai-configuration", Capability: ar.Ref("ai.config.read"), KeyField: "revision", Pagination: "none",
-	}}, platformTabs(id+"-tabs", viewProps{"param": "tab", "tabs": tabs}, panels...))
-	app.Permission, app.Protocol.Permission = "ai.config.read", "ai.config.read"
+	}}
+	permission := "ai.config.read"
+	data := ar.DataSpec{ID: aiConfigurationData, Provider: "ai-configuration", NonBlocking: true}
+	if version == "1.0.5" || version == "1.0.6" {
+		// The platform menu admits either grant. Each tab and provider checks its own.
+		permission = ar.AuthenticatedPermission
+		modelAllowed := permits("ai.config.read")
+		data.EnabledWhen = &modelAllowed
+		for i := range tabs {
+			tabs[i]["permission"] = "ai.config.read"
+			componentOf(panels[i]).Visible = &modelAllowed
+		}
+		outboundPermission := connectionCapability + "list"
+		outboundAllowed := permits(outboundPermission)
+		tabs = append(tabs, viewProps{"id": "outbound", "labelKey": outboundPrefix + "title", "icon": "plug", "permission": outboundPermission})
+		outboundActive := operation("or", same("query.tab", "outbound"), operation("not", modelAllowed))
+		tab := platformTab("outbound", outboundPanel(outboundActive, version == "1.0.6"))
+		componentOf(tab).Visible = &outboundAllowed
+		panels = append(panels, tab)
+		providers = append(providers, outboundProviders()...)
+	}
+	app := platformPageVersion(id, route, title, subtitle, version, providers, platformTabs(id+"-tabs", viewProps{"param": "tab", "tabs": tabs}, panels...))
+	app.Permission, app.Protocol.Permission = permission, permission
 	page := &app.Protocol.Pages[0]
-	page.Permission = "ai.config.read"
+	page.Permission = permission
 	page.Root.Layout.Props.ClassName = "ai-settings-page"
-	page.Root.Layout.Data = []ar.DataSpec{{ID: aiConfigurationData, Provider: "ai-configuration", NonBlocking: true}}
+	page.Root.Layout.Data = []ar.DataSpec{data}
 	return app
 }

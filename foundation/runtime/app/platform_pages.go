@@ -46,7 +46,7 @@ func platformColumn(name, label, display string) viewProps {
 }
 
 func agentCollaborationApplication() ar.ApplicationV2 {
-	return agentCollaborationVersion("1.0.3")
+	return agentCollaborationVersion("1.0.5")
 }
 
 func legacyAgentCollaborationApplication() ar.ApplicationV2 {
@@ -84,7 +84,7 @@ func agentCollaborationVersion(version string) ar.ApplicationV2 {
 	remoteContent := []ar.Node{tokensPanel, auditPanel}
 	pageContent := []ar.Node{componentNode("webmcp", "webmcp-panel", "", nil)}
 	if version != "1.0.0" {
-		remoteContent = append([]ar.Node{mcpCredentialPanelVersion(tokens, &remoteActive, version == "1.0.1", version == "1.0.3")}, remoteMcpClientContent(version == "1.0.3")...)
+		remoteContent = append([]ar.Node{mcpCredentialPanelVersion(tokens, &remoteActive, version == "1.0.1", version != "1.0.1" && version != "1.0.2")}, remoteMcpClientContent(version != "1.0.1" && version != "1.0.2")...)
 		remoteContent = append(remoteContent, auditPanel)
 		pageContent = webMcpContent(version == "1.0.1")
 	}
@@ -98,10 +98,20 @@ func agentCollaborationVersion(version string) ar.ApplicationV2 {
 	}, platformTab("remote", remoteContent...),
 		platformTab("page", pageContent...),
 		platformTab("skills", webSkillsContent()...))
-	return platformPageVersion("agent-collaboration", "/mcp", "mcp:hub.title", "mcp:hub.subtitle", version, []ar.Provider{
+	providers := []ar.Provider{
 		{ID: tokens, Capability: ar.Ref("mcp.token.list"), KeyField: "id", Pagination: "none"},
 		{ID: "audits", Capability: ar.Ref("mcp.audit.list"), KeyField: "id", Pagination: "none"},
-	}, tabs)
+	}
+	if version == "1.0.4" {
+		outboundAllowed := permits(connectionCapability + "list")
+		tabProps := componentOf(tabs).Props["tabs"].([]viewProps)
+		componentOf(tabs).Props["tabs"] = append(tabProps, viewProps{"id": "outbound", "labelKey": outboundPrefix + "title", "icon": "plug", "permission": connectionCapability + "list"})
+		tab := platformTab("outbound", outboundPanel(same("query.tab", "outbound"), false))
+		componentOf(tab).Visible = &outboundAllowed
+		componentOf(tabs).Content.Children = append(componentOf(tabs).Content.Children, tab)
+		providers = append(providers, outboundProviders()...)
+	}
+	return platformPageVersion("agent-collaboration", "/mcp", "mcp:hub.title", "mcp:hub.subtitle", version, providers, tabs)
 }
 
 func webSkillsContent() []ar.Node {
@@ -199,7 +209,7 @@ func systemSettingsApplication(version string) ar.ApplicationV2 {
 	}
 	application := platformPageVersion("system-settings", "/settings", "governance:settings", "governance:settingsHint", version,
 		providers, tabs)
-	if version == "1.0.3" {
+	if version != "1.0.1" && version != "1.0.2" {
 		application.Protocol.Pages = append(application.Protocol.Pages, aiSettingsPage("system-settings.ai", false))
 	}
 	return application

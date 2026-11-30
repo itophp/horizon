@@ -64,8 +64,10 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
       <ErrorBanner error={status.error} onRetry={() => void status.refetch()} />
     );
   return (
-    <section className="admin-panel grid gap-4 p-5">
-      <h2>{t("admin:security.authenticator")}</h2>
+    <section className="admin-panel flex flex-col gap-3 p-4">
+      <h2 className="text-base font-semibold">
+        {t("admin:security.authenticator")}
+      </h2>
       {!!error && <ErrorBanner error={error} />}
       {codes ? (
         <>
@@ -77,14 +79,18 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
               </li>
             ))}
           </ul>
-          <Button type="button" onClick={() => setCodes(undefined)}>
+          <Button
+            className="self-start"
+            type="button"
+            onClick={() => setCodes(undefined)}
+          >
             <Check />
             {t("admin:security.savedCodes")}
           </Button>
         </>
       ) : enrollment ? (
         <form
-          className="entity-form"
+          className="entity-form max-w-lg"
           noValidate
           onSubmit={(event) => {
             void form.handleSubmit(async ({ code }) => {
@@ -158,13 +164,17 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
             )}
           </p>
           {!status.data?.data.enabled && (
-            <Button type="button" onClick={() => setEnrolling(true)}>
+            <Button
+              className="self-start"
+              type="button"
+              onClick={() => setEnrolling(true)}
+            >
               <KeyRound />
               {t("admin:security.enroll")}
             </Button>
           )}
           {status.data?.data.enabled && (
-            <div className="form-actions">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"

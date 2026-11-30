@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, RotateCcw, X } from "lucide-react";
+import {
+  ArrowUp,
+  Check,
+  ChevronRight,
+  RotateCcw,
+  Users,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityExternalReviewListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
@@ -77,6 +84,7 @@ export function ExternalIdentityReviews({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) => {
         const actions: Action[] = [];
@@ -111,9 +119,14 @@ export function ExternalIdentityReviews({
     },
   ];
   return (
-    <section className="space-y-4" aria-label={t("admin:externalReview.title")}>
-      <div className="standalone-toolbar">
-        <h2>{t("admin:externalReview.title")}</h2>
+    <section
+      className="flex min-w-0 flex-col gap-4"
+      aria-label={t("admin:externalReview.title")}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">
+          {t("admin:externalReview.title")}
+        </h2>
         {canReview && (
           <Button
             type="button"
@@ -123,6 +136,7 @@ export function ExternalIdentityReviews({
               setAfter("");
             }}
           >
+            <Users />
             {reviewer
               ? t("admin:externalReview.mine")
               : t("admin:externalReview.workspace")}
@@ -138,19 +152,21 @@ export function ExternalIdentityReviews({
         />
       ) : (
         <DataTable
+          framed
           rows={reviews.data.data.items}
           columns={columns}
           serverPage
         />
       )}
       {(after || reviews.data?.data.nextAfter) && (
-        <div className="form-actions">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"
             disabled={!after}
             onClick={() => setAfter("")}
           >
+            <ArrowUp />
             {t("admin:security.workspaceMembers.first")}
           </Button>
           <Button
@@ -159,6 +175,7 @@ export function ExternalIdentityReviews({
             disabled={!reviews.data?.data.nextAfter}
             onClick={() => setAfter(reviews.data?.data.nextAfter ?? "")}
           >
+            <ChevronRight />
             {t("admin:actions.next")}
           </Button>
         </div>

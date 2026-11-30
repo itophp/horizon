@@ -112,6 +112,37 @@ func DefaultTableColumnPolicy(component *ComponentSpec, provider *Provider, defi
 	return policy
 }
 
+// DefaultTableColumnAI uses only displayed fields from the projected schema of
+// the table's own read provider. The executor replays that provider for the row.
+func DefaultTableColumnAI(component *ComponentSpec, provider *Provider, definition contracts.Definition, fields map[string]string) *TableColumnAI {
+	if provider == nil || provider.ID == "" || (provider.Adapter != "" && provider.Adapter != "capability") ||
+		!definition.ReadOnly || definition.Input == nil || len(fields) == 0 {
+		return nil
+	}
+	row := defaultTableRowSchema(component, provider, definition)
+	if row == nil || !columnID(row.Properties[provider.KeyField]) {
+		return nil
+	}
+	names := slices.Sorted(maps.Keys(fields))
+	names = names[:min(len(names), 20)]
+	if validateTableAIFields(names, row, row, definition, definition) != nil {
+		return nil
+	}
+	return &TableColumnAI{List: true, RowProvider: provider.ID, Fields: names}
+}
+
+// TableColumnRowsPath is the path into the raw capability output, before the
+// provider's result path is applied by the renderer.
+func TableColumnRowsPath(component *ComponentSpec, provider *Provider, output *contracts.Schema) string {
+	path, _ := component.Props["rowsPath"].(string)
+	if component.Kind == "data-table" {
+		if result, err := schemaPath(output, provider.ResultPath); err == nil && result != nil && result.Type == "object" {
+			path = "items"
+		}
+	}
+	return strings.Trim(provider.ResultPath+"."+path, ".")
+}
+
 func defaultTableRowSchema(component *ComponentSpec, provider *Provider, definition contracts.Definition) *contracts.Schema {
 	if provider == nil || definition.Output == nil {
 		return nil
@@ -124,16 +155,8 @@ func defaultTableRowSchema(component *ComponentSpec, provider *Provider, definit
 	if err != nil {
 		return nil
 	}
-	result, err = schemaPath(result, provider.ResultPath)
-	if err != nil {
-		return nil
-	}
-	path, _ := component.Props["rowsPath"].(string)
-	if component.Kind == "data-table" && result.Type == "object" {
-		path = "items"
-	}
-	result, err = schemaPath(result, path)
-	if err != nil || result.Type != "array" {
+	result, err = schemaPath(result, TableColumnRowsPath(component, provider, result))
+	if err != nil || result == nil || result.Type != "array" {
 		return nil
 	}
 	return result.Items

@@ -5,6 +5,7 @@ import (
 
 	"horizon/foundation/ai/modelclient"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 
@@ -32,6 +33,7 @@ func (s *Service) modelFor(ctx context.Context, use governance.AIModelUse, image
 	if image && cfg.Type != governance.ModelMultimodal {
 		return nil, contracts.Problem("ai_model_image_unsupported")
 	}
+	gateway.ObserveAIModel(ctx, cfg.Name, gateway.AIModelConfiguration(cfg.ProviderID, cfg.Profile, cfg.Protocol, cfg.Name, cfg.BaseURL))
 	chat, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {
 		return nil, contracts.Problem("unavailable")

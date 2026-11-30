@@ -22,7 +22,11 @@ export function FederationProviders({
   if (providers.error) return <ErrorBanner error={providers.error} />;
   const items = providers.data?.status === 200 ? providers.data.data : [];
   return (
-    <div className="grid gap-2">
+    <div
+      className={
+        purpose === "login" ? "grid gap-2" : "flex flex-wrap items-center gap-2"
+      }
+    >
       {!!error && <ErrorBanner error={error} />}
       {items.map((provider) => (
         <Button
@@ -57,7 +61,9 @@ export function FederationProviders({
         </Button>
       ))}
       {items.length === 0 && purpose === "link" && (
-        <p className="login-help">{t("admin:federation.noProviders")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("admin:federation.noProviders")}
+        </p>
       )}
     </div>
   );

@@ -4,10 +4,11 @@ export const PresentationPermissions = createContext<readonly string[]>([]);
 export const PresentationContext = createContext<Record<string, unknown>>({});
 
 export type ProtocolEventPayload = unknown;
+export type ProtocolResultReference = { invocationId: string };
 export type ProtocolEventOptions = {
   ephemeral?: boolean;
-  onResult?: (data: unknown) => void;
-  onAIResult?: (data: unknown) => void;
+  onResult?: (data: unknown, reference?: ProtocolResultReference) => void;
+  onAIResult?: (data: unknown, reference?: ProtocolResultReference) => void;
   onOutcome?: (status: "succeeded" | "failed") => void;
   onError?: (code: string) => void;
 };

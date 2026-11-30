@@ -13,7 +13,10 @@ import { useTranslation } from "react-i18next";
 import type { IdentityLoginMergeListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  RuntimeTabs,
+  TabsContent,
+} from "@/features/application-runtime/protocol/runtime-tabs";
 import {
   identityLoginMergeConfirm,
   identityLoginMergeDecide,
@@ -68,22 +71,30 @@ export function LoginMergeReviews({
 }) {
   const { t } = useTranslation();
   const session = useSession();
+  const [tab, setTab] = useState("mine");
   const canReview = session.permissions.includes("access:manage");
   return (
-    <div className="space-y-4">
-      <Button type="button" variant="outline" onClick={onBack}>
+    <div className="flex min-w-0 flex-col gap-4">
+      <Button
+        className="self-start"
+        type="button"
+        variant="outline"
+        onClick={onBack}
+      >
         <ArrowLeft />
         {t("admin:loginAssociation.title")}
       </Button>
-      <Tabs defaultValue="mine">
-        <TabsList>
-          <TabsTrigger value="mine">{t("admin:loginMerge.mine")}</TabsTrigger>
-          {canReview && (
-            <TabsTrigger value="workspace">
-              {t("admin:loginMerge.workspace")}
-            </TabsTrigger>
-          )}
-        </TabsList>
+      <RuntimeTabs
+        value={tab === "workspace" && !canReview ? "mine" : tab}
+        onValueChange={setTab}
+        label={t("admin:loginMerge.title")}
+        tabs={[
+          { id: "mine", label: t("admin:loginMerge.mine") },
+          ...(canReview
+            ? [{ id: "workspace", label: t("admin:loginMerge.workspace") }]
+            : []),
+        ]}
+      >
         <TabsContent value="mine">
           <MergeQueue
             queryKey={queryKey}
@@ -96,7 +107,7 @@ export function LoginMergeReviews({
             <MergeQueue queryKey={queryKey} reviewer canRequest={false} />
           </TabsContent>
         )}
-      </Tabs>
+      </RuntimeTabs>
     </div>
   );
 }
@@ -148,6 +159,7 @@ function MergeQueue({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) => {
         const kinds: Array<"confirm" | "apply" | "reject" | "rollback"> = [];
@@ -182,10 +194,16 @@ function MergeQueue({
     },
   ];
   return (
-    <div className="space-y-3">
-      <p className="muted-text">{t("admin:loginMerge.help")}</p>
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        {t("admin:loginMerge.help")}
+      </p>
       {canRequest && (
-        <Button type="button" onClick={() => setAction({ kind: "request" })}>
+        <Button
+          className="self-start"
+          type="button"
+          onClick={() => setAction({ kind: "request" })}
+        >
           <Link2 />
           {t(labels.request)}
         </Button>
@@ -198,10 +216,15 @@ function MergeQueue({
           onRetry={() => void result.refetch()}
         />
       ) : (
-        <DataTable rows={result.data.data.items} columns={columns} serverPage />
+        <DataTable
+          framed
+          rows={result.data.data.items}
+          columns={columns}
+          serverPage
+        />
       )}
       {(before || result.data?.data.nextBefore) && (
-        <div className="form-actions">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"

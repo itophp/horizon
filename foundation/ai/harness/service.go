@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"horizon/foundation/system/identity"
 
 	"github.com/cloudwego/eino/adk"
+	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 )
@@ -57,6 +59,8 @@ type Service struct {
 	runs      *Store
 	audit     *audit.Store
 	knowledge *knowledge.Store
+	// ToolProvider supplies run-specific tools for the interactive workspace Agent.
+	ToolProvider func(context.Context, *gateway.Gateway, gateway.TaskReference, string) ([]tool.BaseTool, func(), error)
 }
 
 // New wires the runtime.
@@ -304,6 +308,16 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	available, err := adapter.Tools(ctx)
 	if err != nil {
 		return fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+	}
+	if s.ToolProvider != nil && run.Origin == string(contracts.OriginHumanUI) {
+		external, release, providerErr := s.ToolProvider(ctx, s.gateway, adapter.Task, run.TraceID)
+		if release != nil {
+			defer release()
+		}
+		if providerErr != nil {
+			slog.WarnContext(ctx, "agent tool discovery failed", "run_id", run.ID)
+		}
+		available = append(available, external...)
 	}
 	agentInstruction := instruction + "\n\n" + block.Prompt()
 	if source != nil && !strings.HasPrefix(run.CausationID, approvalContinuationPrefix) {

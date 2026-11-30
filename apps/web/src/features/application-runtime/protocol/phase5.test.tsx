@@ -209,6 +209,64 @@ it("paginates the project's V3 list through its registered provider", async () =
   );
 });
 
+it("uses the current project's list page and filters to generate a default AI column", async () => {
+  const user = userEvent.setup();
+  const read = api.read.getMockImplementation()!;
+  api.read.mockImplementation((name, ...args) => {
+    if (name !== "application.runtime.tableColumns.read")
+      return read(name, ...args);
+    return Promise.resolve({
+      canManageGlobal: false,
+      canGenerate: true,
+      policy: {
+        hideable: ["name"],
+        formula: { name: "string" },
+        ai: { list: true, rowProvider: "projects", fields: ["name"] },
+      },
+      global: { revision: 0, hidden: [], columns: [] },
+      personal: {
+        revision: 1,
+        hidden: [],
+        columns: [
+          {
+            id: "personal/summary",
+            name: "Summary",
+            kind: "ai",
+            output: "text",
+            fields: ["name"],
+            unavailable: false,
+          },
+        ],
+      },
+    });
+  });
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: { value: "Project summary" },
+  });
+  mount("/projects?page=2&status=active&priority=high");
+  await user.click(
+    await screen.findByRole("button", { name: "Generate for Summary" }),
+  );
+  expect(await screen.findByText("Project summary")).toBeVisible();
+  expect(api.execute).toHaveBeenCalledWith(
+    "application.runtime.tableColumns.generate",
+    "1.0.0",
+    expect.objectContaining({
+      componentId: "project-list",
+      recordId: 3,
+      providerInput: {
+        page: 2,
+        pageSize: 20,
+        status: "active",
+        priority: "high",
+      },
+    }),
+    expect.any(String),
+    expect.any(String),
+  );
+});
+
 it("switches project status tabs by keyboard and shows the server's filtered total", async () => {
   const user = userEvent.setup();
   const read = api.read.getMockImplementation()!;

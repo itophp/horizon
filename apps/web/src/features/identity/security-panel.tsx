@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -10,28 +8,20 @@ import {
   Unlink,
   Users,
   Bot,
-  RefreshCw,
 } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  identitySessions,
-  identitySessionReauthenticate,
-  identitySessionRevoke,
-  externalIdentityList,
-  externalIdentityUnlink,
-} from "@/lib/capabilities";
-import { TablePanelComponent } from "@/features/application-runtime/protocol/admin-workbench";
+  RuntimeTabs,
+  TabsContent,
+} from "@/features/application-runtime/protocol/runtime-tabs";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
-import { useAuth, useSession } from "./auth";
-import { ErrorBanner, Loading, RowActions } from "./shared";
-import { SecurityConfirm } from "./security-confirm";
+import { useSession } from "./auth";
+import { SecurityDevices } from "./security-devices";
+import { SecurityExternalIdentities } from "./security-external-identities";
 import { SecurityContacts } from "./security-contacts";
 import { SecurityMFA } from "./security-mfa";
-import { FederationProviders } from "./federation-providers";
 import { SecurityAudit } from "./security-audit";
 import { SecurityMemberships } from "./security-memberships";
 import { SecurityWorkspaceMembers } from "./security-workspace-members";
-import { ExternalIdentityReviews } from "./external-identity-reviews";
 import { AgentDelegations } from "./agent-delegations";
 import { LoginAssociations } from "./login-associations";
 
@@ -52,19 +42,34 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
   const manageMembers =
     session.permissions.includes("access:manage") && !session.identityBindingId;
   const tabs = [
-    "devices",
-    "mfa",
-    "contacts",
-    "external",
-    ...(!session.identityBindingId ? ["associated-logins"] : []),
-    "audit",
-    "delegations",
-    "memberships",
-    ...(manageMembers ? ["workspace-members"] : []),
-  ];
-  const tab = tabs.includes(params.get("tab") ?? "")
-    ? params.get("tab")!
-    : "devices";
+    { id: "devices", icon: LogOut, label: "admin:security.devices" },
+    { id: "mfa", icon: KeyRound, label: "admin:security.authenticator" },
+    { id: "contacts", icon: Mail, label: "admin:recovery.contacts" },
+    { id: "external", icon: Unlink, label: "admin:federation.title" },
+    {
+      id: "associated-logins",
+      icon: Users,
+      label: "admin:loginAssociation.title",
+    },
+    { id: "audit", icon: History, label: "admin:security.audit.title" },
+    { id: "delegations", icon: Bot, label: "admin:delegations.title" },
+    {
+      id: "memberships",
+      icon: Users,
+      label: "admin:security.memberships.title",
+    },
+    {
+      id: "workspace-members",
+      icon: Users,
+      label: "admin:security.workspaceMembers.title",
+    },
+  ]
+    .filter(
+      ({ id }) => id !== "associated-logins" || !session.identityBindingId,
+    )
+    .filter(({ id }) => id !== "workspace-members" || manageMembers);
+  const requestedTab = params.get("tab");
+  const tab = tabs.find(({ id }) => id === requestedTab)?.id ?? "devices";
   const key = [
     "iam.security",
     session.tenantId,
@@ -74,12 +79,22 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
     session.authorizationVersion,
   ];
   return (
-    <Tabs
+    <RuntimeTabs
       value={tab}
+      label={t("admin:security.title")}
+      tabs={tabs.map(({ id, icon: Icon, label }) => ({
+        id,
+        label: (
+          <>
+            <Icon aria-hidden />
+            {t(label)}
+          </>
+        ),
+      }))}
       onValueChange={(next) =>
         setParams((previous) => {
           const updated = new URLSearchParams(previous);
-          updated.set("tab", String(next));
+          updated.set("tab", next);
           updated.delete("q");
           updated.delete("page");
           updated.delete("before");
@@ -89,51 +104,9 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
         })
       }
     >
-      <TabsList className="max-w-full flex-wrap h-auto">
-        <TabsTrigger value="devices">
-          <LogOut />
-          {t("admin:security.devices")}
-        </TabsTrigger>
-        <TabsTrigger value="mfa">
-          <KeyRound />
-          {t("admin:security.authenticator")}
-        </TabsTrigger>
-        <TabsTrigger value="contacts">
-          <Mail />
-          {t("admin:recovery.contacts")}
-        </TabsTrigger>
-        <TabsTrigger value="external">
-          <Unlink />
-          {t("admin:federation.title")}
-        </TabsTrigger>
-        {!session.identityBindingId && (
-          <TabsTrigger value="associated-logins">
-            <Users />
-            {t("admin:loginAssociation.title")}
-          </TabsTrigger>
-        )}
-        <TabsTrigger value="audit">
-          <History />
-          {t("admin:security.audit.title")}
-        </TabsTrigger>
-        <TabsTrigger value="delegations">
-          <Bot />
-          {t("admin:delegations.title")}
-        </TabsTrigger>
-        <TabsTrigger value="memberships">
-          <Users />
-          {t("admin:security.memberships.title")}
-        </TabsTrigger>
-        {manageMembers && (
-          <TabsTrigger value="workspace-members">
-            <Users />
-            {t("admin:security.workspaceMembers.title")}
-          </TabsTrigger>
-        )}
-      </TabsList>
       <TabsContent value="devices">
         {tab === "devices" && (
-          <DeviceSecurity renderer={renderer} queryKey={key} />
+          <SecurityDevices renderer={renderer} queryKey={key} />
         )}
       </TabsContent>
       <TabsContent value="mfa">
@@ -144,7 +117,7 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
       </TabsContent>
       <TabsContent value="external">
         {tab === "external" && (
-          <ExternalSecurity renderer={renderer} queryKey={key} />
+          <SecurityExternalIdentities renderer={renderer} queryKey={key} />
         )}
       </TabsContent>
       {!session.identityBindingId && (
@@ -174,225 +147,6 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
           )}
         </TabsContent>
       )}
-    </Tabs>
-  );
-}
-
-function DeviceSecurity({
-  renderer,
-  queryKey,
-}: {
-  renderer: ComponentRendererProps;
-  queryKey: readonly unknown[];
-}) {
-  const { t } = useTranslation();
-  const { renewSession } = useAuth();
-  const [renewing, setRenewing] = useState(false);
-  const sessions = useQuery({
-    queryKey: [...queryKey, "devices"],
-    queryFn: identitySessions,
-    retry: false,
-  });
-  const [selected, setSelected] = useState<{ id: string; device: string }>();
-  if (sessions.isPending) return <Loading />;
-  if (sessions.error)
-    return (
-      <ErrorBanner
-        error={sessions.error}
-        onRetry={() => void sessions.refetch()}
-      />
-    );
-  return (
-    <>
-      <p className="muted-text">{t("admin:security.devicesHelp")}</p>
-      <TablePanelComponent
-        {...renderer}
-        data={sessions.data?.data.items.map((item) => ({
-          ...item,
-          publicId: item.id,
-        }))}
-        props={{
-          keyField: "publicId",
-          searchFields: ["device", "tenantId"],
-          columns: [
-            { name: "device", labelKey: "admin:security.device" },
-            { name: "tenantId", labelKey: "admin:security.tenant" },
-            {
-              name: "current",
-              labelKey: "admin:security.current",
-              display: "yesno",
-            },
-            {
-              name: "lastSeenAt",
-              labelKey: "admin:security.lastSeen",
-              display: "date",
-            },
-            {
-              name: "expiresAt",
-              labelKey: "admin:security.expires",
-              display: "date",
-            },
-          ],
-        }}
-        renderRowActions={(row) =>
-          row.current === true ? (
-            renewSession && (
-              <RowActions
-                actions={[
-                  {
-                    label: t("admin:security.renewSession"),
-                    icon: <RefreshCw />,
-                    onClick: () => setRenewing(true),
-                  },
-                ]}
-              />
-            )
-          ) : (
-            <RowActions
-              actions={[
-                {
-                  label: t("admin:security.revokeDevice"),
-                  icon: <LogOut />,
-                  danger: true,
-                  onClick: () =>
-                    setSelected({
-                      id: String(row.publicId),
-                      device: String(row.device),
-                    }),
-                },
-              ]}
-            />
-          )
-        }
-      />
-      {renewing && renewSession && (
-        <SecurityConfirm
-          title={t("admin:security.renewSession")}
-          description={t("admin:security.renewSessionHelp")}
-          showFactor
-          onClose={() => setRenewing(false)}
-          onConfirm={async (password, _key, signal, factor) => {
-            await renewSession(
-              { password, factor: factor || undefined },
-              signal,
-            );
-            if (!signal.aborted) await sessions.refetch();
-          }}
-        />
-      )}
-      {selected && (
-        <SecurityConfirm
-          title={t("admin:security.revokeDevice")}
-          description={t("admin:security.revokeDeviceHelp", {
-            device: selected.device,
-          })}
-          onClose={() => setSelected(undefined)}
-          onConfirm={async (password, key, signal) => {
-            const proof = await identitySessionReauthenticate(
-              { id: selected.id, password },
-              key + ":reauth",
-              signal,
-            );
-            if (signal.aborted) return;
-            await identitySessionRevoke(
-              { id: selected.id, proof: proof.data.proof },
-              key + ":revoke",
-              signal,
-            );
-            if (!signal.aborted) await sessions.refetch();
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-function ExternalSecurity({
-  renderer,
-  queryKey,
-}: {
-  renderer: ComponentRendererProps;
-  queryKey: readonly unknown[];
-}) {
-  const { t } = useTranslation();
-  const linked = useQuery({
-    queryKey: [...queryKey, "external"],
-    queryFn: externalIdentityList,
-    retry: false,
-  });
-  const [selected, setSelected] = useState<{ id: string; provider: string }>();
-  if (linked.isPending) return <Loading />;
-  if (linked.error)
-    return (
-      <ErrorBanner error={linked.error} onRetry={() => void linked.refetch()} />
-    );
-  return (
-    <>
-      <p className="muted-text">{t("admin:security.externalHelp")}</p>
-      <FederationProviders purpose="link" />
-      <ExternalIdentityReviews
-        key={JSON.stringify(queryKey)}
-        queryKey={queryKey}
-      />
-      <TablePanelComponent
-        {...renderer}
-        data={linked.data?.data.items.map((item) => ({
-          ...item,
-          publicId: item.id,
-        }))}
-        props={{
-          keyField: "publicId",
-          searchFields: ["providerId"],
-          columns: [
-            { name: "providerId", labelKey: "admin:security.provider" },
-            {
-              name: "linkedAt",
-              labelKey: "admin:security.linkedAt",
-              display: "date",
-            },
-            {
-              name: "revokedAt",
-              labelKey: "admin:security.revokedAt",
-              display: "date",
-            },
-          ],
-        }}
-        renderRowActions={(row) =>
-          row.revokedAt ? null : (
-            <RowActions
-              actions={[
-                {
-                  label: t("admin:security.unlink"),
-                  icon: <Unlink />,
-                  danger: true,
-                  onClick: () =>
-                    setSelected({
-                      id: String(row.publicId),
-                      provider: String(row.providerId),
-                    }),
-                },
-              ]}
-            />
-          )
-        }
-      />
-      {selected && (
-        <SecurityConfirm
-          title={t("admin:security.unlink")}
-          description={t("admin:security.unlinkHelp", {
-            provider: selected.provider,
-          })}
-          onClose={() => setSelected(undefined)}
-          onConfirm={async (password, key, signal) => {
-            await externalIdentityUnlink(
-              { id: selected.id, password },
-              key,
-              signal,
-            );
-            if (!signal.aborted) await linked.refetch();
-          }}
-        />
-      )}
-    </>
+    </RuntimeTabs>
   );
 }

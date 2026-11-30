@@ -416,6 +416,11 @@ export function ProtocolPage({
               }
             };
             const result = await execute();
+            const reference =
+              "invocationId" in result &&
+              typeof result.invocationId === "string"
+                ? { invocationId: result.invocationId }
+                : undefined;
             executed ||= result.status === "succeeded";
             awaitingConfirmation ||=
               result.status === "awaiting_approval" ||
@@ -435,11 +440,11 @@ export function ProtocolPage({
               options.onResult &&
               result.status === "succeeded"
             ) {
-              options.onResult(result.data);
+              options.onResult(result.data, reference);
               continue;
             }
             if (aiAction && result.status === "succeeded") {
-              options?.onAIResult?.(result.data);
+              options?.onAIResult?.(result.data, reference);
               continue;
             }
             if (

@@ -329,7 +329,7 @@ export function RowActions({
     </DropdownMenu>
   );
 }
-export function EmptyState() {
+export function EmptyState({ description }: { description?: string } = {}) {
   const { t } = useTranslation();
   return (
     <div className="admin-empty">
@@ -337,7 +337,7 @@ export function EmptyState() {
         <Inbox size={25} />
       </span>
       <strong>{t("admin:feedback.empty")}</strong>
-      <p>{t("admin:feedback.emptyHint")}</p>
+      <p>{description ?? t("admin:feedback.emptyHint")}</p>
     </div>
   );
 }
@@ -377,6 +377,8 @@ export function DataTable<T extends { id: number | string }>({
   selection,
   onSelectionChange,
   serverPage = false,
+  framed = false,
+  emptyMessage,
   onRowClick,
 }: {
   rows: T[];
@@ -385,6 +387,8 @@ export function DataTable<T extends { id: number | string }>({
   selection?: ReadonlySet<T["id"]>;
   onSelectionChange?: (selected: Set<T["id"]>) => void;
   serverPage?: boolean;
+  framed?: boolean;
+  emptyMessage?: string;
   onRowClick?: (row: T) => void;
 }) {
   const { t } = useTranslation();
@@ -422,7 +426,7 @@ export function DataTable<T extends { id: number | string }>({
     else next.add(id);
     setSelected(next);
   };
-  return (
+  const content = (
     <>
       <div className="admin-table-scroll">
         <Table>
@@ -524,7 +528,7 @@ export function DataTable<T extends { id: number | string }>({
             ))}
           </TableBody>
         </Table>
-        {rows.length === 0 && <EmptyState />}
+        {rows.length === 0 && <EmptyState description={emptyMessage} />}
       </div>
       {!serverPage && (
         <div className="table-pagination">
@@ -567,6 +571,11 @@ export function DataTable<T extends { id: number | string }>({
         </div>
       )}
     </>
+  );
+  return framed ? (
+    <div className="admin-panel overflow-hidden">{content}</div>
+  ) : (
+    content
   );
 }
 export function EditorDialog({

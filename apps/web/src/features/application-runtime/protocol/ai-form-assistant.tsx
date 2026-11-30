@@ -16,7 +16,13 @@ import {
   attachmentInvalid,
   modelImageUnsupported,
   quotaExhausted,
+  type AIGeneration,
 } from "./ai-components";
+import {
+  observeAIResult,
+  sendAISignal,
+  type AISuggestionApplication,
+} from "./ai-feedback";
 import { readFileBase64 } from "@/components/shared/read-file";
 
 export function AIFormAssistant({
@@ -31,6 +37,7 @@ export function AIFormAssistant({
   label,
   canApply,
   apply,
+  onApplied,
   disabled,
 }: {
   spec: RuntimeAIFormAssistant;
@@ -43,12 +50,18 @@ export function AIFormAssistant({
     maxLength: number;
     onChange: (value: string) => void;
   };
-  request: (source: Record<string, unknown>) => Promise<unknown>;
+  request: (
+    source: Record<string, unknown>,
+  ) => Promise<AIGeneration | undefined>;
   currentValue: (field: string) => unknown;
   current: (field: string) => unknown;
   label: (field: string) => string;
   canApply: (suggestion: RuntimeAIFieldSuggestion) => boolean;
   apply: (suggestion: RuntimeAIFieldSuggestion) => void;
+  onApplied?: (
+    invocationId: string,
+    applications: AISuggestionApplication[],
+  ) => void;
   disabled: boolean;
 }) {
   const { t } = useTranslation("runtime");
@@ -79,7 +92,26 @@ export function AIFormAssistant({
     | "applied"
   >("idle");
   const [items, setItems] = useState<RuntimeAIFieldSuggestion[]>([]);
+  const [resultId, setResultId] = useState<string>();
   const running = state === "running";
+  function applyItems(
+    suggestions: RuntimeAIFieldSuggestion[],
+    invocationId: string | undefined,
+    outcome: "manual" | "automatic",
+  ) {
+    const applications = suggestions.map((suggestion) => {
+      const previous = currentValue(suggestion.field);
+      apply(suggestion);
+      return { suggestion, previous, applied: currentValue(suggestion.field) };
+    });
+    if (!invocationId) return;
+    onApplied?.(invocationId, applications);
+    sendAISignal({
+      invocationId,
+      signal: "applied",
+      fields: suggestions.map(({ field }) => ({ field, outcome })),
+    });
+  }
   const hasInput =
     sourceText.trim() !== "" ||
     Boolean(file) ||
@@ -107,14 +139,16 @@ export function AIFormAssistant({
         };
       }
       if (!mounted.current) return;
-      const parsed = runtimeAISuggestionsSchema.safeParse(
-        await request(source),
-      );
+      const response = await request(source);
+      const parsed = runtimeAISuggestionsSchema.safeParse(response?.data);
       if (!mounted.current) return;
       if (!parsed.success) {
         setState("failed");
         return;
       }
+      const invocationId = response?.invocationId;
+      setResultId(invocationId);
+      observeAIResult(invocationId, "displayed");
       const suggestions = parsed.data.suggestions.filter((item) =>
         spec.targetFields.includes(item.field),
       );
@@ -126,7 +160,7 @@ export function AIFormAssistant({
             Object.is(currentValue(item.field), original.get(item.field)),
         )
       ) {
-        suggestions.forEach(apply);
+        applyItems(suggestions, invocationId, "automatic");
         setState("applied");
       } else {
         setItems(suggestions);
@@ -235,7 +269,7 @@ export function AIFormAssistant({
             variant="secondary"
             disabled={disabled || !canApply(item)}
             onClick={() => {
-              apply(item);
+              applyItems([item], resultId, "manual");
               setItems((previous) =>
                 previous.filter((entry) => entry.field !== item.field),
               );

@@ -2,7 +2,7 @@ import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
-import { Clock } from "lucide-react";
+import { Activity, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,10 @@ import type { AIConversation } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
 
 import { useSession } from "@/features/identity/auth";
+import {
+  ComponentObservations,
+  componentObservationsCapability,
+} from "./component-observations";
 import { Workbench } from "./workbench";
 import { TaskList } from "./tasks";
 import { useAiKey } from "./shared";
@@ -24,7 +28,7 @@ import "./ai.css";
 // conversation on the right. A task list entry is a conversation, so opening one
 // restores its turns and the next question continues the same thread.
 export function AiPage() {
-  const { t } = useTranslation(["ai", "admin"]);
+  const { t } = useTranslation(["ai", "admin", "runtime"]);
   const session = useSession();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -52,11 +56,14 @@ export function AiPage() {
   }
 
   const allowed = session.permissions.includes("assistant:use");
+  const canObserve =
+    allowed && session.permissions.includes(componentObservationsCapability);
+  const observing = canObserve && params.get("view") === "components";
   const status = useQuery({
     queryKey: useAiKey("status"),
     queryFn: () => aiStatus(),
     retry: false,
-    enabled: allowed,
+    enabled: allowed && !observing,
     staleTime: 60000,
   });
   const conversationsKey = useAiKey("conversations");
@@ -64,7 +71,7 @@ export function AiPage() {
     queryKey: conversationsKey,
     queryFn: () => aiConversations({ limit: 100 }),
     retry: false,
-    enabled: allowed,
+    enabled: allowed && !observing,
     refetchInterval: 15000,
   });
   const snapshot = status.data?.status === 200 ? status.data.data : undefined;
@@ -136,6 +143,8 @@ export function AiPage() {
     );
   }
 
+  if (observing) return <ComponentObservations />;
+
   return (
     <div className="ai-workspace">
       <PageHeading title={t("ai:title")}>
@@ -148,6 +157,16 @@ export function AiPage() {
           <Badge variant="secondary">
             {t("ai:runtime.capabilities", { total: snapshot.capabilityCount })}
           </Badge>
+        )}
+        {canObserve && (
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link to="/ai?view=components" />}
+          >
+            <Activity aria-hidden />
+            {t("runtime:ai.observations.title")}
+          </Button>
         )}
         {canManageAutomation && (
           <Button

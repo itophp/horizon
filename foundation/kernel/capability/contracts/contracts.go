@@ -458,3 +458,6 @@ func (d Definition) AllowsAnonymous() bool {
 func (d Definition) AllowsOrigin(origin Origin) bool {
 	return slices.Contains(d.AllowedOrigins, origin) || (origin != OriginAnonymous && len(d.AllowedOrigins) == 0)
 }
+
+// RuntimeToolTag marks static capabilities exposed only through trusted run-specific tool adapters.
+const RuntimeToolTag = "runtime-tool-only"

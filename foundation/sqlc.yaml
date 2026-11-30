@@ -5,7 +5,9 @@ sql:
     schema:
       - ../deployment/database/init.sql
       - ../deployment/database/runtime_table_columns.sql
+      - ../deployment/database/runtime_ai_observations.sql
       - ../deployment/database/runtime_menu_orders.sql
+      - ../deployment/database/mcp_outbound.sql
     gen:
       go:
         package: dbgen

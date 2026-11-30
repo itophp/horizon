@@ -137,6 +137,7 @@ function MemberDirectory({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) => {
         if (row.protected)
@@ -218,9 +219,11 @@ function MemberDirectory({
     },
   ];
   return (
-    <div className="space-y-4">
-      <p className="muted-text">{t("admin:security.workspaceMembers.help")}</p>
-      <div className="standalone-toolbar">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        {t("admin:security.workspaceMembers.help")}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
@@ -248,12 +251,13 @@ function MemberDirectory({
         />
       ) : (
         <DataTable
+          framed
           rows={members.data.data.items}
           columns={columns}
           serverPage
         />
       )}
-      <div className="form-actions">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="outline"

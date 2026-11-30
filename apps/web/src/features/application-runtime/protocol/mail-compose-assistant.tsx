@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/api/client/request";
 import type { RuntimeAIFormAssistant } from "@/api/generated/runtime";
+import type { AIGeneration } from "./ai-components";
+import type { AISuggestionApplication } from "./ai-feedback";
 import { AIFormAssistant } from "./ai-form-assistant";
 import type { ComponentRendererProps } from "./component-registry";
 
@@ -27,6 +29,7 @@ export function MailComposeAssistant({
   getHTML,
   setValue,
   insertBody,
+  onApplied,
 }: {
   emit: ComponentRendererProps["emit"];
   disabled: boolean;
@@ -36,6 +39,10 @@ export function MailComposeAssistant({
   getHTML: () => string;
   setValue: (field: DraftField, value: string) => void;
   insertBody: (value: string) => void;
+  onApplied: (
+    invocationId: string,
+    applications: AISuggestionApplication[],
+  ) => void;
 }) {
   const { t, i18n } = useTranslation("mail");
   const [brief, setBrief] = useState("");
@@ -53,7 +60,7 @@ export function MailComposeAssistant({
         onChange: setBrief,
       }}
       request={async () => {
-        let data: unknown;
+        let result: AIGeneration | undefined;
         let errorCode = "unavailable";
         const succeeded = await emit(
           assistant.action,
@@ -66,8 +73,8 @@ export function MailComposeAssistant({
           },
           {
             ephemeral: true,
-            onResult: (value) => {
-              data = value;
+            onResult: (data, reference) => {
+              result = { data, ...reference };
             },
             onError: (code) => {
               errorCode = code;
@@ -75,7 +82,7 @@ export function MailComposeAssistant({
           },
         );
         if (!succeeded) throw new ApiError(errorCode, 400);
-        return data;
+        return result;
       }}
       current={(field) => {
         if (field === "brief") return brief;
@@ -96,6 +103,7 @@ export function MailComposeAssistant({
         if (isDraftField(field)) setValue(field, value);
         if (field === "body") insertBody(value);
       }}
+      onApplied={onApplied}
       disabled={disabled}
     />
   );

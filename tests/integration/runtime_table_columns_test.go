@@ -275,7 +275,8 @@ func TestRuntimeTableColumnsDefaultOnPublishedTables(t *testing.T) {
 			}
 			view := call(prefix+"read", target, "")
 			policy := view["policy"].(map[string]any)
-			if view["canGenerate"] != false || policy["formula"].(map[string]any)[tc.field] != "string" {
+			ai, _ := policy["ai"].(map[string]any)
+			if view["canGenerate"] != true || ai["list"] != true || policy["formula"].(map[string]any)[tc.field] != "string" {
 				t.Fatal(view)
 			}
 			save := maps.Clone(target)
@@ -283,6 +284,9 @@ func TestRuntimeTableColumnsDefaultOnPublishedTables(t *testing.T) {
 			save["columns"] = []map[string]any{{
 				"id": "caption", "name": "Caption", "kind": "formula", "output": "text",
 				"formula": "[" + tc.field + "]",
+			}, {
+				"id": "summary", "name": "Summary", "kind": "ai", "output": "text",
+				"prompt": "Summarize this row", "fields": []string{tc.field},
 			}}
 			call(prefix+"savePersonal", save, "default-columns-"+tc.component)
 			view = call(prefix+"read", target, "")
@@ -312,7 +316,9 @@ func TestRuntimeTableColumnsOrganizationTabs(t *testing.T) {
 		"componentId": "views", "panelId": "organizations", "metadataVersion": app["metadataVersion"],
 	}
 	view := call(prefix+"read", target, "")
-	if view["policy"].(map[string]any)["formula"].(map[string]any)["name"] != "string" {
+	policy := view["policy"].(map[string]any)
+	if ai, _ := policy["ai"].(map[string]any); ai["rowProvider"] != "protocol.organizations" ||
+		policy["formula"].(map[string]any)["name"] != "string" {
 		t.Fatal(view)
 	}
 	save := maps.Clone(target)
@@ -364,14 +370,26 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	column["fields"] = []string{"name"}
 	call(prefix+"savePersonal", save, "role-column-save")
 
+	project := call("project.create", map[string]any{"code": "DEFAULT-AI", "name": "Default AI project"}, "default-ai-project")
+	projectApp := call("application.runtime.resolve", map[string]any{"applicationId": "projects"}, "")
+	projectTarget := map[string]any{
+		"applicationId": "projects", "pageId": "project.list", "componentId": "project-list",
+		"metadataVersion": projectApp["metadataVersion"],
+	}
+	projectSave := maps.Clone(projectTarget)
+	projectSave["revision"], projectSave["hidden"] = 0, []string{}
+	projectSave["columns"] = []map[string]any{column}
+	call(prefix+"savePersonal", projectSave, "default-ai-project-save")
+
 	iam := identity.New(pool, false)
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
 	registration := deployment.WithPlugins(core, deployment.BuiltinPlugins(core))
 	calls := 0
+	expectedRow := "Column test role"
 	runtime := &runtimeModule.Module{GenerateAI: func(_ context.Context, instruction, data string) (string, error) {
 		calls++
 		var supplied map[string]any
-		if err := json.Unmarshal([]byte(data), &supplied); err != nil || len(supplied) != 1 || supplied["name"] != "Column test role" || !strings.Contains(instruction, "Summarize this role") {
+		if err := json.Unmarshal([]byte(data), &supplied); err != nil || len(supplied) != 1 || supplied["name"] != expectedRow || !strings.Contains(instruction, "Summarize this role") {
 			t.Fatalf("unexpected model input %q, %v", data, err)
 		}
 		return `{"value":"Role summary"}`, nil
@@ -399,6 +417,20 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	target["recordId"] = 999999
 	result, err = g.Invoke(ctx, request)
 	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls != 1 {
+		t.Fatal(result, err, calls)
+	}
+
+	expectedRow = "Default AI project"
+	projectTarget["columnId"], projectTarget["revision"], projectTarget["recordId"] = "personal/summary", 1, project["id"]
+	projectTarget["providerInput"] = map[string]any{"page": 1, "pageSize": 20, "keyword": "not on this page"}
+	request.Input = projectTarget
+	result, err = g.Invoke(ctx, request)
+	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls != 1 {
+		t.Fatal(result, err, calls)
+	}
+	projectTarget["providerInput"] = map[string]any{"page": 1, "pageSize": 20, "keyword": expectedRow}
+	result, err = g.Invoke(ctx, request)
+	if err != nil || result.Status != contracts.StatusSucceeded || calls != 2 {
 		t.Fatal(result, err, calls)
 	}
 }

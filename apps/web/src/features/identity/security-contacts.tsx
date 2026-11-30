@@ -45,8 +45,8 @@ export function SecurityContacts({
   const channelLabel = (value: "email" | "sms") =>
     t(value === "email" ? "admin:fields.email" : "admin:recovery.phone");
   return (
-    <section className="admin-panel grid gap-4 p-5">
-      <h2>{title}</h2>
+    <section className="admin-panel flex flex-col gap-3 p-4">
+      <h2 className="text-base font-semibold">{title}</h2>
       {contacts.isPending || mfa.isPending ? (
         <Loading />
       ) : (
@@ -65,7 +65,7 @@ export function SecurityContacts({
               </div>
             ))}
           </dl>
-          <div className="form-actions">
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"

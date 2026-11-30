@@ -90,9 +90,9 @@ export function SecurityRiskReport({
     id: index + 1,
   }));
   return (
-    <div className="space-y-4">
-      <p className="muted-text">{t("admin:risk.help")}</p>
-      <div className="standalone-toolbar flex-wrap">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">{t("admin:risk.help")}</p>
+      <div className="flex flex-wrap items-center gap-2">
         <Select
           value={String(windowHours)}
           onValueChange={(value) =>
@@ -133,10 +133,10 @@ export function SecurityRiskReport({
       ) : (
         data && (
           <>
-            <p className="muted-text">
+            <p className="text-sm text-muted-foreground">
               {t("admin:risk.asOf")} <ShortDate value={data.asOf} />
             </p>
-            <dl className="grid gap-4 sm:grid-cols-3">
+            <dl className="admin-panel grid gap-4 p-4 sm:grid-cols-3">
               <div>
                 <dt className="muted-text">{t("admin:risk.authentication")}</dt>
                 <dd className="text-2xl font-semibold">
@@ -161,16 +161,30 @@ export function SecurityRiskReport({
               aria-label={t("admin:risk.privileged")}
             >
               <h2 className="font-semibold">{t("admin:risk.privileged")}</h2>
-              <p className="muted-text">{t("admin:risk.grantsHelp")}</p>
-              <DataTable rows={grantRows} columns={grantColumns} serverPage />
+              <p className="text-sm text-muted-foreground">
+                {t("admin:risk.grantsHelp")}
+              </p>
+              <DataTable
+                framed
+                rows={grantRows}
+                columns={grantColumns}
+                serverPage
+              />
             </section>
             <section
               className="space-y-2"
               aria-label={t("admin:risk.repeated")}
             >
               <h2 className="font-semibold">{t("admin:risk.repeated")}</h2>
-              <p className="muted-text">{t("admin:risk.denialsHelp")}</p>
-              <DataTable rows={denialRows} columns={denialColumns} serverPage />
+              <p className="text-sm text-muted-foreground">
+                {t("admin:risk.denialsHelp")}
+              </p>
+              <DataTable
+                framed
+                rows={denialRows}
+                columns={denialColumns}
+                serverPage
+              />
             </section>
             <RiskAccountSignals data={data} />
           </>

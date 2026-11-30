@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 )
 
 const draftSuggestionCapability = "mail.message.suggest-draft"
@@ -34,6 +35,14 @@ func (m *Module) suggestDraft(ctx context.Context, in contracts.Input) (contract
 	brief := strings.TrimSpace(in["sourceText"].(string))
 	if brief == "" {
 		return contracts.Output{}, contracts.Problem("invalid")
+	}
+	if meta, ok := gateway.CurrentInvocation(ctx); ok && meta.Runtime != nil {
+		ref := meta.Runtime
+		gateway.ObserveAIComponent(ctx, gateway.AIComponent{
+			ApplicationID: ref.ApplicationID, PageID: ref.PageID, ComponentID: "mail-compose-form",
+			Kind: "form", SceneID: "suggest-draft", ConfigurationVersion: ref.DefinitionDigest,
+			SubmitCapability: "mail.message.send", SubmitVersion: version,
+		})
 	}
 	includeSubject := in["includeSubject"].(bool)
 	prompt := "Draft a concise email from the writing brief. The brief describes what the email should communicate. " +

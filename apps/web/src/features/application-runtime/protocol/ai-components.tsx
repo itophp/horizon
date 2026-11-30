@@ -14,13 +14,19 @@ import {
   type RuntimeAIAnalysisSpec,
   type RuntimeAIResult,
 } from "@/api/generated/runtime";
+import { observeAIResult } from "./ai-feedback";
+import { AIResultFeedback } from "./ai-result-feedback";
 import type { ComponentRendererProps } from "./component-registry";
 
 type AIEmitter = ComponentRendererProps["emit"];
 export const quotaExhausted = "ai_quota_exhausted";
 export const modelImageUnsupported = "ai_model_image_unsupported";
 export const attachmentInvalid = "ai_attachment_invalid";
-type AnalysisResult = RuntimeAIResult & { quotaExhausted?: boolean };
+type AnalysisResult = RuntimeAIResult & {
+  quotaExhausted?: boolean;
+  invocationId?: string;
+};
+export type AIGeneration = { data: unknown; invocationId?: string };
 
 type RecordData = Record<string, unknown>;
 
@@ -40,15 +46,15 @@ export async function requestAI(
   event: string,
   input: RecordData,
 ) {
-  let result: unknown;
+  let result: AIGeneration | undefined;
   let errorCode: string | undefined;
   const succeeded = await emit(event, input, {
     ephemeral: true,
     onError: (code) => {
       errorCode = code;
     },
-    onAIResult: (data) => {
-      result = data;
+    onAIResult: (data, reference) => {
+      result = { data, ...reference };
     },
   });
   if (
@@ -65,12 +71,19 @@ export function AIResult({
   value,
   compact = false,
   retry,
+  feedback = false,
 }: {
   value?: AnalysisResult;
   compact?: boolean;
   retry?: () => void;
+  feedback?: boolean;
 }) {
   const { t } = useTranslation("runtime");
+  const displayed =
+    value?.status === "succeeded" ? value.invocationId : undefined;
+  useEffect(() => {
+    observeAIResult(displayed, "displayed");
+  }, [displayed]);
   if (!value || value.status === "idle")
     return <span className="ai-result-status">{t("ai.idle")}</span>;
   if (value.status === "running")
@@ -121,6 +134,13 @@ export function AIResult({
         <p className="ai-result-coverage">
           {t("ai.coverage", { ...value.coverage })}
         </p>
+      )}
+      {feedback && displayed && (
+        <AIResultFeedback
+          key={displayed}
+          invocationId={displayed}
+          compact={compact}
+        />
       )}
     </div>
   );
@@ -200,9 +220,9 @@ export function useAIAnalysis(emit: AIEmitter, componentId?: string) {
         sceneId,
         recordId,
       });
-      const parsed = runtimeAIResultSchema.safeParse(response);
+      const parsed = runtimeAIResultSchema.safeParse(response?.data);
       if (parsed.success && parsed.data.status === "succeeded")
-        result = parsed.data;
+        result = { ...parsed.data, invocationId: response?.invocationId };
     } catch (error) {
       result = {
         status: "failed",
@@ -217,6 +237,7 @@ export function useAIAnalysis(emit: AIEmitter, componentId?: string) {
           [id]: { value: result, snapshot },
         }));
     }
+    return result.status;
   }
   return { run, value };
 }
@@ -301,6 +322,7 @@ export function AIAnalysisPanel({
       <div className="ai-analysis-output">
         <AIResult
           value={value}
+          feedback={!readOnly}
           retry={
             readOnly || dataRefreshing
               ? undefined
@@ -321,14 +343,15 @@ export function AIAnalysisPanel({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() =>
+            onClick={() => {
+              observeAIResult(value.invocationId, "regenerated");
               void analysis.run(
                 active.id,
                 active.analysis,
                 recordId,
                 snapshot(active.analysis),
-              )
-            }
+              );
+            }}
           >
             {t("ai.rerun")}
           </Button>

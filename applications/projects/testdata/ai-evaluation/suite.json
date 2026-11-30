@@ -1,0 +1,28 @@
+{
+  "version": "projects-components-v1",
+  "cases": [
+    {
+      "id": "form-keeps-input-fact",
+      "component": "form",
+      "assertions": [
+        {"path": "suggestions.0.field", "equals": "description"},
+        {"path": "suggestions.0.value", "contains": "release checklist"}
+      ]
+    },
+    {
+      "id": "form-insufficient-information",
+      "component": "form",
+      "assertions": [{"path":"suggestions","equals":[]}]
+    },
+    {
+      "id": "detail-insufficient-evidence",
+      "component": "detail",
+      "assertions": [{"path":"label","equals":"insufficient"}]
+    },
+    {
+      "id": "column-returns-configured-label",
+      "component": "column",
+      "assertions": [{"path":"value","equals":"High"}]
+    }
+  ]
+}

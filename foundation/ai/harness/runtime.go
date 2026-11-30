@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/cloudwego/eino-ext/components/model/openai"
 
 	"github.com/cloudwego/eino/schema"
 	"horizon/foundation/ai/attachment"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 )
 
@@ -53,7 +55,14 @@ func (s *Service) generateRuntimeAI(ctx context.Context, use governance.AIModelU
 	if err != nil {
 		return "", err
 	}
+	started := time.Now()
 	reply, err := model.Generate(ctx, []*schema.Message{schema.SystemMessage(prompt), message})
+	var promptTokens, completionTokens *int
+	if reply != nil && reply.ResponseMeta != nil && reply.ResponseMeta.Usage != nil {
+		promptTokens = &reply.ResponseMeta.Usage.PromptTokens
+		completionTokens = &reply.ResponseMeta.Usage.CompletionTokens
+	}
+	gateway.ObserveAIModelResult(ctx, time.Since(started), promptTokens, completionTokens, err == nil)
 	if err != nil {
 		var providerError *openai.APIError
 		if errors.As(err, &providerError) && providerError.HTTPStatusCode == 429 {

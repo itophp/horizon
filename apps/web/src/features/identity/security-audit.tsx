@@ -155,9 +155,11 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
     },
   ];
   return (
-    <div className="space-y-4">
-      <p className="muted-text">{t("admin:security.audit.help")}</p>
-      <div className="standalone-toolbar flex-wrap">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        {t("admin:security.audit.help")}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
         {canManage && (
           <Select
             value={workspace ? "workspace" : "own"}
@@ -238,15 +240,6 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
           )}
         </Button>
       </div>
-      {exportPolicy.data?.data.required && (
-        <>
-          <ApprovedAuditExports key={context} queryKey={queryKey} />
-          <AuditExportReviewQueue
-            key={context + "-reviews"}
-            queryKey={queryKey}
-          />
-        </>
-      )}
       {requestedPage?.context === context && (
         <AuditExportRequest
           key={context}
@@ -281,9 +274,9 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
           onRetry={() => void events.refetch()}
         />
       ) : (
-        <DataTable rows={rows} columns={columns} serverPage />
+        <DataTable framed rows={rows} columns={columns} serverPage />
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="outline"
@@ -317,6 +310,15 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
           {t("admin:security.audit.older")}
         </Button>
       </div>
+      {exportPolicy.data?.data.required && (
+        <>
+          <ApprovedAuditExports key={context} queryKey={queryKey} />
+          <AuditExportReviewQueue
+            key={context + "-reviews"}
+            queryKey={queryKey}
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS runtime_ai_observations (
+    tenant_id text NOT NULL,
+    invocation_id text NOT NULL,
+    application_id text NOT NULL,
+    page_id text NOT NULL,
+    component_id text NOT NULL,
+    component_kind text NOT NULL CHECK (component_kind IN ('form', 'detail', 'column')),
+    scene_id text NOT NULL,
+    configuration_version text NOT NULL,
+    phase text NOT NULL,
+    outcome text NOT NULL,
+    model text NOT NULL,
+    model_configuration text NOT NULL,
+    model_duration_ms integer NOT NULL,
+    prompt_tokens integer,
+    completion_tokens integer,
+    submit_capability text NOT NULL,
+    submit_version text NOT NULL,
+    suggested_fields text[] NOT NULL,
+    feedback jsonb NOT NULL DEFAULT '{}',
+    PRIMARY KEY (tenant_id, invocation_id),
+    FOREIGN KEY (tenant_id, invocation_id) REFERENCES cap_invocations (tenant_id, invocation_id) ON DELETE CASCADE
+);

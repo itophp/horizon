@@ -35,6 +35,7 @@ export function RiskAccountSignals({ data }: { data: Report }) {
             {t("admin:risk.repeatedAuthenticationHelp")}
           </p>
           <DataTable
+            framed
             columns={authentication}
             rows={data.repeatedAuthentication.map((row, index) => ({
               ...row,

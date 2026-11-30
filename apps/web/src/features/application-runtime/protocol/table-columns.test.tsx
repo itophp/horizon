@@ -11,11 +11,18 @@ import { tableColumnFormula } from "./table-column-formula";
 import { useRuntimeTableColumns } from "./table-columns";
 import type { ApplicationV3 } from "./types";
 
-const api = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
+const api = vi.hoisted(() => ({
+  read: vi.fn(),
+  save: vi.fn(),
+  execute: vi.fn(),
+  feedback: vi.fn(),
+}));
 vi.mock("@/lib/capabilities", async (original) => ({
   ...(await original<typeof import("@/lib/capabilities")>()),
   runtimeRead: api.read,
   runtimeSave: api.save,
+  runtimeExecute: api.execute,
+  invokeCapability: api.feedback,
 }));
 
 const deployed = JSON.parse(
@@ -71,11 +78,15 @@ function Fixture({ explicit = true }: { explicit?: boolean }) {
   );
 }
 
-function show(canManageGlobal: boolean, explicit = true) {
+function show(
+  canManageGlobal: boolean,
+  explicit = true,
+  servedPolicy: ApplicationRuntimeTableColumnsReadOutput["policy"] = policy,
+) {
   const snapshot: ApplicationRuntimeTableColumnsReadOutput = {
     canManageGlobal,
     canGenerate: true,
-    policy,
+    policy: servedPolicy,
     global: {
       revision: 3,
       hidden: ["title"],
@@ -112,9 +123,13 @@ function show(canManageGlobal: boolean, explicit = true) {
       ],
     },
   };
-  api.read.mockImplementation(async (name: string) =>
-    name.endsWith(".generate") ? { value: "High" } : snapshot,
-  );
+  api.read.mockResolvedValue(snapshot);
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: { value: "High" },
+    invocationId: "generated-column",
+  });
+  api.feedback.mockResolvedValue({ status: "succeeded" });
   const query = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -147,6 +162,16 @@ it("shows Manage columns while loading and uses the default server policy withou
   expect(await screen.findByText("54")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Manage columns" }));
   const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByRole("button", { name: "Add formula column" }),
+  ).toBeEnabled();
+  await user.click(
+    within(dialog).getByRole("button", { name: "Add AI column" }),
+  );
+  expect(within(dialog).getByRole("textbox", { name: "Prompt" })).toBeVisible();
+  await user.click(
+    within(dialog).getByRole("button", { name: "Remove AI column" }),
+  );
   await user.click(within(dialog).getByRole("checkbox", { name: "Risk" }));
   await user.click(
     within(dialog).getByRole("button", { name: "Save columns" }),
@@ -155,6 +180,23 @@ it("shows Manage columns while loading and uses the default server policy withou
     "application.runtime.tableColumns.savePersonal",
     expect.objectContaining({ ...target, hidden: ["global/risk"] }),
     expect.any(String),
+  );
+});
+
+it("keeps both add actions visible when the server cannot read AI input fields", async () => {
+  const user = userEvent.setup();
+  show(false, false, { hideable: ["title"], formula: { id: "integer" } });
+  await screen.findByText("54");
+  await user.click(screen.getByRole("button", { name: "Manage columns" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(
+    dialog.getByRole("button", { name: "Add formula column" }),
+  ).toBeEnabled();
+  expect(dialog.getByRole("button", { name: "Add AI column" })).toBeDisabled();
+  expect(
+    dialog.getByRole("button", { name: "Add AI column" }),
+  ).toHaveAccessibleDescription(
+    "AI columns need a table data source that can read each row.",
   );
 });
 
@@ -170,8 +212,9 @@ it("evaluates formula columns and sends the selected identifiers for AI generati
   expect(screen.queryByText(row.title)).toBeNull();
   await user.click(screen.getByRole("button", { name: "Generate for Risk" }));
   expect(await screen.findByText("High")).toBeInTheDocument();
-  expect(api.read).toHaveBeenCalledWith(
+  expect(api.execute).toHaveBeenCalledWith(
     "application.runtime.tableColumns.generate",
+    "1.0.0",
     {
       ...target,
       columnId: "global/risk",
@@ -180,6 +223,14 @@ it("evaluates formula columns and sends the selected identifiers for AI generati
       parentId: 8,
       recordId: 27,
     },
+    expect.any(String),
+    expect.any(String),
+  );
+  expect(api.feedback).toHaveBeenCalledWith(
+    "application.runtime.ai.feedback.record",
+    { invocationId: "generated-column", signal: "displayed" },
+    expect.any(String),
+    "1.0.0",
   );
   await user.click(screen.getByRole("button", { name: "Manage columns" }));
   const dialog = await screen.findByRole("dialog");

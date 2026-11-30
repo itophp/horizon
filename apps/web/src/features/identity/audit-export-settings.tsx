@@ -15,7 +15,15 @@ import {
   readAuditExportPolicy,
 } from "@/lib/capabilities";
 import { SecurityConfirm } from "./security-confirm";
-import { EditorDialog, ErrorBanner, Loading, ShortDate } from "./shared";
+import {
+  DataTable,
+  EditorDialog,
+  ErrorBanner,
+  Loading,
+  RowActions,
+  ShortDate,
+  type AdminColumn,
+} from "./shared";
 
 export function AuditExportSettings({
   queryKey,
@@ -37,8 +45,11 @@ export function AuditExportSettings({
     );
   const required = policy.data.data.required;
   return (
-    <section className="admin-panel space-y-3">
-      <p>
+    <section className="admin-panel flex flex-col items-start gap-3 p-4">
+      <h2 className="text-base font-semibold">
+        {t("admin:auditApproval.settings")}
+      </h2>
+      <p className="text-muted-foreground">
         {t(
           required
             ? "admin:auditApproval.required"
@@ -113,10 +124,16 @@ export function AuditExportReviewQueue({
       const response = await capabilityApprovals({ signal });
       if (response.status !== 200)
         throw new ApiError("forbidden", response.status);
-      return response.data.filter(
-        (item) =>
-          item.capability === "identity.audit.requestExport" && !item.mine,
-      );
+      return response.data
+        .filter(
+          (item) =>
+            item.capability === "identity.audit.requestExport" && !item.mine,
+        )
+        .map(({ id, expiresAt, arguments: input }) => {
+          const args = input as
+            { reason?: string; filter?: Record<string, unknown> } | undefined;
+          return { id, expiresAt, reason: args?.reason, filter: args?.filter };
+        });
     },
   });
   const decision = useMutation({
@@ -140,60 +157,87 @@ export function AuditExportReviewQueue({
     return (
       <ErrorBanner error={queue.error} onRetry={() => void queue.refetch()} />
     );
+  type ExportReview = NonNullable<typeof queue.data>[number];
+  const columns: AdminColumn<ExportReview>[] = [
+    {
+      id: "reason",
+      header: t("admin:platform.reason"),
+      cell: (row) => (
+        <span className="block min-w-32 max-w-80 whitespace-normal wrap-anywhere">
+          {row.reason}
+        </span>
+      ),
+    },
+    {
+      id: "filter",
+      header: t("admin:actions.filter"),
+      cell: (row) =>
+        row.filter ? (
+          <pre className="max-h-40 min-w-40 max-w-80 overflow-auto whitespace-pre-wrap text-xs">
+            {JSON.stringify(row.filter, null, 2)}
+          </pre>
+        ) : null,
+    },
+    {
+      id: "expires",
+      header: t("admin:security.expires"),
+      cell: (row) => <ShortDate value={row.expiresAt} />,
+    },
+    {
+      id: "actions",
+      className: "actions-column",
+      header: t("admin:fields.actions"),
+      cell: (row) => (
+        <RowActions
+          actions={[
+            {
+              label: t("admin:auditApproval.approve"),
+              icon: <Check />,
+              onClick: () => {
+                setError(undefined);
+                setSelected({ id: row.id, approve: true });
+              },
+            },
+            {
+              label: t("admin:auditApproval.reject"),
+              icon: <X />,
+              danger: true,
+              onClick: () => {
+                setError(undefined);
+                setSelected({ id: row.id, approve: false });
+              },
+            },
+          ]}
+        />
+      ),
+    },
+  ];
   return (
-    <section className="admin-panel space-y-3">
-      <div className="standalone-toolbar">
-        <h2 className="font-medium">{t("admin:auditApproval.review")}</h2>
+    <section
+      className="flex min-w-0 flex-col gap-4"
+      aria-label={t("admin:auditApproval.review")}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">
+          {t("admin:auditApproval.review")}
+        </h2>
         <Button
           type="button"
           variant="outline"
+          disabled={queue.isFetching}
           onClick={() => void queue.refetch()}
         >
           <RefreshCw />
           {t("admin:actions.refresh")}
         </Button>
       </div>
-      {queue.data?.length === 0 && (
-        <p className="muted-text">{t("admin:auditApproval.noRequests")}</p>
-      )}
-      {queue.data?.map((card) => {
-        const args = card.arguments as
-          { reason?: string; filter?: Record<string, unknown> } | undefined;
-        return (
-          <article key={card.id} className="space-y-2 rounded-md border p-3">
-            <p className="break-words">{args?.reason}</p>
-            <ShortDate value={card.expiresAt} />
-            {args?.filter && (
-              <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-xs">
-                {JSON.stringify(args.filter, null, 2)}
-              </pre>
-            )}
-            <div className="form-actions">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setError(undefined);
-                  setSelected({ id: card.id, approve: false });
-                }}
-              >
-                <X />
-                {t("admin:auditApproval.reject")}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => {
-                  setError(undefined);
-                  setSelected({ id: card.id, approve: true });
-                }}
-              >
-                <Check />
-                {t("admin:auditApproval.approve")}
-              </Button>
-            </div>
-          </article>
-        );
-      })}
+      <DataTable
+        framed
+        serverPage
+        rows={queue.data}
+        columns={columns}
+        emptyMessage={t("admin:auditApproval.noRequests")}
+      />
       {selected && (
         <EditorDialog
           open

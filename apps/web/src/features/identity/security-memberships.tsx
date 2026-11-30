@@ -107,6 +107,7 @@ export function SecurityMemberships({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) =>
         current(row) ? null : (
@@ -123,9 +124,11 @@ export function SecurityMemberships({
     },
   ];
   return (
-    <div className="space-y-4">
-      <p className="muted-text">{t("admin:security.memberships.help")}</p>
-      <div className="standalone-toolbar flex-wrap">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        {t("admin:security.memberships.help")}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           disabled={switching}
@@ -165,7 +168,7 @@ export function SecurityMemberships({
           onRetry={() => void contexts.refetch()}
         />
       ) : (
-        <DataTable rows={rows} columns={columns} serverPage />
+        <DataTable framed rows={rows} columns={columns} serverPage />
       )}
       {accepting && <AcceptInvitation onClose={() => setAccepting(false)} />}
       {inviting && <SecurityInvitation onClose={() => setInviting(false)} />}

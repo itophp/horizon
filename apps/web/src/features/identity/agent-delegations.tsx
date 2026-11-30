@@ -59,6 +59,7 @@ export function AgentDelegations({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) =>
         row.revokedAt ? (
@@ -84,10 +85,10 @@ export function AgentDelegations({
     );
   const { items, nextAfter } = grants.data.data;
   return (
-    <div className="space-y-4">
-      <DataTable rows={items} columns={columns} serverPage />
+    <div className="flex min-w-0 flex-col gap-4">
+      <DataTable framed rows={items} columns={columns} serverPage />
       {(after || nextAfter) && (
-        <div className="form-actions">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"

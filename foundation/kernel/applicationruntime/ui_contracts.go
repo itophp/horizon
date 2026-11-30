@@ -107,6 +107,9 @@ func builtinUIContracts() []UIContract {
 		{"metric-value", nil}, {"time-series", nil}, {"horizontal-bars", nil}, {"distribution-pie", nil},
 	} {
 		add(item.name, "element", "data", item.events, marshal(objectProps))
+		if item.name == "table-panel" {
+			result[len(result)-1].Slots = []string{"content"}
+		}
 	}
 	add("ai-analysis-panel", "element", "data", nil, marshal(contracts.Object(map[string]*contracts.Schema{"scenarios": {Type: "array", Items: aiScenarioSchema()}}, "scenarios")))
 	add("ai-result", "element", "data", nil, marshal(contracts.Object(map[string]*contracts.Schema{"variant": contracts.Enum("compact", "detail")})))

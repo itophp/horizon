@@ -1,0 +1,11 @@
+{
+  "version": "controlled-test-model",
+  "results": {
+    "form-keeps-input-fact": {
+      "result": {"suggestions":[{"field":"description","value":"Prepare the synthetic release checklist."}]}
+    },
+    "form-insufficient-information": {"result":{"suggestions":[]}},
+    "detail-insufficient-evidence": {"result":{"summary":"The available inputs do not establish a risk.","label":"insufficient"}},
+    "column-returns-configured-label": {"result":{"value":"High"}}
+  }
+}

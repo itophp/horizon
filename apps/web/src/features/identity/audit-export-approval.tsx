@@ -11,7 +11,14 @@ import {
   securityAuditExport,
 } from "@/lib/capabilities";
 import { downloadContent } from "@/features/governance/shared";
-import { EditorDialog, ErrorBanner, ShortDate } from "./shared";
+import {
+  DataTable,
+  EditorDialog,
+  ErrorBanner,
+  Loading,
+  ShortDate,
+  type AdminColumn,
+} from "./shared";
 
 export function AuditExportRequest({
   filter,
@@ -128,13 +135,55 @@ export function ApprovedAuditExports({
     },
     retry: false,
   });
+  type Permit = NonNullable<typeof permits.data>["data"]["items"][number];
+  const columns: AdminColumn<Permit>[] = [
+    {
+      id: "scope",
+      header: t("admin:security.audit.scope"),
+      cell: (permit) =>
+        t(
+          permit.workspace
+            ? "admin:security.audit.workspace"
+            : "admin:security.audit.own",
+        ),
+    },
+    {
+      id: "records",
+      header: t("admin:permissions.actions.records"),
+      cell: (permit) => t("admin:auditApproval.rows", { count: permit.limit }),
+    },
+    {
+      id: "expires",
+      header: t("admin:security.expires"),
+      cell: (permit) => <ShortDate value={permit.expiresAt} />,
+    },
+    {
+      id: "actions",
+      className: "actions-column",
+      header: t("admin:fields.actions"),
+      cell: (permit) => (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={download.isPending}
+          onClick={() => download.mutate(permit.id)}
+        >
+          <Download />
+          {t("admin:security.audit.export")}
+        </Button>
+      ),
+    },
+  ];
   return (
     <section
-      className="admin-panel space-y-2"
+      className="flex min-w-0 flex-col gap-4"
       aria-label={t("admin:auditApproval.ready")}
     >
-      <div className="standalone-toolbar">
-        <h2 className="font-medium">{t("admin:auditApproval.ready")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">
+          {t("admin:auditApproval.ready")}
+        </h2>
         <Button
           type="button"
           variant="outline"
@@ -145,33 +194,23 @@ export function ApprovedAuditExports({
           {t("admin:actions.refresh")}
         </Button>
       </div>
-      {permits.error && <ErrorBanner error={permits.error} />}
       {download.error && <ErrorBanner error={download.error} />}
-      {permits.data?.data.items.length === 0 && (
-        <p className="muted-text">{t("admin:auditApproval.empty")}</p>
+      {permits.isPending ? (
+        <Loading />
+      ) : permits.error ? (
+        <ErrorBanner
+          error={permits.error}
+          onRetry={() => void permits.refetch()}
+        />
+      ) : (
+        <DataTable
+          framed
+          serverPage
+          rows={permits.data.data.items}
+          columns={columns}
+          emptyMessage={t("admin:auditApproval.empty")}
+        />
       )}
-      {permits.data?.data.items.map((permit) => (
-        <div key={permit.id} className="flex flex-wrap items-center gap-3">
-          <span>
-            {t(
-              permit.workspace
-                ? "admin:security.audit.workspace"
-                : "admin:security.audit.own",
-            )}
-          </span>
-          <span>{t("admin:auditApproval.rows", { count: permit.limit })}</span>
-          <ShortDate value={permit.expiresAt} />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={download.isPending}
-            onClick={() => download.mutate(permit.id)}
-          >
-            <Download />
-            {t("admin:security.audit.export")}
-          </Button>
-        </div>
-      ))}
     </section>
   );
 }

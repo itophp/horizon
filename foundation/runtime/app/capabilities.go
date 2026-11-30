@@ -6,6 +6,7 @@ import (
 	"horizon/foundation/ai/harness"
 	"horizon/foundation/ai/knowledge"
 	"horizon/foundation/integrations/mcp"
+	"horizon/foundation/integrations/mcp/outbound"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
@@ -33,6 +34,7 @@ type CapabilityModules struct {
 	Registration   Registration
 	Core           *governance.Core
 	MCP            *mcp.Service
+	OutboundMCP    *outbound.Service
 	Orchestration  *runtime.Engine
 	Documents      *knowledge.Store
 	Knowledge      *knowledge.Service
@@ -93,6 +95,10 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	}
 	entries = append(entries, m.Navigation.Entries()...)
 	entries = append(entries, m.MCP.Entries()...)
+	if m.OutboundMCP == nil {
+		m.OutboundMCP = outbound.New(m.Core)
+	}
+	entries = append(entries, m.OutboundMCP.Entries()...)
 	if m.Memory == nil {
 		m.Memory = memory.New(m.Core.Pool)
 	}
@@ -152,13 +158,13 @@ func RuntimeContributions(registration Registration) []ar.ApplicationV2 {
 		identity.SecurityRuntimeApplication(),
 		identity.GovernanceRuntimeApplication(),
 		identity.RuntimeProtocolApplication(), analyticsRuntimeApplication("1.0.0"), AnalyticsRuntimeApplication(),
-		legacyAgentCollaborationApplication(), agentCollaborationVersion("1.0.1"), agentCollaborationVersion("1.0.2"), agentCollaborationApplication(),
+		legacyAgentCollaborationApplication(), agentCollaborationVersion("1.0.1"), agentCollaborationVersion("1.0.2"), agentCollaborationVersion("1.0.3"), agentCollaborationVersion("1.0.4"), agentCollaborationApplication(),
 		legacyPersonalPreferencesApplication(), personalPreferencesApplication(),
 		legacySystemSettingsApplication(), systemSettingsApplication("1.0.1"), systemSettingsApplication("1.0.2"),
 		systemSettingsApplication("1.0.3"), systemSettingsApplication("1.0.4"), systemSettingsApplication("1.0.5"),
 		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"),
 		legacyAISettingsApplication(), activeAISettingsApplication("1.0.1"), activeAISettingsApplication("1.0.2"), activeAISettingsApplication("1.0.3"),
-		activeAISettingsApplication("1.0.4"),
+		activeAISettingsApplication("1.0.4"), activeAISettingsApplication("1.0.5"), activeAISettingsApplication("1.0.6"),
 	}
 	contributions = append(contributions, registration.Applications...)
 	if plugins := registration.Plugins; plugins != nil {

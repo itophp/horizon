@@ -9,6 +9,7 @@ export type ApplicationRuntimeTableColumnsGenerateInput = {
   pageId: string;
   panelId?: string;
   parentId?: number;
+  providerInput?: Record<string, unknown>;
   recordId: number;
   revision: number;
 };

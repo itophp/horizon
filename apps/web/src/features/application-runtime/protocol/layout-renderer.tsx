@@ -26,7 +26,8 @@ import type {
 } from "./types";
 
 export const BindingIndex = createContext<Record<string, BindingState>>({});
-const BindingScope = createContext<Record<string, BindingState>>({});
+export const BindingScope = createContext<Record<string, BindingState>>({});
+export const ComponentDataRef = createContext<string | undefined>(undefined);
 
 export type ProtocolEventHandler = (
   events: EventBinding[],
@@ -201,37 +202,41 @@ function ComponentNode({
   if (!renderer)
     return <MissingComponent kind={spec.kind} version={spec.version} />;
   if (state?.pending) return <Loading />;
-  const content = createElement(renderer, {
-    props,
-    componentId: spec.id,
-    dataRefreshing: state?.placeholder,
-    events: spec.events?.map((event) => event.event),
-    data,
-    dataMap,
-    readOnly,
-    emit: (event, payload, options) =>
-      onEvent(spec.events ?? [], event, payload, options),
-    children: spec.content && (
-      <LayoutNode
-        spec={spec.content}
-        directChildren={
-          spec.kind === "carousel" ||
-          spec.kind === "resizable" ||
-          spec.kind === "avatar-group" ||
-          (["alert", "empty", "item"].includes(spec.kind) &&
-            props.sections === true) ||
-          (spec.kind === "sidebar" && props.sections === true) ||
-          (spec.kind === "navigation-menu" && props.group === true)
-        }
-        dataMap={dataMap}
-        dataIndex={dataIndex}
-        registry={registry}
-        onEvent={onEvent}
-        readOnly={readOnly}
-        layoutPath={`${layoutPath}/component:${spec.id}`}
-      />
-    ),
-  });
+  const content = (
+    <ComponentDataRef.Provider value={spec.data?.slice(1)}>
+      {createElement(renderer, {
+        props,
+        componentId: spec.id,
+        dataRefreshing: state?.placeholder,
+        events: spec.events?.map((event) => event.event),
+        data,
+        dataMap,
+        readOnly,
+        emit: (event, payload, options) =>
+          onEvent(spec.events ?? [], event, payload, options),
+        children: spec.content && (
+          <LayoutNode
+            spec={spec.content}
+            directChildren={
+              spec.kind === "carousel" ||
+              spec.kind === "resizable" ||
+              spec.kind === "avatar-group" ||
+              (["alert", "empty", "item"].includes(spec.kind) &&
+                props.sections === true) ||
+              (spec.kind === "sidebar" && props.sections === true) ||
+              (spec.kind === "navigation-menu" && props.group === true)
+            }
+            dataMap={dataMap}
+            dataIndex={dataIndex}
+            registry={registry}
+            onEvent={onEvent}
+            readOnly={readOnly}
+            layoutPath={`${layoutPath}/component:${spec.id}`}
+          />
+        ),
+      })}
+    </ComponentDataRef.Provider>
+  );
   return state?.error ? (
     <>
       <ErrorBanner error={state.error} onRetry={state.refetch} />

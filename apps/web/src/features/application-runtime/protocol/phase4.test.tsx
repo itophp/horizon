@@ -479,11 +479,13 @@ it("opens AI column settings in the roles list and generates without a parent re
             ],
           },
         };
-      if (name === "application.runtime.tableColumns.generate")
-        return { value: "Role description" };
       return previous(name, input);
     },
   );
+  api.execute.mockResolvedValueOnce({
+    status: "succeeded",
+    data: { value: "Role description" },
+  });
   const user = userEvent.setup();
   mount("/permissions?type=roles");
   await user.click(await screen.findByRole("button", { name: "List view" }));
@@ -491,18 +493,21 @@ it("opens AI column settings in the roles list and generates without a parent re
     await screen.findByRole("button", { name: "Generate for Role summary" }),
   );
   expect(await screen.findByText("Role description")).toBeInTheDocument();
-  expect(api.read).toHaveBeenCalledWith(
+  expect(api.execute).toHaveBeenCalledWith(
     "application.runtime.tableColumns.generate",
+    "1.0.0",
     expect.objectContaining({
       panelId: "roles",
       recordId: role.id,
       columnId: "personal/summary",
     }),
+    expect.any(String),
+    expect.any(String),
   );
-  const invocation = api.read.mock.calls.find(
+  const invocation = api.execute.mock.calls.find(
     ([name]) => name === "application.runtime.tableColumns.generate",
   );
-  expect(invocation?.[1]).not.toHaveProperty("parentId");
+  expect(invocation?.[2]).not.toHaveProperty("parentId");
   await user.click(screen.getByRole("button", { name: "Manage columns" }));
   await user.click(
     within(await screen.findByRole("dialog")).getByRole("button", {

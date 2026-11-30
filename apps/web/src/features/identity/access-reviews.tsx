@@ -118,6 +118,7 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) =>
         row.status === "pending" ? (
@@ -144,8 +145,8 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
     },
   ];
   return (
-    <div className="space-y-4">
-      <div className="standalone-toolbar">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={() => setOperation({ kind: "start" })}>
           <ListPlus />
           {t("admin:review.start")}
@@ -194,12 +195,13 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
         />
       ) : (
         <DataTable
+          framed
           rows={reviews.data.data.items}
           columns={columns}
           serverPage
         />
       )}
-      <div className="form-actions">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="outline"

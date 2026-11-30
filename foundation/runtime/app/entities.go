@@ -6,6 +6,7 @@ import (
 	"horizon/foundation/ai/knowledge"
 
 	"horizon/foundation/integrations/mcp"
+	"horizon/foundation/integrations/mcp/outbound"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/applicationruntime"
 	"horizon/foundation/system/dictionaries"
@@ -43,5 +44,5 @@ func EntitiesWithRegistration(registration Registration) []contracts.Entity {
 	out = append(out, settings.Entities()...)
 	out = append(out, navigation.Entities()...)
 	out = append(out, mcp.Entities()...)
-	return out
+	return append(out, outbound.Entities()...)
 }

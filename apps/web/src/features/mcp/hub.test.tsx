@@ -15,7 +15,7 @@ const applications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
 ) as RuntimeApplicationV2[];
 const collaboration = applications.find(
-  (app) => app.id === "agent-collaboration" && app.version === "1.0.3",
+  (app) => app.id === "agent-collaboration",
 )!;
 
 const fixture = vi.hoisted(() => ({
@@ -25,9 +25,14 @@ const fixture = vi.hoisted(() => ({
   bind: vi.fn(async () => {}),
   install: vi.fn(async () => {}),
   failed: false,
+  permissions: [] as string[],
 }));
 vi.mock("@/features/identity/auth", () => ({
-  useSession: () => ({ tenantId: "test", account: { id: 1 }, permissions: [] }),
+  useSession: () => ({
+    tenantId: "test",
+    account: { id: 1 },
+    permissions: fixture.permissions,
+  }),
 }));
 vi.mock("@/lib/capabilities", async (original) => ({
   ...(await original<typeof import("@/lib/capabilities")>()),
@@ -35,6 +40,7 @@ vi.mock("@/lib/capabilities", async (original) => ({
   runtimeRead: async (name: string) => {
     if (name === "application.runtime.list") return { items: [collaboration] };
     if (name === "mcp.token.list") return [];
+    if (name === "mcp.connection.list") return { items: [], nextAfterId: 0 };
     throw new Error("Unexpected read: " + name);
   },
 }));
@@ -97,6 +103,7 @@ beforeEach(() => {
   fixture.close.mockClear();
   fixture.send.mockClear();
   fixture.failed = false;
+  fixture.permissions = [];
 });
 it("validates pairing, installs from the connected page and revokes captured tools on 401", async () => {
   await show();
@@ -289,4 +296,37 @@ it("does not start a local pairing request or show install controls in preview",
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("opens external MCP in AI settings for an account with only MCP permissions", async () => {
+  fixture.permissions = ["mcp.connection.list", "mcp.connection.create"];
+  await changeLanguage("en", false);
+  const application = applications.find((app) => app.id === "ai-settings")!;
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/ai-settings"]}>
+        <ProtocolPage
+          application={application.protocol!}
+          page={application.protocol!.pages[0]}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole("tab", { name: "External MCP connections" }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryAllByRole("tab")).toHaveLength(1);
+  const table = await screen.findByRole("table");
+  const panel = table.closest(".admin-panel");
+  expect(panel?.parentElement?.closest(".admin-panel")).toBeNull();
+  const add = screen.getByRole("button", { name: "Add connection" });
+  const toolbar = add.closest(".table-toolbar");
+  expect(toolbar?.closest(".admin-panel")).toBe(panel);
+  expect(
+    within(toolbar as HTMLElement).getByRole("button", { name: "Refresh" }),
+  ).toBeVisible();
+  await userEvent.setup().click(add);
+  expect(
+    await screen.findByRole("dialog", { name: "Add connection" }),
+  ).toBeVisible();
 });

@@ -54,6 +54,7 @@ async function setup(
     path?: string;
     delayedExport?: boolean;
     approvalRequired?: boolean;
+    approvalQueue?: boolean;
   } = {},
 ) {
   await changeLanguage("en");
@@ -66,6 +67,28 @@ async function setup(
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/capabilities/approvals" && options.approvalQueue) {
+        return Response.json(
+          calls.some(({ name }) => name === "decide")
+            ? []
+            : [
+                {
+                  id: 73,
+                  mine: false,
+                  capability: "identity.audit.requestExport",
+                  expiresAt: "2026-12-01T00:00:00Z",
+                  arguments: {
+                    reason: "Investigate access changes",
+                    filter: { workspace: false, limit: 20 },
+                  },
+                },
+              ],
+        );
+      }
+      if (url === "/api/capabilities/approvals/73/decisions") {
+        calls.push({ name: "decide", input: JSON.parse(String(init?.body)) });
+        return Response.json({ status: "succeeded" });
+      }
       const name = decodeURIComponent(url.split("/")[3]);
       const input = JSON.parse(String(init?.body)).input;
       calls.push({ name, input, signal: init?.signal });
@@ -205,6 +228,34 @@ it("requests approval for the displayed filtered page before downloading", async
     false,
   );
   expect(downloadContent).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it("approves the selected audit request from the shared table", async () => {
+  actor.permissions = ["capability:approve"];
+  const { calls, client, user } = await setup({
+    approvalRequired: true,
+    approvalQueue: true,
+  });
+  const queue = within(
+    await screen.findByRole("region", { name: "Export approval queue" }),
+  );
+  const table = within(queue.getByRole("table"));
+  const row = within(
+    table.getByRole("row", { name: /Investigate access changes/ }),
+  );
+  expect(row.getByText(/"limit": 20/)).toBeVisible();
+  await user.click(row.getByRole("button", { name: "Actions" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Approve export" }),
+  );
+  await user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Confirm",
+    }),
+  );
+  await queue.findByText("No audit exports are awaiting review.");
+  expect(calls.at(-1)).toEqual({ name: "decide", input: { approve: true } });
   client.clear();
 });
 

@@ -390,5 +390,17 @@
   },
   "runtime_table_column_revision": {
     "label": "运行时表格列配置修订"
+  },
+  "runtime_ai_observation": {
+    "label": "AI 组件调用观测"
+  },
+  "mcp_connection": {
+    "label": "外部 MCP 连接"
+  },
+  "mcp_connection_revision": {
+    "label": "MCP 连接修订"
+  },
+  "mcp_connection_grant": {
+    "label": "MCP 连接授权"
   }
 }

@@ -75,8 +75,8 @@ export function PolicyDetail({
     },
   });
   return (
-    <div className="space-y-4">
-      <div className="standalone-toolbar flex-wrap">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" onClick={onBack}>
           <ArrowLeft />
           {t("admin:policy.back")}
@@ -149,7 +149,7 @@ export function PolicyDetail({
               ) : policy.authoredByMe ? (
                 <p className="muted-text">{t("admin:policy.selfApproval")}</p>
               ) : null}
-              <div className="standalone-toolbar flex-wrap">
+              <div className="flex flex-wrap items-center gap-2">
                 {!policy.published && (
                   <Button
                     type="button"

@@ -141,6 +141,7 @@ func (m *Module) Entries() []registry.Entry {
 		}}})
 	}
 	entries = append(entries, m.tableColumnEntries()...)
+	entries = append(entries, m.aiObservationEntries()...)
 	return append(append(append(append(entries, m.lifecycleEntries()...), m.dataEntries()...), m.reconcileEntry()), append(m.definitionEntries(), m.createDefinitionEntry())...)
 }
 func projection(value any) (contracts.Output, error) {

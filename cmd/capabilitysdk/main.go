@@ -197,4 +197,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	var aiObservations strings.Builder
+	aiObservations.WriteString("// Code generated from Runtime AI observation capability definitions. DO NOT EDIT.\n\n")
+	for _, entry := range entries {
+		d := entry.Definition
+		if strings.HasPrefix(d.Name, "application.runtime.ai.feedback.") || strings.HasPrefix(d.Name, "application.runtime.ai.observations.") {
+			fmt.Fprintf(&aiObservations, "export type %sInput = %s;\n", nameOf(d.Name), tsType(d.Input))
+			fmt.Fprintf(&aiObservations, "export type %sOutput = %s;\n\n", nameOf(d.Name), tsType(d.Output))
+		}
+	}
+	if err := os.WriteFile("../apps/web/src/api/generated/capability-ai-observations.ts", []byte(aiObservations.String()), 0644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

@@ -162,7 +162,7 @@ func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
 func (r *Registry) DiscoverAutomated(caller contracts.Caller) []contracts.Definition {
 	definitions := r.Discover(caller)
 	return slices.DeleteFunc(definitions, func(d contracts.Definition) bool {
-		return d.AllowsAnonymous() || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only")
+		return d.AllowsAnonymous() || slices.Contains(d.Tags, contracts.RuntimeToolTag) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only")
 	})
 }
 

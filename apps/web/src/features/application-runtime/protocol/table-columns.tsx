@@ -1,4 +1,4 @@
-import { useContext, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -29,9 +29,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EditorDialog, type AdminColumn } from "@/features/identity/shared";
-import { runtimeRead, runtimeSave } from "@/lib/capabilities";
+import { runtimeExecute, runtimeRead, runtimeSave } from "@/lib/capabilities";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { ProtocolRuntimeContext } from "./protocol-page";
+import { BindingScope, ComponentDataRef } from "./layout-renderer";
+import { observeAIResult } from "./ai-feedback";
 import { tableColumnFormula } from "./table-column-formula";
 import type { ProtocolRecord } from "./types";
 
@@ -46,10 +48,22 @@ type Cell = {
   signature: string;
   status: "running" | "failed" | "done";
   value?: string;
+  invocationId?: string;
 };
 
 const capability = "application.runtime.tableColumns.";
 const selectionLimit = 20;
+
+function GeneratedColumnValue({
+  invocationId,
+  value,
+}: {
+  invocationId?: string;
+  value?: string;
+}) {
+  useEffect(() => observeAIResult(invocationId, "displayed"), [invocationId]);
+  return <span className="whitespace-pre-wrap break-words">{value}</span>;
+}
 
 function ColumnManagerButton({
   onClick,
@@ -98,16 +112,26 @@ export function useRuntimeTableColumns({
   componentId,
   panelId,
   policy: rawPolicy,
+  rowsPath,
   readOnly,
   route = {},
 }: {
   componentId?: string;
   panelId?: string;
   policy?: unknown;
+  rowsPath?: string;
   readOnly: boolean;
   route?: Readonly<Record<string, string | undefined>>;
 }) {
   const context = useContext(ProtocolRuntimeContext);
+  const componentDataRef = useContext(ComponentDataRef);
+  const panelDataRef = panelId ? rowsPath?.split(".")[0] : undefined;
+  const source =
+    useContext(BindingScope)[
+      (panelDataRef && panelDataRef !== "primary"
+        ? panelDataRef
+        : componentDataRef) ?? ""
+    ];
   const metadataVersion = context?.invocation?.metadataVersion;
   const input: ApplicationRuntimeTableColumnsReadInput | undefined =
     context && componentId && metadataVersion
@@ -130,6 +154,12 @@ export function useRuntimeTableColumns({
   const { t, i18n } = useTranslation("runtime");
   const [cells, setCells] = useState<Record<string, Cell>>({});
   const [loading, setLoading] = useState(false);
+  const [batch, setBatch] = useState<{
+    columnId: string;
+    done: number;
+    failed: number;
+    skipped: number;
+  }>();
   const pending = useRef(new Set<string>());
   const data = query.data;
   const policy = runtimeTableColumnPolicySchema.safeParse(
@@ -140,6 +170,7 @@ export function useRuntimeTableColumns({
     ...(data?.personal.hidden ?? []),
   ]);
   const parentId = Number(route[policy?.ai?.parentRoute ?? ""]);
+  const providerInput = policy?.ai?.list ? source?.providerInput : undefined;
   const locale = i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : "en";
   const canGenerate = Boolean(
     policy?.ai &&
@@ -167,6 +198,7 @@ export function useRuntimeTableColumns({
         panelId,
         metadataVersion,
         parentId,
+        providerInput,
         locale,
         column.id,
         row.id,
@@ -187,6 +219,7 @@ export function useRuntimeTableColumns({
     if (
       !input ||
       !canGenerate ||
+      source?.placeholder ||
       !Number.isSafeInteger(row.id) ||
       Number(row.id) <= 0
     )
@@ -195,6 +228,7 @@ export function useRuntimeTableColumns({
     const requestKey = JSON.stringify([key, signature]);
     if (pending.current.has(requestKey)) return;
     pending.current.add(requestKey);
+    observeAIResult(cells[key]?.invocationId, "regenerated");
     setCells((current) => {
       const limited =
         Object.keys(current).length >= 500
@@ -207,16 +241,31 @@ export function useRuntimeTableColumns({
       columnId: column.id,
       recordId: Number(row.id),
       ...(policy?.ai?.list ? {} : { parentId }),
+      ...(providerInput && Object.keys(providerInput).length
+        ? { providerInput }
+        : {}),
       revision,
       locale,
     };
     let state: Cell;
     try {
-      const result = (await runtimeRead(
+      const requestId = crypto.randomUUID();
+      const result = await runtimeExecute(
         capability + "generate",
+        "1.0.0",
         payload,
-      )) as ApplicationRuntimeTableColumnsGenerateOutput;
-      state = { signature, status: "done", value: result.value };
+        requestId,
+        requestId,
+      );
+      if (result.status !== "succeeded")
+        throw new ApiError(result.errorCode || "unavailable", 400);
+      const data = result.data as ApplicationRuntimeTableColumnsGenerateOutput;
+      state = {
+        signature,
+        status: "done",
+        value: data.value,
+        invocationId: result.invocationId,
+      };
     } catch (error) {
       state = { signature, status: "failed" };
       if (error instanceof ApiError && error.code === "conflict")
@@ -229,6 +278,7 @@ export function useRuntimeTableColumns({
         ? { ...current, [key]: state }
         : current,
     );
+    return state.status;
   }
 
   async function generateSelected(
@@ -237,14 +287,22 @@ export function useRuntimeTableColumns({
     revision: number,
   ) {
     setLoading(true);
+    setBatch(undefined);
+    const result = { columnId: column.id, done: 0, failed: 0, skipped: 0 };
     try {
       for (let index = 0; index < rows.length; index += 3) {
-        await Promise.all(
+        const outcomes = await Promise.all(
           rows
             .slice(index, index + 3)
             .map((row) => generate(column, row, revision)),
         );
+        for (const status of outcomes) {
+          if (status === "done") result.done++;
+          else if (status === "failed") result.failed++;
+          else result.skipped++;
+        }
       }
+      setBatch(result);
     } finally {
       setLoading(false);
     }
@@ -282,6 +340,7 @@ export function useRuntimeTableColumns({
                       disabled={
                         loading ||
                         refreshing ||
+                        source?.placeholder ||
                         targets.length === 0 ||
                         targets.length > selectionLimit
                       }
@@ -291,6 +350,11 @@ export function useRuntimeTableColumns({
                     >
                       <Sparkles aria-hidden />
                     </Button>
+                    {batch?.columnId === column.id && (
+                      <small role="status" className="text-muted-foreground">
+                        {t("columns.generationSummary", batch)}
+                      </small>
+                    )}
                   </span>
                 );
               }
@@ -334,9 +398,10 @@ export function useRuntimeTableColumns({
           return (
             <div className="flex min-w-32 flex-wrap items-center gap-1">
               {current?.status === "done" && (
-                <span className="whitespace-pre-wrap break-words">
-                  {current.value}
-                </span>
+                <GeneratedColumnValue
+                  invocationId={current.invocationId}
+                  value={current.value}
+                />
               )}
               {current?.status === "failed" && (
                 <span role="status">{t("ai.failed")}</span>
@@ -348,7 +413,7 @@ export function useRuntimeTableColumns({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  disabled={refreshing}
+                  disabled={refreshing || source?.placeholder}
                   aria-label={t("columns.generateCell", {
                     action: label,
                     column: column.name,
@@ -422,6 +487,7 @@ function TableColumnManager({
   const { t } = useTranslation("runtime");
   const scopeId = useId();
   const outputId = useId();
+  const aiSourceHintId = useId();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>("personal");
   const [revision, setRevision] = useState(0);
@@ -459,6 +525,8 @@ function TableColumnManager({
     baseOptions.find(({ id }) => id === field)?.name ?? field;
   const active = columns.find((column) => column.id === editing);
   const blocked = data[scope].revision !== revision;
+  const canAddColumns = writable && !saving && columns.length < 20;
+  const hasAIFields = Boolean(policy.ai?.fields.length);
 
   function load(next: Scope, snapshot: Snapshot = data) {
     setScope(next);
@@ -551,9 +619,7 @@ function TableColumnManager({
           if (!saving) setOpen(next);
         }}
         title={t("columns.manage")}
-        description={t(
-          policy.ai ? "columns.description" : "columns.descriptionFormula",
-        )}
+        description={t("columns.description")}
       >
         <form
           className="runtime-column-form grid gap-4"
@@ -673,25 +739,32 @@ function TableColumnManager({
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={saving || !writable || columns.length >= 20}
+                  disabled={!canAddColumns}
                   onClick={() => add("formula")}
                 >
                   <Calculator aria-hidden />
                   {t("columns.addFormula")}
                 </Button>
-                {policy.ai && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={saving || !writable || columns.length >= 20}
-                    onClick={() => add("ai")}
-                  >
-                    <Sparkles aria-hidden />
-                    {t("columns.addAI")}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canAddColumns || !hasAIFields}
+                  aria-describedby={hasAIFields ? undefined : aiSourceHintId}
+                  onClick={() => add("ai")}
+                >
+                  <Sparkles aria-hidden />
+                  {t("columns.addAI")}
+                </Button>
               </div>
+              {!hasAIFields && (
+                <p
+                  id={aiSourceHintId}
+                  className="mt-2 text-xs text-muted-foreground"
+                >
+                  {t("columns.aiSourceUnavailable")}
+                </p>
+              )}
             </fieldset>
             {active && (
               <fieldset

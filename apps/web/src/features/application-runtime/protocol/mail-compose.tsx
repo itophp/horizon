@@ -17,6 +17,7 @@ import {
   type Mailbox,
 } from "@/lib/capabilities";
 import type { ComponentRendererProps } from "./component-registry";
+import { useAIFormAdoption } from "./ai-feedback";
 import { MailComposeAssistant } from "./mail-compose-assistant";
 import { MailHtmlEditor } from "./mail-html-editor";
 
@@ -101,7 +102,11 @@ export function ComposePanel({
     control: form.control,
     name: ["to", "cc", "subject", "html"],
   });
-  const [insertion, setInsertion] = useState<{ text: string }>();
+  const aiAdoption = useAIFormAdoption();
+  const [insertion, setInsertion] = useState<{
+    text: string;
+    onApplied: (value: string) => void;
+  }>();
   const [error, setError] = useState<unknown>();
   const [attachments, setAttachments] = useState<ComposeAttachment[]>(
     preset.attachments ?? [],
@@ -132,15 +137,22 @@ export function ComposePanel({
       draftKey?.payload === serialized ? draftKey.key : crypto.randomUUID();
     if (draftKey?.key !== clientKey)
       setDraftKey({ payload: serialized, key: clientKey });
+    let submissionId: string | undefined;
     const sent = await emit(
       "submit",
       { ...payload, clientKey },
       {
         ephemeral: true,
+        onResult: (_data, reference) => {
+          submissionId = reference?.invocationId;
+        },
         onError: (code) => setError(new ApiError(code, 400)),
       },
     );
-    if (sent) await emit("sent");
+    if (sent) {
+      aiAdoption.saved(submissionId, { ...values, body: values.html });
+      await emit("sent");
+    }
   });
   return (
     <form
@@ -162,7 +174,14 @@ export function ComposePanel({
               shouldValidate: true,
             })
           }
-          insertBody={(text) => setInsertion({ text })}
+          insertBody={(text) =>
+            setInsertion({
+              text,
+              onApplied: (value) =>
+                aiAdoption.recordAppliedValue("body", value),
+            })
+          }
+          onApplied={aiAdoption.add}
         />
       )}
       <fieldset disabled={readOnly || isSubmitting}>

@@ -57,11 +57,13 @@ type tableColumnRevision struct {
 }
 
 type tableColumnTarget struct {
-	app      ar.ApplicationV2
-	policy   ar.TableColumnPolicy
-	bindings map[string]ar.DataSpec
-	listPath string
-	key      dbgen.RuntimeTableColumnCurrentParams
+	app          ar.ApplicationV2
+	policy       ar.TableColumnPolicy
+	bindings     map[string]ar.DataSpec
+	listPath     string
+	listInput    []ar.Mapping
+	listPageSize int
+	key          dbgen.RuntimeTableColumnCurrentParams
 }
 
 var tableColumnID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
@@ -137,6 +139,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 			props["revision"] = revision
 			props["recordId"] = contracts.Int(1, 1<<53-1)
 			props["parentId"] = contracts.Int(1, 1<<53-1)
+			props["providerInput"] = &contracts.Schema{Type: "object", AdditionalProperties: true}
 			props["locale"] = contracts.Enum("en", "zh-CN")
 			required = append(required, "columnId", "revision", "recordId")
 			d.Output = contracts.Object(map[string]*contracts.Schema{"value": contracts.Str(1, 1200)}, "value")
@@ -188,19 +191,32 @@ func (m *Module) tableColumnTarget(ctx context.Context, q *dbgen.Queries, p *ide
 					return tableColumnTarget{}, contracts.Problem("invalid")
 				}
 			}
+			var definition contracts.Definition
+			if provider != nil && binding.Transform.Kind == "" {
+				definition = m.Definitions[provider.Capability.Name+"@"+provider.Capability.Version]
+			}
+			defaults := ar.DefaultTableColumnPolicy(table, provider, definition)
 			if policy == nil {
-				var definition contracts.Definition
-				if provider != nil && binding.Transform.Kind == "" {
-					definition = m.Definitions[provider.Capability.Name+"@"+provider.Capability.Version]
+				policy = &defaults
+			}
+			var listInput []ar.Mapping
+			var listPath string
+			var listPageSize int
+			if policy.AI == nil {
+				policy.AI = ar.DefaultTableColumnAI(table, provider, definition, defaults.Formula)
+				if policy.AI != nil {
+					listInput = binding.Input
+					if len(listInput) == 0 {
+						listInput = provider.Input
+					}
+					listPageSize = provider.PageSize
 				}
-				resolved := ar.DefaultTableColumnPolicy(table, provider, definition)
-				policy = &resolved
 			}
-			rowPath, _ := table.Props["rowsPath"].(string)
-			if provider != nil {
-				rowPath = strings.Trim(provider.ResultPath+"."+rowPath, ".")
+			if policy.AI != nil && policy.AI.List {
+				listPath = ar.TableColumnRowsPath(table, provider, definition.Output)
 			}
-			return tableColumnTarget{app: app, policy: *policy, bindings: bindings, listPath: rowPath,
+			return tableColumnTarget{app: app, policy: *policy, bindings: bindings, listPath: listPath,
+				listInput: listInput, listPageSize: listPageSize,
 				key: dbgen.RuntimeTableColumnCurrentParams{
 					TenantID: p.TenantID, ApplicationID: app.ID, PageID: page.ID, ComponentID: key,
 				}}, nil
@@ -501,9 +517,16 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 	if _, err := checkedTableColumn(column, target.policy); err != nil {
 		return contracts.Output{}, contracts.Problem("invalid")
 	}
+	gateway.ObserveAIComponent(ctx, gateway.AIComponent{
+		ApplicationID: target.app.ID, PageID: target.key.PageID, ComponentID: in["componentId"].(string),
+		Kind: "column", SceneID: in["columnId"].(string),
+		ConfigurationVersion: fmt.Sprintf("%s:%d", target.app.DefinitionDigest, revision.Revision),
+		LabelResult:          column.Output == "label",
+	})
 	var row map[string]any
 	if target.policy.AI.List {
-		row, err = m.readTableAIListRow(ctx, target, aiInteger(in, "recordId"))
+		input, _ := in["providerInput"].(map[string]any)
+		row, err = m.readTableAIListRow(ctx, target, aiInteger(in, "recordId"), input)
 	} else {
 		row, err = m.readTableAIRelatedRow(ctx, target, aiInteger(in, "parentId"), aiInteger(in, "recordId"))
 	}
@@ -532,9 +555,13 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 
 // readTableAIListRow reuses the current user's table provider and selects
 // a single row before any fields are passed to the model.
-func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarget, recordID int64) (map[string]any, error) {
+func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarget, recordID int64, supplied map[string]any) (map[string]any, error) {
 	provider := target.policy.AI.RowProvider
-	result, err := m.providerCall(ctx, target.app, provider, contracts.Input{})
+	input, err := tableAIProviderInput(target.listInput, target.listPageSize, supplied)
+	if err != nil {
+		return nil, err
+	}
+	result, err := m.providerCall(ctx, target.app, provider, input)
 	if err != nil {
 		return nil, err
 	}
@@ -569,6 +596,30 @@ func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarge
 		return nil, contracts.Problem("not_found")
 	}
 	return matching, nil
+}
+
+func tableAIProviderInput(mappings []ar.Mapping, pageSize int, supplied map[string]any) (contracts.Input, error) {
+	input := contracts.Input{}
+	if pageSize > 0 {
+		input["pageSize"] = pageSize
+	}
+	for _, mapping := range mappings {
+		if mapping.Value.Kind == "literal" {
+			value, err := ar.Evaluate(mapping.Value, nil)
+			if err != nil {
+				return nil, contracts.Problem("invalid")
+			}
+			input[mapping.Target] = value
+		} else if value, ok := supplied[mapping.Target]; ok {
+			input[mapping.Target] = value
+		}
+	}
+	for _, key := range []string{"pageSize", "limit"} {
+		if inputInt(input[key]) > 100 {
+			return nil, contracts.Problem("invalid")
+		}
+	}
+	return input, nil
 }
 
 func (m *Module) readTableAIRelatedRow(ctx context.Context, target tableColumnTarget, parent, recordID int64) (map[string]any, error) {

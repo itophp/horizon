@@ -64,6 +64,7 @@ export function LoginAssociations({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) => {
         if (row.revokedAt) return <ShortDate value={row.revokedAt} />;
@@ -95,30 +96,37 @@ export function LoginAssociations({
       />
     );
   return (
-    <div className="space-y-4">
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => setShowReviews(true)}
-      >
-        <Link2 />
-        {t("admin:loginMerge.title")}
-      </Button>
-      {!session.account.isAdmin && !session.platformOperator && (
-        <Button type="button" onClick={() => setLinkOpen(true)}>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowReviews(true)}
+        >
           <Link2 />
-          {t("admin:loginAssociation.link")}
+          {t("admin:loginMerge.title")}
         </Button>
-      )}
+        {!session.account.isAdmin && !session.platformOperator && (
+          <Button type="button" onClick={() => setLinkOpen(true)}>
+            <Link2 />
+            {t("admin:loginAssociation.link")}
+          </Button>
+        )}
+      </div>
       {logins.isPending ? (
         <Loading />
       ) : logins.error ? (
         <ErrorBanner error={logins.error} onRetry={refresh} />
       ) : (
-        <DataTable rows={logins.data.data.items} columns={columns} serverPage />
+        <DataTable
+          framed
+          rows={logins.data.data.items}
+          columns={columns}
+          serverPage
+        />
       )}
       {(after || logins.data?.data.nextAfter) && (
-        <div className="form-actions">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"

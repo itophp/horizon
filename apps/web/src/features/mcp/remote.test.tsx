@@ -15,7 +15,7 @@ const collaboration = (
   JSON.parse(
     readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
   ) as RuntimeApplicationV2[]
-).find((app) => app.id === "agent-collaboration" && app.version === "1.0.3")!;
+).find((app) => app.id === "agent-collaboration")!;
 
 const api = vi.hoisted(() => ({
   create: vi.fn(),

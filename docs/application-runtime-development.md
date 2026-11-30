@@ -120,7 +120,7 @@ Input 和 Input Group 支持输入类型，Textarea 支持行数。三者可声�
 
 Runtime 标准表格默认显示「管理列」。入口覆盖 `table-panel`、`tree-table-panel`、`data-table`、`content-table`、`table`，以及卡片面板的列表视图、搜索选择和页签面板内的表格。更新 Runtime 后，已发布的页面定义会自动获得入口。
 
-默认可隐藏已声明的列，公式可引用由 Provider 契约确认的已展示标量字段。缺少可确认的行字段时可以使用常量公式。`columnManagement` 可指定列、公式字段和 AI 字段。项目详情任务表绑定父子记录 Provider，权限管理的角色表绑定当前用户可读的角色列表。发布时校验字段和 Provider 契约。
+列管理提供公式列和 AI 列。默认可隐藏已声明的列，公式和 AI 从表格 Provider 契约确认已展示的标量字段。只读 Provider 提供稳定的数字行标识时，AI 列自动使用该数据源，包括带查询条件或服务端分页的列表。缺少可确认的行字段时可使用常量公式。`columnManagement` 可指定列、公式字段和专用 AI 数据绑定，例如用父子 Provider 验证项目与任务的关系。发布时校验显式声明的字段和 Provider 契约。
 
 列配置在应用定义之外保存。工作空间共享修订和账号个人修订都以应用、页面和组件 ID 标识；个人层可以隐藏共享列。全局编辑要求 `application.runtime.tableColumns.saveGlobal` 的正式工作空间权限。保存按修订号追加，变更事件只包含作用域和修订信息。已下线的字段会使对应列进入待修复状态。
 
@@ -216,3 +216,20 @@ Button 和 Data Table 的契约描述了渲染器支持的属性。Button 的 `c
 `batch-import` 用于 Excel 批量录入。必须通过 `templatePath` 配置同站点可下载的静态 `.xlsx` 路径。模板表头须与导入字段或表头映射一致。页面通过 `fields` 声明可导入的字段，可用 `headers` 将工作表表头映射到字段名，也可配置 `uniqueField`、`maxRows` 和 `maxFileBytes`。绑定 `parse` 读取工作簿，绑定可选的 `extract` 提供 AI 草稿。组件通过 `submit` 发送校对后的 `rows` 和 `operationKey`，由应用绑定的能力负责权限、业务校验及事务。应用可用 `commitHintKey` 和 `conflictKey` 说明提交行为和冲突原因。
 
 Card 的内容可组合 `card-footer`。Alert、Empty、Item 可用 `sections: true` 组合 `alert-action`、`empty-media`、`item-media`、`item-actions` 和 `item-footer` 等区域。Tabs 可设置方向、自动或手动键盘激活和线条样式。Scroll Area 可配置滚动轴和保留滚动条。Alert Dialog 支持外部 `open` 绑定和 `confirm`、`cancel`、`openChange`，Dialog 关闭时仍发出 `close`，也可绑定 `openChange`。Chart 另支持环形图、雷达图和径向条形图。
+
+## AI 组件运行与反馈
+
+AI 工作台中的「AI 组件运行」按组件类型、应用、页面、组件、场景及配置版本筛选当前身份最近 100 条运行。列表关联 Gateway 调用 ID 与追踪 ID，展示结果、模型、失败阶段和部署时可取得的用量。管理员和普通账号均从当前身份读取自己的记录。工作流的运行轨迹继续从流程编排查看。
+
+标准表单和采用共享表单助手的写信组件区分手动应用、自动填充及保存时的保留状态。详情结果可选「有帮助」或「有问题」。预设 AI 列可以从展开结果纠错，所有列都支持查看批量生成结果。采纳和反馈是产品使用信号，业务质量由独立用例评测。
+
+使用项目应用中的合成样例验证离线比较命令：
+
+```bash
+./scripts/go.sh run ../cmd/ai-component-eval \
+  -suite ../applications/projects/testdata/ai-evaluation/suite.json \
+  -baseline ../applications/projects/testdata/ai-evaluation/fixture.json \
+  -candidate ../applications/projects/testdata/ai-evaluation/fixture.json
+```
+
+模型或提示词变更时，在隔离环境用同一批合成或授权脱敏数据通过原组件运行，将两组输出写成相同格式的记录文件。记录文件填版本、用例 ID、结果及可选的耗时和 token。报告逐例比较断言并保留用量，退出码 1 表示存在回归，2 表示输入或配置有误。报告只输出断言路径与计量，不复制模型原文。

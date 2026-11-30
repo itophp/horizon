@@ -148,6 +148,7 @@ export function MachineCredentials({
             />
           ) : (
             <DataTable
+              framed
               rows={credentials.data.data.items}
               columns={columns}
               serverPage

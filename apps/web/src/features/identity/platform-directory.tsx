@@ -109,6 +109,7 @@ export function PlatformDirectory({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) => (
         <RowActions
@@ -177,6 +178,7 @@ export function PlatformDirectory({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) =>
         tenant && (
@@ -251,8 +253,8 @@ export function PlatformDirectory({
     ? "admin:platform.createSubject"
     : "admin:platform.createWorkspace";
   return (
-    <div className="space-y-4">
-      <div className="standalone-toolbar">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         {tenant && (
           <Button
             type="button"
@@ -289,18 +291,20 @@ export function PlatformDirectory({
         />
       ) : tenant ? (
         <DataTable
+          framed
           rows={principals.data?.data.items ?? []}
           columns={subjectColumns}
           serverPage
         />
       ) : (
         <DataTable
+          framed
           rows={workspaces.data?.data.items ?? []}
           columns={workspaceColumns}
           serverPage
         />
       )}
-      <div className="form-actions">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="outline"

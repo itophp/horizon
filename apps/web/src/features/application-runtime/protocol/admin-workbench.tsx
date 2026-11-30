@@ -97,6 +97,7 @@ import {
   requestAI,
   useAIAnalysis,
 } from "./ai-components";
+import { observeAIResult, useAIFormAdoption } from "./ai-feedback";
 import { AIFormAssistant } from "./ai-form-assistant";
 import { useRuntimeTableColumns } from "./table-columns";
 import { runtimeAIAnalysisSpecSchema } from "@/api/generated/runtime";
@@ -254,6 +255,7 @@ export function TablePanelComponent({
   panelId,
   events,
   dataRefreshing,
+  children,
   renderRowActions,
   onOpenRow,
 }: ComponentRendererProps & {
@@ -282,6 +284,12 @@ export function TablePanelComponent({
     ids: Set<number>;
   }>();
   const [batchRunning, setBatchRunning] = useState(false);
+  const [batchSummary, setBatchSummary] = useState<{
+    column: string;
+    done: number;
+    failed: number;
+    skipped: number;
+  }>();
   const rows = dataset(data, text(props.rowsPath));
   const references = useMemo(() => {
     const result: Record<string, ProtocolRecord[]> = {};
@@ -420,6 +428,7 @@ export function TablePanelComponent({
     componentId,
     panelId,
     policy: props.columnManagement,
+    rowsPath: text(props.rowsPath),
     readOnly: Boolean(readOnly),
     route,
   });
@@ -453,22 +462,28 @@ export function TablePanelComponent({
     if (!parsed.success || batchRunning) return;
     const spec = parsed.data;
     setBatchRunning(true);
+    setBatchSummary(undefined);
+    const result = { column: column.name, done: 0, failed: 0, skipped: 0 };
     try {
-      // Process chunks so independent rows can finish even if one fails.
       for (let index = 0; index < candidates.length; index += 3) {
-        await Promise.all(
-          candidates
-            .slice(index, index + 3)
-            .map((row) =>
-              analysis.run(
-                column.name,
-                spec,
-                Number(row.id),
-                aiSnapshot(row, spec),
-              ),
-            ),
+        const outcomes = await Promise.all(
+          candidates.slice(index, index + 3).map((row) => {
+            const rowId = Number(row.id);
+            const snapshot = aiSnapshot(row, spec);
+            observeAIResult(
+              analysis.value(column.name, rowId, snapshot)?.invocationId,
+              "regenerated",
+            );
+            return analysis.run(column.name, spec, rowId, snapshot);
+          }),
         );
+        for (const outcome of outcomes) {
+          if (outcome === "succeeded") result.done++;
+          else if (outcome === "failed") result.failed++;
+          else result.skipped++;
+        }
       }
+      setBatchSummary(result);
     } finally {
       setBatchRunning(false);
     }
@@ -527,6 +542,11 @@ export function TablePanelComponent({
                     <Sparkles aria-hidden="true" size={14} />
                   )}
                 </Button>
+                {batchSummary?.column === column.name && (
+                  <small role="status" className="text-muted-foreground">
+                    {t("runtime:columns.generationSummary", batchSummary)}
+                  </small>
+                )}
               </span>
             );
           }
@@ -542,6 +562,7 @@ export function TablePanelComponent({
             return (
               <AIResult
                 compact
+                feedback={!readOnly}
                 value={analysis.value(column.name, Number(row.id), snapshot)}
                 retry={
                   readOnly || dataRefreshing || batchRunning
@@ -758,8 +779,9 @@ export function TablePanelComponent({
 
   const listContent = (
     <>
-      {(showSearch || showToolbarActions) && (
+      {(children || showSearch || showToolbarActions) && (
         <div className="table-toolbar">
+          {children}
           {showSearch && (
             <ListSearch
               value={search}
@@ -2091,6 +2113,7 @@ export function CardGridPanelComponent({
   const dynamic = useRuntimeTableColumns({
     componentId: view === "list" ? componentId : undefined,
     panelId,
+    rowsPath: text(props.rowsPath),
     readOnly,
   });
   const [deleting, setDeleting] = useState<ProtocolRecord | null>(null);
@@ -2669,6 +2692,7 @@ function ProtocolRecordForm({
     result: IdentityRolePreviewOutput;
   }>();
   const [notice, setNotice] = useState("");
+  const aiAdoption = useAIFormAdoption();
   const [appliedRevisions, setAppliedRevisions] = useState<
     Record<string, number>
   >({});
@@ -2903,6 +2927,7 @@ function ProtocolRecordForm({
       }
       if (result.status !== "succeeded")
         throw new ApiError(result.errorCode || "internal", 400);
+      aiAdoption.saved(result.invocationId, active);
       await client.invalidateQueries({ queryKey: ["protocol-v3"] });
       onSaved?.();
       onClose?.();
@@ -2978,6 +3003,7 @@ function ProtocolRecordForm({
           current={(name) => watched[name]}
           currentValue={(name) => form.getValues(name)}
           label={(name) => t(aiField(name)?.labelKey ?? name)}
+          onApplied={aiAdoption.add}
           canApply={({ field, value }) => {
             const config = aiField(field);
             return Boolean(

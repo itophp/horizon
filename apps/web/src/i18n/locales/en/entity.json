@@ -390,5 +390,17 @@
   },
   "runtime_table_column_revision": {
     "label": "Runtime table column revision"
+  },
+  "runtime_ai_observation": {
+    "label": "AI component observation"
+  },
+  "mcp_connection": {
+    "label": "External MCP connection"
+  },
+  "mcp_connection_revision": {
+    "label": "MCP connection revision"
+  },
+  "mcp_connection_grant": {
+    "label": "MCP connection grant"
   }
 }

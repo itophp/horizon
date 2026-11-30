@@ -1352,6 +1352,46 @@ type McpCallAudit struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type McpConnection struct {
+	ID                int64
+	TenantID          pgtype.Text
+	OwnerID           pgtype.Int8
+	Scope             string
+	Name              string
+	TemplateID        pgtype.Int8
+	PublishedRevision pgtype.Int4
+	DraftRevision     int32
+	Generation        int32
+	Enabled           bool
+	Credential        string
+	CredentialOrigin  string
+	CredentialVersion int32
+}
+
+type McpConnectionGrant struct {
+	ID           int64
+	TenantID     string
+	ConnectionID int64
+	AccountID    int64
+}
+
+type McpConnectionRevision struct {
+	ID                     int64
+	ConnectionID           int64
+	Revision               int32
+	Endpoint               string
+	Transport              string
+	ProtocolPolicy         string
+	ProtocolVersion        string
+	SessionMode            string
+	Manifest               []byte
+	Approved               []byte
+	ProbeDigest            string
+	ProbeCredentialVersion int32
+	Released               bool
+	TemplateRevision       pgtype.Int4
+}
+
 type McpToken struct {
 	ID                int64
 	TenantID          string
@@ -1556,6 +1596,28 @@ type ProjectTaskBrief struct {
 	Summary   string
 	Model     string
 	CreatedAt pgtype.Timestamptz
+}
+
+type RuntimeAiObservation struct {
+	TenantID             string
+	InvocationID         string
+	ApplicationID        string
+	PageID               string
+	ComponentID          string
+	ComponentKind        string
+	SceneID              string
+	ConfigurationVersion string
+	Phase                string
+	Outcome              string
+	Model                string
+	ModelConfiguration   string
+	ModelDurationMs      int32
+	PromptTokens         pgtype.Int4
+	CompletionTokens     pgtype.Int4
+	SubmitCapability     string
+	SubmitVersion        string
+	SuggestedFields      []string
+	Feedback             []byte
 }
 
 type RuntimeApplicationChange struct {

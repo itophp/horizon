@@ -10,12 +10,17 @@ import {
   ClipboardCheck,
   Building2,
   Link2,
+  ListChecks,
+  ScrollText,
 } from "lucide-react";
 import { useState } from "react";
 import type { IdentityPolicyHistoryOutput } from "@/api/generated/capability-identity";
 import { identityPolicyHistory } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  RuntimeTabs,
+  TabsContent,
+} from "@/features/application-runtime/protocol/runtime-tabs";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
 import { usePermission, useSession } from "./auth";
 import {
@@ -36,7 +41,6 @@ import {
   AuditExportReviewQueue,
   AuditExportSettings,
 } from "./audit-export-settings";
-import { ListChecks, ScrollText } from "lucide-react";
 
 type Version = IdentityPolicyHistoryOutput["items"][number];
 
@@ -61,60 +65,47 @@ function PolicyWorkspace() {
     session.identityBindingId,
     session.authorizationVersion,
   ]);
+  const tabs = [
+    { id: "policies", icon: ShieldCheck, label: "admin:policy.policiesTab" },
+    { id: "risks", icon: ShieldAlert, label: "admin:risk.title" },
+    { id: "reviews", icon: ClipboardCheck, label: "admin:review.title" },
+    { id: "bindings", icon: Link2, label: "entity:identity_binding.label" },
+    {
+      id: "resources",
+      icon: ListChecks,
+      label: "admin:resourceDirectory.title",
+    },
+    {
+      id: "audit-export",
+      icon: ScrollText,
+      label: "admin:auditApproval.settings",
+    },
+    { id: "platform", icon: Building2, label: "admin:platform.title" },
+  ].filter(({ id }) => id !== "platform" || session.platformOperator);
   const requestedTab = params.get("tab");
-  const tab =
-    requestedTab === "risks" ||
-    requestedTab === "reviews" ||
-    requestedTab === "bindings" ||
-    requestedTab === "resources" ||
-    requestedTab === "audit-export" ||
-    (requestedTab === "platform" && session.platformOperator)
-      ? requestedTab
-      : "policies";
+  const tab = tabs.find(({ id }) => id === requestedTab)?.id ?? "policies";
   return (
-    <Tabs
+    <RuntimeTabs
       key={context}
       value={tab}
+      label={t("admin:policy.title")}
+      tabs={tabs.map(({ id, icon: Icon, label }) => ({
+        id,
+        label: (
+          <>
+            <Icon aria-hidden />
+            {t(label)}
+          </>
+        ),
+      }))}
       onValueChange={(value) =>
         setParams((previous) => {
           const next = new URLSearchParams(previous);
-          next.set("tab", String(value));
+          next.set("tab", value);
           return next;
         })
       }
     >
-      <TabsList>
-        <TabsTrigger value="policies">
-          <ShieldCheck />
-          {t("admin:policy.policiesTab")}
-        </TabsTrigger>
-        <TabsTrigger value="risks">
-          <ShieldAlert />
-          {t("admin:risk.title")}
-        </TabsTrigger>
-        <TabsTrigger value="reviews">
-          <ClipboardCheck />
-          {t("admin:review.title")}
-        </TabsTrigger>
-        <TabsTrigger value="bindings">
-          <Link2 />
-          {t("entity:identity_binding.label")}
-        </TabsTrigger>
-        <TabsTrigger value="resources">
-          <ListChecks />
-          {t("admin:resourceDirectory.title")}
-        </TabsTrigger>
-        <TabsTrigger value="audit-export">
-          <ScrollText />
-          {t("admin:auditApproval.settings")}
-        </TabsTrigger>
-        {session.platformOperator && (
-          <TabsTrigger value="platform">
-            <Building2 />
-            {t("admin:platform.title")}
-          </TabsTrigger>
-        )}
-      </TabsList>
       <TabsContent value="policies">
         {tab === "policies" && (
           <PolicyVersions
@@ -144,7 +135,7 @@ function PolicyWorkspace() {
           <ResourceDirectory queryKey={["iam.resources", context]} />
         )}
       </TabsContent>
-      <TabsContent value="audit-export">
+      <TabsContent className="grid gap-4" value="audit-export">
         {tab === "audit-export" && (
           <>
             <AuditExportSettings
@@ -161,7 +152,7 @@ function PolicyWorkspace() {
           )}
         </TabsContent>
       )}
-    </Tabs>
+    </RuntimeTabs>
   );
 }
 
@@ -245,6 +236,7 @@ function PolicyVersions({
     },
     {
       id: "actions",
+      className: "actions-column",
       header: t("admin:fields.actions"),
       cell: (row) => (
         <RowActions
@@ -260,11 +252,11 @@ function PolicyVersions({
     },
   ];
   return (
-    <div className="space-y-4">
-      <p className="muted-text">
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
         {t("admin:policy.historyHelp", { version: current })}
       </p>
-      <div className="standalone-toolbar flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={() => setDraftOpen(true)}>
           <Plus />
           {t("admin:policy.create")}
@@ -279,7 +271,12 @@ function PolicyVersions({
           {t("admin:actions.refresh")}
         </Button>
       </div>
-      <DataTable rows={history.data.data.items} columns={columns} serverPage />
+      <DataTable
+        framed
+        rows={history.data.data.items}
+        columns={columns}
+        serverPage
+      />
       {draftOpen && (
         <PolicyDraftDialog
           baseVersion={current}
