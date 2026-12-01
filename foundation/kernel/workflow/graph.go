@@ -10,6 +10,7 @@ import (
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
+	"horizon/foundation/ai/usage"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/workflow/spec"
@@ -127,6 +128,7 @@ func (e *Engine) graph(ctx context.Context, s Step, args contracts.Input, iterat
 	if e.AgentModel == nil {
 		return nil, contracts.Problem("unavailable")
 	}
+	ctx = usage.WithAttribution(ctx, usage.Attribution{Origin: "graph", Scene: s.ID, RunRef: fmt.Sprintf("workflow:%d", state.ID)})
 	chat, err := e.AgentModel(ctx)
 	if err != nil {
 		return nil, err

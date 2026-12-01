@@ -4,6 +4,7 @@ import (
 	"horizon/foundation/ai/automation"
 	"horizon/foundation/ai/configuration"
 	"horizon/foundation/ai/knowledge"
+	"horizon/foundation/ai/usage"
 
 	"horizon/foundation/integrations/mcp"
 	"horizon/foundation/integrations/mcp/outbound"
@@ -30,6 +31,7 @@ func EntitiesWithRegistration(registration Registration) []contracts.Entity {
 	out := append(applicationruntime.Entities(), executionplans.Entities()...)
 	out = append(out, automation.Entities()...)
 	out = append(out, configuration.Entities()...)
+	out = append(out, usage.Entities()...)
 	out = append(out, knowledge.Entities()...)
 	out = append(out, registration.Entities...)
 	if plugins := registration.Plugins; plugins != nil {

@@ -8,6 +8,7 @@ sql:
       - ../deployment/database/runtime_ai_observations.sql
       - ../deployment/database/runtime_menu_orders.sql
       - ../deployment/database/mcp_outbound.sql
+      - ../deployment/database/ai_model_usage.sql
     gen:
       go:
         package: dbgen

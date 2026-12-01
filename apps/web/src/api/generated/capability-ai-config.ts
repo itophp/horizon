@@ -1,7 +1,44 @@
 // Code generated from AI configuration capability definitions. DO NOT EDIT.
 
-export type AiConfigReadInput = {};
+export type AiConfigAgentBindInput = {
+  baseRevision: number;
+  ref: string;
+  slot: string;
+};
+export type AiConfigAgentBindOutput = { revision: number };
+
+export type AiConfigAgentPublishInput = {
+  allTools?: boolean;
+  baseRevision: number;
+  contextSources?: Array<"workspace" | "entities">;
+  id?: string;
+  instruction: string;
+  maxIterations: number;
+  modelProfile: string;
+  name?: string;
+  tools: Array<string>;
+};
+export type AiConfigAgentPublishOutput = { revision: number };
+
+export type AiConfigReadInput = {
+  agentSearch?: { keyword?: string; selected?: string };
+  toolSearch?: { keyword?: string; refs?: Array<string> };
+};
 export type AiConfigReadOutput = {
+  agentBindings?: Array<{ ref: string; slot: string }>;
+  agentOptions?: Array<{ name: string; ref: string; version: number }>;
+  agentToolOptions?: Array<{ name: string; title: string; version: string }>;
+  agents?: Array<{
+    allTools?: boolean;
+    contextSources?: Array<"workspace" | "entities">;
+    id: string;
+    instruction: string;
+    maxIterations: number;
+    modelProfile: string;
+    name?: string;
+    tools: Array<string>;
+    version: number;
+  }>;
   embeddingModels?: Array<{ id: string; label: string }>;
   entries: Array<{
     configured: boolean;
@@ -21,3 +58,352 @@ export type AiConfigSaveInput = {
   }>;
 };
 export type AiConfigSaveOutput = { revision: number };
+
+export type AiUsageBreakdownInput = {
+  accountId?: number;
+  agent?: string;
+  agentOnly?: boolean;
+  agentVersion?: string;
+  departmentId?: number;
+  from: string;
+  group?: "agent" | "version" | "origin" | "model" | "run";
+  limit?: number;
+  model?: string;
+  offset?: number;
+  organizationId?: number;
+  origin?: string;
+  provider?: string;
+  runRef?: string;
+  scene?: string;
+  scope?: "own" | "workspace";
+  status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
+  to: string;
+  usageStatus?: "reported" | "partial" | "unknown";
+  zone: string;
+};
+export type AiUsageBreakdownOutput = {
+  hasMore?: boolean;
+  items: Array<{
+    averageRunTokens: number;
+    bucket: string;
+    bucketEnd?: string;
+    bucketStart?: string;
+    dimension: string;
+    failedTokens: number;
+    failures: number;
+    finishedAt?: string;
+    firstAt?: string;
+    inputMeasured: number;
+    inputTokens: number;
+    lastAt?: string;
+    measured: number;
+    measuredRuns: number;
+    outcomes?: string;
+    outputMeasured: number;
+    outputTokens: number;
+    p95RunTokens: number;
+    previousTotal?: number;
+    reported: number;
+    requests: number;
+    runAgent?: string;
+    runModel?: string;
+    runOrigin?: string;
+    runScene?: string;
+    runVersion?: string;
+    runs: number;
+    totalTokens: number;
+    version: string;
+  }>;
+};
+
+export type AiUsageExportInput = {
+  accountId?: number;
+  agent?: string;
+  agentOnly?: boolean;
+  agentVersion?: string;
+  departmentId?: number;
+  from: string;
+  model?: string;
+  organizationId?: number;
+  origin?: string;
+  provider?: string;
+  runRef?: string;
+  scene?: string;
+  scope?: "own" | "workspace";
+  status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
+  to: string;
+  usageStatus?: "reported" | "partial" | "unknown";
+  zone: string;
+};
+export type AiUsageExportOutput = { csv: string; rows: number };
+
+export type AiUsageGetInput = {
+  accountId?: number;
+  agent?: string;
+  agentOnly?: boolean;
+  agentVersion?: string;
+  departmentId?: number;
+  from: string;
+  id?: string;
+  model?: string;
+  organizationId?: number;
+  origin?: string;
+  provider?: string;
+  runRef?: string;
+  scene?: string;
+  scope?: "own" | "workspace";
+  status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
+  to: string;
+  usageStatus?: "reported" | "partial" | "unknown";
+  zone: string;
+};
+export type AiUsageGetOutput = {
+  agent: string;
+  cachedTokens?: number;
+  durationMs?: number;
+  finishedAt?: string;
+  httpStatus?: number;
+  id: string;
+  inputTokens?: number;
+  invocationId: string;
+  model: string;
+  modelConfiguration: string;
+  origin: string;
+  outputTokens?: number;
+  provider: string;
+  reasoningTokens?: number;
+  runRef: string;
+  scene: string;
+  sessionRef?: string;
+  startedAt: string;
+  status: string;
+  totalTokens?: number;
+  usageStatus: "reported" | "partial" | "unknown";
+  version: string;
+};
+
+export type AiUsageListInput = {
+  accountId?: number;
+  agent?: string;
+  agentOnly?: boolean;
+  agentVersion?: string;
+  cursor?: string;
+  departmentId?: number;
+  from: string;
+  limit?: number;
+  model?: string;
+  organizationId?: number;
+  origin?: string;
+  provider?: string;
+  runRef?: string;
+  scene?: string;
+  scope?: "own" | "workspace";
+  sort?: "time" | "tokens" | "sequence";
+  status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
+  to: string;
+  usageStatus?: "reported" | "partial" | "unknown";
+  zone: string;
+};
+export type AiUsageListOutput = {
+  items: Array<{
+    agent: string;
+    cachedTokens?: number;
+    durationMs?: number;
+    finishedAt?: string;
+    httpStatus?: number;
+    id: string;
+    inputTokens?: number;
+    invocationId: string;
+    model: string;
+    modelConfiguration: string;
+    origin: string;
+    outputTokens?: number;
+    provider: string;
+    reasoningTokens?: number;
+    runRef: string;
+    scene: string;
+    sessionRef?: string;
+    startedAt: string;
+    status: string;
+    totalTokens?: number;
+    usageStatus: "reported" | "partial" | "unknown";
+    version: string;
+  }>;
+  nextCursor?: string;
+};
+
+export type AiUsageOptionsInput = {
+  accountId?: number;
+  agent?: string;
+  agentOnly?: boolean;
+  agentVersion?: string;
+  departmentId?: number;
+  field?:
+    | "agent"
+    | "version"
+    | "model"
+    | "provider"
+    | "scene"
+    | "origin"
+    | "account"
+    | "department"
+    | "organization";
+  from: string;
+  keyword?: string;
+  model?: string;
+  organizationId?: number;
+  origin?: string;
+  provider?: string;
+  runRef?: string;
+  scene?: string;
+  scope?: "own" | "workspace";
+  selected?: string;
+  status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
+  to: string;
+  usageStatus?: "reported" | "partial" | "unknown";
+  zone: string;
+};
+export type AiUsageOptionsOutput = {
+  items: Array<{ label: string; value: string }>;
+};
+
+export type AiUsageSeriesInput = {
+  accountId?: number;
+  agent?: string;
+  agentOnly?: boolean;
+  agentVersion?: string;
+  departmentId?: number;
+  from: string;
+  grain?: "hour" | "day" | "week" | "month";
+  model?: string;
+  organizationId?: number;
+  origin?: string;
+  provider?: string;
+  runRef?: string;
+  scene?: string;
+  scope?: "own" | "workspace";
+  status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
+  to: string;
+  usageStatus?: "reported" | "partial" | "unknown";
+  zone: string;
+};
+export type AiUsageSeriesOutput = {
+  hasMore?: boolean;
+  items: Array<{
+    averageRunTokens: number;
+    bucket: string;
+    bucketEnd?: string;
+    bucketStart?: string;
+    dimension: string;
+    failedTokens: number;
+    failures: number;
+    finishedAt?: string;
+    firstAt?: string;
+    inputMeasured: number;
+    inputTokens: number;
+    lastAt?: string;
+    measured: number;
+    measuredRuns: number;
+    outcomes?: string;
+    outputMeasured: number;
+    outputTokens: number;
+    p95RunTokens: number;
+    previousTotal?: number;
+    reported: number;
+    requests: number;
+    runAgent?: string;
+    runModel?: string;
+    runOrigin?: string;
+    runScene?: string;
+    runVersion?: string;
+    runs: number;
+    totalTokens: number;
+    version: string;
+  }>;
+};
+
+export type AiUsageSummaryInput = {
+  accountId?: number;
+  agent?: string;
+  agentOnly?: boolean;
+  agentVersion?: string;
+  departmentId?: number;
+  from: string;
+  model?: string;
+  organizationId?: number;
+  origin?: string;
+  provider?: string;
+  runRef?: string;
+  scene?: string;
+  scope?: "own" | "workspace";
+  status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
+  to: string;
+  usageStatus?: "reported" | "partial" | "unknown";
+  zone: string;
+};
+export type AiUsageSummaryOutput = {
+  current: {
+    averageRunTokens: number;
+    bucket: string;
+    bucketEnd?: string;
+    bucketStart?: string;
+    dimension: string;
+    failedTokens: number;
+    failures: number;
+    finishedAt?: string;
+    firstAt?: string;
+    inputMeasured: number;
+    inputTokens: number;
+    lastAt?: string;
+    measured: number;
+    measuredRuns: number;
+    outcomes?: string;
+    outputMeasured: number;
+    outputTokens: number;
+    p95RunTokens: number;
+    previousTotal?: number;
+    reported: number;
+    requests: number;
+    runAgent?: string;
+    runModel?: string;
+    runOrigin?: string;
+    runScene?: string;
+    runVersion?: string;
+    runs: number;
+    totalTokens: number;
+    version: string;
+  };
+  legacy?: { inputTokens: number; outputTokens: number; runs: number };
+  previous: {
+    averageRunTokens: number;
+    bucket: string;
+    bucketEnd?: string;
+    bucketStart?: string;
+    dimension: string;
+    failedTokens: number;
+    failures: number;
+    finishedAt?: string;
+    firstAt?: string;
+    inputMeasured: number;
+    inputTokens: number;
+    lastAt?: string;
+    measured: number;
+    measuredRuns: number;
+    outcomes?: string;
+    outputMeasured: number;
+    outputTokens: number;
+    p95RunTokens: number;
+    previousTotal?: number;
+    reported: number;
+    requests: number;
+    runAgent?: string;
+    runModel?: string;
+    runOrigin?: string;
+    runScene?: string;
+    runVersion?: string;
+    runs: number;
+    totalTokens: number;
+    version: string;
+  };
+  workspaceAvailable: boolean;
+};

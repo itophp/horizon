@@ -7,6 +7,7 @@ const runtimeRoutePolicy: Record<
   "/capabilities": { module: "capability", permission: "example.record.list" },
   "/analytics": { module: "workspace" },
   "/ai-settings": { module: "ai-settings", permission: "ai.config.read" },
+  "/ai/usage": { module: "ai", connected: false },
   "/mcp": { module: "development" },
   "/settings": {
     module: "governance",

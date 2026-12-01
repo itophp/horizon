@@ -679,15 +679,37 @@ func requestFrom(card *approval.Approval, trace dbgen.CapInvocationTraceRow, inp
 
 // Definitions is the catalogs a caller may use.
 func (g *Gateway) Definitions(ctx context.Context) ([]contracts.Definition, error) {
-	return g.definitions(ctx, false)
+	return g.definitions(ctx, false, nil)
 }
 
 // AgentDefinitions projects the shared catalog for a workspace Agent.
 func (g *Gateway) AgentDefinitions(ctx context.Context) ([]contracts.Definition, error) {
-	return g.definitions(ctx, true)
+	return g.definitions(ctx, true, nil)
 }
 
-func (g *Gateway) definitions(ctx context.Context, agent bool) ([]contracts.Definition, error) {
+// AgentDefinitionsFor projects exact published references through the same
+// discovery, permission, installation and field checks as the live catalog.
+func (g *Gateway) AgentDefinitionsFor(ctx context.Context, refs []string) ([]contracts.Definition, error) {
+	candidates := make([]contracts.Definition, 0, len(refs))
+	for _, ref := range refs {
+		name, version, pinned := strings.Cut(ref, "@")
+		if !pinned || version == "" {
+			continue
+		}
+		entry, ok := g.registry.Resolve(name, version)
+		if !ok {
+			continue
+		}
+		d := entry.Definition
+		if d.AllowsAnonymous() || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
+			continue
+		}
+		candidates = append(candidates, d)
+	}
+	return g.definitions(ctx, true, candidates)
+}
+
+func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contracts.Definition) ([]contracts.Definition, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
@@ -698,7 +720,9 @@ func (g *Gateway) definitions(ctx context.Context, agent bool) ([]contracts.Defi
 	}
 	caller := callerOf(p)
 	var definitions []contracts.Definition
-	if agent {
+	if pinned != nil {
+		definitions = pinned
+	} else if agent {
 		definitions = g.registry.DiscoverAutomated(caller)
 	} else {
 		definitions = g.registry.Discover(caller)

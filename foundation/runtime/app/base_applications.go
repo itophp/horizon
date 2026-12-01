@@ -17,6 +17,7 @@ var baseApplicationPlugins = map[string]bool{
 	"builtin:account-security":     true,
 	"builtin:iam-governance":       true,
 	"builtin:system-settings":      true,
+	"builtin:ai-usage":             true,
 	"builtin:ai-settings":          true,
 	"builtin:capabilities":         true,
 	"builtin:analytics":            true,

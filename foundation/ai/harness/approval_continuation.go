@@ -79,9 +79,20 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 		return nil, nil
 	}
 
-	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelWorkspace)
+	var previous struct {
+		Page               aicontext.Page
+		ModelProfile       string
+		ModelConfiguration string
+	}
+	if err := json.Unmarshal(parent.Context, &previous); err != nil {
+		return nil, contracts.Problem("context_changed")
+	}
+	cfg, err := s.ResolveAgentModel(ctx, p, governance.ModelWorkspace, previous.ModelProfile)
 	if err != nil {
 		return nil, err
+	}
+	if previous.ModelConfiguration != "" && (previous.ModelConfiguration != modelConfiguration(cfg) || parent.InstructionVersion != instructionVersion) {
+		return nil, contracts.Problem("context_changed")
 	}
 	if !cfg.Enabled || !cfg.Configured() {
 		return nil, contracts.Problem("unavailable")
@@ -95,8 +106,7 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 		return nil, err
 	}
 	block := s.contextOf(ctx, p, aicontext.Page{}, nil)
-	var previous struct{ Page aicontext.Page }
-	if json.Unmarshal(parent.Context, &previous) == nil && previous.Page.Validate(s.registry.EntitySet()) == nil {
+	if previous.Page.Validate(s.registry.EntitySet()) == nil {
 		if semantic, err := s.resolveSemantic(ctx, previous.Page); err == nil {
 			block.Page = previous.Page
 			block.Semantic = semantic
@@ -116,7 +126,7 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 	// Keep the bounded follow-up alive if the user closes or reloads either UI.
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalContinuationLimit)
 	defer cancel()
-	result, err := s.loop(work, p, cfg, child, source, block, 0, history)
+	result, err := s.loop(work, p, cfg, child, source, block, 0, history, nil)
 	if err != nil {
 		stored, readErr := s.approvalContinuation(ctx, parent, child.ID)
 		if readErr == nil && stored.Status != StatusRunning {

@@ -4,7 +4,11 @@ package applicationruntime
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/cloudwego/eino/components/tool"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"horizon/foundation/ai/attachment"
+	"horizon/foundation/ai/configuration"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
@@ -22,6 +26,8 @@ type Module struct {
 	Definitions         map[string]contracts.Definition
 	GenerateAIWithImage func(context.Context, string, string, string, string) (string, error)
 	GenerateAI          func(context.Context, string, string) (string, error)
+	ResolveAgent        func(context.Context, string, string) (configuration.Agent, bool, error)
+	GenerateAgent       func(context.Context, configuration.Agent, string, string, *attachment.Image, []tool.BaseTool) (string, error)
 }
 
 // isBasePlugin reports a platform-managed application package. The set comes

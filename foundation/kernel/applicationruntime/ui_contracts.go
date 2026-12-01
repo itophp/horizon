@@ -208,6 +208,14 @@ func builtinUIContracts() []UIContract {
 		"view":     map[string]any{"type": "string", "enum": []string{"default", "models", "routes"}},
 		"disabled": map[string]any{"type": "boolean"},
 	}, "view")))
+	add("ai-usage-dashboard", "element", "", nil, marshal(object(nil)))
+	add("ai-agent-settings", "element", "data", []string{"publish", "bind"}, marshal(object(map[string]any{
+		"canPublish": map[string]any{"type": "boolean"},
+		"canBind":    map[string]any{"type": "boolean"},
+	})))
+	add("ai-agent-bindings", "element", "data", []string{"bind"}, marshal(object(map[string]any{
+		"canBind": map[string]any{"type": "boolean"},
+	})))
 	add("settings-panel", "element", "", nil, marshal(map[string]any{
 		"type": "object", "additionalProperties": false,
 		"properties": map[string]any{"personal": map[string]any{"type": "boolean"}},

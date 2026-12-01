@@ -104,12 +104,13 @@ func protocolMergePanel(metadata, panel map[string]any) map[string]any {
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
-	return runtimeApplication("2.0.4")
+	return runtimeApplication("2.0.5")
 }
 
 func runtimeApplication(version string) ar.ApplicationV2 {
 	ai := version != "2.0.0"
-	withColumnManagement := version == "2.0.4"
+	withAgentBinding := version == "2.0.5"
+	withColumnManagement := version == "2.0.4" || withAgentBinding
 	withImport := version == "2.0.3" || withColumnManagement
 	updatedDetail := version == "2.0.2" || withImport
 	projectList := ar.Provider{
@@ -420,6 +421,10 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		detailData = append(detailData, aiScope...)
 		taskListData = append(taskListData, aiScope...)
 		taskDetailData = append(taskDetailData, aiScope...)
+		blockersAgentSlot := ""
+		if withAgentBinding {
+			blockersAgentSlot = "component:projects.task-blockers"
+		}
 		detailNodes = append(detailNodes, componentLayout("project-ai-analysis", &ar.ComponentSpec{
 			ID: "project-ai-analysis", Kind: "ai-analysis-panel", Version: "1.0", Data: "$project",
 			Props: map[string]any{"scenarios": []ar.AIScenario{
@@ -428,7 +433,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 					Prompt: "说明项目是否存在延期风险，列出支持结论的字段。信息不足时指出缺少哪些数据。",
 				}},
 				{ID: "task-blockers", LabelKey: "projects:ai.taskBlockers", Analysis: ar.AIAnalysisSpec{
-					Action: "analyze-blockers", Input: []ar.AIDataInput{{Source: "$project", Fields: []string{"status"}}, {Source: "$_tasks", Fields: []string{"title", "status", "dueDate"}}},
+					Action: "analyze-blockers", AgentSlot: blockersAgentSlot, Input: []ar.AIDataInput{{Source: "$project", Fields: []string{"status"}}, {Source: "$_tasks", Fields: []string{"title", "status", "dueDate"}}},
 					Prompt: "从提供的任务中找出最多三项可能阻塞项目推进的任务，引用任务标题和状态说明理由。",
 				}},
 			}},

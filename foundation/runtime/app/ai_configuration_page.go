@@ -21,13 +21,23 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 			mapping("changes", fieldPath("event.changes")),
 		),
 	}
+	separateBindings := version == "1.0.8"
+	withAgents := version == "1.0.7" || separateBindings
 	var tabs []viewProps
 	var panels []ar.Node
 	for _, tab := range []string{"default", "models", "routes"} {
 		tabs = append(tabs, viewProps{"id": tab, "labelKey": "governance:aiSettings.tabs." + tab})
 		panel := componentNode(id+"-"+tab, "ai-model-settings", "$"+aiConfigurationData, viewProps{"view": tab}, save)
 		componentOf(panel).Bindings = []ar.Mapping{mapping("disabled", operation("not", editAllowed))}
-		panels = append(panels, platformTab(tab, panel))
+		if tab == "routes" && separateBindings {
+			permission := permits("ai.config.agent.bind")
+			bindings := componentNode("ai-scene-bindings", "ai-agent-bindings", "$"+aiConfigurationData, viewProps{},
+				ar.EventBinding{Event: "bind", Action: "invoke", Target: "ai.config.agent.bind@1.0.0", When: &permission})
+			componentOf(bindings).Bindings = []ar.Mapping{mapping("canBind", permission)}
+			panels = append(panels, platformTab(tab, panel, bindings))
+		} else {
+			panels = append(panels, platformTab(tab, panel))
+		}
 	}
 	props, _ := settingsChangeFormProps(func(definition governance.Definition) bool {
 		if version == "1.0.1" && governance.IsBailianEmbeddingSetting(definition.Key) {
@@ -41,7 +51,7 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 	}, "governance:save")
 	general := componentNode("ai-services-editor", "change-list-form", "$"+aiConfigurationData, props, save)
 	componentOf(general).Bindings = []ar.Mapping{mapping("disabled", operation("not", editAllowed))}
-	if version == "1.0.3" || version == "1.0.4" || version == "1.0.5" || version == "1.0.6" {
+	if version == "1.0.3" || version == "1.0.4" || version == "1.0.5" || version == "1.0.6" || withAgents {
 		for _, field := range props["fields"].([]viewProps) {
 			if field["key"] == governance.KnowledgeEmbeddingProfileKey {
 				delete(field, "options")
@@ -60,7 +70,7 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 	}}
 	permission := "ai.config.read"
 	data := ar.DataSpec{ID: aiConfigurationData, Provider: "ai-configuration", NonBlocking: true}
-	if version == "1.0.5" || version == "1.0.6" {
+	if version == "1.0.5" || version == "1.0.6" || withAgents {
 		// The platform menu admits either grant. Each tab and provider checks its own.
 		permission = ar.AuthenticatedPermission
 		modelAllowed := permits("ai.config.read")
@@ -73,10 +83,27 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 		outboundAllowed := permits(outboundPermission)
 		tabs = append(tabs, viewProps{"id": "outbound", "labelKey": outboundPrefix + "title", "icon": "plug", "permission": outboundPermission})
 		outboundActive := operation("or", same("query.tab", "outbound"), operation("not", modelAllowed))
-		tab := platformTab("outbound", outboundPanel(outboundActive, version == "1.0.6"))
+		tab := platformTab("outbound", outboundPanel(outboundActive, version == "1.0.6" || withAgents))
 		componentOf(tab).Visible = &outboundAllowed
 		panels = append(panels, tab)
 		providers = append(providers, outboundProviders()...)
+	}
+	if withAgents {
+		publish, bind := permits("ai.config.agent.publish"), permits("ai.config.agent.bind")
+		tabs = append(tabs, viewProps{"id": "agents", "labelKey": "governance:aiSettings.tabs.agents", "permission": "ai.config.read"})
+		panel := componentNode("ai-agents-editor", "ai-agent-settings", "$"+aiConfigurationData, viewProps{},
+			ar.EventBinding{Event: "publish", Action: "invoke", Target: "ai.config.agent.publish@1.0.0", When: &publish},
+		)
+		componentOf(panel).Bindings = []ar.Mapping{mapping("canPublish", publish)}
+		if !separateBindings {
+			componentOf(panel).Events = append(componentOf(panel).Events,
+				ar.EventBinding{Event: "bind", Action: "invoke", Target: "ai.config.agent.bind@1.0.0", When: &bind})
+			componentOf(panel).Bindings = append(componentOf(panel).Bindings, mapping("canBind", bind))
+		}
+		tab := platformTab("agents", panel)
+		modelAllowed := permits("ai.config.read")
+		componentOf(tab).Visible = &modelAllowed
+		panels = append(panels, tab)
 	}
 	app := platformPageVersion(id, route, title, subtitle, version, providers, platformTabs(id+"-tabs", viewProps{"param": "tab", "tabs": tabs}, panels...))
 	app.Permission, app.Protocol.Permission = permission, permission

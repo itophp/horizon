@@ -21,6 +21,7 @@ import (
 	aicontext "horizon/foundation/ai/context"
 	"horizon/foundation/ai/modelclient"
 	capabilitytools "horizon/foundation/ai/tools"
+	"horizon/foundation/ai/usage"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
@@ -316,6 +317,10 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		manifest.Tools = in.Tools
 	}
 	started := time.Now()
+	ctx = usage.WithRecorder(usage.WithAttribution(ctx, usage.Attribution{
+		Agent: run.Agent, Version: run.InstructionVersion, Origin: "browser",
+		RunRef: fmt.Sprintf("ai:%d", run.ID), SessionRef: run.SessionID,
+	}), s.Core.Q)
 	chat, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {
 		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
@@ -325,10 +330,13 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		Gateway: s.gateway, TraceID: run.TraceID,
 		Task: gateway.TaskReference{RunID: run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID},
 	}
-	available, err := adapter.Tools(ctx)
+	available, release, err := s.agentTools(ctx, adapter, run)
 	if err != nil {
 		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
 		return nil, err
+	}
+	if release != nil {
+		defer release()
 	}
 	messages := s.history(ctx, p, in.SessionID)
 	messages = append(messages, schema.UserMessage(in.Question))

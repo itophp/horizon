@@ -3,6 +3,7 @@ package applicationruntime
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -20,9 +21,11 @@ type AIDataInput struct {
 }
 
 type AIAnalysisSpec struct {
-	Action string        `json:"action"`
-	Prompt string        `json:"prompt"`
-	Input  []AIDataInput `json:"input"`
+	Action    string        `json:"action"`
+	AgentSlot string        `json:"agentSlot,omitempty"`
+	AgentRef  string        `json:"agentRef,omitempty"`
+	Prompt    string        `json:"prompt"`
+	Input     []AIDataInput `json:"input"`
 }
 
 type AIColumn struct {
@@ -50,6 +53,8 @@ type AIFormAssistant struct {
 	DefaultExpanded bool     `json:"defaultExpanded,omitempty"`
 	LabelKey        string   `json:"labelKey"`
 	Action          string   `json:"action"`
+	AgentSlot       string   `json:"agentSlot,omitempty"`
+	AgentRef        string   `json:"agentRef,omitempty"`
 	InputFields     []string `json:"inputFields"`
 	TargetFields    []string `json:"targetFields"`
 	Prompt          string   `json:"prompt"`
@@ -172,6 +177,46 @@ func aiFieldsValid(fields []string) bool {
 		seen[field] = true
 	}
 	return true
+}
+
+var aiAgentSlot = regexp.MustCompile(`^component:[a-zA-Z0-9_.:/-]{1,150}$`)
+var aiAgentRef = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}@[1-9][0-9]{0,2}$`)
+
+func aiAgentBindingValid(slot, ref string) bool {
+	return (slot == "" || (ref == "" && aiAgentSlot.MatchString(slot))) &&
+		(ref == "" || aiAgentRef.MatchString(ref))
+}
+
+// AIAgentReferences collects fixed references from a validated page tree.
+func AIAgentReferences(root Node) []string {
+	var refs []string
+	var visit func(Node)
+	visit = func(node Node) {
+		if node.Layout != nil {
+			for _, child := range node.Layout.Children {
+				visit(child)
+			}
+		}
+		if node.Component == nil {
+			return
+		}
+		scenes, _ := AIAnalyses(node.Component)
+		for _, scene := range scenes {
+			if ref := scene.Analysis.AgentRef; ref != "" {
+				refs = append(refs, ref)
+			}
+		}
+		for _, form := range AIForms(node.Component) {
+			if assistant := form.AIAssistant; assistant != nil && assistant.AgentRef != "" {
+				refs = append(refs, assistant.AgentRef)
+			}
+		}
+		if node.Component.Content != nil {
+			visit(Node{Layout: node.Component.Content})
+		}
+	}
+	visit(root)
+	return refs
 }
 
 func AIPromptValid(prompt string) bool {
@@ -342,7 +387,7 @@ func validateAIComponent(root Node, component *ComponentSpec, providers map[stri
 	for _, scene := range scenarios {
 		analysis := scene.Analysis
 		if resolved == nil || scene.ID == "" || scene.LabelKey == "" || ids[scene.ID] ||
-			events[analysis.Action] || !AIPromptValid(analysis.Prompt) || !AIAction(component, analysis.Action, AnalyzeCapability) ||
+			events[analysis.Action] || !aiAgentBindingValid(analysis.AgentSlot, analysis.AgentRef) || !AIPromptValid(analysis.Prompt) || !AIAction(component, analysis.Action, AnalyzeCapability) ||
 			len(analysis.Input) < 1 || len(analysis.Input) > 2 ||
 			(component.Kind == "table-panel" && len(analysis.Input) != 1) ||
 			(component.Kind == "ai-analysis-panel" && analysis.Input[0].Source != component.Data) {
@@ -367,7 +412,7 @@ func validateAIComponent(root Node, component *ComponentSpec, providers map[stri
 		if spec == nil {
 			continue
 		}
-		if resolved == nil || spec.LabelKey == "" || !AIPromptValid(spec.Prompt) ||
+		if resolved == nil || spec.LabelKey == "" || !aiAgentBindingValid(spec.AgentSlot, spec.AgentRef) || !AIPromptValid(spec.Prompt) ||
 			(len(spec.InputFields) > 0 && !aiFieldsValid(spec.InputFields)) || !aiFieldsValid(spec.TargetFields) || !AIAction(component, spec.Action, SuggestCapability) {
 			return fmt.Errorf("invalid AI form assistant")
 		}

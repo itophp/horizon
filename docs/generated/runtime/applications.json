@@ -6893,7 +6893,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "ai-settings",
-      "version": "1.0.6",
+      "version": "1.0.8",
       "source": "builtin:ai-settings",
       "runtimeCompatibility": "3.0",
       "labelKey": "governance:aiSettings.title",
@@ -7477,6 +7477,90 @@
                                                             ]
                                                           },
                                                           "inputSchema": "{\"type\":\"object\",\"properties\":{\"baseRevision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false},\"changes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"operation\":{\"type\":\"string\",\"enum\":[\"set\",\"reset\",\"clear\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"x-confidential\":true,\"minLength\":0,\"maxLength\":4096,\"additionalProperties\":false}},\"required\":[\"key\",\"operation\"],\"additionalProperties\":false},\"minItems\":1,\"maxItems\":100,\"additionalProperties\":false}},\"required\":[\"baseRevision\",\"changes\"],\"additionalProperties\":false}"
+                                                        }
+                                                      ]
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "id": "ai-scene-bindings-layout",
+                                                "kind": "grid",
+                                                "props": {},
+                                                "children": [
+                                                  {
+                                                    "type": "component",
+                                                    "component": {
+                                                      "bindings": [
+                                                        {
+                                                          "target": "canBind",
+                                                          "value": {
+                                                            "kind": "in",
+                                                            "path": "",
+                                                            "literal": "",
+                                                            "items": [
+                                                              {
+                                                                "kind": "literal",
+                                                                "path": "",
+                                                                "literal": "\"ai.config.agent.bind\"",
+                                                                "items": [],
+                                                                "fields": []
+                                                              },
+                                                              {
+                                                                "kind": "path",
+                                                                "path": "context.permissions",
+                                                                "literal": "",
+                                                                "items": [],
+                                                                "fields": []
+                                                              }
+                                                            ],
+                                                            "fields": []
+                                                          }
+                                                        }
+                                                      ],
+                                                      "id": "ai-scene-bindings",
+                                                      "kind": "ai-agent-bindings",
+                                                      "version": "1.0",
+                                                      "props": {},
+                                                      "data": "$_aiConfiguration",
+                                                      "events": [
+                                                        {
+                                                          "when": {
+                                                            "kind": "in",
+                                                            "path": "",
+                                                            "literal": "",
+                                                            "items": [
+                                                              {
+                                                                "kind": "literal",
+                                                                "path": "",
+                                                                "literal": "\"ai.config.agent.bind\"",
+                                                                "items": [],
+                                                                "fields": []
+                                                              },
+                                                              {
+                                                                "kind": "path",
+                                                                "path": "context.permissions",
+                                                                "literal": "",
+                                                                "items": [],
+                                                                "fields": []
+                                                              }
+                                                            ],
+                                                            "fields": []
+                                                          },
+                                                          "event": "bind",
+                                                          "action": "invoke",
+                                                          "target": "ai.config.agent.bind@1.0.0",
+                                                          "payload": {
+                                                            "kind": "",
+                                                            "path": "",
+                                                            "literal": "",
+                                                            "items": [],
+                                                            "fields": []
+                                                          },
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"baseRevision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false},\"ref\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":75,\"additionalProperties\":false},\"slot\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":160,\"additionalProperties\":false}},\"required\":[\"ref\",\"slot\",\"baseRevision\"],\"additionalProperties\":false}"
                                                         }
                                                       ]
                                                     }
@@ -11657,6 +11741,142 @@
                                     }
                                   ]
                                 }
+                              },
+                              {
+                                "type": "layout",
+                                "layout": {
+                                  "id": "agents-tab-layout",
+                                  "kind": "grid",
+                                  "props": {},
+                                  "children": [
+                                    {
+                                      "type": "component",
+                                      "component": {
+                                        "visible": {
+                                          "kind": "in",
+                                          "path": "",
+                                          "literal": "",
+                                          "items": [
+                                            {
+                                              "kind": "literal",
+                                              "path": "",
+                                              "literal": "\"ai.config.read\"",
+                                              "items": [],
+                                              "fields": []
+                                            },
+                                            {
+                                              "kind": "path",
+                                              "path": "context.permissions",
+                                              "literal": "",
+                                              "items": [],
+                                              "fields": []
+                                            }
+                                          ],
+                                          "fields": []
+                                        },
+                                        "content": {
+                                          "id": "agents-content",
+                                          "kind": "grid",
+                                          "props": {
+                                            "gap": "16px"
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "id": "ai-agents-editor-layout",
+                                                "kind": "grid",
+                                                "props": {},
+                                                "children": [
+                                                  {
+                                                    "type": "component",
+                                                    "component": {
+                                                      "bindings": [
+                                                        {
+                                                          "target": "canPublish",
+                                                          "value": {
+                                                            "kind": "in",
+                                                            "path": "",
+                                                            "literal": "",
+                                                            "items": [
+                                                              {
+                                                                "kind": "literal",
+                                                                "path": "",
+                                                                "literal": "\"ai.config.agent.publish\"",
+                                                                "items": [],
+                                                                "fields": []
+                                                              },
+                                                              {
+                                                                "kind": "path",
+                                                                "path": "context.permissions",
+                                                                "literal": "",
+                                                                "items": [],
+                                                                "fields": []
+                                                              }
+                                                            ],
+                                                            "fields": []
+                                                          }
+                                                        }
+                                                      ],
+                                                      "id": "ai-agents-editor",
+                                                      "kind": "ai-agent-settings",
+                                                      "version": "1.0",
+                                                      "props": {},
+                                                      "data": "$_aiConfiguration",
+                                                      "events": [
+                                                        {
+                                                          "when": {
+                                                            "kind": "in",
+                                                            "path": "",
+                                                            "literal": "",
+                                                            "items": [
+                                                              {
+                                                                "kind": "literal",
+                                                                "path": "",
+                                                                "literal": "\"ai.config.agent.publish\"",
+                                                                "items": [],
+                                                                "fields": []
+                                                              },
+                                                              {
+                                                                "kind": "path",
+                                                                "path": "context.permissions",
+                                                                "literal": "",
+                                                                "items": [],
+                                                                "fields": []
+                                                              }
+                                                            ],
+                                                            "fields": []
+                                                          },
+                                                          "event": "publish",
+                                                          "action": "invoke",
+                                                          "target": "ai.config.agent.publish@1.0.0",
+                                                          "payload": {
+                                                            "kind": "",
+                                                            "path": "",
+                                                            "literal": "",
+                                                            "items": [],
+                                                            "fields": []
+                                                          },
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"allTools\":{\"type\":\"boolean\",\"additionalProperties\":false},\"baseRevision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false},\"contextSources\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"workspace\",\"entities\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"id\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"additionalProperties\":false},\"instruction\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000,\"additionalProperties\":false},\"maxIterations\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":12,\"additionalProperties\":false},\"modelProfile\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":0,\"maxItems\":24,\"additionalProperties\":false}},\"required\":[\"instruction\",\"maxIterations\",\"modelProfile\",\"tools\",\"baseRevision\"],\"additionalProperties\":false}"
+                                                        }
+                                                      ]
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "id": "agents-tab",
+                                        "kind": "layout-tab-panel",
+                                        "version": "1.0",
+                                        "props": {
+                                          "tab": "agents"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
                               }
                             ]
                           },
@@ -11692,6 +11912,11 @@
                                 "id": "outbound",
                                 "labelKey": "mcp:outbound.title",
                                 "permission": "mcp.connection.list"
+                              },
+                              {
+                                "id": "agents",
+                                "labelKey": "governance:aiSettings.tabs.agents",
+                                "permission": "ai.config.read"
                               }
                             ]
                           }
@@ -11708,9 +11933,9 @@
       "providers": [
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"embeddingModels\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"additionalProperties\":false},\"label\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"label\"],\"additionalProperties\":false},\"additionalProperties\":false},\"entries\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"configured\":{\"type\":\"boolean\",\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"additionalProperties\":false},\"overridden\":{\"type\":\"boolean\",\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"configured\",\"key\",\"overridden\",\"value\"],\"additionalProperties\":false},\"additionalProperties\":false},\"revision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false}},\"required\":[\"entries\",\"revision\"],\"additionalProperties\":false}",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"agentBindings\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"ref\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":75,\"additionalProperties\":false},\"slot\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":160,\"additionalProperties\":false}},\"required\":[\"ref\",\"slot\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agentOptions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"ref\":{\"type\":\"string\",\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":256,\"additionalProperties\":false}},\"required\":[\"name\",\"ref\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agentToolOptions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"title\":{\"type\":\"string\",\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"name\",\"title\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agents\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"allTools\":{\"type\":\"boolean\",\"additionalProperties\":false},\"contextSources\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"workspace\",\"entities\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"id\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"additionalProperties\":false},\"instruction\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000,\"additionalProperties\":false},\"maxIterations\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":12,\"additionalProperties\":false},\"modelProfile\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":0,\"maxItems\":24,\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":256,\"additionalProperties\":false}},\"required\":[\"id\",\"instruction\",\"maxIterations\",\"modelProfile\",\"tools\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"embeddingModels\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"additionalProperties\":false},\"label\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"label\"],\"additionalProperties\":false},\"additionalProperties\":false},\"entries\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"configured\":{\"type\":\"boolean\",\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"additionalProperties\":false},\"overridden\":{\"type\":\"boolean\",\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"configured\",\"key\",\"overridden\",\"value\"],\"additionalProperties\":false},\"additionalProperties\":false},\"revision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false}},\"required\":[\"entries\",\"revision\"],\"additionalProperties\":false}",
           "permission": "ai.config.read",
-          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"agentSearch\":{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"selected\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":75,\"additionalProperties\":false}},\"additionalProperties\":false},\"toolSearch\":{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"refs\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":1,\"maxItems\":24,\"additionalProperties\":false}},\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "ai-configuration",
           "capability": {
             "name": "ai.config.read",
@@ -11776,16 +12001,125 @@
         }
       ]
     },
-    "pluginVersion": "1.0.6",
+    "pluginVersion": "1.0.8",
     "schemaVersion": "3.0",
     "id": "ai-settings",
-    "version": "1.0.6",
-    "metadataVersion": "60844a6b23762b2a64d3b353872d9d8b0066341ee2365f394e233e55bdf0971d",
+    "version": "1.0.8",
+    "metadataVersion": "2ee2f2ab563c3993a3045437b715e71ca1cd534c6793f9b631745f3e64474e65",
     "source": "builtin:ai-settings",
     "runtimeCompatibility": "3.0",
     "labelKey": "governance:aiSettings.title",
     "permission": "authenticated",
     "route": "/ai-settings",
+    "dependencies": [],
+    "pages": [],
+    "providers": [],
+    "extensions": []
+  },
+  {
+    "protocol": {
+      "schemaVersion": "3.0",
+      "id": "ai-usage",
+      "version": "1.0.0",
+      "source": "builtin:ai-usage",
+      "runtimeCompatibility": "3.0",
+      "labelKey": "ai:usage.title",
+      "permission": "ai.usage.summary",
+      "route": "/ai/usage",
+      "pages": [
+        {
+          "schemaVersion": "3.0",
+          "id": "ai-usage.home",
+          "route": "/ai/usage",
+          "titleKey": "ai:usage.title",
+          "permission": "ai.usage.summary",
+          "root": {
+            "type": "layout",
+            "layout": {
+              "id": "ai-usage-root",
+              "kind": "grid",
+              "props": {
+                "gridColumns": 12,
+                "gap": "16px",
+                "width": "full"
+              },
+              "children": [
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "ai-usage-heading-layout",
+                    "kind": "grid",
+                    "props": {
+                      "columnSpan": 12
+                    },
+                    "children": [
+                      {
+                        "type": "component",
+                        "component": {
+                          "id": "ai-usage-heading",
+                          "kind": "page-heading",
+                          "version": "1.0",
+                          "props": {
+                            "subtitleKey": "",
+                            "titleKey": "ai:usage.title"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "ai-usage-dashboard-layout",
+                    "kind": "grid",
+                    "props": {
+                      "columnSpan": 12
+                    },
+                    "children": [
+                      {
+                        "type": "component",
+                        "component": {
+                          "id": "ai-usage-dashboard",
+                          "kind": "ai-usage-dashboard",
+                          "version": "1.0",
+                          "props": {}
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "providers": [],
+      "navigation": [
+        {
+          "pageId": "ai-usage.home",
+          "labelKey": "ai:usage.title",
+          "icon": "dashboard"
+        }
+      ]
+    },
+    "pluginVersion": "1.0.0",
+    "navigation": [
+      {
+        "pageId": "ai-usage.home",
+        "labelKey": "ai:usage.title",
+        "icon": "dashboard"
+      }
+    ],
+    "schemaVersion": "3.0",
+    "id": "ai-usage",
+    "version": "1.0.0",
+    "metadataVersion": "78ab86544e347929d95d3badb22ce1a0d3ad785a8ad2f97dd89cb0dcea02cda5",
+    "source": "builtin:ai-usage",
+    "runtimeCompatibility": "3.0",
+    "labelKey": "ai:usage.title",
+    "permission": "ai.usage.summary",
+    "route": "/ai/usage",
     "dependencies": [],
     "pages": [],
     "providers": [],
@@ -19604,7 +19938,7 @@
                                 "items": [],
                                 "fields": []
                               },
-                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                             }
                           ]
                         }
@@ -20158,7 +20492,7 @@
     "schemaVersion": "3.0",
     "id": "automation",
     "version": "1.0.2",
-    "metadataVersion": "5007bdd7529ff1570b941af7bf898cdcaefaa1944c443da41312f2b1281a35e9",
+    "metadataVersion": "cd9e6585627927e7797c52716ae57e21f15fa225781b9ace8866fdc7b7c4e0b6",
     "source": "builtin:automation",
     "runtimeCompatibility": "3.0",
     "labelKey": "automation:heading",
@@ -25519,7 +25853,7 @@
                                 "items": [],
                                 "fields": []
                               },
-                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                             }
                           ]
                         }
@@ -25987,7 +26321,7 @@
     "schemaVersion": "3.0",
     "id": "knowledge",
     "version": "1.0.0",
-    "metadataVersion": "f017aefd709bdc7a84136626a0a3211113ede2970db51dfc2e1e22999016e0ce",
+    "metadataVersion": "12353b17feb9d28024c155fe999e15cf77f55099ce10b0022119473656b11749",
     "source": "builtin:knowledge",
     "runtimeCompatibility": "3.0",
     "labelKey": "knowledge:title",
@@ -37921,7 +38255,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "projects",
-      "version": "2.0.4",
+      "version": "2.0.5",
       "source": "com.horizon.projects",
       "runtimeCompatibility": "3.0",
       "labelKey": "projects:heading",
@@ -39634,7 +39968,7 @@
                                 "items": [],
                                 "fields": []
                               },
-                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                             }
                           ]
                         }
@@ -40862,6 +41196,7 @@
                                                           {
                                                             "analysis": {
                                                               "action": "analyze-blockers",
+                                                              "agentSlot": "component:projects.task-blockers",
                                                               "input": [
                                                                 {
                                                                   "fields": [
@@ -40898,7 +41233,7 @@
                                                             "items": [],
                                                             "fields": []
                                                           },
-                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                                                         },
                                                         {
                                                           "event": "analyze-blockers",
@@ -40911,7 +41246,7 @@
                                                             "items": [],
                                                             "fields": []
                                                           },
-                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                                                         }
                                                       ]
                                                     }
@@ -46667,7 +47002,7 @@
                                                             "items": [],
                                                             "fields": []
                                                           },
-                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                                                         }
                                                       ]
                                                     }
@@ -50100,7 +50435,7 @@
                                 "items": [],
                                 "fields": []
                               },
-                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                             }
                           ]
                         }
@@ -51574,7 +51909,7 @@
                                 "items": [],
                                 "fields": []
                               },
-                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"attachment\":{\"type\":\"object\",\"properties\":{\"content\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2796204,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"additionalProperties\":false}},\"required\":[\"content\",\"name\"],\"additionalProperties\":false},\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"draft\":{\"type\":\"object\",\"additionalProperties\":true},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"mode\":{\"type\":\"string\",\"enum\":[\"create\",\"edit\"],\"additionalProperties\":false},\"now\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"sourceText\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":2000,\"additionalProperties\":false}},\"required\":[\"componentId\",\"draft\",\"mode\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
                             }
                           ]
                         }
@@ -52335,7 +52670,7 @@
         }
       ]
     },
-    "pluginVersion": "2.0.4",
+    "pluginVersion": "2.0.5",
     "navigation": [
       {
         "pageId": "project.list",
@@ -52345,8 +52680,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "projects",
-    "version": "2.0.4",
-    "metadataVersion": "7d99a3ce778e3611834e23033198795c5f4e7f9e3318491b3d8f7388d6def666",
+    "version": "2.0.5",
+    "metadataVersion": "55347609bdf2c6c9a4b808ba1e93dcd1b03342f733bdc2967d7589c74e1f6fd2",
     "source": "com.horizon.projects",
     "runtimeCompatibility": "3.0",
     "labelKey": "projects:heading",

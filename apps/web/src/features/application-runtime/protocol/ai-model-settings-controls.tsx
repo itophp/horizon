@@ -131,10 +131,12 @@ export function SaveForm({
   children,
   disabled,
   submit,
+  submitLabel,
 }: {
   children: ReactNode;
   disabled: boolean;
   submit: (form: FormData) => Promise<boolean>;
+  submitLabel?: string;
 }) {
   const { t } = useTranslation("governance");
   const [pending, setPending] = useState(false);
@@ -157,7 +159,7 @@ export function SaveForm({
           <div>
             <Button type="submit">
               <SaveIcon aria-hidden="true" />
-              {t("save")}
+              {submitLabel ?? t("save")}
             </Button>
           </div>
         )}

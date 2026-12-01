@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/jackc/pgx/v5"
+	"horizon/foundation/ai/configuration"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
@@ -396,6 +397,13 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	}
 	for _, candidate := range result {
 		if candidate.ID == app.ID {
+			var agentRefs []string
+			for _, page := range candidate.Protocol.Pages {
+				agentRefs = append(agentRefs, ar.AIAgentReferences(page.Root)...)
+			}
+			if err := configuration.ValidateAgentReferences(ctx, q, p.TenantID, agentRefs); err != nil {
+				return app, err
+			}
 			return candidate, nil
 		}
 	}

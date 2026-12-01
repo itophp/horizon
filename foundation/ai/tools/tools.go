@@ -28,16 +28,27 @@ type Adapter struct {
 	TraceID string
 	Depth   int
 	Observe func(capability, status string)
+	Allow   func(contracts.Definition) bool
+	Refs    []string
 }
 
 // Tools returns the capabilities the caller may use.
 func (a *Adapter) Tools(ctx context.Context) ([]tool.BaseTool, error) {
-	definitions, err := a.Gateway.AgentDefinitions(ctx)
+	load := a.Gateway.AgentDefinitions
+	if a.Refs != nil {
+		load = func(ctx context.Context) ([]contracts.Definition, error) {
+			return a.Gateway.AgentDefinitionsFor(ctx, a.Refs)
+		}
+	}
+	definitions, err := load(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]tool.BaseTool, 0, len(definitions))
 	for _, definition := range definitions {
+		if a.Allow != nil && !a.Allow(definition) {
+			continue
+		}
 		out = append(out, &capabilityTool{definition: definition, adapter: a})
 	}
 	return out, nil

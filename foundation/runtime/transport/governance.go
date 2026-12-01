@@ -83,7 +83,14 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	runtimeModule := &applicationruntime.Module{}
 	automationModule := &automation.Module{Pool: core.Pool, Core: core}
 	navigationModule := navigation.New(core.Pool)
-	entries := (app.CapabilityModules{Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, OutboundMCP: outboundMCP, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule, Navigation: navigationModule}).Entries()
+	var dispatcher *gateway.Gateway
+	agentTools := func(ctx context.Context, refs []string) ([]contracts.Definition, error) {
+		if refs == nil {
+			return dispatcher.AgentDefinitions(ctx)
+		}
+		return dispatcher.AgentDefinitionsFor(ctx, refs)
+	}
+	entries := (app.CapabilityModules{Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, OutboundMCP: outboundMCP, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule, Navigation: navigationModule, AgentTools: agentTools}).Entries()
 	catalog := registry.New(entries)
 	if err := catalog.Err(); err != nil {
 		panic("capability catalog is invalid: " + err.Error())
@@ -104,7 +111,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 			panic("execution plan initialization failed")
 		}
 	}
-	dispatcher := gateway.New(gateway.Options{
+	dispatcher = gateway.New(gateway.Options{
 		Registry: catalog, Identity: core.Identity, Pool: core.Pool, RuntimeCheck: runtimeModule.ValidateInvocation,
 		Approvals: approvals, ApprovalCipher: core, Audit: auditStore, Events: events, Observations: observer,
 	})
@@ -184,6 +191,8 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	agentService.ToolProvider = outbound.AgentTools
 	runtimeModule.GenerateAI = agentService.GenerateRuntimeAI
 	runtimeModule.GenerateAIWithImage = agentService.GenerateRuntimeAIWithImage
+	runtimeModule.ResolveAgent = agentService.ResolveConfiguredAgent
+	runtimeModule.GenerateAgent = agentService.GenerateRuntimeAgent
 	if plugins != nil {
 		plugins.AttachModel(agentService.GenerateProjectImportAI)
 	}

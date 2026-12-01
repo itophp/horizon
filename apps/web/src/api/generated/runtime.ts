@@ -5,7 +5,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:automation",
     version: "1.0.2",
-    digest: "fbb184d1b00afcb2408f3f32c0f9a06e9d458877b3e2f3adaf04cb183afb6576",
+    digest: "e80b813124bac3344f1625e68989d96250b7e3e2395283a10a5cef52f8f40b3a",
     applications: ["automation"],
     dependencies: [],
     base: true,
@@ -267,6 +267,18 @@ export const runtimeDeploymentCandidates = [
   },
   {
     dependencyVersions: [],
+    pluginId: "builtin:ai-usage",
+    version: "1.0.0",
+    digest: "36a81c0af8e9953f9edcc3789ab510555d8d4ae091db3b58e679ce90fdf94fd6",
+    applications: ["ai-usage"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "ai-usage": "ai:usage.title",
+    },
+  },
+  {
+    dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.0",
     digest: "73322e14adab4cccea3e3c2f59518f4c34b347708830e5f1fdf7ef5424ab289b",
@@ -281,7 +293,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.1",
-    digest: "3e28eed55616543fd950c1964c330157044af8bb3b72dfb81dbe2909aefc0d05",
+    digest: "e10e1abfc101be23e6b35576d0e8498b028a2dc2984872807430b7fe3354a7bb",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -293,7 +305,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.2",
-    digest: "54a9a909958ab20445d7f909d3256a4847dd3461f7b69f2110f7bcc7927b0449",
+    digest: "49512deaaba99e1a07c640df96b06e98cf9c546be5156a3438d55a581f96b5fb",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -305,7 +317,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.3",
-    digest: "ec0cd41ed9122ece4605417de6cfc57d4378296df8de11914cdecdd3c7b11cea",
+    digest: "ccaf4d58ecabf2561485d53f0ed0fe8165ff3ac92d2dbff3ae248eb81c46a692",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -317,7 +329,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.4",
-    digest: "ce3c13257b3b07c8d8a6cbb3559ab7d524446c4934d21d8e1c07a5a259d9503e",
+    digest: "f5744ff8478d3708428770652a7b9f15f09d92a7b9d3b54fac95c87063e92fb6",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -329,7 +341,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.5",
-    digest: "b2a810453513c66b31f485fb44954ae8c0ae4d42ccbe09f7632e3d923c27d6d3",
+    digest: "7fba9d519026b06aa1125fcdc6e9443e10b626345c3a1e8d3719b105dbb05fd1",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -341,7 +353,31 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.6",
-    digest: "5ef3e9f160d79b6481c261e0d2dd4cca7919b568cb4f4e25b6b7f5b30828efce",
+    digest: "48b0ea998db749077fda6f9ab234e84dc1118802ad7bc2a7fc4e740169662847",
+    applications: ["ai-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "ai-settings": "governance:aiSettings.title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:ai-settings",
+    version: "1.0.7",
+    digest: "d655af97c39b78734ae3be75784eb53ebe20ab69af2b1b65f571a1a803a8499a",
+    applications: ["ai-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "ai-settings": "governance:aiSettings.title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:ai-settings",
+    version: "1.0.8",
+    digest: "7714adca707e4305eb4baaea804b04299921b50e0b020d42c00bd2c9c1a2e6d7",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -391,7 +427,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:knowledge",
     version: "1.0.0",
-    digest: "46816b43c2fe694651c69d3a062efdebd22841250f2708431229dd465c68ab98",
+    digest: "8d1be8a80de3dab4db20353a13a880425b04d04e4f94d051b8b5bed3ccbc17e2",
     applications: ["knowledge"],
     dependencies: [],
     base: true,
@@ -427,7 +463,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.1",
-    digest: "ea0ecbba379497a8f6254213253ba988ec2addf9817013b88af17f320caa0838",
+    digest: "015203781961312c1531f356c77a9f6618146e608866490b4254dbaed1c19404",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -439,7 +475,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.2",
-    digest: "c1b3b66b6498b6c48ac1da7c009a918696cb6a9385c2c58e53a2b33c8a8d996e",
+    digest: "b13802b05bc415a5718ba02d403bbe38049528f2cf54f1b3deabbe993f223cef",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -451,7 +487,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.3",
-    digest: "70070174493c08aa5209a585482c78c6ee74307284b5c10bf3bc3b870977e096",
+    digest: "148143ef91abdd193a78b36d5fef8afffba7c32db81bfbcb88d65585f7dc9037",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -463,7 +499,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.4",
-    digest: "cf0797ee5893f8f47aea22a15b2afec023a8c50ab5b1da9a25e6fc5804fc1bb8",
+    digest: "c693e030f66544ed2cc5e3d311dd683733bb133044fbf98273a34d0126eece96",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.5",
+    digest: "57807fafc38d3bc75ceb9949ba21b0a8692cf93ce1e108ef028cd285786e95fa",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -993,6 +1041,51 @@ export const runtimeUIContracts = [
       "Preserve presentation; Gateway rechecks every provider and action.",
     example:
       '{"type":"element","id":"ai-model-settings","element":{"kind":"ai-model-settings","version":"1.0"}}',
+  },
+  {
+    name: "ai-usage-dashboard",
+    version: "1.0",
+    category: "element",
+    description: "Trusted ApplicationRuntime protocol element contract.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":null,"required":null,"type":"object"}',
+    slots: [],
+    events: [],
+    binding: "",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"type":"element","id":"ai-usage-dashboard","element":{"kind":"ai-usage-dashboard","version":"1.0"}}',
+  },
+  {
+    name: "ai-agent-settings",
+    version: "1.0",
+    category: "element",
+    description: "Trusted ApplicationRuntime protocol element contract.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":{"canBind":{"type":"boolean"},"canPublish":{"type":"boolean"}},"required":null,"type":"object"}',
+    slots: [],
+    events: ["publish", "bind"],
+    binding: "data",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"type":"element","id":"ai-agent-settings","element":{"kind":"ai-agent-settings","version":"1.0"}}',
+  },
+  {
+    name: "ai-agent-bindings",
+    version: "1.0",
+    category: "element",
+    description: "Trusted ApplicationRuntime protocol element contract.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":{"canBind":{"type":"boolean"}},"required":null,"type":"object"}',
+    slots: [],
+    events: ["bind"],
+    binding: "data",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"type":"element","id":"ai-agent-bindings","element":{"kind":"ai-agent-bindings","version":"1.0"}}',
   },
   {
     name: "settings-panel",
@@ -2373,6 +2466,12 @@ export const runtimeProtocolRoutes = [
     permission: "authenticated",
   },
   {
+    applicationId: "ai-usage",
+    pageId: "ai-usage.home",
+    route: "/ai/usage",
+    permission: "ai.usage.summary",
+  },
+  {
     applicationId: "analytics",
     pageId: "analytics.dashboard",
     route: "/analytics",
@@ -2605,6 +2704,8 @@ export interface RuntimeAIColumn {
 }
 export interface RuntimeAIAnalysisSpec {
   action: string;
+  agentSlot?: string;
+  agentRef?: string;
   prompt: string;
   input: RuntimeAIDataInput[];
 }
@@ -3000,6 +3101,8 @@ export interface RuntimeAIFormAssistant {
   defaultExpanded?: boolean;
   labelKey: string;
   action: string;
+  agentSlot?: string;
+  agentRef?: string;
   inputFields: string[];
   targetFields: string[];
   prompt: string;
@@ -3230,6 +3333,8 @@ export const runtimeAIColumnSchema: z.ZodType<RuntimeAIColumn> = z
 export const runtimeAIAnalysisSpecSchema: z.ZodType<RuntimeAIAnalysisSpec> = z
   .object({
     action: z.string(),
+    agentSlot: z.string().optional(),
+    agentRef: z.string().optional(),
     prompt: z.string(),
     input: z.array(z.lazy(() => runtimeAIDataInputSchema)),
   })
@@ -3686,6 +3791,8 @@ export const runtimeAIFormAssistantSchema: z.ZodType<RuntimeAIFormAssistant> = z
     defaultExpanded: z.boolean().optional(),
     labelKey: z.string(),
     action: z.string(),
+    agentSlot: z.string().optional(),
+    agentRef: z.string().optional(),
     inputFields: z.array(z.string()),
     targetFields: z.array(z.string()),
     prompt: z.string(),

@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"horizon/foundation/ai/usage"
 	genassistant "horizon/foundation/gen/assistant"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 )
@@ -188,6 +190,7 @@ func (s *Service) Chat(ctx context.Context, payload *genassistant.ChatPayload) (
 	if !cfg.Enabled || !cfg.Configured() {
 		return nil, governance.Problem("unavailable")
 	}
+	ctx = usage.WithRecorder(usage.WithOrigin(ctx, "assistant"), s.Q)
 	if cfg.Protocol == governance.ChatCompletions {
 		return chatCompletion(ctx, cfg, payload)
 	}
@@ -224,7 +227,7 @@ func (s *Service) send(ctx context.Context, cfg governance.AIModel, raw []byte) 
 	if client == nil {
 		client = &http.Client{Timeout: 100 * time.Second}
 	}
-	response, err := client.Do(req)
+	response, err := usage.Instrument(client, cfg.ProviderID, cfg.Name, gateway.AIModelConfiguration(cfg.ProviderID, cfg.Profile, cfg.Protocol, cfg.Name, cfg.BaseURL), ctx).Do(req)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, governance.Problem("unavailable")

@@ -56,6 +56,7 @@ var frameworkDomains = map[string]frameworkDomain{
 	"dictionaries":   {application: frameworkApplications["system"], module: "dictionary"},
 	"files":          {application: frameworkApplications["system"], module: "file"},
 	"notification":   {application: frameworkApplications["system"], module: "notification"},
+	"aiUsage":        {application: frameworkApplications["ai"], module: "usage"},
 	"aiConfig":       {application: frameworkApplications["ai"], module: "config"},
 	"knowledge":      {application: frameworkApplications["ai"], module: "knowledge"},
 	"documents":      {application: frameworkApplications["ai"], module: "document"},
@@ -120,6 +121,8 @@ func builtinPermissionPolicies() map[string]permissionPolicy {
 			add(resource+":"+action, "system", resource, action, scope, temporary)
 		}
 	}
+	add("aiUsage:read", "system", "aiUsage", "read", true, false)
+	add("aiUsage:export", "system", "aiUsage", "export", true, false)
 	for _, action := range []string{"read", "update"} {
 		add("aiConfig:"+action, "system", "aiConfig", action, false, false)
 	}

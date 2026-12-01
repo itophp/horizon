@@ -2,7 +2,7 @@ import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
-import { Activity, Clock } from "lucide-react";
+import { Activity, ChartColumn, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -166,6 +166,16 @@ export function AiPage() {
           >
             <Activity aria-hidden />
             {t("runtime:ai.observations.title")}
+          </Button>
+        )}
+        {session.permissions.includes("ai.usage.summary") && (
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link to="/ai/usage" />}
+          >
+            <ChartColumn aria-hidden />
+            {t("ai:usage.title")}
           </Button>
         )}
         {canManageAutomation && (

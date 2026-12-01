@@ -3,11 +3,13 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
+	"horizon/foundation/ai/usage"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
@@ -47,6 +49,10 @@ func (e *Engine) agent(ctx context.Context, s Step, args contracts.Input, onInte
 	if state.Manifest.PlanResult != "" && !e.planAgentToolsAllowed(s, p, state.Manifest.PlanCapability) {
 		return nil, contracts.Problem("forbidden")
 	}
+	ctx = usage.WithAttribution(ctx, usage.Attribution{
+		Agent: state.Manifest.Definition.Name + "/" + s.ID, Version: state.Manifest.Definition.Version,
+		Origin: "workflow", Scene: s.ID, RunRef: fmt.Sprintf("workflow:%d", state.ID),
+	})
 	model, err := e.AgentModel(ctx)
 	if err != nil {
 		return nil, err

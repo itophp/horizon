@@ -122,6 +122,31 @@ func (c *Core) ResolveAIModel(ctx context.Context, p *identity.Principal, use AI
 	return c.resolveAIModel(p.TenantID, snapshot.Values(), use)
 }
 
+// AgentModelProfileExists validates model references without opening credentials.
+func AgentModelProfileExists(snapshot AIConfiguration, profile string) bool {
+	if profile == "" {
+		return true
+	}
+	model, _, err := aiModelProfile(snapshot.Values(), profile, ModelWorkspace)
+	return err == nil && (model.Type == ModelText || model.Type == ModelMultimodal) && model.Name != ""
+}
+
+// ResolveAgentModel preserves the entry point's configured route when the
+// agent inherits its model.
+func (c *Core) ResolveAgentModel(ctx context.Context, p *identity.Principal, use AIModelUse, profile string) (AIModel, error) {
+	if profile == "" {
+		return c.ResolveAIModel(ctx, p, use)
+	}
+	if p == nil || p.Account == nil {
+		return AIModel{}, Problem("forbidden")
+	}
+	snapshot, err := LoadAIConfiguration(ctx, c.Q, p.TenantID)
+	if err != nil {
+		return AIModel{}, err
+	}
+	return c.resolveAIModelProfile(p.TenantID, snapshot.Values(), use, profile)
+}
+
 func aiModelValue(values map[string]Value, key string) string {
 	value, _ := String(values[key].Raw)
 	return strings.TrimSpace(value)
@@ -136,7 +161,11 @@ func selectedAIModel(values map[string]Value, use AIModelUse) string {
 }
 
 func (c *Core) resolveAIModel(tenant string, values map[string]Value, use AIModelUse) (AIModel, error) {
-	m, credentialKey, err := aiModelProfile(values, selectedAIModel(values, use), use)
+	return c.resolveAIModelProfile(tenant, values, use, selectedAIModel(values, use))
+}
+
+func (c *Core) resolveAIModelProfile(tenant string, values map[string]Value, use AIModelUse, profile string) (AIModel, error) {
+	m, credentialKey, err := aiModelProfile(values, profile, use)
 	if err != nil {
 		return AIModel{}, err
 	}

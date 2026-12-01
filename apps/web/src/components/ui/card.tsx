@@ -1,22 +1,32 @@
 import * as React from "react";
+import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
 
 function Card({
   className,
+  render,
   size = "default",
+  variant = "default",
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
-  return (
-    <div
-      data-slot="card"
-      data-size={size}
-      className={cn(
-        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+}: useRender.ComponentProps<"div"> & {
+  size?: "default" | "sm";
+  variant?: "default" | "flush";
+}) {
+  return useRender({
+    defaultTagName: "div",
+    render,
+    state: { slot: "card", size },
+    props: {
+      className: cn(
+        "group/card rounded-xl bg-card ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] data-[size=sm]:[--card-spacing:--spacing(3)]",
+        variant === "flush"
+          ? "min-w-0"
+          : "flex flex-col gap-(--card-spacing) overflow-hidden py-(--card-spacing) text-sm text-card-foreground has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className,
-      )}
-      {...props}
-    />
-  );
+      ),
+      ...props,
+    },
+  });
 }
 
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {

@@ -170,7 +170,7 @@ func TestAIConfigurationSavesImmediatelyWithIndependentPermissions(t *testing.T)
 
 func assertAISettingsPublished(t *testing.T, client iamClient) {
 	t.Helper()
-	for id, version := range map[string]string{"system-settings": "1.0.7", "ai-settings": "1.0.4"} {
+	for id, version := range map[string]string{"system-settings": "1.0.7", "ai-settings": "1.0.8"} {
 		active := invokeCapability(t, client, "application.runtime.resolve", map[string]any{
 			"input": map[string]any{"applicationId": id},
 		})
@@ -182,8 +182,13 @@ func assertAISettingsPublished(t *testing.T, client iamClient) {
 			t.Fatal(application["applicationVersion"])
 		}
 		pages := application["protocol"].(map[string]any)["pages"].([]any)
-		if len(pages) != 1 {
-			t.Fatalf("%s: expected one page, got %d", id, len(pages))
+		wantPages := 1
+		if id == "system-settings" {
+			// The legacy page is still part of this versioned application.
+			wantPages = 2
+		}
+		if len(pages) != wantPages {
+			t.Fatalf("%s: expected %d pages, got %d", id, wantPages, len(pages))
 		}
 		view := pages[0].(map[string]any)
 		raw, err := json.Marshal(view)
@@ -214,7 +219,7 @@ func assertAISettingsPublished(t *testing.T, client iamClient) {
 				t.Fatalf("AI configuration uses legacy system settings: %s", obsolete)
 			}
 		}
-		for _, field := range []string{`"ai-model-settings"`, `"agent.enabled"`, `"knowledge.embedding.profile"`, `"ai.config.save@1.0.0"`} {
+		for _, field := range []string{`"ai-model-settings"`, `"agent.enabled"`, `"knowledge.embedding.profile"`, `"ai.config.save@1.0.0"`, `"ai-agent-settings"`, `"ai.config.agent.publish@1.0.0"`, `"ai.config.agent.bind@1.0.0"`} {
 			if !bytes.Contains(raw, []byte(field)) {
 				t.Errorf("AI configuration page is missing %s", field)
 			}

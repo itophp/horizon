@@ -1,10 +1,13 @@
 package app
 
 import (
+	"context"
+
 	"horizon/foundation/ai/automation"
 	"horizon/foundation/ai/configuration"
 	"horizon/foundation/ai/harness"
 	"horizon/foundation/ai/knowledge"
+	"horizon/foundation/ai/usage"
 	"horizon/foundation/integrations/mcp"
 	"horizon/foundation/integrations/mcp/outbound"
 	ar "horizon/foundation/kernel/applicationruntime"
@@ -40,6 +43,7 @@ type CapabilityModules struct {
 	Knowledge      *knowledge.Service
 	Memory         *memory.Module
 	Navigation     *navigation.Module
+	AgentTools     func(context.Context, []string) ([]contracts.Definition, error)
 }
 
 func (m CapabilityModules) Entries() []registry.Entry {
@@ -86,7 +90,15 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	entries = append(entries, (&orchestration.Module{Engine: m.Orchestration}).Entries()...)
 	entries = append(entries, m.Core.Identity.Entries()...)
 	entries = append(entries, settings.New(m.Core).Entries()...)
-	entries = append(entries, configuration.Entries(m.Core)...)
+	entries = append(entries, configuration.Entries(m.Core, func(name, version string) (registry.Entry, bool) {
+		for _, entry := range entries {
+			if entry.Definition.Name == name && entry.Definition.Version == version {
+				return entry, true
+			}
+		}
+		return registry.Entry{}, false
+	}, m.AgentTools)...)
+	entries = append(entries, usage.Entries(m.Core)...)
 	entries = append(entries, dictionaries.New(m.Core).Entries()...)
 	entries = append(entries, fileService.Entries()...)
 	entries = append(entries, notifications.New(m.Core).Entries()...)
@@ -163,8 +175,8 @@ func RuntimeContributions(registration Registration) []ar.ApplicationV2 {
 		legacySystemSettingsApplication(), systemSettingsApplication("1.0.1"), systemSettingsApplication("1.0.2"),
 		systemSettingsApplication("1.0.3"), systemSettingsApplication("1.0.4"), systemSettingsApplication("1.0.5"),
 		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"),
-		legacyAISettingsApplication(), activeAISettingsApplication("1.0.1"), activeAISettingsApplication("1.0.2"), activeAISettingsApplication("1.0.3"),
-		activeAISettingsApplication("1.0.4"), activeAISettingsApplication("1.0.5"), activeAISettingsApplication("1.0.6"),
+		aiUsageApplication(), legacyAISettingsApplication(), activeAISettingsApplication("1.0.1"), activeAISettingsApplication("1.0.2"), activeAISettingsApplication("1.0.3"),
+		activeAISettingsApplication("1.0.4"), activeAISettingsApplication("1.0.5"), activeAISettingsApplication("1.0.6"), activeAISettingsApplication("1.0.7"), activeAISettingsApplication("1.0.8"),
 	}
 	contributions = append(contributions, registration.Applications...)
 	if plugins := registration.Plugins; plugins != nil {

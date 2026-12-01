@@ -3,13 +3,13 @@ package configuration
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"maps"
 	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -30,7 +30,7 @@ type saveInput struct {
 	Changes      []change `json:"changes"`
 }
 
-func Entries(core *governance.Core) []registry.Entry {
+func Entries(core *governance.Core, lookup func(string, string) (registry.Entry, bool), discover func(context.Context, []string) ([]contracts.Definition, error)) []registry.Entry {
 	revision := contracts.Int(0, 1<<40)
 	entry := contracts.Object(map[string]*contracts.Schema{
 		"key": {Type: "string"}, "value": {Type: "string"}, "configured": {Type: "boolean"}, "overridden": {Type: "boolean"},
@@ -42,7 +42,7 @@ func Entries(core *governance.Core) []registry.Entry {
 		"key": contracts.Str(1, 100), "operation": contracts.Enum("set", "reset", "clear"),
 		"value": contracts.ConfidentialField(contracts.Str(0, 4096)),
 	}, "key", "operation")
-	return []registry.Entry{
+	entries := []registry.Entry{
 		{
 			Definition: contracts.Definition{
 				Name: "ai.config.read", Version: "1.0.0", Title: "Read AI configuration",
@@ -50,22 +50,58 @@ func Entries(core *governance.Core) []registry.Entry {
 				Domain:      "aiConfig", Entity: "ai_configuration", Permission: ReadPermission,
 				Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 				Executor: "go:ai.config.read", TransientResult: true,
-				Input: contracts.Object(nil),
+				Input: contracts.Object(map[string]*contracts.Schema{
+					"toolSearch": agentToolSearchSchema(),
+					"agentSearch": contracts.Object(map[string]*contracts.Schema{
+						"keyword": contracts.Str(0, 120), "selected": contracts.Str(1, 75),
+					}),
+				}),
 				Output: contracts.Object(map[string]*contracts.Schema{
 					"revision": revision, "entries": {Type: "array", Items: entry},
-					"embeddingModels": {Type: "array", Items: option},
+					"embeddingModels":  {Type: "array", Items: option},
+					"agents":           {Type: "array", Items: agentSchema()},
+					"agentBindings":    {Type: "array", Items: bindingSchema()},
+					"agentToolOptions": {Type: "array", Items: agentToolOptionSchema()},
+					"agentOptions": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
+						"ref": {Type: "string"}, "name": {Type: "string"}, "version": contracts.Int(1, 256),
+					}, "ref", "name", "version")},
 				}, "revision", "entries"),
 			},
-			Handler: contracts.Handler{Execute: func(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
+			Handler: contracts.Handler{Execute: func(ctx context.Context, input contracts.Input) (contracts.Output, error) {
 				p, scope, err := core.Identity.Authorize(ctx, "ai.config.read", true)
 				if err != nil || !scope.All {
 					return contracts.Output{}, contracts.Problem("forbidden")
+				}
+				meta, _ := gateway.CurrentInvocation(ctx)
+				human := meta.Origin == contracts.OriginHumanUI && p.MachineCredentialID() == ""
+				if (input["toolSearch"] != nil || input["agentSearch"] != nil) && !human {
+					return contracts.Output{}, contracts.Problem("forbidden")
+				}
+				if input["toolSearch"] != nil {
+					return searchAgentTools(ctx, input, lookup, discover)
 				}
 				snapshot, err := governance.LoadAIConfiguration(ctx, core.Q, p.TenantID)
 				if err != nil {
 					return contracts.Output{}, contracts.Problem(governance.Code(err))
 				}
-				return readable(snapshot), nil
+				if !human {
+					return readable(snapshot), nil
+				}
+				catalog, err := readAgents(snapshot)
+				if err != nil {
+					return contracts.Output{}, err
+				}
+				if input["agentSearch"] != nil {
+					return catalog.searchVersions(input)
+				}
+				out := readable(snapshot)
+				bindings := make([]map[string]string, 0, len(catalog.Bindings))
+				for _, slot := range slices.Sorted(maps.Keys(catalog.Bindings)) {
+					bindings = append(bindings, map[string]string{"slot": slot, "ref": catalog.Bindings[slot]})
+				}
+				out.Data.(map[string]any)["agents"] = catalog.Agents
+				out.Data.(map[string]any)["agentBindings"] = bindings
+				return out, nil
 			}},
 		},
 		{
@@ -86,6 +122,7 @@ func Entries(core *governance.Core) []registry.Entry {
 			}},
 		},
 	}
+	return append(entries, agentEntries(core, lookup)...)
 }
 
 func readable(snapshot governance.AIConfiguration) contracts.Output {
@@ -132,23 +169,7 @@ func save(ctx context.Context, core *governance.Core, tx pgx.Tx, in contracts.In
 	if err := governance.ValidateAIModelChanges(before, snapshot.Values()); err != nil {
 		return contracts.Output{}, contracts.Problem(governance.Code(err))
 	}
-	raw, err := json.Marshal(snapshot.Overrides)
-	if err != nil {
-		return contracts.Output{}, contracts.Problem("internal")
-	}
-	revision, err := q.AIConfigurationSave(ctx, dbgen.AIConfigurationSaveParams{
-		TenantID: p.TenantID, BaseRevision: input.BaseRevision, ValuesJson: raw,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return contracts.Output{}, contracts.Problem("conflict")
-	}
-	if err != nil {
-		return contracts.Output{}, contracts.Problem(governance.Code(err))
-	}
-	data := map[string]any{"revision": revision}
-	return contracts.Output{Data: data, Events: []contracts.Event{{
-		Type: "ai.config.changed", AggregateType: "ai_configuration", AggregateID: p.TenantID, Payload: data,
-	}}}, nil
+	return commitConfiguration(ctx, q, p.TenantID, snapshot)
 }
 
 func applyChanges(core *governance.Core, tenant string, overrides map[string]json.RawMessage, changes []change) error {

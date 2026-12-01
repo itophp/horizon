@@ -40,6 +40,35 @@ type AiConversation struct {
 	UpdatedAt  pgtype.Timestamptz
 }
 
+type AiModelUsage struct {
+	ID                 pgtype.UUID
+	TenantID           string
+	AccountID          int64
+	DepartmentID       int64
+	IdentityBindingID  string
+	OrganizationID     int64
+	Portal             string
+	Agent              string
+	AgentVersion       string
+	Origin             string
+	Scene              string
+	RunRef             string
+	SessionRef         string
+	InvocationID       string
+	Provider           string
+	Model              string
+	ModelConfiguration string
+	StartedAt          pgtype.Timestamptz
+	FinishedAt         pgtype.Timestamptz
+	Status             string
+	InputTokens        pgtype.Int8
+	OutputTokens       pgtype.Int8
+	TotalTokens        pgtype.Int8
+	CachedTokens       pgtype.Int8
+	ReasoningTokens    pgtype.Int8
+	HttpStatus         pgtype.Int4
+}
+
 type AiRun struct {
 	ID                 int64
 	TenantID           string

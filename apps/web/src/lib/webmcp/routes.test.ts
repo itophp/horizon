@@ -39,3 +39,11 @@ it("inventories every declared route and identifies parameterized pages", () => 
   });
   expect(findWebMcpRoute("/files/123/other")).toBeUndefined();
 });
+
+it("requires usage read permission and disables WebMCP on the AI usage route", () => {
+  expect(findWebMcpRoute("/ai/usage")).toMatchObject({
+    module: "ai",
+    permission: "ai.usage.summary",
+    connected: false,
+  });
+});

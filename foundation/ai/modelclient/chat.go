@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"horizon/foundation/ai/usage"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 
 	"github.com/cloudwego/eino-ext/components/model/openai"
@@ -22,7 +24,7 @@ func NewChat(ctx context.Context, cfg governance.AIModel) (*openai.ChatModel, er
 		return nil, governance.Problem("unavailable")
 	}
 	config := &openai.ChatModelConfig{
-		BaseURL: cfg.BaseURL, APIKey: cfg.Token, Model: cfg.Name, HTTPClient: client,
+		BaseURL: cfg.BaseURL, APIKey: cfg.Token, Model: cfg.Name, HTTPClient: usage.Instrument(client, cfg.ProviderID, cfg.Name, gateway.AIModelConfiguration(cfg.ProviderID, cfg.Profile, cfg.Protocol, cfg.Name, cfg.BaseURL), ctx),
 	}
 	if cfg.ProviderID == "deepseek" {
 		// Tool loops do not require provider-specific reasoning history.
