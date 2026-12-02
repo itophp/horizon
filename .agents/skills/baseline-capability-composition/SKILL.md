@@ -16,7 +16,7 @@ description: "决定一个功能拆成哪些能力、能力如何互调及如何
 
 ## 先发现已有能力
 
-分析能力和编排契约时，必须先用 Horizon CLI。发现条目可分别运行 `./horizon-cli capability`、`./horizon-cli workflow` 或 `./horizon-cli graph`。需要批量读取完整定义时加 `--full`，分析具体契约时用对应的 `schema <name@version>`。省略标识可读类型规范。二进制与工作树不一致时用 `go run ./foundation/cmd/horizon-cli` 执行相同参数，再用源定义与候选校验确认业务语义。
+分析能力和编排契约时，必须先用 Horizon CLI。发现条目可分别运行 `./horizon-cli capability`、`./horizon-cli workflow` 或 `./horizon-cli graph`。需要批量读取完整定义时加 `--full`，分析具体契约时用对应的 `schema <name@version>`。省略标识可读类型规范。二进制与工作树不一致时用 `go run ./cmd/horizon-cli` 执行相同参数，再用源定义与候选校验确认业务语义。
 
 先按 [能力复用优先](../../../docs/agent-workflow.md#能力复用优先先发现再复用最后新增) 搜索现有动作、对象、Definition/Schema 与测试，检查权限范围及事务/事件语义。已有完整动作直接复用；已有原子能力可满足时经 Gateway 组合；差异可兼容时在原模块扩展并维护消费者；存在独立语义缺口才新增。记录已有候选及不适用原因，不仅凭名称判断重复或可用。
 
@@ -105,7 +105,7 @@ Gateway 已提供 CurrentInvocation / ChildKey，嵌套 Invoke 强制 OriginCapa
 先阅读 [完整示例](../../../docs/orchestration-example.md) 和 [Schema 路线](../../../docs/agent-generation-plan.md)。`docs/generated/workflows/workflow.schema.json`、`*.workflow.json` 从纯规格包 `foundation/kernel/workflow/spec` 的 Go Definition/Step 与共享常量生成，禁止手改导出文件。
 
 1. 先选原子动作与权限边界；字段、版本、依赖使用当前能力目录，不猜能力名称。
-2. 候选 JSON 用 `./scripts/go.sh run ./cmd/workflowcheck -file <文件>` 校验（脚本工作目录 foundation）。它不执行也不注册定义；结构合法不代表授权、SQL 范围或业务顺序正确。
+2. 候选 JSON 用 `./scripts/go.sh run ../cmd/workflowcheck -file <文件>` 校验（脚本工作目录 foundation）。它不执行也不注册定义；结构合法不代表授权、SQL 范围或业务顺序正确。
 3. 流程运行源仍是 Go Definition；编辑源后 `./horizon-cli generate-workflows`。字段映射/DependsOn 决定顺序，Reads/Writes 检查冲突，不自动猜顺序。
 4. `./horizon-cli check-workflows` 校验结构/目录/依赖/预算，`./horizon-cli check-generated` 拦截漂移。阶段验收 ci-fast；完整参考的数据库验收用 `./horizon-cli test-orchestration-example`。
 5. 参数类型、Schema、目录、语义和 Gateway 各守一层；禁止生成第二份权限/审批策略或新的任意 JSON 执行入口。

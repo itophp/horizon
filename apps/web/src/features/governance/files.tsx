@@ -27,6 +27,7 @@ import {
 } from "@/features/identity/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useGovKey, useGovTask, NoAccess, downloadContent } from "./shared";
 export async function downloadFile(id: number) {
   const r = await filesContent(id);
@@ -116,12 +117,12 @@ export function FilesPage() {
       ) : q.error ? (
         <ErrorBanner error={q.error} />
       ) : (
-        <section className="admin-panel entity-card">
+        <Card render={<section />} variant="flush" className="entity-card">
           <DataTable
             rows={q.data?.status === 200 ? q.data.data : []}
             columns={columns}
           />
-        </section>
+        </Card>
       )}
       {upload && <UploadDialog onClose={() => setUpload(false)} />}{" "}
       {remove && (

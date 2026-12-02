@@ -75,6 +75,31 @@ WHERE p.tenant_id=$1
  AND ($3::text = '' OR p.status = $3)
  AND ($4::text = '' OR p.priority = $4)
  AND ($5::text = '' OR p.name ILIKE '%'||$5||'%' OR p.code ILIKE '%'||$5||'%')
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset($6::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'name' THEN to_jsonb(p.name)
+     WHEN 'code' THEN to_jsonb(p.code)
+     WHEN 'status' THEN to_jsonb(p.status)
+     WHEN 'priority' THEN to_jsonb(p.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(p.due_date, 'YYYY-MM-DD'))
+     WHEN 'taskCount' THEN to_jsonb((SELECT count(*) FROM project_tasks pt WHERE pt.tenant_id=p.tenant_id AND pt.project_id=p.id))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.key='keyword' THEN
+       (strpos(lower(p.name), lower(f.value #>> '{}')) > 0 OR
+        strpos(lower(p.code), lower(f.value #>> '{}')) > 0) = (f.condition='contains')
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
 `
 
 type ProjectCountParams struct {
@@ -83,6 +108,7 @@ type ProjectCountParams struct {
 	StatusFilter   string
 	PriorityFilter string
 	Keyword        string
+	Filters        []byte
 }
 
 func (q *Queries) ProjectCount(ctx context.Context, arg ProjectCountParams) (int64, error) {
@@ -92,6 +118,7 @@ func (q *Queries) ProjectCount(ctx context.Context, arg ProjectCountParams) (int
 		arg.StatusFilter,
 		arg.PriorityFilter,
 		arg.Keyword,
+		arg.Filters,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -204,7 +231,32 @@ WHERE p.tenant_id=$1
  AND ($3::text = '' OR p.status = $3)
  AND ($4::text = '' OR p.priority = $4)
  AND ($5::text = '' OR p.name ILIKE '%'||$5||'%' OR p.code ILIKE '%'||$5||'%')
-ORDER BY CASE WHEN $6::text='name:asc' THEN p.name END ASC, p.id DESC LIMIT $8 OFFSET $7
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset($6::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'name' THEN to_jsonb(p.name)
+     WHEN 'code' THEN to_jsonb(p.code)
+     WHEN 'status' THEN to_jsonb(p.status)
+     WHEN 'priority' THEN to_jsonb(p.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(p.due_date, 'YYYY-MM-DD'))
+     WHEN 'taskCount' THEN to_jsonb((SELECT count(*) FROM project_tasks pt WHERE pt.tenant_id=p.tenant_id AND pt.project_id=p.id))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.key='keyword' THEN
+       (strpos(lower(p.name), lower(f.value #>> '{}')) > 0 OR
+        strpos(lower(p.code), lower(f.value #>> '{}')) > 0) = (f.condition='contains')
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
+ORDER BY CASE WHEN $7::text='name:asc' THEN p.name END ASC, p.id DESC LIMIT $9 OFFSET $8
 `
 
 type ProjectListParams struct {
@@ -213,6 +265,7 @@ type ProjectListParams struct {
 	StatusFilter   string
 	PriorityFilter string
 	Keyword        string
+	Filters        []byte
 	SortKey        string
 	PageOffset     int32
 	MaxRows        int32
@@ -247,6 +300,7 @@ func (q *Queries) ProjectList(ctx context.Context, arg ProjectListParams) ([]Pro
 		arg.StatusFilter,
 		arg.PriorityFilter,
 		arg.Keyword,
+		arg.Filters,
 		arg.SortKey,
 		arg.PageOffset,
 		arg.MaxRows,
@@ -850,6 +904,26 @@ WHERE t.tenant_id=$1 AND t.project_id=$2
  AND ($5::bigint = 0 OR t.assignee_id = $5)
  AND ($6::text = '' OR t.status = $6)
  AND ($7::text = '' OR strpos(lower(t.title),lower($7))>0)
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset($8::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'title' THEN to_jsonb(t.title)
+     WHEN 'status' THEN to_jsonb(t.status)
+     WHEN 'priority' THEN to_jsonb(t.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(t.due_date, 'YYYY-MM-DD'))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
 `
 
 type ProjectTaskCountParams struct {
@@ -860,6 +934,7 @@ type ProjectTaskCountParams struct {
 	AssigneeFilter int64
 	StatusFilter   string
 	Keyword        string
+	Filters        []byte
 }
 
 func (q *Queries) ProjectTaskCount(ctx context.Context, arg ProjectTaskCountParams) (int64, error) {
@@ -871,6 +946,7 @@ func (q *Queries) ProjectTaskCount(ctx context.Context, arg ProjectTaskCountPara
 		arg.AssigneeFilter,
 		arg.StatusFilter,
 		arg.Keyword,
+		arg.Filters,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -991,7 +1067,27 @@ WHERE t.tenant_id=$1 AND t.project_id=$2
  AND ($5::bigint = 0 OR t.assignee_id = $5)
  AND ($6::text = '' OR t.status = $6)
  AND ($7::text = '' OR strpos(lower(t.title),lower($7))>0)
-ORDER BY t.id DESC LIMIT $9 OFFSET $8
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset($8::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'title' THEN to_jsonb(t.title)
+     WHEN 'status' THEN to_jsonb(t.status)
+     WHEN 'priority' THEN to_jsonb(t.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(t.due_date, 'YYYY-MM-DD'))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
+ORDER BY t.id DESC LIMIT $10 OFFSET $9
 `
 
 type ProjectTaskListParams struct {
@@ -1002,6 +1098,7 @@ type ProjectTaskListParams struct {
 	AssigneeFilter int64
 	StatusFilter   string
 	Keyword        string
+	Filters        []byte
 	PageOffset     int32
 	MaxRows        int32
 }
@@ -1029,6 +1126,7 @@ func (q *Queries) ProjectTaskList(ctx context.Context, arg ProjectTaskListParams
 		arg.AssigneeFilter,
 		arg.StatusFilter,
 		arg.Keyword,
+		arg.Filters,
 		arg.PageOffset,
 		arg.MaxRows,
 	)

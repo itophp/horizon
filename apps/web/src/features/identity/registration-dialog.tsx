@@ -1,5 +1,6 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
-import { Check, LoaderCircle, Mail, X } from "lucide-react";
+import { Check, Mail, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   applicationCompleteRegistration,
@@ -176,7 +177,7 @@ export function RegistrationDialog({
             </Button>
             <Button type="submit" disabled={pending}>
               {pending ? (
-                <LoaderCircle className="animate-spin" />
+                <Spinner aria-hidden className="animate-spin" />
               ) : stage === "request" ? (
                 <Mail />
               ) : (

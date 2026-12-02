@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/badge";
+import { EmptyDescription } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import { PageHeading } from "@/components/shared/page-heading";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -7,10 +10,11 @@ import {
 } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Play, RefreshCw, Square } from "lucide-react";
+import { Play, RefreshCw, Square } from "lucide-react";
 import {
   capabilityApprovals,
   capabilityDecide,
@@ -139,6 +143,10 @@ export function OrchestrationPage() {
     retry: false,
   });
   const workflows = workflowsOf(list.data);
+  const searchTerm = search.toLowerCase();
+  const visibleWorkflows = workflows.filter((item) =>
+    `${item.name}@${item.version}`.toLowerCase().includes(searchTerm),
+  );
   const selected: WorkflowSummary | undefined =
     workflows.find((item) => `${item.name}@${item.version}` === picked) ??
     workflows[0];
@@ -165,13 +173,13 @@ export function OrchestrationPage() {
   return (
     <>
       <PageHeading title={t("title")}>
-        <span className="ai-badge">
+        <Badge variant="outline" className="ai-badge">
           {t("summary.workflows", { total: workflows.length })}
-        </span>
+        </Badge>
       </PageHeading>
 
       <div className="orchestration-layout">
-        <section className="admin-panel orchestration-list">
+        <Card render={<section />} variant="flush">
           <header className="ai-chat-heading">
             <div>
               <strong>{t("list.title")}</strong>
@@ -190,53 +198,46 @@ export function OrchestrationPage() {
               <RefreshCw size={14} aria-hidden="true" />
             </Button>
           </header>
-          {!workflows.length && (
-            <p className="orchestration-empty">{t("list.empty")}</p>
-          )}
-          <Input
-            className="orchestration-search"
-            aria-label={t("list.search")}
-            placeholder={t("list.search")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          {!!workflows.length &&
-            !workflows.some((item) =>
-              `${item.name}@${item.version}`
-                .toLowerCase()
-                .includes(search.toLowerCase()),
-            ) && <p className="orchestration-empty">{t("list.noMatches")}</p>}
-          <ul className="orchestration-items">
-            {workflows
-              .filter((item) =>
-                `${item.name}@${item.version}`
-                  .toLowerCase()
-                  .includes(search.toLowerCase()),
-              )
-              .map((item) => {
-                const key = `${item.name}@${item.version}`;
-                return (
-                  <li key={key}>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      aria-pressed={selected === item}
-                      className={selected === item ? "is-active" : ""}
-                      onClick={() => setPicked(key)}
-                    >
-                      <strong>{item.name}</strong>
-                      <small>
-                        {t("list.meta", {
-                          version: item.version,
-                          hash: item.hash.slice(0, 8),
-                        })}
-                      </small>
-                    </Button>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
+          <CardContent className="orchestration-card-content">
+            <Input
+              className="orchestration-search"
+              aria-label={t("list.search")}
+              placeholder={t("list.search")}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {visibleWorkflows.length === 0 ? (
+              <EmptyDescription className="orchestration-empty">
+                {t(workflows.length ? "list.noMatches" : "list.empty")}
+              </EmptyDescription>
+            ) : (
+              <ul className="orchestration-items">
+                {visibleWorkflows.map((item) => {
+                  const key = `${item.name}@${item.version}`;
+                  return (
+                    <li key={key}>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        aria-pressed={selected === item}
+                        className={selected === item ? "is-active" : ""}
+                        onClick={() => setPicked(key)}
+                      >
+                        <strong>{item.name}</strong>
+                        <small>
+                          {t("list.meta", {
+                            version: item.version,
+                            hash: item.hash.slice(0, 8),
+                          })}
+                        </small>
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
 
         {graph && selected ? (
           <WorkflowDetail
@@ -246,15 +247,17 @@ export function OrchestrationPage() {
             version={selected.version}
           />
         ) : (
-          <section className="admin-panel">
-            {diagram.error ? (
-              <ErrorBanner error={diagram.error} />
-            ) : (
-              <p className="orchestration-empty">
-                {diagram.isPending ? t("detail.loading") : t("detail.empty")}
-              </p>
-            )}
-          </section>
+          <Card render={<section />} variant="flush">
+            <CardContent className="orchestration-card-content">
+              {diagram.error ? (
+                <ErrorBanner error={diagram.error} />
+              ) : (
+                <EmptyDescription className="orchestration-empty">
+                  {diagram.isPending ? t("detail.loading") : t("detail.empty")}
+                </EmptyDescription>
+              )}
+            </CardContent>
+          </Card>
         )}
       </div>
     </>
@@ -403,7 +406,7 @@ function WorkflowDetail({
 
   return (
     <div className="orchestration-detail">
-      <section className="admin-panel">
+      <Card render={<section />} variant="flush">
         <header className="ai-chat-heading">
           <div>
             <strong>{flow}</strong>
@@ -411,71 +414,75 @@ function WorkflowDetail({
               {t("detail.hash", { hash: diagram.hash.slice(0, 16) })}
             </small>
           </div>
-          <span className="ai-badge">
+          <Badge variant="outline" className="ai-badge">
             {t("detail.nodes", { total: diagram.nodes.length })}
-          </span>
+          </Badge>
           {status && <RunStatusBadge status={status} />}
         </header>
-        <WorkflowViewer key={diagram.hash} diagram={diagram} />
-        <p className="orchestration-empty">{t("editor.runtimeHint")}</p>
-        <Collapsible className="orchestration-step-table">
-          <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
-            {t("viewer.stepTable")}
-          </CollapsibleTrigger>
-          <CollapsibleContent keepMounted>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("columns.id")}</TableHead>
-                  <TableHead>{t("columns.type")}</TableHead>
-                  <TableHead>{t("columns.target")}</TableHead>
-                  <TableHead>{t("columns.depends")}</TableHead>
-                  <TableHead>{t("columns.extra")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {diagram.nodes
-                  .filter(
-                    (node) => node.kind !== "start" && node.kind !== "end",
-                  )
-                  .map((node) => (
-                    <TableRow key={node.id}>
-                      <TableCell>
-                        <code>{node.id}</code>
-                      </TableCell>
-                      <TableCell>{t(`kind.${node.kind}`)}</TableCell>
-                      <TableCell>
-                        {node.capability ? (
-                          <span>{node.capability}</span>
-                        ) : node.tools?.length ? (
-                          <span>{node.tools.join(", ")}</span>
-                        ) : (
-                          <span>{t("value.none")}</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {node.dependsOn?.length
-                          ? node.dependsOn.join(", ")
-                          : t("value.none")}
-                      </TableCell>
-                      <TableCell>
-                        {node.maxAttempts
-                          ? t("extra.retry", { total: node.maxAttempts })
-                          : node.compensation
-                            ? t("extra.compensation", {
-                                capability: node.compensation,
-                              })
+        <CardContent className="orchestration-card-content">
+          <WorkflowViewer key={diagram.hash} diagram={diagram} />
+          <EmptyDescription className="orchestration-empty">
+            {t("editor.runtimeHint")}
+          </EmptyDescription>
+          <Collapsible className="orchestration-step-table">
+            <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+              {t("viewer.stepTable")}
+            </CollapsibleTrigger>
+            <CollapsibleContent keepMounted>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("columns.id")}</TableHead>
+                    <TableHead>{t("columns.type")}</TableHead>
+                    <TableHead>{t("columns.target")}</TableHead>
+                    <TableHead>{t("columns.depends")}</TableHead>
+                    <TableHead>{t("columns.extra")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {diagram.nodes
+                    .filter(
+                      (node) => node.kind !== "start" && node.kind !== "end",
+                    )
+                    .map((node) => (
+                      <TableRow key={node.id}>
+                        <TableCell>
+                          <code>{node.id}</code>
+                        </TableCell>
+                        <TableCell>{t(`kind.${node.kind}`)}</TableCell>
+                        <TableCell>
+                          {node.capability ? (
+                            <span>{node.capability}</span>
+                          ) : node.tools?.length ? (
+                            <span>{node.tools.join(", ")}</span>
+                          ) : (
+                            <span>{t("value.none")}</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {node.dependsOn?.length
+                            ? node.dependsOn.join(", ")
                             : t("value.none")}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-              </TableBody>
-            </Table>
-          </CollapsibleContent>
-        </Collapsible>
-      </section>
+                        </TableCell>
+                        <TableCell>
+                          {node.maxAttempts
+                            ? t("extra.retry", { total: node.maxAttempts })
+                            : node.compensation
+                              ? t("extra.compensation", {
+                                  capability: node.compensation,
+                                })
+                              : t("value.none")}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+            </CollapsibleContent>
+          </Collapsible>
+        </CardContent>
+      </Card>
 
-      <section className="admin-panel orchestration-run">
+      <Card render={<section />} variant="flush">
         <header className="ai-chat-heading">
           <div>
             <strong>{t("run.title")}</strong>
@@ -483,115 +490,127 @@ function WorkflowDetail({
           </div>
           {status && <RunStatusBadge status={status} />}
         </header>
-        {notice && (
-          <SuccessNotice message={notice} onClose={() => setNotice(null)} />
-        )}
-        {!!error && (
-          <ErrorBanner error={error} onRetry={() => void refresh()} />
-        )}
-        {!canRun && <p className="orchestration-empty">{t("run.forbidden")}</p>}
-        {canRun && (
-          <>
-            <label className="orchestration-field">
-              <span>{t("run.input")}</span>
-              <Textarea
-                value={input}
-                spellCheck={false}
-                rows={8}
-                onChange={(event) => setInput(event.target.value)}
-                aria-label={t("run.input")}
-              />
-            </label>
-            {!!inputError && (
-              <p className="orchestration-problem">{inputError}</p>
-            )}
-            {!!errorCode && (
-              <p className="orchestration-problem">
-                {t("run.failed", {
-                  code: t(`ai:code.${errorCode}`, { defaultValue: errorCode }),
-                })}
-              </p>
-            )}
-            <div className="orchestration-actions">
-              <Button
-                variant="ghost"
-                type="button"
-                className="ai-button"
-                disabled={start.isPending || running}
-                onClick={submit}
-              >
-                {start.isPending ? (
-                  <Loader2
-                    size={14}
-                    className="is-spinning"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Play size={14} aria-hidden="true" />
-                )}
-                {running ? t("run.running") : t("run.start")}
-              </Button>
-              {!!runId && canCancel && (
+        <CardContent className="orchestration-card-content">
+          {notice && (
+            <SuccessNotice message={notice} onClose={() => setNotice(null)} />
+          )}
+          {!!error && (
+            <ErrorBanner error={error} onRetry={() => void refresh()} />
+          )}
+          {!canRun && (
+            <EmptyDescription className="orchestration-empty">
+              {t("run.forbidden")}
+            </EmptyDescription>
+          )}
+          {canRun && (
+            <>
+              <label className="orchestration-field">
+                <span>{t("run.input")}</span>
+                <Textarea
+                  value={input}
+                  spellCheck={false}
+                  rows={8}
+                  onChange={(event) => setInput(event.target.value)}
+                  aria-label={t("run.input")}
+                />
+              </label>
+              {!!inputError && (
+                <p className="orchestration-problem">{inputError}</p>
+              )}
+              {!!errorCode && (
+                <p className="orchestration-problem">
+                  {t("run.failed", {
+                    code: t(`ai:code.${errorCode}`, {
+                      defaultValue: errorCode,
+                    }),
+                  })}
+                </p>
+              )}
+              <div className="orchestration-actions">
                 <Button
                   variant="ghost"
                   type="button"
-                  className="ai-button is-ghost"
-                  disabled={cancel.isPending}
-                  onClick={() => cancel.mutate()}
+                  className="ai-button"
+                  disabled={start.isPending || running}
+                  onClick={submit}
                 >
-                  <Square size={13} aria-hidden="true" />
-                  {t("run.cancel")}
+                  {start.isPending ? (
+                    <Spinner
+                      className="size-[14px] is-spinning"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Play size={14} aria-hidden="true" />
+                  )}
+                  {running ? t("run.running") : t("run.start")}
                 </Button>
-              )}
-              {!!runId && (
-                <span className="orchestration-run-id">
-                  {t("run.id", { id: runId })}
-                </span>
-              )}
-            </div>
-          </>
-        )}
-
-        {cards.map((card) => (
-          <ApprovalCard
-            key={card.invocationId}
-            approval={card}
-            busy={decide.isPending}
-            onDecide={async (approve) => {
-              await decide.mutateAsync({ id: card.id, approve });
-              await refresh();
-            }}
-          />
-        ))}
-
-        <div className="orchestration-trace">
-          <strong>{t("trace.title")}</strong>
-          {!trace.length && (
-            <p className="orchestration-empty">{t("trace.empty")}</p>
-          )}
-          {!!trace.length && (
-            <ul>
-              {trace.map((item) => (
-                <li key={item.invocationId}>
-                  <span className={`ai-badge ai-status-${item.status}`}>
-                    {t(`capability:invocations.status.${item.status}`, {
-                      defaultValue: item.status,
-                    })}
+                {!!runId && canCancel && (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="ai-button is-ghost"
+                    disabled={cancel.isPending}
+                    onClick={() => cancel.mutate()}
+                  >
+                    <Square size={13} aria-hidden="true" />
+                    {t("run.cancel")}
+                  </Button>
+                )}
+                {!!runId && (
+                  <span className="orchestration-run-id">
+                    {t("run.id", { id: runId })}
                   </span>
-                  <span>{item.capability}</span>
-                  <small>
-                    {new Intl.DateTimeFormat(i18n.language, {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                    }).format(new Date(item.createdAt))}
-                  </small>
-                </li>
-              ))}
-            </ul>
+                )}
+              </div>
+            </>
           )}
-        </div>
-      </section>
+
+          {cards.map((card) => (
+            <ApprovalCard
+              key={card.invocationId}
+              approval={card}
+              busy={decide.isPending}
+              onDecide={async (approve) => {
+                await decide.mutateAsync({ id: card.id, approve });
+                await refresh();
+              }}
+            />
+          ))}
+
+          <div className="orchestration-trace">
+            <strong>{t("trace.title")}</strong>
+            {!trace.length && (
+              <EmptyDescription className="orchestration-empty">
+                {t("trace.empty")}
+              </EmptyDescription>
+            )}
+            {!!trace.length && (
+              <ul>
+                {trace.map((item) => (
+                  <li key={item.invocationId}>
+                    <Badge
+                      variant="outline"
+                      className={`ai-badge ai-status-${item.status}`}
+                    >
+                      {t(`capability:invocations.status.${item.status}`, {
+                        defaultValue: item.status,
+                      })}
+                    </Badge>
+                    <span>{item.capability}</span>
+                    <small>
+                      {new Intl.DateTimeFormat(i18n.language, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                      }).format(new Date(item.createdAt))}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

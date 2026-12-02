@@ -1,12 +1,15 @@
+import { Alert } from "@/components/ui/alert";
+import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type {
   KnowledgeQueryOutput,
   KnowledgeReadOutput,
 } from "@/api/generated/capability-knowledge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import type {
   ComponentRegistry,
   ComponentRendererProps,
@@ -18,6 +21,7 @@ import { knowledgeEmbeddingError } from "./errors";
 type Search = { keyword: string; cursors: number[]; beforeId?: number };
 
 function KnowledgeSearch({
+  props,
   data,
   dataMap,
   emit,
@@ -55,12 +59,14 @@ function KnowledgeSearch({
     <>
       {!readOnly && (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <KnowledgeSearchForm
-            keyword={keyword}
-            onSearch={(value) =>
-              void emit("search", { keyword: value, cursors: [] })
-            }
-          />
+          {props.providerFilters !== true && (
+            <KnowledgeSearchForm
+              keyword={keyword}
+              onSearch={(value) =>
+                void emit("search", { keyword: value, cursors: [] })
+              }
+            />
+          )}
           {events?.includes("reindex") &&
             session.permissions.includes("knowledge.reindex") && (
               <Button
@@ -81,14 +87,14 @@ function KnowledgeSearch({
         </div>
       )}
       {error && (
-        <p className="text-sm text-destructive" role="alert">
+        <Alert variant="destructive" className="text-sm text-destructive">
           {t(embeddingError ?? "errors.failed")}{" "}
           {embeddingError && session.permissions.includes("ai.config.read") && (
             <Link className="underline" to="/ai-settings?tab=general">
               {t("governance:aiSettings.title")}
             </Link>
           )}
-        </p>
+        </Alert>
       )}
       {rebuilt && typeof dataMap?._rebuilt === "number" && (
         <p role="status">{t("reindex.done", { count: dataMap._rebuilt })}</p>
@@ -98,6 +104,7 @@ function KnowledgeSearch({
 }
 
 function KnowledgePagination({
+  props,
   data,
   dataMap,
   dataRefreshing,
@@ -105,14 +112,38 @@ function KnowledgePagination({
   readOnly,
 }: ComponentRendererProps) {
   const { t } = useTranslation(["knowledge", "admin"]);
+  const [params, setParams] = useSearchParams();
   const result = data as KnowledgeQueryOutput | undefined;
   const search = dataMap?._search as Search | undefined;
-  const cursors = search?.cursors ?? [];
+  const currentCursor = Number(params.get("beforeId"));
+  const history = (params.get("cursorHistory") ?? "")
+    .split(",")
+    .map(Number)
+    .filter((cursor) => Number.isSafeInteger(cursor) && cursor > 0);
+  const cursors =
+    props.urlCursor === true
+      ? currentCursor > 0
+        ? [...history, currentCursor]
+        : []
+      : (search?.cursors ?? []);
   const next = result?.nextBeforeId;
   const canAdvance = next !== undefined && !cursors.includes(next);
   if (readOnly || (!cursors.length && !canAdvance)) return null;
 
   function move(nextCursors: number[]) {
+    if (props.urlCursor === true) {
+      setParams((previous) => {
+        const next = new URLSearchParams(previous);
+        const cursor = nextCursors.at(-1);
+        const history = nextCursors.slice(0, -1);
+        if (cursor) next.set("beforeId", String(cursor));
+        else next.delete("beforeId");
+        if (history.length) next.set("cursorHistory", history.join(","));
+        else next.delete("cursorHistory");
+        return next;
+      });
+      return;
+    }
     void emit("page", {
       keyword: search?.keyword ?? "",
       cursors: nextCursors,
@@ -121,26 +152,21 @@ function KnowledgePagination({
   }
 
   return (
-    <nav className="flex justify-end gap-2" aria-label={t("list.pagination")}>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={!cursors.length || dataRefreshing}
-        onClick={() => move(cursors.slice(0, -1))}
-      >
-        <ChevronLeft aria-hidden="true" />
-        {t("admin:actions.previous")}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={!canAdvance || dataRefreshing}
-        onClick={() => next !== undefined && move([...cursors, next])}
-      >
-        {t("admin:actions.next")}
-        <ChevronRight aria-hidden="true" />
-      </Button>
-    </nav>
+    <PageControls
+      label={t("list.pagination")}
+      previous={{
+        label: t("admin:actions.previous"),
+        disabled: !cursors.length || dataRefreshing,
+        onClick: () => move(cursors.slice(0, -1)),
+      }}
+      next={{
+        label: t("admin:actions.next"),
+        disabled: !canAdvance || dataRefreshing,
+        onClick: () => {
+          if (next !== undefined) move([...cursors, next]);
+        },
+      }}
+    />
   );
 }
 
@@ -150,12 +176,12 @@ function KnowledgeDocumentText({ dataMap }: ComponentRendererProps) {
   if (!document) return null;
 
   return (
-    <section className="admin-panel p-5">
+    <Card render={<section />} variant="flush" className="p-5">
       <h2 className="mb-3 text-sm font-semibold">{t("create.content")}</h2>
       <p className="max-w-[80ch] whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
         {document.content || t("detail.empty")}
       </p>
-    </section>
+    </Card>
   );
 }
 

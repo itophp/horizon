@@ -1,3 +1,6 @@
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Empty } from "@/components/ui/empty";
+import { PageControls } from "@/components/shared/page-controls";
 import {
   Table,
   TableHeader,
@@ -40,6 +43,11 @@ export function Records({
 }) {
   const { t } = useTranslation("showcase");
   const [q, setQ] = useSearchParams();
+  function pageHref(page: number) {
+    const next = new URLSearchParams(q);
+    next.set("p", String(page));
+    return { search: next.toString() };
+  }
   const search = q.get("q") ?? "";
   const [searchInput, setSearchInput] = useState(search);
   const [previousSearch, setPreviousSearch] = useState(search);
@@ -240,9 +248,11 @@ export function Records({
                     <Status value={r.status} />
                   </TableCell>
                   <TableCell>
-                    <span className="sc-person">
-                      {["AL", "林", "MK"][r.id % 3]}
-                    </span>
+                    <Avatar className="sc-person">
+                      <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                        {["AL", "林", "MK"][r.id % 3]}
+                      </AvatarFallback>
+                    </Avatar>
                     {["Alex Lee", "林晓", "Mika Kim"][r.id % 3]}
                   </TableCell>
                   <TableCell className="sc-number">
@@ -263,7 +273,7 @@ export function Records({
         </div>
       )}
       {!data.length && (
-        <div className="sc-empty">
+        <Empty className="sc-empty">
           <h2>{t("empty")}</h2>
           <Button
             variant="outline"
@@ -279,34 +289,23 @@ export function Records({
           >
             {t("clear")}
           </Button>
-        </div>
+        </Empty>
       )}
-      <footer className="sc-pagination">
-        <span>{t("records", { count: data.length })}</span>
-        <Button
-          variant="outline"
-          disabled={current === 1}
-          onClick={() => {
-            const n = new URLSearchParams(q);
-            n.set("p", String(current - 1));
-            setQ(n);
-          }}
-        >
-          {t("previous")}
-        </Button>
-        <span>{t("page", { page: current, total: pages })}</span>
-        <Button
-          variant="outline"
-          disabled={current === pages}
-          onClick={() => {
-            const n = new URLSearchParams(q);
-            n.set("p", String(current + 1));
-            setQ(n);
-          }}
-        >
-          {t("next")}
-        </Button>
-      </footer>
+      <PageControls
+        className="py-5"
+        summary={t("records", { count: data.length })}
+        current={t("page", { page: current, total: pages })}
+        previous={{
+          label: t("previous"),
+          disabled: current === 1,
+          to: pageHref(current - 1),
+        }}
+        next={{
+          label: t("next"),
+          disabled: current === pages,
+          to: pageHref(current + 1),
+        }}
+      />
     </>
   );
 }

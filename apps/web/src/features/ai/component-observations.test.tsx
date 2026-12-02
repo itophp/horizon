@@ -47,3 +47,41 @@ it("shows a load error without zero totals, then shows the empty state after ret
   expect(screen.getByText(/Recent runs/)).toHaveTextContent("0");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+it("opens and closes a run's details from the keyboard", async () => {
+  await changeLanguage("en", false);
+  api.read.mockResolvedValueOnce({
+    items: [
+      {
+        invocationId: "invocation-1",
+        traceId: "trace-1",
+        applicationId: "projects",
+        componentId: "summary",
+        componentKind: "detail",
+        status: "succeeded",
+        outcome: "generated",
+        createdAt: "2026-01-01T00:00:00Z",
+        durationMs: 25,
+      },
+    ],
+  });
+  const user = userEvent.setup();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ComponentObservations />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  const trigger = await screen.findByRole("button", {
+    name: /projects.*summary/,
+  });
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("trace-1")).toBeVisible();
+  await user.keyboard(" ");
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+});

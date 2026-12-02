@@ -1,3 +1,5 @@
+import { FieldError } from "@/components/ui/field";
+import { Alert } from "@/components/ui/alert";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -77,9 +79,9 @@ export function ProjectForm({
             />
           </label>
           {errors.name && (
-            <p id="name-error" role="alert">
+            <Alert variant="destructive" id="name-error">
               {t(String(errors.name.message))}
-            </p>
+            </Alert>
           )}
           <div className="sc-grid-two">
             <label>
@@ -88,12 +90,16 @@ export function ProjectForm({
                 type="number"
                 {...register("budget", { valueAsNumber: true })}
               />
-              {errors.budget && <span role="alert">{t("required")}</span>}
+              {errors.budget && (
+                <FieldError render={<span />}>{t("required")}</FieldError>
+              )}
             </label>
             <label>
               {t("date")}
               <Input type="date" {...register("date")} />
-              {errors.date && <span role="alert">{t("required")}</span>}
+              {errors.date && (
+                <FieldError render={<span />}>{t("required")}</FieldError>
+              )}
             </label>
           </div>
           <label>
@@ -155,7 +161,7 @@ export function ProjectForm({
           </label>
         </>
       )}
-      {failed && <p role="alert">{t("failed")}</p>}
+      {failed && <Alert variant="destructive">{t("failed")}</Alert>}
       <footer className="sc-pagination">
         <Button
           type="button"

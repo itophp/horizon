@@ -1,13 +1,7 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Eye,
-  Power,
-  RefreshCw,
-  Search,
-} from "lucide-react";
+import { Eye, Power, RefreshCw, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityResourceListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
@@ -137,26 +131,18 @@ export function ResourceDirectory({
         />
       )}
       {(after || resources.data?.data.nextAfter) && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!after}
-            onClick={() => setAfter("")}
-          >
-            <ArrowLeft />
-            {t("admin:security.workspaceMembers.first")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!resources.data?.data.nextAfter}
-            onClick={() => setAfter(resources.data?.data.nextAfter ?? "")}
-          >
-            <ArrowRight />
-            {t("admin:actions.next")}
-          </Button>
-        </div>
+        <PageControls
+          first={{
+            label: t("admin:security.workspaceMembers.first"),
+            disabled: !after,
+            onClick: () => setAfter(""),
+          }}
+          next={{
+            label: t("admin:actions.next"),
+            disabled: !resources.data?.data.nextAfter,
+            onClick: () => setAfter(resources.data?.data.nextAfter ?? ""),
+          }}
+        />
       )}
       {details && (
         <EditorDialog

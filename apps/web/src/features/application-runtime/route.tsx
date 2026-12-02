@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { RuntimeRouteParams } from "./route-params";
 import { matchPath, useLocation } from "react-router";
 import { useApplicationCatalog } from "./catalog";
@@ -36,5 +37,5 @@ export function DynamicApplicationRoute() {
         );
     }
   }
-  return <p role="alert">{t("denied")}</p>;
+  return <Alert variant="destructive">{t("denied")}</Alert>;
 }

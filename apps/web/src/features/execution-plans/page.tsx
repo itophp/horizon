@@ -14,6 +14,7 @@ import {
   SuccessNotice,
 } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { DraftDialog } from "./forms";
 import { BindingDialog } from "./binding-dialog";
@@ -201,7 +202,11 @@ function PlanWorkspace({ contract }: { contract: CapabilityContract }) {
       ) : (
         <>
           {active && current && (
-            <section className="admin-panel p-4 space-y-2">
+            <Card
+              render={<section />}
+              variant="flush"
+              className="p-4 space-y-2"
+            >
               <h3>{t("plans.current")}</h3>
               <p>
                 {t("plans.bindingSummary", {
@@ -223,7 +228,7 @@ function PlanWorkspace({ contract }: { contract: CapabilityContract }) {
                   {t("plans.copy")}
                 </Button>
               )}
-            </section>
+            </Card>
           )}
           <Tabs
             value={tab}

@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { FormChoiceSelect } from "@/components/shared/form-choice-select";
@@ -20,6 +21,7 @@ import { useSession } from "@/features/identity/auth";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   ChangeHistory,
   NoAccess,
@@ -265,7 +267,11 @@ function SettingsForm({
           ))}
         </TabsList>
         <TabsContent value={group}>
-          <section className="admin-panel entity-card gov-fields">
+          <Card
+            render={<section />}
+            variant="flush"
+            className="entity-card gov-fields"
+          >
             <header className="gov-card-heading">
               <h2>{t(`groups.${group}`)}</h2>
               <p>{t("clearHint")}</p>
@@ -404,7 +410,7 @@ function SettingsForm({
                 </div>
               );
             })}
-          </section>
+          </Card>
         </TabsContent>
       </Tabs>
       {writable && (
@@ -426,9 +432,9 @@ function SettingsForm({
         </div>
       )}
       {Object.values(form.formState.errors).length > 0 && (
-        <p className="field-error" role="alert">
+        <FieldError className="field-error">
           {t(form.formState.errors.root?.message ?? "invalid")}
-        </p>
+        </FieldError>
       )}
       {task.error && <ErrorBanner error={task.error} />}{" "}
       {notice && <p role="status">{t("saved")}</p>}

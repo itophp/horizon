@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useId, cloneElement, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfiguration } from "@/features/governance/runtime";
@@ -31,13 +32,17 @@ export function FormField({
         "aria-describedby": error ? `${id}-error` : undefined,
       })}
       {error && (
-        <small id={`${id}-error`} className="field-error" role="alert">
+        <FieldError
+          render={<small />}
+          id={`${id}-error`}
+          className="field-error"
+        >
           {error === "passwordPolicy" || error === "password"
             ? t("governance:passwordPolicy", {
                 count: Number(config.value("security.passwordMin", 12)),
               })
             : validationText(error, t)}
-        </small>
+        </FieldError>
       )}
     </div>
   );

@@ -14,26 +14,53 @@
   gap: 16px;
   min-width: 0;
 }
-.orchestration-list {
-  padding: 16px;
+.orchestration-card-content,
+.workflow-viewer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.orchestration-card-content {
+  padding-block: 12px;
+}
+.orchestration-card-content
+  > :is(
+    .orchestration-empty,
+    .orchestration-field,
+    .orchestration-problem,
+    .orchestration-actions,
+    .orchestration-trace
+  ),
+.workflow-viewer
+  > :is(.orchestration-actions, .orchestration-empty, .orchestration-problem) {
+  margin-block-start: 0;
+}
+.orchestration-card-content > .admin-error {
+  margin-block-end: 0;
 }
 .orchestration-items {
   display: grid;
   gap: 6px;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .orchestration-items button {
   display: grid;
+  justify-content: stretch;
+  align-content: center;
   gap: 2px;
   width: 100%;
-  padding: 9px 10px;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 10px;
   border: 1px solid var(--app-line);
   border-radius: 8px;
   background: transparent;
   color: var(--app-ink);
   text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .orchestration-items button:hover {
@@ -239,7 +266,6 @@
 .workflow-workbench {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
-  margin-top: 12px;
   border: 1px solid var(--app-line);
   border-radius: 8px;
   overflow: hidden;
@@ -265,6 +291,9 @@
 .workflow-inspector dt {
   color: var(--app-muted);
   margin-top: 14px;
+}
+.workflow-inspector dt:first-child {
+  margin-top: 0;
 }
 .workflow-inspector dd {
   margin: 4px 0 0;
@@ -320,9 +349,6 @@
   color: var(--app-ink);
   background: var(--app-panel);
 }
-.orchestration-search {
-  margin-top: 12px;
-}
 .orchestration-node.is-selected {
   outline: 2px solid var(--app-ink);
   outline-offset: 3px;
@@ -346,7 +372,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  padding: 12px 0;
   color: var(--app-muted);
   font-size: 11px;
 }
@@ -366,16 +391,12 @@
 .workflow-legend .is-branch {
   border-top-style: dashed;
 }
-.orchestration-step-table {
-  margin-top: 16px;
-}
 .orchestration-step-table [data-slot="collapsible-trigger"] {
   cursor: pointer;
   font-size: 12px;
   padding: 8px 0;
 }
 .workflow-draft-notice {
-  margin: 8px 0;
   padding: 10px 12px;
   border: 1px solid var(--app-line);
   border-radius: 6px;

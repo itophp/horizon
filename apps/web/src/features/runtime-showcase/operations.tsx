@@ -1,3 +1,4 @@
+import { SeriesChart } from "./series-chart";
 import { Progress } from "@/components/ui/progress";
 import {
   Table,
@@ -137,18 +138,14 @@ export function Analytics() {
           {t("chartSeparator")}
           {t("milestones")}
         </p>
-        <div className="sc-bars">
-          {[42, 58, 48, 72, 65, 88, 74].map((n, i) => (
-            <div key={i}>
-              <span>{n}</span>
-              <div style={{ height: n * 2 }} />
-              <small>
-                {t("weekPrefix")}
-                {i + 1}
-              </small>
-            </div>
-          ))}
-        </div>
+        <SeriesChart
+          title={t("progress")}
+          variant="bar"
+          data={[42, 58, 48, 72, 65, 88, 74].map((value, index) => ({
+            label: t("weekPrefix") + (index + 1),
+            value,
+          }))}
+        />
         <p>
           {t("delivered")}
           {t("deliveryRatio")}

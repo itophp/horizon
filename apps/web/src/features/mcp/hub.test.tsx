@@ -317,11 +317,11 @@ it("opens external MCP in AI settings for an account with only MCP permissions",
   ).toHaveAttribute("aria-selected", "true");
   expect(screen.queryAllByRole("tab")).toHaveLength(1);
   const table = await screen.findByRole("table");
-  const panel = table.closest(".admin-panel");
-  expect(panel?.parentElement?.closest(".admin-panel")).toBeNull();
+  const panel = table.closest('[data-slot="card"]');
+  expect(panel?.parentElement?.closest('[data-slot="card"]')).toBeNull();
   const add = screen.getByRole("button", { name: "Add connection" });
   const toolbar = add.closest(".table-toolbar");
-  expect(toolbar?.closest(".admin-panel")).toBe(panel);
+  expect(toolbar?.closest('[data-slot="card"]')).toBe(panel);
   expect(
     within(toolbar as HTMLElement).getByRole("button", { name: "Refresh" }),
   ).toBeVisible();

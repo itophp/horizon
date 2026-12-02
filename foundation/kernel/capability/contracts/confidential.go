@@ -56,6 +56,12 @@ func (s *Schema) ModelInput() *Schema {
 		out.Properties[key] = field.ModelInput()
 	}
 	out.Items = s.Items.ModelInput()
+	if len(s.AnyOf) > 0 {
+		out.AnyOf = make([]*Schema, len(s.AnyOf))
+		for i, alternative := range s.AnyOf {
+			out.AnyOf[i] = alternative.ModelInput()
+		}
+	}
 	return &out
 }
 
@@ -69,11 +75,23 @@ func (s *Schema) HasConfidentialFields() bool {
 			return true
 		}
 	}
+	for _, alternative := range s.AnyOf {
+		if alternative.HasConfidentialFields() {
+			return true
+		}
+	}
 	return s.Confidential || s.Items.HasConfidentialFields()
 }
 
 // NeedsConfidentialInput also recognizes a required field omitted from a model request.
 func (s *Schema) NeedsConfidentialInput(value any) bool {
+	if s != nil {
+		for _, alternative := range s.AnyOf {
+			if alternative.NeedsConfidentialInput(value) {
+				return true
+			}
+		}
+	}
 	switch typed := value.(type) {
 	case Input:
 		return s.NeedsConfidentialInput(map[string]any(typed))

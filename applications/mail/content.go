@@ -24,6 +24,15 @@ var mailAlign = regexp.MustCompile(`(?i)^(left|center|right|justify)$`)
 var mailVerticalAlign = regexp.MustCompile(`(?i)^(top|middle|bottom|baseline)$`)
 var mailImageURL = regexp.MustCompile(`(?i)^https://[^\s]+$`)
 
+const mailCSSImageURL = `https://[^[:space:][:cntrl:]"'()\\<>;{}]+`
+const mailCSSImage = `url\(\s*(?:` + mailCSSImageURL + `|"` + mailCSSImageURL + `"|'` + mailCSSImageURL + `')\s*\)`
+
+var mailBackgroundImage = regexp.MustCompile(`^(?:none|` + mailCSSImage + `)(?:\s*,\s*(?:none|` + mailCSSImage + `))*$`)
+
+// Only explicit HTTPS url() tokens can introduce an image. The remaining
+// tokens cover colors, positions, sizes and repeat keywords in the shorthand.
+var mailBackground = regexp.MustCompile(`^(?:` + mailCSSImage + `|(?:rgb|hsl)a?\([0-9.% ,/+-]+\)|[a-z0-9.#%/,[:space:]-])+$`)
+
 func mailHTMLPolicy() *bluemonday.Policy {
 	p := bluemonday.NewPolicy()
 	p.AllowElements("a", "b", "blockquote", "br", "code", "dd", "div", "dl", "dt", "em",
@@ -40,8 +49,8 @@ func SanitizeHTML(value string, limit int) (string, error) {
 	return sanitizeHTML(mailHTMLPolicy(), value, limit)
 }
 
-// Newsletters use layout tables and inline styles. Keep visual declarations
-// while leaving active content and URL-bearing CSS outside the allowlist.
+// Newsletters use layout tables and inline styles. The reader applies the
+// same opt-in image policy to HTTPS backgrounds and ordinary images.
 func inboundHTMLPolicy() *bluemonday.Policy {
 	p := mailHTMLPolicy()
 	p.AllowElements("caption", "center", "col", "colgroup", "font", "img", "span", "tfoot")
@@ -53,10 +62,14 @@ func inboundHTMLPolicy() *bluemonday.Policy {
 	p.AllowAttrs("valign").Matching(mailVerticalAlign).OnElements("tr", "td", "th")
 	p.AllowAttrs("alt").OnElements("img")
 	p.AllowAttrs("src").Matching(mailImageURL).OnElements("img")
+	p.AllowAttrs("background").Matching(mailImageURL).OnElements("body", "table", "td", "th")
 	p.AddTargetBlankToFullyQualifiedLinks(true)
 	p.RequireNoReferrerOnLinks(true)
+	p.AllowStyles("background").Matching(mailBackground).Globally()
+	p.AllowStyles("background-image").Matching(mailBackgroundImage).Globally()
 	p.AllowStyles(
-		"background-color", "border", "border-bottom", "border-collapse", "border-color",
+		"background-color", "background-position", "background-repeat", "background-size",
+		"border", "border-bottom", "border-collapse", "border-color",
 		"border-left", "border-radius", "border-right", "border-spacing", "border-style",
 		"border-top", "border-width", "color", "display", "font-family", "font-size",
 		"font-style", "font-weight", "height", "letter-spacing", "line-height",

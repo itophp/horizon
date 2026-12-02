@@ -1,4 +1,4 @@
-import { i18nText, sdkOnly } from "./eslint-rules.mjs";
+import { i18nText, sdkOnly, shadcnControls } from "./eslint-rules.mjs";
 import js from "@eslint/js";
 import ts from "typescript-eslint";
 import hooks from "eslint-plugin-react-hooks";
@@ -27,8 +27,17 @@ export default ts.config(
   {
     files: ["src/**/*.tsx"],
     ignores: ["src/**/*.test.tsx"],
-    plugins: { project: { rules: { "i18n-text": i18nText } } },
+    plugins: {
+      project: {
+        rules: { "i18n-text": i18nText, "shadcn-controls": shadcnControls },
+      },
+    },
     rules: { "project/i18n-text": "error" },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/ui/**", "src/**/*.test.tsx"],
+    rules: { "project/shadcn-controls": "error" },
   },
   {
     files: [

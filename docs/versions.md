@@ -1,5 +1,9 @@
 # 版本及官方依据
 
+## 2026-12-02 验证器二维码
+
+将锁文件中的 `qrcode` 1.5.4（MIT）提升为 Web 直接依赖。使用其浏览器入口的 `toString` SVG 渲染接口，兼容当前 Vite 工程，二维码由浏览器本地生成。[官方版本与许可](https://github.com/soldair/node-qrcode/tree/v1.5.4) · [浏览器入口源码](https://github.com/soldair/node-qrcode/blob/v1.5.4/lib/browser.js)
+
 ## 2026-11-24 邮件 HTML 编辑器
 
 将已由 MDXEditor 锁定的 `lexical`、`@lexical/react`、`@lexical/html`、`@lexical/list` 和 `@lexical/rich-text` 提升为 Web 直接依赖，版本统一为 `0.48.0`，沿用 React 19。使用 `RichTextPlugin`、`ListPlugin`、`HistoryPlugin` 和 `$generateHtmlFromNodes`，由服务端白名单清理发送内容。[Lexical 插件文档](https://lexical.dev/docs/react/plugins) · [版本记录](https://github.com/meta/lexical/releases/tag/v0.48.0) · [MIT 许可](https://github.com/meta/lexical/blob/main/LICENSE)

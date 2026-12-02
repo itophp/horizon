@@ -1,12 +1,13 @@
+import { Spinner } from "@/components/ui/spinner";
 import { TaskControls, type TaskSort } from "./task-controls";
+import { ArchivedTaskDeleteButton } from "./task-delete";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2 } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Pencil, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Archive, ArchiveRestore, Check, Pencil, X } from "lucide-react";
 import type { AIConversation } from "@/api/generated/models";
 import { ErrorBanner } from "@/features/identity/shared";
 import { formatMoment } from "@/lib/capability";
@@ -43,6 +44,7 @@ export function TaskList({
   onOpen,
   onRename,
   onArchive,
+  onDelete,
   loading = false,
   loadError,
   onRetry,
@@ -58,6 +60,7 @@ export function TaskList({
   onOpen: (sessionId: string) => void;
   onRename: (sessionId: string, title: string) => Promise<void>;
   onArchive: (sessionId: string, archived: boolean) => Promise<void>;
+  onDelete: (sessionId: string) => Promise<void>;
 }) {
   const { t, i18n } = useTranslation("ai");
   const [view, setView] = useState<"active" | "archived">("active");
@@ -222,7 +225,7 @@ export function TaskList({
                     )}
                     {runningSessionIds.has(task.sessionId) && (
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Loader2
+                        <Spinner
                           className="size-3 animate-spin motion-reduce:animate-none"
                           aria-hidden="true"
                         />
@@ -269,6 +272,16 @@ export function TaskList({
                         <Archive size={13} aria-hidden="true" />
                       )}
                     </Button>
+                    {task.archived && (
+                      <ArchivedTaskDeleteButton
+                        title={task.title}
+                        disabled={
+                          pending !== null ||
+                          runningSessionIds.has(task.sessionId)
+                        }
+                        onDelete={() => onDelete(task.sessionId)}
+                      />
+                    )}
                   </div>
                 </>
               )}

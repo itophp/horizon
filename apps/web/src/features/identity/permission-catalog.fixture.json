@@ -1,6 +1,6 @@
 {
   "description": "Permission catalog fixture: one entry per permission-protected capability plus the four kernel meta permissions, derived exactly like foundation/system/identity/catalog.go (application, module, action) and the policy groups that decide scopeConfigurable/temporaryEligible. Regenerate from `./horizon-cli capability --full` when the capability registry changes; see permission-tree.test.ts.",
-  "count": 293,
+  "count": 292,
   "items": [
     {
       "code": "access:manage",
@@ -1055,17 +1055,6 @@
       "action": "mark_read",
       "title": "Mark a message as read",
       "description": "Mark one message of the caller's own inbox as read. Emits notification.read.",
-      "temporaryEligible": false,
-      "scopeConfigurable": true
-    },
-    {
-      "code": "notification.inbox.read",
-      "application": "system",
-      "applicationLabelKey": "admin:permissions.apps.system",
-      "module": "notification",
-      "action": "read",
-      "title": "Read my inbox",
-      "description": "Read the caller's own in-app notifications, newest first, with the unread count.",
       "temporaryEligible": false,
       "scopeConfigurable": true
     },

@@ -1,9 +1,9 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityAgentDelegationListOutput } from "@/api/generated/capability-identity";
-import { Button } from "@/components/ui/button";
 import { agentDelegationList, agentDelegationRevoke } from "@/lib/capabilities";
 import { SecurityConfirm } from "./security-confirm";
 import {
@@ -88,26 +88,18 @@ export function AgentDelegations({
     <div className="flex min-w-0 flex-col gap-4">
       <DataTable framed rows={items} columns={columns} serverPage />
       {(after || nextAfter) && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!after}
-            onClick={() => setAfter("")}
-          >
-            <ArrowUp />
-            {t("admin:security.workspaceMembers.first")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!nextAfter}
-            onClick={() => setAfter(nextAfter)}
-          >
-            <ArrowDown />
-            {t("admin:actions.next")}
-          </Button>
-        </div>
+        <PageControls
+          first={{
+            label: t("admin:security.workspaceMembers.first"),
+            disabled: !after,
+            onClick: () => setAfter(""),
+          }}
+          next={{
+            label: t("admin:actions.next"),
+            disabled: !nextAfter,
+            onClick: () => setAfter(nextAfter),
+          }}
+        />
       )}
       {selected && (
         <SecurityConfirm

@@ -1,4 +1,7 @@
 {
+  "ai_conversation": {
+    "label": "AI 会话"
+  },
   "audit_export_permit": {
     "label": "审计导出许可"
   },

@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"horizon/deployment/database"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
@@ -196,10 +197,46 @@ func TestEinoExecutesPublishedMCPToolAndRespectsRevocation(t *testing.T) {
 	if answer := run(); !strings.Contains(answer, "fixture-reference") || calls.Load() != 1 {
 		t.Fatalf("expected an actual remote result, got %q after %d calls", answer, calls.Load())
 	}
+	for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAPI, contracts.OriginAgent, contracts.OriginWorkflow} {
+		result, err := g.Invoke(ctx, gateway.Request{Name: directoryName, Version: Version, Origin: origin, Input: contracts.Input{}})
+		if err != nil || result.Status != contracts.StatusSucceeded {
+			t.Fatalf("%s could not discover remote tools: %+v, %v", origin, result, err)
+		}
+		items := result.Data.(contracts.Input)["items"].([]descriptor)
+		if len(items) != 1 || items[0].Digest != live[0].digest() {
+			t.Fatalf("%s received an incomplete published tool: %+v", origin, items)
+		}
+		result, err = g.Invoke(ctx, gateway.Request{Name: invokeName, Version: Version, Origin: origin,
+			Input: contracts.Input{"id": id, "revision": 1, "name": live[0].Name, "digest": items[0].Digest, "arguments": map[string]any{}},
+		})
+		if err != nil || result.Status != contracts.StatusSucceeded || result.Data.(contracts.Input)["text"] != "fixture-reference" {
+			t.Fatalf("%s could not invoke a published remote tool: %+v, %v", origin, result, err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO mcp_connection_revisions
+		(connection_id, revision, endpoint, transport, protocol_policy, protocol_version, session_mode, manifest, approved, released)
+		VALUES ($1, 2, 'https://example.com/mcp', 'streamable_http', 'auto', $2, 'stateless', $3, $3, true)`, id, modernVersion, reviewed); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE mcp_connections SET published_revision = 2 WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	request := gateway.Request{Name: invokeName, Version: Version, Origin: contracts.OriginAPI,
+		Input: contracts.Input{"id": id, "revision": 1, "name": live[0].Name, "digest": live[0].digest(), "arguments": map[string]any{}},
+	}
+	result, err := g.Invoke(ctx, request)
+	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls.Load() != 5 {
+		t.Fatalf("an old revision was usable: %+v, %v", result, err)
+	}
 	if err := q.MCPOutboundRevoke(ctx, dbgen.MCPOutboundRevokeParams{TenantID: workspace, ConnectionID: id, AccountID: account.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if answer := run(); !strings.Contains(answer, `"ok":false`) || calls.Load() != 1 {
+	if answer := run(); !strings.Contains(answer, `"ok":false`) || calls.Load() != 5 {
 		t.Fatalf("an already loaded tool survived revocation: %q after %d calls", answer, calls.Load())
+	}
+	request.Input["revision"] = 2
+	result, err = g.Invoke(ctx, request)
+	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls.Load() != 5 {
+		t.Fatalf("a revoked connection was usable: %+v, %v", result, err)
 	}
 }

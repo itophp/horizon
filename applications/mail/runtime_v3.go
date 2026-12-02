@@ -138,17 +138,43 @@ func messagesPage(id, route, title, source string) ar.PageV3 {
 	return page(id, route, title, "mail.message.list", []ar.DataSpec{{ID: "messages", Provider: source}}, workspace)
 }
 
+var messageTextConditions = []string{"eq", "ne", "contains", "notContains"}
+
+func mailStatusFilter(label, prefix string, statuses []string) ar.ListFilterField {
+	options := make([]ar.ListFilterOption, 0, len(statuses))
+	for _, status := range statuses {
+		options = append(options, ar.ListFilterOption{Value: status, LabelKey: prefix + status})
+	}
+	return ar.ListFilterField{Key: "status", LabelKey: label, ValueType: "enum", Conditions: []string{"eq", "ne"}, DefaultCondition: "eq", DefaultVisible: true, Options: options}
+}
+
 func RuntimeApplication() ar.ApplicationV2 {
 	inbox := provider("mail.inbox", "mail.message.list", ar.Const("folder", `"inbox"`), ar.Bind("page", "query.page"), ar.Bind("pageSize", "query.pageSize"))
 	sent := provider("mail.sent", "mail.message.list", ar.Const("folder", `"sent"`), ar.Bind("page", "query.page"), ar.Bind("pageSize", "query.pageSize"))
 	inbox.Pagination, inbox.PageSize = "server", 50
 	sent.Pagination, sent.PageSize = "server", 50
+	fields := []ar.ListFilterField{
+		{Key: "from", LabelKey: "mail:compose.from", ValueType: "string", Conditions: messageTextConditions, DefaultCondition: "contains", DefaultVisible: true},
+		{Key: "read", LabelKey: "mail:message.status", ValueType: "boolean", Conditions: []string{"eq", "ne"}, DefaultCondition: "eq"},
+	}
+	inbox.Filters, sent.Filters = fields, fields
 	deliveries := provider("mail.deliveries", "mail.delivery.list")
+	deliveries.Filters = []ar.ListFilterField{
+		{Key: "subject", LabelKey: "mail:deliveries.subject", ValueType: "string", Conditions: messageTextConditions, DefaultCondition: "contains"},
+		mailStatusFilter("mail:deliveries.statusLabel", "mail:deliveries.status.", deliveryStatuses),
+	}
 	mailboxes := provider("mail.mailboxes", "mail.mailbox.list")
+	managedMailboxes := provider("mail.managed-mailboxes", "mail.mailbox.list")
+	managedMailboxes.Filters = []ar.ListFilterField{
+		{Key: "name", LabelKey: "mail:mailbox.name", ValueType: "string", Conditions: messageTextConditions, DefaultCondition: "contains"},
+		mailStatusFilter("mail:mailbox.statusLabel", "mail:mailbox.status.", mailboxStatuses),
+	}
 	detail := provider("mail.detail", "mail.message.get", ar.Bind("id", "route.id"))
+	unread := provider("mail.unread", unreadCountCapability)
+	unread.KeyField = "count"
 
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "mail", Version: "1.0.14", Source: "builtin:mail",
+		SchemaVersion: "3.0", ID: "mail", Version: "1.0.16", Source: "builtin:mail",
 		RuntimeCompatibility: "3.0", LabelKey: "mail:heading", Permission: "mail.message.list", Route: "/mail",
 		Pages: []ar.PageV3{
 			messagesPage(inboxPageID, "/mail", "mail:inbox", inbox.ID),
@@ -159,11 +185,17 @@ func RuntimeApplication() ar.ApplicationV2 {
 						invoke("submit", "mail.message.send", ar.Expression{}),
 						navigate("sent", sentPageID, ar.Expression{})))),
 			deliveriesPage(deliveries.ID),
-			mailboxPage(mailboxes.ID),
+			mailboxPage(managedMailboxes.ID),
 			messageDetailPage(detail.ID, mailboxes.ID),
 		},
-		Providers:  []ar.Provider{inbox, sent, detail, deliveries, mailboxes},
-		Navigation: []ar.Navigation{{PageID: inboxPageID, LabelKey: "mail:heading", Icon: "mail"}},
+		Providers: []ar.Provider{inbox, sent, detail, deliveries, mailboxes, managedMailboxes, unread},
+		Navigation: []ar.Navigation{{
+			PageID: inboxPageID, LabelKey: "mail:heading", Icon: "mail",
+			Badge: &ar.NavigationBadge{
+				Provider: unread.ID, Field: "count", LabelKey: "mail:unreadCount",
+				RefreshAfter: []string{"mail.message.flag.update"},
+			},
+		}},
 	}
 	return ar.ApplicationV2{
 		Protocol: protocol, SchemaVersion: "3.0", ID: protocol.ID, Version: protocol.Version,

@@ -4,9 +4,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter, useLocation } from "react-router";
+import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { i18n, changeLanguage } from "@/i18n";
 import { DynamicApplicationRoute } from "../route";
+import { ApplicationPage } from "../page";
 import type { ApplicationV3 } from "./types";
 
 const api = vi.hoisted(() => ({
@@ -72,12 +74,17 @@ function Location() {
   return <output aria-label="URL">{useLocation().search}</output>;
 }
 
-function mount(path: string) {
+function mount(
+  path: string,
+  page: ReactNode = (
+    <ApplicationPage applicationId="analytics" pageId="analytics.dashboard" />
+  ),
+) {
   return render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={[path]}>
-          <DynamicApplicationRoute />
+          {page}
           <Location />
         </MemoryRouter>
       </QueryClientProvider>
@@ -96,16 +103,28 @@ beforeEach(async () => {
   );
 });
 
-it("renders the declared analytics route and keeps authorized indicators across tabs", async () => {
+it("excludes the deployed statistics page from console route discovery", async () => {
+  mount("/analytics", <DynamicApplicationRoute />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You do not have access to this page.",
+  );
+  expect(api.application).not.toHaveBeenCalled();
+});
+
+it("renders the retained dashboard definition and keeps authorized indicators across tabs", async () => {
   mount("/analytics?tab=invalid&keep=yes");
   await screen.findByRole("heading", { name: "Data statistics" });
   expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  expect(
-    screen.getByRole("heading", { name: "Active accounts" }),
-  ).toBeVisible();
+  const activeAccounts = screen.getByRole("heading", {
+    name: "Active accounts",
+  });
+  expect(activeAccounts).toBeVisible();
+  const metric = activeAccounts.closest('[data-slot="card"]');
+  expect(metric).toHaveClass("stat-card");
+  expect(metric).not.toHaveClass("admin-panel");
   expect(
     screen.queryByRole("heading", { name: "Departments" }),
   ).not.toBeInTheDocument();

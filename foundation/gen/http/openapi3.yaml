@@ -3718,13 +3718,13 @@ paths:
                             example:
                                 code: Vel error expedita inventore voluptas assumenda labore.
                 "401":
-                    description: 'unauthenticated: Unauthorized response.'
+                    description: 'mfa_required: The code is unauthenticated for rejected credentials or mfa_required when a verified password must be followed by a second factor.'
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
-                                code: Molestias voluptas soluta veritatis saepe.
+                                code: Ratione odit.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:

@@ -4,10 +4,20 @@ package tests
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
 	"horizon/foundation/ai/harness"
 	genai "horizon/foundation/gen/ai"
+	gencapability "horizon/foundation/gen/capability"
+	"horizon/foundation/kernel/approval"
+	"horizon/foundation/kernel/audit"
+	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/kernel/eventhub"
+	"horizon/foundation/system/identity"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -122,6 +132,151 @@ func TestAIConversationWriteBoundaries(t *testing.T) {
 	var rows int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM ai_conversations WHERE tenant_id = $1`, "tenant-a").Scan(&rows); err != nil || rows != 0 {
 		t.Fatalf("refused writes must not create rows: %d (%v)", rows, err)
+	}
+}
+
+func TestAIConversationDelete(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	owner := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	ctx := t.Context()
+	const session = "conv-delete"
+	const capability = "ai.conversation.delete"
+	const path = "/api/capabilities/" + capability
+	const conversationPath = "/api/ai/conversations/" + session
+	input := map[string]any{"sessionId": session}
+	store := harness.NewStore(pool)
+	turn := harness.Run{TenantID: "tenant-a", AccountID: root.ID, SessionID: session,
+		Agent: "workspace_agent", Model: "test", InstructionVersion: "test", Question: "Delete this chat", TraceID: session, CorrelationID: session}
+	run, err := store.Start(ctx, turn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkResult := func(result *gencapability.CapabilityResult, status, code string) {
+		t.Helper()
+		if result.Status != status || result.ErrorCode != code {
+			t.Fatalf("expected %s/%s, got %+v", status, code, result)
+		}
+	}
+	deleteRequest := func(t *testing.T, sessionID string) *gencapability.CapabilityResult {
+		t.Helper()
+		response := owner.invoke(t, capability, map[string]any{"sessionId": sessionID}, true)
+		checkStatus(t, response, 200)
+		return decodeBody[*gencapability.CapabilityResult](t, response)
+	}
+	checkStatus(t, (iamClient{handler: handler}).invoke(t, capability, input, false), 401)
+	checkStatus(t, owner.invoke(t, capability, input, false), 403)
+	checkResult(deleteRequest(t, session), "failed", "not_found")
+	checkStatus(t, owner.request(t, "PATCH", conversationPath, map[string]any{"archived": true}, true), 200)
+	checkResult(deleteRequest(t, session), "failed", "conflict")
+
+	if err := store.Finish(ctx, turn.TenantID, run.ID, harness.Result{Status: harness.StatusAwaitingApproval}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `WITH approval AS (
+		INSERT INTO cap_approvals (tenant_id, account_id, capability, capability_version, invocation_id,
+			risk, approval, arguments, arguments_digest, expires_at)
+		VALUES ($1, $2, 'test.action', '1.0.0', 'delete-test-pending', 'high', 'confirm', '{}', 'digest', now() + interval '1 hour')
+		RETURNING id
+	) INSERT INTO cap_invocations (tenant_id, account_id, invocation_id, capability, capability_version,
+		origin, status, input_digest, correlation_id, trace_id, approval_id)
+	SELECT $1, $2, 'delete-test-pending', 'test.action', '1.0.0', 'agent', 'awaiting_approval', 'digest', $3, $3, id FROM approval`,
+		turn.TenantID, turn.AccountID, turn.CorrelationID); err != nil {
+		t.Fatal(err)
+	}
+	checkResult(deleteRequest(t, session), "failed", "conflict")
+	if _, err := pool.Exec(ctx, "UPDATE cap_approvals SET expires_at = now() WHERE invocation_id = 'delete-test-pending'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, foreign := range []struct {
+		tenant  string
+		account int64
+		session string
+	}{{"tenant-a", root.ID + 9000, "foreign-account"}, {"tenant-b", root.ID, "foreign-tenant"}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO ai_conversations (tenant_id, account_id, session_id, archived_at) VALUES ($1, $2, $3, now())`,
+			foreign.tenant, foreign.account, foreign.session); err != nil {
+			t.Fatal(err)
+		}
+		checkResult(deleteRequest(t, foreign.session), "failed", "not_found")
+	}
+	request := map[string]any{"input": input, "idempotencyKey": "delete-conversation-once"}
+	first := decodeBody[*gencapability.CapabilityResult](t, owner.request(t, "POST", path, request, true))
+	checkResult(first, "succeeded", "")
+	replayed := decodeBody[*gencapability.CapabilityResult](t, owner.request(t, "POST", path, request, true))
+	if !replayed.Replayed || replayed.InvocationID != first.InvocationID || len(first.EventIds) != 1 {
+		t.Fatalf("delete replay or event mismatch: first=%+v replay=%+v", first, replayed)
+	}
+	for _, path := range []string{"/api/ai/conversations", "/api/ai/runs?sessionId=" + session, "/api/ai/runs"} {
+		response := owner.request(t, "GET", path, nil, false)
+		checkStatus(t, response, 200)
+		if strings.Contains(response.Body.String(), session) {
+			t.Fatalf("deleted session still visible at %s", path)
+		}
+	}
+	checkStatus(t, owner.request(t, "GET", fmt.Sprintf("/api/ai/runs/%d", run.ID), nil, false), 404)
+	checkStatus(t, owner.request(t, "PATCH", conversationPath, map[string]any{"archived": false}, true), 404)
+	if _, err := store.Start(ctx, turn); contracts.Code(err) != "not_found" {
+		t.Fatalf("starting a deleted session: %v", err)
+	}
+	var retained bool
+	if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM ai_runs WHERE tenant_id = $1 AND id = $2)", turn.TenantID, run.ID).Scan(&retained); err != nil || !retained {
+		t.Fatalf("run audit record was not retained: %v", err)
+	}
+
+	t.Run("serializes against a new turn", func(t *testing.T) {
+		turn.SessionID = "concurrent-delete"
+		initial, err := store.Start(ctx, turn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Finish(ctx, turn.TenantID, initial.ID, harness.Result{Status: harness.StatusCompleted}); err != nil {
+			t.Fatal(err)
+		}
+		checkStatus(t, owner.request(t, "PATCH", "/api/ai/conversations/"+turn.SessionID, map[string]any{"archived": true}, true), 200)
+		started := make(chan error, 1)
+		go func() {
+			_, err := store.Start(ctx, turn)
+			started <- err
+		}()
+		result := deleteRequest(t, turn.SessionID)
+		startErr := <-started
+		deletedFirst := result.Status == "succeeded" && contracts.Code(startErr) == "not_found"
+		startedFirst := result.Status == "failed" && result.ErrorCode == "conflict" && startErr == nil
+		if !deletedFirst && !startedFirst {
+			t.Fatalf("inconsistent delete/send result: %+v, start error: %v", result, startErr)
+		}
+	})
+}
+
+func TestAIConversationDeleteRequiresAgentApproval(t *testing.T) {
+	_, pool, root := iamFixture(t)
+	ctx := t.Context()
+	const session = "agent-delete-pending"
+	if _, err := pool.Exec(ctx, `INSERT INTO ai_conversations (tenant_id, account_id, session_id, archived_at)
+		VALUES ('tenant-a', $1, $2, now())`, root.ID, session); err != nil {
+		t.Fatal(err)
+	}
+	iam := identity.New(pool, false)
+	catalog := registry.New(harness.Entries())
+	iam.BindAuthorizationCatalog(catalog)
+	principal, err := iam.PrincipalForTask(ctx, "tenant-a", root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gw := gateway.New(gateway.Options{
+		Registry: catalog, Identity: iam, Pool: pool,
+		Approvals: approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
+	})
+	result, err := gw.Invoke(identity.WithPrincipal(ctx, principal), gateway.Request{
+		Name: "ai.conversation.delete", Version: "1.0.0", Origin: contracts.OriginAgent,
+		Input: contracts.Input{"sessionId": session}, IdempotencyKey: "agent-delete-confirmation",
+	})
+	if err != nil || result == nil || result.Status != contracts.StatusAwaitingApproval || result.ApprovalID == 0 {
+		t.Fatalf("Agent deletion must await confirmation: result=%+v err=%v", result, err)
+	}
+	var pending bool
+	if err := pool.QueryRow(ctx, `SELECT deleted_at IS NULL FROM ai_conversations
+		WHERE tenant_id = 'tenant-a' AND account_id = $1 AND session_id = $2`, root.ID, session).Scan(&pending); err != nil || !pending {
+		t.Fatalf("conversation changed before approval: %v", err)
 	}
 }
 

@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useSession } from "@/features/identity/auth";
@@ -19,9 +20,9 @@ export function useCapabilityKey(...parts: (string | number)[]) {
 export function RiskBadge({ risk }: { risk: string }) {
   const { t } = useTranslation("capability");
   return (
-    <span className={`ai-badge ai-risk ${riskTone(risk)}`}>
+    <Badge variant="outline" className={`ai-badge ai-risk ${riskTone(risk)}`}>
       {t(`risk.${risk}`, { defaultValue: risk })}
-    </span>
+    </Badge>
   );
 }
 
@@ -33,9 +34,9 @@ export function ApprovalPolicy({ policy }: { policy: string }) {
 export function InvocationStatus({ status }: { status: string }) {
   const { t } = useTranslation("capability");
   return (
-    <span className={`ai-badge ai-status-${status}`}>
+    <Badge variant="outline" className={`ai-badge ai-status-${status}`}>
       {t(`invocations.status.${status}`, { defaultValue: status })}
-    </span>
+    </Badge>
   );
 }
 
@@ -55,9 +56,9 @@ export function AiStatusBadge({ status }: { status: string }) {
           ? "ai-status-running"
           : "";
   return (
-    <span className={`ai-badge ${tone}`}>
+    <Badge variant="outline" className={`ai-badge ${tone}`}>
       {t(`events.aiStatus.${status}`, { defaultValue: status })}
-    </span>
+    </Badge>
   );
 }
 

@@ -1,16 +1,18 @@
 -- name: AICreateRun :one
-WITH run AS (
-INSERT INTO ai_runs (tenant_id, account_id, department_id, session_id, agent, model, instruction_version, question, trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id, identity_binding_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid)
-RETURNING id, created_at, tenant_id, account_id, session_id
-), conversation AS (
+-- Lock the conversation through run creation, so deletion can neither miss
+-- a concurrently inserted run nor allow a deleted session to be reopened.
+WITH conversation AS (
     INSERT INTO ai_conversations (tenant_id, account_id, session_id, title)
-    SELECT tenant_id, account_id, session_id, left(sqlc.arg(conversation_title)::text, 200)
-    FROM run
-    WHERE session_id <> '' AND sqlc.arg(conversation_title)::text <> ''
-    ON CONFLICT (tenant_id, account_id, session_id) DO NOTHING
+    SELECT $1::text, $2::bigint, $4::text, left(sqlc.arg(conversation_title)::text, 200)
+    WHERE $4::text <> ''
+    ON CONFLICT (tenant_id, account_id, session_id)
+    DO UPDATE SET title = ai_conversations.title WHERE ai_conversations.deleted_at IS NULL
+    RETURNING id
 )
-SELECT id, created_at FROM run;
+INSERT INTO ai_runs (tenant_id, account_id, department_id, session_id, agent, model, instruction_version, question, trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id, identity_binding_id)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
+WHERE $4::text = '' OR EXISTS (SELECT 1 FROM conversation)
+RETURNING id, created_at;
 
 -- name: AIFinishRun :exec
 UPDATE ai_runs
@@ -29,7 +31,9 @@ SELECT id, account_id, department_id, session_id, agent, model, instruction_vers
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id
 FROM ai_runs
-WHERE tenant_id = $1 AND account_id = $2 AND id = $3;
+WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2 AND ai_runs.id = $3
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations c WHERE c.tenant_id = ai_runs.tenant_id
+    AND c.account_id = ai_runs.account_id AND c.session_id = ai_runs.session_id AND c.deleted_at IS NOT NULL);
 
 -- name: AILockApprovalParent :one
 SELECT id FROM ai_runs WHERE tenant_id = $1 AND account_id = $2 AND id = $3
@@ -46,7 +50,9 @@ SELECT id, account_id, department_id, session_id, agent, model, instruction_vers
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at
 FROM ai_runs
-WHERE tenant_id = $1 AND account_id = $2
+WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations c WHERE c.tenant_id = ai_runs.tenant_id
+    AND c.account_id = ai_runs.account_id AND c.session_id = ai_runs.session_id AND c.deleted_at IS NOT NULL)
 ORDER BY id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
@@ -76,7 +82,7 @@ LEFT JOIN ai_conversations c
        ON c.tenant_id = r.tenant_id
       AND c.account_id = r.account_id
       AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id <> ''
+WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id <> '' AND c.deleted_at IS NULL
 GROUP BY r.session_id, c.title, c.archived_at
 ORDER BY max(r.created_at) DESC
 LIMIT sqlc.arg(max_rows)::int;
@@ -95,20 +101,44 @@ LEFT JOIN ai_conversations c
        ON c.tenant_id = r.tenant_id
       AND c.account_id = r.account_id
       AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id = $3
+WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id = $3 AND c.deleted_at IS NULL
 GROUP BY r.session_id, c.title, c.archived_at;
 
 -- name: AIRenameConversation :exec
 INSERT INTO ai_conversations (tenant_id, account_id, session_id, title)
 VALUES ($1, $2, $3, sqlc.arg(title))
 ON CONFLICT (tenant_id, account_id, session_id)
-DO UPDATE SET title = EXCLUDED.title, updated_at = now();
+DO UPDATE SET title = EXCLUDED.title, updated_at = now() WHERE ai_conversations.deleted_at IS NULL;
 
 -- name: AISetConversationArchived :exec
 INSERT INTO ai_conversations (tenant_id, account_id, session_id, archived_at)
 VALUES ($1, $2, $3, CASE WHEN sqlc.arg(archived)::boolean THEN now() ELSE NULL END)
 ON CONFLICT (tenant_id, account_id, session_id)
-DO UPDATE SET archived_at = EXCLUDED.archived_at, updated_at = now();
+DO UPDATE SET archived_at = EXCLUDED.archived_at, updated_at = now() WHERE ai_conversations.deleted_at IS NULL;
+
+-- name: AILockConversationForDeletion :one
+SELECT id FROM ai_conversations
+WHERE tenant_id = $1 AND account_id = $2 AND session_id = $3 AND archived_at IS NOT NULL AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: AIDeleteConversation :execrows
+UPDATE ai_conversations c SET deleted_at = now(), updated_at = now()
+WHERE c.tenant_id = $1 AND c.account_id = $2 AND c.id = $3
+  AND c.archived_at IS NOT NULL AND c.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM ai_runs r
+    WHERE r.tenant_id = c.tenant_id AND r.account_id = c.account_id AND r.session_id = c.session_id
+      AND (r.status = 'running' OR (r.status = 'awaiting_approval' AND EXISTS (
+        SELECT 1 FROM cap_invocations i
+        WHERE i.tenant_id = r.tenant_id AND i.account_id = r.account_id
+          AND i.correlation_id = COALESCE(NULLIF(r.correlation_id, ''), r.trace_id)
+          AND (i.status = 'executing' OR (i.status = 'awaiting_approval' AND EXISTS (
+            SELECT 1 FROM cap_approvals a
+            WHERE a.tenant_id = i.tenant_id AND a.id = i.approval_id
+              AND (a.status = 'approved' OR (a.status = 'pending' AND a.expires_at > now()))
+          )))
+      )))
+  );
 
 -- name: AIListSessionRuns :many
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
@@ -119,6 +149,8 @@ SELECT id, account_id, department_id, session_id, agent, model, instruction_vers
                AND c.run_id = ai_runs.id AND c.checkpoint_key = 'workbench:attachment')::boolean AS has_attachment
 FROM ai_runs
 WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2 AND ai_runs.session_id = $3
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations c WHERE c.tenant_id = ai_runs.tenant_id
+    AND c.account_id = ai_runs.account_id AND c.session_id = ai_runs.session_id AND c.deleted_at IS NOT NULL)
   AND (sqlc.arg(through_id)::bigint = 0 OR ai_runs.id <= sqlc.arg(through_id)::bigint)
 ORDER BY ai_runs.id DESC
 LIMIT sqlc.arg(max_rows)::int;
@@ -130,7 +162,9 @@ JOIN ai_runs r ON r.tenant_id = c.tenant_id AND r.id = c.run_id
 WHERE r.tenant_id = sqlc.arg(tenant_id) AND r.account_id = sqlc.arg(account_id)
   AND r.department_id = sqlc.arg(department_id)
   AND r.identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
-  AND r.id = sqlc.arg(run_id) AND c.checkpoint_key = 'workbench:attachment';
+  AND r.id = sqlc.arg(run_id) AND c.checkpoint_key = 'workbench:attachment'
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations conversation WHERE conversation.tenant_id = r.tenant_id
+    AND conversation.account_id = r.account_id AND conversation.session_id = r.session_id AND conversation.deleted_at IS NOT NULL);
 
 -- name: AIWaitForPageTool :execrows
 INSERT INTO orch_checkpoints(tenant_id, run_id, checkpoint_key, payload, lease_token, lease_until)

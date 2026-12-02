@@ -169,11 +169,11 @@ it("uses server cursors for pagination and can return to the first page", async 
   const view = setup();
   const user = userEvent.setup();
   await screen.findByText("partner.login");
-  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.click(screen.getByRole("link", { name: "Next" }));
   await screen.findByText("next.login");
   expect(view.calls.at(-1)?.input).toEqual({ after: 105 });
   expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "First page" }));
+  await user.click(screen.getByRole("link", { name: "First page" }));
   expect(await screen.findByText("partner.login")).toBeVisible();
   view.unmount();
   view.client.clear();

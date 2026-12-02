@@ -40,7 +40,7 @@ Capability Orchestration Center（能力编排中心）承载上述方案管理�
 
 ## Application Runtime 开发分支
 
-涉及业务界面时按 [Runtime 开发规范](application-runtime-development.md) 选择配置、代码或混合路径。配置交付为授权读取精确当前版本 → 提案 → 校验 → 差异/隔离预览 → 人工发布精确候选 → 生效验证；代码交付仍沿唯一源、生成和测试链进行。部署贡献与数据库定制分开管理，代码提交不等于配置发布。
+涉及应用界面时按 [应用标准功能](application-feature-standards.md) 选择对应的行为与检查，再按 [Runtime 开发规范](application-runtime-development.md) 确定只改配置还是补业务契约或注册组件。流程画布、对话工作区等专业交互走组件。登录页沿用认证入口。配置交付为授权读取精确当前版本 → 提案 → 校验 → 差异/隔离预览 → 人工发布精确候选 → 生效验证；代码交付沿唯一源、生成和测试链进行。分别报告部署基线和数据库配置的交付与生效状态。
 
 ## Memory Center 开发分支
 

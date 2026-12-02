@@ -4,8 +4,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "builtin:automation",
-    version: "1.0.2",
-    digest: "e80b813124bac3344f1625e68989d96250b7e3e2395283a10a5cef52f8f40b3a",
+    version: "1.0.3",
+    digest: "432cc94e4391c31d54193ec1d800df6ed2618b4e06aeaafb12c96b055baefc8c",
     applications: ["automation"],
     dependencies: [],
     base: true,
@@ -427,7 +427,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:knowledge",
     version: "1.0.0",
-    digest: "8d1be8a80de3dab4db20353a13a880425b04d04e4f94d051b8b5bed3ccbc17e2",
+    digest: "f55459690d12179b3313a95a99306aa806de56c555257c5809f0cd4f3c54cc14",
+    applications: ["knowledge"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      knowledge: "knowledge:title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:knowledge",
+    version: "1.0.1",
+    digest: "7f2e7d52f4d5402af9bde24894a38c46b8bdaa67c9e8eb2410fb47d2a1e2a72b",
     applications: ["knowledge"],
     dependencies: [],
     base: true,
@@ -438,8 +450,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "builtin:mail",
-    version: "1.1.15",
-    digest: "1df085754e42bae76debb0e0fb66ea6ce7f538ebf37bf7ab2f1e20ceafcdcb1f",
+    version: "1.1.17",
+    digest: "6bcb75aa1ff6fb914b2220e3f13bd6071086aa9d5f68ddd25c847fbc3d4610b8",
     applications: ["mail"],
     dependencies: [],
     base: true,
@@ -451,7 +463,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.0",
-    digest: "377e2afdfd3da500e016b5561be69ca9a2c0e48cd24bf8632ae2a4739f3a2eff",
+    digest: "497e6453a8d10fdeb441300fe712e25087fc159f072564af7260f9ec1688c2a4",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -463,7 +475,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.1",
-    digest: "015203781961312c1531f356c77a9f6618146e608866490b4254dbaed1c19404",
+    digest: "bfdf63b5c0a694f53e2fcf7b54a5022ce3058289328342cea05283d3aa2645ca",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -475,7 +487,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.2",
-    digest: "b13802b05bc415a5718ba02d403bbe38049528f2cf54f1b3deabbe993f223cef",
+    digest: "37dba903e76449576210b8687f736d846898423908d3807b293dcf4e0b510718",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -487,7 +499,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.3",
-    digest: "148143ef91abdd193a78b36d5fef8afffba7c32db81bfbcb88d65585f7dc9037",
+    digest: "15f077262c7d301c8c27d9f74aa6374d2925d7a018953c2bf28135149739ed60",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -499,7 +511,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.4",
-    digest: "c693e030f66544ed2cc5e3d311dd683733bb133044fbf98273a34d0126eece96",
+    digest: "7870e27c8eec02385f7114932e570f2d7fa7f844fc9756f453341705e78f76bb",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -511,7 +523,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.5",
-    digest: "57807fafc38d3bc75ceb9949ba21b0a8692cf93ce1e108ef028cd285786e95fa",
+    digest: "567fb95be708ac25ab0ad9d6e63f12ebbbd8862bd2b304124c52be69246ef6b8",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.6",
+    digest: "0b2d443998701ef5d8cd91deadc54cd2922ddbed78eef704cbf3c08f0d3cf4c4",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -2902,6 +2926,7 @@ export interface RuntimeDownloadResult {
 }
 export interface RuntimeProvider {
   filterTarget?: string;
+  filters?: RuntimeListFilterField[];
   timeoutMs?: number;
   staleTimeMs?: number;
   select?: string[];
@@ -2922,6 +2947,22 @@ export interface RuntimeProvider {
   pollInterval: number;
   tags: string[];
 }
+export interface RuntimeListFilterField {
+  key: string;
+  labelKey: string;
+  valueType: string;
+  conditions: string[];
+  defaultCondition: string;
+  defaultValue?: unknown;
+  defaultVisible: boolean;
+  options?: RuntimeListFilterOption[];
+  legacyQuery?: string;
+  legacyCondition?: string;
+}
+export interface RuntimeListFilterOption {
+  value: string;
+  labelKey: string;
+}
 export interface RuntimeQueryBinding {
   field: string;
   operator: string;
@@ -2931,6 +2972,13 @@ export interface RuntimeNavigation {
   pageId: string;
   labelKey: string;
   icon: string;
+  badge?: RuntimeNavigationBadge;
+}
+export interface RuntimeNavigationBadge {
+  provider: string;
+  field: string;
+  labelKey: string;
+  refreshAfter?: string[];
 }
 export interface RuntimeLocaleMessage {
   key: string;
@@ -3289,6 +3337,11 @@ export interface RuntimeDefinitionValidation {
   valid: boolean;
   code: string;
 }
+export interface RuntimeListFilter {
+  key: string;
+  condition: string;
+  value: unknown;
+}
 export const runtimeUIContractSchema: z.ZodType<RuntimeUIContract> = z
   .object({
     name: z.string(),
@@ -3570,6 +3623,7 @@ export const runtimeDownloadResultSchema: z.ZodType<RuntimeDownloadResult> = z
 export const runtimeProviderSchema: z.ZodType<RuntimeProvider> = z
   .object({
     filterTarget: z.string().optional(),
+    filters: z.array(z.lazy(() => runtimeListFilterFieldSchema)).optional(),
     timeoutMs: z.number().int().optional(),
     staleTimeMs: z.number().int().optional(),
     select: z.array(z.string()).optional(),
@@ -3591,11 +3645,40 @@ export const runtimeProviderSchema: z.ZodType<RuntimeProvider> = z
     tags: z.array(z.string()),
   })
   .strict();
+export const runtimeListFilterFieldSchema: z.ZodType<RuntimeListFilterField> = z
+  .object({
+    key: z.string(),
+    labelKey: z.string(),
+    valueType: z.string(),
+    conditions: z.array(z.string()),
+    defaultCondition: z.string(),
+    defaultValue: z.unknown().optional(),
+    defaultVisible: z.boolean(),
+    options: z.array(z.lazy(() => runtimeListFilterOptionSchema)).optional(),
+    legacyQuery: z.string().optional(),
+    legacyCondition: z.string().optional(),
+  })
+  .strict();
+export const runtimeListFilterOptionSchema: z.ZodType<RuntimeListFilterOption> =
+  z.object({ value: z.string(), labelKey: z.string() }).strict();
 export const runtimeQueryBindingSchema: z.ZodType<RuntimeQueryBinding> = z
   .object({ field: z.string(), operator: z.string(), target: z.string() })
   .strict();
 export const runtimeNavigationSchema: z.ZodType<RuntimeNavigation> = z
-  .object({ pageId: z.string(), labelKey: z.string(), icon: z.string() })
+  .object({
+    pageId: z.string(),
+    labelKey: z.string(),
+    icon: z.string(),
+    badge: z.lazy(() => runtimeNavigationBadgeSchema).optional(),
+  })
+  .strict();
+export const runtimeNavigationBadgeSchema: z.ZodType<RuntimeNavigationBadge> = z
+  .object({
+    provider: z.string(),
+    field: z.string(),
+    labelKey: z.string(),
+    refreshAfter: z.array(z.string()).optional(),
+  })
   .strict();
 export const runtimeLocaleMessageSchema: z.ZodType<RuntimeLocaleMessage> = z
   .object({ key: z.string(), en: z.string(), zhCN: z.string() })
@@ -4019,3 +4102,6 @@ export const runtimeDefinitionMergeReportSchema: z.ZodType<RuntimeDefinitionMerg
     .strict();
 export const runtimeDefinitionValidationSchema: z.ZodType<RuntimeDefinitionValidation> =
   z.object({ valid: z.boolean(), code: z.string() }).strict();
+export const runtimeListFilterSchema: z.ZodType<RuntimeListFilter> = z
+  .object({ key: z.string(), condition: z.string(), value: z.unknown() })
+  .strict();

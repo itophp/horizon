@@ -1,6 +1,6 @@
 # Agent 任务与工具矩阵
 
-这是日常开发入口。业务模块从 [应用规则](../applications/AGENTS.md) 进入，Go 底座实现从 [底座规则](../foundation/AGENTS.md) 进入，Web 变更读取 [前端规则](../apps/web/AGENTS.md)。目标是让 Agent 根据当前功能选正确层和检查，不要求每次加载全部 Skill，也不为每个 npm 包复制一份手册。长期约束在 AGENTS.md，步骤在项目 Skill，原理与决策在 docs，能机器验证的约束在 lint / tests / CI。
+从 [Agent 开发与验收规则](development-rules.md) 找到系统边界和验证入口，再用本页选择任务对应的 Skill。业务模块从 [应用规则](../applications/AGENTS.md) 进入，Go 底座实现从 [底座规则](../foundation/AGENTS.md) 进入，Web 变更读取 [前端规则](../apps/web/AGENTS.md)。
 
 完整功能开发先按 [Agent 开发工作流](agent-workflow.md) 发现现状、还原状态和角色、按条件集中提问，再记录能力/事务、Eino 选型、Schema 来源、工具暴露与验收。已有答案不重复询问；只有业务、安全或外部暴露含义不清时才问用户，不让用户替 Agent 选择技术实现。流程能力与运行时支持要从代码和测试确认，不能仅根据名称或元数据判断已接入。
 
@@ -15,14 +15,14 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 | 任务 | 重点框架/工具与职责 | 使用的 Skill | 读取的目录规则 | 必要验证 |
 |---|---|---|---|---|
 | 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 按类型读取 Schema 和共享注册，检测本地环境并直接管理 Go/Vite 开发进程 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 离线查询、启动/重启/停止、外部进程隔离 |
-| 初始化本地项目、维护工程命令 | Horizon CLI 从仓库外克隆代码，统一执行生成与门禁任务 | baseline-feature-development、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 本地 Git 克隆、目标目录冲突与失败清理、受影响的门禁 |
+| 初始化本地项目、维护工程命令 | Horizon CLI 从仓库外克隆代码，统一执行生成与门禁任务 | baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、[脚本规则](../scripts/AGENTS.md) | 按改动验证克隆与失败清理，或门禁的通过、拒绝和退出码 |
 | 功能对应 MCP 工具设计、开发及变更 | 功能用例映射工具契约、复用业务授权 | baseline-security、baseline-quality-gates；按层路由 | docs/mcp-service-plan.md、目标目录规则 | 分阶段协议/安全/客户端互通；规则批次 check-rules |
 | 业务能力、Gateway、审批与调用审计 | Capability Registry 出契约，Gateway 统一鉴权/Schema/幂等/审批/Outbox/审计，业务执行仍回领域服务 | baseline-feature-development + baseline-security；仅改 Goa 传输契约时加 goa-service-designer | [ADR 015](decisions/015-capability-centric-platform.md)、目标目录规则 | 契约/策略单测、`tests/integration/capability_modules_test.go` 与 `TestCapability*`（模块闭环、幂等并发、跨租户、审批恢复）、两个语言文案 |
 | 能力分层与互调：一个接口拆几个能力、能力调能力 | 数据能力持有业务规则与 SQL；入口能力只做协议投影；互调经 Gateway 并重受策略约束 | baseline-capability-composition | [能力拆分与组合](capability-composition.md)、[ADR 015](decisions/015-capability-centric-platform.md) | 负向用例（内层权限、跨租户、深度、幂等重放）、check-entities |
 | 柔性编排：流程编排、循环子图、Agent 自主决策、Schema | Workflow 是唯一主干（节点为能力，依赖由显式映射/DependsOn 确定，Reads/Writes 检查冲突），Graph 只做循环子图，ADK 只做决策；叶子统一经 Gateway | baseline-capability-composition | [柔性编排方案](orchestration-plan.md)、[ADR 016](decisions/016-capability-taxonomy-and-orchestration.md) | check-workflows、check-generated、test-orchestration-example；依赖冲突、审批恢复、循环上限、深度保护 |
 | 事件、Outbox、AI Trigger | 事务 Outbox → Relay → Event Hub → Trigger 去重/深度 → AI 任务 | baseline-feature-development + baseline-database-change + baseline-security | ADR 015、[SQL 规则](../foundation/db/AGENTS.md) | Relay/去重/深度集成测试、事件投影与租户隔离 |
 | 新建/修改完整功能 | 业务状态/角色→条件澄清→能力/事务/引擎决策→源契约→生成与实现→入口/页面→行为验证 | baseline-feature-development，再选以下相关项 | [开发步骤与问题矩阵](agent-workflow.md)、根到目标路径的 AGENTS | 对照架构决策检查实际入口；按批次累计待验项；阶段验收 ci-fast，按风险追加 SQL/安全；浏览器按现行规则 |
-| Runtime 页面选型、配置候选、贡献与生命周期 | 已有能力/组件 → 配置、代码或混合；已发布数据库版本与部署基线分离；候选/人工发布分别交付 | baseline-application-runtime；涉及代码再加载 web/security/i18n 等 | [Runtime 规范](application-runtime-development.md)、[实现边界](application-runtime-database.md)、目标目录规则 | 纯配置校验/差异/隔离预览/授权生效验证；引擎代码按阶段 fast 与相关专项 |
+| 应用标准功能、Runtime 页面和配置生命周期 | Schema 组合、注册组件、现有能力、绑定与已发布版本 | baseline-application-runtime、baseline-ui-design；按层加载 web/security/i18n 等 | [应用标准功能](application-feature-standards.md)、[Runtime 规范](application-runtime-development.md)、目标目录规则 | 对照各功能的行为用例；配置校验/差异/预览/生效验证，徽标跑 `check-badge-providers`，代码按阶段 fast 与相关专项 |
 | Memory 采集、来源、作用域、经验及 Agent 上下文 | 复用现有采集；区分事件、长期记忆、工程经验和业务事实，核对模型可见材料 | baseline-memory-integration；按层加载 composition/security/database | [Memory 规范](memory-center-development.md)、[当前边界](memory-center-ai-handoff.md)、security | 接入代码验证最小投影、去重、来源授权、跨租户/撤权/纠正/过期；仅规范跑 rules |
 | 业务配置、字典选项、附件上传/读取/下载、消息通知 | 复用共享治理服务、注册表、生成 SDK 和受控存储 | baseline-shared-capabilities，再按层加载 web/security/database/Goa | docs/shared-capabilities.md、目标目录规则 | 消费者生效、来源越权、历史引用和文件授权；跨层 ci-fast 加相关集成/安全 |
 | 页面、路由、共享布局 | React + React Router；复用 shadcn + Tailwind tokens | baseline-web-development | apps/web | ESLint、TS、相关组件测试、build；跨层交互在授权范围内跑映射命中的单个 spec |
@@ -37,9 +37,9 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 | 导出、批量、聚合、下载、后台任务 | 复用相同授权/数据范围；按流量/文件类型明确输入和响应边界 | baseline-security；必要时 Goa/database-change | 服务实现及 SQL 目录 | 新入口的越权/字段泄露测试，不能拿 list 已通过代替 |
 | 文案、辅助名称、语言、数值展示 | i18next/react-i18next 管消息；Intl 管日期/数值/货币 | baseline-internationalization | apps/web/src/i18n | i18n:check、lint、相关 locale 测试；存储/切换变更在授权范围内跑对应 spec |
 | 测试失败、交付、CI 变更 | Vitest/RTL、Go testing/httptest、隔离 PostgreSQL、Playwright | baseline-quality-gates | 测试目录或 scripts | 最小失败集→模块集→相应交付 profile |
-| 文档、Skill、规则维护 | 本地规则清单、元数据与链接检查；Skill Creator 用于作者校验 | baseline-quality-gates；编写 Skill 时使用可用的 skill-creator | docs、scripts、.agents/skills | check-rules；新脚本的正/负路径；不运行无关浏览器 |
+| 文档、Skill、规则维护 | Git 规则清单、YAML 元数据、Markdown 链接及章节锚点；Skill Creator 用于作者校验 | baseline-quality-gates；编写 Skill 时使用可用的 skill-creator | docs、scripts、.agents/skills | `check-rules`，只核对清单可用 `check-rule-inventory`；执行检查器正负路径 |
 
-所有路径相对仓库根。可用项目 Skill 及路径由 [agent-policy.json](agent-policy.json) 显式登记，`./horizon-cli check-rules` 检查它们确实存在、元数据有效、路由引用可达，避免表格指向不存在的规则。
+所有路径相对仓库根。[agent-policy.json](agent-policy.json) 登记可用项目 Skill、规则和命令，`./horizon-cli check-rules` 检查它们的存在、元数据和引用。交付时另用 `./horizon-cli check-change-scope` 核对实际批次的内核改动。[执行检查](development-rules.md#执行检查)
 
 表中验证项表示需覆盖的行为与工具，执行时机统一遵循 [测试执行节奏](testing.md#测试执行节奏)：普通功能完成不自动跑测试，阶段集中验证，高风险先定向验证。**E2E 目前暂停**：默认不启动浏览器，需要旁证时只跑改动模块对应的单个 spec，全量集合与默认 `./horizon-cli ci` 必须先取得用户当轮明确授权。
 
@@ -82,7 +82,7 @@ IAM 迁移发布前使用 `./horizon-cli test-iam-migration-drill` 验证独立 
 
 ## 能力中心接入
 
-AI 工作台与内嵌助手共用 Gateway 的 Agent 能力目录。业务模块通过 `Entries()` 声明能力及允许来源，Gateway 按当前账号的能力授权、字段权限和应用生命周期投影工具。工作台状态按同一目录计数。
+AI 工作台与内嵌助手共用 Gateway 的 Agent 能力目录及外部 MCP 工具发现。业务模块通过 `Entries()` 声明权限和契约。Gateway 按当前账号的能力授权、字段权限和应用生命周期投影工具，工作台状态按共享注册能力目录计数。外部工具按账号的连接授权和当前发布版本动态发现。
 
 新增业务动作不要写成 Agent 专用 tool，也不要让页面直接调业务接口。步骤：在 `kernel/capability/registry` 的目录（`adapters` 或 `system/*、applications/* 与 integrations/*`）注册契约（名称、版本、输入/输出 Schema、权限、风险、审批、幂等、成功事件、可审计字段）→ 实现 Executor（写能力用 `TxExecutor`，业务数据与 `cap_outbox` 同事务）→ 需要时用生成的 capability SDK 从页面调用。风险按 [ADR 015](decisions/015-capability-centric-platform.md)：人类点击可执行 high；Agent/Workflow/Event/API 的 high 必须确认；critical 对自动化关闭。事件必须带 correlation/causation/depth，Trigger 去重并限制 maxDepth。修改 Gateway、审批或审计范围时，同步 `foundation/AGENTS.md`、本文件与 `tests/ai_platform_test.go` 的允许/拒绝用例。
 
@@ -96,9 +96,7 @@ AI 工作台与内嵌助手共用 Gateway 的 Agent 能力目录。业务模块�
 
 系统设置的定时发布也属于公共设置能力：复用 settings 的排期 SDK 与后台 worker，发布、版本锁、存储消费者和审计仍用共享事务；具体边界见 [ADR 010](decisions/010-settings-schedules.md)。输入设备时区、到期重新授权及失败恢复按该决策验证，不引入浏览器定时执行器。
 
-远程业务 MCP 见 [实现方案](mcp-service-plan.md)（待实现），功能批次主动确认暴露范围；个人 Token 不复用页面配对密钥。
-
-账号远程业务 MCP 的实现边界与接入见 [ADR 011](decisions/011-remote-mcp.md) 和 [操作指南](mcp-operations.md)。功能工具在 integrations/mcp/registry.go 注册，业务输入映射到能力契约；工程 Skill 与 webskills/baseline-business 的客户端使用说明分开。验证使用 test-mcp、test-mcp-e2e，按批次执行。
+账号远程业务 MCP 按绑定身份的当前正式权限动态发现 Gateway 能力，个人 Token 与页面配对密钥独立。工程 Skill 和客户端操作说明分别维护。接入和外部 MCP 配置见 [ADR 011](decisions/011-remote-mcp.md) 和 [操作指南](mcp-operations.md)，验证按 `test-mcp` 和项目 E2E 规则执行。
 
 流程规格与未来生成器的边界见 [Schema 路线](agent-generation-plan.md)；先使用 [完整生命周期示例](orchestration-example.md) 和生成的结构契约，不把自然语言规则或 Schema 校验当成业务安全证明。
 

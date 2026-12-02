@@ -179,6 +179,41 @@ func rowID(t *testing.T, res *contracts.Result) int64 {
 	}](t, res.Data).ID
 }
 
+func TestProjectListFiltersBeforePaging(t *testing.T) {
+	h := newProjectHarness(t)
+	owner := h.account(t, "filter-owner", projects.ReadPermission, projects.WritePermission, projects.AdminPermission)
+	other := h.account(t, "filter-other", projects.ReadPermission, projects.WritePermission, projects.AdminPermission)
+	create := func(actor projectActor, code, name string) int64 {
+		return rowID(t, h.ok(t, actor, "project.create", map[string]any{"code": code, "name": name, "dueDate": "2026-12-31"}))
+	}
+	first := create(owner, "F-1", "Alpha delivery")
+	second := create(owner, "F-2", "Beta delivery")
+	create(owner, "F-3", "Internal delivery")
+	create(other, "F-4", "Foreign delivery")
+	filters := []any{
+		map[string]any{"key": "name", "condition": "contains", "value": "DELIVERY"},
+		map[string]any{"key": "name", "condition": "notContains", "value": "internal"},
+		map[string]any{"key": "taskCount", "condition": "gte", "value": 0},
+		map[string]any{"key": "dueDate", "condition": "lte", "value": "2026-12-31"},
+	}
+	type page struct {
+		Items []struct{ ID int64 }
+		Total int64
+	}
+	for position, id := range []int64{second, first, 0} {
+		result := h.ok(t, owner, "project.list", map[string]any{"filters": filters, "page": position + 1, "pageSize": 1})
+		got := decodePayload[page](t, result.Data)
+		if got.Total != 2 || (id == 0 && len(got.Items) != 0) ||
+			(id != 0 && (len(got.Items) != 1 || got.Items[0].ID != id)) {
+			t.Fatalf("page %d: %+v", position+1, got)
+		}
+	}
+	res, err := h.call(t, owner, "project.list", map[string]any{"filters": []any{
+		map[string]any{"key": "tenantId", "condition": "eq", "value": "tenant-b"},
+	}})
+	rejected(t, res, err, "invalid")
+}
+
 func TestProjectCollaborationLifecycle(t *testing.T) {
 	h := newProjectHarness(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -398,25 +433,27 @@ func TestProjectConcurrencyAndReplay(t *testing.T) {
 	}
 }
 
-func TestProjectBriefSourceIsRestricted(t *testing.T) {
+func TestProjectBriefSharesAuthorityAcrossOrigins(t *testing.T) {
 	h := newProjectHarness(t)
 	owner := h.account(t, "brief-owner", projects.ReadPermission, projects.WritePermission, projects.AdminPermission)
 	projectID := rowID(t, h.ok(t, owner, "project.create", map[string]any{"code": "B-1", "name": "Brief"}))
 	taskID := rowID(t, h.ok(t, owner, "project.task.create", map[string]any{"projectId": projectID, "title": "Brief me"}))
 
-	// A page cannot hand-write a model conclusion.
-	if _, err := h.callWith(t, owner, "project.task.brief.record", map[string]any{"taskId": taskID, "summary": "forged"},
-		"brief-human", contracts.OriginHumanUI); contracts.Code(err) != "forbidden" {
-		t.Fatalf("human brief: %v", err)
+	readOnly := h.account(t, "brief-reader", projects.ReadPermission)
+	if _, err := h.callWith(t, readOnly, "project.task.brief.record", map[string]any{"taskId": taskID, "summary": "unauthorized"},
+		"brief-unauthorized", contracts.OriginAgent); contracts.Code(err) != "forbidden" {
+		t.Fatalf("brief without write permission: %v", err)
 	}
-	// The assistant tool path is an agent origin and may write it.
+	initial, err := h.callWith(t, owner, "project.task.brief.record", map[string]any{"taskId": taskID, "summary": "Handover notes."},
+		"brief-human", contracts.OriginHumanUI)
+	succeeded(t, initial, err)
 	first, err := h.callWith(t, owner, "project.task.brief.record", map[string]any{
 		"taskId": taskID, "summary": "Start with the connector checklist.", "model": "test-model",
 	}, "brief-agent-1", contracts.OriginAgent)
 	succeeded(t, first, err)
 	second, err := h.callWith(t, owner, "project.task.brief.record", map[string]any{
 		"taskId": taskID, "summary": "Revised brief.", "model": "test-model",
-	}, "brief-agent-2", contracts.OriginAgent)
+	}, "brief-api", contracts.OriginAPI)
 	succeeded(t, second, err)
 
 	var count int

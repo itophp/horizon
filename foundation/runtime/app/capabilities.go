@@ -98,6 +98,7 @@ func (m CapabilityModules) Entries() []registry.Entry {
 		}
 		return registry.Entry{}, false
 	}, m.AgentTools)...)
+	entries = append(entries, harness.Entries()...)
 	entries = append(entries, usage.Entries(m.Core)...)
 	entries = append(entries, dictionaries.New(m.Core).Entries()...)
 	entries = append(entries, fileService.Entries()...)

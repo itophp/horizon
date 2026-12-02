@@ -111,9 +111,9 @@
     "empty": "还没有任务",
     "assign": "指派",
     "detail": "详情",
-    "brief": "AI 简报",
-    "briefHint": "AI 生成，仅供参考。",
-    "briefEmpty": "还没有简报。指派负责人后会生成。",
+    "brief": "任务简报",
+    "briefHint": "模型标记",
+    "briefEmpty": "暂无任务简报。",
     "completedAt": "完成于",
     "completedAtValue": "完成于：{{value}}",
     "states": {
@@ -144,7 +144,7 @@
     "projectEditHint": "只调整名称、优先级与预计结束时间。",
     "planHint": "正文支持 Markdown，负责人必须是项目成员。",
     "taskHint": "任务归属于当前项目，负责人必须是项目成员。",
-    "taskDetailHint": "只读详情，包含 AI 简报。",
+    "taskDetailHint": "只读详情，包含任务简报。",
     "memberHint": "按姓名或邮箱搜索本租户账号。"
   },
   "total": "共 {{count}} 个项目",

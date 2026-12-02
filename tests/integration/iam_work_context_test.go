@@ -365,16 +365,29 @@ func TestIAMAuthenticatorAndRecoveryCodes(t *testing.T) {
 	}
 	checkStatus(t, secondary.request(t, "GET", "/api/auth/me", nil, false), 401)
 	anonymous := iamClient{handler: handler}
-	login := func(field string, value any, status int) {
+	login := func(field string, value any, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		credentials := map[string]any{"username": account.Username, "password": "TestOnly!2026Secure"}
 		if field != "" {
 			credentials[field] = value
 		}
-		checkStatus(t, anonymous.request(t, "POST", "/api/auth/login", credentials, false), status)
+		response := anonymous.request(t, "POST", "/api/auth/login", credentials, false)
+		checkStatus(t, response, status)
+		return response
 	}
-	login("", nil, 401)
-	login("mfaCode", codeAt(counter), 401)
+	assertDeniedLogin := func(response *httptest.ResponseRecorder, want string) {
+		t.Helper()
+		if got := decodeBody[genidentity.IAMProblem](t, response).Code; got != want {
+			t.Fatalf("login error = %q, want %q", got, want)
+		}
+		if response.Header().Get("goa-error") != want || len(response.Result().Cookies()) != 0 {
+			t.Fatal("login denial returned an incorrect error header or created a session")
+		}
+	}
+	assertDeniedLogin(login("password", "incorrect password", 401), "unauthenticated")
+	assertDeniedLogin(login("username", "nonexistent-iam-user", 401), "unauthenticated")
+	assertDeniedLogin(login("", nil, 401), "mfa_required")
+	assertDeniedLogin(login("mfaCode", codeAt(counter), 401), "unauthenticated")
 	login("mfaCode", codeAt(counter+1), 200)
 	login("mfaCode", codeAt(counter+1), 401)
 	login("recoveryCode", recoveryCodes[0], 200)

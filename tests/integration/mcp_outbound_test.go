@@ -3,11 +3,15 @@
 package tests
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"horizon/deployment"
+	genai "horizon/foundation/gen/ai"
+	gencapability "horizon/foundation/gen/capability"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
@@ -73,9 +77,12 @@ func TestMCPOutboundManagementAndIsolation(t *testing.T) {
 		if strings.Contains(stored, bearer) {
 			t.Fatal("credential was written to the invocation audit")
 		}
-		checkStatus(t, client.invoke(t, "mcp.connection.invokeRead", map[string]any{
+		unpublished := decodeBody[contracts.Result](t, client.invoke(t, "mcp.connection.invokeRead", map[string]any{
 			"id": id, "revision": 1, "name": "lookup", "digest": strings.Repeat("a", 64), "arguments": map[string]any{},
-		}, true), http.StatusForbidden)
+		}, true))
+		if unpublished.Status != contracts.StatusFailed || unpublished.ErrorCode != "not_found" {
+			t.Fatalf("an unpublished connection accepted a remote tool call: %+v", unpublished)
+		}
 		stale := client.invoke(t, "mcp.connection.disable", map[string]any{"id": id, "generation": 1}, true)
 		result := decodeBody[contracts.Result](t, stale)
 		if result.Status != contracts.StatusFailed || result.ErrorCode != "conflict" {
@@ -165,6 +172,62 @@ func TestMCPOutboundManagementAndIsolation(t *testing.T) {
  WHERE c.id = $1`, instance.ID).Scan(&who, &secret, &endpoint)
 		if err != nil || who != "tenant-b" || secret != "" || endpoint != "https://example.com/mcp" {
 			t.Fatalf("tenant-local template instance failed: %s %s, %v", who, endpoint, err)
+		}
+	})
+	t.Run("agent credential change uses the secure approval form", func(t *testing.T) {
+		id := create("personal")
+		const secret = "mcp-agent-secure-form-fixture"
+		model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var input struct {
+				Messages []struct{ Role, Content string }
+			}
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			for _, message := range input.Messages {
+				if strings.Contains(message.Content, secret) {
+					t.Error("protected value reached the model")
+				}
+				if message.Role == "tool" {
+					if !strings.Contains(message.Content, `"errorCode":"secure_input_pending"`) {
+						t.Errorf("expected the secure form, got %s", message.Content)
+					}
+					_, _ = w.Write([]byte(`{"id":"done","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Enter the credential in the secure form."}}]}`))
+					return
+				}
+			}
+			arguments := `{"id":` + itoa(id) + `,"generation":1}`
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "call", "choices": []any{map[string]any{
+				"index": 0, "finish_reason": "tool_calls", "message": map[string]any{
+					"role": "assistant", "tool_calls": []any{map[string]any{"id": "credential-change", "type": "function", "function": map[string]any{"name": "mcp_connection_setCredential", "arguments": arguments}}},
+				},
+			}}})
+		}))
+		defer model.Close()
+		saveAIConfig(t, client, 0, map[string]any{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-token"})
+		response := client.request(t, "POST", "/api/ai/runs", map[string]any{"question": "Set the MCP credential", "sessionId": "mcp-credential"}, true)
+		checkStatus(t, response, http.StatusCreated)
+		run := decodeBody[genai.AIRun](t, response)
+		if run.Status != "awaiting_approval" || len(run.Invocations) != 1 {
+			t.Fatalf("setCredential did not wait on a secure form: %+v", run)
+		}
+		approvalID := run.Invocations[0].ApprovalID
+		cards := decodeBody[[]gencapability.CapabilityApproval](t, client.request(t, "GET", "/api/capabilities/approvals", nil, false))
+		if len(cards) != 1 || cards[0].ID != approvalID || len(cards[0].SecureFields) != 1 || cards[0].SecureFields[0] != "secret" {
+			t.Fatalf("unexpected approval card: %+v", cards)
+		}
+		result := client.request(t, "POST", "/api/capabilities/approvals/"+itoa(approvalID)+"/decisions", map[string]any{
+			"approve": true, "secureInput": map[string]string{"secret": secret},
+		}, true)
+		checkSucceeded(t, result)
+		var sealed, audit string
+		err := pool.QueryRow(t.Context(), `SELECT c.credential, i.input::text || i.result::text
+			FROM mcp_connections c JOIN cap_invocations i ON i.tenant_id = c.tenant_id
+			WHERE c.id = $1 AND i.approval_id = $2`, id, approvalID).Scan(&sealed, &audit)
+		if err != nil || !strings.HasPrefix(sealed, "enc:v1:") || strings.Contains(sealed, secret) || strings.Contains(audit, secret) {
+			t.Fatalf("credential protection failed: %v", err)
 		}
 	})
 }

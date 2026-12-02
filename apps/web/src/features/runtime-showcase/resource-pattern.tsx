@@ -1,3 +1,4 @@
+import { Separator } from "@/components/ui/separator";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FileText, Image, FolderOpen } from "lucide-react";
@@ -138,7 +139,7 @@ export function ResourcePattern() {
                 <FileText size={40} />
                 <h2>{selected?.name}</h2>
                 <p>{t("detailsText")}</p>
-                <hr />
+                <Separator />
                 <h3>{t("milestones")}</h3>
                 <p>{t("approvalImpact")}</p>
                 <h3>{t("scope")}</h3>

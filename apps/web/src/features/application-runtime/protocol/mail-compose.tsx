@@ -1,9 +1,11 @@
+import { FieldError } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import { FormChoiceSelect } from "@/components/shared/form-choice-select";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle, Paperclip, Send, X } from "lucide-react";
+import { Paperclip, Send, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -236,13 +238,13 @@ export function ComposePanel({
               )}
             />
             {errors.html && (
-              <p role="alert" className="field-error" id={`${bodyLabel}-error`}>
+              <FieldError className="field-error" id={`${bodyLabel}-error`}>
                 {t(
                   errors.html.message === "bodyLimit"
                     ? "compose.bodyLimit"
                     : "compose.bodyRequired",
                 )}
-              </p>
+              </FieldError>
             )}
           </div>
         </div>
@@ -280,7 +282,10 @@ export function ComposePanel({
             disabled={readOnly || isSubmitting || uploading || !defaultMailbox}
           >
             {isSubmitting ? (
-              <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+              <Spinner
+                aria-hidden
+                className="animate-spin motion-reduce:animate-none"
+              />
             ) : (
               <Send />
             )}
@@ -288,7 +293,7 @@ export function ComposePanel({
           </Button>
           <label className="mail-attachment-picker">
             {uploading ? (
-              <LoaderCircle className="size-4 animate-spin" />
+              <Spinner aria-hidden className="size-4 animate-spin" />
             ) : (
               <Paperclip className="size-4" />
             )}

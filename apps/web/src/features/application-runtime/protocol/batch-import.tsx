@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { readFileBase64 } from "@/components/shared/read-file";
 import { useId, useMemo, useRef, useState } from "react";
@@ -220,9 +221,9 @@ export function BatchImport({
     !/^\/([A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+[.]xlsx$/.test(templatePath)
   ) {
     return (
-      <p role="alert" className="field-error">
+      <FieldError className="field-error">
         {label("errors.templatePath")}
-      </p>
+      </FieldError>
     );
   }
   const errorKey =
@@ -325,9 +326,9 @@ export function BatchImport({
         </span>
       )}
       {error && (
-        <p role="alert" className="field-error">
+        <FieldError className="field-error">
           {t(errorKey, { defaultValue: label("errors.unavailable") })}
-        </p>
+        </FieldError>
       )}
       {replacement && (
         <div className="runtime-import-toolbar" role="status">

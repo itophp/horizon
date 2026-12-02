@@ -6,6 +6,7 @@ import { runtimeExecute } from "@/lib/capabilities";
 import { subscribeTaskEvents } from "@/api/client/task-events";
 import { Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ErrorBanner } from "@/features/identity/shared";
 import { useSession } from "@/features/identity/auth";
 export function TaskPanel({ runId }: { runId: number }) {
@@ -66,8 +67,10 @@ export function TaskPanel({ runId }: { runId: number }) {
       });
   }, [terminal, client]);
   return (
-    <section
-      className="admin-panel design-task"
+    <Card
+      render={<section />}
+      variant="flush"
+      className="design-task"
       aria-label={t("taskHeading", { id: runId })}
     >
       <header className="panel-heading">
@@ -113,6 +116,6 @@ export function TaskPanel({ runId }: { runId: number }) {
           </Button>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

@@ -20,7 +20,7 @@ func TestKnowledgeRuntimeIsProvisionedAndProjectsPagePermissions(t *testing.T) {
 	}
 
 	full := resolve(root)
-	if full.Source != "builtin:knowledge" || full.ApplicationVersion != "1.0.0.0" ||
+	if full.Source != "builtin:knowledge" || full.ApplicationVersion != "1.0.1.0" ||
 		full.Protocol == nil || len(full.Protocol.Pages) != 2 {
 		t.Fatalf("knowledge runtime application not provisioned: %s %s", full.Source, full.ApplicationVersion)
 	}

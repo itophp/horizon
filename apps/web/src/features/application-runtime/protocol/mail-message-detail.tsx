@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
@@ -238,9 +239,9 @@ function MessageDetail({
               </p>
             )}
             {translationFailed && (
-              <p role="alert" className="text-sm text-destructive">
+              <Alert variant="destructive" className="text-sm text-destructive">
                 {t("translation.failed")}
-              </p>
+              </Alert>
             )}
             {displayedTranslation?.truncated && (
               <p className="text-sm text-muted-foreground">

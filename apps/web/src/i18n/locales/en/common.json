@@ -8,6 +8,7 @@
   "chinese": "Simplified Chinese",
   "ready": "Ready",
   "loading": "Loading…",
+  "pagination": "Pagination",
   "empty": "No data found",
   "actions": {
     "save": "Save",

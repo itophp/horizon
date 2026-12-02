@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Card } from "@/components/ui/card";
 import type { RuntimeDefinitionView } from "@/api/generated/runtime";
 import { DesignActivation } from "./design-activation";
 
@@ -16,7 +17,7 @@ export function DesignOverview({
   const { t } = useTranslation("runtime");
   return (
     <aside className="design-side">
-      <section className="admin-panel">
+      <Card render={<section />} variant="flush">
         <header className="panel-heading">
           <div>
             <h2>{t("design.overview")}</h2>
@@ -62,7 +63,7 @@ export function DesignOverview({
             identity={identity}
           />
         </div>
-      </section>
+      </Card>
     </aside>
   );
 }

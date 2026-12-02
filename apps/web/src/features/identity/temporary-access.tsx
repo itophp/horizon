@@ -1,3 +1,5 @@
+import { FieldError } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
 import { PageHeading } from "@/components/shared/page-heading";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -29,6 +31,7 @@ import type {
   TemporaryAccessWorkspace,
 } from "@/api/generated/models";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useSession } from "./auth";
 import { PermissionMatrix, permissionLabel } from "./permission-matrix";
 import { FormField } from "@/components/shared/form-field";
@@ -286,9 +289,9 @@ function RequestEditor({
               disabled={readOnly || busy}
             />
             {form.formState.errors.grants && (
-              <p className="field-error" role="alert">
+              <FieldError className="field-error">
                 {t("admin:temporary.grantRequired")}
-              </p>
+              </FieldError>
             )}
           </>
         )}
@@ -426,9 +429,9 @@ export function TemporaryAccessPage() {
               record.requestedGrants.map((g) => requestedLabel(g.permission)),
             ),
           ].map((label) => (
-            <span className="neutral-badge" key={label}>
+            <Badge variant="outline" className="neutral-badge" key={label}>
               {label}
-            </span>
+            </Badge>
           ))}
         </div>
       ),
@@ -542,7 +545,7 @@ export function TemporaryAccessPage() {
         )}
       </div>
       {!!error && <ErrorBanner error={error} />}
-      <section className="admin-panel">
+      <Card render={<section />} variant="flush">
         <div className="table-toolbar">
           <ChoiceSelect
             aria-label={t("admin:fields.status")}
@@ -565,7 +568,7 @@ export function TemporaryAccessPage() {
           />
         </div>
         <DataTable rows={rows} columns={columns} />
-      </section>
+      </Card>
       <EditorDialog
         open={!!editor}
         onOpenChange={(open) => {

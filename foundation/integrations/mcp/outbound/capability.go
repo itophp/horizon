@@ -29,7 +29,7 @@ func definition(name, title, description string, read bool, input, output *contr
 	d := contracts.Definition{
 		Name: name, Version: Version, Title: title, Description: description,
 		Domain: "mcp", Entity: entity, Permission: name,
-		Layer: contracts.LayerAtomic, Executor: "go:" + name, AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
+		Layer: contracts.LayerAtomic, Executor: "go:" + name,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: read,
 		Input: input, Output: output,
 	}
@@ -66,7 +66,6 @@ func (s *Service) Entries() []registry.Entry {
 		contracts.Object(map[string]*contracts.Schema{"afterId": contracts.Int(0, 1<<52)}),
 		contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 50), "nextAfterId": contracts.Int(0, 1<<52)}, "items", "nextAfterId"))
 	list.TransientResult = true
-	list.AllowedOrigins = append(list.AllowedOrigins, contracts.OriginCapability)
 	probe := definition(probeName, "Test MCP connection", "Verify credentials and discover the tools of a draft connection.", false, base(nil), created)
 	probe.TransientResult = true
 	createConfig := maps.Clone(config)
@@ -102,20 +101,19 @@ func (s *Service) Entries() []registry.Entry {
 		d := definition(item.name, item.title, item.description, false, item.input, created)
 		if item.name == credentialName {
 			d.Risk = contracts.RiskHigh
-			d.TransientResult = true
+			d.SecureInputFields = []string{"secret"}
 		}
 		d.Loggable = []string{"id", "generation"}
 		entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{ExecuteTx: s.mutate(item.name, item.apply)}})
 	}
-	directory := definition(directoryName, "Discover approved MCP tools", "Provide the authorized remote tool descriptors for an interactive Agent run.", true, contracts.Object(nil), contracts.FreeObject())
-	invoke := definition(invokeName, "Invoke an approved MCP read tool", "Invoke the pinned remote read-only tool selected by the Agent.", true,
+	directory := definition(directoryName, "Discover approved MCP tools", "List the approved remote tools available to the caller, including their input schemas.", true, contracts.Object(nil), contracts.FreeObject())
+	invoke := definition(invokeName, "Invoke an approved MCP read tool", "Invoke an approved remote read-only tool using the connection, revision and digest from the tool directory.", true,
 		contracts.Object(map[string]*contracts.Schema{"id": id, "revision": gen, "name": contracts.Str(1, 128), "digest": contracts.Str(64, 64), "arguments": contracts.FreeObject()},
 			"id", "revision", "name", "digest", "arguments"), contracts.Object(map[string]*contracts.Schema{"text": contracts.Text()}, "text"))
 	for _, d := range []*contracts.Definition{&directory, &invoke} {
-		d.AllowedOrigins = []contracts.Origin{contracts.OriginAgent}
-		d.Tags = []string{contracts.RuntimeToolTag}
 		d.TransientResult = true
 	}
+	invoke.Kind = contracts.KindExternal
 	invoke.Loggable = []string{"id", "revision", "name"}
 	return append(entries, registry.Entry{Definition: directory, Handler: contracts.Handler{Execute: s.directory}}, registry.Entry{Definition: invoke, Handler: contracts.Handler{Execute: s.invoke}})
 }

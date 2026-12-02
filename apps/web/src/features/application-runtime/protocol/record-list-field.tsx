@@ -1,3 +1,4 @@
+import { EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Collapsible,
@@ -8,6 +9,7 @@ import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { pathValue } from "../expression";
 import type { ActionField } from "./action-form";
@@ -29,7 +31,7 @@ export function RecordListField({
   );
   const fields = field.rowFields ?? [];
   return (
-    <section className="admin-panel entity-card">
+    <Card render={<section />} variant="flush" className="entity-card">
       <header className="gov-card-heading gov-line">
         <h2>{t(field.labelKey)}</h2>
         {!disabled && field.allowAdd !== false && (
@@ -59,7 +61,9 @@ export function RecordListField({
       />
       <div className="gov-dictionary-items">
         {rows.length === 0 && field.emptyKey && (
-          <p className="gov-empty">{t(field.emptyKey)}</p>
+          <EmptyDescription className="gov-empty">
+            {t(field.emptyKey)}
+          </EmptyDescription>
         )}
         {rows.map(({ key, value }) => {
           const stable = Boolean(
@@ -164,6 +168,6 @@ export function RecordListField({
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
@@ -62,7 +63,9 @@ export function SettingsPattern() {
             <label className="sc-field">
               {t("workspaceName")}
               <Input {...register("name")} aria-invalid={!!errors.name} />
-              {errors.name && <span role="alert">{t("valid")}</span>}
+              {errors.name && (
+                <FieldError render={<span />}>{t("valid")}</FieldError>
+              )}
             </label>
             <label className="sc-field">
               {t("retention")}
@@ -70,7 +73,9 @@ export function SettingsPattern() {
                 type="number"
                 {...register("retention", { valueAsNumber: true })}
               />
-              {errors.retention && <span role="alert">{t("required")}</span>}
+              {errors.retention && (
+                <FieldError render={<span />}>{t("required")}</FieldError>
+              )}
             </label>
           </>
         )}

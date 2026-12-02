@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"time"
 
 	"github.com/eino-contrib/jsonschema"
 )
@@ -15,12 +16,14 @@ import (
 // keyword used here has one deterministic check.
 type Schema struct {
 	Type         string             `json:"type"`
+	AnyOf        []*Schema          `json:"anyOf,omitempty"`
 	Description  string             `json:"description,omitempty"`
 	Confidential bool               `json:"x-confidential,omitempty"`
 	Properties   map[string]*Schema `json:"properties,omitempty"`
 	Required     []string           `json:"required,omitempty"`
 	Items        *Schema            `json:"items,omitempty"`
 	Enum         []string           `json:"enum,omitempty"`
+	Format       string             `json:"format,omitempty"`
 	MinLength    *int               `json:"minLength,omitempty"`
 	MaxLength    *int               `json:"maxLength,omitempty"`
 	Minimum      *float64           `json:"minimum,omitempty"`
@@ -48,6 +51,14 @@ func (s *Schema) ValidateValue(value any) error {
 
 func (s *Schema) validate(value any, path string) error {
 	if s == nil {
+		return Problem("invalid")
+	}
+	if len(s.AnyOf) > 0 {
+		for _, alternative := range s.AnyOf {
+			if alternative.validate(value, path) == nil {
+				return nil
+			}
+		}
 		return Problem("invalid")
 	}
 	switch s.Type {
@@ -100,6 +111,11 @@ func (s *Schema) validate(value any, path string) error {
 		}
 		if s.MaxLength != nil && length > *s.MaxLength {
 			return Problem("invalid")
+		}
+		if s.Format == "date" {
+			if _, err := time.Parse(time.DateOnly, text); err != nil {
+				return Problem("invalid")
+			}
 		}
 		if len(s.Enum) > 0 {
 			matched := false
@@ -172,6 +188,20 @@ func (s *Schema) JSON() json.RawMessage {
 		return json.RawMessage(`{}`)
 	}
 	return raw
+}
+
+// A pure union has no enclosing object constraints. Each alternative owns its
+// additionalProperties policy.
+func (s Schema) MarshalJSON() ([]byte, error) {
+	if len(s.AnyOf) > 0 {
+		return json.Marshal(struct {
+			AnyOf        []*Schema `json:"anyOf"`
+			Description  string    `json:"description,omitempty"`
+			Confidential bool      `json:"x-confidential,omitempty"`
+		}{s.AnyOf, s.Description, s.Confidential})
+	}
+	type plain Schema
+	return json.Marshal(plain(s))
 }
 
 // Document converts the contract to the JSON Schema type used by Eino tools and

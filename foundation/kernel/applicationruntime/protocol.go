@@ -597,7 +597,7 @@ func assembleProtocol(wrapper *ApplicationV2, definitions map[string]contracts.D
 	for i := range app.Providers {
 		provider := &app.Providers[i]
 		if schema, permission := systemProviderInput(provider.Adapter); schema != nil {
-			if provider.ID == "" || providers[provider.ID] != nil || provider.Capability != (CapabilityRef{}) {
+			if provider.ID == "" || providers[provider.ID] != nil || provider.Capability != (CapabilityRef{}) || len(provider.Filters) != 0 {
 				return fmt.Errorf("system provider %s", provider.ID)
 			}
 			if err := checkMappings(provider.Input, schema); err != nil {
@@ -633,6 +633,9 @@ func assembleProtocol(wrapper *ApplicationV2, definitions map[string]contracts.D
 		if err := checkMappings(provider.Input, definition.Input); err != nil {
 			return fmt.Errorf("provider %s: %w", provider.ID, err)
 		}
+		if err := validateListFilterFields(*provider, definition.Input); err != nil {
+			return fmt.Errorf("provider %s: %w", provider.ID, err)
+		}
 		providers[provider.ID] = provider
 	}
 	if err := ValidateProtocol(*app); err != nil {
@@ -641,6 +644,17 @@ func assembleProtocol(wrapper *ApplicationV2, definitions map[string]contracts.D
 	pageIDs := map[string]bool{}
 	for _, page := range app.Pages {
 		pageIDs[page.ID] = true
+	}
+	for _, item := range app.Navigation {
+		if item.Badge == nil {
+			continue
+		}
+		if !pageIDs[item.PageID] {
+			return fmt.Errorf("navigation badge references unknown page %s", item.PageID)
+		}
+		if err := validateNavigationBadge(*item.Badge, providers, definitions); err != nil {
+			return fmt.Errorf("navigation badge for %s: %w", item.PageID, err)
+		}
 	}
 	for _, page := range app.Pages {
 		if err := bindProtocolForms(page.Root.Layout, providers, definitions); err != nil {
@@ -659,6 +673,38 @@ func assembleProtocol(wrapper *ApplicationV2, definitions map[string]contracts.D
 	wrapper.Extensions = []ExtensionV2{}
 	wrapper.Navigation = app.Navigation
 	wrapper.MetadataVersion = contracts.Digest(contracts.Input{"definition": Canonical(*wrapper)})
+	return nil
+}
+
+func validateNavigationBadge(badge NavigationBadge, providers map[string]*Provider, definitions map[string]contracts.Definition) error {
+	provider := providers[badge.Provider]
+	if badge.Provider == "" || badge.Field == "" || badge.LabelKey == "" || provider == nil || provider.Adapter != "capability" {
+		return fmt.Errorf("provider, field and labelKey are required")
+	}
+	definition := definitions[provider.Capability.Name+"@"+provider.Capability.Version]
+	if !definition.ReadOnly || definition.Risk != contracts.RiskLow || definition.Approval != contracts.ApprovalAuto ||
+		!definition.AllowsOrigin(contracts.OriginHumanUI) || slices.Contains(definition.Tags, "internal-only") ||
+		slices.Contains(definition.Tags, "system-only") || slices.Contains(definition.Tags, "durable-system") {
+		return fmt.Errorf("provider must allow low-risk browser reads")
+	}
+	for _, binding := range provider.Input {
+		if binding.Value.Kind != "literal" {
+			return fmt.Errorf("provider input must use static values")
+		}
+	}
+	output, err := providerSchema(definition.Output, *provider)
+	if err != nil {
+		return err
+	}
+	row, err := schemaPath(output, provider.ResultPath)
+	if err != nil || row == nil || row.Type != "object" {
+		return fmt.Errorf("provider must return an object")
+	}
+	field := row.Properties[badge.Field]
+	if field == nil || field.Type != "integer" || field.Minimum == nil || *field.Minimum < 0 ||
+		field.Confidential || !slices.Contains(row.Required, badge.Field) {
+		return fmt.Errorf("field %s must be a required nonnegative integer", badge.Field)
+	}
 	return nil
 }
 
@@ -694,6 +740,9 @@ func validateProtocolLayout(
 				schema = definitions[provider.Capability.Name+"@"+provider.Capability.Version].Input
 			}
 			if err := checkMappings(mappings, schema); err != nil {
+				return fmt.Errorf("data %s input: %w", data.ID, err)
+			}
+			if err := validateListFilterMappings(provider.Filters, mappings, schema); err != nil {
 				return fmt.Errorf("data %s input: %w", data.ID, err)
 			}
 		}

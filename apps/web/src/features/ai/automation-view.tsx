@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useQuery } from "@tanstack/react-query";
 import { MessageSquare } from "lucide-react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
@@ -34,7 +35,7 @@ export function AutomationView() {
   const { permissions } = useSession();
   const { id: taskId = "", runId = "" } = useParams();
   if (!permissions.includes("assistant:use")) {
-    return <p role="alert">{t("ai:forbidden")}</p>;
+    return <Alert variant="destructive">{t("ai:forbidden")}</Alert>;
   }
   // Each page of the automation application reads its own capability: the task
   // list, one task or one run.
@@ -44,7 +45,7 @@ export function AutomationView() {
       ? "automation.task.get"
       : "automation.task.list";
   if (!permissions.includes(readPermission)) {
-    return <p role="alert">{t("runtime:denied")}</p>;
+    return <Alert variant="destructive">{t("runtime:denied")}</Alert>;
   }
   return <AutomationContent />;
 }

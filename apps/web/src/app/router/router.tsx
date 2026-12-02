@@ -10,6 +10,7 @@ import {
 } from "@/features/ai/automation-view";
 import "@/features/capabilities/capability.css";
 import { FilesPage, FileDownloadPage } from "@/features/governance/files";
+import { DocumentDownloadPage } from "@/features/governance/document-download";
 import {
   NotificationsPage,
   NotificationDetailPage,
@@ -65,10 +66,8 @@ function NotFound() {
   const { t } = useTranslation();
   return <PageHeading title={t("notFound")} />;
 }
-// The AI workbench is the default surface after sign in. An account without the
-// agent grant lands on statistics instead of a workbench it may not open.
 export function defaultLandingPath(permissions: readonly string[]) {
-  return permissions.includes("assistant:use") ? "/ai" : "/analytics";
+  return permissions.includes("assistant:use") ? "/ai" : "/account-security";
 }
 function DefaultLanding() {
   const session = useSession();
@@ -143,7 +142,7 @@ export const router = createBrowserRouter([
                 element: <ApplicationDesignPage />,
               },
               { path: "*", element: <DynamicApplicationRoute /> },
-              { path: "/analytics", element: <DynamicApplicationRoute /> },
+              { path: "/analytics", element: <DefaultLanding /> },
               { path: "/capabilities", element: <DynamicApplicationRoute /> },
               {
                 path: "/capabilities/:name",
@@ -205,6 +204,10 @@ export const router = createBrowserRouter([
               },
               { path: "/attachments", element: <FilesPage /> },
               { path: "/files/:id", element: <FileDownloadPage /> },
+              {
+                path: "/documents/download/:id",
+                element: <DocumentDownloadPage />,
+              },
               { path: "/notifications", element: <NotificationsPage /> },
               {
                 path: "/notifications/compose",

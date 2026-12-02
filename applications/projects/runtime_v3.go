@@ -104,12 +104,13 @@ func protocolMergePanel(metadata, panel map[string]any) map[string]any {
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
-	return runtimeApplication("2.0.5")
+	return runtimeApplication("2.0.6")
 }
 
 func runtimeApplication(version string) ar.ApplicationV2 {
 	ai := version != "2.0.0"
-	withAgentBinding := version == "2.0.5"
+	withFilters := version == "2.0.6"
+	withAgentBinding := version == "2.0.5" || withFilters
 	withColumnManagement := version == "2.0.4" || withAgentBinding
 	withImport := version == "2.0.3" || withColumnManagement
 	updatedDetail := version == "2.0.2" || withImport
@@ -131,6 +132,10 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			ar.Bind("pageSize", "query.pageSize"), ar.Bind("keyword", "query.keyword"),
 			ar.Bind("status", "query.status"),
 		},
+	}
+	if withFilters {
+		projectList.Filters = projectFilterFields()
+		tasks.Filters = taskFilterFields()
 	}
 	task := ar.Provider{ID: "task", Capability: ar.Ref("project.task.get"), KeyField: "id", Tags: []string{"tasks", "projects"}, Input: []ar.Mapping{ar.Bind("id", "route.id")}, PollInterval: 5000}
 	members := ar.Provider{ID: "members", Capability: ar.Ref("project.member.list"), KeyField: "accountId", LabelField: "name", ResultPath: "items", Tags: []string{"members", "projects"}, Input: []ar.Mapping{ar.Bind("projectId", "route.id"), ar.Bind("keyword", "query.referenceKeyword")}}
@@ -224,6 +229,11 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		},
 		"rowActions": []map[string]any{{"labelKey": "projects:open", "icon": "eye", "mode": "event", "event": "open"}},
 	}
+	if withFilters {
+		projectListPanel["search"] = false
+		delete(projectListPanel, "tabs")
+		delete(projectListPanel, "select")
+	}
 	projectDetailPanel := map[string]any{
 		"titleField": "name", "subtitleField": "code", "statusField": "status",
 		"statusValuePrefix": "projects:states.",
@@ -260,7 +270,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		{"name": "dueDate", "labelKey": "projects:dueDate", "display": "date", "emptyKey": "projects:dash"},
 	}
 	taskPanelSpec := func(totalKey string) map[string]any {
-		return map[string]any{
+		props := map[string]any{
 			"rowsPath": "items", "keyField": "id", "totalPath": "total", "serverPage": true,
 			"serverSearch": true, "searchParam": "keyword", "searchFields": []string{"title"},
 			"tabs": map[string]any{"param": "status", "field": "status", "options": []map[string]any{
@@ -289,6 +299,11 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 				{"labelKey": "projects:tasks.states.cancelled", "mode": "event", "event": "cancelled", "permission": "project.task.status.change", "when": ar.Condition("in", ar.Path("record.status"), ar.Literal(`["todo","in_progress"]`))},
 			},
 		}
+		if withFilters {
+			props["search"] = false
+			delete(props, "tabs")
+		}
+		return props
 	}
 	taskEvents := []ar.EventBinding{openTaskEvent, taskStatusEvent("todo", "todo"), taskStatusEvent("in_progress", "in_progress"), taskStatusEvent("done", "done"), taskStatusEvent("cancelled", "cancelled")}
 	if ai {

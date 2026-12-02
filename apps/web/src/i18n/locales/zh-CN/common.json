@@ -8,6 +8,7 @@
   "chinese": "简体中文",
   "ready": "已就绪",
   "loading": "正在加载…",
+  "pagination": "分页",
   "empty": "没有找到数据",
   "actions": {
     "save": "保存",

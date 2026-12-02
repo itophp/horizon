@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { lazy, Suspense, useState } from "react";
@@ -15,6 +16,7 @@ import {
 import { ErrorBanner, Loading, EditorDialog } from "@/features/identity/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useGovKey, useGovTask } from "./shared";
 // 富文本编辑器只在发起通知页按需加载，避免把 Lexical/CodeMirror 带进主包。
 const NotificationEditor = lazy(() =>
@@ -66,7 +68,11 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
       return { kind: found.kind, id: found.id };
     });
   return (
-    <section className="admin-panel entity-card notification-composer">
+    <Card
+      render={<section />}
+      variant="flush"
+      className="entity-card notification-composer"
+    >
       <header className="gov-card-heading">
         <h2>{t("messageContent")}</h2>
         <p>{t("messageContentHint")}</p>
@@ -206,7 +212,7 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
           <span>{t("alsoEmail")}</span>
         </label>
         {Object.keys(form.formState.errors).length > 0 && (
-          <p role="alert">{t("notificationValidation")}</p>
+          <Alert variant="destructive">{t("notificationValidation")}</Alert>
         )}
         {task.error && <ErrorBanner error={task.error} />}
         <div className="form-actions">
@@ -255,6 +261,6 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
           </div>
         </EditorDialog>
       )}
-    </section>
+    </Card>
   );
 }

@@ -72,10 +72,14 @@ func TestAutomationCapabilities(t *testing.T) {
 		t.Fatalf("created id: %s %v", raw, err)
 	}
 
-	list := func(p *identity.Principal) map[string]any {
+	list := func(p *identity.Principal, filters ...any) map[string]any {
 		t.Helper()
+		input := contracts.Input{}
+		if len(filters) > 0 {
+			input["filters"] = filters
+		}
 		result, err := g.Invoke(identity.WithPrincipal(ctx, p), gateway.Request{
-			Name: "automation.task.list", Version: "1.0.0", Input: contracts.Input{},
+			Name: "automation.task.list", Version: "1.0.0", Input: input,
 			Origin: contracts.OriginHumanUI,
 		})
 		if err != nil || result.Status != contracts.StatusSucceeded {
@@ -90,6 +94,9 @@ func TestAutomationCapabilities(t *testing.T) {
 	}
 	if total := list(owner)["total"].(float64); total != 1 {
 		t.Fatalf("owner total = %v", total)
+	}
+	if total := list(owner, map[string]any{"key": "name", "condition": "notContains", "value": "OVERDUE"})["total"].(float64); total != 0 {
+		t.Fatalf("filtered owner total = %v", total)
 	}
 
 	grants := func(permission string) []*genidentity.PermissionGrant {

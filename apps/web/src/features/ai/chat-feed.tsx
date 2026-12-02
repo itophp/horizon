@@ -1,8 +1,8 @@
+import { Alert } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
-import { ArrowDown, Loader2, Sparkles } from "lucide-react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { ArrowDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import {
@@ -36,6 +36,7 @@ import { RestoredMessageAttachment } from "./restored-message-attachment";
 import { AIRecordCards } from "./record-cards";
 import { approvalParentId, ApprovalResultMessages } from "./approval-results";
 import type { AIRun } from "@/api/generated/models";
+import { AssistantMarkdown } from "./assistant-markdown";
 
 export function ChatFeed({
   messages,
@@ -131,7 +132,7 @@ export function ChatFeed({
                           className="flex items-center gap-2 text-sm text-muted-foreground"
                           role="status"
                         >
-                          <Loader2
+                          <Spinner
                             className="size-4 animate-spin motion-reduce:animate-none"
                             aria-hidden="true"
                           />
@@ -163,9 +164,7 @@ export function ChatFeed({
                             </div>
                           ) : (
                             <div className="ai-markdown">
-                              <Markdown remarkPlugins={[remarkGfm]}>
-                                {turn.content}
-                              </Markdown>
+                              <AssistantMarkdown content={turn.content} />
                             </div>
                           )}
                         </BubbleContent>
@@ -176,9 +175,12 @@ export function ChatFeed({
                     )}
                     {approvalParentId(turn.run) &&
                       turn.run?.status === "failed" && (
-                        <p role="alert" className="text-sm text-destructive">
+                        <Alert
+                          variant="destructive"
+                          className="text-sm text-destructive"
+                        >
                           {t("approval.continuationFailed")}
-                        </p>
+                        </Alert>
                       )}
                     {approvalParentId(turn.run) &&
                       turn.run?.status === "cancelled" && (

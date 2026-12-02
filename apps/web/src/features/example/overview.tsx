@@ -1,3 +1,5 @@
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
@@ -138,16 +140,16 @@ function Echo() {
             </Button>
           </div>
           {errors.name && (
-            <p id="name-error" role="alert" className="error">
+            <Alert variant="destructive" id="name-error" className="error">
               {t("validation:name")}
-            </p>
+            </Alert>
           )}
         </form>
         <div aria-live="polite">
           {result.isError && (
-            <p role="alert" className="error">
+            <Alert variant="destructive" className="error">
               {t(`validation:errors.${errorCode}`)}
-            </p>
+            </Alert>
           )}
           {result.data && (
             <div className="echo-result">
@@ -188,7 +190,8 @@ export function Overview() {
           <h2>{t("api.title")}</h2>
           <p>{t("api.description")}</p>
         </div>
-        <span
+        <Badge
+          variant="outline"
           className={health.isSuccess ? "status-badge" : "status-badge muted"}
         >
           {health.isPending
@@ -196,7 +199,7 @@ export function Overview() {
             : health.isSuccess
               ? t("api.healthy")
               : t("api.failed")}
-        </span>
+        </Badge>
         {health.isError && (
           <Button
             variant="outline"

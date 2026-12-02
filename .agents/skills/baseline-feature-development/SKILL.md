@@ -47,7 +47,7 @@ description: "Implement or change a feature in this repository; route affected l
 
 ## 先复用当前提供的能力
 
-分析 Capability、Workflow、Graph、Runtime Application 或 Page Schema 前，必须先用 Horizon CLI。需要发现条目时，运行 `./horizon-cli <类型>`（类型为 `capability`、`workflow`、`graph`、`application` 或 `page`），批量读完整定义时加 `--full`。分析类型结构或具体契约时，运行 `./horizon-cli <类型> schema [标识@版本]`。CLI 未构建或定义刚改动时，从根目录用 `go run ./foundation/cmd/horizon-cli` 执行相同参数。命令和输出见 [Horizon CLI](../../../docs/local-development.md#horizon-cli)。
+分析 Capability、Workflow、Graph、Runtime Application 或 Page Schema 前，必须先用 Horizon CLI。需要发现条目时，运行 `./horizon-cli <类型>`（类型为 `capability`、`workflow`、`graph`、`application` 或 `page`），批量读完整定义时加 `--full`。分析类型结构或具体契约时，运行 `./horizon-cli <类型> schema [标识@版本]`。CLI 未构建或定义刚改动时，从根目录用 `go run ./cmd/horizon-cli` 执行相同参数。命令和输出见 [Horizon CLI](../../../docs/local-development.md#horizon-cli)。
 
 在新增能力或写业务逻辑前，执行 [能力发现与复用步骤](../../../docs/agent-workflow.md#能力复用优先先发现再复用最后新增)。搜索实际 Entries/Definition、共享装配与流程、Schema 和测试，核对版本、输入输出、权限/范围、风险/审批、幂等、事务/事件及敏感数据。优先直接复用已有动作，其次经 Gateway 组合，再考虑在原模块兼容扩展；确有独立业务缺口才新增。在架构决策中简述“需求动作 → 已有候选/版本 → 复用、组合、扩展或新增及原因”。
 

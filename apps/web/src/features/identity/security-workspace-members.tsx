@@ -1,9 +1,9 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowDown,
   CalendarClock,
   LockKeyhole,
   LockKeyholeOpen,
@@ -42,7 +42,7 @@ export function SecurityWorkspaceMembers({
 }) {
   const session = useSession();
   const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   if (
     !session.permissions.includes("access:manage") ||
     session.identityBindingId
@@ -53,19 +53,18 @@ export function SecurityWorkspaceMembers({
     /^[1-9][0-9]*$/.test(raw) && Number.isSafeInteger(Number(raw))
       ? Number(raw)
       : 0;
-  const navigate = (cursor: number) =>
-    setParams((previous) => {
-      const next = new URLSearchParams(previous);
-      if (cursor) next.set("memberAfter", String(cursor));
-      else next.delete("memberAfter");
-      return next;
-    });
+  function pageHref(cursor: number) {
+    const next = new URLSearchParams(params);
+    if (cursor) next.set("memberAfter", String(cursor));
+    else next.delete("memberAfter");
+    return { search: next.toString() };
+  }
   return (
     <MemberDirectory
       key={JSON.stringify([...queryKey, after])}
       queryKey={queryKey}
       after={after}
-      navigate={navigate}
+      pageHref={pageHref}
     />
   );
 }
@@ -73,11 +72,11 @@ export function SecurityWorkspaceMembers({
 function MemberDirectory({
   queryKey,
   after,
-  navigate,
+  pageHref,
 }: {
   queryKey: readonly unknown[];
   after: number;
-  navigate: (after: number) => void;
+  pageHref: (after: number) => { search: string };
 }) {
   const { t } = useTranslation();
   const [registrationOpen, setRegistrationOpen] = useState(false);
@@ -257,26 +256,18 @@ function MemberDirectory({
           serverPage
         />
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!after || members.isFetching}
-          onClick={() => navigate(0)}
-        >
-          <RefreshCw />
-          {t("admin:security.workspaceMembers.first")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!members.data?.data.nextAfter || members.isFetching}
-          onClick={() => navigate(members.data?.data.nextAfter ?? 0)}
-        >
-          <ArrowDown />
-          {t("admin:actions.next")}
-        </Button>
-      </div>
+      <PageControls
+        first={{
+          label: t("admin:security.workspaceMembers.first"),
+          disabled: !after || members.isFetching,
+          to: pageHref(0),
+        }}
+        next={{
+          label: t("admin:actions.next"),
+          disabled: !members.data?.data.nextAfter || members.isFetching,
+          to: pageHref(members.data?.data.nextAfter ?? 0),
+        }}
+      />
       {registrationOpen && (
         <WorkspaceRegistrationPolicy
           queryKey={queryKey}

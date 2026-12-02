@@ -1,9 +1,10 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
-import { Check, LoaderCircle, Send, X } from "lucide-react";
+import { Check, Send, X } from "lucide-react";
 import type { IdentityMembershipInviteOutput } from "@/api/generated/capability-identity";
 import { identityMembershipInvite } from "@/lib/capabilities";
 import { formatDate } from "@/lib/format";
@@ -166,7 +167,7 @@ export function SecurityInvitation({ onClose }: { onClose: () => void }) {
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? (
-                <LoaderCircle className="animate-spin" />
+                <Spinner aria-hidden className="animate-spin" />
               ) : (
                 <Send />
               )}

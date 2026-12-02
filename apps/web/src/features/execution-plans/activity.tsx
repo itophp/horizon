@@ -10,6 +10,7 @@ import {
   Loading,
 } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { usePlanScope, type Target, type PlanRow } from "./state";
 
 export function PlanActivity({
@@ -42,7 +43,7 @@ export function PlanActivity({
       ?.name ?? t("plans.unavailable");
   if (kind === "history")
     return (
-      <section className="admin-panel">
+      <Card render={<section />} variant="flush">
         {history.isPending ? (
           <Loading />
         ) : history.error ? (
@@ -85,14 +86,14 @@ export function PlanActivity({
             ]}
           />
         )}
-      </section>
+      </Card>
     );
   const rows = (records.data?.data.records ?? []).map((row, id) => ({
     ...row,
     id,
   }));
   return (
-    <section className="admin-panel">
+    <Card render={<section />} variant="flush">
       {records.isPending ? (
         <Loading />
       ) : records.error ? (
@@ -161,7 +162,7 @@ export function PlanActivity({
           onClose={() => setTrace(undefined)}
         />
       )}
-    </section>
+    </Card>
   );
 }
 function TraceDialog({

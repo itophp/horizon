@@ -39,7 +39,7 @@ await page.screenshot({ path: "/tmp/current-accounts.png", fullPage: true });
 
 const body = await page.locator("body").innerHTML();
 // Extract key elements
-const hasPanel = body.includes("admin-panel");
+const hasPanel = body.includes('data-slot="card"');
 const hasTabs = body.includes("panel-tabs");
 const hasTable = body.includes("admin-table") || body.includes("data-table");
 const hasAvatar =

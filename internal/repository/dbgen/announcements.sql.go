@@ -333,7 +333,7 @@ func (q *Queries) GovNotificationAudience(ctx context.Context, arg GovNotificati
 }
 
 const govNotificationFile = `-- name: GovNotificationFile :one
-SELECT f.id,f.owner_id,f.organization_id,f.department_id,f.storage_profile_id,f.storage_key,f.name,f.mime,f.size,f.purpose,f.sha256,f.created_at
+SELECT f.id,f.owner_id,f.organization_id,COALESCE(f.department_id,0)::bigint AS department_id,f.storage_profile_id,f.storage_key,f.name,f.mime,f.size,f.purpose,f.sha256,f.created_at
 FROM gov_notifications n JOIN gov_announcement_files b ON b.tenant_id=n.tenant_id AND b.announcement_id=n.announcement_id
 JOIN gov_files f ON f.tenant_id=b.tenant_id AND f.id=b.file_id
 JOIN gov_notification_members m ON m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id

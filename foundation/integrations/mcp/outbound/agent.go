@@ -24,6 +24,7 @@ type descriptor struct {
 	ID         int64      `json:"id"`
 	Revision   int32      `json:"revision"`
 	Connection string     `json:"connection"`
+	Digest     string     `json:"digest"`
 	Tool       remoteTool `json:"tool"`
 }
 
@@ -53,9 +54,15 @@ func (r *runSessions) close() {
 
 func runActor(ctx context.Context) (*identity.Principal, *runSessions, error) {
 	p, err := actor(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	binding, ok := ctx.Value(runKey{}).(*runSessions)
+	if !ok {
+		return p, nil, nil
+	}
 	task, hasTask := gateway.CurrentTaskReference(ctx)
-	if err != nil || !ok || !hasTask || task.RunID <= 0 || task != binding.task ||
+	if !hasTask || task.RunID <= 0 || task != binding.task ||
 		task.TenantID != p.TenantID || task.AccountID != p.Account.ID || task.IdentityBindingID != p.IdentityBindingID {
 		return nil, nil, contracts.Problem("forbidden")
 	}
@@ -63,8 +70,8 @@ func runActor(ctx context.Context) (*identity.Principal, *runSessions, error) {
 }
 
 func (s *Service) directory(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
-	p, _, err := runActor(ctx)
-	if err != nil || !p.CanPermanent(directoryName) || !p.CanPermanent(invokeName) {
+	p, err := actor(ctx)
+	if err != nil || !p.CanPermanent(directoryName) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	rows, err := s.Q.MCPOutboundAvailable(ctx, dbgen.MCPOutboundAvailableParams{TenantID: tenant(p), AccountID: governance.Int(p.Account.ID)})
@@ -78,7 +85,7 @@ func (s *Service) directory(ctx context.Context, _ contracts.Input) (contracts.O
 			return contracts.Output{}, err
 		}
 		for _, t := range tools {
-			items = append(items, descriptor{ID: row.ID, Revision: row.Revision, Connection: row.Name, Tool: t})
+			items = append(items, descriptor{ID: row.ID, Revision: row.Revision, Connection: row.Name, Digest: t.digest(), Tool: t})
 			if len(items) == maxTools {
 				return contracts.Output{Data: contracts.Input{"items": items}}, nil
 			}
@@ -89,7 +96,7 @@ func (s *Service) directory(ctx context.Context, _ contracts.Input) (contracts.O
 
 func (s *Service) invoke(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 	p, run, err := runActor(ctx)
-	if err != nil || !p.CanPermanent(invokeName) || !p.CanPermanent(directoryName) {
+	if err != nil || !p.CanPermanent(invokeName) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	var input struct {
@@ -100,6 +107,11 @@ func (s *Service) invoke(ctx context.Context, in contracts.Input) (contracts.Out
 	}
 	if err := contracts.Bind(in, &input); err != nil {
 		return contracts.Output{}, err
+	}
+	if run == nil {
+		// A caller outside a remote tool adapter owns a single-call session.
+		run = &runSessions{ctx: ctx, sessions: map[sessionKey]*remoteSession{}}
+		defer run.close()
 	}
 	// Serialize all tools in this run. A server may carry state between tools.
 	run.mu.Lock()
@@ -194,7 +206,7 @@ func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Opti
 	result, err := t.gateway.Invoke(ctx, gateway.Request{
 		Name: invokeName, Version: Version, Origin: contracts.OriginAgent, CorrelationID: t.traceID,
 		CausationID: fmt.Sprintf("run:%d", t.run.task.RunID),
-		Input:       contracts.Input{"id": t.ID, "revision": t.Revision, "name": t.Tool.Name, "digest": t.Tool.digest(), "arguments": args},
+		Input:       contracts.Input{"id": t.ID, "revision": t.Revision, "name": t.Tool.Name, "digest": t.Digest, "arguments": args},
 	})
 	code := "unavailable"
 	if result != nil {

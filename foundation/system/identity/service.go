@@ -209,7 +209,8 @@ func (s *Service) AuthenticatePassword(ctx context.Context, payload *genidentity
 		return nil, err
 	}
 	key := tokenHash(realm + ":" + username)
-	login, err := s.repo.q.IAMUnscopedPasswordLogin(ctx, dbgen.IAMUnscopedPasswordLoginParams{Username: username, Realm: realm})
+	lookup := dbgen.IAMUnscopedPasswordLoginParams{Username: username, Realm: realm}
+	login, err := s.repo.q.IAMUnscopedPasswordLogin(ctx, lookup)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, safe(err)
 	}
@@ -240,7 +241,7 @@ func (s *Service) AuthenticatePassword(ctx context.Context, payload *genidentity
 		}
 		return nil, problem("unauthenticated")
 	}
-	return s.loginWithPassword(ctx, login, key, policy, payload)
+	return s.loginWithPassword(ctx, lookup, login, key, policy, payload)
 }
 func (s *Service) Me(ctx context.Context, _ *genidentity.MePayload) (*genidentity.SessionProfile, error) {
 	p, err := currentLogin(ctx)

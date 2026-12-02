@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { defaultLandingPath } from "./router";
+import { defaultLandingPath, router } from "./router";
 import { sessionLandingPath } from "@/features/identity/session-navigation";
+import { matchRoutes } from "react-router";
 
 it("lands on the AI workbench when the account holds the agent grant", () => {
   expect(
@@ -8,17 +9,25 @@ it("lands on the AI workbench when the account holds the agent grant", () => {
   ).toBe("/ai");
 });
 
-it("falls back to statistics instead of a workbench it may not open", () => {
-  expect(defaultLandingPath([])).toBe("/analytics");
+it("opens account security for accounts without the workbench grant", () => {
+  expect(defaultLandingPath([])).toBe("/account-security");
   expect(defaultLandingPath(["identity.accounts.admin.read"])).toBe(
-    "/analytics",
+    "/account-security",
   );
 });
 
+it("uses the default landing route for old analytics links", () => {
+  const home = matchRoutes(router.routes, "/")?.at(-1)?.route;
+  const legacy = matchRoutes(router.routes, "/analytics")?.at(-1)?.route;
+  expect(home?.path).toBe("/");
+  expect(legacy?.path).toBe("/analytics");
+  expect(legacy?.element).toEqual(home?.element);
+});
+
 it("opens account security for sessions with the retired supplier portal", () => {
-  expect(sessionLandingPath("supplier-portal", "/analytics")).toBe(
+  expect(sessionLandingPath("supplier-portal", "/ai")).toBe(
     "/account-security",
   );
-  expect(sessionLandingPath("supplier", "/analytics")).toBe("/supplier");
-  expect(sessionLandingPath(undefined, "/analytics")).toBe("/analytics");
+  expect(sessionLandingPath("supplier", "/ai")).toBe("/supplier");
+  expect(sessionLandingPath(undefined, "/ai")).toBe("/ai");
 });

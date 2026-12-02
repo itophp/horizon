@@ -5,6 +5,7 @@ import { ArrowLeft, Search, Shield } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityPrincipalDetailOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -74,8 +75,10 @@ export function PlatformPrincipalDetail({
           refresh={() => detail.refetch()}
         />
       ) : (
-        <form
-          className="entity-form admin-panel max-w-lg p-4"
+        <Card
+          render={<form />}
+          variant="flush"
+          className="entity-form max-w-lg p-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (reason.trim().length >= 5) void detail.refetch();
@@ -96,7 +99,7 @@ export function PlatformPrincipalDetail({
             <Search />
             {t("admin:principalDetails.inspect")}
           </Button>
-        </form>
+        </Card>
       )}
       {detail.isFetching && <Loading />}
     </div>
@@ -120,7 +123,7 @@ function PrincipalDetails({
   const [reason, setReason] = useState("");
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <section className="admin-panel space-y-3 p-4">
+      <Card render={<section />} variant="flush" className="space-y-3 p-4">
         <h2 className="font-semibold">{item.displayName || item.id}</h2>
         <p className="break-all">{item.id}</p>
         <div className="flex flex-wrap gap-3">
@@ -143,7 +146,7 @@ function PrincipalDetails({
           <Shield />
           {t("admin:principalDetails.edit")}
         </Button>
-      </section>
+      </Card>
       <RuntimeTabs
         value={tab}
         onValueChange={setTab}

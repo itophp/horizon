@@ -14,6 +14,7 @@ import (
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/governance"
 	"horizon/internal/repository/dbgen"
+	"horizon/internal/repository/dbgen/maildb"
 )
 
 func bindAddresses(list []Address) ([]mail.Address, error) {
@@ -58,15 +59,19 @@ func (m *Module) listMessages(ctx context.Context, in contracts.Input) (contract
 	if payload.PageSize == 0 {
 		payload.PageSize = 50
 	}
+	filters, err := contracts.ListFiltersJSON(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	rows, err := m.Q.MailMessageList(ctx, dbgen.MailMessageListParams{
 		TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Column3: []string{payload.Folder},
-		Column4: payload.MailboxID, Limit: int32(payload.PageSize), Offset: int32((payload.Page - 1) * payload.PageSize),
+		Column4: payload.MailboxID, Limit: int32(payload.PageSize), Offset: int32((payload.Page - 1) * payload.PageSize), Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
 	total, err := m.Q.MailMessageCount(ctx, dbgen.MailMessageCountParams{
-		TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Column3: []string{payload.Folder}, Column4: payload.MailboxID,
+		TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Column3: []string{payload.Folder}, Column4: payload.MailboxID, Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -82,6 +87,20 @@ func (m *Module) listMessages(ctx context.Context, in contracts.Input) (contract
 	return contracts.Output{Data: map[string]any{
 		"items": items, "total": total, "page": payload.Page, "pageSize": payload.PageSize,
 	}, Summary: fmt.Sprintf("messages=%d", len(items))}, nil
+}
+
+func (m *Module) unreadCount(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
+	p, err := principal(ctx)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	count, err := maildb.New(m.Pool).UnreadInboxCount(ctx, maildb.UnreadInboxCountParams{
+		TenantID: p.TenantID, OwnerAccountID: p.Account.ID,
+	})
+	if err != nil {
+		return contracts.Output{}, problem(err)
+	}
+	return contracts.Output{Data: map[string]any{"count": count}}, nil
 }
 
 func (m *Module) messageData(ctx context.Context, q *dbgen.Queries, tenant string, owner int64, row dbgen.MailMessageGetRow) (map[string]any, error) {

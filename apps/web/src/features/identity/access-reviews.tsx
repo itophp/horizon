@@ -1,14 +1,9 @@
+import { Spinner } from "@/components/ui/spinner";
+import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import {
-  ArrowDown,
-  CalendarClock,
-  Check,
-  ListPlus,
-  LoaderCircle,
-  X,
-} from "lucide-react";
+import { CalendarClock, Check, ListPlus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityReviewListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
@@ -201,26 +196,18 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
           serverPage
         />
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!after || reviews.isFetching}
-          onClick={() => setAfter(0)}
-        >
-          <ListPlus />
-          {t("admin:security.workspaceMembers.first")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!reviews.data?.data.nextAfter || reviews.isFetching}
-          onClick={() => setAfter(reviews.data?.data.nextAfter ?? 0)}
-        >
-          <ArrowDown />
-          {t("admin:actions.next")}
-        </Button>
-      </div>
+      <PageControls
+        first={{
+          label: t("admin:security.workspaceMembers.first"),
+          disabled: !after || reviews.isFetching,
+          onClick: () => setAfter(0),
+        }}
+        next={{
+          label: t("admin:actions.next"),
+          disabled: !reviews.data?.data.nextAfter || reviews.isFetching,
+          onClick: () => setAfter(reviews.data?.data.nextAfter ?? 0),
+        }}
+      />
       {operation && (
         <ReviewDialog
           operation={operation}
@@ -386,7 +373,11 @@ function ReviewDialog({
             }
             disabled={pending}
           >
-            {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            {pending ? (
+              <Spinner aria-hidden className="animate-spin" />
+            ) : (
+              <Check />
+            )}
             {t("admin:security.confirm")}
           </Button>
         </div>

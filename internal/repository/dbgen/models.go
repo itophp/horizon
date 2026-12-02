@@ -38,6 +38,7 @@ type AiConversation struct {
 	ArchivedAt pgtype.Timestamptz
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
 }
 
 type AiModelUsage struct {
@@ -551,7 +552,7 @@ type GovFile struct {
 	TenantID         string
 	OwnerID          int64
 	OrganizationID   int64
-	DepartmentID     int64
+	DepartmentID     pgtype.Int8
 	StorageProfileID int64
 	StorageKey       string
 	Name             string

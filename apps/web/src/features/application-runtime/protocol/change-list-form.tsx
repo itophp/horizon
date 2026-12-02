@@ -2,6 +2,7 @@ import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { RuntimeTabs, TabsContent } from "./runtime-tabs";
 import { pathValue } from "../expression";
@@ -177,7 +178,11 @@ export function ChangeListForm({
 
   function renderFields(panelFields: Field[]) {
     return (
-      <section className="admin-panel entity-card gov-fields">
+      <Card
+        render={<section />}
+        variant="flush"
+        className="entity-card gov-fields"
+      >
         {panelFields.map((field) => {
           const original = entryFor(field.key);
           const raw = original?.value ?? field.defaultValue ?? "";
@@ -297,7 +302,7 @@ export function ChangeListForm({
             </div>
           );
         })}
-      </section>
+      </Card>
     );
   }
 

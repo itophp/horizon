@@ -388,7 +388,9 @@ func (q *Queries) GovCreateDraft(ctx context.Context, arg GovCreateDraftParams) 
 }
 
 const govCreateFile = `-- name: GovCreateFile :one
-INSERT INTO gov_files(tenant_id,owner_id,organization_id,department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id
+INSERT INTO gov_files(tenant_id,owner_id,organization_id,department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256)
+VALUES($1,$2,$3,NULLIF($4::bigint,0),
+  $5,$6,$7,$8,$9,$10,$11) RETURNING id
 `
 
 type GovCreateFileParams struct {
@@ -1045,7 +1047,7 @@ func (q *Queries) GovExpireIdleSessions(ctx context.Context, arg GovExpireIdleSe
 }
 
 const govFile = `-- name: GovFile :one
-SELECT f.id,f.owner_id,f.organization_id,f.department_id,f.storage_profile_id,f.storage_key,f.name,f.mime,f.size,f.purpose,f.sha256,f.created_at FROM gov_files f WHERE f.tenant_id=$1 AND f.purpose IN ('logo','attachment') AND ($2::boolean OR f.owner_id=$3::bigint OR f.organization_id=ANY($4::bigint[]) OR f.department_id=ANY($5::bigint[])) AND f.id=$6 AND f.deleted_at IS NULL
+SELECT f.id,f.owner_id,f.organization_id,COALESCE(f.department_id,0)::bigint AS department_id,f.storage_profile_id,f.storage_key,f.name,f.mime,f.size,f.purpose,f.sha256,f.created_at FROM gov_files f WHERE f.tenant_id=$1 AND f.purpose IN ('logo','attachment') AND ($2::boolean OR f.owner_id=$3::bigint OR f.organization_id=ANY($4::bigint[]) OR f.department_id=ANY($5::bigint[])) AND f.id=$6 AND f.deleted_at IS NULL
 `
 
 type GovFileParams struct {
@@ -1100,7 +1102,7 @@ func (q *Queries) GovFile(ctx context.Context, arg GovFileParams) (GovFileRow, e
 }
 
 const govFiles = `-- name: GovFiles :many
-SELECT f.id,f.owner_id,f.organization_id,f.department_id,f.storage_profile_id,f.storage_key,f.name,f.mime,f.size,f.purpose,f.sha256,f.created_at FROM gov_files f WHERE f.tenant_id=$1 AND f.purpose IN ('logo','attachment') AND ($2::boolean OR f.owner_id=$3::bigint OR f.organization_id=ANY($4::bigint[]) OR f.department_id=ANY($5::bigint[])) AND f.deleted_at IS NULL ORDER BY f.id DESC LIMIT 1000
+SELECT f.id,f.owner_id,f.organization_id,COALESCE(f.department_id,0)::bigint AS department_id,f.storage_profile_id,f.storage_key,f.name,f.mime,f.size,f.purpose,f.sha256,f.created_at FROM gov_files f WHERE f.tenant_id=$1 AND f.purpose IN ('logo','attachment') AND ($2::boolean OR f.owner_id=$3::bigint OR f.organization_id=ANY($4::bigint[]) OR f.department_id=ANY($5::bigint[])) AND f.deleted_at IS NULL ORDER BY f.id DESC LIMIT 1000
 `
 
 type GovFilesParams struct {
@@ -1423,6 +1425,58 @@ func (q *Queries) GovOwnedDictionary(ctx context.Context, arg GovOwnedDictionary
 		&i.Code,
 		&i.Spec,
 		&i.Revision,
+	)
+	return i, err
+}
+
+const govOwnedFileByPurpose = `-- name: GovOwnedFileByPurpose :one
+SELECT id,owner_id,organization_id,COALESCE(department_id,0)::bigint AS department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256,created_at
+FROM gov_files WHERE tenant_id=$1 AND id=$2 AND owner_id=$3 AND purpose=$4 AND deleted_at IS NULL
+`
+
+type GovOwnedFileByPurposeParams struct {
+	TenantID string
+	ID       int64
+	OwnerID  int64
+	Purpose  string
+}
+
+type GovOwnedFileByPurposeRow struct {
+	ID               int64
+	OwnerID          int64
+	OrganizationID   int64
+	DepartmentID     int64
+	StorageProfileID int64
+	StorageKey       string
+	Name             string
+	Mime             string
+	Size             int64
+	Purpose          string
+	Sha256           string
+	CreatedAt        pgtype.Timestamptz
+}
+
+func (q *Queries) GovOwnedFileByPurpose(ctx context.Context, arg GovOwnedFileByPurposeParams) (GovOwnedFileByPurposeRow, error) {
+	row := q.db.QueryRow(ctx, govOwnedFileByPurpose,
+		arg.TenantID,
+		arg.ID,
+		arg.OwnerID,
+		arg.Purpose,
+	)
+	var i GovOwnedFileByPurposeRow
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.OrganizationID,
+		&i.DepartmentID,
+		&i.StorageProfileID,
+		&i.StorageKey,
+		&i.Name,
+		&i.Mime,
+		&i.Size,
+		&i.Purpose,
+		&i.Sha256,
+		&i.CreatedAt,
 	)
 	return i, err
 }

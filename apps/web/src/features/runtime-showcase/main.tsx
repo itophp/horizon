@@ -1,3 +1,5 @@
+import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
+import { Empty } from "@/components/ui/empty";
 import { PageHeading } from "@/components/shared/page-heading";
 import { ErpWorkspace } from "./erp-workspace";
 import { createRoot } from "react-dom/client";
@@ -110,12 +112,12 @@ function Showcase() {
     );
   else if (["empty", "error", "network", "denied"].includes(state))
     content = (
-      <div className="sc-empty">
+      <Empty className="sc-empty">
         <Layers size={36} />
         <h2>{t(state)}</h2>
         <p>{t(state === "empty" ? "emptyHint" : "errorHint")}</p>
         <Button onClick={() => update("state", "normal")}>{t("retry")}</Button>
-      </div>
+      </Empty>
     );
   else if (pattern === "listing")
     content = (
@@ -162,8 +164,12 @@ function Showcase() {
   else if (pattern === "dashboard") content = <ErpWorkspace />;
   else content = <DashboardPattern analytics={pattern === "reporting"} />;
   return (
-    <div className="sc-app">
-      <aside className="sc-sidebar">
+    <SidebarProvider className="sc-app">
+      <Sidebar
+        collapsible="none"
+        role="complementary"
+        className="sc-sidebar h-auto w-full"
+      >
         <Link className="sc-brand" to="?pattern=dashboard">
           <Layers size={24} />
           <span>
@@ -191,7 +197,7 @@ function Showcase() {
             {t("designGuide")}
           </Button>
         </div>
-      </aside>
+      </Sidebar>
       <main className="sc-main">
         <header className="sc-topbar">
           <div>
@@ -309,7 +315,7 @@ function Showcase() {
           </Button>
         </SheetContent>
       </Sheet>
-    </div>
+    </SidebarProvider>
   );
 }
 createRoot(document.getElementById("root")!).render(

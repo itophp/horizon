@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useDeferredValue, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -133,9 +134,9 @@ export function DraftDialog({
           <Input {...form.register("planId")} disabled={save.isPending} />
         </label>
         {Object.values(form.formState.errors).map((error, index) => (
-          <p role="alert" key={index}>
+          <FieldError key={index}>
             {t(error.message ?? "plans.required")}
-          </p>
+          </FieldError>
         ))}
         <div className="grid gap-1">
           <label id="plan-mode-label">{t("plans.mode")}</label>

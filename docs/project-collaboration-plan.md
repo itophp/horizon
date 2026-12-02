@@ -314,18 +314,18 @@ in_progress → cancelled     project.task.status.change
   → Trigger 策略 project-task-brief（async，agent=task_briefer，maxDepth=5）
   → 受限 ADK agent：工具白名单 = 该身份可见的只读能力（project.task.get、project.plan.list、project.member.list）
   → 输出结构化 { summary }
-  → project.task.brief.record 落库（仅接受 OriginAgent / OriginWorkflow）
-  → 任务详情展示，标注「AI 生成，仅供参考」
+  → project.task.brief.record 按当前权限和项目成员范围保存
+  → 任务详情展示任务简报
 ```
 
 约束：
 
-- `project.task.brief.record` 拒绝 `OriginHumanUI` 与 `OriginAPI`：人不能手写一条「AI 结论」。
+- `project.task.brief.record` 向有写入权限的项目成员开放。页面、API、Agent 与 Workflow 共用同一能力，调用来源记入 Gateway 审计。
 - 模型失败、超时、结构化输出缺字段 → `ai_runs` 记失败，任务与指派状态不变（AI 任务与业务调用独立生命周期）。
 - 简报是建议，不改变任何业务字段。
 - Trigger 按 `policy + event` 去重，重复事件不产生第二次简报。
 
-这是本仓库 AI-native 主张的最小可信示范：**能力产生事实 → 事件驱动 AI → AI 只能通过能力写回 → 写回受来源限制**。
+这是本仓库 AI-native 主张的最小可信示范：**能力产生事实 → 事件驱动 AI → AI 只能通过能力写回 → 写回按权限和项目范围授权**。
 
 ### 逾期扫描（P3 可选）
 
@@ -413,7 +413,7 @@ WHERE p.tenant_id = $1 AND p.id = $2
 
 **AI（P2）**
 
-16. `project.task.brief.record` 由页面或 API 直接调用 → `forbidden`。
+16. `project.task.brief.record` 在页面、API 和 Agent 中按同一权限及项目范围执行。缺少写入权限时拒绝。
 17. 模型超时 → `ai_runs` 失败，任务状态与负责人不变，无简报行。
 18. 同一 `project.task.assigned` 重投 → 不产生第二次简报。
 
@@ -430,7 +430,7 @@ WHERE p.tenant_id = $1 AND p.id = $2
 | P0 契约 | 迁移 `00024`、`db/query/projects.sql`、`./horizon-cli generate`（sqlc）、四个实体声明、能力定义与 Handler、权限点、`app` 装配 | `check-entities` + `check-generated` 通过；能力目录可见 |
 | P1 业务 | 能力实现（范围过滤、状态条件更新、事件）、`test-integration` 覆盖 §11 的 1–15 | 集成用例全绿 |
 | P2 页面 | `lib/capabilities.ts` 投影、`features/projects`、路由与菜单、i18n（en/zh-CN） | 主流程可点通；类型检查通过 |
-| P3 AI | `ai_trigger_policies` 登记、`task_briefer` agent、`brief.record` 来源限制、简报展示 | §11 的 16–18 通过 |
+| P3 AI | `ai_trigger_policies` 登记、`task_briefer` agent、`brief.record` 权限和范围、简报展示 | §11 的 16–18 通过 |
 | P4 可选 | 逾期扫描、看板视图 | 不影响主线验收 |
 
 P2 与 P3 可并行，但 P3 依赖 P0 的能力契约。
@@ -484,7 +484,7 @@ P2 与 P3 可并行，但 P3 依赖 P0 的能力契约。
 | 后端构建 | `./scripts/go.sh build ./...` | 通过 |
 | 后端 vet | `./scripts/go.sh vet ./...` | 通过 |
 | 后端单测 | `./scripts/go.sh test ./...` | 除 `system/files` 的符号链接用例（Windows 无权限创建 symlink，与本次无关）外全部通过 |
-| 集成测试 | `TEST_DATABASE_URL=… ./scripts/go.sh test -tags=integration ./tests` | 全绿，含 `TestProjectCollaborationLifecycle`、`TestProjectMembershipRules`、`TestProjectConcurrencyAndReplay`、`TestProjectBriefSourceIsRestricted`、`TestProjectAssignmentIsTriggerable` |
+| 集成测试 | `TEST_DATABASE_URL=… ./scripts/go.sh test -tags=integration ./tests` | 全绿，含 `TestProjectCollaborationLifecycle`、`TestProjectMembershipRules`、`TestProjectConcurrencyAndReplay`、`TestProjectBriefSharesAuthorityAcrossOrigins`、`TestProjectAssignmentIsTriggerable` |
 | 前端类型 | `pnpm --filter @baseline/web typecheck` | 通过 |
 | 前端单测 | `pnpm --filter @baseline/web test` | 112 通过（含 WebMCP 路由清单比对） |
 | 前端规范 | `pnpm --filter @baseline/web lint` | 0 error（3 条 RHF `watch()` 的 react-compiler warning，与既有页面同类） |

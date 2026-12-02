@@ -642,11 +642,14 @@
   gap: 8px;
 }
 
-/* Override the legacy card surface with the active console theme. */
+/* Use the console surface in place of the Card ring. */
 .ai-session-layout [data-slot="card"] {
-  border-color: var(--app-line);
   background: var(--app-panel);
   box-shadow: none;
+}
+
+.ai-session-layout > [data-slot="card"] {
+  border: 1px solid var(--app-line);
 }
 
 .ai-session-notices [data-slot="card"] {

@@ -6,9 +6,24 @@ import (
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/runtime/app"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
+	for _, entry := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
+		d := entry.Definition
+		if slices.Contains(d.Tags, "manual-only") || slices.Contains(d.Tags, "runtime-tool-only") {
+			t.Errorf("%s declares an entry-point-specific catalog tag", d.Name)
+		}
+		for _, origin := range []contracts.Origin{contracts.OriginAgent, contracts.OriginAPI, contracts.OriginWorkflow, contracts.OriginCapability} {
+			if d.AllowsOrigin(contracts.OriginHumanUI) != d.AllowsOrigin(origin) && !slices.Contains(d.Tags, "internal-only") {
+				t.Errorf("%s exposes different business actions through the page and %s", d.Name, origin)
+			}
+		}
+	}
+}
 
 func fixture() ([]ar.ApplicationV2, []contracts.Entity, []contracts.Definition) {
 	registration := Register(nil)

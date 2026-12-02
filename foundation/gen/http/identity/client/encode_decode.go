@@ -2199,6 +2199,7 @@ func EncodeLoginRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.
 // DecodeLoginResponse may return the following errors:
 //   - "rate_limited" (type *identity.IAMProblem): http.StatusTooManyRequests
 //   - "unauthenticated" (type *identity.IAMProblem): http.StatusUnauthorized
+//   - "mfa_required" (type *identity.IAMProblem): http.StatusUnauthorized
 //   - "invalid" (type *identity.IAMProblem): http.StatusBadRequest
 //   - "unavailable" (type *identity.IAMProblem): http.StatusServiceUnavailable
 //   - "internal" (type *identity.IAMProblem): http.StatusInternalServerError
@@ -2265,19 +2266,43 @@ func DecodeLoginResponse(decoder func(*http.Response) goahttp.Decoder, restoreBo
 			}
 			return nil, NewLoginRateLimited(&body)
 		case http.StatusUnauthorized:
-			var (
-				body LoginUnauthenticatedResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("identity", "login", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "unauthenticated":
+				var (
+					body LoginUnauthenticatedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("identity", "login", err)
+				}
+				err = ValidateLoginUnauthenticatedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("identity", "login", err)
+				}
+				return nil, NewLoginUnauthenticated(&body)
+			case "mfa_required":
+				var (
+					body LoginMfaRequiredResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("identity", "login", err)
+				}
+				err = ValidateLoginMfaRequiredResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("identity", "login", err)
+				}
+				return nil, NewLoginMfaRequired(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("identity", "login", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("identity", "login", resp.StatusCode, string(body))
 			}
-			err = ValidateLoginUnauthenticatedResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("identity", "login", err)
-			}
-			return nil, NewLoginUnauthenticated(&body)
 		case http.StatusBadRequest:
 			var (
 				body LoginInvalidResponseBody

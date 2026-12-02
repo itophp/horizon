@@ -48,6 +48,9 @@ func createRun(ctx context.Context, queries *dbgen.Queries, run Run) (*Run, erro
 		CorrelationID: run.CorrelationID, CausationID: run.CausationID,
 		TriggerDepth: int32(run.TriggerDepth), TriggerPolicy: run.TriggerPolicy, EventID: run.EventID,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, contracts.Problem("not_found")
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -1,4 +1,28 @@
 {
+  "filters": {
+    "label": "Filters",
+    "search": "Search",
+    "more": "More filters",
+    "clear": "Clear filters",
+    "remove": "Remove {{filter}}",
+    "applied": "{{field}} {{condition}} {{value}}",
+    "condition": "Condition for {{field}}",
+    "value": "Value for {{field}}",
+    "apply": "Apply filter",
+    "invalid": "Enter a valid value or clear a filter before adding another.",
+    "yes": "Yes",
+    "no": "No",
+    "conditions": {
+      "eq": "equals",
+      "ne": "does not equal",
+      "gt": "is greater than",
+      "gte": "is at least",
+      "lt": "is less than",
+      "lte": "is at most",
+      "contains": "contains",
+      "notContains": "does not contain"
+    }
+  },
   "ai": {
     "attachmentMetadata": "{{format}} · {{size}}",
     "pdfUnavailable": "PDF processing is unavailable on this server.",

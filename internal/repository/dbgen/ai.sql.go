@@ -42,18 +42,18 @@ func (q *Queries) AIClaimPageTool(ctx context.Context, arg AIClaimPageToolParams
 }
 
 const aICreateRun = `-- name: AICreateRun :one
-WITH run AS (
-INSERT INTO ai_runs (tenant_id, account_id, department_id, session_id, agent, model, instruction_version, question, trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id, identity_binding_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF($17::text, '')::uuid)
-RETURNING id, created_at, tenant_id, account_id, session_id
-), conversation AS (
+WITH conversation AS (
     INSERT INTO ai_conversations (tenant_id, account_id, session_id, title)
-    SELECT tenant_id, account_id, session_id, left($18::text, 200)
-    FROM run
-    WHERE session_id <> '' AND $18::text <> ''
-    ON CONFLICT (tenant_id, account_id, session_id) DO NOTHING
+    SELECT $1::text, $2::bigint, $4::text, left($18::text, 200)
+    WHERE $4::text <> ''
+    ON CONFLICT (tenant_id, account_id, session_id)
+    DO UPDATE SET title = ai_conversations.title WHERE ai_conversations.deleted_at IS NULL
+    RETURNING id
 )
-SELECT id, created_at FROM run
+INSERT INTO ai_runs (tenant_id, account_id, department_id, session_id, agent, model, instruction_version, question, trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id, identity_binding_id)
+SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF($17::text, '')::uuid
+WHERE $4::text = '' OR EXISTS (SELECT 1 FROM conversation)
+RETURNING id, created_at
 `
 
 type AICreateRunParams struct {
@@ -82,6 +82,8 @@ type AICreateRunRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+// Lock the conversation through run creation, so deletion can neither miss
+// a concurrently inserted run nor allow a deleted session to be reopened.
 func (q *Queries) AICreateRun(ctx context.Context, arg AICreateRunParams) (AICreateRunRow, error) {
 	row := q.db.QueryRow(ctx, aICreateRun,
 		arg.TenantID,
@@ -106,6 +108,40 @@ func (q *Queries) AICreateRun(ctx context.Context, arg AICreateRunParams) (AICre
 	var i AICreateRunRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
 	return i, err
+}
+
+const aIDeleteConversation = `-- name: AIDeleteConversation :execrows
+UPDATE ai_conversations c SET deleted_at = now(), updated_at = now()
+WHERE c.tenant_id = $1 AND c.account_id = $2 AND c.id = $3
+  AND c.archived_at IS NOT NULL AND c.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM ai_runs r
+    WHERE r.tenant_id = c.tenant_id AND r.account_id = c.account_id AND r.session_id = c.session_id
+      AND (r.status = 'running' OR (r.status = 'awaiting_approval' AND EXISTS (
+        SELECT 1 FROM cap_invocations i
+        WHERE i.tenant_id = r.tenant_id AND i.account_id = r.account_id
+          AND i.correlation_id = COALESCE(NULLIF(r.correlation_id, ''), r.trace_id)
+          AND (i.status = 'executing' OR (i.status = 'awaiting_approval' AND EXISTS (
+            SELECT 1 FROM cap_approvals a
+            WHERE a.tenant_id = i.tenant_id AND a.id = i.approval_id
+              AND (a.status = 'approved' OR (a.status = 'pending' AND a.expires_at > now()))
+          )))
+      )))
+  )
+`
+
+type AIDeleteConversationParams struct {
+	TenantID  string
+	AccountID int64
+	ID        int64
+}
+
+func (q *Queries) AIDeleteConversation(ctx context.Context, arg AIDeleteConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aIDeleteConversation, arg.TenantID, arg.AccountID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const aIEvaluation = `-- name: AIEvaluation :one
@@ -232,7 +268,7 @@ LEFT JOIN ai_conversations c
        ON c.tenant_id = r.tenant_id
       AND c.account_id = r.account_id
       AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id = $3
+WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id = $3 AND c.deleted_at IS NULL
 GROUP BY r.session_id, c.title, c.archived_at
 `
 
@@ -273,7 +309,9 @@ SELECT id, account_id, department_id, session_id, agent, model, instruction_vers
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id
 FROM ai_runs
-WHERE tenant_id = $1 AND account_id = $2 AND id = $3
+WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2 AND ai_runs.id = $3
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations c WHERE c.tenant_id = ai_runs.tenant_id
+    AND c.account_id = ai_runs.account_id AND c.session_id = ai_runs.session_id AND c.deleted_at IS NOT NULL)
 `
 
 type AIGetRunParams struct {
@@ -353,6 +391,8 @@ WHERE r.tenant_id = $1 AND r.account_id = $2
   AND r.department_id = $3
   AND r.identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
   AND r.id = $5 AND c.checkpoint_key = 'workbench:attachment'
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations conversation WHERE conversation.tenant_id = r.tenant_id
+    AND conversation.account_id = r.account_id AND conversation.session_id = r.session_id AND conversation.deleted_at IS NOT NULL)
 `
 
 type AIGetRunAttachmentParams struct {
@@ -388,7 +428,7 @@ LEFT JOIN ai_conversations c
        ON c.tenant_id = r.tenant_id
       AND c.account_id = r.account_id
       AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id <> ''
+WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id <> '' AND c.deleted_at IS NULL
 GROUP BY r.session_id, c.title, c.archived_at
 ORDER BY max(r.created_at) DESC
 LIMIT $3::int
@@ -446,7 +486,9 @@ SELECT id, account_id, department_id, session_id, agent, model, instruction_vers
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at
 FROM ai_runs
-WHERE tenant_id = $1 AND account_id = $2
+WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations c WHERE c.tenant_id = ai_runs.tenant_id
+    AND c.account_id = ai_runs.account_id AND c.session_id = ai_runs.session_id AND c.deleted_at IS NOT NULL)
 ORDER BY id DESC
 LIMIT $3::int
 `
@@ -540,6 +582,8 @@ SELECT id, account_id, department_id, session_id, agent, model, instruction_vers
                AND c.run_id = ai_runs.id AND c.checkpoint_key = 'workbench:attachment')::boolean AS has_attachment
 FROM ai_runs
 WHERE ai_runs.tenant_id = $1 AND ai_runs.account_id = $2 AND ai_runs.session_id = $3
+  AND NOT EXISTS (SELECT 1 FROM ai_conversations c WHERE c.tenant_id = ai_runs.tenant_id
+    AND c.account_id = ai_runs.account_id AND c.session_id = ai_runs.session_id AND c.deleted_at IS NOT NULL)
   AND ($4::bigint = 0 OR ai_runs.id <= $4::bigint)
 ORDER BY ai_runs.id DESC
 LIMIT $5::int
@@ -655,11 +699,30 @@ func (q *Queries) AILockApprovalParent(ctx context.Context, arg AILockApprovalPa
 	return id, err
 }
 
+const aILockConversationForDeletion = `-- name: AILockConversationForDeletion :one
+SELECT id FROM ai_conversations
+WHERE tenant_id = $1 AND account_id = $2 AND session_id = $3 AND archived_at IS NOT NULL AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type AILockConversationForDeletionParams struct {
+	TenantID  string
+	AccountID int64
+	SessionID string
+}
+
+func (q *Queries) AILockConversationForDeletion(ctx context.Context, arg AILockConversationForDeletionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, aILockConversationForDeletion, arg.TenantID, arg.AccountID, arg.SessionID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const aIRenameConversation = `-- name: AIRenameConversation :exec
 INSERT INTO ai_conversations (tenant_id, account_id, session_id, title)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (tenant_id, account_id, session_id)
-DO UPDATE SET title = EXCLUDED.title, updated_at = now()
+DO UPDATE SET title = EXCLUDED.title, updated_at = now() WHERE ai_conversations.deleted_at IS NULL
 `
 
 type AIRenameConversationParams struct {
@@ -683,7 +746,7 @@ const aISetConversationArchived = `-- name: AISetConversationArchived :exec
 INSERT INTO ai_conversations (tenant_id, account_id, session_id, archived_at)
 VALUES ($1, $2, $3, CASE WHEN $4::boolean THEN now() ELSE NULL END)
 ON CONFLICT (tenant_id, account_id, session_id)
-DO UPDATE SET archived_at = EXCLUDED.archived_at, updated_at = now()
+DO UPDATE SET archived_at = EXCLUDED.archived_at, updated_at = now() WHERE ai_conversations.deleted_at IS NULL
 `
 
 type AISetConversationArchivedParams struct {

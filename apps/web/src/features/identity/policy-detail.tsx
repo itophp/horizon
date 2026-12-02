@@ -8,6 +8,7 @@ import {
   identityPolicyPublish,
 } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   EditorDialog,
   ErrorBanner,
@@ -26,9 +27,13 @@ function Rules({ title, rules }: { title: string; rules: Rule[] }) {
     <section className="space-y-2">
       <h2 className="font-medium">{title}</h2>
       {rules.length ? (
-        <pre className="admin-panel overflow-x-auto whitespace-pre-wrap break-all p-4 text-xs">
+        <Card
+          render={<pre />}
+          variant="flush"
+          className="overflow-x-auto whitespace-pre-wrap break-all p-4 text-xs"
+        >
           {JSON.stringify(rules, null, 2)}
-        </pre>
+        </Card>
       ) : (
         <p className="muted-text">{t("admin:policy.noRules")}</p>
       )}

@@ -28,7 +28,7 @@ func (m *Module) aiObservationEntries() []registry.Entry {
 			Name: name, Version: "1.0.0", Title: title, Description: "Runtime AI execution metadata scoped to the active user and identity.",
 			Domain: "runtime", Entity: aiObservationEntity, Permission: aiPermission, Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
 			Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Executor: "go:" + name,
-			AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI}, Tags: []string{contracts.OrganizationScopedTag, "manual-only"},
+			Tags: []string{contracts.OrganizationScopedTag},
 		}
 	}
 	record := definition(aiFeedbackRecord, "Record feedback for an AI result")

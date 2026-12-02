@@ -5,6 +5,7 @@ import { Play } from "lucide-react";
 import type { IdentityPolicyPreviewOutput } from "@/api/generated/capability-identity";
 import { identityPolicySimulate } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -118,7 +119,12 @@ export function PolicySimulation({
       </div>
       {simulation.error && <ErrorBanner error={simulation.error} />}
       {result && (
-        <dl className="admin-panel space-y-2 p-4" aria-live="polite">
+        <Card
+          render={<dl />}
+          variant="flush"
+          className="space-y-2 p-4"
+          aria-live="polite"
+        >
           {[
             {
               title: t("admin:policy.before"),
@@ -166,7 +172,7 @@ export function PolicySimulation({
               )}
             </div>
           ))}
-        </dl>
+        </Card>
       )}
     </section>
   );

@@ -1,13 +1,10 @@
-import { ChevronLeft, ChevronRight, Inbox, Send } from "lucide-react";
+import { PageControls } from "@/components/shared/page-controls";
+import { Inbox, Send } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-} from "@/components/ui/pagination";
+import { Card } from "@/components/ui/card";
 import { ShortDate } from "@/features/identity/shared";
 import type { MailMessageListItem } from "@/lib/capabilities";
 import { MailAnalysis } from "./mail-analysis";
@@ -29,7 +26,7 @@ export function MailMessageList({
   emit,
 }: ComponentRendererProps) {
   const { t } = useTranslation("mail");
-  const [, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const folder = props.folder === "sent" ? "sent" : "inbox";
   const page = data as MessagePage | null;
   const items = page?.items ?? [];
@@ -38,64 +35,49 @@ export function MailMessageList({
   const size = page?.pageSize ?? 50;
   const canGoBack = current > 1;
   const canGoForward = current * size < total;
-  function changePage(nextPage: number) {
-    setParams((old) => {
-      const next = new URLSearchParams(old);
-      if (nextPage > 1) next.set("page", String(nextPage));
-      else next.delete("page");
-      return next;
-    });
+  function pageHref(nextPage: number) {
+    const next = new URLSearchParams(params);
+    if (nextPage > 1) next.set("page", String(nextPage));
+    else next.delete("page");
+    return { search: next.toString() };
   }
 
   const canRecommend =
     !readOnly && folder === "inbox" && events?.includes("recommend");
   const pagination =
     total > 0 || canGoBack ? (
-      <Pagination
-        className={`mx-0 ms-auto w-auto shrink-0 items-center justify-end gap-2 ${canRecommend ? "max-w-[45%]" : "max-w-full"}`}
-        aria-label={t("message.pagination")}
-      >
-        <span className="truncate text-xs text-muted-foreground">
-          {items.length > 0 &&
-            t("message.range", {
-              start: (current - 1) * size + 1,
-              end: (current - 1) * size + items.length,
-              total,
-            })}
-        </span>
-        <PaginationContent className="shrink-0 gap-1">
-          <PaginationItem>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("message.previousPage")}
-              disabled={!canGoBack || dataRefreshing}
-              onClick={() => changePage(current - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-          </PaginationItem>
-          <PaginationItem>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("message.nextPage")}
-              disabled={!canGoForward || dataRefreshing}
-              onClick={() => changePage(current + 1)}
-            >
-              <ChevronRight />
-            </Button>
-          </PaginationItem>
-        </PaginationContent>
-      </Pagination>
+      <PageControls
+        label={t("message.pagination")}
+        className={`mx-0 ms-auto w-auto shrink-0 flex-nowrap items-center gap-2 [&>span]:truncate [&>ul]:shrink-0 ${canRecommend ? "max-w-[45%]" : "max-w-full"}`}
+        compact
+        summary={
+          items.length
+            ? t("message.range", {
+                start: (current - 1) * size + 1,
+                end: (current - 1) * size + items.length,
+                total,
+              })
+            : undefined
+        }
+        previous={{
+          label: t("message.previousPage"),
+          disabled: !canGoBack || dataRefreshing,
+          to: pageHref(current - 1),
+        }}
+        next={{
+          label: t("message.nextPage"),
+          disabled: !canGoForward || dataRefreshing,
+          to: pageHref(current + 1),
+        }}
+      />
     ) : null;
 
   const EmptyIcon = folder === "sent" ? Send : Inbox;
   return (
-    <section
-      className="admin-panel overflow-hidden"
+    <Card
+      render={<section />}
+      variant="flush"
+      className="overflow-hidden"
       aria-label={t(folder === "sent" ? "sent" : "inbox")}
       aria-busy={dataRefreshing || undefined}
     >
@@ -170,6 +152,6 @@ export function MailMessageList({
           <p>{t(folder === "sent" ? "emptySent" : "emptyInbox")}</p>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

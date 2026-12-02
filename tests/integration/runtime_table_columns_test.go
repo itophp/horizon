@@ -414,9 +414,14 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	if err != nil || result.Status != contracts.StatusSucceeded || result.Data.(map[string]any)["value"] != "Role summary" {
 		t.Fatal(result, err)
 	}
+	request.Origin = contracts.OriginAgent
+	result, err = g.Invoke(ctx, request)
+	if err != nil || result.Status != contracts.StatusSucceeded || result.Data.(map[string]any)["value"] != "Role summary" || calls != 2 {
+		t.Fatalf("the same authorized role column was unavailable to the agent: %+v, %v, %d", result, err, calls)
+	}
 	target["recordId"] = 999999
 	result, err = g.Invoke(ctx, request)
-	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls != 1 {
+	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls != 2 {
 		t.Fatal(result, err, calls)
 	}
 
@@ -425,12 +430,12 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	projectTarget["providerInput"] = map[string]any{"page": 1, "pageSize": 20, "keyword": "not on this page"}
 	request.Input = projectTarget
 	result, err = g.Invoke(ctx, request)
-	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls != 1 {
+	if err != nil || result.Status != contracts.StatusFailed || result.ErrorCode != "not_found" || calls != 2 {
 		t.Fatal(result, err, calls)
 	}
 	projectTarget["providerInput"] = map[string]any{"page": 1, "pageSize": 20, "keyword": expectedRow}
 	result, err = g.Invoke(ctx, request)
-	if err != nil || result.Status != contracts.StatusSucceeded || calls != 2 {
+	if err != nil || result.Status != contracts.StatusSucceeded || calls != 3 {
 		t.Fatal(result, err, calls)
 	}
 }

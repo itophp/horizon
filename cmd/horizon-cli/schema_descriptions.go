@@ -6,6 +6,7 @@ var definitionDescriptions = map[string]struct {
 }{
 	"CapabilitySchema": {"Gateway's supported schema vocabulary for business values.", map[string]string{
 		"type": "Expected JSON value type.", "description": "Business meaning supplied by the defining module.",
+		"anyOf": "Alternative schemas for a union without outer constraints.", "x-confidential": "Whether the value requires confidential handling.",
 		"properties": "Named child field schemas.", "required": "Fields that must be present.",
 		"items": "Array element schema.", "enum": "Allowed string values.",
 		"additionalProperties": "Whether undeclared object fields are permitted.",

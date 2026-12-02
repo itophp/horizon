@@ -20,7 +20,11 @@ func (m *Module) listDeliveries(ctx context.Context, in contracts.Input) (contra
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := m.Q.MailDeliveryList(ctx, dbgen.MailDeliveryListParams{TenantID: p.TenantID, SubmittedBy: p.Account.ID, Limit: 100})
+	filters, err := contracts.ListFiltersJSON(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	rows, err := m.Q.MailDeliveryList(ctx, dbgen.MailDeliveryListParams{TenantID: p.TenantID, SubmittedBy: p.Account.ID, Limit: 100, Filters: filters})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}

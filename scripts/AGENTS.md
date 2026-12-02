@@ -6,6 +6,10 @@
 
 规则清单在 docs/agent-policy.json；新增/移动 Skill、子目录规则或检查命令时同步清单和任务矩阵。check-rules 验证结构、元数据与本地链接，不能声称它证明自然语言合规或业务安全。
 
+`check-agent-rules.mjs` 委托 `check-rule-inventory` 单独核对清单，实现与回归位于 `internal/agentrules`。规则清单从 Git 工作树发现，Markdown 和 Skill YAML 分别使用已有解析器。临时约束是否适合长期规则由审查判断。
+
+`check-change-scope` 按 Git 范围检查 `foundation/` 改动，由调用者按实际交付范围运行；`--allow-foundation` 仅用于所选范围已有用户明确授权的情况。脚本保持只读，规则检查套件在临时 Git 仓库验证允许与拒绝路径。详见 [开发与验收规则](../docs/development-rules.md#执行检查)。
+
 生成只写约定目录；源 DSL/SQL 不被生成脚本覆盖。生成一致性检查与 E2E 串行。安全检查不能用容易绕过的 grep 扫描冒充完整安全审计；优先复用真实静态规则和负向行为测试。
 
 新/改脚本先运行自身及有意义的失败路径；不要添加只比对说明文字的测试。脚本/Skill 的语义仍需按具体开发任务审核。

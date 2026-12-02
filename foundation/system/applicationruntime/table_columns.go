@@ -204,15 +204,13 @@ func (m *Module) tableColumnTarget(ctx context.Context, q *dbgen.Queries, p *ide
 			var listPageSize int
 			if policy.AI == nil {
 				policy.AI = ar.DefaultTableColumnAI(table, provider, definition, defaults.Formula)
-				if policy.AI != nil {
-					listInput = binding.Input
-					if len(listInput) == 0 {
-						listInput = provider.Input
-					}
-					listPageSize = provider.PageSize
-				}
 			}
 			if policy.AI != nil && policy.AI.List {
+				listInput = binding.Input
+				if len(listInput) == 0 {
+					listInput = provider.Input
+				}
+				listPageSize = provider.PageSize
 				listPath = ar.TableColumnRowsPath(table, provider, definition.Output)
 			}
 			return tableColumnTarget{app: app, policy: *policy, bindings: bindings, listPath: listPath,
@@ -485,12 +483,6 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 	if !target.canGenerate(p) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
-	if target.policy.AI.List {
-		invocation, ok := gateway.CurrentInvocation(ctx)
-		if !ok || invocation.Origin != contracts.OriginHumanUI {
-			return contracts.Output{}, contracts.Problem("forbidden")
-		}
-	}
 	scope, id, ok := strings.Cut(in["columnId"].(string), "/")
 	if !ok || (scope != "global" && scope != "personal") {
 		return contracts.Output{}, contracts.Problem("invalid")
@@ -560,6 +552,14 @@ func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarge
 	input, err := tableAIProviderInput(target.listInput, target.listPageSize, supplied)
 	if err != nil {
 		return nil, err
+	}
+	if filters, supplied := supplied["filters"]; supplied {
+		for _, binding := range target.app.Providers {
+			if binding.ID == provider && len(binding.Filters) > 0 {
+				input["filters"] = filters
+				break
+			}
+		}
 	}
 	result, err := m.providerCall(ctx, target.app, provider, input)
 	if err != nil {

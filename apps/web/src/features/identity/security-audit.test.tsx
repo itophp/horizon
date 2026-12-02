@@ -147,7 +147,7 @@ it("uses server cursors and reauthorizes export with the displayed page boundary
     name: "identity.audit.list",
     input: { limit: 30, workspace: false },
   });
-  await user.click(screen.getByRole("button", { name: "Older events" }));
+  await user.click(screen.getByRole("link", { name: "Older events" }));
   await screen.findByText("request-70");
   expect(calls.at(-1)?.input).toEqual({
     beforeId: 71,
@@ -164,7 +164,7 @@ it("uses server cursors and reauthorizes export with the displayed page boundary
     String(vi.mocked(downloadContent).mock.calls[0][1]),
   );
   expect(exported.items[0].id).toBe(70);
-  await user.click(screen.getByRole("button", { name: "Latest events" }));
+  await user.click(screen.getByRole("link", { name: "Latest events" }));
   await screen.findByText("request-100");
   client.clear();
 });

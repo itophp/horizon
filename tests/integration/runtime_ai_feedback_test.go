@@ -94,6 +94,31 @@ func TestRuntimeAIComponentFeedbackScopesAndAdoption(t *testing.T) {
 			t.Fatalf("status=%s code=%s, want %s %s", result.Status, result.ErrorCode, status, code)
 		}
 	}
+	inlineRef := map[string]any{
+		"applicationId": ref.ApplicationID, "pageId": ref.PageID,
+		"applicationVersion": ref.ApplicationVersion, "definitionDigest": ref.DefinitionDigest,
+		"metadataVersion": ref.MetadataVersion, "installationRevision": ref.InstallationRevision, "catalogRevision": ref.CatalogRevision,
+	}
+	request := gateway.Request{Name: ar.AnalyzeCapability, Version: "1.0.0", Origin: contracts.OriginAgent,
+		Input: contracts.Input{"runtime": inlineRef, "componentId": "project-ai-analysis", "sceneId": "schedule-risk", "recordId": project["id"]},
+	}
+	fromAgent, err := g.Invoke(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireStatus(fromAgent, contracts.StatusSucceeded, "")
+	recorded := invoke(ctx, "application.runtime.ai.observations.list", contracts.Input{"componentKind": "detail"}, "", nil)
+	requireStatus(recorded, contracts.StatusSucceeded, "")
+	agentObservations := recorded.Data.(map[string]any)["items"].([]any)
+	if len(agentObservations) != 1 || agentObservations[0].(map[string]any)["invocationId"] != fromAgent.InvocationID {
+		t.Fatalf("the agent call did not attach its validated page information: %+v", agentObservations)
+	}
+	inlineRef["definitionDigest"] = strings.Repeat("0", 64)
+	stale, err := g.Invoke(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireStatus(stale, contracts.StatusFailed, "conflict")
 	form := invoke(ctx, ar.SuggestCapability, contracts.Input{
 		"componentId": "project-tasks", "sceneId": "task.form", "recordId": project["id"], "mode": "create",
 		"draft": map[string]any{"title": privateDraft},
@@ -160,4 +185,5 @@ func TestRuntimeAIComponentFeedbackScopesAndAdoption(t *testing.T) {
 	if outside.Status != "failed" || outside.ErrorCode != "not_found" {
 		t.Fatal(outside)
 	}
+
 }

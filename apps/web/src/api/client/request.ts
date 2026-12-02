@@ -47,6 +47,14 @@ export async function openResponse(
     credentials: "same-origin",
   });
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      method === "POST" &&
+      /^\/api\/auth\/(?:applications\/[^/]+\/)?login$/.test(url) &&
+      response.headers.get("goa-error") === "mfa_required"
+    ) {
+      throw new ApiError("mfa_required", 401);
+    }
     const codes: Record<number, string> = {
       400: "invalid",
       401: "unauthenticated",

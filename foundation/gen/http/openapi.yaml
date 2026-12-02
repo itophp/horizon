@@ -1892,7 +1892,7 @@ paths:
                         required:
                             - code
                 "401":
-                    description: 'unauthenticated: Unauthorized response.'
+                    description: 'mfa_required: The code is unauthenticated for rejected credentials or mfa_required when a verified password must be followed by a second factor.'
                     schema:
                         $ref: '#/definitions/IAMProblem'
                         required:

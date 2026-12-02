@@ -1,8 +1,5 @@
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "@/components/ui/collapsible";
+import { FieldError } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useBranding, PublishedLogo } from "@/features/governance/branding";
 import { useState } from "react";
@@ -21,31 +18,30 @@ import {
   Layers3,
   Moon,
   Sun,
-  LoaderCircle,
-  UserPlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/app/providers/theme";
 import { changeLanguage } from "@/i18n";
+import { ApiError } from "@/api/client/request";
 import { useAuth } from "./auth";
+import { LoginVerificationDialog } from "./login-verification-dialog";
 import { sessionLandingPath } from "./session-navigation";
 import { BrandMark, ErrorBanner, validationText } from "./shared";
 import { FederationProviders } from "./federation-providers";
 import { LoginIdentityOptions } from "./login-identity-options";
 import { PasswordRecovery } from "./password-recovery";
-import { RegistrationDialog } from "./registration-dialog";
 const schema = z.object({
   username: z.string().min(3, { message: "required" }).max(80),
   password: z.string().min(1, { message: "required" }).max(128),
-  secondFactor: z
-    .string()
-    .trim()
-    .regex(/^(?:[0-9]{6}|[0-9a-f]{32})?$/, { message: "format" }),
 });
 export function LoginPage() {
-  const { t, i18n } = useTranslation();
   const { application } = useParams();
+  return <LoginForm key={application} application={application} />;
+}
+
+function LoginForm({ application }: { application?: string }) {
+  const { t, i18n } = useTranslation();
   const brand = useBranding();
   const auth = useAuth();
   const location = useLocation();
@@ -65,11 +61,12 @@ export function LoginPage() {
   const { theme, toggle } = useTheme();
   const [visible, setVisible] = useState(false);
   const [help, setHelp] = useState(false);
-  const [register, setRegister] = useState(false);
+  const [pendingCredentials, setPendingCredentials] =
+    useState<z.infer<typeof schema>>();
   const [error, setError] = useState<unknown>(null);
   const form = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { username: "", password: "", secondFactor: "" },
+    defaultValues: { username: "", password: "" },
   });
   if (auth.profile) {
     const home = sessionLandingPath(auth.profile.portal, destination);
@@ -209,24 +206,20 @@ export function LoginPage() {
             <p className="login-subtitle">{t("admin:login.subtitle")}</p>
             <form
               noValidate
-              onSubmit={form.handleSubmit(async (values) => {
+              onSubmit={form.handleSubmit(async (credentials) => {
                 setError(null);
                 try {
-                  const { secondFactor, ...credentials } = values;
-                  await auth.signIn(
-                    {
-                      ...credentials,
-                      ...(secondFactor.length === 6 && {
-                        mfaCode: secondFactor,
-                      }),
-                      ...(secondFactor.length === 32 && {
-                        recoveryCode: secondFactor,
-                      }),
-                    },
-                    application,
-                  );
+                  await auth.signIn(credentials, application);
                 } catch (cause) {
-                  setError(cause);
+                  if (
+                    cause instanceof ApiError &&
+                    cause.code === "mfa_required"
+                  ) {
+                    form.resetField("password");
+                    setPendingCredentials(credentials);
+                  } else {
+                    setError(cause);
+                  }
                 }
               })}
             >
@@ -248,13 +241,13 @@ export function LoginPage() {
                   {...form.register("username")}
                 />
                 {form.formState.errors.username && (
-                  <small
+                  <FieldError
+                    render={<small />}
                     id="login-account-error"
                     className="field-error"
-                    role="alert"
                   >
                     {validationText(form.formState.errors.username.message, t)}
-                  </small>
+                  </FieldError>
                 )}
               </label>
               <div className="password-label">
@@ -292,47 +285,31 @@ export function LoginPage() {
                 </Button>
               </div>
               {form.formState.errors.password && (
-                <small className="field-error" role="alert">
+                <FieldError render={<small />} className="field-error">
                   {validationText(form.formState.errors.password.message, t)}
-                </small>
+                </FieldError>
               )}
-              <Collapsible className="login-field">
-                <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
-                  {t("admin:login.signInOptions")}
-                </CollapsibleTrigger>
-                <CollapsibleContent keepMounted>
-                  <label htmlFor="sign-in-second-factor">
-                    {t("admin:login.secondFactorCode")}
-                  </label>
-                  <Input
-                    id="sign-in-second-factor"
-                    autoComplete="one-time-code"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    maxLength={32}
-                    aria-invalid={!!form.formState.errors.secondFactor}
-                    {...form.register("secondFactor")}
-                  />
-                  {form.formState.errors.secondFactor && (
-                    <small className="field-error" role="alert">
-                      {t("admin:login.secondFactorInvalid")}
-                    </small>
-                  )}
-                </CollapsibleContent>
-              </Collapsible>
               <Button
                 className="login-submit"
                 type="submit"
-                disabled={form.formState.isSubmitting}
+                disabled={form.formState.isSubmitting || !!pendingCredentials}
               >
                 {form.formState.isSubmitting ? (
-                  <LoaderCircle size={16} className="animate-spin" />
+                  <Spinner aria-hidden className="size-[16px] animate-spin" />
                 ) : (
                   t("admin:login.signIn")
                 )}
                 {!form.formState.isSubmitting && <ArrowRight size={16} />}
               </Button>
             </form>
+            {pendingCredentials && (
+              <LoginVerificationDialog
+                onClose={() => setPendingCredentials(undefined)}
+                onVerify={(factor) =>
+                  auth.signIn({ ...pendingCredentials, ...factor }, application)
+                }
+              />
+            )}
             {help && (
               <PasswordRecovery
                 key={application}
@@ -341,21 +318,6 @@ export function LoginPage() {
               />
             )}
             {!application && <FederationProviders purpose="login" />}
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setRegister(true)}
-            >
-              <UserPlus />
-              {t("admin:registration.title")}
-            </Button>
-            {register && (
-              <RegistrationDialog
-                key={application}
-                application={application}
-                onClose={() => setRegister(false)}
-              />
-            )}
             <div className="login-secure">
               <LockKeyhole size={12} />
               {t("admin:login.secure")}

@@ -1,14 +1,7 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  Check,
-  Link2,
-  Undo2,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Check, Link2, Undo2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityLoginMergeListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
@@ -224,26 +217,18 @@ function MergeQueue({
         />
       )}
       {(before || result.data?.data.nextBefore) && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!before}
-            onClick={() => setBefore("")}
-          >
-            <ArrowUp />
-            {t("admin:security.workspaceMembers.first")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!result.data?.data.nextBefore}
-            onClick={() => setBefore(result.data?.data.nextBefore ?? "")}
-          >
-            <ArrowDown />
-            {t("admin:actions.next")}
-          </Button>
-        </div>
+        <PageControls
+          first={{
+            label: t("admin:security.workspaceMembers.first"),
+            disabled: !before,
+            onClick: () => setBefore(""),
+          }}
+          next={{
+            label: t("admin:actions.next"),
+            disabled: !result.data?.data.nextBefore,
+            onClick: () => setBefore(result.data?.data.nextBefore ?? ""),
+          }}
+        />
       )}
       {action && (
         <MergeAction

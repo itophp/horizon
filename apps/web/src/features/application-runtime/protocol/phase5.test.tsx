@@ -188,7 +188,7 @@ beforeEach(async () => {
 
 it("paginates the project's V3 list through its registered provider", async () => {
   const user = userEvent.setup();
-  mount("/projects");
+  mount("/projects?view=table");
   expect(await screen.findByText("Operations")).toBeInTheDocument();
   const manageColumns = screen.getByRole("button", { name: "Manage columns" });
   const actions = manageColumns.closest(".toolbar-right");
@@ -198,7 +198,9 @@ it("paginates the project's V3 list through its registered provider", async () =
   expect(document.querySelector(".table-pagination")?.textContent).toContain(
     "21",
   );
-  await user.click(screen.getByRole("button", { name: "Next" }));
+  const next = screen.getByRole("link", { name: "Next" });
+  expect(next).toHaveAttribute("href", "/projects?view=table&page=2");
+  await user.click(next);
   await waitFor(() =>
     expect(api.read).toHaveBeenCalledWith(
       "project.list",
@@ -258,8 +260,10 @@ it("uses the current project's list page and filters to generate a default AI co
       providerInput: {
         page: 2,
         pageSize: 20,
-        status: "active",
-        priority: "high",
+        filters: [
+          { key: "status", condition: "eq", value: "active" },
+          { key: "priority", condition: "eq", value: "high" },
+        ],
       },
     }),
     expect.any(String),
@@ -267,57 +271,71 @@ it("uses the current project's list page and filters to generate a default AI co
   );
 });
 
-it("switches project status tabs by keyboard and shows the server's filtered total", async () => {
+it("selects a project status condition and shows the server's filtered total", async () => {
   const user = userEvent.setup();
   const read = api.read.getMockImplementation()!;
-  api.read.mockImplementation((name: string, input?: { status?: string }) =>
-    name === "project.list" && input?.status === "archived"
-      ? Promise.resolve({ items: [], total: 0, page: 1, pageSize: 20 })
-      : read(name, input),
+  api.read.mockImplementation(
+    (
+      name: string,
+      input?: { filters?: Array<{ key: string; value: string }> },
+    ) =>
+      name === "project.list" &&
+      input?.filters?.some(
+        ({ key, value }) => key === "status" && value === "archived",
+      )
+        ? Promise.resolve({ items: [], total: 0, page: 1, pageSize: 20 })
+        : read(name, input),
   );
   mount("/projects");
-  const all = await screen.findByRole("tab", { name: "All", selected: true });
-  expect(screen.getByText("21 projects")).toBeVisible();
-  expect(screen.getByRole("tabpanel", { name: "All" })).toContainElement(
-    screen.getByRole("table"),
+  expect(await screen.findByText("21 projects")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Status" }));
+  await chooseOption(
+    user,
+    screen.getByRole("combobox", { name: "Value for Status" }),
+    "Archived",
   );
-
-  all.focus();
-  await user.keyboard("{ArrowLeft}{Enter}");
-  expect(
-    await screen.findByRole("tab", { name: "Archived", selected: true }),
-  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Apply filter" }));
   expect(await screen.findByText("0 projects")).toBeVisible();
-  expect(screen.getByRole("tab", { name: "All" })).toBeVisible();
+  expect(screen.getByText("Status equals Archived")).toBeVisible();
   expect(api.read).toHaveBeenCalledWith(
     "project.list",
-    expect.objectContaining({ status: "archived" }),
+    expect.objectContaining({
+      filters: [{ key: "status", condition: "eq", value: "archived" }],
+    }),
     expect.any(AbortSignal),
     "1.0.0",
   );
 });
 
-it("shows the default project priority filter and restores it when cleared", async () => {
+it("reveals the project priority filter and clears the applied condition", async () => {
   const user = userEvent.setup();
   mount("/projects");
-  const filter = () => screen.getByRole("combobox", { name: "Priority" });
+  const more = await screen.findByRole("button", { name: "More filters" });
   expect(
-    await screen.findByRole("combobox", { name: "Priority" }),
-  ).toHaveTextContent("All");
-
-  await chooseOption(user, filter(), "High");
+    screen.queryByRole("button", { name: "Priority" }),
+  ).not.toBeInTheDocument();
+  await user.click(more);
+  await user.click(screen.getByRole("button", { name: "Priority" }));
+  await chooseOption(
+    user,
+    screen.getByRole("combobox", { name: "Value for Priority" }),
+    "High",
+  );
+  await user.click(screen.getByRole("button", { name: "Apply filter" }));
   await waitFor(() =>
     expect(api.read).toHaveBeenCalledWith(
       "project.list",
-      expect.objectContaining({ priority: "high" }),
+      expect.objectContaining({
+        filters: [{ key: "priority", condition: "eq", value: "high" }],
+      }),
       expect.any(AbortSignal),
       "1.0.0",
     ),
   );
-  await waitFor(() => expect(filter()).toHaveTextContent("High"));
-
-  await chooseOption(user, filter(), "All");
-  await waitFor(() => expect(filter()).toHaveTextContent("All"));
+  await user.click(
+    screen.getByRole("button", { name: "Remove Priority equals High" }),
+  );
+  expect(screen.queryByText("Priority equals High")).not.toBeInTheDocument();
 });
 
 it.each(["/articles", "/articles/8"])(

@@ -13945,7 +13945,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "automation",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "source": "builtin:automation",
       "runtimeCompatibility": "3.0",
       "labelKey": "automation:heading",
@@ -19797,12 +19797,8 @@
                               }
                             ],
                             "rowsPath": "items",
-                            "searchFields": [
-                              "name"
-                            ],
-                            "searchParam": "keyword",
+                            "search": false,
                             "serverPage": true,
-                            "serverSearch": true,
                             "totalKey": "automation:total",
                             "totalPath": "total"
                           },
@@ -20134,6 +20130,7 @@
                               }
                             ],
                             "rowsPath": "items",
+                            "search": false,
                             "serverPage": true,
                             "totalKey": "automation:runTotal",
                             "totalPath": "total"
@@ -20305,10 +20302,37 @@
       ],
       "providers": [
         {
+          "filters": [
+            {
+              "key": "name",
+              "labelKey": "automation:name",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": true,
+              "legacyQuery": "keyword"
+            },
+            {
+              "key": "enabled",
+              "labelKey": "automation:enabled",
+              "valueType": "boolean",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": false
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"dayOfMonth\":{\"type\":\"string\",\"enum\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\",\"12\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\",\"19\",\"20\",\"21\",\"22\",\"23\",\"24\",\"25\",\"26\",\"27\",\"28\",\"29\",\"30\",\"31\"],\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":4000,\"additionalProperties\":false},\"enabled\":{\"type\":\"boolean\",\"additionalProperties\":false},\"failureCount\":{\"type\":\"integer\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"lastRunAt\":{\"type\":\"string\",\"additionalProperties\":false},\"minute\":{\"type\":\"string\",\"enum\":[\"0\",\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\",\"12\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\",\"19\",\"20\",\"21\",\"22\",\"23\",\"24\",\"25\",\"26\",\"27\",\"28\",\"29\",\"30\",\"31\",\"32\",\"33\",\"34\",\"35\",\"36\",\"37\",\"38\",\"39\",\"40\",\"41\",\"42\",\"43\",\"44\",\"45\",\"46\",\"47\",\"48\",\"49\",\"50\",\"51\",\"52\",\"53\",\"54\",\"55\",\"56\",\"57\",\"58\",\"59\"],\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"nextRunAt\":{\"type\":\"string\",\"additionalProperties\":false},\"runAt\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":40,\"additionalProperties\":false},\"runsAsService\":{\"type\":\"boolean\",\"additionalProperties\":false},\"scheduleKind\":{\"type\":\"string\",\"enum\":[\"once\",\"hourly\",\"daily\",\"weekly\",\"monthly\"],\"additionalProperties\":false},\"second\":{\"type\":\"string\",\"enum\":[\"0\",\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\",\"12\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\",\"19\",\"20\",\"21\",\"22\",\"23\",\"24\",\"25\",\"26\",\"27\",\"28\",\"29\",\"30\",\"31\",\"32\",\"33\",\"34\",\"35\",\"36\",\"37\",\"38\",\"39\",\"40\",\"41\",\"42\",\"43\",\"44\",\"45\",\"46\",\"47\",\"48\",\"49\",\"50\",\"51\",\"52\",\"53\",\"54\",\"55\",\"56\",\"57\",\"58\",\"59\"],\"additionalProperties\":false},\"time\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":5,\"additionalProperties\":false},\"timezone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"updatedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"weekday\":{\"type\":\"string\",\"enum\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\"],\"additionalProperties\":false}},\"required\":[\"createdAt\",\"dayOfMonth\",\"description\",\"enabled\",\"failureCount\",\"id\",\"lastRunAt\",\"minute\",\"name\",\"nextRunAt\",\"runAt\",\"scheduleKind\",\"second\",\"time\",\"timezone\",\"updatedAt\",\"weekday\"],\"additionalProperties\":false},\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
           "permission": "automation.task.list",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"enabled\"],\"additionalProperties\":false},\"value\":{\"type\":\"boolean\",\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"name\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false},\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "automation.task.list",
           "capability": {
             "name": "automation.task.list",
@@ -20389,10 +20413,53 @@
           ]
         },
         {
+          "filters": [
+            {
+              "key": "status",
+              "labelKey": "automation:status",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": true,
+              "options": [
+                {
+                  "value": "queued",
+                  "labelKey": "automation:statuses.queued"
+                },
+                {
+                  "value": "running",
+                  "labelKey": "automation:statuses.running"
+                },
+                {
+                  "value": "awaiting_approval",
+                  "labelKey": "automation:statuses.awaiting_approval"
+                },
+                {
+                  "value": "completed",
+                  "labelKey": "automation:statuses.completed"
+                },
+                {
+                  "value": "failed",
+                  "labelKey": "automation:statuses.failed"
+                },
+                {
+                  "value": "skipped",
+                  "labelKey": "automation:statuses.skipped"
+                },
+                {
+                  "value": "cancelled",
+                  "labelKey": "automation:statuses.cancelled"
+                }
+              ]
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"aiRunId\":{\"type\":\"integer\",\"additionalProperties\":false},\"aiStatus\":{\"type\":\"string\",\"additionalProperties\":false},\"answer\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":4000,\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"errorCode\":{\"type\":\"string\",\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"scheduledFor\":{\"type\":\"string\",\"additionalProperties\":false},\"startedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"queued\",\"running\",\"awaiting_approval\",\"completed\",\"failed\",\"skipped\",\"cancelled\"],\"additionalProperties\":false},\"taskId\":{\"type\":\"integer\",\"additionalProperties\":false},\"toolCalls\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2147483648,\"additionalProperties\":false},\"trigger\":{\"type\":\"string\",\"enum\":[\"schedule\",\"manual\"],\"additionalProperties\":false}},\"required\":[\"aiRunId\",\"aiStatus\",\"answer\",\"createdAt\",\"errorCode\",\"finishedAt\",\"id\",\"scheduledFor\",\"startedAt\",\"status\",\"taskId\",\"toolCalls\",\"trigger\"],\"additionalProperties\":false},\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
           "permission": "automation.run.list",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"taskId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false}},\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"status\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"queued\",\"running\",\"awaiting_approval\",\"completed\",\"failed\",\"skipped\",\"cancelled\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"taskId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "automation.run.list",
           "capability": {
             "name": "automation.run.list",
@@ -20481,7 +20548,7 @@
         }
       ]
     },
-    "pluginVersion": "1.0.2",
+    "pluginVersion": "1.0.3",
     "navigation": [
       {
         "pageId": "automation.list",
@@ -20491,8 +20558,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "automation",
-    "version": "1.0.2",
-    "metadataVersion": "cd9e6585627927e7797c52716ae57e21f15fa225781b9ace8866fdc7b7c4e0b6",
+    "version": "1.0.3",
+    "metadataVersion": "f98d804e0c0465d8ac5a1c518104d74245e9169c0c1bf2a71547fad6a453c481",
     "source": "builtin:automation",
     "runtimeCompatibility": "3.0",
     "labelKey": "automation:heading",
@@ -25369,7 +25436,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "knowledge",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "source": "builtin:knowledge",
       "runtimeCompatibility": "3.0",
       "labelKey": "knowledge:title",
@@ -25496,7 +25563,9 @@
                           "id": "knowledge-search",
                           "kind": "knowledge-search",
                           "version": "1.0",
-                          "props": {},
+                          "props": {
+                            "providerFilters": true
+                          },
                           "data": "$_search",
                           "events": [
                             {
@@ -25876,7 +25945,10 @@
                           "id": "knowledge-pagination",
                           "kind": "knowledge-pagination",
                           "version": "1.0",
-                          "props": {},
+                          "props": {
+                            "listFilters": false,
+                            "urlCursor": true
+                          },
                           "data": "$documents",
                           "events": [
                             {
@@ -26246,10 +26318,45 @@
       ],
       "providers": [
         {
+          "filters": [
+            {
+              "key": "keyword",
+              "labelKey": "knowledge:list.search",
+              "valueType": "string",
+              "conditions": [
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": true,
+              "legacyQuery": "keyword"
+            },
+            {
+              "key": "source",
+              "labelKey": "knowledge:list.sourceLabel",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": false,
+              "options": [
+                {
+                  "value": "manual",
+                  "labelKey": "knowledge:list.source.manual"
+                },
+                {
+                  "value": "file",
+                  "labelKey": "knowledge:list.source.file"
+                }
+              ]
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"documents\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"chunks\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":2147483647,\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"source\":{\"type\":\"string\",\"enum\":[\"manual\",\"file\"],\"additionalProperties\":false},\"title\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"chunks\",\"createdAt\",\"id\",\"source\",\"title\"],\"additionalProperties\":false},\"additionalProperties\":false},\"nextBeforeId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false}},\"required\":[\"documents\"],\"additionalProperties\":false}",
           "permission": "knowledge.query",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"beforeId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"beforeId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"keyword\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"source\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"manual\",\"file\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false},\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "documents",
           "capability": {
             "name": "knowledge.query",
@@ -26257,20 +26364,10 @@
           },
           "input": [
             {
-              "target": "keyword",
-              "value": {
-                "kind": "path",
-                "path": "data._search.keyword",
-                "literal": "",
-                "items": [],
-                "fields": []
-              }
-            },
-            {
               "target": "beforeId",
               "value": {
                 "kind": "path",
-                "path": "data._search.beforeId",
+                "path": "query.beforeId",
                 "literal": "",
                 "items": [],
                 "fields": []
@@ -26317,11 +26414,11 @@
         }
       ]
     },
-    "pluginVersion": "1.0.0",
+    "pluginVersion": "1.0.1",
     "schemaVersion": "3.0",
     "id": "knowledge",
-    "version": "1.0.0",
-    "metadataVersion": "12353b17feb9d28024c155fe999e15cf77f55099ce10b0022119473656b11749",
+    "version": "1.0.1",
+    "metadataVersion": "d016e90b0288209f814692ecadaf19436bc7fb40c66058b3ea4d789586956a49",
     "source": "builtin:knowledge",
     "runtimeCompatibility": "3.0",
     "labelKey": "knowledge:title",
@@ -26336,7 +26433,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "mail",
-      "version": "1.0.14",
+      "version": "1.0.16",
       "source": "builtin:mail",
       "runtimeCompatibility": "3.0",
       "labelKey": "mail:heading",
@@ -28099,7 +28196,7 @@
               "data": [
                 {
                   "id": "mailboxes",
-                  "provider": "mail.mailboxes",
+                  "provider": "mail.managed-mailboxes",
                   "transform": {
                     "kind": "",
                     "path": "",
@@ -30300,10 +30397,36 @@
       ],
       "providers": [
         {
+          "filters": [
+            {
+              "key": "from",
+              "labelKey": "mail:compose.from",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": true
+            },
+            {
+              "key": "read",
+              "labelKey": "mail:message.status",
+              "valueType": "boolean",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": false
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"direction\":{\"type\":\"string\",\"enum\":[\"inbound\",\"outbound\"],\"additionalProperties\":false},\"folder\":{\"type\":\"string\",\"enum\":[\"inbox\",\"sent\"],\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":320,\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"mailboxId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"occurredAt\":{\"type\":\"string\",\"additionalProperties\":false},\"read\":{\"type\":\"boolean\",\"additionalProperties\":false},\"snippet\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"subject\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":998,\"additionalProperties\":false}},\"required\":[\"direction\",\"folder\",\"from\",\"id\",\"mailboxId\",\"occurredAt\",\"read\",\"subject\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":100,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false}},\"required\":[\"items\",\"page\",\"pageSize\",\"total\"],\"additionalProperties\":false}",
           "permission": "mail.message.list",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"folder\":{\"type\":\"string\",\"enum\":[\"inbox\",\"sent\"],\"additionalProperties\":false},\"mailboxId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"required\":[\"folder\"],\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"from\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":320,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"read\"],\"additionalProperties\":false},\"value\":{\"type\":\"boolean\",\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false},\"folder\":{\"type\":\"string\",\"enum\":[\"inbox\",\"sent\"],\"additionalProperties\":false},\"mailboxId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"required\":[\"folder\"],\"additionalProperties\":false}",
           "id": "mail.inbox",
           "capability": {
             "name": "mail.message.list",
@@ -30350,10 +30473,36 @@
           "tags": []
         },
         {
+          "filters": [
+            {
+              "key": "from",
+              "labelKey": "mail:compose.from",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": true
+            },
+            {
+              "key": "read",
+              "labelKey": "mail:message.status",
+              "valueType": "boolean",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": false
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"direction\":{\"type\":\"string\",\"enum\":[\"inbound\",\"outbound\"],\"additionalProperties\":false},\"folder\":{\"type\":\"string\",\"enum\":[\"inbox\",\"sent\"],\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":320,\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"mailboxId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"occurredAt\":{\"type\":\"string\",\"additionalProperties\":false},\"read\":{\"type\":\"boolean\",\"additionalProperties\":false},\"snippet\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"subject\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":998,\"additionalProperties\":false}},\"required\":[\"direction\",\"folder\",\"from\",\"id\",\"mailboxId\",\"occurredAt\",\"read\",\"subject\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":100,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false}},\"required\":[\"items\",\"page\",\"pageSize\",\"total\"],\"additionalProperties\":false}",
           "permission": "mail.message.list",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"folder\":{\"type\":\"string\",\"enum\":[\"inbox\",\"sent\"],\"additionalProperties\":false},\"mailboxId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"required\":[\"folder\"],\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"from\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":320,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"read\"],\"additionalProperties\":false},\"value\":{\"type\":\"boolean\",\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false},\"folder\":{\"type\":\"string\",\"enum\":[\"inbox\",\"sent\"],\"additionalProperties\":false},\"mailboxId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false}},\"required\":[\"folder\"],\"additionalProperties\":false}",
           "id": "mail.sent",
           "capability": {
             "name": "mail.message.list",
@@ -30430,10 +30579,62 @@
           "tags": []
         },
         {
+          "filters": [
+            {
+              "key": "subject",
+              "labelKey": "mail:deliveries.subject",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": false
+            },
+            {
+              "key": "status",
+              "labelKey": "mail:deliveries.statusLabel",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": true,
+              "options": [
+                {
+                  "value": "queued",
+                  "labelKey": "mail:deliveries.status.queued"
+                },
+                {
+                  "value": "sending",
+                  "labelKey": "mail:deliveries.status.sending"
+                },
+                {
+                  "value": "sent",
+                  "labelKey": "mail:deliveries.status.sent"
+                },
+                {
+                  "value": "failed",
+                  "labelKey": "mail:deliveries.status.failed"
+                },
+                {
+                  "value": "ambiguous",
+                  "labelKey": "mail:deliveries.status.ambiguous"
+                },
+                {
+                  "value": "cancelled",
+                  "labelKey": "mail:deliveries.status.cancelled"
+                }
+              ]
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"attempts\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100,\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"errorCode\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":320,\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"mailboxId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"messageId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"nextAttemptAt\":{\"type\":\"string\",\"additionalProperties\":false},\"sentAt\":{\"type\":\"string\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"queued\",\"sending\",\"sent\",\"failed\",\"ambiguous\",\"cancelled\"],\"additionalProperties\":false},\"subject\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":998,\"additionalProperties\":false}},\"required\":[\"attempts\",\"createdAt\",\"id\",\"mailboxId\",\"messageId\",\"status\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":100,\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
           "permission": "mail.delivery.list",
-          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"status\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"queued\",\"sending\",\"sent\",\"failed\",\"ambiguous\",\"cancelled\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"subject\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":998,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "mail.deliveries",
           "capability": {
             "name": "mail.delivery.list",
@@ -30452,7 +30653,7 @@
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"channels\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"credential\":{\"type\":\"object\",\"properties\":{\"fingerprint\":{\"type\":\"string\",\"minLength\":16,\"maxLength\":16,\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2147483648,\"additionalProperties\":false}},\"required\":[\"fingerprint\",\"version\"],\"additionalProperties\":false},\"direction\":{\"type\":\"string\",\"enum\":[\"send\",\"receive\"],\"additionalProperties\":false},\"host\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":253,\"additionalProperties\":false},\"lastErrorCode\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"lastVerifiedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"port\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":65535,\"additionalProperties\":false},\"protocol\":{\"type\":\"string\",\"enum\":[\"smtp\",\"pop3\",\"imap\"],\"additionalProperties\":false},\"tlsMode\":{\"type\":\"string\",\"enum\":[\"starttls\",\"tls\"],\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"verificationStatus\":{\"type\":\"string\",\"enum\":[\"unknown\",\"ok\",\"failed\"],\"additionalProperties\":false}},\"required\":[\"credential\",\"direction\",\"host\",\"port\",\"protocol\",\"tlsMode\",\"username\",\"verificationStatus\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"defaultSend\":{\"type\":\"boolean\",\"additionalProperties\":false},\"emailAddress\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":254,\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"revision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"unverified\",\"active\",\"disabled\"],\"additionalProperties\":false},\"updatedAt\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"channels\",\"defaultSend\",\"emailAddress\",\"id\",\"name\",\"revision\",\"status\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":100,\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
           "permission": "mail.mailbox.list",
-          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"name\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"status\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"unverified\",\"active\",\"disabled\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "mail.mailboxes",
           "capability": {
             "name": "mail.mailbox.list",
@@ -30466,28 +30667,122 @@
           "pageSize": 0,
           "pollInterval": 0,
           "tags": []
+        },
+        {
+          "filters": [
+            {
+              "key": "name",
+              "labelKey": "mail:mailbox.name",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": false
+            },
+            {
+              "key": "status",
+              "labelKey": "mail:mailbox.statusLabel",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": true,
+              "options": [
+                {
+                  "value": "unverified",
+                  "labelKey": "mail:mailbox.status.unverified"
+                },
+                {
+                  "value": "active",
+                  "labelKey": "mail:mailbox.status.active"
+                },
+                {
+                  "value": "disabled",
+                  "labelKey": "mail:mailbox.status.disabled"
+                }
+              ]
+            }
+          ],
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"channels\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"credential\":{\"type\":\"object\",\"properties\":{\"fingerprint\":{\"type\":\"string\",\"minLength\":16,\"maxLength\":16,\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":2147483648,\"additionalProperties\":false}},\"required\":[\"fingerprint\",\"version\"],\"additionalProperties\":false},\"direction\":{\"type\":\"string\",\"enum\":[\"send\",\"receive\"],\"additionalProperties\":false},\"host\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":253,\"additionalProperties\":false},\"lastErrorCode\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"lastVerifiedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"port\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":65535,\"additionalProperties\":false},\"protocol\":{\"type\":\"string\",\"enum\":[\"smtp\",\"pop3\",\"imap\"],\"additionalProperties\":false},\"tlsMode\":{\"type\":\"string\",\"enum\":[\"starttls\",\"tls\"],\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"verificationStatus\":{\"type\":\"string\",\"enum\":[\"unknown\",\"ok\",\"failed\"],\"additionalProperties\":false}},\"required\":[\"credential\",\"direction\",\"host\",\"port\",\"protocol\",\"tlsMode\",\"username\",\"verificationStatus\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"defaultSend\":{\"type\":\"boolean\",\"additionalProperties\":false},\"emailAddress\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":254,\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"revision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"unverified\",\"active\",\"disabled\"],\"additionalProperties\":false},\"updatedAt\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"channels\",\"defaultSend\",\"emailAddress\",\"id\",\"name\",\"revision\",\"status\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":100,\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
+          "permission": "mail.mailbox.list",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"name\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"status\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"unverified\",\"active\",\"disabled\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false}},\"additionalProperties\":false}",
+          "id": "mail.managed-mailboxes",
+          "capability": {
+            "name": "mail.mailbox.list",
+            "version": "1.0.0"
+          },
+          "input": [],
+          "resultPath": "",
+          "keyField": "id",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
+        },
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"count\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740991,\"additionalProperties\":false}},\"required\":[\"count\"],\"additionalProperties\":false}",
+          "permission": "mail.message.unread.count",
+          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
+          "id": "mail.unread",
+          "capability": {
+            "name": "mail.message.unread.count",
+            "version": "1.0.0"
+          },
+          "input": [],
+          "resultPath": "",
+          "keyField": "count",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
         }
       ],
       "navigation": [
         {
           "pageId": "mail.inbox",
           "labelKey": "mail:heading",
-          "icon": "mail"
+          "icon": "mail",
+          "badge": {
+            "provider": "mail.unread",
+            "field": "count",
+            "labelKey": "mail:unreadCount",
+            "refreshAfter": [
+              "mail.message.flag.update"
+            ]
+          }
         }
       ]
     },
-    "pluginVersion": "1.1.15",
+    "pluginVersion": "1.1.17",
     "navigation": [
       {
         "pageId": "mail.inbox",
         "labelKey": "mail:heading",
-        "icon": "mail"
+        "icon": "mail",
+        "badge": {
+          "provider": "mail.unread",
+          "field": "count",
+          "labelKey": "mail:unreadCount",
+          "refreshAfter": [
+            "mail.message.flag.update"
+          ]
+        }
       }
     ],
     "schemaVersion": "3.0",
     "id": "mail",
-    "version": "1.0.14",
-    "metadataVersion": "71491d77b6bcf8386509be9aa61410c008bcc245a20236ef2c8c1c2a5a0830c6",
+    "version": "1.0.16",
+    "metadataVersion": "0d279c81856e3b6c5f9498464ea9eddb7f1639a5223afa7c2ebd31a4806b56fd",
     "source": "builtin:mail",
     "runtimeCompatibility": "3.0",
     "labelKey": "mail:heading",
@@ -38255,7 +38550,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "projects",
-      "version": "2.0.5",
+      "version": "2.0.6",
       "source": "com.horizon.projects",
       "runtimeCompatibility": "3.0",
       "labelKey": "projects:heading",
@@ -39870,65 +40165,14 @@
                               }
                             ],
                             "rowsPath": "items",
+                            "search": false,
                             "searchFields": [
                               "code",
                               "name"
                             ],
                             "searchParam": "keyword",
-                            "select": {
-                              "field": "priority",
-                              "options": [
-                                {
-                                  "labelKey": "projects:all",
-                                  "value": "all"
-                                },
-                                {
-                                  "labelKey": "projects:priorities.low",
-                                  "value": "low"
-                                },
-                                {
-                                  "labelKey": "projects:priorities.normal",
-                                  "value": "normal"
-                                },
-                                {
-                                  "labelKey": "projects:priorities.high",
-                                  "value": "high"
-                                },
-                                {
-                                  "labelKey": "projects:priorities.urgent",
-                                  "value": "urgent"
-                                }
-                              ],
-                              "param": "priority"
-                            },
                             "serverPage": true,
                             "serverSearch": true,
-                            "tabs": {
-                              "field": "status",
-                              "options": [
-                                {
-                                  "labelKey": "projects:all",
-                                  "value": "all"
-                                },
-                                {
-                                  "labelKey": "projects:states.active",
-                                  "value": "active"
-                                },
-                                {
-                                  "labelKey": "projects:states.paused",
-                                  "value": "paused"
-                                },
-                                {
-                                  "labelKey": "projects:states.completed",
-                                  "value": "completed"
-                                },
-                                {
-                                  "labelKey": "projects:states.archived",
-                                  "value": "archived"
-                                }
-                              ],
-                              "param": "status"
-                            },
                             "totalKey": "projects:total",
                             "totalPath": "total"
                           },
@@ -46745,38 +46989,13 @@
                                                           }
                                                         ],
                                                         "rowsPath": "items",
+                                                        "search": false,
                                                         "searchFields": [
                                                           "title"
                                                         ],
                                                         "searchParam": "keyword",
                                                         "serverPage": true,
                                                         "serverSearch": true,
-                                                        "tabs": {
-                                                          "field": "status",
-                                                          "options": [
-                                                            {
-                                                              "labelKey": "projects:all",
-                                                              "value": "all"
-                                                            },
-                                                            {
-                                                              "labelKey": "projects:tasks.states.todo",
-                                                              "value": "todo"
-                                                            },
-                                                            {
-                                                              "labelKey": "projects:tasks.states.in_progress",
-                                                              "value": "in_progress"
-                                                            },
-                                                            {
-                                                              "labelKey": "projects:tasks.states.done",
-                                                              "value": "done"
-                                                            },
-                                                            {
-                                                              "labelKey": "projects:tasks.states.cancelled",
-                                                              "value": "cancelled"
-                                                            }
-                                                          ],
-                                                          "param": "status"
-                                                        },
                                                         "totalKey": "projects:tabs.tasks",
                                                         "totalPath": "total"
                                                       },
@@ -50178,38 +50397,13 @@
                               }
                             ],
                             "rowsPath": "items",
+                            "search": false,
                             "searchFields": [
                               "title"
                             ],
                             "searchParam": "keyword",
                             "serverPage": true,
                             "serverSearch": true,
-                            "tabs": {
-                              "field": "status",
-                              "options": [
-                                {
-                                  "labelKey": "projects:all",
-                                  "value": "all"
-                                },
-                                {
-                                  "labelKey": "projects:tasks.states.todo",
-                                  "value": "todo"
-                                },
-                                {
-                                  "labelKey": "projects:tasks.states.in_progress",
-                                  "value": "in_progress"
-                                },
-                                {
-                                  "labelKey": "projects:tasks.states.done",
-                                  "value": "done"
-                                },
-                                {
-                                  "labelKey": "projects:tasks.states.cancelled",
-                                  "value": "cancelled"
-                                }
-                              ],
-                              "param": "status"
-                            },
                             "totalKey": "projects:tabs.tasks",
                             "totalPath": "total"
                           },
@@ -52323,10 +52517,140 @@
       ],
       "providers": [
         {
+          "filters": [
+            {
+              "key": "keyword",
+              "labelKey": "runtime:filters.search",
+              "valueType": "string",
+              "conditions": [
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": true,
+              "legacyQuery": "keyword"
+            },
+            {
+              "key": "name",
+              "labelKey": "projects:name",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": false
+            },
+            {
+              "key": "code",
+              "labelKey": "projects:code",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": false
+            },
+            {
+              "key": "status",
+              "labelKey": "projects:status",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": true,
+              "options": [
+                {
+                  "value": "active",
+                  "labelKey": "projects:states.active"
+                },
+                {
+                  "value": "paused",
+                  "labelKey": "projects:states.paused"
+                },
+                {
+                  "value": "completed",
+                  "labelKey": "projects:states.completed"
+                },
+                {
+                  "value": "archived",
+                  "labelKey": "projects:states.archived"
+                }
+              ],
+              "legacyQuery": "status"
+            },
+            {
+              "key": "priority",
+              "labelKey": "projects:priority",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": false,
+              "options": [
+                {
+                  "value": "low",
+                  "labelKey": "projects:priorities.low"
+                },
+                {
+                  "value": "normal",
+                  "labelKey": "projects:priorities.normal"
+                },
+                {
+                  "value": "high",
+                  "labelKey": "projects:priorities.high"
+                },
+                {
+                  "value": "urgent",
+                  "labelKey": "projects:priorities.urgent"
+                }
+              ],
+              "legacyQuery": "priority"
+            },
+            {
+              "key": "taskCount",
+              "labelKey": "projects:detail.taskTotal",
+              "valueType": "number",
+              "conditions": [
+                "eq",
+                "ne",
+                "gt",
+                "gte",
+                "lt",
+                "lte"
+              ],
+              "defaultCondition": "gte",
+              "defaultVisible": false
+            },
+            {
+              "key": "dueDate",
+              "labelKey": "projects:dueDate",
+              "valueType": "date",
+              "conditions": [
+                "eq",
+                "ne",
+                "gt",
+                "gte",
+                "lt",
+                "lte"
+              ],
+              "defaultCondition": "lte",
+              "defaultVisible": false
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"dueDate\":{\"type\":\"string\",\"description\":\"Empty when the project has no planned end date.\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"ownerId\":{\"type\":\"integer\",\"additionalProperties\":false},\"ownerName\":{\"type\":\"string\",\"additionalProperties\":false},\"planCount\":{\"type\":\"integer\",\"additionalProperties\":false},\"priority\":{\"type\":\"string\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false},\"taskCount\":{\"type\":\"integer\",\"additionalProperties\":false},\"taskDoneCount\":{\"type\":\"integer\",\"additionalProperties\":false},\"taskOverdueCount\":{\"type\":\"integer\",\"additionalProperties\":false},\"updatedAt\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"ownerId\",\"ownerName\",\"priority\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
           "permission": "project.list",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"normal\",\"high\",\"urgent\"],\"additionalProperties\":false},\"sort\":{\"type\":\"string\",\"enum\":[\"id:desc\",\"name:asc\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"completed\",\"archived\"],\"additionalProperties\":false}},\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"code\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"gt\",\"gte\",\"lt\",\"lte\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"dueDate\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"format\":\"date\",\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"keyword\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"name\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"priority\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"low\",\"normal\",\"high\",\"urgent\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"status\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"completed\",\"archived\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"gt\",\"gte\",\"lt\",\"lte\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"taskCount\"],\"additionalProperties\":false},\"value\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false},\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"priority\":{\"type\":\"string\",\"enum\":[\"low\",\"normal\",\"high\",\"urgent\"],\"additionalProperties\":false},\"sort\":{\"type\":\"string\",\"enum\":[\"id:desc\",\"name:asc\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"completed\",\"archived\"],\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "projects",
           "capability": {
             "name": "project.list",
@@ -52437,10 +52761,100 @@
           ]
         },
         {
+          "filters": [
+            {
+              "key": "title",
+              "labelKey": "projects:tasks.title",
+              "valueType": "string",
+              "conditions": [
+                "eq",
+                "ne",
+                "contains",
+                "notContains"
+              ],
+              "defaultCondition": "contains",
+              "defaultVisible": true,
+              "legacyQuery": "keyword"
+            },
+            {
+              "key": "status",
+              "labelKey": "projects:status",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": true,
+              "options": [
+                {
+                  "value": "todo",
+                  "labelKey": "projects:tasks.states.todo"
+                },
+                {
+                  "value": "in_progress",
+                  "labelKey": "projects:tasks.states.in_progress"
+                },
+                {
+                  "value": "done",
+                  "labelKey": "projects:tasks.states.done"
+                },
+                {
+                  "value": "cancelled",
+                  "labelKey": "projects:tasks.states.cancelled"
+                }
+              ],
+              "legacyQuery": "status"
+            },
+            {
+              "key": "priority",
+              "labelKey": "projects:priority",
+              "valueType": "enum",
+              "conditions": [
+                "eq",
+                "ne"
+              ],
+              "defaultCondition": "eq",
+              "defaultVisible": false,
+              "options": [
+                {
+                  "value": "low",
+                  "labelKey": "projects:priorities.low"
+                },
+                {
+                  "value": "normal",
+                  "labelKey": "projects:priorities.normal"
+                },
+                {
+                  "value": "high",
+                  "labelKey": "projects:priorities.high"
+                },
+                {
+                  "value": "urgent",
+                  "labelKey": "projects:priorities.urgent"
+                }
+              ]
+            },
+            {
+              "key": "dueDate",
+              "labelKey": "projects:dueDate",
+              "valueType": "date",
+              "conditions": [
+                "eq",
+                "ne",
+                "gt",
+                "gte",
+                "lt",
+                "lte"
+              ],
+              "defaultCondition": "lte",
+              "defaultVisible": false
+            }
+          ],
           "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"assigneeId\":{\"type\":\"integer\",\"description\":\"Zero when the task is unassigned.\",\"additionalProperties\":false},\"assigneeName\":{\"type\":\"string\",\"additionalProperties\":false},\"completedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"description\":\"Markdown description.\",\"additionalProperties\":false},\"dueDate\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"planId\":{\"type\":\"integer\",\"description\":\"Zero when the task is not inside a plan.\",\"additionalProperties\":false},\"planTitle\":{\"type\":\"string\",\"additionalProperties\":false},\"priority\":{\"type\":\"string\",\"additionalProperties\":false},\"projectId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false},\"title\":{\"type\":\"string\",\"additionalProperties\":false},\"updatedAt\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"priority\",\"projectId\",\"status\",\"title\"],\"additionalProperties\":false},\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
           "permission": "project.task.list",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"assigneeId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"planId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"projectId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"todo\",\"in_progress\",\"done\",\"cancelled\"],\"additionalProperties\":false}},\"required\":[\"projectId\"],\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"assigneeId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"filters\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"gt\",\"gte\",\"lt\",\"lte\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"dueDate\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"format\":\"date\",\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"priority\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"low\",\"normal\",\"high\",\"urgent\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"status\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"enum\":[\"todo\",\"in_progress\",\"done\",\"cancelled\"],\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"condition\":{\"type\":\"string\",\"enum\":[\"eq\",\"ne\",\"contains\",\"notContains\"],\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"enum\":[\"title\"],\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200,\"additionalProperties\":false}},\"required\":[\"condition\",\"key\",\"value\"],\"additionalProperties\":false}]},\"minItems\":0,\"maxItems\":20,\"additionalProperties\":false},\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":200,\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"page\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1000000,\"additionalProperties\":false},\"pageSize\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"planId\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"projectId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"todo\",\"in_progress\",\"done\",\"cancelled\"],\"additionalProperties\":false}},\"required\":[\"projectId\"],\"additionalProperties\":false}",
           "id": "tasks",
           "capability": {
             "name": "project.task.list",
@@ -52670,7 +53084,7 @@
         }
       ]
     },
-    "pluginVersion": "2.0.5",
+    "pluginVersion": "2.0.6",
     "navigation": [
       {
         "pageId": "project.list",
@@ -52680,8 +53094,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "projects",
-    "version": "2.0.5",
-    "metadataVersion": "55347609bdf2c6c9a4b808ba1e93dcd1b03342f733bdc2967d7589c74e1f6fd2",
+    "version": "2.0.6",
+    "metadataVersion": "5407dd40b09a653c5e6e576f0bdbf50162bbe255db9412b68479b348a55ec519",
     "source": "com.horizon.projects",
     "runtimeCompatibility": "3.0",
     "labelKey": "projects:heading",

@@ -14,7 +14,7 @@ func fileEntity() contracts.Entity {
 			{Name: "ownerId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true,
 				Description: "Account that uploaded the file."},
 			{Name: "organizationId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
-			{Name: "departmentId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
+			{Name: "departmentId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Nullable: true},
 			{Name: "storageProfileId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true,
 				Description: "Immutable storage profile; the file must never move between profiles."},
 			{Name: "storageKey", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true, Sensitive: true,
@@ -32,7 +32,7 @@ func fileEntity() contracts.Entity {
 		Relations: []contracts.Relation{
 			{Name: "owner", Target: "account", Kind: "one", Via: "owner_id", Required: true},
 			{Name: "organization", Target: "organization", Kind: "one", Via: "organization_id", Required: true},
-			{Name: "department", Target: "department", Kind: "one", Via: "department_id", Required: true},
+			{Name: "department", Target: "department", Kind: "one", Via: "department_id"},
 		},
 	}
 }

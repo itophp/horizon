@@ -258,10 +258,11 @@ func ValidateBoundTableColumnPolicy(component *ComponentSpec, bindings map[strin
 	ai := policy.AI
 	if ai.List {
 		binding := bindings[component.Data]
+		requiresQueryInput := len(list.Input) != 0 || len(binding.Input) != 0 || list.Pagination == "server"
 		if ai.RowProvider != list.ID || ai.RowInput != "" || ai.Parent != "" || ai.ParentRoute != "" || ai.ParentField != "" ||
-			len(list.Input) != 0 || len(binding.Input) != 0 || binding.Transform.Kind != "" || list.Pagination == "server" ||
+			(requiresQueryInput && len(list.Filters) == 0) || binding.Transform.Kind != "" || !listDefinition.ReadOnly ||
 			listDefinition.Input == nil || len(listDefinition.Input.Required) != 0 || !columnID(listRow.Properties[list.KeyField]) {
-			return fmt.Errorf("AI column requires an unfiltered list binding with a numeric row identifier")
+			return fmt.Errorf("AI column requires a read-only list binding with a numeric row identifier and supported query inputs")
 		}
 		return validateTableAIFields(ai.Fields, listRow, listRow, listDefinition, listDefinition)
 	}

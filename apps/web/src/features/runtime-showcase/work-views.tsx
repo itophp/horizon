@@ -1,3 +1,4 @@
+import { EmptyDescription } from "@/components/ui/empty";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -404,7 +405,9 @@ export function WorkViews() {
                 {fullDate.format(new Date(2026, 10, selectedDay))}
               </p>
               {events.length === 0 ? (
-                <p className="sc-empty-note">{t("calendarNoEvents")}</p>
+                <EmptyDescription className="sc-empty-note">
+                  {t("calendarNoEvents")}
+                </EmptyDescription>
               ) : (
                 <ul className="sc-agenda-list">
                   {events.map((event, i) => (

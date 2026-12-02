@@ -1,5 +1,5 @@
 import { afterEach, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -22,6 +22,39 @@ const profile: SessionProfile = {
   },
 };
 afterEach(() => vi.unstubAllGlobals());
+
+function renderLogin(path: string) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const router = createMemoryRouter(
+    [
+      {
+        element: <AuthBoundary />,
+        children: [
+          { path: "/login", element: <LoginPage /> },
+          { path: "/sign-in/:application", element: <LoginPage /> },
+          {
+            element: <RequireSession />,
+            children: [{ path: "/", element: <h1>Verified account</h1> }],
+          },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <I18nextProvider i18n={i18n}>
+      <ThemeProvider>
+        <QueryClientProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </ThemeProvider>
+    </I18nextProvider>,
+  );
+  return client;
+}
+
 it.each([
   ["/login", "/api/auth/login"],
   ["/sign-in/portal", "/api/auth/applications/portal/login"],
@@ -42,36 +75,15 @@ it.each([
         ),
     );
     vi.stubGlobal("fetch", mock);
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const router = createMemoryRouter(
-      [
-        {
-          element: <AuthBoundary />,
-          children: [
-            { path: "/login", element: <LoginPage /> },
-            { path: "/sign-in/:application", element: <LoginPage /> },
-            {
-              element: <RequireSession />,
-              children: [{ path: "/", element: <h1>Verified account</h1> }],
-            },
-          ],
-        },
-      ],
-      { initialEntries: [path] },
-    );
-    render(
-      <I18nextProvider i18n={i18n}>
-        <ThemeProvider>
-          <QueryClientProvider client={client}>
-            <RouterProvider router={router} />
-          </QueryClientProvider>
-        </ThemeProvider>
-      </I18nextProvider>,
-    );
+    const client = renderLogin(path);
     const user = userEvent.setup();
-    await user.click(screen.getByText("Sign-in options"));
+    expect(screen.queryByText("Sign-in options")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Create account" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Authenticator code or recovery code"),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText("Authentication realm"),
     ).not.toBeInTheDocument();
@@ -98,6 +110,85 @@ it.each([
       username: "admin",
       password: "TestOnly!2026Secure",
     });
+    client.clear();
+  },
+);
+
+it.each([
+  ["/login", "/api/auth/login", "mfaCode", "123456"],
+  [
+    "/sign-in/portal",
+    "/api/auth/applications/portal/login",
+    "recoveryCode",
+    "a".repeat(32),
+  ],
+])(
+  "opens verification only when requested by %s and verifies the submitted factor",
+  async (path, endpoint, field, code) => {
+    await changeLanguage("en");
+    const password = "TestOnly!2026Secure";
+    const credentials = { username: "admin", password };
+    const attempts: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/auth/federation/providers") return Response.json([]);
+        if (url !== endpoint)
+          return Response.json({ code: "unauthenticated" }, { status: 401 });
+        const input = JSON.parse(String(init?.body));
+        attempts.push(input);
+        if (input.password !== password || input.mfaCode === "000000") {
+          return Response.json({ code: "unauthenticated" }, { status: 401 });
+        }
+        if (input[field] === code) return Response.json({ profile });
+        return Response.json(
+          { code: "mfa_required" },
+          {
+            status: 401,
+            headers: { "goa-error": "mfa_required" },
+          },
+        );
+      }),
+    );
+    const client = renderLogin(path);
+    const user = userEvent.setup();
+    const input = screen.getByLabelText("Password", { exact: true });
+    const signIn = screen.getByRole("button", { name: "Sign in" });
+    await user.type(screen.getByRole("textbox", { name: "Account" }), "admin");
+    await user.type(input, "wrong password");
+    await user.click(signIn);
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, password);
+    await user.click(signIn);
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Two-step verification" }),
+    );
+    expect(screen.queryByText("Verified account")).not.toBeInTheDocument();
+    expect(input).toHaveValue("");
+    const factor = dialog.getByRole("textbox", {
+      name: "Authenticator code or recovery code",
+    });
+    await user.type(factor, "000000");
+    await user.click(dialog.getByRole("button", { name: "Confirm" }));
+    expect(
+      await dialog.findByText(
+        "Verification failed. Check your code or start signing in again.",
+      ),
+    ).toBeVisible();
+    expect(factor).toHaveValue("");
+    await user.type(factor, code);
+    await user.click(dialog.getByRole("button", { name: "Confirm" }));
+    expect(
+      await screen.findByRole("heading", { name: "Verified account" }),
+    ).toBeVisible();
+    expect(attempts).toEqual([
+      { ...credentials, password: "wrong password" },
+      credentials,
+      { ...credentials, mfaCode: "000000" },
+      { ...credentials, [field]: code },
+    ]);
     client.clear();
   },
 );

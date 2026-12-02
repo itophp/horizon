@@ -23,6 +23,7 @@ import {
   type AdminColumn,
 } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import "./runtime.css";
 
 type CandidateGroup = {
@@ -265,7 +266,7 @@ export function InstallationsPage() {
         <ErrorBanner error={q.error} />
       ) : (
         <div className="application-management">
-          <section className="admin-panel">
+          <Card render={<section />} variant="flush">
             <header className="panel-heading">
               <div>
                 <h2>{t("installableApplications")}</h2>
@@ -288,7 +289,7 @@ export function InstallationsPage() {
             ) : (
               <EmptyState />
             )}
-          </section>
+          </Card>
         </div>
       )}
       <EditorDialog

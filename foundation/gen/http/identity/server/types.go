@@ -748,6 +748,12 @@ type LoginUnauthenticatedResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 }
 
+// LoginMfaRequiredResponseBody is the type of the "identity" service "login"
+// endpoint HTTP response body for the "mfa_required" error.
+type LoginMfaRequiredResponseBody struct {
+	Code string `form:"code" json:"code" xml:"code"`
+}
+
 // LoginInvalidResponseBody is the type of the "identity" service "login"
 // endpoint HTTP response body for the "invalid" error.
 type LoginInvalidResponseBody struct {
@@ -2197,6 +2203,15 @@ func NewLoginRateLimitedResponseBody(res *identity.IAMProblem) *LoginRateLimited
 // result of the "login" endpoint of the "identity" service.
 func NewLoginUnauthenticatedResponseBody(res *identity.IAMProblem) *LoginUnauthenticatedResponseBody {
 	body := &LoginUnauthenticatedResponseBody{
+		Code: res.Code,
+	}
+	return body
+}
+
+// NewLoginMfaRequiredResponseBody builds the HTTP response body from the
+// result of the "login" endpoint of the "identity" service.
+func NewLoginMfaRequiredResponseBody(res *identity.IAMProblem) *LoginMfaRequiredResponseBody {
+	body := &LoginMfaRequiredResponseBody{
 		Code: res.Code,
 	}
 	return body

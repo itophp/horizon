@@ -7,6 +7,7 @@ import { ApiError } from "@/api/client/request";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
 import { WorkflowViewer } from "@/features/orchestration/viewer";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
@@ -105,8 +106,10 @@ export function PlanInspector({
     ] as const
   ).filter((field) => source.plan[field] !== current.plan[field]);
   return (
-    <section
-      className="admin-panel p-4 space-y-4"
+    <Card
+      render={<section />}
+      variant="flush"
+      className="p-4 space-y-4"
       aria-label={t("plans.inspect")}
     >
       <h3>
@@ -207,6 +210,6 @@ export function PlanInspector({
           </TableBody>
         </Table>
       )}
-    </section>
+    </Card>
   );
 }

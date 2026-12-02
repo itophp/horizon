@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import {
   createContext,
   createElement,
@@ -16,7 +17,13 @@ import {
   type ProtocolEventOptions,
 } from "./component-registry";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { Card } from "@/components/ui/card";
 import { resolveRef, type BindingState, type DataMap } from "./data-resolver";
+import { ListFilters } from "./list-filters";
+import {
+  legacyPanelClass,
+  withoutLegacyPanelClass,
+} from "./legacy-panel-class";
 import type {
   ComponentSpec,
   EventBinding,
@@ -158,13 +165,25 @@ function LayoutNode({
     </BindingScope.Provider>
   );
   if (unwrap || directChildren) return content;
+  const className = buildClassName(spec);
+  const layoutProps = {
+    "data-layout-id": spec.id,
+    "data-layout-kind": spec.kind,
+    style,
+  };
+  if (className.split(/\s+/).includes(legacyPanelClass)) {
+    return (
+      <Card
+        {...layoutProps}
+        variant="flush"
+        className={withoutLegacyPanelClass(className)}
+      >
+        {content}
+      </Card>
+    );
+  }
   return (
-    <div
-      data-layout-id={spec.id}
-      data-layout-kind={spec.kind}
-      className={buildClassName(spec)}
-      style={style}
-    >
+    <div {...layoutProps} className={className}>
       {content}
     </div>
   );
@@ -201,7 +220,16 @@ function ComponentNode({
   const renderer = registry.resolve(spec.kind, spec.version);
   if (!renderer)
     return <MissingComponent kind={spec.kind} version={spec.version} />;
-  if (state?.pending) return <Loading />;
+  const filterControls = state?.listFilter && props.listFilters !== false && (
+    <ListFilters state={state.listFilter} readOnly={readOnly} />
+  );
+  if (state?.pending)
+    return (
+      <>
+        {filterControls}
+        <Loading />
+      </>
+    );
   const content = (
     <ComponentDataRef.Provider value={spec.data?.slice(1)}>
       {createElement(renderer, {
@@ -239,11 +267,15 @@ function ComponentNode({
   );
   return state?.error ? (
     <>
+      {filterControls}
       <ErrorBanner error={state.error} onRetry={state.refetch} />
       {data != null && content}
     </>
   ) : (
-    content
+    <>
+      {filterControls}
+      {content}
+    </>
   );
 }
 
@@ -256,9 +288,9 @@ function MissingComponent({
 }) {
   const { t } = useTranslation("runtime");
   return (
-    <div className="admin-error" role="alert">
+    <Alert variant="destructive" className="admin-error">
       {t("protocol.componentMissing", { component: `${kind}@${version}` })}
-    </div>
+    </Alert>
   );
 }
 

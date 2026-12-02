@@ -1,3 +1,6 @@
+import { FieldError } from "@/components/ui/field";
+import { Alert } from "@/components/ui/alert";
+import { EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Collapsible,
@@ -39,6 +42,7 @@ import {
 } from "@/features/identity/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   ChangeHistory,
   NoAccess,
@@ -356,7 +360,11 @@ function DictionaryForm({
         }),
       )}
     >
-      <section className="admin-panel entity-card gov-form-section">
+      <Card
+        render={<section />}
+        variant="flush"
+        className="entity-card gov-form-section"
+      >
         <div className="form-grid">
           {(["code", "nameEn", "nameZh", "category"] as const).map((key) => (
             <label key={key}>
@@ -440,9 +448,9 @@ function DictionaryForm({
           <span>{t("description")}</span>
           <Input {...form.register("description")} disabled={!writable} />
         </label>
-      </section>
+      </Card>
       {kind !== "dynamic" && (
-        <section className="admin-panel entity-card">
+        <Card render={<section />} variant="flush" className="entity-card">
           <header className="gov-card-heading gov-line">
             <h2>{t("items")}</h2>
             {writable && !d?.allowExtensions && (
@@ -458,7 +466,9 @@ function DictionaryForm({
           </header>
           <div className="gov-dictionary-items">
             {fields.fields.length === 0 && (
-              <p className="gov-empty">{t("empty")}</p>
+              <EmptyDescription className="gov-empty">
+                {t("empty")}
+              </EmptyDescription>
             )}
             {fields.fields.map((item, index) => {
               const stable = !!item.id;
@@ -559,7 +569,7 @@ function DictionaryForm({
               );
             })}
           </div>
-        </section>
+        </Card>
       )}
       {writable && (
         <div className="gov-save">
@@ -573,9 +583,7 @@ function DictionaryForm({
         </div>
       )}
       {Object.keys(form.formState.errors).length > 0 && (
-        <p role="alert" className="field-error">
-          {t("invalid")}
-        </p>
+        <FieldError className="field-error">{t("invalid")}</FieldError>
       )}
       {task.error && <ErrorBanner error={task.error} />}{" "}
       {task.isSuccess && <p role="status">{t("saved")}</p>}
@@ -601,7 +609,11 @@ export function DictionaryOptions({
     retry: false,
   });
   return (
-    <section className="admin-panel entity-card gov-card-heading">
+    <Card
+      render={<section />}
+      variant="flush"
+      className="entity-card gov-card-heading"
+    >
       <h2>{t("options")}</h2>
       {q.error ? (
         <ErrorBanner error={q.error} />
@@ -624,7 +636,7 @@ export function DictionaryOptions({
           ]}
         />
       )}
-    </section>
+    </Card>
   );
 }
 function ImportDialog({
@@ -711,7 +723,7 @@ function ImportDialog({
               })}
             </p>
             {preview.errors.length > 0 ? (
-              <ul className="field-error" role="alert">
+              <FieldError render={<ul />} className="field-error">
                 {preview.errors.map((message, i) => {
                   const [row, field, reason] = message.split(":");
                   return (
@@ -726,7 +738,7 @@ function ImportDialog({
                     </li>
                   );
                 })}
-              </ul>
+              </FieldError>
             ) : (
               <div className="gov-import-preview">
                 {preview.document.items.slice(0, 100).map((item) => (
@@ -745,9 +757,9 @@ function ImportDialog({
           <Input {...form.register("reason")} />
         </label>
         {Object.keys(form.formState.errors).length > 0 && (
-          <p role="alert">
+          <Alert variant="destructive">
             {t(form.formState.errors.root?.message ?? "invalid")}
-          </p>
+          </Alert>
         )}
         {task.error && <ErrorBanner error={task.error} />}
         <div className="form-actions">

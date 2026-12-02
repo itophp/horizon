@@ -1,13 +1,7 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowUp,
-  Check,
-  ChevronRight,
-  RotateCcw,
-  Users,
-  X,
-} from "lucide-react";
+import { Check, RotateCcw, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityExternalReviewListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
@@ -159,26 +153,18 @@ export function ExternalIdentityReviews({
         />
       )}
       {(after || reviews.data?.data.nextAfter) && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!after}
-            onClick={() => setAfter("")}
-          >
-            <ArrowUp />
-            {t("admin:security.workspaceMembers.first")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!reviews.data?.data.nextAfter}
-            onClick={() => setAfter(reviews.data?.data.nextAfter ?? "")}
-          >
-            <ChevronRight />
-            {t("admin:actions.next")}
-          </Button>
-        </div>
+        <PageControls
+          first={{
+            label: t("admin:security.workspaceMembers.first"),
+            disabled: !after,
+            onClick: () => setAfter(""),
+          }}
+          next={{
+            label: t("admin:actions.next"),
+            disabled: !reviews.data?.data.nextAfter,
+            onClick: () => setAfter(reviews.data?.data.nextAfter ?? ""),
+          }}
+        />
       )}
       {operation && (
         <IAMDecisionDialog

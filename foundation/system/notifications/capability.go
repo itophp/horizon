@@ -187,7 +187,7 @@ func (s *Service) inboxDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
 		Name: "notification.inbox.read", Version: version, Title: "Read my inbox",
 		Description: "Read the caller's own in-app notifications, newest first, with the unread count.",
-		Domain:      "notification", Entity: "notification", Permission: "notifications:read",
+		Domain:      "notification", Entity: "notification",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:notification.inbox", Tags: []string{"notification", "read", "agent"},
 		Input: contracts.Object(map[string]*contracts.Schema{}),

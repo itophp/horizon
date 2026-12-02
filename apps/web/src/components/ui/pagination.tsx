@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -12,7 +13,6 @@ function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
     <nav
       role="navigation"
-
       data-slot="pagination"
       className={cn("mx-auto flex w-full justify-center", className)}
       {...props}
@@ -40,26 +40,29 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 type PaginationLinkProps = {
   isActive?: boolean;
 } & Pick<NonNullable<Parameters<typeof buttonVariants>[0]>, "size"> &
-  React.ComponentProps<"a">;
+  useRender.ComponentProps<"a">;
 
 function PaginationLink({
   className,
   isActive,
   size = "icon",
+  render,
   ...props
 }: PaginationLinkProps) {
-  return (
-    <a
-      aria-current={isActive ? "page" : undefined}
-      data-slot="pagination-link"
-      data-active={isActive}
-      className={cn(
+  return useRender({
+    defaultTagName: "a",
+    render,
+    props: {
+      "aria-current": isActive ? "page" : undefined,
+      "data-slot": "pagination-link",
+      "data-active": isActive,
+      className: cn(
         buttonVariants({ variant: isActive ? "outline" : "ghost", size }),
         className,
-      )}
-      {...props}
-    />
-  );
+      ),
+      ...props,
+    },
+  });
 }
 
 function PaginationPrevious({
@@ -70,11 +73,15 @@ function PaginationPrevious({
   return (
     <PaginationLink
       size="default"
-      className={cn("pl-1.5!", className)}
+      className={cn(text && "pl-1.5!", className)}
       {...props}
     >
-      <ChevronLeftIcon data-icon="inline-start" className="cn-rtl-flip" />
-      <span className="hidden sm:block">{text}</span>
+      <ChevronLeftIcon
+        data-icon="inline-start"
+        className="cn-rtl-flip"
+        aria-hidden
+      />
+      {text && <span className="hidden sm:block">{text}</span>}
     </PaginationLink>
   );
 }
@@ -87,11 +94,15 @@ function PaginationNext({
   return (
     <PaginationLink
       size="default"
-      className={cn("pr-1.5!", className)}
+      className={cn(text && "pr-1.5!", className)}
       {...props}
     >
-      <span className="hidden sm:block">{text}</span>
-      <ChevronRightIcon data-icon="inline-end" className="cn-rtl-flip" />
+      {text && <span className="hidden sm:block">{text}</span>}
+      <ChevronRightIcon
+        data-icon="inline-end"
+        className="cn-rtl-flip"
+        aria-hidden
+      />
     </PaginationLink>
   );
 }

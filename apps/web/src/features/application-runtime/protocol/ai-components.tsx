@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -5,9 +6,10 @@ import {
 } from "@/components/ui/collapsible";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, LoaderCircle, Sparkles } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   runtimeAIAnalysisPanelPropsSchema,
   runtimeAIResultSchema,
@@ -89,9 +91,9 @@ export function AIResult({
   if (value.status === "running")
     return (
       <span className="ai-result-status" role="status">
-        <LoaderCircle
-          className="motion-safe:animate-spin"
-          size={14}
+        <Spinner
+          className="size-[14px] motion-safe:animate-spin"
+
           aria-hidden
         />
         {t("ai.running")}
@@ -282,7 +284,7 @@ export function AIAnalysisPanel({
     ]);
   const value = analysis.value(active.id, recordId, snapshot(active.analysis));
   return (
-    <section className="admin-panel ai-analysis-panel">
+    <Card render={<section />} variant="flush" className="ai-analysis-panel">
       <h2>
         <span className="ai-panel-icon">
           <Sparkles size={18} aria-hidden />
@@ -356,6 +358,6 @@ export function AIAnalysisPanel({
             {t("ai.rerun")}
           </Button>
         )}
-    </section>
+    </Card>
   );
 }

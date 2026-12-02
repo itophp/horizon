@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -902,9 +903,9 @@ function TableColumnManager({
             )}
           </div>
           {(error || blocked) && (
-            <p className="text-sm text-destructive" role="alert">
+            <Alert variant="destructive" className="text-sm text-destructive">
               {t(blocked ? "columns.conflict" : error)}
-            </p>
+            </Alert>
           )}
           <div className="runtime-column-footer">
             <Button

@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -105,7 +106,7 @@ export function ReviewPattern() {
             {t("reason")}
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          {error && <p role="alert">{t("decisionNeeded")}</p>}
+          {error && <FieldError>{t("decisionNeeded")}</FieldError>}
           <Button
             onClick={() => {
               if (note.trim().length < 3) {

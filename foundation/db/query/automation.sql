@@ -44,13 +44,33 @@ FROM automation_tasks
 WHERE tenant_id=$1 AND owner_id=$2 AND department_id=sqlc.arg(department_id)
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(binding_id)::text, '')::uuid
 AND (sqlc.arg(keyword)::text = '' OR strpos(lower(name),lower(sqlc.arg(keyword))) > 0)
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value text)
+  WHERE (CASE
+    WHEN f.key='enabled' THEN (enabled = f.value::boolean) = (f.condition = 'eq')
+    WHEN f.condition='eq' THEN name = f.value
+    WHEN f.condition='ne' THEN name <> f.value
+    WHEN f.condition='contains' THEN strpos(lower(name), lower(f.value)) > 0
+    WHEN f.condition='notContains' THEN strpos(lower(name), lower(f.value)) = 0
+  END) IS NOT TRUE
+)
 ORDER BY id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: AutomationTaskCount :one
 SELECT count(*) FROM automation_tasks
 WHERE tenant_id=$1 AND owner_id=$2 AND department_id=sqlc.arg(department_id)
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(binding_id)::text, '')::uuid
-AND (sqlc.arg(keyword)::text = '' OR strpos(lower(name),lower(sqlc.arg(keyword))) > 0);
+AND (sqlc.arg(keyword)::text = '' OR strpos(lower(name),lower(sqlc.arg(keyword))) > 0)
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value text)
+  WHERE (CASE
+    WHEN f.key='enabled' THEN (enabled = f.value::boolean) = (f.condition = 'eq')
+    WHEN f.condition='eq' THEN name = f.value
+    WHEN f.condition='ne' THEN name <> f.value
+    WHEN f.condition='contains' THEN strpos(lower(name), lower(f.value)) > 0
+    WHEN f.condition='notContains' THEN strpos(lower(name), lower(f.value)) = 0
+  END) IS NOT TRUE
+);
 
 -- name: AutomationOwnerTaskCount :one
 SELECT count(*) FROM automation_tasks WHERE tenant_id=$1 AND owner_id=$2;
@@ -98,6 +118,10 @@ FROM automation_runs r JOIN automation_tasks t ON t.tenant_id=r.tenant_id AND t.
 WHERE r.tenant_id=$1 AND t.owner_id=$2 AND t.department_id=sqlc.arg(department_id)
 AND t.identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(binding_id)::text, '')::uuid
 AND (sqlc.arg(task_id)::bigint = 0 OR r.task_id = sqlc.arg(task_id))
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value text)
+  WHERE ((r.status = f.value) = (f.condition = 'eq')) IS NOT TRUE
+)
 ORDER BY r.id DESC LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: AutomationRunCount :one
@@ -105,7 +129,11 @@ SELECT count(*)
 FROM automation_runs r JOIN automation_tasks t ON t.tenant_id=r.tenant_id AND t.id=r.task_id
 WHERE r.tenant_id=$1 AND t.owner_id=$2 AND t.department_id=sqlc.arg(department_id)
 AND t.identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(binding_id)::text, '')::uuid
-AND (sqlc.arg(task_id)::bigint = 0 OR r.task_id = sqlc.arg(task_id));
+AND (sqlc.arg(task_id)::bigint = 0 OR r.task_id = sqlc.arg(task_id))
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value text)
+  WHERE ((r.status = f.value) = (f.condition = 'eq')) IS NOT TRUE
+);
 
 -- name: AutomationRunGet :one
 SELECT r.id,r.task_id,r.occurrence_key,r.scheduled_for,r.trigger_kind,r.status,r.error_code,r.ai_run_id,r.created_at,r.started_at,r.finished_at,

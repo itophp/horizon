@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/features/identity/auth";
@@ -102,10 +103,13 @@ function DefinitionView({
   const { t } = useTranslation("runtime");
   const protocol = application.protocol;
   const protocolPage = protocol?.pages.find((page) => page.id === pageId);
-  if (!protocol || !protocolPage) return <div role="alert">{t("denied")}</div>;
+  if (!protocol || !protocolPage)
+    return <Alert variant="destructive">{t("denied")}</Alert>;
   return (
     <>
-      {readOnly && <p role="alert">{t("definitionExpired")}</p>}
+      {readOnly && (
+        <Alert variant="destructive">{t("definitionExpired")}</Alert>
+      )}
       <ProtocolPage
         application={protocol}
         page={protocolPage}

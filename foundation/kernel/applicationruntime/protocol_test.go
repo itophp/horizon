@@ -2,9 +2,69 @@ package applicationruntime_test
 
 import (
 	ar "horizon/foundation/kernel/applicationruntime"
+	"horizon/foundation/kernel/capability/contracts"
 	"strings"
 	"testing"
 )
+
+func TestAssembleNavigationBadge(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*ar.ApplicationV3, *contracts.Definition)
+		want   string
+	}{
+		{name: "valid static input"},
+		{name: "old definition", change: func(app *ar.ApplicationV3, _ *contracts.Definition) {
+			app.Navigation[0].Badge = nil
+		}},
+		{name: "missing provider", change: func(app *ar.ApplicationV3, _ *contracts.Definition) {
+			app.Navigation[0].Badge.Provider = "missing"
+		}, want: "provider, field and labelKey"},
+		{name: "dynamic input", change: func(app *ar.ApplicationV3, _ *contracts.Definition) {
+			app.Providers[0].Input = []ar.Mapping{ar.Bind("status", "query.status")}
+		}, want: "static values"},
+		{name: "noninteger output", change: func(_ *ar.ApplicationV3, definition *contracts.Definition) {
+			definition.Output.Properties["count"] = &contracts.Schema{Type: "number"}
+		}, want: "nonnegative integer"},
+		{name: "forbidden origin", change: func(_ *ar.ApplicationV3, definition *contracts.Definition) {
+			definition.AllowedOrigins = []contracts.Origin{contracts.OriginEvent}
+		}, want: "low-risk browser reads"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := validApp()
+			app.Permission = "test.capability"
+			app.Pages[0].Permission = app.Permission
+			app.Pages[0].Root.Layout.Data = nil
+			app.Pages[0].Root.Layout.Children = nil
+			app.Providers[0].KeyField = "count"
+			app.Providers[0].Input = []ar.Mapping{ar.Const("status", `"pending"`)}
+			app.Navigation = []ar.Navigation{{PageID: app.Pages[0].ID, LabelKey: "test:title", Badge: &ar.NavigationBadge{
+				Provider: app.Providers[0].ID, Field: "count", LabelKey: "test:count",
+			}}}
+			definition := contracts.Definition{
+				Name: app.Permission, Version: "1.0.0", Permission: "test:read",
+				Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
+				Input:  contracts.Object(map[string]*contracts.Schema{"status": contracts.Str(1, 20)}, "status"),
+				Output: contracts.Object(map[string]*contracts.Schema{"count": contracts.Int(0, 9999)}, "count"),
+			}
+			if tc.change != nil {
+				tc.change(&app, &definition)
+			}
+			apps, err := ar.Assemble([]ar.ApplicationV2{{
+				Protocol: &app, ID: app.ID, Version: app.Version, Source: app.Source,
+				SchemaVersion: app.SchemaVersion, RuntimeCompatibility: app.RuntimeCompatibility,
+				Permission: app.Permission, Route: app.Route, LabelKey: app.LabelKey,
+			}}, nil, []contracts.Definition{definition})
+			if tc.want != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("expected %q, got %v", tc.want, err)
+				}
+			} else if err != nil || (apps[0].Navigation[0].Badge == nil) != (app.Navigation[0].Badge == nil) {
+				t.Fatalf("unexpected navigation projection: %v, %v", apps, err)
+			}
+		})
+	}
+}
 
 func validApp() ar.ApplicationV3 {
 	return ar.ApplicationV3{

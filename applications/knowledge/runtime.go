@@ -16,31 +16,49 @@ const (
 )
 
 func runtimeApplication(manifest plugin.Manifest) ar.ApplicationV2 {
+	withFilters := manifest.Version != "1.0.0"
+	documents := ar.Provider{ID: "documents", Capability: ar.Ref(listPermission), KeyField: "id", Pagination: "none",
+		Input: []ar.Mapping{ar.Bind("keyword", "data._search.keyword"), ar.Bind("beforeId", "data._search.beforeId")}}
+	if withFilters {
+		documents.Input = []ar.Mapping{ar.Bind("beforeId", "query.beforeId")}
+		documents.Filters = []ar.ListFilterField{
+			{Key: "keyword", LabelKey: "knowledge:list.search", ValueType: "string", Conditions: []string{"contains", "notContains"}, DefaultCondition: "contains", DefaultVisible: true, LegacyQuery: "keyword"},
+			{Key: "source", LabelKey: "knowledge:list.sourceLabel", ValueType: "enum", Conditions: []string{"eq", "ne"}, DefaultCondition: "eq", Options: []ar.ListFilterOption{
+				{Value: "manual", LabelKey: "knowledge:list.source.manual"}, {Value: "file", LabelKey: "knowledge:list.source.file"},
+			}},
+		}
+	}
 	protocol := &ar.ApplicationV3{
 		SchemaVersion: "3.0", RuntimeCompatibility: "3.0",
 		ID: "knowledge", Version: manifest.Version, Source: manifest.Installation,
 		Route: "/knowledge", LabelKey: title, Permission: ar.AuthenticatedPermission,
 		Providers: []ar.Provider{
-			{ID: "documents", Capability: ar.Ref(listPermission), KeyField: "id", Pagination: "none",
-				Input: []ar.Mapping{ar.Bind("keyword", "data._search.keyword"), ar.Bind("beforeId", "data._search.beforeId")}},
+			documents,
 			{ID: "document", Capability: ar.Ref(readPermission), KeyField: "id", Pagination: "none",
 				Input: []ar.Mapping{ar.Bind("id", "route.id")}},
 		},
-		Pages: []ar.PageV3{listPage(), detailPage()},
+		Pages: []ar.PageV3{listPage(withFilters), detailPage()},
 	}
 	return ar.ApplicationV2{
 		SchemaVersion: "3.0", RuntimeCompatibility: "3.0", Protocol: protocol,
-		ID: protocol.ID, Version: protocol.Version, Source: protocol.Source,
+		ID: protocol.ID, Version: protocol.Version, PluginVersion: manifest.Version, Source: protocol.Source,
 		Route: protocol.Route, LabelKey: protocol.LabelKey, Permission: protocol.Permission,
 	}
 }
 
-func listPage() ar.PageV3 {
-	search := component("knowledge-search", "knowledge-search", "$_search", nil,
+func listPage(withFilters bool) ar.PageV3 {
+	searchProps := map[string]any{}
+	paginationProps := map[string]any{}
+	if withFilters {
+		searchProps["providerFilters"] = true
+		paginationProps["urlCursor"] = true
+		paginationProps["listFilters"] = false
+	}
+	search := component("knowledge-search", "knowledge-search", "$_search", searchProps,
 		ar.EventBinding{Event: "search", Action: "setData", Target: "_search"},
 		ar.EventBinding{Event: "reindex", Action: "invoke", Target: "knowledge.reindex@1.0.0",
 			ResultTarget: "_rebuilt", Result: expression(ar.Path("event.data.documents"))})
-	pagination := component("knowledge-pagination", "knowledge-pagination", "$documents", nil,
+	pagination := component("knowledge-pagination", "knowledge-pagination", "$documents", paginationProps,
 		ar.EventBinding{Event: "page", Action: "setData", Target: "_search"})
 	table := component("knowledge-documents", "table-panel", "$documents", map[string]any{
 		"rowsPath": "documents", "search": false, "cursorPagination": true,

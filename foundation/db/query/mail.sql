@@ -20,6 +20,16 @@ WHERE tenant_id=$1 AND owner_account_id=$2 AND default_send;
 -- name: MailMailboxList :many
 SELECT id,name,email_address,default_send,status,revision,created_at,updated_at
 FROM mail_mailboxes WHERE tenant_id=$1 AND owner_account_id=$2
+ AND NOT EXISTS (
+   SELECT 1 FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value text)
+   WHERE (CASE
+     WHEN f.key='status' THEN (status = f.value) = (f.condition = 'eq')
+     WHEN f.condition='eq' THEN name = f.value
+     WHEN f.condition='ne' THEN name <> f.value
+     WHEN f.condition='contains' THEN strpos(lower(name), lower(f.value)) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(name), lower(f.value)) = 0
+   END) IS NOT TRUE
+ )
 ORDER BY default_send DESC,id DESC LIMIT 100;
 
 -- name: MailMailboxGet :one
@@ -104,12 +114,40 @@ RETURNING id,created_at,(xmax = 0) AS inserted;
 SELECT id,mailbox_id,direction,folder,subject,from_address,snippet,occurred_at,read_at,created_at
 FROM mail_messages WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3::text[])
  AND ($4::bigint=0 OR mailbox_id=$4)
+ AND NOT EXISTS (
+  SELECT 1
+  FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value jsonb)
+  CROSS JOIN LATERAL (SELECT CASE f.key
+    WHEN 'from' THEN to_jsonb(from_address)
+    WHEN 'read' THEN to_jsonb(read_at IS NOT NULL)
+  END AS actual) v
+  WHERE (CASE f.condition
+    WHEN 'eq' THEN v.actual = f.value
+    WHEN 'ne' THEN v.actual <> f.value
+    WHEN 'contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+    WHEN 'notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+  END) IS NOT TRUE
+ )
 ORDER BY occurred_at DESC LIMIT $5 OFFSET $6;
 
 -- name: MailMessageCount :one
 SELECT count(*)::bigint FROM mail_messages
 WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3::text[])
- AND ($4::bigint=0 OR mailbox_id=$4);
+ AND ($4::bigint=0 OR mailbox_id=$4)
+ AND NOT EXISTS (
+  SELECT 1
+  FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value jsonb)
+  CROSS JOIN LATERAL (SELECT CASE f.key
+    WHEN 'from' THEN to_jsonb(from_address)
+    WHEN 'read' THEN to_jsonb(read_at IS NOT NULL)
+  END AS actual) v
+  WHERE (CASE f.condition
+    WHEN 'eq' THEN v.actual = f.value
+    WHEN 'ne' THEN v.actual <> f.value
+    WHEN 'contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+    WHEN 'notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+  END) IS NOT TRUE
+ );
 
 -- name: MailMessageGet :one
 SELECT id,mailbox_id,direction,folder,provider_uid,rfc_message_id,subject,from_address,reply_to,
@@ -141,7 +179,7 @@ SELECT id,file_id,content_id,filename,mime_type,size,disposition
 FROM mail_message_attachments WHERE tenant_id=$1 AND message_id=$2 ORDER BY id;
 
 -- name: MailAttachmentFile :one
-SELECT id,owner_id,organization_id,department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256,created_at
+SELECT id,owner_id,organization_id,COALESCE(department_id,0)::bigint AS department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256,created_at
 FROM gov_files WHERE tenant_id=$1 AND id=$2 AND owner_id=$3 AND purpose='mail_attachment' AND deleted_at IS NULL;
 
 -- name: MailDeliveryCreate :one
@@ -152,7 +190,18 @@ VALUES($1,$2,$3,$4) RETURNING id,status;
 SELECT d.id,d.mailbox_id,d.message_id,d.status,d.attempts,d.next_attempt_at,d.error_code,d.sent_at,d.created_at,
  m.subject,m.from_address
 FROM mail_outbound_deliveries d JOIN mail_messages m ON m.tenant_id=d.tenant_id AND m.id=d.message_id
-WHERE d.tenant_id=$1 AND d.submitted_by=$2 ORDER BY d.created_at DESC LIMIT $3;
+WHERE d.tenant_id=$1 AND d.submitted_by=$2
+ AND NOT EXISTS (
+   SELECT 1 FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value text)
+   WHERE (CASE
+     WHEN f.key='status' THEN (d.status = f.value) = (f.condition = 'eq')
+     WHEN f.condition='eq' THEN m.subject = f.value
+     WHEN f.condition='ne' THEN m.subject <> f.value
+     WHEN f.condition='contains' THEN strpos(lower(m.subject), lower(f.value)) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(m.subject), lower(f.value)) = 0
+   END) IS NOT TRUE
+ )
+ORDER BY d.created_at DESC LIMIT $3;
 
 -- name: MailDeliveryRetry :execrows
 UPDATE mail_outbound_deliveries SET status='queued',error_code='',next_attempt_at=now(),updated_at=now()

@@ -1,3 +1,4 @@
+import { EmptyDescription } from "@/components/ui/empty";
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { tableFeatures, useTable } from "@tanstack/react-table";
@@ -53,7 +54,9 @@ export function ErpTable<T extends { id: string }>({
           ))}
         </TableBody>
       </Table>
-      {!rows.length && <p className="sc-empty">{t("empty")}</p>}
+      {!rows.length && (
+        <EmptyDescription className="sc-empty">{t("empty")}</EmptyDescription>
+      )}
     </div>
   );
 }

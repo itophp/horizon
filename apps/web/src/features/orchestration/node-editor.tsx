@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -244,7 +245,7 @@ export function NodeEditor({
           />
         )}
         {catalog.data && catalog.data.status !== 200 && (
-          <p role="alert">{t("editor.catalogError")}</p>
+          <Alert variant="destructive">{t("editor.catalogError")}</Alert>
         )}
         {kind !== "agent" ? (
           <label>
@@ -384,9 +385,9 @@ export function NodeEditor({
           </fieldset>
         )}
         {error && (
-          <p role="alert" className="orchestration-problem">
+          <Alert variant="destructive" className="orchestration-problem">
             {t(error)}
-          </p>
+          </Alert>
         )}
         <div className="orchestration-actions">
           <Button

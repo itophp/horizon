@@ -79,13 +79,17 @@ func (m *Module) listProjects(ctx context.Context, q *dbgen.Queries, p *identity
 		return contracts.Output{}, contracts.Problem("invalid")
 	}
 	page, size := paging(in, 30)
+	filters, err := contracts.ListFiltersJSON(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	sortKey := text(in, "sort")
 	if sortKey == "" {
 		sortKey = "id:desc"
 	}
 	rows, err := q.ProjectList(ctx, dbgen.ProjectListParams{
 		TenantID: p.TenantID, AccountID: p.Account.ID,
-		StatusFilter: status, PriorityFilter: priority, Keyword: text(in, "keyword"),
+		StatusFilter: status, PriorityFilter: priority, Keyword: text(in, "keyword"), Filters: filters,
 		MaxRows: size, PageOffset: (page - 1) * size, SortKey: sortKey,
 	})
 	if err != nil {
@@ -95,7 +99,7 @@ func (m *Module) listProjects(ctx context.Context, q *dbgen.Queries, p *identity
 	for _, row := range rows {
 		items = append(items, projectListData(row))
 	}
-	total, err := q.ProjectCount(ctx, dbgen.ProjectCountParams{TenantID: p.TenantID, AccountID: p.Account.ID, StatusFilter: status, PriorityFilter: priority, Keyword: text(in, "keyword")})
+	total, err := q.ProjectCount(ctx, dbgen.ProjectCountParams{TenantID: p.TenantID, AccountID: p.Account.ID, StatusFilter: status, PriorityFilter: priority, Keyword: text(in, "keyword"), Filters: filters})
 	if err != nil {
 		return contracts.Output{}, err
 	}

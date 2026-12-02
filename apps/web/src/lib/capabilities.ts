@@ -1428,6 +1428,9 @@ export const knowledgeCreate = (input: { title: string; content: string }) =>
 export const knowledgeDelete = (id: number) =>
   invoke<{ id: number }>("knowledge.delete", { id });
 
+export const aiDeleteConversation = (sessionId: string) =>
+  invoke<Record<string, never>>("ai.conversation.delete", { sessionId });
+
 export const knowledgeReindex = () =>
   invoke<{ documents: number }>("knowledge.reindex");
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Card } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { AiConfigReadOutput } from "@/api/generated/capability-ai-config";
@@ -66,7 +67,7 @@ function ModelAssignment({
           ...(embeddingModels.length ? [embeddingKey] : []),
         ];
   return (
-    <div className="admin-panel ai-model-panel">
+    <Card variant="flush" className="ai-model-panel">
       <p className="mb-4 text-sm text-muted-foreground">
         {t("aiSettings.assignmentHint")}{" "}
         <Link className="underline" to="?tab=models">
@@ -131,7 +132,7 @@ function ModelAssignment({
           );
         })}
       </SaveForm>
-    </div>
+    </Card>
   );
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"horizon/applications/documents"
 	"horizon/applications/example"
 	identityapp "horizon/applications/identity"
 	"horizon/applications/knowledge"
@@ -81,6 +82,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	core.Identity.ConfigureApplicationDirectoryReader(identityapp.ReadDirectoryStructure)
 	core.Identity.ConfigureAccountProfileWriter(identityapp.StoreAccountProfile)
 	manager := plugin.New(
+		documents.Plugin{Core: core},
 		identityapp.Plugin{IAM: core.Identity},
 		knowledge.Plugin{},
 		projects.Plugin{Module: projects.New(core.Pool)},

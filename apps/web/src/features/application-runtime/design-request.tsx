@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -65,7 +66,7 @@ export function DesignRequest({
           {...form.register("request")}
         />
       </label>
-      {form.formState.errors.request && <p role="alert">{t("invalid")}</p>}
+      {form.formState.errors.request && <FieldError>{t("invalid")}</FieldError>}
       {error !== undefined && <ErrorBanner error={error} />}
       <div className="design-request-actions">
         <Button

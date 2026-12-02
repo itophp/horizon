@@ -1,3 +1,5 @@
+import { Alert } from "@/components/ui/alert";
+import { Empty } from "@/components/ui/empty";
 import { PageHeading } from "@/components/shared/page-heading";
 import { HardDrive, ChevronRight, Folder } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +12,7 @@ import { DriveItemsTable, type Item, type DriveDialog } from "./items-table";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useSession } from "@/features/identity/auth";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
 import {
@@ -164,12 +167,12 @@ export function DriveDetailPage() {
     [setParams],
   );
   if (!canUse)
-    return <div className="admin-empty">{t("admin:errors.forbidden")}</div>;
+    return <Empty className="admin-empty">{t("admin:errors.forbidden")}</Empty>;
   if (spaces.isPending || folders.isPending || files.isPending)
     return <Loading />;
   if (spaces.isError) return <ErrorBanner error={spaces.error} />;
   if (!space)
-    return <div className="admin-empty">{t("admin:errors.not_found")}</div>;
+    return <Empty className="admin-empty">{t("admin:errors.not_found")}</Empty>;
   const errorCode = transferError instanceof Error ? transferError.message : "";
   const transferMessage =
     errorCode === "too_large"
@@ -187,7 +190,11 @@ export function DriveDetailPage() {
         title={space.kind === "personal" ? t("drive:personal") : space.name}
         parents={[{ label: t("drive:heading"), to: "/drive" }]}
       />
-      <section className="admin-panel mb-5 flex flex-wrap items-center gap-4 p-4">
+      <Card
+        render={<section />}
+        variant="flush"
+        className="mb-5 flex flex-wrap items-center gap-4 p-4"
+      >
         <span className="flex size-10 items-center justify-center rounded-lg bg-muted">
           <HardDrive aria-hidden="true" size={20} />
         </span>
@@ -220,15 +227,15 @@ export function DriveDetailPage() {
             </p>
           )}
         </div>
-      </section>
+      </Card>
       <SpaceNavigation space={space} current="files" />
       {folders.isError && <ErrorBanner error={folders.error} />}
       {files.isError && <ErrorBanner error={files.error} />}
       {path.isError && <ErrorBanner error={path.error} />}
       {transferMessage ? (
-        <div role="alert" className="admin-error">
+        <Alert variant="destructive" className="admin-error">
           {transferMessage}
-        </div>
+        </Alert>
       ) : (
         Boolean(transferError) && <ErrorBanner error={transferError} />
       )}

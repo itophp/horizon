@@ -14,6 +14,22 @@ const readerHead = `<meta charset="utf-8">
   pre { white-space: pre-wrap; } :where(table, img) { max-width: 100%; }
 </style>`;
 
+const externalBackground =
+  /(?:^|;)\s*background(?:-image)?:[^;]*\burl\(\s*(?:&#34;|&#39;|'|&quot;)?https:\/\//i;
+
+function hasExternalImages(html: string) {
+  if (/<img\b[^<>]*\ssrc="https:\/\//i.test(html)) return true;
+  if (/<(?:body|table|td|th)\b[^<>]*\sbackground="https:\/\//i.test(html)) {
+    return true;
+  }
+  // The inbound sanitizer serializes inline styles in double-quoted attributes.
+  const styles = html.matchAll(/<[a-z][^<>]*?\sstyle="([^"]*)"/gi);
+  for (const [, style] of styles) {
+    if (externalBackground.test(style)) return true;
+  }
+  return false;
+}
+
 export function HtmlMailFrame({
   html,
   title,
@@ -61,7 +77,7 @@ export function EmailHtml({ html, text }: { html?: string; text: string }) {
   const [plain, setPlain] = useState(false);
   const [showImages, setShowImages] = useState(false);
   const canSwitch = !!html && !!text.trim();
-  const hasImages = !!html && /<img\b[^>]*\ssrc="https:\/\//i.test(html);
+  const hasImages = !!html && hasExternalImages(html);
   const plainBody = text.trim() ? (
     <pre className="mail-plain-body">{text}</pre>
   ) : (

@@ -1,4 +1,28 @@
 {
+  "filters": {
+    "label": "筛选",
+    "search": "搜索",
+    "more": "更多筛选",
+    "clear": "清除筛选",
+    "remove": "移除 {{filter}}",
+    "applied": "{{field}} {{condition}} {{value}}",
+    "condition": "{{field}}的筛选条件",
+    "value": "{{field}}的筛选值",
+    "apply": "应用筛选",
+    "invalid": "请输入有效值，或清除已有条件后再添加。",
+    "yes": "是",
+    "no": "否",
+    "conditions": {
+      "eq": "等于",
+      "ne": "不等于",
+      "gt": "大于",
+      "gte": "大于等于",
+      "lt": "小于",
+      "lte": "小于等于",
+      "contains": "包含",
+      "notContains": "不包含"
+    }
+  },
   "ai": {
     "attachmentMetadata": "{{format}} · {{size}}",
     "pdfUnavailable": "服务器暂时无法解析 PDF。",

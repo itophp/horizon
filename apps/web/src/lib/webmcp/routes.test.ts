@@ -25,6 +25,11 @@ it("inventories every declared route and identifies parameterized pages", () => 
     connected: false,
   });
   expect(findWebMcpRoute("/files/123")?.permission).toBe("file.content.read");
+  expect(findWebMcpRoute("/documents/download/123")).toMatchObject({
+    path: "/documents/download/:id",
+    permission: "document.artifact.download",
+    connected: false,
+  });
   expect(findWebMcpRoute("/ai/automation/runs/9")).toMatchObject({
     path: "/ai/automation/runs/:runId",
     permission: "automation.run.get",
@@ -38,6 +43,10 @@ it("inventories every declared route and identifies parameterized pages", () => 
     permission: "ai.config.read",
   });
   expect(findWebMcpRoute("/files/123/other")).toBeUndefined();
+});
+
+it("disables WebMCP on the retired statistics route", () => {
+  expect(findWebMcpRoute("/analytics")?.connected).toBe(false);
 });
 
 it("requires usage read permission and disables WebMCP on the AI usage route", () => {

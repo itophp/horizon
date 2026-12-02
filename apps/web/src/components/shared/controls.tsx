@@ -1,3 +1,4 @@
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { createContext, useContext, type ReactNode } from "react";
@@ -26,13 +27,15 @@ export function EntityAvatar({
 }) {
   const tones = 5;
   return (
-    <span
+    <Avatar
       className={`person-avatar tone-${((seed % tones) + tones) % tones}`}
       aria-hidden="true"
       data-size={size}
     >
-      {initialsOf(name)}
-    </span>
+      <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+        {initialsOf(name)}
+      </AvatarFallback>
+    </Avatar>
   );
 }
 

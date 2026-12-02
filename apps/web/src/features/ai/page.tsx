@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -13,6 +14,7 @@ import {
 } from "@/api/generated/baseline";
 import type { AIConversation } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
+import { aiDeleteConversation } from "@/lib/capabilities";
 
 import { useSession } from "@/features/identity/auth";
 import {
@@ -67,6 +69,7 @@ export function AiPage() {
     staleTime: 60000,
   });
   const conversationsKey = useAiKey("conversations");
+  const runsKey = useAiKey("runs");
   const conversations = useQuery({
     queryKey: conversationsKey,
     queryFn: () => aiConversations({ limit: 100 }),
@@ -134,11 +137,42 @@ export function AiPage() {
     await client.invalidateQueries({ queryKey: conversationsKey });
   }
 
+  async function deleteConversation(sessionId: string) {
+    await aiDeleteConversation(sessionId);
+    await client.cancelQueries({ queryKey: conversationsKey });
+    client.setQueryData<Awaited<ReturnType<typeof aiConversations>>>(
+      conversationsKey,
+      (current) =>
+        current?.status === 200
+          ? {
+              ...current,
+              data: current.data.filter((task) => task.sessionId !== sessionId),
+            }
+          : current,
+    );
+    setLocalTasks((current) =>
+      current.filter((task) => task.sessionId !== sessionId),
+    );
+    setOpened((current) => current.filter((id) => id !== sessionId));
+    client.removeQueries({ queryKey: [...runsKey, sessionId], exact: true });
+    if (active === sessionId) {
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.set("session", crypto.randomUUID());
+          return next;
+        },
+        { replace: true },
+      );
+    }
+    void client.invalidateQueries({ queryKey: conversationsKey });
+  }
+
   if (!allowed) {
     return (
       <>
         <PageHeading title={t("ai:title")} />
-        <p role="alert">{t("ai:forbidden")}</p>
+        <Alert variant="destructive">{t("ai:forbidden")}</Alert>
       </>
     );
   }
@@ -208,6 +242,7 @@ export function AiPage() {
             await updateConversation(sessionId, { archived });
             if (archived && active === sessionId) create();
           }}
+          onDelete={deleteConversation}
         />
         {[...new Set([...opened, active])].map((id) => (
           <div key={id} hidden={id !== active} className="ai-session">

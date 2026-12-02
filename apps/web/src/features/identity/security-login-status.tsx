@@ -1,9 +1,10 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Check, LoaderCircle, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { IdentityMembershipListOutput } from "@/api/generated/capability-identity";
 import {
   identityLoginFreeze,
@@ -152,7 +153,7 @@ export function SecurityLoginStatus({
           </Button>
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? (
-              <LoaderCircle className="animate-spin" />
+              <Spinner aria-hidden className="animate-spin" />
             ) : (
               <Check />
             )}

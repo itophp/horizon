@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -79,7 +80,7 @@ export function BindingDialog({
           <Textarea {...form.register("reason")} disabled={change.isPending} />
         </label>
         {form.formState.errors.reason && (
-          <p role="alert">{t("plans.required")}</p>
+          <FieldError>{t("plans.required")}</FieldError>
         )}
         <footer className="editor-footer">
           <Button

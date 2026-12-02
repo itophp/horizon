@@ -1,5 +1,6 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
-import { Check, LoaderCircle, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -94,7 +95,11 @@ export function IAMDecisionDialog({
             {t("admin:actions.cancel")}
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            {pending ? (
+              <Spinner aria-hidden className="animate-spin" />
+            ) : (
+              <Check />
+            )}
             {t("admin:security.confirm")}
           </Button>
         </div>

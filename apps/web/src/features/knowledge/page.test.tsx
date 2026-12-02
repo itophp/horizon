@@ -104,7 +104,7 @@ it("uses the Runtime table and shows fragment counts", async () => {
   show();
   const row = await screen.findByRole("row", { name: /Remote access policy/ });
   expect(within(row).getByText("3")).toBeVisible();
-  expect(screen.getByRole("search", { name: "Search" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Search" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Manage columns" })).toBeVisible();
   expect(api.application).toHaveBeenCalledWith(
     "knowledge",
@@ -116,12 +116,15 @@ it("submits a content query and opens the original text from a result", async ()
   api.permissions = ["knowledge.query", "knowledge.read"];
   const user = userEvent.setup();
   show();
-  await screen.findByRole("search", { name: "Search" });
-  await user.type(screen.getByRole("searchbox"), " VPN ");
-  await user.click(screen.getByRole("button", { name: "Search" }));
+  await user.click(await screen.findByRole("button", { name: "Search" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "Value for Search" }),
+    " VPN ",
+  );
+  await user.click(screen.getByRole("button", { name: "Apply filter" }));
   await waitFor(() =>
     expect(api.query).toHaveBeenLastCalledWith(
-      { keyword: "VPN" },
+      { filters: [{ key: "keyword", condition: "contains", value: "VPN" }] },
       expect.any(AbortSignal),
       "1.0.0",
     ),
@@ -152,11 +155,15 @@ it("moves through cursor pages and resets the cursor for a new search", async ()
   expect(await screen.findByText(document.title)).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Next" }));
   expect(await screen.findByText("Older document")).toBeVisible();
-  await user.type(screen.getByRole("searchbox"), "VPN");
   await user.click(screen.getByRole("button", { name: "Search" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "Value for Search" }),
+    "VPN",
+  );
+  await user.click(screen.getByRole("button", { name: "Apply filter" }));
   await waitFor(() =>
     expect(api.query).toHaveBeenLastCalledWith(
-      { keyword: "VPN" },
+      { filters: [{ key: "keyword", condition: "contains", value: "VPN" }] },
       expect.any(AbortSignal),
       "1.0.0",
     ),

@@ -8,6 +8,8 @@
 
 本项目使用 shadcn/ui **组件源码与交互能力**，不是仅使用其 CSS。业务页面必须优先导入 `@/components/ui/*` 或已基于其组合的共享组件；不得以原生 button/input/select/textarea、手写弹层或 div 点击区域加样式代替已有组件。组件内部的原生元素、语义化 main/section/form/label、Router Link、表格语义、文件输入等必要底层结构允许使用；不是禁止 HTML。
 
+Web ESLint 的 `project/shadcn-controls` 检查业务 JSX 中的原生表单控件、表格、折叠区、弹窗、进度和分隔线。`components/ui` 原语可以渲染其底层元素，表单序列化和文件上传可以使用 `hidden` 或 `file` 输入。
+
 开发顺序：
 
 1. 阅读本指南、[页面模板](page-templates.md)及本地 `components.json`，搜索现有 ui 原语与 feature/shared 组合能力。

@@ -9,6 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   configureAuditExport,
@@ -45,7 +46,11 @@ export function AuditExportSettings({
     );
   const required = policy.data.data.required;
   return (
-    <section className="admin-panel flex flex-col items-start gap-3 p-4">
+    <Card
+      render={<section />}
+      variant="flush"
+      className="flex flex-col items-start gap-3 p-4"
+    >
       <h2 className="text-base font-semibold">
         {t("admin:auditApproval.settings")}
       </h2>
@@ -103,7 +108,7 @@ export function AuditExportSettings({
           </label>
         </SecurityConfirm>
       )}
-    </section>
+    </Card>
   );
 }
 

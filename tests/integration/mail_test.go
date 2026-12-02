@@ -16,7 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"horizon/applications/mail"
+	"horizon/deployment"
 	genidentity "horizon/foundation/gen/identity"
+	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
 	"horizon/foundation/kernel/capability/contracts"
@@ -35,12 +37,142 @@ type mailHarness struct {
 	core *governance.Core
 }
 
+func TestMailUnreadCountAndMenuAuthorization(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	const username = "mail-count-reader"
+	const countCapability = "mail.message.unread.count"
+	account := checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
+		"username": username, "fullName": username, "initialStatus": "active", "password": "TestOnly!2026Secure",
+	}, true))
+	ownerID := int64(account["id"].(float64))
+	grant := func(role, capability string) {
+		seedTenantRole(t, pool, "tenant-a", role, root.ID, ownerID, []*genidentity.PermissionGrant{
+			{Permission: capability, Effect: "allow", Scope: "ALL"},
+		})
+	}
+	grant(username, "mail.message.list")
+	grant("mail-count-flag", "mail.message.flag.update")
+	grant("mail-count-badge", countCapability)
+	reader := loginTenantIAM(t, handler, username, "tenant-a")
+
+	checkBadge := func(visible bool) {
+		t.Helper()
+		app := decodeData[ar.ApplicationV2](t, reader.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "mail"}, true))
+		if len(app.Navigation) != 1 || app.Navigation[0].PageID != "mail.inbox" || (app.Navigation[0].Badge != nil) != visible {
+			t.Fatalf("menu must remain visible independently of its badge: %+v", app.Navigation)
+		}
+	}
+	checkCount := func(actor iamClient, want int64) {
+		t.Helper()
+		got := decodeData[struct{ Count int64 }](t, actor.invoke(t, countCapability, map[string]any{}, true))
+		if got.Count != want {
+			t.Fatalf("unread count = %d, want %d", got.Count, want)
+		}
+	}
+	checkBadge(true)
+	checkCount(reader, 0)
+
+	q := dbgen.New(pool)
+	makeMailbox := func(tenant string, owner int64, address string) int64 {
+		t.Helper()
+		id, err := q.MailMailboxCreate(t.Context(), dbgen.MailMailboxCreateParams{
+			TenantID: tenant, OwnerAccountID: owner, Name: address, EmailAddress: address,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	seedMessage := func(tenant string, owner, mailbox int64, direction, folder, uid string) int64 {
+		t.Helper()
+		row, err := q.MailMessageCreate(t.Context(), dbgen.MailMessageCreateParams{
+			TenantID: tenant, OwnerAccountID: owner, MailboxID: mailbox, Direction: direction, Folder: folder,
+			ProviderUid: uid, OccurredAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row.ID
+	}
+	first := makeMailbox("tenant-a", ownerID, "first@example.test")
+	second := makeMailbox("tenant-a", ownerID, "second@example.test")
+	for i := range 51 {
+		seedMessage("tenant-a", ownerID, first, "inbound", "inbox", fmt.Sprintf("bulk-%d", i))
+	}
+	readID := seedMessage("tenant-a", ownerID, second, "inbound", "inbox", "read")
+	seedMessage("tenant-a", ownerID, second, "outbound", "sent", "sent")
+	adminMailbox := makeMailbox("tenant-a", root.ID, "admin@example.test")
+	seedMessage("tenant-a", root.ID, adminMailbox, "inbound", "inbox", "private")
+	other, err := identity.BootstrapWithTenantProvisioning(t.Context(), pool, "tenant-b", "other-admin", "TestOnly!2026Secure", deployment.ProvisionIdentityTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherMailbox := makeMailbox("tenant-b", other.ID, "other@example.test")
+	seedMessage("tenant-b", other.ID, otherMailbox, "inbound", "inbox", "private")
+	checkCount(reader, 52)
+	checkCount(admin, 1)
+	checkCount(loginTenantIAM(t, handler, other.Username, "tenant-b"), 1)
+	checkIAMInvocation(t, reader.invoke(t, "mail.message.flag.update", map[string]any{"id": readID, "read": true}, true))
+	checkCount(reader, 51)
+
+	if _, err := pool.Exec(t.Context(), `
+		UPDATE iam_context_role_grants AS grants SET revoked_at=now()
+		FROM iam_roles AS role
+		WHERE grants.tenant_id=role.tenant_id AND grants.role_id=role.id
+		  AND role.tenant_id='tenant-a' AND role.code='mail-count-badge'`); err != nil {
+		t.Fatal(err)
+	}
+	checkStatus(t, reader.invoke(t, countCapability, map[string]any{}, true), 403)
+	checkBadge(false)
+}
+
+func TestMailUnreadCountThroughAgentGateway(t *testing.T) {
+	h := newMailHarness(t)
+	const countCapability = "mail.message.unread.count"
+	owner := h.account(t, "mail-count-agent", countCapability)
+	other := h.account(t, "mail-other-count-agent", countCapability)
+	withoutGrant := h.account(t, "mail-agent-without-count", "mail.message.list")
+	queries := dbgen.New(h.pool)
+	for _, fixture := range []struct {
+		actor   projectActor
+		address string
+		count   int
+	}{
+		{owner, "owner@example.test", 2},
+		{other, "other@example.test", 1},
+	} {
+		mailbox := h.mailbox(t, fixture.actor, fixture.address, true)
+		for index := range fixture.count {
+			if _, err := queries.MailMessageCreate(t.Context(), dbgen.MailMessageCreateParams{
+				TenantID: "tenant-a", OwnerAccountID: fixture.actor.id, MailboxID: mailbox,
+				Direction: "inbound", Folder: "inbox", ProviderUid: fmt.Sprintf("unread-%d", index),
+				OccurredAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, fixture := range []struct {
+		actor projectActor
+		want  int
+	}{{owner, 2}, {other, 1}} {
+		result, err := h.callWith(t, fixture.actor, countCapability, map[string]any{}, "", contracts.OriginAgent)
+		got := decodePayload[struct{ Count int }](t, succeeded(t, result, err).Data)
+		if got.Count != fixture.want {
+			t.Errorf("Agent count for %s = %d, want %d", fixture.actor.name, got.Count, fixture.want)
+		}
+	}
+	result, err := h.callWith(t, withoutGrant, countCapability, map[string]any{}, "", contracts.OriginAgent)
+	rejected(t, result, err, "forbidden")
+}
+
 func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 	handler, pool, root := iamFixture(t)
 	client := loginIAM(t, handler, root.Username)
 	app := checkIAMInvocation(t, client.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "mail"}, true))
 	protocol := app["protocol"].(map[string]any)
-	if protocol["version"] != "1.0.10" {
+	if protocol["version"] != "1.0.16" {
 		t.Fatalf("unexpected published mail Runtime version: %v", protocol["version"])
 	}
 	before := checkIAMInvocation(t, client.invoke(t, "mail.mailbox.list", map[string]any{}, true))
@@ -70,6 +202,12 @@ func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 	if items := after["items"].([]any); len(items) != 1 || items[0].(map[string]any)["id"] != result["id"] {
 		t.Fatal("the authorized Provider did not return the Runtime-created mailbox")
 	}
+	unmatched := checkIAMInvocation(t, client.invoke(t, "mail.mailbox.list", map[string]any{
+		"filters": []map[string]any{{"key": "status", "condition": "eq", "value": "active"}},
+	}, true))
+	if len(unmatched["items"].([]any)) != 0 {
+		t.Fatal("an unverified mailbox matched the active filter")
+	}
 	const originalHTML = `<table width="600"><tbody><tr><td style="color:#333"><a href="https://example.test/details"><strong>Message body</strong></a><img src="https://example.test/hero.png" width="240" alt="Hero"></td></tr></tbody></table>`
 	message, err := dbgen.New(pool).MailMessageCreate(t.Context(), dbgen.MailMessageCreateParams{
 		TenantID: "tenant-a", MailboxID: int64(result["id"].(float64)), OwnerAccountID: root.ID,
@@ -85,6 +223,16 @@ func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 	items := listed["items"].([]any)
 	if len(items) != 1 || items[0].(map[string]any)["subject"] != "你好" || items[0].(map[string]any)["from"] != "sender@example.test" {
 		t.Fatal("inbox Provider did not return the decoded subject and sender")
+	}
+	matching := checkIAMInvocation(t, client.invoke(t, "mail.message.list", map[string]any{
+		"folder": "inbox",
+		"filters": []map[string]any{
+			{"key": "from", "condition": "contains", "value": "SENDER@"},
+			{"key": "read", "condition": "eq", "value": false},
+		},
+	}, true))
+	if len(matching["items"].([]any)) != 1 || matching["total"] != float64(1) {
+		t.Fatalf("structured inbox filter returned %+v", matching)
 	}
 	detail := checkIAMInvocation(t, client.invoke(t, "mail.message.get", map[string]any{"id": message.ID}, true))
 	if detail["subject"] != "你好" || detail["from"] != "sender@example.test" ||

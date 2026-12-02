@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import {
   createContext,
   useCallback,
@@ -551,8 +552,10 @@ export function ProtocolPage({
     ],
   );
 
-  if (!schemaValid) return <p role="alert">{t("schemaError")}</p>;
-  if (!permissionAllowed) return <p role="alert">{t("denied")}</p>;
+  if (!schemaValid)
+    return <Alert variant="destructive">{t("schemaError")}</Alert>;
+  if (!permissionAllowed)
+    return <Alert variant="destructive">{t("denied")}</Alert>;
   if (data.pending) return <Loading />;
   if (data.error)
     return <ErrorBanner error={data.error} onRetry={data.refetch} />;

@@ -3,9 +3,17 @@ import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeading } from "@/components/shared/page-heading";
-import { ArrowLeft, Filter, RefreshCw } from "lucide-react";
+import { ArrowLeft, ChevronDown, Filter, RefreshCw } from "lucide-react";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import { runtimeRead } from "@/lib/capabilities";
 import { useSession } from "@/features/identity/auth";
@@ -168,11 +176,21 @@ export function ComponentObservations() {
           )}
         </div>
       )}
-      {observations.isPending && <p role="status">{t("ai.running")}</p>}
+      {observations.isPending && (
+        <p className="flex items-center gap-2" role="status">
+          <Spinner aria-hidden />
+          {t("ai.running")}
+        </p>
+      )}
       {observations.isError && (
-        <div role="alert" className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{t("ai.observations.loadFailed")}</span>
-          <span>{errorText(observations.error, t)}</span>
+        <Alert
+          variant="destructive"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <AlertTitle>{t("ai.observations.loadFailed")}</AlertTitle>
+          <AlertDescription>
+            {errorText(observations.error, t)}
+          </AlertDescription>
           <Button
             type="button"
             variant="ghost"
@@ -181,14 +199,19 @@ export function ComponentObservations() {
             <RefreshCw aria-hidden />
             {t("ai.retry")}
           </Button>
-        </div>
+        </Alert>
       )}
       {observations.isSuccess && !items.length && (
-        <p>{t("ai.observations.empty")}</p>
+        <Empty>
+          <EmptyDescription>{t("ai.observations.empty")}</EmptyDescription>
+        </Empty>
       )}
       {items.map((item) => (
-        <details key={item.invocationId} className="rounded-lg border p-3">
-          <summary className="cursor-pointer break-all text-sm">
+        <Collapsible key={item.invocationId} className="rounded-lg border p-3">
+          <CollapsibleTrigger
+            render={<Button type="button" variant="ghost" />}
+            className="h-auto w-full justify-between whitespace-normal text-start break-all [&[aria-expanded=true]>svg]:rotate-180"
+          >
             {t("ai.observations.summary", {
               application: item.applicationId,
               component: item.componentId,
@@ -198,68 +221,71 @@ export function ComponentObservations() {
                 ms: formatNumber.format(item.durationMs),
               }),
             })}
-          </summary>
-          <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 break-all text-sm">
-            <dt>{t("ai.observations.pageId")}</dt>
-            <dd>
-              {t("ai.observations.location", {
-                page: item.pageId,
-                scene: item.sceneId,
-              })}
-            </dd>
-            <dt>{t("ai.observations.call")}</dt>
-            <dd>{item.invocationId}</dd>
-            <dt>{t("ai.observations.trace")}</dt>
-            <dd>{item.traceId}</dd>
-            <dt>{t("ai.observations.configuration")}</dt>
-            <dd>{item.configurationVersion}</dd>
-            {item.model && (
-              <>
-                <dt>{t("ai.observations.model")}</dt>
-                <dd>
-                  {t("ai.observations.modelRevision", {
-                    model: item.model,
-                    revision: item.modelConfiguration,
-                  })}
-                </dd>
-              </>
-            )}
-            {item.errorCode && (
-              <>
-                <dt>{t("ai.observations.error")}</dt>
-                <dd>
-                  {t("ai.observations.errorDetail", {
-                    phase: t(
-                      item.phase === "model"
-                        ? "ai.observations.modelPhase"
-                        : `ai.observations.${item.phase}`,
-                    ),
-                    code: item.errorCode,
-                  })}
-                </dd>
-              </>
-            )}
-            {item.componentKind === "form" && (
-              <>
-                <dt>{t("ai.observations.adoption")}</dt>
-                <dd>{t("ai.observations.adoptionCounts", item)}</dd>
-              </>
-            )}
-            {item.rating && (
-              <>
-                <dt>{t("ai.observations.rating")}</dt>
-                <dd>
-                  {item.reason
-                    ? t("ai.observations.ratingDetail", {
-                        rating: t(`ai.feedback.${item.rating}`),
-                        reason: t(`ai.feedback.${item.reason}`),
-                      })
-                    : t(`ai.feedback.${item.rating}`)}
-                </dd>
-              </>
-            )}
-          </dl>
-        </details>
+            <ChevronDown aria-hidden />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 break-all text-sm">
+              <dt>{t("ai.observations.pageId")}</dt>
+              <dd>
+                {t("ai.observations.location", {
+                  page: item.pageId,
+                  scene: item.sceneId,
+                })}
+              </dd>
+              <dt>{t("ai.observations.call")}</dt>
+              <dd>{item.invocationId}</dd>
+              <dt>{t("ai.observations.trace")}</dt>
+              <dd>{item.traceId}</dd>
+              <dt>{t("ai.observations.configuration")}</dt>
+              <dd>{item.configurationVersion}</dd>
+              {item.model && (
+                <>
+                  <dt>{t("ai.observations.model")}</dt>
+                  <dd>
+                    {t("ai.observations.modelRevision", {
+                      model: item.model,
+                      revision: item.modelConfiguration,
+                    })}
+                  </dd>
+                </>
+              )}
+              {item.errorCode && (
+                <>
+                  <dt>{t("ai.observations.error")}</dt>
+                  <dd>
+                    {t("ai.observations.errorDetail", {
+                      phase: t(
+                        item.phase === "model"
+                          ? "ai.observations.modelPhase"
+                          : `ai.observations.${item.phase}`,
+                      ),
+                      code: item.errorCode,
+                    })}
+                  </dd>
+                </>
+              )}
+              {item.componentKind === "form" && (
+                <>
+                  <dt>{t("ai.observations.adoption")}</dt>
+                  <dd>{t("ai.observations.adoptionCounts", item)}</dd>
+                </>
+              )}
+              {item.rating && (
+                <>
+                  <dt>{t("ai.observations.rating")}</dt>
+                  <dd>
+                    {item.reason
+                      ? t("ai.observations.ratingDetail", {
+                          rating: t(`ai.feedback.${item.rating}`),
+                          reason: t(`ai.feedback.${item.reason}`),
+                        })
+                      : t(`ai.feedback.${item.rating}`)}
+                  </dd>
+                </>
+              )}
+            </dl>
+          </CollapsibleContent>
+        </Collapsible>
       ))}
     </div>
   );

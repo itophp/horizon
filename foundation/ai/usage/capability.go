@@ -67,7 +67,7 @@ func Entries(core *governance.Core) []registry.Entry {
 			Description: "Read model request usage within the authorized tenant and identity scope.",
 			Domain:      "aiUsage", Entity: "ai_model_usage", Permission: permission, ReadOnly: true, TransientResult: true,
 			Layer: contracts.LayerAtomic, Kind: contracts.KindSQL, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
-			AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI}, Executor: "go:" + name, Input: usageInput(spec.action), Output: spec.output}
+			Executor: "go:" + name, Input: usageInput(spec.action), Output: spec.output}
 		entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 			data, err := query(ctx, core, name, spec.action, in)
 			return contracts.Output{Data: data}, err

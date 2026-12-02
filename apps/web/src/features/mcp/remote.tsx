@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import "./mcp.css";
 import "@/features/webmcp/webmcp.css";
 import {
@@ -24,6 +25,7 @@ import { ApiError } from "@/api/client/request";
 import { useAuth } from "@/features/identity/auth";
 import { EditorDialog } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 const schema = z.object({
@@ -73,12 +75,12 @@ function failureText(error: unknown, t: TFunction) {
   return t(`failure.${known.includes(code) ? code : "unknown"}`);
 }
 
-function FieldError({ id, message }: { id: string; message?: string }) {
+function RemoteFieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <small id={id} className="field-error" role="alert">
+    <FieldError render={<small />} id={id} className="field-error">
       {message}
-    </small>
+    </FieldError>
   );
 }
 
@@ -263,7 +265,7 @@ export function RemoteMcpSection({
     <div className="webmcp-stack">
       <p className="muted-text">{t("description")}</p>
       <p className="muted-text">{t("dynamicTools")}</p>
-      <section className="admin-panel webmcp-section">
+      <Card render={<section />} variant="flush" className="webmcp-section">
         <div className="mcp-token-head">
           <div>
             <h2>{t("tokens")}</h2>
@@ -313,7 +315,7 @@ export function RemoteMcpSection({
                 aria-describedby={errors.name ? "mcp-name-error" : undefined}
                 {...form.register("name")}
               />
-              <FieldError
+              <RemoteFieldError
                 id="mcp-name-error"
                 message={errors.name ? t("validation.name") : undefined}
               />
@@ -329,7 +331,7 @@ export function RemoteMcpSection({
                 aria-describedby={errors.days ? "mcp-days-error" : undefined}
                 {...form.register("days", { valueAsNumber: true })}
               />
-              <FieldError
+              <RemoteFieldError
                 id="mcp-days-error"
                 message={errors.days ? t("validation.days") : undefined}
               />
@@ -346,16 +348,16 @@ export function RemoteMcpSection({
                 }
                 {...form.register("password")}
               />
-              <FieldError
+              <RemoteFieldError
                 id="mcp-password-error"
                 message={errors.password ? t("validation.password") : undefined}
               />
             </div>
             <p>{t("dynamicTools")}</p>
             {create.isError && (
-              <p role="alert" className="form-error">
+              <FieldError className="form-error">
                 {failureText(create.error, t)}
-              </p>
+              </FieldError>
             )}
             <div className="mcp-dialog-actions">
               <Button
@@ -440,7 +442,7 @@ export function RemoteMcpSection({
                 }
                 {...confirmForm.register("password")}
               />
-              <FieldError
+              <RemoteFieldError
                 id="mcp-confirm-password-error"
                 message={
                   confirmForm.formState.errors.password
@@ -450,9 +452,9 @@ export function RemoteMcpSection({
               />
             </div>
             {(rotate.isError || revoke.isError) && (
-              <p role="alert" className="form-error">
+              <FieldError className="form-error">
                 {failureText(rotate.error ?? revoke.error, t)}
-              </p>
+              </FieldError>
             )}
             <div className="mcp-dialog-actions">
               <Button
@@ -500,7 +502,7 @@ export function RemoteMcpSection({
                 }
                 {...adminForm.register("id", { valueAsNumber: true })}
               />
-              <FieldError
+              <RemoteFieldError
                 id="mcp-emergency-id-error"
                 message={
                   adminForm.formState.errors.id ? t("validation.id") : undefined
@@ -523,7 +525,7 @@ export function RemoteMcpSection({
                 }
                 {...adminForm.register("password")}
               />
-              <FieldError
+              <RemoteFieldError
                 id="mcp-emergency-password-error"
                 message={
                   adminForm.formState.errors.password
@@ -533,9 +535,9 @@ export function RemoteMcpSection({
               />
             </div>
             {adminRevoke.isError && (
-              <p role="alert" className="form-error">
+              <FieldError className="form-error">
                 {failureText(adminRevoke.error, t)}
-              </p>
+              </FieldError>
             )}
             <div className="mcp-dialog-actions">
               <Button
@@ -556,13 +558,13 @@ export function RemoteMcpSection({
             {t("emergencyDone")}
           </p>
         )}
-      </section>
-      <section className="admin-panel webmcp-section">
+      </Card>
+      <Card render={<section />} variant="flush" className="webmcp-section">
         <h2>{t("connect")}</h2>
         <p>{t("import")}</p>
         <pre className="webmcp-code">{`[mcp_servers.baseline-business]\nurl = "${window.location.origin}/mcp"\nbearer_token_env_var = "BASELINE_MCP_TOKEN"`}</pre>
-      </section>
-      <section className="admin-panel webmcp-section">
+      </Card>
+      <Card render={<section />} variant="flush" className="webmcp-section">
         <h2>{t("workbuddy")}</h2>
         <p>{t("workbuddyHelp")}</p>
         <pre className="webmcp-code">
@@ -580,8 +582,8 @@ export function RemoteMcpSection({
             2,
           )}
         </pre>
-      </section>
-      <section className="admin-panel webmcp-section">
+      </Card>
+      <Card render={<section />} variant="flush" className="webmcp-section">
         <h2>{t("helper")}</h2>
         <p>{t("helperHelp")}</p>
         <code className="webmcp-code mcp-helper-command">{`MCP_BUSINESS_URL=${window.location.origin}/mcp pnpm mcp:helper`}</code>
@@ -647,7 +649,7 @@ export function RemoteMcpSection({
           </div>
         </EditorDialog>
         <p role="status">{t(`helperStatus.${helperStatus}`)}</p>
-      </section>
+      </Card>
     </div>
   );
 }

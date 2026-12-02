@@ -1,3 +1,9 @@
+import { Alert } from "@/components/ui/alert";
+import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Empty } from "@/components/ui/empty";
+import { PageControls } from "@/components/shared/page-controls";
+import common from "@/i18n/locales/zh-CN/common.json";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -64,7 +70,7 @@ import "./preview.css";
 const language = createInstance();
 void language.init({
   lng: "zh-CN",
-  resources: { "zh-CN": { admin: { actions: { close: c.close } } } },
+  resources: { "zh-CN": { common, admin: { actions: { close: c.close } } } },
 });
 function StateBadge({ status }: { status: string }) {
   return (
@@ -146,8 +152,12 @@ function App() {
     </DropdownMenu>
   );
   return (
-    <div className="design-app">
-      <aside className={nav ? "design-sidebar is-open" : "design-sidebar"}>
+    <SidebarProvider className="design-app">
+      <Sidebar
+        collapsible="none"
+        role="complementary"
+        className={nav ? "design-sidebar is-open" : "design-sidebar"}
+      >
         <a className="design-brand" href="/ui-preview.html">
           <span>
             <Layers size={21} />
@@ -184,9 +194,9 @@ function App() {
                 <Icon size={18} />
                 {label}
                 {i === 2 && (
-                  <span className="nav-count">
+                  <Badge variant="outline" className="nav-count">
                     {rows.filter((r) => r.status === c.review).length}
-                  </span>
+                  </Badge>
                 )}
               </Button>
             );
@@ -207,7 +217,11 @@ function App() {
             {c.settings}
           </Button>
           <div className="profile">
-            <span className="avatar">{c.account}</span>
+            <Avatar className="avatar">
+              <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                {c.account}
+              </AvatarFallback>
+            </Avatar>
             <div>
               <strong>{c.accountName}</strong>
               <small>{c.role}</small>
@@ -215,7 +229,7 @@ function App() {
             <ChevronDown size={14} />
           </div>
         </div>
-      </aside>
+      </Sidebar>
       <div className="design-workspace">
         <header className="design-topbar">
           <div>
@@ -247,7 +261,11 @@ function App() {
             >
               <Bell size={18} />
             </Button>
-            <span className="avatar small">{c.account}</span>
+            <Avatar className="avatar small">
+              <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                {c.account}
+              </AvatarFallback>
+            </Avatar>
           </div>
         </header>
         <main>
@@ -415,7 +433,7 @@ function App() {
                   </div>
                 )}
                 {visible.length === 0 ? (
-                  <div className="design-empty">
+                  <Empty className="design-empty">
                     <Search size={28} />
                     <h2>{c.empty}</h2>
                     <p>{c.emptyHint}</p>
@@ -429,7 +447,7 @@ function App() {
                     >
                       {c.reset}
                     </Button>
-                  </div>
+                  </Empty>
                 ) : grid ? (
                   <div className="article-grid">
                     {visible.map((row) => (
@@ -448,7 +466,11 @@ function App() {
                         </Button>
                         <p>{row.summary}</p>
                         <footer>
-                          <span className="avatar small">{row.initials}</span>
+                          <Avatar className="avatar small">
+                            <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                              {row.initials}
+                            </AvatarFallback>
+                          </Avatar>
                           <span>{row.author}</span>
                           <small>{row.date.slice(5)}</small>
                           {actions(row)}
@@ -520,9 +542,11 @@ function App() {
                             {showAuthor && (
                               <TableCell>
                                 <span className={`author author-${row.id % 3}`}>
-                                  <span className="avatar small">
-                                    {row.initials}
-                                  </span>
+                                  <Avatar className="avatar small">
+                                    <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                                      {row.initials}
+                                    </AvatarFallback>
+                                  </Avatar>
                                   {row.author}
                                 </span>
                               </TableCell>
@@ -538,20 +562,13 @@ function App() {
                     </Table>
                   </div>
                 )}
-                <footer className="content-footer">
-                  <span>
-                    {visible.length} {c.total}
-                  </span>
-                  <div>
-                    <span>{c.page}</span>
-                    <Button variant="outline" disabled>
-                      {c.previous}
-                    </Button>
-                    <Button variant="outline" disabled>
-                      {c.next}
-                    </Button>
-                  </div>
-                </footer>
+                <PageControls
+                  className="content-footer"
+                  summary={`${visible.length} ${c.total}`}
+                  current={c.page}
+                  previous={{ label: c.previous, disabled: true }}
+                  next={{ label: c.next, disabled: true }}
+                />
               </TabsContent>
             </Tabs>
           </section>
@@ -581,7 +598,11 @@ function App() {
                 <div>
                   <StateBadge status={detail.status} />
                   <span className="author">
-                    <span className="avatar small">{detail.initials}</span>
+                    <Avatar className="avatar small">
+                      <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                        {detail.initials}
+                      </AvatarFallback>
+                    </Avatar>
                     {detail.author}
                   </span>
                   <span>
@@ -699,7 +720,7 @@ function App() {
         </DialogContent>
       </Dialog>
       {notice && (
-        <div className="preview-toast" role="status">
+        <Alert className="preview-toast w-auto" role="status">
           <Check size={17} />
           {notice}
           <Button
@@ -710,9 +731,9 @@ function App() {
           >
             <X size={14} />
           </Button>
-        </div>
+        </Alert>
       )}
-    </div>
+    </SidebarProvider>
   );
 }
 createRoot(document.getElementById("root")!).render(

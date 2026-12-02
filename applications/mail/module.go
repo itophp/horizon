@@ -34,6 +34,7 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: mailboxDisableDefinition(), Handler: contracts.Handler{ExecuteTx: m.disableMailbox}},
 		{Definition: connectionTestDefinition(), Handler: contracts.Handler{ExecuteTx: m.testConnection}},
 		{Definition: messageListDefinition(), Handler: contracts.Handler{Execute: m.listMessages}},
+		{Definition: unreadCountDefinition(), Handler: contracts.Handler{Execute: m.unreadCount}},
 		{Definition: messageGetDefinition(), Handler: contracts.Handler{Execute: m.getMessage}},
 		{Definition: recentAnalysisDefinition(), Handler: contracts.Handler{Execute: m.recommendRecent}},
 		{Definition: messageAnalysisDefinition(), Handler: contracts.Handler{Execute: m.analyzeMessage}},

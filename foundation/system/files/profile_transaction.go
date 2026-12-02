@@ -86,12 +86,21 @@ func (s *Service) CreateBoundInTx(ctx context.Context, tx pgx.Tx, p *identity.Pr
 		_ = cleanup(context.WithoutCancel(ctx))
 		return dbgen.GovFileRow{}, nil, err
 	}
-	row, err := service.Q.GovFile(ctx, dbgen.GovFileParams{TenantID: p.TenantID, ID: id, AllData: false, OwnID: p.Account.ID})
+	row, err := service.OwnedBoundFile(ctx, p, id, purpose)
 	if err != nil {
 		_ = cleanup(context.WithoutCancel(ctx))
 		return dbgen.GovFileRow{}, nil, err
 	}
 	return row, cleanup, nil
+}
+
+// OwnedBoundFile loads metadata scoped to the trusted caller and the business
+// purpose selected by the calling module. The module authorizes the action.
+func (s *Service) OwnedBoundFile(ctx context.Context, p *identity.Principal, id int64, purpose string) (dbgen.GovFileRow, error) {
+	row, err := s.Q.GovOwnedFileByPurpose(ctx, dbgen.GovOwnedFileByPurposeParams{
+		TenantID: p.TenantID, ID: id, OwnerID: p.Account.ID, Purpose: purpose,
+	})
+	return dbgen.GovFileRow(row), err
 }
 
 // ReadBound returns the bytes of a file after the calling business module has

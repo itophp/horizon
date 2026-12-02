@@ -29,6 +29,7 @@ const usage = `horizon-cli
   env configure
   start|stop|restart|status [all|frontend|backend] [--json]
   commands [--json]
+  check-change-scope [--staged | --base <ref>] [--allow-foundation]
   test-e2e|ci [Playwright arguments...]
   test-e2e-changed [--dry-run]
 
@@ -57,7 +58,7 @@ func run(args []string) error {
 	args = slices.DeleteFunc(args, func(arg string) bool { return arg == "--json" })
 	if len(args) == 0 || slices.Contains([]string{"help", "-h", "--help"}, args[0]) {
 		fmt.Println(usage)
-		fmt.Println("\nProject commands:", strings.Join(projectCommandNames(), ", "))
+		fmt.Println("\nProject commands:", strings.Join(projectCommandNames(projectTasks), ", "))
 		return nil
 	}
 	switch args[0] {
@@ -65,7 +66,7 @@ func run(args []string) error {
 		if len(args) != 1 {
 			return fmt.Errorf("usage: horizon-cli commands [--json]")
 		}
-		return printJSON(projectCommandNames())
+		return printJSON(projectCommandNames(projectTasks))
 	case "_supervise":
 		return supervise(args[1:])
 	case "plugin":

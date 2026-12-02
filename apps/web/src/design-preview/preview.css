@@ -604,30 +604,8 @@ h1 {
   height: 29px;
 }
 .content-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   border-top: 1px solid #edf0f3;
   padding: 16px 24px;
-  font-size: 10px;
-  color: #9ba2ad;
-}
-.content-footer > div {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.content-footer > div > span {
-  margin-right: 12px;
-}
-.content-footer button {
-  font-size: 10px;
-  height: 28px;
-  background: #fff;
-  border-color: #e6e9ed;
-  box-shadow: none;
-  padding: 0 9px;
-  color: #8f98a4;
 }
 .preview-footnote {
   font-size: 10px;
@@ -1005,9 +983,6 @@ h1 {
   }
   .content-footer {
     padding: 14px 16px;
-  }
-  .content-footer > div > span {
-    display: none;
   }
   .article-grid {
     padding: 0 16px 16px;

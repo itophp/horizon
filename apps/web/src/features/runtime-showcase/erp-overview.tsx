@@ -1,3 +1,11 @@
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import { CartesianGrid, Line, LineChart, YAxis } from "recharts";
 import { useTranslation } from "react-i18next";
 import {
   Card,
@@ -47,51 +55,42 @@ export function ErpOverview({
             <CardDescription>{t("erpWeek")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="erp-chart-legend">
-              <span>{t("erpSales")}</span>
-              <span>{t("erpPurchases")}</span>
-            </div>
-            <svg
-              viewBox="0 0 640 200"
+            <ChartContainer
               className="erp-chart"
-              role="img"
               aria-label={t("erpTrend")}
+              config={{
+                sales: { label: t("erpSales"), color: "var(--app-green)" },
+                purchases: {
+                  label: t("erpPurchases"),
+                  color: "var(--muted-foreground)",
+                },
+              }}
             >
-              <title>{t("erpTrend")}</title>
-              {[0, 50, 100, 150].map((n) => (
-                <g key={n}>
-                  <line
-                    x1="35"
-                    x2="620"
-                    y1={175 - n}
-                    y2={175 - n}
-                    stroke="var(--border)"
-                  />
-                  <text
-                    x="2"
-                    y={180 - n}
-                    fontSize="10"
-                    fill="var(--muted-foreground)"
-                  >
-                    {n * 2}
-                  </text>
-                </g>
-              ))}
-              {[
-                ["var(--app-green)", [56, 72, 65, 98, 115, 142]],
-                ["var(--muted-foreground)", [32, 50, 45, 68, 76, 92]],
-              ].map(([color, values]) => (
-                <polyline
-                  key={String(color)}
-                  points={(values as number[])
-                    .map((v, i) => `${40 + i * 112},${175 - v}`)
-                    .join(" ")}
-                  fill="none"
-                  stroke={String(color)}
-                  strokeWidth="3"
+              <LineChart
+                accessibilityLayer
+                data={[56, 72, 65, 98, 115, 142].map((sales, index) => ({
+                  sales: sales * 2,
+                  purchases: [32, 50, 45, 68, 76, 92][index] * 2,
+                }))}
+              >
+                <CartesianGrid vertical={false} />
+                <YAxis width={38} tickLine={false} axisLine={false} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Line
+                  dataKey="sales"
+                  stroke="var(--color-sales)"
+                  strokeWidth={2}
+                  isAnimationActive={false}
                 />
-              ))}
-            </svg>
+                <Line
+                  dataKey="purchases"
+                  stroke="var(--color-purchases)"
+                  strokeWidth={2}
+                  isAnimationActive={false}
+                />
+              </LineChart>
+            </ChartContainer>
           </CardContent>
         </Card>
         <Card>

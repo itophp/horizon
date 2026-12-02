@@ -1,5 +1,7 @@
+import { EmptyDescription } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -50,6 +52,7 @@ import {
   type ComponentRendererProps,
 } from "./component-registry";
 import type { Expression } from "./types";
+import { withoutLegacyPanelClass } from "./legacy-panel-class";
 import { useRuntimeTableColumns } from "./table-columns";
 
 export const contentIcons = {
@@ -558,7 +561,9 @@ export function ContentTable({
         </div>
       ) : (
         typeof props.emptyKey === "string" && (
-          <p className="gov-empty">{t(props.emptyKey)}</p>
+          <EmptyDescription className="gov-empty">
+            {t(props.emptyKey)}
+          </EmptyDescription>
         )
       )}
     </>
@@ -612,15 +617,13 @@ export function CardComponent({ props, children }: ComponentRendererProps) {
   const titleKey = typeof props.titleKey === "string" ? props.titleKey : "";
   const descriptionKey =
     typeof props.descriptionKey === "string" ? props.descriptionKey : "";
+  const className =
+    typeof props.className === "string"
+      ? withoutLegacyPanelClass(props.className)
+      : "";
+  // The declared layout and its components own the content spacing.
   return (
-    <section
-      className={[
-        "admin-panel",
-        typeof props.className === "string" ? props.className : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
+    <Card render={<section />} variant="flush" className={className}>
       {(titleKey || descriptionKey) && (
         <header className="panel-heading">
           <div>
@@ -630,6 +633,6 @@ export function CardComponent({ props, children }: ComponentRendererProps) {
         </header>
       )}
       {children}
-    </section>
+    </Card>
   );
 }

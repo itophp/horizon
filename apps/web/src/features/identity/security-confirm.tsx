@@ -1,9 +1,10 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
-import { Check, LoaderCircle, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EditorDialog, ErrorBanner } from "./shared";
@@ -124,7 +125,7 @@ export function SecurityConfirm({
           </Button>
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? (
-              <LoaderCircle className="animate-spin" />
+              <Spinner aria-hidden className="animate-spin" />
             ) : (
               <Check />
             )}

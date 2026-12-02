@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import type { ReactNode } from "react";
 export function Choice({
   labelKey,
@@ -39,9 +40,9 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="sc-panel">
+    <Card render={<section />} variant="flush" className="sc-panel">
       <h2>{title}</h2>
       {children}
-    </section>
+    </Card>
   );
 }

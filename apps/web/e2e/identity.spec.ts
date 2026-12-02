@@ -87,17 +87,21 @@ test("session protection, compact login, theme persistence and logout @smoke", a
   );
   await signIn(page, "Account management");
   await expect(page).toHaveURL(/\/accounts$/);
-  await page.getByRole("link", { name: "Statistics", exact: true }).click();
-  await expect(page).toHaveURL(/\/analytics$/);
   await expect(
-    page.getByRole("heading", { name: "Data statistics", exact: true }),
+    page.getByRole("link", { name: "Statistics", exact: true }),
+  ).toHaveCount(0);
+  await page.goto("/analytics");
+  await expect(page).toHaveURL(/\/ai$/);
+  await page.goto("/account-security");
+  await expect(
+    page.getByRole("heading", { name: "Account security", exact: true }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.getByRole("button", { name: "Switch appearance" }).click();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Data statistics", exact: true }),
+    page.getByRole("heading", { name: "Account security", exact: true }),
   ).toBeVisible();
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await page.locator(".sidebar-profile").click();

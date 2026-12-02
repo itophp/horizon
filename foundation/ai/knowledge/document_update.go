@@ -30,9 +30,8 @@ func updateDefinition() contracts.Definition {
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalConfirm,
 		Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+document"},
 		Executor:    "go:knowledge.update", Tags: []string{"knowledge", "write", "agent", contracts.TagSealedApprovalInput},
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAPI, contracts.OriginAgent, contracts.OriginApproval},
-		InputAccess:    []contracts.FieldAccess{{Path: "id", Permission: "knowledge.read"}},
-		SuccessEvents:  []string{DocumentUpdated},
+		InputAccess:   []contracts.FieldAccess{{Path: "id", Permission: "knowledge.read"}},
+		SuccessEvents: []string{DocumentUpdated},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"id": contracts.Int(1, maxDocumentID), "expectedVersion": contracts.Str(0, 32),
 			"title": contracts.Str(1, 200), "content": contracts.Str(1, 100000),

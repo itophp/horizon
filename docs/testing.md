@@ -19,14 +19,17 @@
 
 | 命令 | 作用 | 何时执行 |
 |---|---|---|
-| ./horizon-cli check-rules | 规则/Skill 元数据、目录范围、引用、命令路由及检查器正/负路径 | 文档/规则变更；所有代码交付前 |
-| ./horizon-cli ci-fast | check-rules + 格式 + ESLint/Go vet + TypeScript + Vitest/Go/HTTP + i18n keys + 生成一致性 + 构建 | 代码批次阶段验收统一执行一次；不需要 DB/浏览器 |
+| ./horizon-cli check-rules | 规则清单、检查器回归、E2E 路由映射及 Web lint 规则用例 | 文档或规则变更，以及代码批次验收 |
+| ./horizon-cli check-rule-inventory | 使用 Git 查规则文件，解析 Skill 元数据、Markdown 本地链接和章节锚点，核对 CLI 命令路由 | 需要独立验证规则清单时执行 |
+| ./horizon-cli check-change-scope | 根据选定的 Git 范围识别 `foundation/` 改动 | 交付范围单独审核，支持工作区、暂存区和已提交差异。[用法](development-rules.md#执行检查) |
+| ./horizon-cli check-badge-providers | 部署定义组装及徽标计数能力的 Agent 来源资格 | 改徽标定义或计数能力时单独执行。运行时授权、聚合范围和渲染行为另测。[功能验收](application-feature-standards.md#检查命令与证据) |
+| ./horizon-cli ci-fast | check-rules、格式、ESLint/Go vet、TypeScript、Vitest/Go/HTTP、i18n keys、生成一致性、实体、流程和构建 | 代码批次阶段验收统一执行一次；不需要 DB/浏览器。`check-generated` 会在当前工作树重新生成，需保护原文件时使用隔离副本 |
 | ./horizon-cli test-integration | 隔离真实 PostgreSQL、迁移、约束、scope、事务与并发 | SQL、Repository、事务或权限范围改动 |
 | ./horizon-cli test-security | 认证/授权/config/scope/HTTP 单元负向用例 + 数据库范围/字段投影/撤销 | 受保护端点、身份、权限、租户、敏感字段及配置边界变更 |
 | ./horizon-cli test-iam-migration-drill | 隔离 schema 的旧库备份、升级、恢复、数据/序列对比与再次升级 | IAM 发布前演练；需匹配 PostgreSQL 版本的客户端或显式指定本地容器 |
-| ./horizon-cli test-e2e | 真实 Go + 生产构建 preview 的关键流程，失败 screenshot/trace 和诊断 | 全量集合：暂停，须用户当轮明确授权才执行；需指定相关 spec |
-| ./horizon-cli test-e2e-changed | 按 git 改动映射到相关 spec 文件；纯文档/规则改动直接不启动浏览器 | 唯一默认可用的浏览器入口：只跑映射命中的模块 spec |
-| ./horizon-cli test-e2e-smoke | `@smoke` 两条最便宜链路：API→SDK→UI、登录会话与主题持久化 | 默认不用；映射未命中且用户当轮要求旁证时才启，须说明理由 |
+| ./horizon-cli test-e2e | 真实 Go + 生产构建 preview 的关键流程，失败 screenshot/trace 和诊断 | 默认暂停；需要旁证时指定映射命中的单个 spec，全量需用户当轮明确授权 |
+| ./horizon-cli test-e2e-changed --dry-run | 按 Git 改动打印 spec 映射 | 选取单个相关 spec 时使用；无映射则记录未覆盖 |
+| ./horizon-cli test-e2e-smoke | `@smoke` 标记的代表性业务链路 | 当前暂停，映射未命中时记录未覆盖 |
 | ./horizon-cli test-e2e-parallel | 默认栈与 governance 栈并行，覆盖与 test-e2e 相同的文件 | 全量集合：与 test-e2e 同样需明确授权 |
 | ./horizon-cli ci | ci-fast → integration → E2E，顺序执行 | 发布候选且已取得全量 E2E 授权；否则只跑其非浏览器部分 |
 
@@ -42,7 +45,7 @@
 
 ### 浏览器集合的加速入口
 
-`test-e2e-changed`、`test-e2e-smoke` 与 `test-e2e-parallel` 只为缩短等待，不等于全量：只有 `./horizon-cli test-e2e` 和 `./horizon-cli ci` 代表完整浏览器集合。用前两个交付时必须写明选中的文件、未重跑的集合和理由，不能宣称全量通过。在 E2E 暂停期内只有 `test-e2e-changed` 默认可用，`test-e2e-smoke` 需要理由，`test-e2e-parallel` 与 `./horizon-cli test-e2e` 需要授权。
+E2E 默认暂停。需要模块旁证时，用 `test-e2e-changed --dry-run` 查看映射，再用 `test-e2e <spec>` 运行单个对应文件，汇报具体文件和未覆盖集合。未指定 spec 的 `test-e2e`、`test-e2e-parallel` 和默认 `ci` 需用户当轮明确授权。远程工作流由用户手动触发。
 
 - 映射表在 `scripts/e2e-changed.mjs`：`features/<模块>` 对应同名 spec，`src/{api,i18n,app,lib,components}`、`design/` 与 `runtime/server` 对应 foundation，改了 spec 就跑该 spec；无映射的路径（如迁移 SQL）会被列出并退回 `@smoke`，不会静默扩成全集。暂停期内退回 `@smoke` 视为映射未命中，不跑浏览器，在汇报中记未覆盖。`node scripts/e2e-changed.mjs --dry-run` 只打印选择结果。
 - `@smoke` 用 Playwright 标题后缀标记，选择标准是“单文件内最便宜且真的跨层”，不把慢用例塞进快速集。
@@ -65,13 +68,33 @@
 
 CI 先运行 ci-fast，再数据库，再浏览器。依赖/工具缺失应失败；失败报告保留 artifacts。`./horizon-cli ci` 本地通过不等于 GitHub Actions 已执行。
 
-IAM 备份恢复使用 `./horizon-cli test-iam-migration-drill`，独立于默认 `integration` build tag，以免普通数据库测试隐式要求备份工具。设置隔离本地 `TEST_DATABASE_URL`，并安装匹配服务端版本的 PostgreSQL 客户端；使用仓库 Docker 服务时可设置 `IAM_DRILL_CONTAINER=xxh-baseline-postgres-1`。未安装客户端、连接非 loopback、备份/恢复失败或数据不一致均失败，不跳过。演练只操作测试唯一 schema，包含 identity 序列；不备份整个提供的数据库。范围与实际结果见 [IAM 实施记录](iam-implementation.md#可重复备份恢复演练)。
+IAM 备份恢复使用 `./horizon-cli test-iam-migration-drill`，独立于默认 `integration` build tag，以免普通数据库测试隐式要求备份工具。设置隔离本地 `TEST_DATABASE_URL`，并安装匹配服务端版本的 PostgreSQL 客户端；使用仓库 Docker 服务时可设置 `IAM_DRILL_CONTAINER=xxh-baseline-postgres-1`。未安装客户端、连接非 loopback、备份/恢复失败或数据不一致均失败，不跳过。演练只操作测试唯一 schema，包含 identity 序列；不备份整个提供的数据库。范围与实际结果见 [IAM 实施记录](iam-implementation.md#备份恢复执行方式)。
 
-## 规则与覆盖的边界
+## check-rules 校验内容
 
-check-rules 能检查结构完整与引用，不理解自然语言是否写对，也不能保证 Agent 服从。lint/key 检查能阻挡明确的硬编码或翻译遗漏，不能发现所有运行时拼接和语义错误。安全行为由负向测试与审查共同保障；没有可靠自动化实现的威胁评估/字段分类必须明确人工审查，不能写成“已自动保证”。
+从仓库执行 `./horizon-cli check-rules` 时，先运行 `go test ../internal/agentrules`（Go 工具的工作目录为 `foundation/`），再运行 `pnpm rules:check`。后者按顺序执行规则清单检查、范围脚本和 E2E 映射的回归、Web ESLint 规则回归。任一步失败即退出并保留失败状态。独立执行 `check-rules` 和 `check-rule-inventory` 使用进程环境，所需工具为 Go、Git、Node.js 和对应命令用到的 pnpm 依赖，无需项目 `.env`、数据库或浏览器。单独核对清单可用 `./horizon-cli check-rule-inventory` 或 `node scripts/check-agent-rules.mjs`。
 
-当前 rules profile 还执行 ESLint 项目规则的行为测试：允许翻译函数和技术属性；拒绝 JSX 静态可见文案、占位/辅助名称硬编码，以及 app/features/components 中绕过 SDK 的直接 fetch。它不能证明间接封装、动态消息和权限设计正确，仍要审查。
+### 规则清单与文件
+
+| 校验项 | 实际规则 |
+|---|---|
+| 清单格式 | `docs/agent-policy.json` 必须是合法 JSON，`schemaVersion` 为 `1`。拒绝未知字段、重复键、必填清单为空和清单项重复。根 `AGENTS.md` 和门禁映射为必填。 |
+| 规则发现 | 从 Git 工作树发现已跟踪和未被忽略的新 `AGENTS.md`，以及 `.agents/skills/` 下的 `SKILL.md`。实际规则与登记逐项对应。已删除规则应同步移出清单，登记在清单里的已忽略本地文件会报错。 |
+| 文件与作用域 | 已登记的规则和参考文件应存在、非空且是仓库内的普通文件。路径和符号链接解析后都须留在仓库内。每个目录的规则链只累计自身及祖先 `AGENTS.md`，上限为 32 KiB，按实际字节数计算。 |
+| Skill 元数据 | 每个 Skill 都要有合法且非空的 `name`、`description`、正文。名称与登记一致，所有权为 `project` 或 `upstream`。自产 Skill 使用 `baseline-` 前缀、同名目录，并提供可解析的 `agents/openai.yaml`。描述最长 1100 个字符，未完成的 `[TODO:` 占位会报错。 |
+| Markdown 引用 | 对已登记文档和 Skill 正文解析 Markdown 链接和图片，验证本地目标、`#章节` 和显式 HTML 锚点，支持引用式链接、中文、转义与含空格路径。代码块和行内代码按示例处理，HTTP、HTTPS、`mailto:` 和协议相对链接按外部引用处理。 |
+| 任务与门禁路由 | 任务 ID 唯一，每项的 `skills`、`instructions`、`tools`、`gates` 都要有非空且不重复的条目。Skill、目录规则和门禁必须存在于清单，门禁目标必须在当前 Horizon CLI 命令表中。`tools` 是说明项，任务路由检查只验证其清单结构。 |
+
+### 回归用例
+
+- **清单检查器**使用临时 Git 仓库和文档，覆盖规则链字节数、路径逃逸、Git 忽略语义、元数据、门禁路由和正确/错误的 Markdown 引用。
+- **范围检查脚本**使用临时 Git 仓库，验证普通应用变更放行、`foundation/` 变更拦截，以及暂存区、已提交差异、重命名、错误引用和已授权参数的行为。审查当前工作区或提交仍单独运行 `./horizon-cli check-change-scope`。
+- **E2E 映射**用路径样例验证功能、基础层和已改单文件的 spec 映射，并验证规则、文档、测试工具及无映射文件的处理。此步骤只运行映射用例。
+- **Web 规则**加载实际 ESLint 配置，验证规则沿用正确目录和错误级别。正常翻译、技术字段、文件/隐藏输入、UI 原语、测试文件和共享 SDK 请求按配置放行。静态可见文案和硬编码辅助名称、功能代码原生控件及应用层直接 `fetch` 按配置报错。
+
+全仓源码检查使用 `./horizon-cli lint`。实体、流程、生成物、徽标、真实访问授权和数据范围分别使用对应专项。自然语言规则、示例命令、未登记文档、外部链接以及间接调用的业务语义由审查核对。
+
+## 专项覆盖边界
 
 身份端到端服务使用 cmd/e2e：TEST_DATABASE_URL 必填，创建唯一 schema、迁移、测试专用管理员，并在退出时清理。不会初始化或覆写开发租户。浏览器验收包含登录保护、主题刷新保持、退出、组织/部门/角色创建、账号关联和独立范围保存、编辑与删除；后端集成覆盖六类范围、越权 ID、跨租户、CSRF、停用和密码重置。测试固定密码只用于隔离 schema。
 

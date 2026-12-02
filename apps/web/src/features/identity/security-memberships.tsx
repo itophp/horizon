@@ -1,16 +1,9 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import {
-  Check,
-  LoaderCircle,
-  LogIn,
-  Plus,
-  RefreshCw,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { Check, LogIn, Plus, RefreshCw, UserPlus, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -269,7 +262,7 @@ function AcceptInvitation({ onClose }: { onClose: () => void }) {
           </Button>
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? (
-              <LoaderCircle className="animate-spin" />
+              <Spinner aria-hidden className="animate-spin" />
             ) : (
               <Check />
             )}

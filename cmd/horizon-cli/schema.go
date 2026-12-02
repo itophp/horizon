@@ -30,6 +30,9 @@ func describeFields(schema *js.Schema, fields map[string]string) {
 			property.Description = description
 		}
 	}
+	for _, alternative := range schema.OneOf {
+		describeFields(alternative, fields)
+	}
 }
 
 // ForType rejects cycles. Give the recursive Runtime and capability types
@@ -63,6 +66,19 @@ func inferSchema(root reflect.Type, recursive map[string]reflect.Type) (*js.Sche
 			if tag != "omitempty" && tag != "omitzero" {
 				def.Required = append(def.Required, key)
 			}
+		}
+		if t == reflect.TypeFor[contracts.Schema]() {
+			// Schema.MarshalJSON emits either a typed schema or an anyOf union without outer constraints.
+			description := *def.Properties["description"]
+			confidential := *def.Properties["x-confidential"]
+			union := &js.Schema{
+				Type: "object", Required: []string{"anyOf"}, AdditionalProperties: &js.Schema{Not: &js.Schema{}},
+				Properties: map[string]*js.Schema{
+					"anyOf": def.Properties["anyOf"], "description": &description, "x-confidential": &confidential,
+				},
+			}
+			delete(def.Properties, "anyOf")
+			def = &js.Schema{OneOf: []*js.Schema{def, union}}
 		}
 		schema.Defs[name] = def
 	}
@@ -109,6 +125,7 @@ func schemaFor(kind string) (schemaGuide, error) {
 			"SuccessEvents":              "Event types produced on success.",
 			"Loggable":                   "Input fields allowed in audit projection.",
 			"TransientResult":            "Whether results are excluded from persistence and replay.",
+			"SecureInputFields":          "Input fields exchanged through the protected form before a call executes.",
 			"Layer":                      "Atomic action or orchestrating action.",
 			"Kind":                       "Executor category.",
 			"Reads":                      "Declared entity reads.",

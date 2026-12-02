@@ -292,6 +292,151 @@ beforeEach(async () => {
   api.execute.mockResolvedValue({ status: "succeeded" });
 });
 
+it("sends configured filters, keeps hidden defaults visible, and clears them without reapplying", async () => {
+  const user = userEvent.setup();
+  const filterProperties = (key: string, condition: string, type: string) => ({
+    type: "object",
+    required: ["key", "condition", "value"],
+    properties: {
+      key: { type: "string", enum: [key] },
+      condition: { type: "string", enum: [condition] },
+      value: { type },
+    },
+  });
+  const provider: ProtocolProvider = {
+    ...accountProvider,
+    input: [
+      {
+        target: "keyword",
+        value: expression({ kind: "path", path: "query.keyword" }),
+      },
+      {
+        target: "page",
+        value: expression({ kind: "path", path: "query.page" }),
+      },
+    ],
+    inputSchema: JSON.stringify({
+      type: "object",
+      properties: {
+        page: { type: "integer" },
+        filters: {
+          type: "array",
+          items: {
+            anyOf: [
+              filterProperties("name", "contains", "string"),
+              filterProperties("name", "notContains", "string"),
+              filterProperties("score", "gte", "integer"),
+            ],
+          },
+        },
+      },
+    }),
+    filters: [
+      {
+        key: "name",
+        labelKey: "projects:name",
+        valueType: "string",
+        conditions: ["contains", "notContains"],
+        defaultCondition: "notContains",
+        defaultVisible: true,
+        legacyQuery: "keyword",
+      },
+      {
+        key: "score",
+        labelKey: "projects:detail.taskTotal",
+        valueType: "number",
+        conditions: ["gte"],
+        defaultCondition: "gte",
+        defaultValue: 0,
+        defaultVisible: false,
+      },
+    ],
+  };
+  const list: PageV3 = {
+    ...page,
+    root: {
+      type: "layout",
+      layout: {
+        id: "root",
+        kind: "stack",
+        props: {},
+        data: [{ id: "list", provider: provider.id }],
+        children: [
+          {
+            type: "component",
+            component: {
+              id: "list",
+              kind: "table-panel",
+              version: "1.0",
+              data: "$list",
+              props: {
+                search: false,
+                columns: [{ name: "name", labelKey: "projects:name" }],
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
+  mount(
+    false,
+    list,
+    { ...application, pages: [list], providers: [provider] },
+    "/protocol?page=2&keyword=Alice",
+  );
+  await waitFor(() =>
+    expect(api.read).toHaveBeenCalledWith(
+      "test.account.list",
+      {
+        page: 2,
+        filters: [
+          { key: "name", condition: "contains", value: "Alice" },
+          { key: "score", condition: "gte", value: 0 },
+        ],
+      },
+      expect.any(AbortSignal),
+      "1.0.1",
+    ),
+  );
+  expect(screen.getByText("Total tasks is at least 0")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Total tasks" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "More filters" }));
+  expect(
+    screen.getByRole("button", { name: "Total tasks" }),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  await waitFor(() =>
+    expect(api.read).toHaveBeenLastCalledWith(
+      "test.account.list",
+      { filters: [] },
+      expect.any(AbortSignal),
+      "1.0.1",
+    ),
+  );
+  expect(
+    screen.queryByText("Total tasks is at least 0"),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Name" }));
+  await user.type(
+    await screen.findByRole("textbox", { name: "Value for Name" }),
+    "Bob",
+  );
+  await user.click(screen.getByRole("button", { name: "Apply filter" }));
+  await waitFor(() =>
+    expect(api.read).toHaveBeenLastCalledWith(
+      "test.account.list",
+      {
+        filters: [{ key: "name", condition: "notContains", value: "Bob" }],
+      },
+      expect.any(AbortSignal),
+      "1.0.1",
+    ),
+  );
+});
+
 it.each([
   [false, 12, 6],
   [true, 24, 18],
@@ -359,8 +504,36 @@ it("loads scoped provider data and renders it through registered components", as
   );
   const table = screen.getByRole("table");
   const layout = table.closest('[data-layout-id="table-panel"]');
-  expect(layout).not.toHaveClass("admin-panel");
-  expect(table.closest("section.admin-panel")?.parentElement).toBe(layout);
+  expect(layout).not.toHaveAttribute("data-slot", "card");
+  const card = table.closest('section[data-slot="card"]');
+  expect(card?.parentElement).toBe(layout);
+  expect(table.closest('[data-layout-id="table-content"]')?.parentElement).toBe(
+    card,
+  );
+});
+
+it("renders a published layout with the legacy panel class as a Card", () => {
+  const { container } = render(
+    <ProtocolRenderer
+      node={{
+        type: "layout",
+        layout: {
+          id: "legacy-layout",
+          kind: "grid",
+          props: { className: "admin-panel custom-layout", padding: "20px" },
+        },
+      }}
+      dataMap={{}}
+      dataIndex={{}}
+      registry={new ComponentRegistry()}
+      onEvent={vi.fn()}
+    />,
+  );
+  const card = container.querySelector('[data-layout-id="legacy-layout"]');
+  expect(card).toHaveAttribute("data-slot", "card");
+  expect(card).toHaveClass("custom-layout");
+  expect(card).not.toHaveClass("admin-panel");
+  expect(card).toHaveStyle({ padding: "20px" });
 });
 
 it("binds component events to protocol data variables", async () => {

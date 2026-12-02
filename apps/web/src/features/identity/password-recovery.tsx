@@ -1,7 +1,8 @@
+import { Spinner } from "@/components/ui/spinner";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, LoaderCircle, Mail, X } from "lucide-react";
+import { Check, Mail, X } from "lucide-react";
 import {
   applicationCompletePasswordReset,
   applicationRequestPasswordReset,
@@ -176,7 +177,7 @@ export function PasswordRecovery({
             </Button>
             <Button type="submit" disabled={busy}>
               {busy ? (
-                <LoaderCircle className="animate-spin" />
+                <Spinner aria-hidden className="animate-spin" />
               ) : stage === "request" ? (
                 <Mail />
               ) : (

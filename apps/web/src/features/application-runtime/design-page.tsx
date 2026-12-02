@@ -12,6 +12,7 @@ import {
 import { useSession } from "@/features/identity/auth";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TaskPanel } from "./task-panel";
 import { DesignVersion } from "./design-version";
@@ -146,7 +147,7 @@ export function ApplicationDesignPage() {
       </PageHeading>
       <div className="design-layout">
         <div className="design-main">
-          <section className="admin-panel">
+          <Card render={<section />} variant="flush">
             <header className="panel-heading">
               <div>
                 <h2>{t("design.workspace")}</h2>
@@ -159,7 +160,7 @@ export function ApplicationDesignPage() {
               canGenerate={canGenerate}
               onStarted={setRunId}
             />
-          </section>
+          </Card>
           {runId && <TaskPanel key={runId} runId={runId} />}
           {!isNew &&
             (current.isPending ? (
@@ -168,7 +169,11 @@ export function ApplicationDesignPage() {
               <ErrorBanner error={current.error} />
             ) : (
               current.data && (
-                <section className="admin-panel design-tabs">
+                <Card
+                  render={<section />}
+                  variant="flush"
+                  className="design-tabs"
+                >
                   <Tabs
                     value={tab}
                     onValueChange={(value) => updateTab(String(value))}
@@ -223,7 +228,7 @@ export function ApplicationDesignPage() {
                       )}
                     </TabsContent>
                   </Tabs>
-                </section>
+                </Card>
               )
             ))}
         </div>

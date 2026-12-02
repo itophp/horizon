@@ -1,6 +1,8 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -63,7 +65,7 @@ export function TreePanel({
     </Button>
   );
   return (
-    <aside className="admin-panel tree-panel">
+    <Card render={<aside />} variant="flush" className="tree-panel">
       <div className="tree-title">
         {titleIcon}
         {title}
@@ -98,7 +100,7 @@ export function TreePanel({
           {footnote}
         </div>
       )}
-    </aside>
+    </Card>
   );
 }
 
@@ -201,36 +203,26 @@ export function TreeTable<T>({
         </Table>
         {rows.length === 0 && (empty ?? null)}
       </div>
-      <div className="table-pagination">
-        <span>
-          {labels.range(
-            rows.length ? (current - 1) * pageSize + 1 : 0,
-            Math.min(current * pageSize, rows.length),
-            rows.length,
-          )}
-        </span>
-        <div>
-          <span>{labels.page(current, pages)}</span>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            disabled={current === 1}
-            aria-label={labels.previous}
-            onClick={() => setPage(current - 1)}
-          >
-            <ChevronLeft size={14} />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            disabled={current === pages}
-            aria-label={labels.next}
-            onClick={() => setPage(current + 1)}
-          >
-            <ChevronRight size={14} />
-          </Button>
-        </div>
-      </div>
+      <PageControls
+        className="table-pagination"
+        compact
+        summary={labels.range(
+          rows.length ? (current - 1) * pageSize + 1 : 0,
+          Math.min(current * pageSize, rows.length),
+          rows.length,
+        )}
+        current={labels.page(current, pages)}
+        previous={{
+          label: labels.previous,
+          disabled: current === 1,
+          onClick: () => setPage(current - 1),
+        }}
+        next={{
+          label: labels.next,
+          disabled: current === pages,
+          onClick: () => setPage(current + 1),
+        }}
+      />
     </>
   );
 }

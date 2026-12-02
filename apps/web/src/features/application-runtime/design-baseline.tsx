@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import {
   runtimeDefinitionBaselineListSchema,
@@ -43,7 +44,7 @@ export function DesignBaseline({
     <section className="design-baseline">
       <p className="design-tab-hint">{t("design.baselineHint")}</p>
       {conflicts.length > 0 && (
-        <div className="design-conflicts" role="alert">
+        <Alert variant="destructive" className="design-conflicts">
           <AlertTriangle size={15} />
           <div>
             <p>{t("design.conflicts")}</p>
@@ -55,7 +56,7 @@ export function DesignBaseline({
               ))}
             </ul>
           </div>
-        </div>
+        </Alert>
       )}
       <div className="design-field">
         <label>

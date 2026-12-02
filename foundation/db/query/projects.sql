@@ -19,6 +19,31 @@ WHERE p.tenant_id=sqlc.arg(tenant_id)
  AND (sqlc.arg(status_filter)::text = '' OR p.status = sqlc.arg(status_filter))
  AND (sqlc.arg(priority_filter)::text = '' OR p.priority = sqlc.arg(priority_filter))
  AND (sqlc.arg(keyword)::text = '' OR p.name ILIKE '%'||sqlc.arg(keyword)||'%' OR p.code ILIKE '%'||sqlc.arg(keyword)||'%')
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'name' THEN to_jsonb(p.name)
+     WHEN 'code' THEN to_jsonb(p.code)
+     WHEN 'status' THEN to_jsonb(p.status)
+     WHEN 'priority' THEN to_jsonb(p.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(p.due_date, 'YYYY-MM-DD'))
+     WHEN 'taskCount' THEN to_jsonb((SELECT count(*) FROM project_tasks pt WHERE pt.tenant_id=p.tenant_id AND pt.project_id=p.id))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.key='keyword' THEN
+       (strpos(lower(p.name), lower(f.value #>> '{}')) > 0 OR
+        strpos(lower(p.code), lower(f.value #>> '{}')) > 0) = (f.condition='contains')
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
 ORDER BY CASE WHEN sqlc.arg(sort_key)::text='name:asc' THEN p.name END ASC, p.id DESC LIMIT sqlc.arg(max_rows) OFFSET sqlc.arg(page_offset);
 
 -- name: ProjectCount :one
@@ -28,6 +53,31 @@ WHERE p.tenant_id=sqlc.arg(tenant_id)
  AND (sqlc.arg(status_filter)::text = '' OR p.status = sqlc.arg(status_filter))
  AND (sqlc.arg(priority_filter)::text = '' OR p.priority = sqlc.arg(priority_filter))
  AND (sqlc.arg(keyword)::text = '' OR p.name ILIKE '%'||sqlc.arg(keyword)||'%' OR p.code ILIKE '%'||sqlc.arg(keyword)||'%')
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'name' THEN to_jsonb(p.name)
+     WHEN 'code' THEN to_jsonb(p.code)
+     WHEN 'status' THEN to_jsonb(p.status)
+     WHEN 'priority' THEN to_jsonb(p.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(p.due_date, 'YYYY-MM-DD'))
+     WHEN 'taskCount' THEN to_jsonb((SELECT count(*) FROM project_tasks pt WHERE pt.tenant_id=p.tenant_id AND pt.project_id=p.id))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.key='keyword' THEN
+       (strpos(lower(p.name), lower(f.value #>> '{}')) > 0 OR
+        strpos(lower(p.code), lower(f.value #>> '{}')) > 0) = (f.condition='contains')
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
 ;
 
 -- name: ProjectGet :one
@@ -171,6 +221,26 @@ WHERE t.tenant_id=sqlc.arg(tenant_id) AND t.project_id=sqlc.arg(project_id)
  AND (sqlc.arg(assignee_filter)::bigint = 0 OR t.assignee_id = sqlc.arg(assignee_filter))
  AND (sqlc.arg(status_filter)::text = '' OR t.status = sqlc.arg(status_filter))
  AND (sqlc.arg(keyword)::text = '' OR strpos(lower(t.title),lower(sqlc.arg(keyword)))>0)
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'title' THEN to_jsonb(t.title)
+     WHEN 'status' THEN to_jsonb(t.status)
+     WHEN 'priority' THEN to_jsonb(t.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(t.due_date, 'YYYY-MM-DD'))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
 ORDER BY t.id DESC LIMIT sqlc.arg(max_rows) OFFSET sqlc.arg(page_offset);
 
 -- name: ProjectTaskCount :one
@@ -181,6 +251,26 @@ WHERE t.tenant_id=sqlc.arg(tenant_id) AND t.project_id=sqlc.arg(project_id)
  AND (sqlc.arg(assignee_filter)::bigint = 0 OR t.assignee_id = sqlc.arg(assignee_filter))
  AND (sqlc.arg(status_filter)::text = '' OR t.status = sqlc.arg(status_filter))
  AND (sqlc.arg(keyword)::text = '' OR strpos(lower(t.title),lower(sqlc.arg(keyword)))>0)
+ AND NOT EXISTS (
+   SELECT 1
+   FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value jsonb)
+   CROSS JOIN LATERAL (SELECT CASE f.key
+     WHEN 'title' THEN to_jsonb(t.title)
+     WHEN 'status' THEN to_jsonb(t.status)
+     WHEN 'priority' THEN to_jsonb(t.priority)
+     WHEN 'dueDate' THEN to_jsonb(to_char(t.due_date, 'YYYY-MM-DD'))
+   END AS actual) v
+   WHERE (CASE
+     WHEN f.condition='eq' THEN v.actual = f.value
+     WHEN f.condition='ne' THEN v.actual <> f.value
+     WHEN f.condition='gt' THEN v.actual > f.value
+     WHEN f.condition='gte' THEN v.actual >= f.value
+     WHEN f.condition='lt' THEN v.actual < f.value
+     WHEN f.condition='lte' THEN v.actual <= f.value
+     WHEN f.condition='contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+   END) IS NOT TRUE
+ )
 ;
 
 -- name: ProjectTaskGet :one

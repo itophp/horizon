@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
@@ -5,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "@/api/client/request";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   DataTable,
   EditorDialog,
@@ -95,7 +97,7 @@ export function ModelList({
       : []),
   ];
   return (
-    <div className="admin-panel">
+    <Card variant="flush">
       <div className="table-toolbar flex-wrap items-end">
         <Choice
           label={t("aiSettings.type")}
@@ -138,11 +140,11 @@ export function ModelList({
         description={t("aiSettings.editHint")}
       >
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <Alert variant="destructive" className="text-sm text-destructive">
             {error === "no_changes"
               ? t("noChanges")
               : errorText(new ApiError(error, 400), t)}
-          </p>
+          </Alert>
         )}
         {editor && (
           <ModelEditor
@@ -161,6 +163,6 @@ export function ModelList({
           />
         )}
       </EditorDialog>
-    </div>
+    </Card>
   );
 }

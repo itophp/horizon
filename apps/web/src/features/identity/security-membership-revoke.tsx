@@ -1,6 +1,7 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, LoaderCircle, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { IdentityMembershipListOutput } from "@/api/generated/capability-identity";
 import { identityMembershipRevoke } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
@@ -77,7 +78,7 @@ export function RevokeMembership({
           disabled={busy}
           onClick={() => void revoke()}
         >
-          {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
+          {busy ? <Spinner aria-hidden className="animate-spin" /> : <Check />}
           {t("admin:security.confirm")}
         </Button>
       </div>

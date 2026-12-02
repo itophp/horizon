@@ -1,3 +1,4 @@
+import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { NavLink, Outlet } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -12,11 +13,15 @@ import { changeLanguage } from "@/i18n";
 export function Shell() {
   const { t, i18n } = useTranslation(["common", "navigation"]);
   return (
-    <div className="app-shell">
+    <SidebarProvider className="app-shell">
       <a className="skip-link" href="#content">
         {t("navigation:skip")}
       </a>
-      <aside className="sidebar">
+      <Sidebar
+        collapsible="none"
+        role="complementary"
+        className="sidebar h-auto"
+      >
         <div className="brand">
           <span className="brand-mark">
             <Blocks size={22} />
@@ -41,7 +46,7 @@ export function Shell() {
           <span className="status-dot" />
           {t("framework")}
         </div>
-      </aside>
+      </Sidebar>
       <div className="workspace">
         <header className="topbar">
           <span>{t("workspace")}</span>
@@ -66,6 +71,6 @@ export function Shell() {
         </main>
         <footer>{t("footer")}</footer>
       </div>
-    </div>
+    </SidebarProvider>
   );
 }

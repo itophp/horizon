@@ -141,6 +141,7 @@
     "pdfHint": "可以在浏览器中打开 PDF，或下载副本。",
     "officeHint": "下载文件后，可使用兼容的应用打开。",
     "download": "下载文件",
+    "downloadNamed": "下载 {{filename}}",
     "openPDF": "在新标签页打开 PDF",
     "loading": "正在加载附件…",
     "retry": "重新加载附件"
@@ -361,6 +362,10 @@
     "archive": "归档",
     "archiveTask": "归档「{{title}}」",
     "restore": "恢复",
-    "restoreTask": "恢复「{{title}}」"
+    "restoreTask": "恢复「{{title}}」",
+    "deleteTask": "删除「{{title}}」",
+    "deleteTitle": "删除已归档会话？",
+    "deleteDescription": "「{{title}}」及其对话历史将从工作台移除，删除后无法恢复。",
+    "deleteBusy": "此会话仍在运行或有动作等待确认。请在处理完成后重试。"
   }
 }

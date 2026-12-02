@@ -4,7 +4,7 @@ SET version = release.version
 FROM (VALUES
     ('system.identity', '2.3.2', ARRAY['2.3.0', '2.3.1']),
     ('builtin:system-settings', '1.0.7', ARRAY['1.0.3', '1.0.6']),
-    ('builtin:automation', '1.0.2', ARRAY['1.0.1']),
-    ('builtin:mail', '1.1.15', ARRAY['1.0.0', '1.1.11', '1.1.12', '1.1.13', '1.1.14'])
+    ('builtin:automation', '1.0.3', ARRAY['1.0.1', '1.0.2']),
+    ('builtin:mail', '1.1.17', ARRAY['1.0.0', '1.1.11', '1.1.12', '1.1.13', '1.1.14', '1.1.15', '1.1.16'])
 ) AS release(plugin_id, version, prior_versions)
 WHERE template.plugin_id = release.plugin_id AND template.version = ANY(release.prior_versions);

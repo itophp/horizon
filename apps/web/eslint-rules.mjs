@@ -52,3 +52,55 @@ export const sdkOnly = [
     message: "Use the generated API SDK and the shared client.",
   },
 ];
+
+const shadcnElements = new Set([
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "dialog",
+  "details",
+  "summary",
+  "progress",
+  "meter",
+  "hr",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+]);
+
+export const shadcnControls = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      primitive: "Use the project's shadcn/ui component for <{{tag}}>.",
+    },
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier") return;
+        const tag = node.name.name;
+        if (!shadcnElements.has(tag)) return;
+        if (tag === "input") {
+          const type = node.attributes.find(
+            (item) => item.type === "JSXAttribute" && item.name.name === "type",
+          )?.value;
+          const value =
+            type?.type === "JSXExpressionContainer" ? type.expression : type;
+          if (
+            value?.type === "Literal" &&
+            ["file", "hidden"].includes(value.value)
+          )
+            return;
+        }
+        context.report({ node, messageId: "primitive", data: { tag } });
+      },
+    };
+  },
+};

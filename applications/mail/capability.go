@@ -92,6 +92,9 @@ func deliverySchema() *contracts.Schema {
 	}, "id", "mailboxId", "messageId", "status", "attempts", "createdAt")
 }
 
+var mailboxStatuses = []string{"unverified", "active", "disabled"}
+var deliveryStatuses = []string{"queued", "sending", "sent", "failed", "ambiguous", "cancelled"}
+
 func mailboxListDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Name: "mail.mailbox.list", Version: version, Title: "List mailboxes",
@@ -99,7 +102,10 @@ func mailboxListDefinition() contracts.Definition {
 		Domain:      "mail", Entity: "mail_mailbox", Permission: "mail:configure",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:mail.mailbox.list", Tags: []string{"mail", "read"},
-		Input: contracts.Object(map[string]*contracts.Schema{}),
+		Input: contracts.Object(map[string]*contracts.Schema{"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
+			"name":   {Value: contracts.Str(1, 120), Conditions: messageTextConditions},
+			"status": {Value: contracts.Enum(mailboxStatuses...), Conditions: []string{"eq", "ne"}},
+		})}),
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"items": contracts.Array(mailboxSchema(), 0, 100),
 		}, "items"),
@@ -221,6 +227,10 @@ func messageListDefinition() contracts.Definition {
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"mailboxId": contracts.Int(0, 1<<53), "folder": contracts.Enum("inbox", "sent"),
 			"page": contracts.Int(1, 1000000), "pageSize": contracts.Int(1, 100),
+			"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
+				"from": {Value: contracts.Str(1, 320), Conditions: messageTextConditions},
+				"read": {Value: contracts.Bool(), Conditions: []string{"eq", "ne"}},
+			}),
 		}, "folder"),
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"items": contracts.Array(messageSummarySchema(), 0, 100),
@@ -236,6 +246,21 @@ func messageGetDefinition() contracts.Definition {
 	d.Input = contracts.Object(map[string]*contracts.Schema{"id": idSchema()}, "id")
 	d.Output = messageDetailSchema()
 	return d
+}
+
+const unreadCountCapability = "mail.message.unread.count"
+
+func unreadCountDefinition() contracts.Definition {
+	return contracts.Definition{
+		Name: unreadCountCapability, Version: version, Title: "Count unread inbox messages",
+		Description: "Count unread inbox messages across the caller's own mailboxes.",
+		Domain:      "mail", Entity: "mail_message", Permission: "mail:read",
+		Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
+		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
+		Executor: "go:" + unreadCountCapability, Tags: []string{"mail", "read"},
+		Input:  contracts.Object(map[string]*contracts.Schema{}),
+		Output: contracts.Object(map[string]*contracts.Schema{"count": contracts.Int(0, 1<<53-1)}, "count"),
+	}
 }
 
 func messageFlagDefinition() contracts.Definition {
@@ -296,7 +321,10 @@ func deliveryListDefinition() contracts.Definition {
 		Domain:      "mail", Entity: "mail_outbound_delivery", Permission: "mail:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:mail.delivery.list", Tags: []string{"mail", "read"},
-		Input: contracts.Object(map[string]*contracts.Schema{}),
+		Input: contracts.Object(map[string]*contracts.Schema{"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
+			"subject": {Value: contracts.Str(1, 998), Conditions: messageTextConditions},
+			"status":  {Value: contracts.Enum(deliveryStatuses...), Conditions: []string{"eq", "ne"}},
+		})}),
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"items": contracts.Array(deliverySchema(), 0, 100),
 		}, "items"),

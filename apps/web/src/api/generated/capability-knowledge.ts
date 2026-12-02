@@ -2,6 +2,10 @@
 
 export type KnowledgeQueryInput = {
   beforeId?: number;
+  filters?: Array<
+    | { condition: "contains" | "notContains"; key: "keyword"; value: string }
+    | { condition: "eq" | "ne"; key: "source"; value: "manual" | "file" }
+  >;
   keyword?: string;
   limit?: number;
 };

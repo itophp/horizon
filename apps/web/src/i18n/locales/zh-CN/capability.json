@@ -115,6 +115,10 @@
     "forbidden": "禁止智能体执行"
   },
   "definitions": {
+    "ai_conversation_delete": {
+      "title": "删除已归档会话",
+      "description": "从 AI 工作台移除本人已处理完毕的归档会话。"
+    },
     "settings_history_rollback": {
       "title": "回滚系统设置",
       "description": "从已发布的设置版本创建一个新修订。"

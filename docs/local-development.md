@@ -119,6 +119,8 @@ pnpm i18n:check
 pnpm --filter @baseline/web exec playwright install chromium
 ./horizon-cli test-e2e e2e/foundation.spec.ts  # 仅运行所选 spec
 ./horizon-cli check-rules       # 项目规则、Skills、引用与门禁路由
+./horizon-cli check-change-scope # 当前 Git 改动是否涉及 foundation/
+./horizon-cli check-badge-providers # 菜单徽标的部署契约与计数能力来源资格
 ./horizon-cli ci-fast           # 无需 DB/浏览器的完整快速门禁
 ./horizon-cli test-security     # 认证/授权/配置 + 真实数据库范围负向用例
 ./horizon-cli ci                # 所有门禁，含 DB 和 E2E
@@ -127,6 +129,8 @@ pnpm --filter @baseline/web exec playwright install chromium
 Go 模块位于仓库根目录，平台代码在 `foundation/`，网盘、项目、文章和示例应用在 `applications/`。`scripts/go.sh` 从 `foundation/` 执行，工具链与缓存隔离在 `.tools/`。同时检查平台和应用可运行 `./scripts/go.sh test ./... ../applications/...`，或使用系统 Go 从仓库根目录运行 `go test ./foundation/... ./applications/...`。
 
 `./horizon-cli commands` 列出工程子命令。`./horizon-cli build-cli` 重新构建当前平台的可执行文件；没有二进制时，从仓库根用 `go run ./cmd/horizon-cli build-cli` 构建。
+
+按提交范围检查时，使用 `check-change-scope --staged` 或 `check-change-scope --base <ref>`。独立脚本和授权参数见 [开发与验收规则](development-rules.md#执行检查)。
 
 Horizon CLI 读取仓库根的 `.env` 并传给子进程，终端环境变量优先。CI 显式配置测试环境变量。`./horizon-cli db-down` 只停止容器；开发数据卷不会被删除。
 

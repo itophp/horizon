@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -55,7 +56,7 @@ export function NameDialog({
           {...form.register("name")}
           aria-invalid={Boolean(form.formState.errors.name)}
         />
-        {form.formState.errors.name && <p role="alert">{t("required")}</p>}
+        {form.formState.errors.name && <FieldError>{t("required")}</FieldError>}
         {mutation.isError && <ErrorBanner error={mutation.error} />}
         <div className="editor-footer">
           <Button type="button" variant="outline" onClick={onClose}>

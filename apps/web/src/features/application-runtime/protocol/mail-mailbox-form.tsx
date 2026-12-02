@@ -1,7 +1,8 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, LoaderCircle, MailPlus, X } from "lucide-react";
+import { Check, MailPlus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { FormField } from "@/components/shared/form-field";
@@ -41,7 +42,10 @@ function MailDialogActions({
       </Button>
       <Button type="submit" disabled={busy}>
         {busy ? (
-          <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+          <Spinner
+            aria-hidden
+            className="animate-spin motion-reduce:animate-none"
+          />
         ) : (
           <Icon />
         )}

@@ -199,6 +199,7 @@ var _ = Service("identity", func() {
 		NoSecurity()
 		Error("rate_limited", IAMProblem)
 		Error("unauthenticated", IAMProblem)
+		Error("mfa_required", IAMProblem, "The password was verified and an authenticator or recovery code is required.")
 		Error("invalid", IAMProblem)
 		Payload(func() {
 			Attribute("username", String, func() { MinLength(3); MaxLength(80) })
@@ -213,6 +214,9 @@ var _ = Service("identity", func() {
 			Response("rate_limited", StatusTooManyRequests)
 			Response(StatusOK, func() { Header("cookie:Set-Cookie") })
 			Response("unauthenticated", StatusUnauthorized)
+			Response("mfa_required", StatusUnauthorized, func() {
+				Description("The code is unauthenticated for rejected credentials or mfa_required when a verified password must be followed by a second factor.")
+			})
 			Response("invalid", StatusBadRequest)
 		})
 	})

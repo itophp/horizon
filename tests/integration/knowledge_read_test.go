@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	gencapability "horizon/foundation/gen/capability"
+	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 )
@@ -36,15 +37,17 @@ func TestKnowledgeDocumentQueryAndRead(t *testing.T) {
 	add("tenant-a", admin.ID, "Office hours", "The office opens at eight.")
 
 	for _, username := range []string{"knowledge-reader", "no-knowledge"} {
-		overrides := []map[string]any{}
-		if username == "knowledge-reader" {
-			overrides = append(overrides, map[string]any{"permission": "knowledge.read", "effect": "allow", "scope": "ALL"})
-		}
-		checkSucceeded(t, root.invoke(t, "identity.account.create", map[string]any{
-			"username": username, "fullName": username, "organizationId": admin.OrganizationID,
-			"departmentId": admin.DepartmentID, "initialStatus": "active", "roleIds": []int64{},
-			"overrides": overrides, "password": "TestOnly!2026Secure",
+		account := decodeData[genidentity.AccountRecord](t, root.invoke(t, "identity.account.create", map[string]any{
+			"username": username, "fullName": username, "initialStatus": "active", "password": "TestOnly!2026Secure",
 		}, true))
+		grants := []*genidentity.PermissionGrant{{Permission: "assistant:use", Effect: "allow", Scope: "ALL"}}
+		if username == "knowledge-reader" {
+			grants = append(grants,
+				&genidentity.PermissionGrant{Permission: "knowledge.query", Effect: "allow", Scope: "ALL"},
+				&genidentity.PermissionGrant{Permission: "knowledge.read", Effect: "allow", Scope: "ALL"},
+			)
+		}
+		seedTenantRole(t, pool, "tenant-a", username, admin.ID, account.ID, grants)
 	}
 	reader := loginIAM(t, handler, "knowledge-reader")
 	restricted := loginIAM(t, handler, "no-knowledge")
@@ -65,6 +68,13 @@ func TestKnowledgeDocumentQueryAndRead(t *testing.T) {
 	second := decodeData[page](t, reader.invoke(t, "knowledge.query", map[string]any{"keyword": "vpn", "limit": 1, "beforeId": *first.NextBeforeID}, true))
 	if len(second.Documents) != 1 || second.Documents[0].ID != titleMatch || second.NextBeforeID != nil {
 		t.Fatalf("unexpected second page: %+v", second)
+	}
+	structured := decodeData[page](t, reader.invoke(t, "knowledge.query", map[string]any{
+		"filters":  []map[string]any{{"key": "keyword", "condition": "contains", "value": "VPN"}},
+		"beforeId": bodyMatch, "limit": 1,
+	}, true))
+	if len(structured.Documents) != 1 || structured.Documents[0].ID != titleMatch || structured.NextBeforeID != nil {
+		t.Fatalf("structured filter lost the cursor or tenant scope: %+v", structured)
 	}
 	literal := decodeData[page](t, reader.invoke(t, "knowledge.query", map[string]any{"keyword": "%"}, true))
 	if len(literal.Documents) != 1 || literal.Documents[0].ID != bodyMatch {

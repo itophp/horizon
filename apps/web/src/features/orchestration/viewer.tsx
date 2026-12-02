@@ -1,3 +1,5 @@
+import { Alert } from "@/components/ui/alert";
+import { EmptyDescription } from "@/components/ui/empty";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -52,9 +54,9 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
         {t(history.length > 1 ? "editor.draftHint" : "editor.startHint")}
       </p>
       {removalError && (
-        <p role="alert" className="orchestration-problem">
+        <Alert variant="destructive" className="orchestration-problem">
           {t(removalError)}
-        </p>
+        </Alert>
       )}
       {history.length > 1 && (
         <div className="orchestration-actions">
@@ -149,7 +151,9 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
               <strong>
                 {t(edge ? "viewer.edgeProperties" : "viewer.properties")}
               </strong>
-              <p className="orchestration-empty">{t("viewer.hint")}</p>
+              <EmptyDescription className="orchestration-empty">
+                {t("viewer.hint")}
+              </EmptyDescription>
               <label className="orchestration-field">
                 <span>{t("viewer.select")}</span>
                 <ChoiceSelect
@@ -392,7 +396,9 @@ export function WorkflowViewer({ diagram: original }: { diagram: Diagram }) {
               </span>
             ))}
           </div>
-          <p className="orchestration-empty">{t("viewer.projection")}</p>
+          <EmptyDescription className="orchestration-empty">
+            {t("viewer.projection")}
+          </EmptyDescription>
         </>
       )}
     </div>

@@ -6,6 +6,7 @@ import {
 import { readSystemData } from "./system-data";
 import { runtimeRead } from "@/lib/capabilities";
 import { evaluate, validateInput, pathValue } from "../expression";
+import { resolveListFilters, type ListFilterState } from "./list-filter-state";
 import type {
   ApplicationV3,
   DataSpec,
@@ -30,6 +31,7 @@ export type BindingState = {
   pending: boolean;
   placeholder?: boolean;
   providerInput?: Record<string, unknown>;
+  listFilter?: ListFilterState;
   error: unknown;
   refetch: () => void;
 };
@@ -186,11 +188,35 @@ function occurrenceInput(
   occurrence: DataOccurrence,
   provider: ProtocolProvider,
   scope: ProtocolScope,
+  listFilter?: ListFilterState,
 ) {
-  const input = buildInput(
-    occurrence.spec.input?.length ? occurrence.spec.input : provider.input,
-    scope,
-  );
+  const mappings = occurrence.spec.input?.length
+    ? occurrence.spec.input
+    : provider.input;
+  const input = buildInput(mappings, scope);
+  if (listFilter) {
+    for (const mapping of mappings ?? []) {
+      if (
+        mapping.value.kind !== "path" ||
+        !mapping.value.path.startsWith("query.")
+      )
+        continue;
+      if (mapping.target === "page" || mapping.target === "beforeId") {
+        listFilter.resetParams.push(mapping.value.path.slice("query.".length));
+        if (mapping.target === "beforeId")
+          listFilter.resetParams.push("cursorHistory");
+      }
+      if (
+        listFilter.fields.some(
+          (field) =>
+            field.legacyQuery &&
+            mapping.value.path === `query.${field.legacyQuery}`,
+        )
+      )
+        delete input[mapping.target];
+    }
+    input.filters = listFilter.filters;
+  }
   if (provider.pageSize > 0 && input.pageSize === undefined)
     input.pageSize = provider.pageSize;
   return provider.inputSchema
@@ -216,11 +242,22 @@ export function useProtocolData(options: {
     const provider = occurrence.spec.provider
       ? providers.get(occurrence.spec.provider)
       : undefined;
-    const input = provider ? occurrenceInput(occurrence, provider, scope) : {};
+    const listFilter = provider?.filters?.length
+      ? resolveListFilters(
+          provider.filters,
+          provider.inputSchema,
+          `filters.${occurrence.path ? `${occurrence.path}.` : ""}${occurrence.spec.id}`,
+          (scope.query ?? {}) as Record<string, unknown>,
+        )
+      : undefined;
+    const input = provider
+      ? occurrenceInput(occurrence, provider, scope, listFilter)
+      : {};
     return {
       occurrence,
       provider,
       input,
+      listFilter,
       queryKey: [
         "protocol-v3",
         identity,
@@ -230,11 +267,12 @@ export function useProtocolData(options: {
         occurrence.key,
         occurrence.spec.provider,
         input,
+        ...(listFilter?.invalid ? ["invalid-filters"] : []),
       ],
     };
   });
   const queryOptions = resolved.map(
-    ({ occurrence, provider, input, queryKey }) => {
+    ({ occurrence, provider, input, listFilter, queryKey }) => {
       return {
         queryKey,
         enabled:
@@ -243,6 +281,7 @@ export function useProtocolData(options: {
             Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope))),
         queryFn: async ({ signal }: { signal: AbortSignal }) => {
           if (!provider) throw new Error("provider_not_found");
+          if (listFilter?.invalid) throw new Error("invalid");
           return readOccurrence(occurrence, provider, input, scope, signal);
         },
         staleTime:
@@ -279,14 +318,18 @@ export function useProtocolData(options: {
   queryOccurrences.forEach((occurrence, index) => {
     const query = queries[index];
     if (queryOptions[index]?.enabled) {
+      const listFilter = resolved[index]?.listFilter;
+      const nonBlocking =
+        occurrence.spec.nonBlocking === true || Boolean(listFilter);
       bindings[occurrence.key] = {
+        listFilter,
         providerInput:
           query.isSuccess && !query.isPlaceholderData
             ? resolved[index]?.input
             : undefined,
-        pending: occurrence.spec.nonBlocking === true && query.isPending,
+        pending: nonBlocking && query.isPending,
         placeholder: query.isPlaceholderData,
-        error: occurrence.spec.nonBlocking ? query.error : null,
+        error: nonBlocking ? query.error : null,
         refetch: () => {
           void query.refetch();
         },
@@ -301,6 +344,7 @@ export function useProtocolData(options: {
   const blocking = queries.filter(
     (_, index) =>
       queryOptions[index]?.enabled &&
+      !resolved[index]?.listFilter &&
       !queryOccurrences[index]?.spec.nonBlocking,
   );
   const pending = blocking.some((query) => query.isPending);

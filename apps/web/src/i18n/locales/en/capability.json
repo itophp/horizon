@@ -115,6 +115,10 @@
     "forbidden": "Closed to agents"
   },
   "definitions": {
+    "ai_conversation_delete": {
+      "title": "Delete an archived conversation",
+      "description": "Remove a settled archived conversation from its owner's AI workbench."
+    },
     "settings_history_rollback": {
       "title": "Roll settings back",
       "description": "Create a new revision from a published settings version."

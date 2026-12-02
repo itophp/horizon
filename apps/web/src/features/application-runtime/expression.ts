@@ -141,6 +141,17 @@ function validateSchema(value: unknown, raw: unknown): void {
   const fail = () => {
     throw new Error("invalid");
   };
+  if (Array.isArray(s.anyOf)) {
+    for (const alternative of s.anyOf) {
+      try {
+        validateSchema(value, alternative);
+        return;
+      } catch {
+        continue;
+      }
+    }
+    return fail();
+  }
   if (s.type === "object") {
     if (!value || typeof value !== "object" || Array.isArray(value))
       return fail();
@@ -170,6 +181,15 @@ function validateSchema(value: unknown, raw: unknown): void {
     )
       fail();
     if (Array.isArray(s.enum) && !s.enum.includes(value)) fail();
+    if (s.format === "date") {
+      const date = new Date(`${value}T00:00:00Z`);
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        Number.isNaN(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== value
+      )
+        fail();
+    }
   } else if (s.type === "integer" || s.type === "number") {
     if (
       typeof value !== "number" ||

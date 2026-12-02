@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import {
@@ -329,13 +330,14 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
                 </small>
               )}
               {invalidFields[field.name] && (
-                <small
+                <FieldError
+                  render={<small />}
                   id={fieldId + "-error"}
-                  role="alert"
+
                   className="field-error"
                 >
                   {t(invalidFields[field.name])}
-                </small>
+                </FieldError>
               )}
             </div>
           );
@@ -348,9 +350,9 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
         <p className="muted-text">{t(props.prefilledKey)}</p>
       )}
       {errorKey && (
-        <p role="alert" className="field-error">
+        <FieldError className="field-error">
           {t(i18n.exists(errorKey) ? errorKey : errorPrefix + ".unknown")}
-        </p>
+        </FieldError>
       )}
       <div className="form-actions">
         {typeof props.cancelKey === "string" && (

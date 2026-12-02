@@ -12,7 +12,7 @@ import (
 )
 
 const mailAttachmentFile = `-- name: MailAttachmentFile :one
-SELECT id,owner_id,organization_id,department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256,created_at
+SELECT id,owner_id,organization_id,COALESCE(department_id,0)::bigint AS department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256,created_at
 FROM gov_files WHERE tenant_id=$1 AND id=$2 AND owner_id=$3 AND purpose='mail_attachment' AND deleted_at IS NULL
 `
 
@@ -352,13 +352,25 @@ const mailDeliveryList = `-- name: MailDeliveryList :many
 SELECT d.id,d.mailbox_id,d.message_id,d.status,d.attempts,d.next_attempt_at,d.error_code,d.sent_at,d.created_at,
  m.subject,m.from_address
 FROM mail_outbound_deliveries d JOIN mail_messages m ON m.tenant_id=d.tenant_id AND m.id=d.message_id
-WHERE d.tenant_id=$1 AND d.submitted_by=$2 ORDER BY d.created_at DESC LIMIT $3
+WHERE d.tenant_id=$1 AND d.submitted_by=$2
+ AND NOT EXISTS (
+   SELECT 1 FROM jsonb_to_recordset($4::jsonb) AS f(key text, condition text, value text)
+   WHERE (CASE
+     WHEN f.key='status' THEN (d.status = f.value) = (f.condition = 'eq')
+     WHEN f.condition='eq' THEN m.subject = f.value
+     WHEN f.condition='ne' THEN m.subject <> f.value
+     WHEN f.condition='contains' THEN strpos(lower(m.subject), lower(f.value)) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(m.subject), lower(f.value)) = 0
+   END) IS NOT TRUE
+ )
+ORDER BY d.created_at DESC LIMIT $3
 `
 
 type MailDeliveryListParams struct {
 	TenantID    string
 	SubmittedBy int64
 	Limit       int32
+	Filters     []byte
 }
 
 type MailDeliveryListRow struct {
@@ -376,7 +388,12 @@ type MailDeliveryListRow struct {
 }
 
 func (q *Queries) MailDeliveryList(ctx context.Context, arg MailDeliveryListParams) ([]MailDeliveryListRow, error) {
-	rows, err := q.db.Query(ctx, mailDeliveryList, arg.TenantID, arg.SubmittedBy, arg.Limit)
+	rows, err := q.db.Query(ctx, mailDeliveryList,
+		arg.TenantID,
+		arg.SubmittedBy,
+		arg.Limit,
+		arg.Filters,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -566,12 +583,23 @@ func (q *Queries) MailMailboxGet(ctx context.Context, arg MailMailboxGetParams) 
 const mailMailboxList = `-- name: MailMailboxList :many
 SELECT id,name,email_address,default_send,status,revision,created_at,updated_at
 FROM mail_mailboxes WHERE tenant_id=$1 AND owner_account_id=$2
+ AND NOT EXISTS (
+   SELECT 1 FROM jsonb_to_recordset($3::jsonb) AS f(key text, condition text, value text)
+   WHERE (CASE
+     WHEN f.key='status' THEN (status = f.value) = (f.condition = 'eq')
+     WHEN f.condition='eq' THEN name = f.value
+     WHEN f.condition='ne' THEN name <> f.value
+     WHEN f.condition='contains' THEN strpos(lower(name), lower(f.value)) > 0
+     WHEN f.condition='notContains' THEN strpos(lower(name), lower(f.value)) = 0
+   END) IS NOT TRUE
+ )
 ORDER BY default_send DESC,id DESC LIMIT 100
 `
 
 type MailMailboxListParams struct {
 	TenantID       string
 	OwnerAccountID int64
+	Filters        []byte
 }
 
 type MailMailboxListRow struct {
@@ -586,7 +614,7 @@ type MailMailboxListRow struct {
 }
 
 func (q *Queries) MailMailboxList(ctx context.Context, arg MailMailboxListParams) ([]MailMailboxListRow, error) {
-	rows, err := q.db.Query(ctx, mailMailboxList, arg.TenantID, arg.OwnerAccountID)
+	rows, err := q.db.Query(ctx, mailMailboxList, arg.TenantID, arg.OwnerAccountID, arg.Filters)
 	if err != nil {
 		return nil, err
 	}
@@ -758,6 +786,20 @@ const mailMessageCount = `-- name: MailMessageCount :one
 SELECT count(*)::bigint FROM mail_messages
 WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3::text[])
  AND ($4::bigint=0 OR mailbox_id=$4)
+ AND NOT EXISTS (
+  SELECT 1
+  FROM jsonb_to_recordset($5::jsonb) AS f(key text, condition text, value jsonb)
+  CROSS JOIN LATERAL (SELECT CASE f.key
+    WHEN 'from' THEN to_jsonb(from_address)
+    WHEN 'read' THEN to_jsonb(read_at IS NOT NULL)
+  END AS actual) v
+  WHERE (CASE f.condition
+    WHEN 'eq' THEN v.actual = f.value
+    WHEN 'ne' THEN v.actual <> f.value
+    WHEN 'contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+    WHEN 'notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+  END) IS NOT TRUE
+ )
 `
 
 type MailMessageCountParams struct {
@@ -765,6 +807,7 @@ type MailMessageCountParams struct {
 	OwnerAccountID int64
 	Column3        []string
 	Column4        int64
+	Filters        []byte
 }
 
 func (q *Queries) MailMessageCount(ctx context.Context, arg MailMessageCountParams) (int64, error) {
@@ -773,6 +816,7 @@ func (q *Queries) MailMessageCount(ctx context.Context, arg MailMessageCountPara
 		arg.OwnerAccountID,
 		arg.Column3,
 		arg.Column4,
+		arg.Filters,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -890,6 +934,20 @@ const mailMessageList = `-- name: MailMessageList :many
 SELECT id,mailbox_id,direction,folder,subject,from_address,snippet,occurred_at,read_at,created_at
 FROM mail_messages WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3::text[])
  AND ($4::bigint=0 OR mailbox_id=$4)
+ AND NOT EXISTS (
+  SELECT 1
+  FROM jsonb_to_recordset($7::jsonb) AS f(key text, condition text, value jsonb)
+  CROSS JOIN LATERAL (SELECT CASE f.key
+    WHEN 'from' THEN to_jsonb(from_address)
+    WHEN 'read' THEN to_jsonb(read_at IS NOT NULL)
+  END AS actual) v
+  WHERE (CASE f.condition
+    WHEN 'eq' THEN v.actual = f.value
+    WHEN 'ne' THEN v.actual <> f.value
+    WHEN 'contains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) > 0
+    WHEN 'notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
+  END) IS NOT TRUE
+ )
 ORDER BY occurred_at DESC LIMIT $5 OFFSET $6
 `
 
@@ -900,6 +958,7 @@ type MailMessageListParams struct {
 	Column4        int64
 	Limit          int32
 	Offset         int32
+	Filters        []byte
 }
 
 type MailMessageListRow struct {
@@ -923,6 +982,7 @@ func (q *Queries) MailMessageList(ctx context.Context, arg MailMessageListParams
 		arg.Column4,
 		arg.Limit,
 		arg.Offset,
+		arg.Filters,
 	)
 	if err != nil {
 		return nil, err

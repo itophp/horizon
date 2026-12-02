@@ -298,6 +298,7 @@ func (c *Client) RedeemSignInInvitation(ctx context.Context, p *RedeemSignInInvi
 // Login may return the following errors:
 //   - "rate_limited" (type *IAMProblem)
 //   - "unauthenticated" (type *IAMProblem)
+//   - "mfa_required" (type *IAMProblem): The password was verified and an authenticator or recovery code is required.
 //   - "invalid" (type *IAMProblem)
 //   - "unavailable" (type *IAMProblem)
 //   - "internal" (type *IAMProblem)

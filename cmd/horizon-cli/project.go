@@ -17,8 +17,9 @@ type project struct {
 }
 
 type projectTask struct {
-	run        func(project, []string) error
-	acceptArgs bool
+	run          func(project, []string) error
+	acceptArgs   bool
+	skipLocalEnv bool
 }
 
 var projectTasks = map[string]projectTask{
@@ -47,6 +48,8 @@ var projectTasks = map[string]projectTask{
 	),
 	"check-generated":            fixed(project.checkGenerated),
 	"check-entities":             fixed(goTool("run", "../cmd/entitycheck")),
+	"check-badge-providers":      fixed(project.checkBadgeProviders),
+	"check-change-scope":         {run: project.checkChangeScope, acceptArgs: true},
 	"test-orchestration-example": fixed(goTool("test", "-tags=integration", "-count=1", "-run", "TestExampleLifecycle", "-v", "../tests/integration")),
 	"test-iam-migration-drill":   fixed(goTool("test", "-tags=integration,iamdrill", "-count=1", "-timeout=5m", "-run", "^TestIAMBackupRestoreDrill$", "-v", "../tests/integration")),
 	"format":                     fixed(rootTool("pnpm", "format"), project.formatGo),
@@ -58,17 +61,18 @@ var projectTasks = map[string]projectTask{
 		goTool("test", "./...", "../applications/...", "../cmd/...", "../deployment/..."),
 		rootTool("pnpm", "i18n:check"),
 	),
-	"build":             fixed(rootTool("pnpm", "build"), goTool("build", "./...", "../applications/...", "../cmd/...", "../deployment/...")),
-	"test-integration":  fixed(goTool("test", "-tags=integration", "-count=1", "-timeout=20m", "-v", "../tests/integration/...")),
-	"test-e2e":          {run: project.testE2E, acceptArgs: true},
-	"test-e2e-changed":  {run: project.testChangedE2E, acceptArgs: true},
-	"test-e2e-smoke":    fixed(rootTool("pnpm", "test:e2e", "--grep", "@smoke")),
-	"test-e2e-parallel": fixed(rootTool("bash", "scripts/e2e-parallel.sh")),
-	"test-webmcp-e2e":   fixed(rootTool("pnpm", "test:e2e", "webmcp.spec.ts")),
-	"check-rules":       fixed(project.checkRules),
-	"ci-fast":           fixed(project.fastCI),
-	"test-security":     fixed(project.testSecurity),
-	"ci":                {run: project.ci, acceptArgs: true},
+	"build":                fixed(rootTool("pnpm", "build"), goTool("build", "./...", "../applications/...", "../cmd/...", "../deployment/...")),
+	"test-integration":     fixed(goTool("test", "-tags=integration", "-count=1", "-timeout=20m", "-v", "../tests/integration/...")),
+	"test-e2e":             {run: project.testE2E, acceptArgs: true},
+	"test-e2e-changed":     {run: project.testChangedE2E, acceptArgs: true},
+	"test-e2e-smoke":       fixed(rootTool("pnpm", "test:e2e", "--grep", "@smoke")),
+	"test-e2e-parallel":    fixed(rootTool("bash", "scripts/e2e-parallel.sh")),
+	"test-webmcp-e2e":      fixed(rootTool("pnpm", "test:e2e", "webmcp.spec.ts")),
+	"check-rule-inventory": withoutLocalEnv(project.checkRuleInventory),
+	"check-rules":          withoutLocalEnv(project.checkRules),
+	"ci-fast":              fixed(project.fastCI),
+	"test-security":        fixed(project.testSecurity),
+	"ci":                   {run: project.ci, acceptArgs: true},
 	"test-mcp": fixed(
 		rootTool("pnpm", "mcp:test"),
 		goTool("test", "./integrations/mcp"),
@@ -79,10 +83,10 @@ var projectTasks = map[string]projectTask{
 	"test-mcp-native":     fixed(project.testNativeMCP),
 }
 
-func projectCommandNames() []string {
-	names := make([]string, 0, len(projectTasks)+1)
+func projectCommandNames(tasks map[string]projectTask) []string {
+	names := make([]string, 0, len(tasks)+1)
 	names = append(names, "init")
-	for name := range projectTasks {
+	for name := range tasks {
 		names = append(names, name)
 	}
 	slices.Sort(names)
@@ -97,6 +101,8 @@ func runProjectTask(task projectTask, name string, args []string) error {
 			suffix = " [Playwright arguments...]"
 		case "test-e2e-changed":
 			suffix = " [--dry-run]"
+		case "check-change-scope":
+			suffix = " [--staged | --base <ref>] [--allow-foundation]"
 		}
 		fmt.Printf("Usage: horizon-cli %s%s\n", name, suffix)
 		return nil
@@ -111,11 +117,20 @@ func runProjectTask(task projectTask, name string, args []string) error {
 	if err != nil {
 		return err
 	}
-	env, err := loadEnvironment(root)
-	if err != nil {
-		return err
+	env := &localEnvironment{}
+	if !task.skipLocalEnv {
+		env, err = loadEnvironment(root)
+		if err != nil {
+			return err
+		}
 	}
 	return task.run(project{root: root, env: env, tasks: projectTasks}, args)
+}
+
+func withoutLocalEnv(step func(project) error) projectTask {
+	task := fixed(step)
+	task.skipLocalEnv = true
+	return task
 }
 
 func fixed(steps ...func(project) error) projectTask {
@@ -222,11 +237,18 @@ func (p project) checkGenerated() error {
 }
 
 func (p project) checkRules() error {
+	if err := goTool("test", "../internal/agentrules")(p); err != nil {
+		return err
+	}
 	cmd := p.command("", "pnpm", "rules:check")
 	if err := p.cliChildEnv(cmd); err != nil {
 		return err
 	}
 	return runChild(cmd)
+}
+
+func (p project) checkChangeScope(args []string) error {
+	return runChild(p.command("", "node", append([]string{"scripts/check-change-scope.mjs"}, args...)...))
 }
 
 func (p project) formatGo() error {

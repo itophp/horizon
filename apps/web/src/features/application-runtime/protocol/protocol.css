@@ -57,7 +57,7 @@
   gap: 20px;
 }
 
-.protocol-page :is(.detail-panel, .ai-analysis-panel).admin-panel {
+.protocol-page :is(.detail-panel, .ai-analysis-panel)[data-slot="card"] {
   padding: 24px;
 }
 
@@ -79,7 +79,7 @@
   --runtime-ai-line: #524069;
 }
 
-.protocol-page .ai-analysis-panel.admin-panel {
+.protocol-page .ai-analysis-panel[data-slot="card"] {
   border-top: 2px solid var(--runtime-ai-line);
 }
 
@@ -276,7 +276,7 @@
 }
 
 @media (max-width: 767px) {
-  .protocol-page :is(.detail-panel, .ai-analysis-panel).admin-panel {
+  .protocol-page :is(.detail-panel, .ai-analysis-panel)[data-slot="card"] {
     padding: 16px;
   }
 
@@ -339,19 +339,6 @@
 
 .stat-card .protocol-metric p {
   white-space: normal;
-}
-
-.protocol-bars {
-  list-style: none;
-}
-
-.protocol-bars > li > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-  font-size: 10px;
-  color: var(--app-muted);
 }
 
 .protocol-activity-item > a,

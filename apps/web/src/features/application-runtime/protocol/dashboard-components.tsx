@@ -1,3 +1,22 @@
+import { Alert } from "@/components/ui/alert";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  Pie,
+  PieChart,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { EmptyDescription } from "@/components/ui/empty";
 import { useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -88,7 +107,6 @@ export function TimeSeries({ props, data }: ComponentRendererProps) {
   const { t, i18n } = useTranslation();
   const number = useNumberFormat();
   const label = useId();
-  const fill = useId();
   const formatDate = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     month: "short",
     day: "numeric",
@@ -101,84 +119,48 @@ export function TimeSeries({ props, data }: ComponentRendererProps) {
       : [{ ...point, formatted: formatDate.format(date) }];
   });
   if (!series.length)
-    return <p className="gov-empty">{t("runtime:protocol.empty")}</p>;
+    return (
+      <EmptyDescription className="gov-empty">
+        {t("runtime:protocol.empty")}
+      </EmptyDescription>
+    );
 
   const step = Math.max(
     1,
     Math.ceil(Math.max(...series.map((point) => point.value)) / 3),
   );
-  const ticks = [3 * step, 2 * step, step, 0];
-  const positions = series.map(({ value }, index) => ({
-    x: series.length > 1 ? (index / (series.length - 1)) * 660 : 330,
-    y: 164 - (value / ticks[0]) * 138,
-  }));
-
-  const line = positions.map(({ x, y }) => `${x},${y}`).join(" ");
-  const first = positions[0];
-  const last = positions[positions.length - 1];
-
+  const ticks = [0, step, 2 * step, 3 * step];
+  const title = t(String(props.labelKey));
   return (
     <figure className="growth-chart" aria-labelledby={label}>
       <figcaption className="sr-only" id={label}>
-        {t(String(props.labelKey))}
+        {title}
       </figcaption>
-      <div className="chart-labels" aria-hidden="true">
-        {ticks.map((tick) => (
-          <span key={tick}>{number.format(tick)}</span>
-        ))}
-      </div>
-      <div className="chart-drawing">
-        <svg
-          viewBox="0 0 660 180"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          {[26, 72, 118, 164].map((y) => (
-            <line
-              key={y}
-              x1="0"
-              y1={y}
-              x2="660"
-              y2={y}
-              className="chart-gridline"
-            />
-          ))}
-          {positions.length > 1 && (
-            <polygon
-              points={`${line} ${last.x},164 ${first.x},164`}
-              fill={`url(#${fill})`}
-            />
-          )}
-          <polyline
-            points={line}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            vectorEffect="non-scaling-stroke"
+      <ChartContainer
+        className="h-full min-w-0 flex-1 aspect-auto"
+        config={{ value: { label: title, color: "var(--app-green)" } }}
+      >
+        <AreaChart data={series} accessibilityLayer>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="formatted" tickLine={false} axisLine={false} />
+          <YAxis
+            ticks={ticks}
+            domain={[0, ticks[3]]}
+            tickFormatter={(value) => number.format(value)}
+            width={36}
           />
-          {positions.map(({ x, y }) => (
-            <circle
-              key={x}
-              cx={x}
-              cy={y}
-              r={3}
-              fill="var(--app-panel)"
-              stroke="currentColor"
-            />
-          ))}
-        </svg>
-        <div className="chart-dates" aria-hidden="true">
-          {series.map((point) => (
-            <span key={point.label}>{point.formatted}</span>
-          ))}
-        </div>
-      </div>
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <Area
+            dataKey="value"
+            type="linear"
+            stroke="var(--color-value)"
+            fill="var(--color-value)"
+            fillOpacity={0.14}
+            dot
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      </ChartContainer>
       <ul className="sr-only">
         {series.map((point) => (
           <li key={point.label}>
@@ -196,7 +178,11 @@ export function HorizontalBars({ props, data }: ComponentRendererProps) {
   const number = useNumberFormat();
   const rows = chartPoints(props.items ?? data, "label");
   if (!rows.length)
-    return <p className="gov-empty">{t("runtime:protocol.empty")}</p>;
+    return (
+      <EmptyDescription className="gov-empty">
+        {t("runtime:protocol.empty")}
+      </EmptyDescription>
+    );
   const maximum = Math.max(
     1,
     ...rows.map(({ value }) => value),
@@ -204,23 +190,54 @@ export function HorizontalBars({ props, data }: ComponentRendererProps) {
       ? props.maximum
       : 0,
   );
+  const title = t(String(props.labelKey));
   return (
-    <ul
-      className="department-bars protocol-bars"
-      aria-label={t(String(props.labelKey))}
-    >
-      {rows.map(({ label, value }, index) => (
-        <li key={`${label}-${index}`}>
-          <div>
-            <span>{label}</span>
-            <strong>{number.format(value)}</strong>
-          </div>
-          <span className="bar-track" aria-hidden="true">
-            <i style={{ width: `${Math.max(0, (value / maximum) * 100)}%` }} />
-          </span>
-        </li>
-      ))}
-    </ul>
+    <figure aria-label={title} className="department-bars">
+      <ChartContainer
+        config={{ value: { label: title, color: "var(--app-green)" } }}
+        className="w-full aspect-auto"
+        style={{ height: Math.max(64, rows.length * 30) }}
+      >
+        <BarChart
+          data={rows}
+          layout="vertical"
+          margin={{ right: 42 }}
+          accessibilityLayer
+        >
+          <XAxis type="number" domain={[0, maximum]} hide />
+          <YAxis
+            dataKey="label"
+            type="category"
+            width={100}
+            tickLine={false}
+            axisLine={false}
+          />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <Bar
+            dataKey="value"
+            fill="var(--color-value)"
+            radius={4}
+            isAnimationActive={false}
+          >
+            <LabelList
+              dataKey="value"
+              position="right"
+              className="fill-foreground"
+              formatter={(value) =>
+                typeof value === "number" ? number.format(value) : String(value)
+              }
+            />
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+      <ul className="sr-only" aria-label={title}>
+        {rows.map(({ label, value }, index) => (
+          <li key={`${label}-${index}`}>
+            {label} {number.format(value)}
+          </li>
+        ))}
+      </ul>
+    </figure>
   );
 }
 
@@ -236,44 +253,44 @@ export function DistributionPie({ props, data }: ComponentRendererProps) {
     ({ value }) => value >= 0,
   );
   const total = rows.reduce((sum, row) => sum + row.value, 0);
-  let offset = 0;
-  const segments = [];
-  for (const [index, row] of rows.entries()) {
-    const start = offset;
-    offset += row.value;
-    segments.push({
-      ...row,
-      color: `var(--pie-category-${(index % 5) + 1})`,
-      start: total ? start / total : 0,
-      end: total ? offset / total : 0,
-    });
-  }
-  const stops = segments
-    .filter(({ value }) => value > 0)
-    .map(({ color, start, end }) => `${color} ${start * 100}% ${end * 100}%`)
-    .join(", ");
+  const segments = rows.map((row, index) => ({
+    ...row,
+    fill: `var(--pie-category-${(index % 5) + 1})`,
+  }));
+  const title = t(String(props.labelKey));
   return (
     <figure className="protocol-distribution-pie" aria-labelledby={titleId}>
       <figcaption>
-        <strong id={titleId}>{t(String(props.labelKey))}</strong>
+        <strong id={titleId}>{title}</strong>
         {typeof props.descriptionKey === "string" && (
           <small>{t(props.descriptionKey)}</small>
         )}
       </figcaption>
       {total > 0 ? (
         <>
-          <div
-            className="protocol-pie-disc"
-            aria-hidden
-            style={{ background: `conic-gradient(${stops})` }}
-          />
+          <ChartContainer
+            className="protocol-pie-disc min-w-0"
+            config={{ value: { label: title } }}
+          >
+            <PieChart accessibilityLayer>
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Pie
+                data={segments}
+                dataKey="value"
+                nameKey="label"
+                outerRadius="94%"
+                stroke="none"
+                isAnimationActive={false}
+              />
+            </PieChart>
+          </ChartContainer>
           <ul className="protocol-pie-legend">
-            {segments.map(({ label, value, color }, index) => (
+            {segments.map(({ label, value, fill }, index) => (
               <li key={`${label}-${index}`}>
                 <span
                   className="protocol-pie-swatch"
                   aria-hidden
-                  style={{ background: color }}
+                  style={{ background: fill }}
                 />
                 <span>{label}</span>
                 <span>
@@ -284,9 +301,9 @@ export function DistributionPie({ props, data }: ComponentRendererProps) {
           </ul>
         </>
       ) : (
-        <p className="gov-empty protocol-pie-empty">
+        <EmptyDescription className="gov-empty protocol-pie-empty">
           {t("runtime:protocol.empty")}
-        </p>
+        </EmptyDescription>
       )}
     </figure>
   );
@@ -370,7 +387,8 @@ export function LayoutTabs({
     );
   }, [activeId, param, requested, sessionKey, setParams]);
 
-  if (!current) return <p role="alert">{t("runtime:denied")}</p>;
+  if (!current)
+    return <Alert variant="destructive">{t("runtime:denied")}</Alert>;
   return (
     <RuntimeTabs
       value={current.id}

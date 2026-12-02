@@ -1,6 +1,7 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, KeyRound, RotateCcw, X } from "lucide-react";
+import { KeyRound, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityMachineCredentialListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
@@ -155,26 +156,18 @@ export function MachineCredentials({
             />
           )}
           {(after || credentials.data?.data.nextAfter) && (
-            <div className="form-actions">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!after}
-                onClick={() => setAfter("")}
-              >
-                <ArrowUp />
-                {t("admin:security.workspaceMembers.first")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!credentials.data?.data.nextAfter}
-                onClick={() => setAfter(credentials.data?.data.nextAfter ?? "")}
-              >
-                <ArrowDown />
-                {t("admin:actions.next")}
-              </Button>
-            </div>
+            <PageControls
+              first={{
+                label: t("admin:security.workspaceMembers.first"),
+                disabled: !after,
+                onClick: () => setAfter(""),
+              }}
+              next={{
+                label: t("admin:actions.next"),
+                disabled: !credentials.data?.data.nextAfter,
+                onClick: () => setAfter(credentials.data?.data.nextAfter ?? ""),
+              }}
+            />
           )}
           <form
             className="entity-form"

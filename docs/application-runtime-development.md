@@ -12,9 +12,9 @@ Application Runtime 负责应用、导航、页面、布局、表单、表格、
 |---|---|---|
 | 配置开发 | 已有 Entity、Capability、Provider 和可信组件足以表达需求 | 配置候选、校验/差异/预览证据、精确版本及发布状态 |
 | 代码开发 | 缺少业务语义、表结构、能力或可信组件实现 | 原模块源代码、生成产物、部署基线及行为测试 |
-| 混合开发 | 通用页面包含专用交互 | 定义承载通用部分，可信组件或插槽承载复杂区域 |
+| 配置与组件代码 | 页面需要现有组件尚未支持的专有交互 | Runtime 定义装配已注册的可信组件，组件处理其局部交互 |
 
-普通业务列表、详情、表单和按钮优先复用 Runtime；平台管理页、专用编辑器及复杂视图按实际能力选型，不强制迁移。不复制通用页面，不在引擎内增加业务字段、权限常量或 SQL。缺少业务能力时回到原模块开发，不通过页面定义补写业务逻辑。
+应用页面通过 Runtime 组合声明实现，登录页沿用认证入口。流程画布、对话工作区和专用编辑器按注册组件接入，由组件维护局部交互及自身样式。页面的布局、数据和业务动作继续由 Runtime 声明，禁止用 `Custom-view` 或整页封装绕过组合。缺少业务能力时回到所属模块开发。[应用标准功能](application-feature-standards.md#页面布局与组件)
 
 ## 定义与绑定
 
@@ -25,6 +25,33 @@ Application Runtime 负责应用、导航、页面、布局、表单、表格、
 V3 应用以 `ApplicationV2.protocol: ApplicationV3` 随部署定义发布，外层元数据必须与内层 `ApplicationV3` 一致，`schemaVersion` / `runtimeCompatibility` 均为 `3.0`。页面由 Layout、Data、Component 三类声明组成：Layout 可嵌套并映射 CSS Grid；Data 绑定只读 Provider 并以 `$id` 供后代引用；Component 只能引用 `kind@version` 注册组件。一个 Layout 下最多一个 Component，或任意多个子 Layout。
 
 装配时 V3 Provider 使用同一能力目录绑定权限、输入/输出 Schema 和版本；事件里的 Capability 调用同样必须是已注册版本。目录投影按应用、页面、Provider 和事件权限移除不可见声明，前端只做展示控制，实际读写仍由 Gateway 授权。`schemaVersion` / `runtimeCompatibility` 不是 `3.0` 或缺少 `protocol` 的页面定义会被装配与前端校验拒绝，不再提供 V2 页面兼容路径。当前内置 `/runtime-protocol` 是使用真实 `identity.accounts.admin.read` 的 V3 冒烟页，用于验证目录、路由、Schema 渲染与授权数据链路。
+
+### 菜单数量徽标
+
+全局菜单可通过 `navigation[].badge` 声明数量徽标。`provider` 引用本应用的 Provider，并绑定固定版本的**低风险、只读、自动审批**能力，输入使用空对象或静态映射。浏览器可按当前会话权限调用该能力，已授权 Agent 等入口也可经 Gateway 复用同一计数能力。
+
+`field` 指向 Provider 结果对象里的必填、非敏感、非负整数。`labelKey` 指定读出数量的双语文案，`refreshAfter` 声明触发重新取数的能力名称。徽标权限单独投影，菜单可见性仍按关联页面判断。改动徽标时执行 `./horizon-cli check-badge-providers` 核对编入部署目录的组装约束与 Agent 来源资格，实际权限和数据范围按对应行为用例验证。
+
+### 列表筛选
+
+只读列表能力可声明 `input.filters`，每项含 `key`、`condition` 和类型化的 `value`。同一次查询的条件按 AND 组合，业务能力按自身白名单验证字段与条件并在分页前筛选。页码、游标、排序和资源范围参数沿用能力契约。项目的服务端页大小和总数、知识库的游标语义均由原能力负责。
+
+在 Provider 的 `filters` 中声明筛选项。下面的示例将项目名称收进「更多筛选」，打开时默认选择「包含」。
+
+```json
+{
+  "key": "name",
+  "labelKey": "projects:name",
+  "valueType": "string",
+  "conditions": ["eq", "ne", "contains", "notContains"],
+  "defaultCondition": "contains",
+  "defaultVisible": false
+}
+```
+
+`valueType` 支持 `string`、`enum`、`number`、`date` 和 `boolean`。枚举使用 `options: [{ value, labelKey }]` 声明可选项。可选的 `defaultValue` 在首次打开时生效，已生效条件始终显示在查询工具栏。清除筛选会记下明确的空数组。改动条件回到第一页或首个游标。已有 URL 参数可用 `legacyQuery` 迁入新结构。历史条件可用 `legacyCondition` 指定，缺省时文本优先用 `contains`，其余用 `eq`。组件用 `listFilters: false` 隐藏同一数据源的重复筛选工具栏。
+
+### 布局、容器与事件
 
 布局节点只负责排列、尺寸、间距和响应式。需要边框、背景、标题或内容容器时，在布局中放置 `card@1.0`，用组件的 `content` 插槽承载下一层布局及内部组件。卡片插槽参与作用域、深度与权限校验。
 
@@ -51,9 +78,9 @@ Phase 4 起，账号、组织和权限管理页已由 `system.identity` V3 定�
 
 `builtin:knowledge@1.0.0` 由部署托管，沿用 `/knowledge` 列表和 `/knowledge/:id` 详情。知识库管理者从列表搜索标题和正文，先看标题，再看来源、片段数和创建时间。新增是主操作，重建索引是次操作，删除前需要确认。列表和详情使用标准表格与详情模板，新增和编辑使用标准弹窗表单。专用组件处理游标分页、重建反馈和保留换行的纯文本正文。
 
-Provider、表单和动作复用固定版本的知识库能力，各入口按原能力授权。关键词保存在页面内存，编辑使用打开表单时的文档版本。新增表单可主动请求 AI 建议标题。详情阅读能力限定直接调用来源，编辑继续使用手工表单。部署启动为现有租户补齐安装，新租户按部署模板启用。验收覆盖长标题和正文、跨页搜索、空态、错误重试、读写权限、窄屏以及两种语言和主题。
+Provider、表单和动作复用固定版本的知识库能力，各入口按原能力授权。Runtime 1.0.1 将筛选条件和分页游标保存在页面 URL，修改筛选后从头查询。编辑使用打开表单时的文档版本。新增表单可主动请求 AI 建议标题。详情阅读能力限定直接调用来源，编辑继续使用手工表单。部署启动为现有租户补齐安装，新租户按部署模板启用。验收覆盖长标题和正文、跨页搜索、空态、错误重试、读写权限、窄屏以及两种语言和主题。
 
-`/analytics` 由 `builtin:analytics@1.0.1` 提供，是覆盖现有租户和新租户的平台基本应用，版本随部署自动升级，租户不能停用或卸载。作为已登录用户的默认回落入口，应用和部署包均受保护。页面采用响应式网格、卡片、`layout-tabs` 与 `layout-tab-panel` 内容插槽。指标和图表读取 `identity.analytics.read@1.0.0` 投影，近期列表只显示当前范围内的创建记录。
+Web 控制台已移除数据统计页面，旧地址 `/analytics` 走默认入口逻辑。`builtin:analytics@1.0.1` 仍由部署提供，统计数据通过 `identity.analytics.read@1.0.0` 按原授权范围读取。
 
 `/settings`、`/preferences` 和 `/mcp` 分别由 `builtin:system-settings@1.0.0`、`builtin:personal-preferences@1.0.0` 和 `builtin:agent-collaboration@1.0.0` 提供。迁移 00035 为现有租户登记安装并提供新租户默认模板；三者都是平台基本应用，后续版本由 reconcile 自动推进。设置保留侧栏入口，个人偏好和 Agent 协作保留顶栏入口。原标签深链接继续映射到 V3 页面。
 

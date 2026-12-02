@@ -1,3 +1,4 @@
+import { Empty } from "@/components/ui/empty";
 import { PageHeading } from "@/components/shared/page-heading";
 import { ArrowUpRight, FolderPlus, HardDrive, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -49,7 +50,7 @@ export function DrivePage() {
     retry: false,
   });
   if (!canUse)
-    return <div className="admin-empty">{t("admin:errors.forbidden")}</div>;
+    return <Empty className="admin-empty">{t("admin:errors.forbidden")}</Empty>;
   if (query.isPending) return <Loading />;
   return (
     <>
@@ -71,7 +72,7 @@ export function DrivePage() {
         />
       )}
       {query.data?.data.items.length === 0 && (
-        <div className="admin-empty">{t("drive:noSpaces")}</div>
+        <Empty className="admin-empty">{t("drive:noSpaces")}</Empty>
       )}
       <div className="role-card-grid">
         {query.data?.data.items.map((space) => (

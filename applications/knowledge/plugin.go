@@ -32,7 +32,10 @@ func (Plugin) Manifest() plugin.Manifest {
 
 func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	registerComponents()
-	r.Applications(runtimeApplication(p.Manifest()))
+	current := p.Manifest()
+	prior := current
+	prior.Version = "1.0.0"
+	r.Applications(runtimeApplication(prior), runtimeApplication(current))
 	return nil
 }
 

@@ -17,6 +17,12 @@ export function useApplicationCatalog() {
       z
         .object({ items: z.array(runtimeApplicationV2Schema) })
         .parse(await runtimeRead("application.runtime.list", {}, signal)),
+    // Existing deployments still publish the retired statistics application.
+    select: (catalog) => ({
+      items: catalog.items.filter(
+        (application) => application.id !== "analytics",
+      ),
+    }),
     retry: false,
     refetchInterval: 15000,
   });

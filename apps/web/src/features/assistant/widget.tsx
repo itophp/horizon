@@ -1,3 +1,8 @@
+import { Alert } from "@/components/ui/alert";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Empty } from "@/components/ui/empty";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogClose,
@@ -9,13 +14,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Bot, Eraser, Loader2, Square, X } from "lucide-react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { ArrowUp, Bot, Eraser, Square, X } from "lucide-react";
 import { useAssistant, type AssistantTurn } from "./provider";
 import { AssistantApprovals } from "./secure-approvals";
 import { approvalParentId } from "@/features/ai/approval-results";
 import { AssistantRecordCards } from "@/features/ai/record-cards";
+import { AssistantMarkdown } from "@/features/ai/assistant-markdown";
 import "./assistant.css";
 
 function Turn({ turn }: { turn: AssistantTurn }) {
@@ -35,37 +39,43 @@ function Turn({ turn }: { turn: AssistantTurn }) {
   const mine = turn.role === "user";
   return (
     <div className={`assistant-turn ${mine ? "is-user" : "is-assistant"}`}>
-      <div className="assistant-bubble">
-        {mine ? (
-          <p>{turn.content}</p>
-        ) : turn.content ? (
-          <div className="assistant-markdown">
-            <Markdown remarkPlugins={[remarkGfm]}>{turn.content}</Markdown>
-          </div>
-        ) : turn.run?.status === "failed" ? (
-          <p role="alert" className="text-sm text-destructive">
-            {ai("approval.continuationFailed")}
-          </p>
-        ) : turn.run?.status === "cancelled" ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {ai("approval.continuationCancelled")}
-          </p>
-        ) : null}
-        {turn.toolCalls?.length ? (
-          <ul className="assistant-calls">
-            {turn.toolCalls.map((call) => (
-              <li key={call.id}>{t("toolRunning", { name: call.name })}</li>
-            ))}
-          </ul>
-        ) : null}
-        {turn.tools?.length ? (
-          <ul className="assistant-calls">
-            {turn.tools.map((name) => (
-              <li key={name}>{t("toolRunning", { name })}</li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+      <Bubble
+        variant={mine ? "default" : "outline"}
+        align={mine ? "end" : "start"}
+        className="max-w-[88%]"
+      >
+        <BubbleContent className="assistant-bubble">
+          {mine ? (
+            <p>{turn.content}</p>
+          ) : turn.content ? (
+            <div className="assistant-markdown">
+              <AssistantMarkdown content={turn.content} />
+            </div>
+          ) : turn.run?.status === "failed" ? (
+            <Alert variant="destructive" className="text-sm text-destructive">
+              {ai("approval.continuationFailed")}
+            </Alert>
+          ) : turn.run?.status === "cancelled" ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {ai("approval.continuationCancelled")}
+            </p>
+          ) : null}
+          {turn.toolCalls?.length ? (
+            <ul className="assistant-calls">
+              {turn.toolCalls.map((call) => (
+                <li key={call.id}>{t("toolRunning", { name: call.name })}</li>
+              ))}
+            </ul>
+          ) : null}
+          {turn.tools?.length ? (
+            <ul className="assistant-calls">
+              {turn.tools.map((name) => (
+                <li key={name}>{t("toolRunning", { name })}</li>
+              ))}
+            </ul>
+          ) : null}
+        </BubbleContent>
+      </Bubble>
     </div>
   );
 }
@@ -122,9 +132,11 @@ export function AssistantLauncher() {
         finalFocus={launcher}
       >
         <header className="assistant-header">
-          <span className="assistant-avatar" aria-hidden="true">
-            <Bot size={16} />
-          </span>
+          <Avatar className="assistant-avatar" aria-hidden="true">
+            <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+              <Bot size={16} />
+            </AvatarFallback>
+          </Avatar>
           <div className="assistant-heading">
             <DialogTitle>{t("title")}</DialogTitle>
             <small>
@@ -165,21 +177,23 @@ export function AssistantLauncher() {
             </p>
           )}
           {assistant.historyFailed && (
-            <p className="assistant-error" role="alert">
+            <Alert variant="destructive" className="assistant-error">
               {t("historyFailed")}
-            </p>
+            </Alert>
           )}
           {!assistant.messages.length &&
           !assistant.historyLoading &&
           !assistant.historyFailed ? (
-            <div className="assistant-empty">
-              <span className="assistant-avatar large" aria-hidden="true">
-                <Bot size={20} />
-              </span>
+            <Empty className="assistant-empty">
+              <Avatar className="assistant-avatar large" aria-hidden="true">
+                <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                  <Bot size={20} />
+                </AvatarFallback>
+              </Avatar>
               <h3>{t("emptyTitle")}</h3>
               <p>{t("emptyHint")}</p>
               <small>{t("toolCount", { count: assistant.toolCount })}</small>
-            </div>
+            </Empty>
           ) : (
             assistant.messages.map((turn) => (
               <div key={turn.id} className="contents">
@@ -214,14 +228,14 @@ export function AssistantLauncher() {
           )}
           {assistant.busy ? (
             <div className="assistant-thinking">
-              <Loader2 size={14} className="assistant-spin" />
+              <Spinner aria-hidden className="size-[14px] assistant-spin" />
               {t("thinking")}
             </div>
           ) : null}
           {assistant.error ? (
-            <p className="assistant-error" role="alert">
+            <Alert variant="destructive" className="assistant-error">
               {t(`errors.${assistant.error}` as "errors.failed")}
-            </p>
+            </Alert>
           ) : null}
         </div>
 

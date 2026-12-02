@@ -1,8 +1,10 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, LoaderCircle, MailPlus, Smartphone } from "lucide-react";
+import { Check, MailPlus, Smartphone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   identityContactList,
@@ -45,7 +47,11 @@ export function SecurityContacts({
   const channelLabel = (value: "email" | "sms") =>
     t(value === "email" ? "admin:fields.email" : "admin:recovery.phone");
   return (
-    <section className="admin-panel flex flex-col gap-3 p-4">
+    <Card
+      render={<section />}
+      variant="flush"
+      className="flex flex-col gap-3 p-4"
+    >
       <h2 className="text-base font-semibold">{title}</h2>
       {contacts.isPending || mfa.isPending ? (
         <Loading />
@@ -214,7 +220,7 @@ export function SecurityContacts({
             </label>
             <Button type="submit" disabled={verifying}>
               {verifying ? (
-                <LoaderCircle className="animate-spin" />
+                <Spinner aria-hidden className="animate-spin" />
               ) : (
                 <Check />
               )}
@@ -223,6 +229,6 @@ export function SecurityContacts({
           </form>
         </EditorDialog>
       )}
-    </section>
+    </Card>
   );
 }

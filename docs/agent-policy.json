@@ -85,6 +85,8 @@
   ],
   "references": [
     "README.md",
+    "docs/development-rules.md",
+    "docs/application-feature-standards.md",
     "docs/agent-tooling.md",
     "docs/agent-workflow.md",
     "docs/testing.md",
@@ -122,6 +124,9 @@
   ],
   "gates": {
     "rules": "check-rules",
+    "rule-inventory": "check-rule-inventory",
+    "change-scope": "check-change-scope",
+    "badge-providers": "check-badge-providers",
     "fast": "ci-fast",
     "integration": "test-integration",
     "security": "test-security",
@@ -162,7 +167,7 @@
         "Separate code and application configuration delivery",
         "Capability contract → Execution Plan → authorized Binding activation and rollback; default Direct needs no duplicate plan"
       ],
-      "gates": ["fast", "complete"]
+      "gates": ["change-scope", "fast", "complete"]
     },
     {
       "id": "shared-capabilities",
@@ -251,7 +256,7 @@
         "Skill Creator author validation",
         "Documentation scope excludes runtime implementation"
       ],
-      "gates": ["rules"]
+      "gates": ["rules", "rule-inventory"]
     },
     {
       "id": "mcp",
@@ -261,6 +266,7 @@
         "MCP protocol adapter",
         "Personal token lifecycle",
         "Scoped application services",
+        "Shared authorized capability discovery and published outbound MCP tools",
         "Client onboarding"
       ],
       "gates": ["rules", "fast", "security", "generated", "e2e"]
@@ -286,7 +292,8 @@
         "Event hub",
         "AI trigger engine",
         "Approval queue",
-        "Existing capability discovery and reuse"
+        "Existing capability discovery and reuse",
+        "Shared business permissions across entry points"
       ],
       "gates": [
         "rules",
@@ -313,14 +320,18 @@
     {
       "id": "horizon-cli",
       "skills": ["baseline-capability-composition", "baseline-quality-gates"],
-      "instructions": ["AGENTS.md", "foundation/AGENTS.md"],
+      "instructions": [
+        "AGENTS.md",
+        "scripts/AGENTS.md",
+        "foundation/AGENTS.md"
+      ],
       "tools": [
         "Horizon CLI typed Schema guides and compiled catalog",
         "Cross-platform local environment checks and Go/Vite processes",
         "Horizon CLI project initialization from a Git repository",
         "Horizon CLI project commands for generation, quality gates and CI"
       ],
-      "gates": ["rules", "workflows"]
+      "gates": ["rules", "change-scope", "workflows"]
     },
     {
       "id": "orchestration",
@@ -358,6 +369,7 @@
       "id": "application-runtime",
       "skills": [
         "baseline-application-runtime",
+        "baseline-ui-design",
         "baseline-security",
         "baseline-quality-gates"
       ],
@@ -369,11 +381,11 @@
       ],
       "tools": [
         "Published database definitions versus deployment baselines",
-        "Configuration, code and hybrid paths",
+        "Application feature standards and registered workspace components",
         "Exact candidate validation, diff, isolated preview and human publication",
         "Code gates only for affected source changes; configuration checks for online changes"
       ],
-      "gates": ["rules", "fast", "generated"]
+      "gates": ["rules", "fast", "generated", "badge-providers"]
     },
     {
       "id": "memory-integration",

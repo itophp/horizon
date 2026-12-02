@@ -38,6 +38,13 @@ func tsType(s *contracts.Schema) string {
 	if s == nil {
 		panic("capability schema is missing")
 	}
+	if len(s.AnyOf) > 0 {
+		options := make([]string, len(s.AnyOf))
+		for i, alternative := range s.AnyOf {
+			options[i] = tsType(alternative)
+		}
+		return strings.Join(options, " | ")
+	}
 	switch s.Type {
 	case "string":
 		if len(s.Enum) == 0 {
@@ -207,6 +214,20 @@ func main() {
 		}
 	}
 	if err := os.WriteFile("../apps/web/src/api/generated/capability-ai-observations.ts", []byte(aiObservations.String()), 0644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	var documents strings.Builder
+	documents.WriteString("// Code generated from Document capability definitions. DO NOT EDIT.\n\n")
+	for _, entry := range entries {
+		d := entry.Definition
+		if d.Domain == "documents" && d.Permission != "" {
+			fmt.Fprintf(&documents, "export type %sInput = %s;\n", nameOf(d.Name), tsType(d.Input))
+			fmt.Fprintf(&documents, "export type %sOutput = %s;\n\n", nameOf(d.Name), tsType(d.Output))
+		}
+	}
+	if err := os.WriteFile("../apps/web/src/api/generated/capability-documents.ts", []byte(documents.String()), 0644); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

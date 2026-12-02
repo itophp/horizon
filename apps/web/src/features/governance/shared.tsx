@@ -1,3 +1,7 @@
+import { Alert } from "@/components/ui/alert";
+import { FieldError } from "@/components/ui/field";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { Badge } from "@/components/ui/badge";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -29,6 +33,7 @@ import {
   dictionariesRollback,
 } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { localScheduleTime, scheduleInstant } from "./schedule-time";
 import { governanceKey } from "./runtime";
@@ -55,7 +60,7 @@ export function useGovKey(...parts: (string | number)[]) {
 }
 export function NoAccess() {
   const { t } = useTranslation("governance");
-  return <div className="admin-empty">{t("noPermission")}</div>;
+  return <Empty className="admin-empty">{t("noPermission")}</Empty>;
 }
 // Every control of the change history is gated by the capability it invokes,
 // mirroring the Runtime settings and dictionary pages.
@@ -129,7 +134,9 @@ export function ChangeHistory({
       id: "status",
       header: t("status"),
       cell: (r) => (
-        <span className="scope-badge">{t(`scheduleStatuses.${r.status}`)}</span>
+        <Badge variant="outline" className="scope-badge">
+          {t(`scheduleStatuses.${r.status}`)}
+        </Badge>
       ),
     },
     {
@@ -169,12 +176,19 @@ export function ChangeHistory({
         { label: t("drafts"), rows: drafts, publish: true },
         { label: t("history"), rows: history, publish: false },
       ].map((group) => (
-        <section className="admin-panel entity-card" key={group.label}>
+        <Card
+          render={<section />}
+          variant="flush"
+          className="entity-card"
+          key={group.label}
+        >
           <header className="gov-card-heading">
             <h2>{group.label}</h2>
           </header>
           {group.rows.length === 0 ? (
-            <p className="gov-empty">{t("empty")}</p>
+            <EmptyDescription className="gov-empty">
+              {t("empty")}
+            </EmptyDescription>
           ) : (
             group.rows.map((record) => (
               <article className="gov-change" key={record.id}>
@@ -275,10 +289,10 @@ export function ChangeHistory({
               </article>
             ))
           )}
-        </section>
+        </Card>
       ))}
       {domain === "settings" && (
-        <section className="admin-panel entity-card">
+        <Card render={<section />} variant="flush" className="entity-card">
           <header className="gov-card-heading">
             <h2>{t("scheduledReleases")}</h2>
             <p>{t("scheduleHint")}</p>
@@ -288,7 +302,7 @@ export function ChangeHistory({
           ) : (
             <DataTable rows={scheduled} columns={scheduleColumns} />
           )}
-        </section>
+        </Card>
       )}
       {!readOnly && action && (
         <PublishDialog
@@ -460,7 +474,7 @@ function PublishDialog({
           </label>
         )}
         {Object.keys(form.formState.errors).length > 0 && (
-          <p role="alert">{t("invalid")}</p>
+          <Alert variant="destructive">{t("invalid")}</Alert>
         )}
         {task.error && <ErrorBanner error={task.error} />}
         <div className="form-actions">
@@ -493,9 +507,5 @@ export function downloadContent(
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function FormError({ children }: { children: ReactNode }) {
-  return (
-    <p className="field-error" role="alert">
-      {children}
-    </p>
-  );
+  return <FieldError className="field-error">{children}</FieldError>;
 }

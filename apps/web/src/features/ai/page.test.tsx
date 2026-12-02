@@ -652,6 +652,70 @@ it("archives an active task and restores it from the archive view", async () => 
   );
 });
 
+it("confirms deletion only in the archive and closes the deleted conversation", async () => {
+  const user = userEvent.setup();
+  api.conversations.mockResolvedValue({ status: 200, data: conversations });
+  api.invoke.mockImplementation(async () => {
+    api.conversations.mockResolvedValue({
+      status: 200,
+      data: conversations.filter((task) => task.sessionId !== "session-3"),
+    });
+    return { status: 200, data: { status: "succeeded" } };
+  });
+  show("/ai?session=session-3", true);
+  await screen.findByRole("button", { name: "Archive archive the record" });
+  expect(screen.queryByRole("button", { name: /^Delete / })).toBeNull();
+  await user.click(screen.getByRole("button", { name: /^Archived/ }));
+  const remove = screen.getByRole("button", {
+    name: "Delete old backlog review",
+  });
+  await user.click(remove);
+  let dialog = screen.getByRole("alertdialog", {
+    name: "Delete archived conversation?",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(api.invoke).not.toHaveBeenCalled();
+  await user.click(remove);
+  dialog = screen.getByRole("alertdialog", {
+    name: "Delete archived conversation?",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await screen.findByText("No archived tasks.");
+  expect(api.invoke).toHaveBeenCalledWith(
+    "ai.conversation.delete",
+    { input: { sessionId: "session-3" }, idempotencyKey: expect.any(String) },
+    expect.anything(),
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("session-url").textContent).not.toContain(
+      "session-3",
+    ),
+  );
+});
+
+it("keeps the archived task and explains when a running conversation cannot be deleted", async () => {
+  const user = userEvent.setup();
+  api.conversations.mockResolvedValue({ status: 200, data: conversations });
+  api.invoke.mockResolvedValue({
+    status: 200,
+    data: { status: "failed", errorCode: "conflict" },
+  });
+  show();
+  await user.click(await screen.findByRole("button", { name: /^Archived/ }));
+  await user.click(
+    await screen.findByRole("button", { name: "Delete old backlog review" }),
+  );
+  const dialog = screen.getByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toContain(
+    "still running",
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(
+    screen.getByRole("button", { name: "Delete old backlog review" }),
+  ).toBeTruthy();
+});
+
 it("sorts tasks by last activity, oldest first or title", async () => {
   api.conversations.mockResolvedValue({ status: 200, data: conversations });
   show();

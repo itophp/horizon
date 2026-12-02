@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -72,7 +73,9 @@ export function MemberForm({
           min={1}
           {...form.register("targetId", { valueAsNumber: true })}
         />
-        {form.formState.errors.targetId && <p role="alert">{t("required")}</p>}
+        {form.formState.errors.targetId && (
+          <FieldError>{t("required")}</FieldError>
+        )}
         <label htmlFor="drive-member-role">{t("role")}</label>
         <Controller
           name="role"

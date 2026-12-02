@@ -186,7 +186,6 @@
   justify-content: flex-end;
 }
 .assistant-bubble {
-  max-width: 88%;
   padding: 8px 11px;
   border: 1px solid var(--border);
   border-radius: calc(var(--radius) * 1.2);

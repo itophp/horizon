@@ -1,3 +1,4 @@
+import { Empty } from "@/components/ui/empty";
 import { PageHeading } from "@/components/shared/page-heading";
 import { SpaceNavigation } from "./space-navigation";
 import { Trash2 } from "lucide-react";
@@ -112,11 +113,11 @@ export function DriveMembersPage() {
     !Number.isSafeInteger(spaceId) ||
     spaceId < 1
   )
-    return <div className="admin-empty">{t("admin:errors.forbidden")}</div>;
+    return <Empty className="admin-empty">{t("admin:errors.forbidden")}</Empty>;
   if (spaces.isPending) return <Loading />;
   if (spaces.isError) return <ErrorBanner error={spaces.error} />;
   if (!canManage)
-    return <div className="admin-empty">{t("admin:errors.forbidden")}</div>;
+    return <Empty className="admin-empty">{t("admin:errors.forbidden")}</Empty>;
   if (query.isPending) return <Loading />;
   const space = spaces.data?.data.items.find((item) => item.id === spaceId);
   return (

@@ -1,18 +1,12 @@
+import { FieldError } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Check,
-  KeyRound,
-  LoaderCircle,
-  RefreshCw,
-  ShieldOff,
-  X,
-} from "lucide-react";
-import type { IdentityMfaEnrollOutput } from "@/api/generated/capability-identity";
+import { Check, KeyRound, RefreshCw, ShieldOff, X } from "lucide-react";
 import {
   identityMfaStatus,
   identityMfaEnroll,
@@ -24,6 +18,7 @@ import {
   identityMfaRenewRecoveryCodes,
 } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ErrorBanner, Loading } from "./shared";
 import { SecurityConfirm } from "./security-confirm";
@@ -41,9 +36,10 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
   const [manage, setManage] = useState<
     "disable" | "renewRecoveryCodes" | "replace"
   >();
-  const [enrollment, setEnrollment] = useState<
-    IdentityMfaEnrollOutput & { replacement?: boolean }
-  >();
+  const [enrollment, setEnrollment] = useState<{
+    qrCode: string;
+    replacement: boolean;
+  }>();
   const [codes, setCodes] = useState<string[]>();
   const [error, setError] = useState<unknown>(null);
   const key = useRef(crypto.randomUUID());
@@ -58,13 +54,32 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
     resolver: zodResolver(schema),
     defaultValues: { code: "" },
   });
+  async function showEnrollment(
+    uri: string,
+    replacement: boolean,
+    signal: AbortSignal,
+  ) {
+    if (signal.aborted) return;
+    const { toString } = await import("qrcode");
+    const svg = await toString(uri, { type: "svg", margin: 4 });
+    if (signal.aborted) return;
+    key.current = crypto.randomUUID();
+    setEnrollment({
+      qrCode: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+      replacement,
+    });
+  }
   if (status.isPending) return <Loading />;
   if (status.error)
     return (
       <ErrorBanner error={status.error} onRetry={() => void status.refetch()} />
     );
   return (
-    <section className="admin-panel flex flex-col gap-3 p-4">
+    <Card
+      render={<section />}
+      variant="flush"
+      className="flex flex-col gap-3 p-4"
+    >
       <h2 className="text-base font-semibold">
         {t("admin:security.authenticator")}
       </h2>
@@ -119,7 +134,13 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
           }}
         >
           <p>{t("admin:security.enrollmentHelp")}</p>
-          <code className="break-all select-all">{enrollment.secret}</code>
+          <img
+            className="h-auto w-56 max-w-full rounded-md"
+            width={224}
+            height={224}
+            src={enrollment.qrCode}
+            alt={t("admin:security.enrollmentQrCode")}
+          />
           <label className="form-field">
             <span>{t("admin:security.authenticatorCode")}</span>
             <Input
@@ -131,21 +152,25 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
             />
           </label>
           {form.formState.errors.code && (
-            <p role="alert">{t("admin:login.secondFactorInvalid")}</p>
+            <FieldError>{t("admin:login.secondFactorInvalid")}</FieldError>
           )}
           <div className="form-actions">
             <Button
               type="button"
               variant="outline"
               disabled={form.formState.isSubmitting}
-              onClick={() => setEnrollment(undefined)}
+              onClick={() => {
+                setEnrollment(undefined);
+                setError(null);
+                form.reset();
+              }}
             >
               <X />
               {t("admin:actions.cancel")}
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? (
-                <LoaderCircle className="animate-spin" />
+                <Spinner aria-hidden className="animate-spin" />
               ) : (
                 <Check />
               )}
@@ -206,7 +231,7 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
       {enrolling && (
         <SecurityConfirm
           title={t("admin:security.enroll")}
-          description={t("admin:security.enrollmentHelp")}
+          description={t("admin:security.enrollmentConfirm")}
           onClose={() => setEnrolling(false)}
           onConfirm={async (password, operationKey, signal) => {
             const response = await identityMfaEnroll(
@@ -214,9 +239,7 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
               operationKey,
               signal,
             );
-            if (signal.aborted) return;
-            key.current = crypto.randomUUID();
-            setEnrollment(response.data);
+            await showEnrollment(response.data.uri, false, signal);
           }}
         />
       )}
@@ -250,10 +273,7 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
                 operationKey,
                 signal,
               );
-              if (!signal.aborted) {
-                key.current = crypto.randomUUID();
-                setEnrollment({ ...result.data, replacement: true });
-              }
+              await showEnrollment(result.data.uri, true, signal);
               return;
             }
             const execute =
@@ -272,6 +292,6 @@ export function SecurityMFA({ queryKey }: { queryKey: readonly unknown[] }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

@@ -3,10 +3,12 @@
 package tests
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
 	"horizon/deployment/database"
+	ar "horizon/foundation/kernel/applicationruntime"
 )
 
 func TestMenuOrderingOnAnExistingDatabase(t *testing.T) {
@@ -131,5 +133,51 @@ func TestManagedMenusReturnAfterPermissionContractUpgrade(t *testing.T) {
 	}
 	if len(active["runtime-protocol"]) == 0 {
 		t.Error("expected the Runtime smoke page to remain in the application catalog")
+	}
+}
+
+func TestManagedMailMenuBadgeUpgrade(t *testing.T) {
+	_, pool, root := iamFixture(t)
+	if _, err := pool.Exec(t.Context(), `
+		WITH legacy AS (
+			INSERT INTO runtime_application_versions (tenant_id, application_id, version, base_digest, definition, digest, source, created_by)
+			SELECT v.tenant_id, v.application_id, '1.0.14.0', v.base_digest,
+			       (jsonb_set(v.definition, '{protocol,version}', '"1.0.14"') #- '{navigation,0,badge}'
+			         #- '{protocol,navigation,0,badge}' #- '{protocol,providers,-1}')
+			         || jsonb_build_object('version', '1.0.14', 'applicationVersion', '1.0.14.0', 'pluginVersion', '1.1.15'),
+			       'legacy-' || v.digest, 'deployment', 0
+			FROM runtime_application_heads h JOIN runtime_application_versions v
+			  ON (v.tenant_id, v.application_id, v.version) = (h.tenant_id, h.application_id, h.published_version)
+			WHERE h.tenant_id = 'tenant-a' AND h.application_id = 'mail'
+			RETURNING tenant_id, application_id, version
+		)
+		UPDATE runtime_application_heads h SET published_version = legacy.version
+		FROM legacy WHERE (h.tenant_id, h.application_id) = (legacy.tenant_id, legacy.application_id)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		UPDATE runtime_installations SET version = '1.1.15'
+		WHERE tenant_id = 'tenant-a' AND plugin_id = 'builtin:mail'`); err != nil {
+		t.Fatal(err)
+	}
+	var prior []byte
+	if err := pool.QueryRow(t.Context(), `
+		SELECT v.definition FROM runtime_application_heads h JOIN runtime_application_versions v
+		  ON (v.tenant_id, v.application_id, v.version) = (h.tenant_id, h.application_id, h.published_version)
+		WHERE h.tenant_id = 'tenant-a' AND h.application_id = 'mail'`).Scan(&prior); err != nil {
+		t.Fatal(err)
+	}
+	var before ar.ApplicationV2
+	if err := json.Unmarshal(prior, &before); err != nil {
+		t.Fatal(err)
+	}
+	if before.PluginVersion != "1.1.15" || len(before.Navigation) != 1 || before.Navigation[0].Badge != nil {
+		t.Fatalf("the previous release should have a menu without a badge: version=%s navigation=%+v", before.PluginVersion, before.Navigation)
+	}
+
+	upgraded := loginTenantIAM(t, newRuntimeHandler(pool, "tenant-a"), root.Username, "tenant-a")
+	after := decodeData[ar.ApplicationV2](t, upgraded.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "mail"}, true))
+	if after.PluginVersion != "1.1.17" || len(after.Navigation) != 1 || after.Navigation[0].Badge == nil {
+		t.Fatalf("the managed upgrade should publish the mail badge: version=%s navigation=%+v", after.PluginVersion, after.Navigation)
 	}
 }

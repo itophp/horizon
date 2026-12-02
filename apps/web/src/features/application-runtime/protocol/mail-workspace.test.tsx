@@ -10,11 +10,13 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
+import { Mail } from "lucide-react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { i18n } from "@/i18n";
 import { ApiError } from "@/api/client/request";
+import { ConsoleMenuLink } from "@/features/identity/console-menu-link";
 import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 import { DynamicApplicationRoute } from "../route";
 import { EmailHtml } from "./email-html";
@@ -44,6 +46,9 @@ const api = vi.hoisted(() => {
   const mailManager = [...mailRead, ...mailSend, ...mailConfigure];
   return {
     permissions: [...mailManager] as string[],
+    accountId: 7,
+    unreadCount: 0,
+    unreadError: false,
     mailRead,
     mailManager,
     read: vi.fn(),
@@ -57,7 +62,7 @@ const api = vi.hoisted(() => {
 vi.mock("@/features/identity/auth", () => ({
   useSession: () => ({
     tenantId: "tenant-a",
-    account: { id: 7 },
+    account: { id: api.accountId },
     permissions: api.permissions,
   }),
 }));
@@ -130,6 +135,9 @@ const message = {
 
 beforeEach(() => {
   api.permissions = [...api.mailManager];
+  api.accountId = 7;
+  api.unreadCount = 0;
+  api.unreadError = false;
   api.read.mockReset();
   api.execute.mockReset();
   api.read.mockImplementation(
@@ -138,6 +146,10 @@ beforeEach(() => {
         return { items: [mailDefinition] };
       if (name === "mail.mailbox.list") return { items: [mailbox] };
       if (name === "mail.delivery.list") return { items: [delivery] };
+      if (name === "mail.message.unread.count") {
+        if (api.unreadError) throw new Error("Unread count unavailable");
+        return { count: api.unreadCount };
+      }
       if (name === "mail.message.list")
         return {
           items: [message],
@@ -197,6 +209,146 @@ function open(path: string, readOnly = false) {
     path,
   );
 }
+
+function mailMenu() {
+  const badge = application.navigation?.[0]?.badge;
+  const provider = application.providers.find(
+    (entry) => entry.id === badge?.provider,
+  );
+  if (!mailDefinition || !badge || !provider)
+    throw new Error("Missing generated mail menu badge");
+  return (
+    <ConsoleMenuLink
+      link={{
+        to: "/mail",
+        label: "Mail",
+        icon: Mail,
+        menuKey: "mail/mail.inbox",
+        badgeSource: {
+          applicationId: "mail",
+          metadataVersion: mailDefinition.metadataVersion,
+          badge,
+          provider,
+        },
+      }}
+      primary
+    />
+  );
+}
+
+it("shows the count when collapsed and refreshes after the mail read action", async () => {
+  api.permissions.push("mail.message.unread.count", "mail.message.flag.update");
+  api.unreadCount = 102;
+  api.execute.mockImplementation(async (name: string) => {
+    if (name === "mail.message.flag.update") api.unreadCount = 98;
+    return { status: "succeeded", data: {} };
+  });
+  const user = userEvent.setup();
+  view(
+    <>
+      <div className="navigation-collapsed">
+        <nav className="console-nav">{mailMenu()}</nav>
+      </div>
+      <Routes>
+        <Route path="/mail/*" element={<DynamicApplicationRoute />} />
+      </Routes>
+    </>,
+  );
+  expect(await screen.findByText("99+")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Mail" }),
+  ).toHaveAccessibleDescription("102 unread emails");
+  await user.click(
+    await screen.findByRole("button", { name: message.subject }),
+  );
+  expect(await screen.findByText("98")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Mail" }),
+  ).toHaveAccessibleDescription("98 unread emails");
+});
+
+it("hides a failed count and clears the previous count on identity change", async () => {
+  api.permissions.push("mail.message.unread.count");
+  api.unreadCount = 5;
+  function SwitchableMenu() {
+    const [, setAccount] = useState(api.accountId);
+    return (
+      <>
+        {mailMenu()}
+        <button
+          onClick={() => {
+            api.accountId = 8;
+            api.unreadError = true;
+            setAccount(8);
+          }}
+        >
+          Switch account
+        </button>
+      </>
+    );
+  }
+  view(<SwitchableMenu />);
+  expect(await screen.findByText("5")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Switch account" }));
+  expect(screen.queryByText("5")).toBeNull();
+  await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole("link", { name: "Mail" })).toHaveAttribute(
+    "href",
+    "/mail",
+  );
+});
+
+it("leaves the mail link available without polling an unauthorized badge", () => {
+  view(mailMenu());
+  const link = screen.getByRole("link", { name: "Mail" });
+  expect(link).toBeVisible();
+  expect(link.querySelector(".console-nav-external")).toBeNull();
+  expect(api.read).not.toHaveBeenCalled();
+});
+
+it("opens an external menu link in a separate tab with the jump icon", () => {
+  view(
+    <ConsoleMenuLink
+      primary={false}
+      link={{
+        to: "https://example.com/help",
+        external: true,
+        label: "Help portal",
+        icon: Mail,
+        menuKey: "test/help",
+      }}
+    />,
+  );
+  const link = screen.getByRole("link", { name: "Help portal" });
+  expect(link).toHaveAttribute("href", "https://example.com/help");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(link).toHaveAccessibleDescription("Opens in a new tab");
+  expect(link.querySelector(".console-nav-external")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+});
+
+it.each(["javascript:alert(1)", "//example.com", "https://user@example.com"])(
+  "does not render an invalid external destination %s",
+  (to) => {
+    view(
+      <ConsoleMenuLink
+        primary
+        link={{
+          to,
+          external: true,
+          label: "Help portal",
+          icon: Mail,
+          menuKey: "test/help",
+        }}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Help portal" })).toBeNull();
+  },
+);
+
 async function choose(
   user: ReturnType<typeof userEvent.setup>,
   action: string,
@@ -269,7 +421,7 @@ it("shows message headers and opens the detail directly from the subject", async
   });
   open("/mail");
   expect(await screen.findByRole("heading", { name: "Inbox" })).toBeVisible();
-  const inbox = within(screen.getByRole("region", { name: "Inbox" }));
+  const inbox = within(await screen.findByRole("region", { name: "Inbox" }));
   const openMessage = inbox.getByRole("button", { name: message.subject });
   expect(within(openMessage).getByText(message.from)).toBeVisible();
   expect(within(openMessage).getByText("Unread")).toBeVisible();
@@ -329,12 +481,12 @@ it("puts paging beside the recommendation action and updates the range", async (
   expect(paging.getByText("1–1 of 2")).toBeVisible();
   expect(paging.getByRole("button", { name: "Previous page" })).toBeDisabled();
 
-  await user.click(paging.getByRole("button", { name: "Next page" }));
+  await user.click(paging.getByRole("link", { name: "Next page" }));
   expect(await screen.findByText("2–2 of 2")).toBeVisible();
   const lastPage = within(
     screen.getByRole("navigation", { name: "Message pages" }),
   );
-  expect(lastPage.getByRole("button", { name: "Previous page" })).toBeEnabled();
+  expect(lastPage.getByRole("link", { name: "Previous page" })).toBeEnabled();
   expect(lastPage.getByRole("button", { name: "Next page" })).toBeDisabled();
 });
 
@@ -961,3 +1113,42 @@ it("allows external images in the message frame only after a click", async () =>
     expect.stringContaining("img-src 'none'"),
   );
 });
+
+it.each([
+  ['background="https://example.test/hero.png"'],
+  ['style="background-image: url(&#34;https://example.test/hero.png&#34;)"'],
+  [
+    'style="background: #fff url(&#39;https://example.test/hero.png&#39;) center/cover no-repeat"',
+  ],
+])(
+  "offers the image toggle for a background-only email with %s",
+  async (attribute) => {
+    const user = userEvent.setup();
+    view(
+      <EmailHtml
+        html={`<table><tr><td ${attribute}>October</td></tr></table>`}
+        text="October"
+      />,
+    );
+    const frame = screen.getByTitle("Message body");
+    expect(frame).toHaveAttribute("srcdoc", expect.stringContaining(attribute));
+    expect(frame).toHaveAttribute(
+      "srcdoc",
+      expect.stringContaining("img-src 'none'"),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Load external images" }),
+    );
+    expect(frame).toHaveAttribute(
+      "srcdoc",
+      expect.stringContaining("img-src https:"),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Hide external images" }),
+    );
+    expect(frame).toHaveAttribute(
+      "srcdoc",
+      expect.stringContaining("img-src 'none'"),
+    );
+  },
+);

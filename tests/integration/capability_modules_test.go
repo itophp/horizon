@@ -5,9 +5,11 @@ package tests
 import (
 	"context"
 	"encoding/base64"
+	"net/http"
 	"testing"
 	"time"
 
+	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/eventhub"
 	"horizon/foundation/kernel/outbox"
 
@@ -124,6 +126,47 @@ func TestModuleCapabilitiesClosedLoop(t *testing.T) {
 		}, true))
 		assertEvent(t, owner, relay, "mcp.token.created")
 	})
+}
+
+func TestNotificationInboxRequiresSessionWithoutInboxGrant(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	owner := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	const inboxCapability = "notification.inbox.read"
+	const username = "inbox-reader"
+	account := decodeData[genidentity.AccountRecord](t, owner.invoke(t, "identity.account.create", map[string]any{
+		"username": username, "fullName": username, "initialStatus": "active", "password": "TestOnly!2026Secure",
+	}, true))
+	seedTenantRole(t, pool, "tenant-a", username, root.ID, account.ID, []*genidentity.PermissionGrant{
+		{Permission: "identity.accounts.read", Effect: "allow", Scope: "OWN"},
+	})
+	reader := loginTenantIAM(t, handler, username, "tenant-a")
+
+	_, err := pool.Exec(t.Context(), `
+		WITH request AS (
+			INSERT INTO iam_temporary_requests(tenant_id, applicant_id, requested_grants, requested_minutes, reason, status)
+			VALUES ('tenant-a', $1, '[]', 30, 'Inbox access test', 'rejected') RETURNING id
+		), event AS (
+			INSERT INTO gov_events(tenant_id, request_id, event, processed)
+			SELECT 'tenant-a', id, 'rejected', true FROM request RETURNING id
+		)
+		INSERT INTO gov_notifications(tenant_id, event_id, recipient_id, payload)
+		SELECT 'tenant-a', id, $1, '{"event":"rejected","title":"For the inbox reader","inApp":true}'::jsonb FROM event
+		UNION ALL
+		SELECT 'tenant-a', id, $2, '{"event":"rejected","title":"For the administrator","inApp":true}' FROM event
+	`, account.ID, root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	input := map[string]any{}
+	inbox := decodeData[[]*notifications.InboxMessage](t, reader.invoke(t, inboxCapability, input, true))
+	if len(inbox) != 1 || inbox[0].Title != "For the inbox reader" {
+		t.Fatalf("expected only the reader's notification, got %+v", inbox)
+	}
+	visitor := iamClient{handler: handler}
+	checkStatus(t, visitor.invoke(t, inboxCapability, input, false), http.StatusUnauthorized)
+	checkStatus(t, visitor.request(t, http.MethodPost, "/api/public/capabilities/"+inboxCapability,
+		map[string]any{"version": "1.0.0", "input": input}, false), http.StatusNotFound)
 }
 
 // assertEvent waits briefly for the relay: the outbox commits with the business

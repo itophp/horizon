@@ -1,3 +1,4 @@
+import { SeriesChart } from "./series-chart";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -71,78 +72,14 @@ export function DashboardPattern({
             </Tabs>
           </CardHeader>
           <CardContent>
-            {chart === "trend" ? (
-              <svg
-                className="sc-trend-chart"
-                viewBox="0 0 700 240"
-                role="img"
-                aria-label={t("trend")}
-              >
-                <title>{t("trend")}</title>
-                {[0, 25, 50, 75, 100].map((n) => (
-                  <g key={n}>
-                    <line
-                      x1="35"
-                      x2="680"
-                      y1={215 - n * 1.8}
-                      y2={215 - n * 1.8}
-                      stroke="var(--border)"
-                    />
-                    <text
-                      x="5"
-                      y={220 - n * 1.8}
-                      fill="var(--muted-foreground)"
-                      fontSize="11"
-                    >
-                      {n}
-                    </text>
-                  </g>
-                ))}
-                <polyline
-                  points={values
-                    .map(
-                      (v, i) =>
-                        `${40 + (i * 630) / (values.length - 1)},${215 - v * 1.8}`,
-                    )
-                    .join(" ")}
-                  fill="none"
-                  stroke="var(--app-green)"
-                  strokeWidth="3"
-                />
-                {values.map((v, i) => (
-                  <g key={i}>
-                    <circle
-                      cx={40 + (i * 630) / (values.length - 1)}
-                      cy={215 - v * 1.8}
-                      r="4"
-                      fill="var(--app-green)"
-                    />
-                    <text
-                      x={40 + (i * 630) / (values.length - 1)}
-                      y={200 - v * 1.8}
-                      textAnchor="middle"
-                      fill="var(--foreground)"
-                      fontSize="11"
-                    >
-                      {v}
-                    </text>
-                  </g>
-                ))}
-              </svg>
-            ) : (
-              <div className="sc-bars">
-                {values.map((v, i) => (
-                  <div key={i}>
-                    <span>{v}</span>
-                    <div style={{ height: v * 2 }} />
-                    <small>
-                      {t("weekPrefix")}
-                      {i + 1}
-                    </small>
-                  </div>
-                ))}
-              </div>
-            )}
+            <SeriesChart
+              title={t(chart === "trend" ? "trend" : "compareSummary")}
+              variant={chart === "trend" ? "line" : "bar"}
+              data={values.map((value, index) => ({
+                label: t("weekPrefix") + (index + 1),
+                value,
+              }))}
+            />
           </CardContent>
         </Card>
         <Card>

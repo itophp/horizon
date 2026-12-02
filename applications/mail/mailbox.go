@@ -181,7 +181,11 @@ func (m *Module) listMailboxes(ctx context.Context, in contracts.Input) (contrac
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := m.Q.MailMailboxList(ctx, dbgen.MailMailboxListParams{TenantID: p.TenantID, OwnerAccountID: p.Account.ID})
+	filters, err := contracts.ListFiltersJSON(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	rows, err := m.Q.MailMailboxList(ctx, dbgen.MailMailboxListParams{TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Filters: filters})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}

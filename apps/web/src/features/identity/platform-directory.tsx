@@ -1,3 +1,5 @@
+import { Spinner } from "@/components/ui/spinner";
+import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
@@ -5,7 +7,6 @@ import {
   Check,
   ChevronRight,
   CirclePause,
-  LoaderCircle,
   Plus,
   ShieldOff,
   X,
@@ -304,26 +305,18 @@ export function PlatformDirectory({
           serverPage
         />
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!after || listing.isFetching}
-          onClick={() => setAfter("")}
-        >
-          <X />
-          {t("admin:security.workspaceMembers.first")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!listing.data?.data.nextAfter || listing.isFetching}
-          onClick={() => setAfter(listing.data?.data.nextAfter ?? "")}
-        >
-          <ChevronRight />
-          {t("admin:actions.next")}
-        </Button>
-      </div>
+      <PageControls
+        first={{
+          label: t("admin:security.workspaceMembers.first"),
+          disabled: !after || listing.isFetching,
+          onClick: () => setAfter(""),
+        }}
+        next={{
+          label: t("admin:actions.next"),
+          disabled: !listing.data?.data.nextAfter || listing.isFetching,
+          onClick: () => setAfter(listing.data?.data.nextAfter ?? ""),
+        }}
+      />
       {change && (
         <PlatformChangeDialog
           change={change}
@@ -499,7 +492,11 @@ function PlatformChangeDialog({
             {t("admin:actions.cancel")}
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            {pending ? (
+              <Spinner aria-hidden className="animate-spin" />
+            ) : (
+              <Check />
+            )}
             {t("admin:security.confirm")}
           </Button>
         </div>

@@ -740,6 +740,12 @@ type LoginUnauthenticatedResponseBody struct {
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 }
 
+// LoginMfaRequiredResponseBody is the type of the "identity" service "login"
+// endpoint HTTP response body for the "mfa_required" error.
+type LoginMfaRequiredResponseBody struct {
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+}
+
 // LoginInvalidResponseBody is the type of the "identity" service "login"
 // endpoint HTTP response body for the "invalid" error.
 type LoginInvalidResponseBody struct {
@@ -2254,6 +2260,16 @@ func NewLoginUnauthenticated(body *LoginUnauthenticatedResponseBody) *identity.I
 	return v
 }
 
+// NewLoginMfaRequired builds a identity service login endpoint mfa_required
+// error.
+func NewLoginMfaRequired(body *LoginMfaRequiredResponseBody) *identity.IAMProblem {
+	v := &identity.IAMProblem{
+		Code: *body.Code,
+	}
+
+	return v
+}
+
 // NewLoginInvalid builds a identity service login endpoint invalid error.
 func NewLoginInvalid(body *LoginInvalidResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
@@ -3749,6 +3765,15 @@ func ValidateLoginRateLimitedResponseBody(body *LoginRateLimitedResponseBody) (e
 // ValidateLoginUnauthenticatedResponseBody runs the validations defined on
 // LoginUnauthenticatedResponseBody
 func ValidateLoginUnauthenticatedResponseBody(body *LoginUnauthenticatedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	return
+}
+
+// ValidateLoginMfaRequiredResponseBody runs the validations defined on
+// LoginMfaRequiredResponseBody
+func ValidateLoginMfaRequiredResponseBody(body *LoginMfaRequiredResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

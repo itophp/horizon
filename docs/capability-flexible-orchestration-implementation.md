@@ -79,7 +79,7 @@ Phase 2 的注册引用适配与 Native/Pinned 节点、Phase 3 的 Graph Ref/Ad
 - 同一 Capability ID 调用 Workflow 方案后首先返回 `status=executing`，不返回伪装成业务结果的 run receipt。现有 invocation 查询及执行记录可追踪；执行记录暴露本人的 runId，支持原 Workflow 查询/取消能力。完成后原 invocation 写入原业务输出与 Native 事件 ID，不重复产生业务事件。失败/取消同步关闭原 invocation，条件更新不覆盖已经成功的业务结果。
 - Native 的自动化高风险操作继续触发现有 Gateway 确认。绑定回滚后审批恢复执行受理时的 Direct Native 快照；重建 Eino 引擎后仍恢复原 run。已有业务人工审核规则仍由原能力负责，参考流程中的确认是风险确认，不冒充主管业务审核。
 - 原有节点数、深度、只读重试/循环预算、每次执行 60 秒上下文及审批 TTL 继续生效。静态校验拒绝自身 Active Plan 递归，并沿已绑定/固定 Workflow 引用检查可检测循环；租户绑定切换使用同一事务锁串行校验，运行时仍受 Gateway 深度限制。
-- 模板禁止 Agent、补偿、敏感临时结果及人工/内部/系统专用能力，避免扩大工具范围或在检查点复制敏感结果。通用 Workflow 既有 Agent/补偿功能不受此限制；Graph/AI Plan 适配留给 Phase 3。
+- 模板禁止 Agent、补偿、敏感临时结果及内部与系统协议步骤，避免扩大工具范围或在检查点复制敏感结果。通用 Workflow 既有 Agent/补偿功能不受此限制；Graph/AI Plan 适配留给 Phase 3。
 
 可运行参考：`example-archive-plan@1.0.0`，用于替换 `example.record.archive@1.0.0`，先调用已有 example.record.get，再通过 Native 节点归档。该模板不作为普通 Workflow 启动项展示，须通过执行方案绑定使用。
 
@@ -110,7 +110,7 @@ Phase 2 的注册引用适配与 Native/Pinned 节点、Phase 3 的 Graph Ref/Ad
 
 - `app.GraphDefinitions()` 是运行时与离线检查共享的 Graph 引用目录；`NewWithGraphs` 冻结部署声明。Graph 声明名称/版本、输入输出 Schema、固定只读能力及字段映射、模型指令和预算。Workflow 的 `Step.Graph` 固定 `{ref,hash}`，引用缺失、摘要漂移、无效预算、写工具或冲突执行器均拒绝。
 - Graph 使用固定读取节点 → 模型节点 → 有界结构纠错分支。模型不选择工具，也不执行代码；模型提出任何 ToolCall 都拒绝。需要自主工具决策时仍应使用现有 ADK，不能把这个适配器称为 Agent 引擎。
-- 工具仅允许低风险、无审批、非敏感临时结果、无字段权限投影的原子只读能力，排除人工/内部/系统专用能力。工具逐次经完整 Gateway 调用固定 Direct V1，防止活动 Workflow 方案间接引入写入；运行前重新检查当前权限，SQL 数据范围仍由原能力强制执行。Graph 的读取来源纳入原 Workflow 的插件激活依赖。
+- 工具仅允许低风险、无审批、非敏感临时结果、无字段权限投影的原子只读能力，排除内部和系统协议步骤。工具逐次经完整 Gateway 调用固定 Direct V1，防止活动 Workflow 方案间接引入写入；运行前重新检查当前权限，SQL 数据范围仍由原能力强制执行。Graph 的读取来源纳入原 Workflow 的插件激活依赖。
 - Workflow 节点可消费 Graph 输出字段并作确定性分支；结构无效、模型不可用、读取失败及超时均失败，不默认放行。即使输出 safe，Native 的高风险确认仍由 Gateway 决定。
 
 可运行引用：`example-risk@1.0.0`。可绑定的 Workflow 模板：`example-archive-graph-plan@1.0.0`，先分析，再按 safe/review 选择互斥 Native 节点，最终返回原归档结果。

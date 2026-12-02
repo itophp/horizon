@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,7 @@ import {
 } from "@/components/ui/trace";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Check, Loader2, ShieldAlert, X } from "lucide-react";
+import { Check, ShieldAlert, X } from "lucide-react";
 import type {
   AIRun,
   CapabilityApproval,
@@ -234,7 +235,7 @@ export function ApprovalCard({
             className="flex items-center gap-2 text-sm text-muted-foreground"
             role="status"
           >
-            <Loader2
+            <Spinner
               className="size-4 animate-spin motion-reduce:animate-none"
               aria-hidden="true"
             />

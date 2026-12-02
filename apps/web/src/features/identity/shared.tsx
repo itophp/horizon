@@ -1,3 +1,13 @@
+import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/alert";
+import {
+  EmptyDescription,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
+import { Empty } from "@/components/ui/empty";
+import { PageControls } from "@/components/shared/page-controls";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfiguration } from "@/features/governance/runtime";
 import { useSession } from "./auth";
@@ -7,11 +17,8 @@ import { tableFeatures, useTable, type ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
-  ChevronLeft,
-  ChevronRight,
   Search,
   Inbox,
-  LoaderCircle,
   AlertCircle,
   Check,
   X,
@@ -25,6 +32,7 @@ import {
 import type { AdminSnapshot } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -172,14 +180,15 @@ export function BrandMark() {
 export function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation();
   return (
-    <span
+    <Badge
+      variant="outline"
       className={`entity-status ${status === "active" ? "is-active" : "is-inactive"}`}
     >
       <i />
       {status === "active"
         ? t("admin:status.active")
         : t("admin:status.inactive")}
-    </span>
+    </Badge>
   );
 }
 /**
@@ -188,12 +197,13 @@ export function StatusBadge({ status }: { status: string }) {
  */
 export function StateBadge({ label, tone }: { label: string; tone: string }) {
   return (
-    <span
+    <Badge
+      variant="outline"
       className={`entity-status ${tone === "active" ? "is-active" : "is-inactive"}`}
     >
       <i />
       {label}
-    </span>
+    </Badge>
   );
 }
 
@@ -214,7 +224,11 @@ export function ScopeLabel({ scope }: { scope: string }) {
     OWN: t("admin:permissions.own"),
     CUSTOM: t("admin:permissions.custom"),
   };
-  return <span className="scope-badge">{values[scope] ?? scope}</span>;
+  return (
+    <Badge variant="outline" className="scope-badge">
+      {values[scope] ?? scope}
+    </Badge>
+  );
 }
 export function ShortDate({ value }: { value: string }) {
   const config = useConfiguration();
@@ -242,7 +256,7 @@ export function ErrorBanner({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="admin-error" role="alert">
+    <Alert className="admin-error" variant="destructive">
       <AlertCircle size={17} />
       <span>{errorText(error, t)}</span>
       {onRetry && (
@@ -250,7 +264,7 @@ export function ErrorBanner({
           {t("admin:feedback.retry")}
         </Button>
       )}
-    </div>
+    </Alert>
   );
 }
 export function SuccessNotice({
@@ -262,7 +276,7 @@ export function SuccessNotice({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="admin-toast" role="status">
+    <Alert className="admin-toast w-auto" role="status">
       <Check size={17} />
       {message}
       <Button
@@ -272,14 +286,14 @@ export function SuccessNotice({
       >
         <X size={15} />
       </Button>
-    </div>
+    </Alert>
   );
 }
 export function Loading() {
   const { t } = useTranslation();
   return (
     <div className="admin-loading" role="status">
-      <LoaderCircle size={22} className="animate-spin" />
+      <Spinner aria-hidden className="size-[22px] animate-spin" />
       {t("admin:feedback.loading")}
     </div>
   );
@@ -332,13 +346,15 @@ export function RowActions({
 export function EmptyState({ description }: { description?: string } = {}) {
   const { t } = useTranslation();
   return (
-    <div className="admin-empty">
-      <span>
+    <Empty className="admin-empty">
+      <EmptyMedia className="admin-empty-icon">
         <Inbox size={25} />
-      </span>
-      <strong>{t("admin:feedback.empty")}</strong>
-      <p>{description ?? t("admin:feedback.emptyHint")}</p>
-    </div>
+      </EmptyMedia>
+      <EmptyTitle>{t("admin:feedback.empty")}</EmptyTitle>
+      <EmptyDescription>
+        {description ?? t("admin:feedback.emptyHint")}
+      </EmptyDescription>
+    </Empty>
   );
 }
 export function ListSearch({
@@ -531,49 +547,39 @@ export function DataTable<T extends { id: number | string }>({
         {rows.length === 0 && <EmptyState description={emptyMessage} />}
       </div>
       {!serverPage && (
-        <div className="table-pagination">
-          <span>
-            {t("admin:feedback.rows", {
-              from: rows.length ? (current - 1) * pageSize + 1 : 0,
-              to: Math.min(current * pageSize, rows.length),
-              total: rows.length,
-            })}
-          </span>
-          <div>
-            <span>
-              {t("admin:feedback.page", { page: current, total: pages })}
-            </span>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={current === 1}
-              aria-label={t("admin:actions.previous")}
-              onClick={() => {
-                onSelectionChange?.(new Set());
-                setPage(current - 1);
-              }}
-            >
-              <ChevronLeft size={14} />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={current === pages}
-              aria-label={t("admin:actions.next")}
-              onClick={() => {
-                onSelectionChange?.(new Set());
-                setPage(current + 1);
-              }}
-            >
-              <ChevronRight size={14} />
-            </Button>
-          </div>
-        </div>
+        <PageControls
+          className="table-pagination"
+          compact
+          summary={t("admin:feedback.rows", {
+            from: rows.length ? (current - 1) * pageSize + 1 : 0,
+            to: Math.min(current * pageSize, rows.length),
+            total: rows.length,
+          })}
+          current={t("admin:feedback.page", { page: current, total: pages })}
+          previous={{
+            label: t("admin:actions.previous"),
+            disabled: current === 1,
+            onClick: () => {
+              onSelectionChange?.(new Set());
+              setPage(current - 1);
+            },
+          }}
+          next={{
+            label: t("admin:actions.next"),
+            disabled: current === pages,
+            onClick: () => {
+              onSelectionChange?.(new Set());
+              setPage(current + 1);
+            },
+          }}
+        />
       )}
     </>
   );
   return framed ? (
-    <div className="admin-panel overflow-hidden">{content}</div>
+    <Card variant="flush" className="overflow-hidden">
+      {content}
+    </Card>
   ) : (
     content
   );

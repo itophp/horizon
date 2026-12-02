@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { PageHeading } from "@/components/shared/page-heading";
 import { contentRenderers } from "./shadcn-content";
 import { fieldRenderers } from "./shadcn-fields";
@@ -124,7 +125,7 @@ function PageHeadingComponent({
     >
       {heading?.children}
       {props.showCurrentDate === true && (
-        <span className="date-chip">
+        <Badge variant="outline" className="date-chip">
           <CalendarDays size={14} aria-hidden />
           {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
             year: "numeric",
@@ -132,7 +133,7 @@ function PageHeadingComponent({
             day: "numeric",
             timeZone: String(config.value("display.timezone", "Asia/Shanghai")),
           }).format(new Date())}
-        </span>
+        </Badge>
       )}
       {((props.badges ?? []) as Parameters<typeof field>[0][]).map(
         (badge, index) => (
@@ -295,14 +296,14 @@ function renderCell(
         return (
           <div className="cell-tags">
             {value.map((item, index) => (
-              <span className="neutral-badge" key={index}>
+              <Badge variant="outline" className="neutral-badge" key={index}>
                 {text(
                   item && typeof item === "object"
                     ? ((item as ProtocolRecord).name ??
                         (item as ProtocolRecord).label)
                     : item,
                 )}
-              </span>
+              </Badge>
             ))}
           </div>
         );

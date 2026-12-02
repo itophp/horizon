@@ -278,6 +278,9 @@ func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *Mana
 	if !scope.All && scope.OwnID != p.Account.ID && !governance.HasInt(scope.OrgIDs, p.Account.OrganizationID) && !governance.HasInt(scope.DeptIDs, p.Account.DepartmentID) {
 		return nil, governance.Problem("forbidden")
 	}
+	if payload.Purpose != "attachment" && payload.Purpose != "logo" {
+		return nil, governance.Problem("invalid")
+	}
 	raw, err := s.Setting(ctx, p, "files.extensions")
 	if err != nil {
 		return nil, err

@@ -1,3 +1,4 @@
+import { EmptyDescription } from "@/components/ui/empty";
 import { ArrowUpRight } from "lucide-react";
 import { Fragment } from "react";
 import { Link } from "react-router";
@@ -99,7 +100,9 @@ export function ItemListComponent({
         </List>
       ) : (
         typeof props.emptyKey === "string" && (
-          <p className="gov-empty">{t(props.emptyKey)}</p>
+          <EmptyDescription className="gov-empty">
+            {t(props.emptyKey)}
+          </EmptyDescription>
         )
       )}
     </>

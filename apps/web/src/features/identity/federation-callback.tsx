@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
@@ -145,7 +146,7 @@ function FederationCallback({ protocol }: { protocol: "oidc" | "saml" }) {
                 </Button>
               </form>
             ) : (
-              <p role="alert">{t("admin:federation.sessionRequired")}</p>
+              <FieldError>{t("admin:federation.sessionRequired")}</FieldError>
             )
           ) : valid && !consumed ? (
             <form
@@ -200,7 +201,7 @@ function FederationCallback({ protocol }: { protocol: "oidc" | "saml" }) {
                 </small>
               </label>
               {form.formState.errors.secondFactor && (
-                <p role="alert">{t("admin:login.secondFactorInvalid")}</p>
+                <FieldError>{t("admin:login.secondFactorInvalid")}</FieldError>
               )}
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 <Check />
@@ -218,7 +219,7 @@ function FederationCallback({ protocol }: { protocol: "oidc" | "saml" }) {
           ) : (
             <>
               {callback.failed && (
-                <p role="alert">{t("admin:federation.restart")}</p>
+                <FieldError>{t("admin:federation.restart")}</FieldError>
               )}
               {auth.profile ? (
                 <FederationProviders purpose="link" />

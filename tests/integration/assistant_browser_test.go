@@ -132,7 +132,22 @@ func TestWorkspaceAgentEntrypointsDiscoverAuthorizedMailFromGateway(t *testing.T
 	seedTenantRole(t, pool, "tenant-a", "mail-reader", admin.ID, reader.ID, []*genidentity.PermissionGrant{
 		{Permission: "assistant:use", Effect: "allow", Scope: "ALL"},
 		{Permission: "mail.message.list", Effect: "allow", Scope: "ALL"},
+		{Permission: "mcp.connection.list", Effect: "allow", Scope: "ALL"},
+		{Permission: "mcp.connection.tools", Effect: "allow", Scope: "ALL"},
+		{Permission: "mcp.connection.invokeRead", Effect: "allow", Scope: "ALL"},
 	})
+	var connectionID int64
+	if err := pool.QueryRow(t.Context(), `INSERT INTO mcp_connections
+		(tenant_id, owner_id, name, scope, enabled, published_revision)
+		VALUES ('tenant-a', $1, 'Agent references', 'personal', true, 1) RETURNING id`, reader.ID).Scan(&connectionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO mcp_connection_revisions
+		(connection_id, revision, endpoint, transport, protocol_policy, protocol_version, session_mode, manifest, approved, released)
+		VALUES ($1, 1, 'https://example.com/mcp', 'streamable_http', 'auto', '2026-07-28', 'stateless', $2, $2, true)`, connectionID,
+		[]byte(`[{"name":"lookup","description":"Look up a reference","schema":{"type":"object"},"readOnlyHint":true}]`)); err != nil {
+		t.Fatal(err)
+	}
 	client := loginTenantIAM(t, handler, reader.Username, "tenant-a")
 	status := decodeBody[genai.AIStatus](t, client.request(t, "GET", "/api/ai/status", nil, false))
 	var calls atomic.Int32
@@ -146,17 +161,23 @@ func TestWorkspaceAgentEntrypointsDiscoverAuthorizedMailFromGateway(t *testing.T
 			return
 		}
 		calls.Add(1)
-		hasList := false
+		seen := map[string]bool{}
+		remote := false
 		for _, tool := range request.Tools {
+			seen[tool.Function.Name] = true
+			remote = remote || strings.HasPrefix(tool.Function.Name, "remote_"+itoa(connectionID)+"_lookup_")
 			switch tool.Function.Name {
-			case "mail_message_list":
-				hasList = true
-			case "mail_message_get", "mail_message_send":
+			case "mail_message_get", "mail_message_send", "mcp_connection_setCredential":
 				t.Errorf("tool without a grant was exposed: %s", tool.Function.Name)
 			}
 		}
-		if !hasList || len(request.Tools) != status.CapabilityCount {
-			t.Errorf("mail list exposed=%v, model received %d tools, status reports %d", hasList, len(request.Tools), status.CapabilityCount)
+		for _, name := range []string{"mail_message_list", "mcp_connection_list", "mcp_connection_tools", "mcp_connection_invokeRead"} {
+			if !seen[name] {
+				t.Errorf("authorized tool not exposed: %s", name)
+			}
+		}
+		if !remote || len(request.Tools) != status.CapabilityCount+1 {
+			t.Errorf("published remote tool exposed=%v, model received %d tools for %d registered capabilities", remote, len(request.Tools), status.CapabilityCount)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		for _, message := range request.Messages {
@@ -248,6 +269,11 @@ func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
 	var requestNumber atomic.Int32
 	var continuations atomic.Int32
 	chat := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/v1/") {
+			t.Error("approval continuation switched away from its original model")
+			http.Error(w, "wrong model", http.StatusBadRequest)
+			return
+		}
 		var request struct {
 			Messages []struct{ Role, Content string }
 		}
@@ -324,6 +350,9 @@ func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
 	saveAIConfig(t, owner, 0, map[string]any{
 		"assistant.enabled": true, "agent.enabled": true,
 		"aiModels.deepseek.baseUrl": chat.URL + "/v1", "aiModels.deepseek.token": "test-only-token",
+		"aiModels.custom-followup.type": "text", "aiModels.custom-followup.displayName": "Alternate model",
+		"aiModels.custom-followup.baseUrl": chat.URL + "/alternate", "aiModels.custom-followup.providerId": "test",
+		"aiModels.custom-followup.model": "alternate-model", "aiModels.custom-followup.token": "test-only-token",
 	})
 
 	for _, surface := range []string{"workbench", "embedded-assistant"} {
@@ -384,6 +413,11 @@ func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
 			}
 			rejectPath := "/api/capabilities/approvals/" + itoa(cards[1].ID) + "/decisions"
 			checkStatus(t, owner.request(t, "POST", rejectPath, map[string]any{"approve": false}, true), http.StatusOK)
+			revision := decodeData[map[string]any](t, owner.invoke(t, "ai.config.read", map[string]any{}, true))["revision"].(float64)
+			saveAIConfig(t, owner, int64(revision), map[string]any{"aiModels.route.workspace": "custom-followup"})
+			t.Cleanup(func() {
+				saveAIConfig(t, owner, int64(revision)+1, map[string]any{"aiModels.route.workspace": "inherit"})
+			})
 			before := continuations.Load()
 			responses := make(chan *httptest.ResponseRecorder, 2)
 			for range 2 {

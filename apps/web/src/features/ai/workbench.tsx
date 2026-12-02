@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Sparkles, ShieldCheck } from "lucide-react";
@@ -112,13 +113,13 @@ export function Workbench(props: {
           {error instanceof ApiError &&
           (error.code === "ai_attachment_invalid" ||
             error.code === "ai_pdf_unavailable") ? (
-            <p role="alert" className="text-sm text-destructive">
+            <Alert variant="destructive" className="text-sm text-destructive">
               {t(
                 error.code === "ai_pdf_unavailable"
                   ? "runtime:ai.pdfUnavailable"
                   : "runtime:ai.attachmentInvalid",
               )}
-            </p>
+            </Alert>
           ) : (
             !!error && <ErrorBanner error={error} />
           )}

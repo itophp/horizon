@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { Component, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { runtimeApplicationV2Schema } from "@/api/generated/runtime";
@@ -34,9 +35,9 @@ function diagnosticCode(error: unknown) {
 export function Diagnostic({ error }: { error: unknown }) {
   const { t } = useTranslation("runtime");
   return (
-    <div role="alert">
+    <Alert variant="destructive">
       {t("schemaError")} <code>{diagnosticCode(error)}</code>
-    </div>
+    </Alert>
   );
 }
 

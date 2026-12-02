@@ -106,6 +106,10 @@ func (m *Module) listDefinition() contracts.Definition {
 			"keyword":  contracts.Str(0, 200),
 			"page":     contracts.Int(1, 1000000),
 			"pageSize": contracts.Int(1, 100),
+			"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
+				"name":    {Value: contracts.Str(1, 200), Conditions: taskNameConditions},
+				"enabled": {Value: contracts.Bool(), Conditions: []string{"eq", "ne"}},
+			}),
 		}), Output: contracts.Object(map[string]*contracts.Schema{
 			"items":    {Type: "array", Items: taskOutput()},
 			"total":    {Type: "integer"},
@@ -155,6 +159,9 @@ func (m *Module) runListDefinition() contracts.Definition {
 			"taskId":   contracts.Int(0, 1<<53),
 			"page":     contracts.Int(1, 1000000),
 			"pageSize": contracts.Int(1, 100),
+			"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
+				"status": {Value: contracts.Enum(runStatuses()...), Conditions: []string{"eq", "ne"}},
+			}),
 		}), Output: contracts.Object(map[string]*contracts.Schema{
 			"items":    {Type: "array", Items: runObject()},
 			"total":    {Type: "integer"},
@@ -343,17 +350,21 @@ func (m *Module) list(ctx context.Context, in contracts.Input) (contracts.Output
 		size = 20
 	}
 	q := dbgen.New(m.Pool)
+	filters, err := contracts.ListFiltersJSON(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	rows, err := q.AutomationTaskList(ctx, dbgen.AutomationTaskListParams{
 		TenantID: p.TenantID, OwnerID: p.Account.ID, Keyword: text(in, "keyword"),
 		DepartmentID: p.Account.DepartmentID, BindingID: p.IdentityBindingID,
-		PageLimit: int32(size), PageOffset: int32((page - 1) * size),
+		PageLimit: int32(size), PageOffset: int32((page - 1) * size), Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, err
 	}
 	total, err := q.AutomationTaskCount(ctx, dbgen.AutomationTaskCountParams{
 		TenantID: p.TenantID, OwnerID: p.Account.ID, DepartmentID: p.Account.DepartmentID,
-		BindingID: p.IdentityBindingID, Keyword: text(in, "keyword"),
+		BindingID: p.IdentityBindingID, Keyword: text(in, "keyword"), Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, err
@@ -617,17 +628,21 @@ func (m *Module) runList(ctx context.Context, in contracts.Input) (contracts.Out
 	}
 	taskID := integer(in, "taskId")
 	q := dbgen.New(m.Pool)
+	filters, err := contracts.ListFiltersJSON(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	rows, err := q.AutomationRunList(ctx, dbgen.AutomationRunListParams{
 		TenantID: p.TenantID, OwnerID: p.Account.ID, TaskID: taskID,
 		DepartmentID: p.Account.DepartmentID, BindingID: p.IdentityBindingID,
-		PageLimit: int32(size), PageOffset: int32((page - 1) * size),
+		PageLimit: int32(size), PageOffset: int32((page - 1) * size), Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, err
 	}
 	total, err := q.AutomationRunCount(ctx, dbgen.AutomationRunCountParams{
 		TenantID: p.TenantID, OwnerID: p.Account.ID, TaskID: taskID,
-		DepartmentID: p.Account.DepartmentID, BindingID: p.IdentityBindingID,
+		DepartmentID: p.Account.DepartmentID, BindingID: p.IdentityBindingID, Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, err

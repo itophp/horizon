@@ -54,6 +54,9 @@ func (m *Module) projectProtocol(source ar.ApplicationV3, principal *identity.Pr
 	navigation := []ar.Navigation{}
 	for _, item := range protocol.Navigation {
 		if visible[item.PageID] {
+			if item.Badge != nil && !allowedProviders[item.Badge.Provider] {
+				item.Badge = nil
+			}
 			navigation = append(navigation, item)
 		}
 	}

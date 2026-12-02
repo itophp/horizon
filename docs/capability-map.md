@@ -371,7 +371,7 @@ xxh-baseline/
 | `src/app/providers/providers.tsx` | 组合 TanStack Query、主题、认证、助手、WebMCP 五类 Provider。 |
 | `src/app/providers/theme.tsx` | 深浅主题切换与持久化。 |
 | `src/app/layouts/shell.tsx` | 公开页面外壳（顶部导航、页脚），`shell.test.tsx` 覆盖。 |
-| `src/app/router/router.tsx` | 全部路由：登录、`/`（解析到 AI 工作台或数据统计）、数据统计 `/analytics`、能力、AI、账号/组织/权限、设置、MCP、通知、附件、临时权限；旧路由 `/departments`、`/roles`、`/dictionaries`、`/webmcp`、`/mcp-settings` 只做重定向；`/foundation`、`/architecture` 为公开页。 |
+| `src/app/router/router.tsx` | 全部路由：登录、`/`（默认进入 AI 工作台或账号安全）、能力、AI、账号/组织/权限、设置、MCP、通知、附件、临时权限；旧路由 `/analytics`、`/departments`、`/roles`、`/dictionaries`、`/webmcp`、`/mcp-settings` 只做重定向；`/foundation`、`/architecture` 为公开页。 |
 | `src/test/setup.ts` | Vitest jsdom 环境与 jest-dom、全局 mock。 |
 
 ### 7.2 components/ui
@@ -387,7 +387,6 @@ xxh-baseline/
 | `auth.tsx` | `AuthProvider`/`useSession`/`usePermission`：会话获取、切换部门、权限判断（仅影响体验，真正授权在服务端）。 |
 | `layout.tsx` | `AuthBoundary`、`RequireSession`、`AdminLayout`：侧栏 + 内容面板框架、未登录跳转。 |
 | `login.tsx` | 登录页（`login.test.tsx`）。 |
-| `dashboard.tsx` | 数据统计页（`/analytics`，原工作台看板）。 |
 | `pages.tsx` | 账号页、组织页（含部门标签）、权限页（角色授权/账号独立授权/角色管理标签）。 |
 | `forms.tsx` | 组织/部门/角色/账号表单（RHF + Zod）。 |
 | `permission-matrix.tsx` | 权限矩阵：读取后端目录做一/二级合并，不硬编码权限码。 |

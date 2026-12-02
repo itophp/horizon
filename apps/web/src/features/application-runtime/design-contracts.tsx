@@ -1,3 +1,4 @@
+import { PageControls } from "@/components/shared/page-controls";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -9,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { runtimeRead } from "@/lib/capabilities";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const pageSchema = z.object({
@@ -88,26 +88,19 @@ export function DesignContracts({ identity }: { identity: string }) {
               </Button>
             ))}
           </div>
-          <div className="design-contract-pager">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - 50))}
-            >
-              <ChevronLeft size={14} />
-              {t("contracts.previous")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!list.data.hasMore}
-              onClick={() => setOffset(list.data.nextOffset)}
-            >
-              {t("contracts.next")}
-              <ChevronRight size={14} />
-            </Button>
-          </div>
+          <PageControls
+            className="justify-start"
+            previous={{
+              label: t("contracts.previous"),
+              disabled: offset === 0,
+              onClick: () => setOffset(Math.max(0, offset - 50)),
+            }}
+            next={{
+              label: t("contracts.next"),
+              disabled: !list.data.hasMore,
+              onClick: () => setOffset(list.data.nextOffset),
+            }}
+          />
         </>
       )}
       {detail.isPending && selected && <Loading />}

@@ -1,3 +1,5 @@
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -108,7 +110,11 @@ function WorkflowNodeView({ node }: { node: Node }) {
       >
         <div className="orchestration-node-head">
           <strong>{data.title}</strong>
-          {!!badge && <span className="orchestration-node-kind">{badge}</span>}
+          {!!badge && (
+            <Badge variant="outline" className="orchestration-node-kind">
+              {badge}
+            </Badge>
+          )}
         </div>
         {!!data.subtitle && <small>{data.subtitle}</small>}
       </Button>
@@ -507,9 +513,9 @@ export function WorkflowGraph({
         ref={container}
       />
       {layoutError && (
-        <p role="alert" className="orchestration-problem">
+        <Alert variant="destructive" className="orchestration-problem">
           {t("graph.layoutError")}
-        </p>
+        </Alert>
       )}
       <div className="orchestration-toolbar">
         <div

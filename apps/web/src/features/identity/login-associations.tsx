@@ -1,14 +1,8 @@
+import { Spinner } from "@/components/ui/spinner";
+import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  Link2,
-  LoaderCircle,
-  Unlink,
-  X,
-} from "lucide-react";
+import { Check, Link2, Unlink, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityLoginAssociationListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
@@ -126,26 +120,18 @@ export function LoginAssociations({
         />
       )}
       {(after || logins.data?.data.nextAfter) && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!after}
-            onClick={() => setAfter("")}
-          >
-            <ArrowUp />
-            {t("admin:security.workspaceMembers.first")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!logins.data?.data.nextAfter}
-            onClick={() => setAfter(logins.data?.data.nextAfter ?? "")}
-          >
-            <ArrowDown />
-            {t("admin:actions.next")}
-          </Button>
-        </div>
+        <PageControls
+          first={{
+            label: t("admin:security.workspaceMembers.first"),
+            disabled: !after,
+            onClick: () => setAfter(""),
+          }}
+          next={{
+            label: t("admin:actions.next"),
+            disabled: !logins.data?.data.nextAfter,
+            onClick: () => setAfter(logins.data?.data.nextAfter ?? ""),
+          }}
+        />
       )}
       {linkOpen && (
         <LinkLogin
@@ -305,7 +291,11 @@ function LinkLogin({
             {t("admin:actions.cancel")}
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            {pending ? (
+              <Spinner aria-hidden className="animate-spin" />
+            ) : (
+              <Check />
+            )}
             {t("admin:security.confirm")}
           </Button>
         </div>

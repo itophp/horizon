@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -150,9 +151,9 @@ export function ImportChoice({
         </div>
       )}
       {failed && (
-        <small role="alert">
+        <FieldError render={<small />}>
           {t("runtime:batchImport.errors.unavailable")}
-        </small>
+        </FieldError>
       )}
       {field.multiple ? (
         <Combobox

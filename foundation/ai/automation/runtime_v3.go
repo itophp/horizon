@@ -7,7 +7,9 @@ import ar "horizon/foundation/kernel/applicationruntime"
 // assistant now fills the name and schedule too) requires a new deployment
 // version; legacy installations move over through migration and the Runtime
 // installation upgrade flow.
-const applicationVersion = "1.0.2"
+const applicationVersion = "1.0.3"
+
+var taskNameConditions = []string{"eq", "ne", "contains", "notContains"}
 
 // taskRuntimeForm supplies AI suggestions to the editable Markdown draft and
 // to the schedule. The user describes the job in one line (or Markdown); the
@@ -106,6 +108,10 @@ func RuntimeApplication() ar.ApplicationV2 {
 			ar.Bind("page", "query.page"), ar.Bind("pageSize", "query.pageSize"),
 			ar.Bind("keyword", "query.keyword"),
 		},
+		Filters: []ar.ListFilterField{
+			{Key: "name", LabelKey: "automation:name", ValueType: "string", Conditions: taskNameConditions, DefaultCondition: "contains", DefaultVisible: true, LegacyQuery: "keyword"},
+			{Key: "enabled", LabelKey: "automation:enabled", ValueType: "boolean", Conditions: []string{"eq", "ne"}, DefaultCondition: "eq"},
+		},
 	}
 	task := ar.Provider{
 		ID: "automation.task.get", Capability: ar.Ref("automation.task.get"), KeyField: "id",
@@ -118,6 +124,13 @@ func RuntimeApplication() ar.ApplicationV2 {
 			ar.Bind("taskId", "route.id"), ar.Bind("page", "query.page"),
 			ar.Bind("pageSize", "query.pageSize"),
 		},
+	}
+	statusOptions := []ar.ListFilterOption{}
+	for _, status := range runStatuses() {
+		statusOptions = append(statusOptions, ar.ListFilterOption{Value: status, LabelKey: "automation:statuses." + status})
+	}
+	runs.Filters = []ar.ListFilterField{
+		{Key: "status", LabelKey: "automation:status", ValueType: "enum", Conditions: []string{"eq", "ne"}, DefaultCondition: "eq", DefaultVisible: true, Options: statusOptions},
 	}
 	run := ar.Provider{
 		ID: "automation.run.get", Capability: ar.Ref("automation.run.get"), KeyField: "id",
@@ -143,7 +156,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 	}
 	taskPanel := map[string]any{
 		"rowsPath": "items", "keyField": "id", "totalPath": "total", "serverPage": true,
-		"serverSearch": true, "searchParam": "keyword", "searchFields": []string{"name"},
+		"search":  false,
 		"columns": columns, "totalKey": "automation:total",
 		"createKey": "automation:create", "createPermission": "automation.task.create", "createIcon": "plus",
 		"forms": map[string]any{"create": form, "edit": form, "view": form},
@@ -166,6 +179,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 	}
 	runPanel := map[string]any{
 		"rowsPath": "items", "keyField": "id", "totalPath": "total", "serverPage": true,
+		"search":  false,
 		"columns": runColumns, "totalKey": "automation:runTotal",
 		"rowActions": []map[string]any{{"labelKey": "automation:openRun", "icon": "eye", "mode": "event", "event": "open"}},
 	}

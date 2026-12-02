@@ -38,8 +38,7 @@ func documentReadDefinition(name, title, description string, input, output *cont
 		Domain: "knowledge", Entity: "knowledge_document", Permission: "knowledge:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:" + name, Tags: []string{"knowledge", "read", "agent"},
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAPI, contracts.OriginAgent},
-		Input:          input, Output: output, Loggable: []string{},
+		Input: input, Output: output, Loggable: []string{},
 	}
 }
 
@@ -48,6 +47,10 @@ func queryDefinition() contracts.Definition {
 		"Find workspace documents by a literal keyword in their title or stored text. Returns document identifiers and metadata. Agent calls return at most eight results per page. Use nextBeforeId to continue.",
 		contracts.Object(map[string]*contracts.Schema{
 			"keyword": contracts.Str(0, 200), "beforeId": contracts.Int(1, maxDocumentID), "limit": contracts.Int(1, 100),
+			"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
+				"keyword": {Value: contracts.Str(1, 200), Conditions: []string{"contains", "notContains"}},
+				"source":  {Value: contracts.Enum("manual", "file"), Conditions: []string{"eq", "ne"}},
+			}),
 		}),
 		contracts.Object(map[string]*contracts.Schema{
 			"documents": {Type: "array", Items: documentSchema(false)}, "nextBeforeId": contracts.Int(1, maxDocumentID),
@@ -92,8 +95,12 @@ func (s *Service) query(ctx context.Context, input contracts.Input) (contracts.O
 	if call, _ := gateway.CurrentInvocation(ctx); call.Origin == contracts.OriginAgent {
 		request.Limit = min(request.Limit, 8)
 	}
+	filters, err := contracts.ListFiltersJSON(input)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	rows, err := s.Store.Q.KBQueryDocuments(ctx, dbgen.KBQueryDocumentsParams{
-		TenantID: p.TenantID, BeforeID: request.BeforeID, Keyword: strings.TrimSpace(request.Keyword), RowLimit: request.Limit + 1,
+		TenantID: p.TenantID, BeforeID: request.BeforeID, Keyword: strings.TrimSpace(request.Keyword), RowLimit: request.Limit + 1, Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, err

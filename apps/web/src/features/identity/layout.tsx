@@ -1,8 +1,9 @@
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+  Sidebar,
+  SidebarFooter,
+  SidebarProvider,
+} from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useApplicationCatalog } from "@/features/application-runtime/catalog";
@@ -16,7 +17,7 @@ import { PublishedLogo, useBranding } from "@/features/governance/branding";
 import { NotificationBell } from "@/features/governance/notifications";
 import { useConfiguration } from "@/features/governance/runtime";
 import { RuntimeProvider } from "@/features/governance/runtime";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   Navigate,
   NavLink,
@@ -35,14 +36,11 @@ import {
   ShieldCheck,
   KeyRound,
   PanelLeft,
-  Search,
   Sun,
   Moon,
-  ChevronDown,
+  ChevronUp,
   LogOut,
   UserRound,
-  ArrowUpRight,
-  X,
   Command,
   Settings2,
   SlidersHorizontal,
@@ -63,7 +61,8 @@ import { useTheme } from "@/app/providers/theme";
 import { AuthProvider, useAuth, useSession } from "./auth";
 import { useMenuOrder, sortByMenuOrder } from "./menu-order";
 import { ActivityCapture } from "./activity-capture";
-import { recordNavigation } from "@/lib/activity";
+import { ConsoleMenuLink } from "./console-menu-link";
+import { ConsoleSearch } from "./console-search";
 import {
   BrandMark,
   EditorDialog,
@@ -137,17 +136,6 @@ export function AdminLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<unknown>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, []);
   const applicationCatalog = useApplicationCatalog();
   const hasRuntimePage = (route: string) =>
     applicationCatalog.data?.items.some((application) =>
@@ -168,33 +156,46 @@ export function AdminLayout() {
   const catalogLinks = (applicationCatalog.data?.items ?? [])
     .filter((application) => application.id !== "automation")
     .flatMap((application) =>
-      (application.navigation ?? []).flatMap(
-        (nav: { pageId: string; labelKey: string; icon?: string }) => {
-          const page = (application.protocol?.pages ?? application.pages).find(
-            (page: { id: string; route: string }) => page.id === nav.pageId,
+      (application.navigation ?? []).flatMap((nav) => {
+        const page = (application.protocol?.pages ?? application.pages).find(
+          (page: { id: string; route: string }) => page.id === nav.pageId,
+        );
+        const provider =
+          nav.badge &&
+          application.protocol?.providers.find(
+            (item) => item.id === nav.badge?.provider,
           );
-          if (page?.route === "/runtime-protocol") return [];
-          return page?.route &&
-            !page.route.split("/").some((segment) => segment.startsWith(":"))
-            ? [
-                {
-                  to: page.route,
-                  label:
-                    application.messages?.find(
-                      (message) => message.key === nav.labelKey,
-                    )?.[i18n.language.startsWith("zh") ? "zhCN" : "en"] ??
-                    t(nav.labelKey),
-                  icon: runtimeIcons[nav.icon ?? "boxes"] ?? Boxes,
-                  permissions:
-                    application.permission === "authenticated"
-                      ? []
-                      : [application.permission],
-                  menuKey: `${application.id}/${nav.pageId}`,
-                },
-              ]
-            : [];
-        },
-      ),
+        const localized = (key: string) =>
+          application.messages?.find((message) => message.key === key)?.[
+            i18n.language.startsWith("zh") ? "zhCN" : "en"
+          ];
+        if (page?.route === "/runtime-protocol") return [];
+        return page?.route &&
+          !page.route.split("/").some((segment) => segment.startsWith(":"))
+          ? [
+              {
+                to: page.route,
+                label: localized(nav.labelKey) ?? t(nav.labelKey),
+                icon: runtimeIcons[nav.icon ?? "boxes"] ?? Boxes,
+                permissions:
+                  application.permission === "authenticated"
+                    ? []
+                    : [application.permission],
+                menuKey: `${application.id}/${nav.pageId}`,
+                badgeSource:
+                  nav.badge && provider
+                    ? {
+                        applicationId: application.id,
+                        metadataVersion: application.metadataVersion,
+                        badge: nav.badge,
+                        provider,
+                        localizedLabel: localized(nav.badge.labelKey),
+                      }
+                    : undefined,
+              },
+            ]
+          : [];
+      }),
     );
   const links = [
     ...catalogLinks,
@@ -290,8 +291,12 @@ export function AdminLayout() {
       <a href="#admin-content" className="skip-link">
         {t("navigation:skip")}
       </a>
-      <div className="console-frame">
-        <aside className="console-sidebar">
+      <SidebarProvider className="console-frame" open={!collapsed}>
+        <Sidebar
+          collapsible="none"
+          role="complementary"
+          className="console-sidebar w-full"
+        >
           <Link to="/" className="console-brand">
             <PublishedLogo />
             <BrandMark />
@@ -309,45 +314,23 @@ export function AdminLayout() {
           >
             <div className="nav-section-label">{t("admin:nav.main")}</div>
             {sidebarLinks.slice(0, 3).map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                aria-label={link.label}
-                title={link.label}
-                onClick={() => recordNavigation(link.to)}
-                end
-                className={({ isActive }) => (isActive ? "active" : "")}
-              >
-                <link.icon className="console-nav-icon" size={17} aria-hidden />
-                <span className="console-nav-label">{link.label}</span>
-                <ArrowUpRight
-                  className="console-nav-decoration"
-                  size={13}
-                  aria-hidden
-                />
-              </NavLink>
+              <ConsoleMenuLink key={link.to} link={link} primary />
             ))}
             <div className="nav-section-label second-label">
               {t("admin:nav.management")}
             </div>
             {sidebarLinks.slice(3).map((link) => (
-              <NavLink
-                to={link.to}
-                onClick={() => recordNavigation(link.to)}
-                aria-label={link.label}
-                title={link.label}
+              <ConsoleMenuLink
                 key={link.to}
-                className={({ isActive }) => (isActive ? "active" : "")}
-              >
-                <link.icon className="console-nav-icon" size={17} aria-hidden />
-                <span className="console-nav-label">{link.label}</span>
-                {link.to === "/accounts" && (
-                  <small>{data.accounts.length}</small>
-                )}
-              </NavLink>
+                link={link}
+                primary={false}
+                accountCount={
+                  link.to === "/accounts" ? data.accounts.length : undefined
+                }
+              />
             ))}
           </nav>
-          <div className="sidebar-bottom">
+          <SidebarFooter className="sidebar-bottom px-0">
             <Button
               variant="ghost"
               className="sidebar-guide"
@@ -355,30 +338,27 @@ export function AdminLayout() {
             >
               <Settings2 size={16} />
               <span>{t("admin:nav.advanced")}</span>
-              <ArrowUpRight size={13} />
             </Button>
-            <div className="sidebar-security">
-              <ShieldCheck size={17} />
-              <div>
-                <strong>{t("admin:overview.security")}</strong>
-                <small>{t("admin:overview.securityHint")}</small>
-              </div>
-            </div>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button variant="ghost" className="sidebar-profile">
-                    <span className="person-avatar tone-1">
-                      {initials(displayName)}
-                    </span>
-                    <span>
-                      <strong>{displayName}</strong>
-                    </span>
-                    <ChevronDown size={13} />
+                  <Button
+                    variant="ghost"
+                    className="sidebar-profile"
+                    aria-label={displayName}
+                    title={displayName}
+                  >
+                    <Avatar className="person-avatar" aria-hidden>
+                      <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+                        {initials(displayName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="sidebar-profile-name">{displayName}</span>
+                    <ChevronUp className="size-3.5" aria-hidden />
                   </Button>
                 }
               />
-              <DropdownMenuContent align="start">
+              <DropdownMenuContent align="start" side="top" sideOffset={6}>
                 <DropdownMenuItem onClick={() => setProfileOpen(true)}>
                   <UserRound size={15} />
                   {t("admin:profile.title")}
@@ -413,8 +393,8 @@ export function AdminLayout() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </aside>
+          </SidebarFooter>
+        </Sidebar>
         <div className="console-main">
           <header className="console-topbar">
             <Button
@@ -427,62 +407,11 @@ export function AdminLayout() {
             >
               <PanelLeft size={17} />
             </Button>
-            <span className="topbar-divider" />
-            <InputGroup className="global-search">
-              <InputGroupAddon className="p-0">
-                <Search size={16} aria-hidden />
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={searchRef}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setSearch("");
-                }}
-                placeholder={t("admin:search.placeholder")}
-                aria-label={t("admin:search.placeholder")}
-                aria-expanded={!!matched}
-                aria-controls="workspace-search-results"
-              />
-              <InputGroupAddon align="inline-end" className="p-0">
-                <kbd>
-                  <Command size={11} />
-                  {t("admin:search.shortcut")}
-                </kbd>
-              </InputGroupAddon>
-              {matched && (
-                <div
-                  className="global-search-results"
-                  id="workspace-search-results"
-                >
-                  <div>
-                    {t("admin:search.results")}
-                    <Button
-                      variant="ghost"
-                      aria-label={t("admin:actions.close")}
-                      onClick={() => setSearch("")}
-                    >
-                      <X size={13} />
-                    </Button>
-                  </div>
-                  {results.map((result) => (
-                    <Link
-                      key={result.key}
-                      to={result.href}
-                      onClick={() => setSearch("")}
-                    >
-                      <result.icon size={16} />
-                      <span>
-                        <strong>{result.label}</strong>
-                        <small>{result.kind}</small>
-                      </span>
-                      <ArrowUpRight size={13} />
-                    </Link>
-                  ))}
-                  {!results.length && <p>{t("admin:search.none")}</p>}
-                </div>
-              )}
-            </InputGroup>
+            <ConsoleSearch
+              value={search}
+              onChange={setSearch}
+              results={results}
+            />
             <div className="topbar-actions">
               <NavLink
                 to="/temporary-access"
@@ -541,7 +470,7 @@ export function AdminLayout() {
             </span>
           </footer>
         </div>
-      </div>
+      </SidebarProvider>
       <EditorDialog
         open={profileOpen}
         onOpenChange={setProfileOpen}
@@ -549,7 +478,11 @@ export function AdminLayout() {
         description={t("admin:profile.session")}
       >
         <div className="profile-summary">
-          <span className="person-avatar tone-1">{initials(displayName)}</span>
+          <Avatar className="person-avatar tone-1">
+            <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
+              {initials(displayName)}
+            </AvatarFallback>
+          </Avatar>
           <h3>{displayName}</h3>
           {accountProfile?.email && <p>{accountProfile.email}</p>}
           <StatusBadge status={session.account.status} />

@@ -25,26 +25,45 @@ type CapabilityRef struct {
 	Version string `json:"version"`
 }
 type Provider struct {
-	FilterTarget  string         `json:"filterTarget,omitempty"`
-	TimeoutMs     int            `json:"timeoutMs,omitempty"`
-	StaleTimeMs   int            `json:"staleTimeMs,omitempty"`
-	Select        []string       `json:"select,omitempty"`
-	QueryBindings []QueryBinding `json:"queryBindings,omitempty"`
-	MaxDepth      int            `json:"maxDepth,omitempty"`
-	Adapter       string         `json:"adapter"`
-	OutputSchema  string         `json:"outputSchema"`
-	Permission    string         `json:"permission"`
-	InputSchema   string         `json:"inputSchema"`
-	ID            string         `json:"id"`
-	Capability    CapabilityRef  `json:"capability"`
-	Input         []Mapping      `json:"input"`
-	ResultPath    string         `json:"resultPath"`
-	KeyField      string         `json:"keyField"`
-	LabelField    string         `json:"labelField"`
-	Pagination    string         `json:"pagination"`
-	PageSize      int            `json:"pageSize"`
-	PollInterval  int            `json:"pollInterval"`
-	Tags          []string       `json:"tags"`
+	FilterTarget  string            `json:"filterTarget,omitempty"`
+	Filters       []ListFilterField `json:"filters,omitempty"`
+	TimeoutMs     int               `json:"timeoutMs,omitempty"`
+	StaleTimeMs   int               `json:"staleTimeMs,omitempty"`
+	Select        []string          `json:"select,omitempty"`
+	QueryBindings []QueryBinding    `json:"queryBindings,omitempty"`
+	MaxDepth      int               `json:"maxDepth,omitempty"`
+	Adapter       string            `json:"adapter"`
+	OutputSchema  string            `json:"outputSchema"`
+	Permission    string            `json:"permission"`
+	InputSchema   string            `json:"inputSchema"`
+	ID            string            `json:"id"`
+	Capability    CapabilityRef     `json:"capability"`
+	Input         []Mapping         `json:"input"`
+	ResultPath    string            `json:"resultPath"`
+	KeyField      string            `json:"keyField"`
+	LabelField    string            `json:"labelField"`
+	Pagination    string            `json:"pagination"`
+	PageSize      int               `json:"pageSize"`
+	PollInterval  int               `json:"pollInterval"`
+	Tags          []string          `json:"tags"`
+}
+
+type ListFilterField struct {
+	Key              string             `json:"key"`
+	LabelKey         string             `json:"labelKey"`
+	ValueType        string             `json:"valueType"`
+	Conditions       []string           `json:"conditions"`
+	DefaultCondition string             `json:"defaultCondition"`
+	DefaultValue     any                `json:"defaultValue,omitempty"`
+	DefaultVisible   bool               `json:"defaultVisible"`
+	Options          []ListFilterOption `json:"options,omitempty"`
+	LegacyQuery      string             `json:"legacyQuery,omitempty"`
+	LegacyCondition  string             `json:"legacyCondition,omitempty"`
+}
+
+type ListFilterOption struct {
+	Value    string `json:"value"`
+	LabelKey string `json:"labelKey"`
 }
 type FieldV2 struct {
 	Semantic         bool       `json:"semantic,omitempty"`
@@ -291,9 +310,16 @@ type FormGroup struct {
 	Type     string `json:"type"`
 }
 type Navigation struct {
-	PageID   string `json:"pageId"`
-	LabelKey string `json:"labelKey"`
-	Icon     string `json:"icon"`
+	PageID   string           `json:"pageId"`
+	LabelKey string           `json:"labelKey"`
+	Icon     string           `json:"icon"`
+	Badge    *NavigationBadge `json:"badge,omitempty"`
+}
+type NavigationBadge struct {
+	Provider     string   `json:"provider"`
+	Field        string   `json:"field"`
+	LabelKey     string   `json:"labelKey"`
+	RefreshAfter []string `json:"refreshAfter,omitempty"`
 }
 type ComponentDefinition struct {
 	Name                string          `json:"name"`

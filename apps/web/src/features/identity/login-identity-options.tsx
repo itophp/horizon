@@ -1,6 +1,7 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, LoaderCircle, LogOut } from "lucide-react";
+import { ArrowRight, Check, LogOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   identityRedeemSignInInvitation,
@@ -103,7 +104,11 @@ export function LoginIdentityOptions() {
             type="submit"
             disabled={busy || !/^[a-f0-9]{64}$/.test(code.trim())}
           >
-            {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
+            {busy ? (
+              <Spinner aria-hidden className="animate-spin" />
+            ) : (
+              <Check />
+            )}
             {t("admin:security.memberships.accept")}
           </Button>
         </form>

@@ -1,4 +1,7 @@
 {
+  "ai_conversation": {
+    "label": "AI conversation"
+  },
   "audit_export_permit": {
     "label": "Audit export approval"
   },

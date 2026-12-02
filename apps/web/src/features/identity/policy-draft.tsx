@@ -1,10 +1,11 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Check, ListChecks, LoaderCircle, X } from "lucide-react";
+import { Check, ListChecks, X } from "lucide-react";
 import type { IdentityPolicyCheckOutput } from "@/api/generated/capability-identity";
 import {
   identityPolicyCheck,
@@ -273,7 +274,7 @@ function DraftForm({
             onClick={() => void checkRules()}
           >
             {checking ? (
-              <LoaderCircle className="animate-spin" />
+              <Spinner aria-hidden className="animate-spin" />
             ) : (
               <ListChecks />
             )}
@@ -291,7 +292,7 @@ function DraftForm({
         </Button>
         <Button type="submit" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? (
-            <LoaderCircle className="animate-spin" />
+            <Spinner aria-hidden className="animate-spin" />
           ) : (
             <Check />
           )}

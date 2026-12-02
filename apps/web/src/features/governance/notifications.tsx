@@ -1,3 +1,5 @@
+import { EmptyDescription } from "@/components/ui/empty";
+import { Badge } from "@/components/ui/badge";
 import { PageHeading } from "@/components/shared/page-heading";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -29,6 +31,7 @@ import {
 } from "@/features/identity/shared";
 import type { DeliveryRecord } from "@/api/types";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useGovKey, useGovTask } from "./shared";
 function useInbox() {
   return useQuery({
@@ -132,7 +135,7 @@ function SentPanel() {
   ) : q.error ? (
     <ErrorBanner error={q.error} />
   ) : (
-    <section className="admin-panel entity-card">
+    <Card render={<section />} variant="flush" className="entity-card">
       {q.data?.status === 200 && q.data.data.length > 0 ? (
         q.data.data.map((n) => (
           <article className="gov-message gov-sent" key={n.id}>
@@ -157,9 +160,9 @@ function SentPanel() {
           </article>
         ))
       ) : (
-        <p className="gov-empty">{t("empty")}</p>
+        <EmptyDescription className="gov-empty">{t("empty")}</EmptyDescription>
       )}
-    </section>
+    </Card>
   );
 }
 function InboxPanel() {
@@ -168,13 +171,13 @@ function InboxPanel() {
   const task = useGovTask();
   const rows = q.data?.status === 200 ? q.data.data : [];
   return (
-    <section className="admin-panel entity-card">
+    <Card render={<section />} variant="flush" className="entity-card">
       {q.isPending ? (
         <Loading />
       ) : q.error ? (
         <ErrorBanner error={q.error} />
       ) : rows.length === 0 ? (
-        <p className="gov-empty">{t("empty")}</p>
+        <EmptyDescription className="gov-empty">{t("empty")}</EmptyDescription>
       ) : (
         rows.map((n) => (
           <article
@@ -204,7 +207,7 @@ function InboxPanel() {
         ))
       )}
       {task.error && <ErrorBanner error={task.error} />}
-    </section>
+    </Card>
   );
 }
 export function NotificationDetailPage() {
@@ -242,20 +245,26 @@ export function NotificationDetailPage() {
         )}
       </PageHeading>
       {!valid ? (
-        <p className="gov-empty">{t("empty")}</p>
+        <EmptyDescription className="gov-empty">{t("empty")}</EmptyDescription>
       ) : q.isPending ? (
         <Loading />
       ) : q.error ? (
         <ErrorBanner error={q.error} />
       ) : !message ? (
-        <p className="gov-empty">{t("empty")}</p>
+        <EmptyDescription className="gov-empty">{t("empty")}</EmptyDescription>
       ) : (
-        <section className="admin-panel entity-card gov-message-detail">
+        <Card
+          render={<section />}
+          variant="flush"
+          className="entity-card gov-message-detail"
+        >
           <article className={`gov-message ${message.read ? "" : "is-unread"}`}>
             <Bell size={18} />
             <div>
               <p className="gov-message-meta">
-                <span className="scope-badge">{t(message.event)}</span>
+                <Badge variant="outline" className="scope-badge">
+                  {t(message.event)}
+                </Badge>
                 <ShortDate value={message.createdAt} />
               </p>
               {message.event === "announcement" ? (
@@ -278,7 +287,7 @@ export function NotificationDetailPage() {
               )}
             </div>
           </article>
-        </section>
+        </Card>
       )}
       {task.error && <ErrorBanner error={task.error} />}
     </>
@@ -317,7 +326,11 @@ export function DeliveryPanel() {
     {
       id: "status",
       header: t("status"),
-      cell: (r) => <span className="scope-badge">{t(r.status)}</span>,
+      cell: (r) => (
+        <Badge variant="outline" className="scope-badge">
+          {t(r.status)}
+        </Badge>
+      ),
     },
     { id: "attempts", header: t("attempts"), cell: (r) => r.attempts },
     {
@@ -347,7 +360,11 @@ export function DeliveryPanel() {
   ];
   if (!canRead && !canTest) return null;
   return (
-    <section className="admin-panel entity-card gov-deliveries">
+    <Card
+      render={<section />}
+      variant="flush"
+      className="entity-card gov-deliveries"
+    >
       <header className="gov-card-heading">
         <h2>{t("deliveries")}</h2>
         <p>{t("smtpHint")}</p>
@@ -376,9 +393,9 @@ export function DeliveryPanel() {
       </header>
       {task.error && <ErrorBanner error={task.error} />}{" "}
       {task.isSuccess && (
-        <p role="status" className="gov-empty">
+        <EmptyDescription role="status" className="gov-empty">
           {t("testSent")}
-        </p>
+        </EmptyDescription>
       )}
       {canRead &&
         (q.error ? (
@@ -389,6 +406,6 @@ export function DeliveryPanel() {
             columns={columns}
           />
         ))}
-    </section>
+    </Card>
   );
 }

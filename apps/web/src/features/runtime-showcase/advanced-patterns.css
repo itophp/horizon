@@ -417,46 +417,6 @@
   gap: 20px;
   align-items: center;
 }
-.sc-donut svg {
-  width: 100%;
-  transform: rotate(-90deg);
-}
-.sc-donut-total {
-  font-size: 10px;
-  fill: var(--app-muted);
-}
-.sc-donut-count {
-  font-size: 18px;
-  font-weight: 600;
-  fill: var(--app-ink);
-}
-.sc-donut-segment {
-  transition: stroke-dashoffset 0.3s ease;
-}
-.sc-donut-0 {
-  stroke: var(--app-green);
-}
-.sc-donut-1 {
-  stroke: var(--sc-blue);
-}
-.sc-donut-2 {
-  stroke: var(--sc-violet);
-}
-.sc-donut-3 {
-  stroke: var(--sc-red);
-}
-.sc-donut-dot.sc-donut-0 {
-  background: var(--app-green);
-}
-.sc-donut-dot.sc-donut-1 {
-  background: var(--sc-blue);
-}
-.sc-donut-dot.sc-donut-2 {
-  background: var(--sc-violet);
-}
-.sc-donut-dot.sc-donut-3 {
-  background: var(--sc-red);
-}
 .sc-donut-legend {
   list-style: none;
   display: flex;
@@ -480,18 +440,6 @@
 .sc-donut-legend strong {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-}
-.sc-area-chart {
-  width: 100%;
-  height: 240px;
-}
-.sc-area-top {
-  stop-color: var(--app-green);
-  stop-opacity: 0.32;
-}
-.sc-area-bottom {
-  stop-color: var(--app-green);
-  stop-opacity: 0.02;
 }
 .sc-command-dialog {
   max-width: 560px;

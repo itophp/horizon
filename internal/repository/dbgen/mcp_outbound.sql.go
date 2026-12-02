@@ -215,7 +215,8 @@ const mCPOutboundInvocation = `-- name: MCPOutboundInvocation :one
 SELECT c.credential, c.credential_origin, c.credential_version, r.endpoint, r.transport, r.protocol_policy,
   r.protocol_version, r.session_mode, r.approved
 FROM mcp_connections c JOIN mcp_connection_revisions r ON r.connection_id = c.id
-WHERE c.tenant_id = $1 AND c.id = $2 AND r.revision = $3 AND c.enabled AND r.released AND r.probe_credential_version = c.credential_version
+WHERE c.tenant_id = $1 AND c.id = $2 AND r.revision = $3 AND c.published_revision = r.revision
+  AND c.enabled AND r.released AND r.probe_credential_version = c.credential_version
   AND (c.owner_id = $4 OR EXISTS (
     SELECT 1 FROM mcp_connection_grants g WHERE g.tenant_id = c.tenant_id AND g.connection_id = c.id AND g.account_id = $4
   ))

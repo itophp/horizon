@@ -1,6 +1,7 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleMinus, CircleX, Loader2 } from "lucide-react";
+import { CircleCheck, CircleMinus, CircleX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   aiContinueAfterApprovals,
@@ -147,7 +148,7 @@ function ApprovalReceipt({
         : undefined;
   const variables = { capability };
   let text;
-  let Icon = Loader2;
+  let Icon: typeof CircleCheck | undefined;
   if (outcome.status === "succeeded") {
     Icon = CircleCheck;
     const mailbox = outcome.data as { status?: string } | null | undefined;
@@ -181,14 +182,11 @@ function ApprovalReceipt({
       variant={outcome.status === "failed" ? "destructive" : "default"}
       className="mt-2"
     >
-      <Icon
-        aria-hidden="true"
-        className={
-          Icon === Loader2
-            ? "animate-spin motion-reduce:animate-none"
-            : undefined
-        }
-      />
+      {Icon ? (
+        <Icon aria-hidden />
+      ) : (
+        <Spinner aria-hidden className="motion-reduce:animate-none" />
+      )}
       <AlertDescription className="grid min-w-0 gap-0.5 text-current">
         <span>{text}</span>
         {target && (
@@ -276,7 +274,7 @@ export function ApprovalResultMessages({
             role="status"
             className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"
           >
-            <Loader2
+            <Spinner
               className="size-4 animate-spin motion-reduce:animate-none"
               aria-hidden="true"
             />

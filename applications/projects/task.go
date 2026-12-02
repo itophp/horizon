@@ -99,10 +99,14 @@ func (m *Module) listTasks(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 		return contracts.Output{}, problem(err)
 	}
 	page, size := paging(in, 50)
+	filters, err := contracts.ListFiltersJSON(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	rows, err := q.ProjectTaskList(ctx, dbgen.ProjectTaskListParams{
 		TenantID: p.TenantID, ProjectID: projectID, AccountID: p.Account.ID,
 		PlanFilter: integer(in, "planId"), AssigneeFilter: integer(in, "assigneeId"),
-		StatusFilter: status, MaxRows: size, PageOffset: (page - 1) * size, Keyword: text(in, "keyword"),
+		StatusFilter: status, MaxRows: size, PageOffset: (page - 1) * size, Keyword: text(in, "keyword"), Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, err
@@ -117,7 +121,7 @@ func (m *Module) listTasks(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 			"dueDate": dateText(row.DueDate), "completedAt": timeText(row.CompletedAt),
 		})
 	}
-	total, err := q.ProjectTaskCount(ctx, dbgen.ProjectTaskCountParams{TenantID: p.TenantID, ProjectID: projectID, AccountID: p.Account.ID, PlanFilter: integer(in, "planId"), AssigneeFilter: integer(in, "assigneeId"), StatusFilter: status, Keyword: text(in, "keyword")})
+	total, err := q.ProjectTaskCount(ctx, dbgen.ProjectTaskCountParams{TenantID: p.TenantID, ProjectID: projectID, AccountID: p.Account.ID, PlanFilter: integer(in, "planId"), AssigneeFilter: integer(in, "assigneeId"), StatusFilter: status, Keyword: text(in, "keyword"), Filters: filters})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -245,14 +249,8 @@ func (m *Module) assignTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 	}, nil
 }
 
-// recordBrief is the write-back channel for AI output. Human and plain API callers
-// cannot claim that a model produced a conclusion.
+// recordBrief saves the handover brief for a task visible to the caller.
 func (m *Module) recordBrief(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
-	switch invocationOrigin(ctx) {
-	case contracts.OriginAgent, contracts.OriginWorkflow:
-	default:
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
 	taskID, summary := integer(in, "taskId"), text(in, "summary")
 	if taskID < 1 || summary == "" {
 		return contracts.Output{}, contracts.Problem("invalid")

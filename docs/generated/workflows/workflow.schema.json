@@ -93,6 +93,19 @@
         "additionalProperties": {
           "type": "boolean"
         },
+        "anyOf": {
+          "type": [
+            "null",
+            "array"
+          ],
+          "items": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "$ref": "#/$defs/CapabilitySchema"
+          }
+        },
         "description": {
           "type": "string"
         },
@@ -104,6 +117,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "format": {
+          "type": "string"
         },
         "items": {
           "type": [

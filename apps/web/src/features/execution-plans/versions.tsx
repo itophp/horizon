@@ -1,8 +1,10 @@
+import { Badge } from "@/components/ui/badge";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, Eye, Check, Upload, RotateCcw, ArrowRight } from "lucide-react";
 import { DataTable, RowActions } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { planKey, type Source, type PlanRow, type Binding } from "./state";
 
 export function PlanVersions({
@@ -27,7 +29,7 @@ export function PlanVersions({
   const { t } = useTranslation("capability");
   const data = useMemo(() => rows.map((row, id) => ({ ...row, id })), [rows]);
   return (
-    <section className="admin-panel">
+    <Card render={<section />} variant="flush">
       <DataTable
         rows={data}
         columns={[
@@ -60,7 +62,9 @@ export function PlanVersions({
               <>
                 {t(`plans.states.${r.plan.status}`)}
                 {binding && planKey(binding.plan) === planKey(r.plan) && (
-                  <span className="ai-badge">{t("plans.active")}</span>
+                  <Badge variant="outline" className="ai-badge">
+                    {t("plans.active")}
+                  </Badge>
                 )}
               </>
             ),
@@ -145,6 +149,6 @@ export function PlanVersions({
           },
         ]}
       />
-    </section>
+    </Card>
   );
 }

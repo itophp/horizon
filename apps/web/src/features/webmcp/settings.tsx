@@ -1,3 +1,5 @@
+import { FieldError } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -5,6 +7,7 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { Plug, Unplug, Download, Terminal, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   defaultWebMcpPort,
@@ -73,13 +76,13 @@ export function WebMcpSection() {
   return (
     <div className="webmcp-stack">
       <p className="muted-text">{t("subtitle")}</p>
-      <section className="admin-panel webmcp-section">
+      <Card render={<section />} variant="flush" className="webmcp-section">
         <div className="webmcp-section-heading">
           <Plug size={18} />
           <h2>{t("connection")}</h2>
-          <span className="neutral-badge" role="status">
+          <Badge variant="outline" className="neutral-badge" role="status">
             {t(`status.${status}`)}
-          </span>
+          </Badge>
         </div>
         <p className="muted-text">{t("connectionHint")}</p>
         <p className="muted-text">{t("layersHint")}</p>
@@ -116,13 +119,14 @@ export function WebMcpSection() {
                 {...form.register("port", { valueAsNumber: true })}
               />
               {form.formState.errors.port && (
-                <small
+                <FieldError
+                  render={<small />}
                   id="webmcp-port-error"
-                  role="alert"
+
                   className="field-error"
                 >
                   {t("invalidPort")}
-                </small>
+                </FieldError>
               )}
             </div>
             <div className="editor-field">
@@ -139,13 +143,14 @@ export function WebMcpSection() {
                 {...form.register("token")}
               />
               {form.formState.errors.token && (
-                <small
+                <FieldError
+                  render={<small />}
                   id="webmcp-key-error"
-                  role="alert"
+
                   className="field-error"
                 >
                   {t("invalidKey")}
-                </small>
+                </FieldError>
               )}
               {prefilled && !form.formState.errors.token && (
                 <small className="muted-text">{t("prefilled")}</small>
@@ -178,13 +183,13 @@ export function WebMcpSection() {
             </span>
           </div>
         </form>
-      </section>
+      </Card>
       {feedback && (
         <p role={feedback === "setupDone" ? "status" : "alert"}>
           {t(feedback)}
         </p>
       )}
-      <section className="admin-panel webmcp-section">
+      <Card render={<section />} variant="flush" className="webmcp-section">
         <div className="webmcp-section-heading">
           <Terminal size={18} />
           <h2>{t("clients")}</h2>
@@ -213,15 +218,17 @@ export function WebMcpSection() {
         <pre className="webmcp-code">
           <code>{t("genericCommand")}</code>
         </pre>
-      </section>
-      <section className="admin-panel webmcp-section">
+      </Card>
+      <Card render={<section />} variant="flush" className="webmcp-section">
         <div className="webmcp-section-heading">
           <Bot size={18} />
           <h2>{t("assistant")}</h2>
-          <span className="neutral-badge">{t("reserved")}</span>
+          <Badge variant="outline" className="neutral-badge">
+            {t("reserved")}
+          </Badge>
         </div>
         <p className="muted-text">{t("assistantHint")}</p>
-      </section>
+      </Card>
     </div>
   );
 }

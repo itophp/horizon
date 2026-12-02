@@ -1,3 +1,4 @@
+import { FieldError } from "@/components/ui/field";
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -118,11 +119,7 @@ export function FileReviewForm({
           }}
         />
       </label>
-      {error && (
-        <p role="alert" className="field-error">
-          {t(error)}
-        </p>
-      )}
+      {error && <FieldError className="field-error">{t(error)}</FieldError>}
       <div className="form-actions">
         <Button
           type="button"

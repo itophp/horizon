@@ -138,6 +138,10 @@ FROM automation_runs r JOIN automation_tasks t ON t.tenant_id=r.tenant_id AND t.
 WHERE r.tenant_id=$1 AND t.owner_id=$2 AND t.department_id=$3
 AND t.identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
 AND ($5::bigint = 0 OR r.task_id = $5)
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset($6::jsonb) AS f(key text, condition text, value text)
+  WHERE ((r.status = f.value) = (f.condition = 'eq')) IS NOT TRUE
+)
 `
 
 type AutomationRunCountParams struct {
@@ -146,6 +150,7 @@ type AutomationRunCountParams struct {
 	DepartmentID int64
 	BindingID    string
 	TaskID       int64
+	Filters      []byte
 }
 
 func (q *Queries) AutomationRunCount(ctx context.Context, arg AutomationRunCountParams) (int64, error) {
@@ -155,6 +160,7 @@ func (q *Queries) AutomationRunCount(ctx context.Context, arg AutomationRunCount
 		arg.DepartmentID,
 		arg.BindingID,
 		arg.TaskID,
+		arg.Filters,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -271,7 +277,11 @@ FROM automation_runs r JOIN automation_tasks t ON t.tenant_id=r.tenant_id AND t.
 WHERE r.tenant_id=$1 AND t.owner_id=$2 AND t.department_id=$3
 AND t.identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
 AND ($5::bigint = 0 OR r.task_id = $5)
-ORDER BY r.id DESC LIMIT $7 OFFSET $6
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset($6::jsonb) AS f(key text, condition text, value text)
+  WHERE ((r.status = f.value) = (f.condition = 'eq')) IS NOT TRUE
+)
+ORDER BY r.id DESC LIMIT $8 OFFSET $7
 `
 
 type AutomationRunListParams struct {
@@ -280,6 +290,7 @@ type AutomationRunListParams struct {
 	DepartmentID int64
 	BindingID    string
 	TaskID       int64
+	Filters      []byte
 	PageOffset   int32
 	PageLimit    int32
 }
@@ -305,6 +316,7 @@ func (q *Queries) AutomationRunList(ctx context.Context, arg AutomationRunListPa
 		arg.DepartmentID,
 		arg.BindingID,
 		arg.TaskID,
+		arg.Filters,
 		arg.PageOffset,
 		arg.PageLimit,
 	)
@@ -466,6 +478,16 @@ SELECT count(*) FROM automation_tasks
 WHERE tenant_id=$1 AND owner_id=$2 AND department_id=$3
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
 AND ($5::text = '' OR strpos(lower(name),lower($5)) > 0)
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset($6::jsonb) AS f(key text, condition text, value text)
+  WHERE (CASE
+    WHEN f.key='enabled' THEN (enabled = f.value::boolean) = (f.condition = 'eq')
+    WHEN f.condition='eq' THEN name = f.value
+    WHEN f.condition='ne' THEN name <> f.value
+    WHEN f.condition='contains' THEN strpos(lower(name), lower(f.value)) > 0
+    WHEN f.condition='notContains' THEN strpos(lower(name), lower(f.value)) = 0
+  END) IS NOT TRUE
+)
 `
 
 type AutomationTaskCountParams struct {
@@ -474,6 +496,7 @@ type AutomationTaskCountParams struct {
 	DepartmentID int64
 	BindingID    string
 	Keyword      string
+	Filters      []byte
 }
 
 func (q *Queries) AutomationTaskCount(ctx context.Context, arg AutomationTaskCountParams) (int64, error) {
@@ -483,6 +506,7 @@ func (q *Queries) AutomationTaskCount(ctx context.Context, arg AutomationTaskCou
 		arg.DepartmentID,
 		arg.BindingID,
 		arg.Keyword,
+		arg.Filters,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -626,7 +650,17 @@ FROM automation_tasks
 WHERE tenant_id=$1 AND owner_id=$2 AND department_id=$3
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
 AND ($5::text = '' OR strpos(lower(name),lower($5)) > 0)
-ORDER BY id DESC LIMIT $7 OFFSET $6
+AND NOT EXISTS (
+  SELECT 1 FROM jsonb_to_recordset($6::jsonb) AS f(key text, condition text, value text)
+  WHERE (CASE
+    WHEN f.key='enabled' THEN (enabled = f.value::boolean) = (f.condition = 'eq')
+    WHEN f.condition='eq' THEN name = f.value
+    WHEN f.condition='ne' THEN name <> f.value
+    WHEN f.condition='contains' THEN strpos(lower(name), lower(f.value)) > 0
+    WHEN f.condition='notContains' THEN strpos(lower(name), lower(f.value)) = 0
+  END) IS NOT TRUE
+)
+ORDER BY id DESC LIMIT $8 OFFSET $7
 `
 
 type AutomationTaskListParams struct {
@@ -635,6 +669,7 @@ type AutomationTaskListParams struct {
 	DepartmentID int64
 	BindingID    string
 	Keyword      string
+	Filters      []byte
 	PageOffset   int32
 	PageLimit    int32
 }
@@ -663,6 +698,7 @@ func (q *Queries) AutomationTaskList(ctx context.Context, arg AutomationTaskList
 		arg.DepartmentID,
 		arg.BindingID,
 		arg.Keyword,
+		arg.Filters,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

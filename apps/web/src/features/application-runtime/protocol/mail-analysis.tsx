@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/alert";
 import { useId, useState, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { Link } from "react-router";
@@ -76,9 +77,9 @@ export function MailAnalysis({
         <p role="status">{t("analysis.pending")}</p>
       )}
       {state.status === "error" && (
-        <p role="alert" className="text-destructive">
+        <Alert variant="destructive" className="text-destructive">
           {t("analysis.error")}
-        </p>
+        </Alert>
       )}
       {state.status === "ready" && (
         <div className="grid gap-3 rounded-md border border-border bg-muted/30 p-3 wrap-anywhere">

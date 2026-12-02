@@ -1,3 +1,7 @@
+import { Alert } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
+import { Badge } from "@/components/ui/badge";
+import { PageControls } from "@/components/shared/page-controls";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RoleChangePreview } from "@/features/identity/role-change-preview";
@@ -17,7 +21,6 @@ import {
   Pencil,
   Plus,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   CheckCircle2,
   FileText,
@@ -27,10 +30,10 @@ import {
   Trash2,
   Users,
   XCircle,
-  LoaderCircle,
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Item,
@@ -103,6 +106,7 @@ import { useRuntimeTableColumns } from "./table-columns";
 import { runtimeAIAnalysisSpecSchema } from "@/api/generated/runtime";
 import type { ComponentRendererProps } from "./component-registry";
 import type { ProtocolRecord } from "./types";
+import { withoutLegacyPanelClass } from "./legacy-panel-class";
 
 type Translator = (key: string, values?: Record<string, unknown>) => string;
 
@@ -360,17 +364,13 @@ export function TablePanelComponent({
     });
   }
 
-  function changePage(nextPage: number) {
-    if (!serverPage) return;
-    setParams((old) => {
-      const next = new URLSearchParams(old);
-      if (nextPage > 1) next.set(pageParam, String(nextPage));
-      else next.delete(pageParam);
-      if (pageSize !== defaultPageSize)
-        next.set(pageSizeParam, String(pageSize));
-      else next.delete(pageSizeParam);
-      return next;
-    });
+  function pageHref(nextPage: number) {
+    const next = new URLSearchParams(params);
+    if (nextPage > 1) next.set(pageParam, String(nextPage));
+    else next.delete(pageParam);
+    if (pageSize !== defaultPageSize) next.set(pageSizeParam, String(pageSize));
+    else next.delete(pageSizeParam);
+    return { search: next.toString() };
   }
 
   const parentField = text(props.parentField) || "parentId";
@@ -533,10 +533,10 @@ export function TablePanelComponent({
                   }
                 >
                   {batchRunning ? (
-                    <LoaderCircle
+                    <Spinner
                       aria-hidden="true"
-                      size={14}
-                      className="motion-safe:animate-spin"
+
+                      className="size-[14px] motion-safe:animate-spin"
                     />
                   ) : (
                     <Sparkles aria-hidden="true" size={14} />
@@ -950,49 +950,39 @@ export function TablePanelComponent({
         serverPage={serverPage || props.cursorPagination === true}
       />
       {serverPage && (
-        <div className="table-pagination">
-          <span>
-            {t("admin:feedback.rows", {
-              from: total ? (page - 1) * pageSize + 1 : 0,
-              to: Math.min(page * pageSize, total),
-              total,
-            })}
-          </span>
-          <div>
-            <span>
-              {t("admin:feedback.page", {
-                page,
-                total: Math.max(1, Math.ceil(total / pageSize)),
-              })}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              disabled={page <= 1}
-              aria-label={t("admin:actions.previous")}
-              onClick={() => changePage(page - 1)}
-            >
-              <ChevronLeft size={14} />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              disabled={page >= Math.ceil(total / pageSize)}
-              aria-label={t("admin:actions.next")}
-              onClick={() => changePage(page + 1)}
-            >
-              <ChevronRight size={14} />
-            </Button>
-          </div>
-        </div>
+        <PageControls
+          className="table-pagination"
+          compact
+          summary={t("admin:feedback.rows", {
+            from: total ? (page - 1) * pageSize + 1 : 0,
+            to: Math.min(page * pageSize, total),
+            total,
+          })}
+          current={t("admin:feedback.page", {
+            page,
+            total: Math.max(1, Math.ceil(total / pageSize)),
+          })}
+          previous={{
+            label: t("admin:actions.previous"),
+            disabled: page <= 1,
+            to: pageHref(page - 1),
+          }}
+          next={{
+            label: t("admin:actions.next"),
+            disabled: page >= Math.ceil(total / pageSize),
+            to: pageHref(page + 1),
+          }}
+        />
       )}
     </>
   );
 
   return (
-    <section className={text(props.className) || "admin-panel"}>
+    <Card
+      render={<section />}
+      variant="flush"
+      className={withoutLegacyPanelClass(text(props.className))}
+    >
       {heading && (
         <div className="panel-heading">
           <div>
@@ -1105,7 +1095,7 @@ export function TablePanelComponent({
           onClose={() => setActionError(null)}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -1339,9 +1329,9 @@ function renderDetailValue(
       return <span className="mono-muted">{text(value)}</span>;
     case "enumBadge":
       return (
-        <span className="neutral-badge">
+        <Badge variant="outline" className="neutral-badge">
           {t((field.valueLabelPrefix ?? "") + text(value))}
-        </span>
+        </Badge>
       );
     case "markdown":
       return value ? (
@@ -1355,9 +1345,9 @@ function renderDetailValue(
       return (
         <div className="cell-tags">
           {records(value).map((item, index) => (
-            <span className="neutral-badge" key={index}>
+            <Badge variant="outline" className="neutral-badge" key={index}>
               {text(item.name ?? item.label ?? item)}
-            </span>
+            </Badge>
           ))}
         </div>
       );
@@ -1392,9 +1382,9 @@ export function DetailPanelComponent({
       : undefined;
   if (!record)
     return (
-      <section className="admin-panel">
+      <Card render={<section />} variant="flush">
         <EmptyState />
-      </section>
+      </Card>
     );
 
   const actions = (props.actions as DetailAction[] | undefined) ?? [];
@@ -1443,7 +1433,13 @@ export function DetailPanelComponent({
       ? { ...(data as ProtocolRecord), ...dataMap }
       : { ...dataMap };
   return (
-    <section className={text(props.className) || "detail-panel admin-panel"}>
+    <Card
+      render={<section />}
+      variant="flush"
+      className={
+        withoutLegacyPanelClass(text(props.className)) || "detail-panel"
+      }
+    >
       <div className="detail-heading">
         <div>
           <h2>{text(record[text(props.titleField) || "title"])}</h2>
@@ -1453,12 +1449,12 @@ export function DetailPanelComponent({
         </div>
         {text(props.statusField) &&
           (text(props.statusValuePrefix) ? (
-            <span className="neutral-badge">
+            <Badge variant="outline" className="neutral-badge">
               {t(
                 text(props.statusValuePrefix) +
                   text(record[text(props.statusField)]),
               )}
-            </span>
+            </Badge>
           ) : (
             <StatusBadge status={text(record[text(props.statusField)])} />
           ))}
@@ -1559,7 +1555,7 @@ export function DetailPanelComponent({
           }
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -1584,9 +1580,9 @@ export function RecordFormPanelComponent({
   const form = props.form as RuntimeFormV2 | undefined;
   if (!form)
     return (
-      <section className="admin-panel">
+      <Card render={<section />} variant="flush">
         <EmptyState />
-      </section>
+      </Card>
     );
   const optionsData =
     data && typeof data === "object" && !Array.isArray(data)
@@ -1600,7 +1596,11 @@ export function RecordFormPanelComponent({
     );
   }
   return (
-    <section className={text(props.className) || "admin-panel form-panel"}>
+    <Card
+      render={<section />}
+      variant="flush"
+      className={withoutLegacyPanelClass(text(props.className)) || "form-panel"}
+    >
       <div className="panel-heading">
         <div>
           <h2>{t(text(props.titleKey))}</h2>
@@ -1617,7 +1617,7 @@ export function RecordFormPanelComponent({
         onCancel={() => cancelTarget && navigate(toTarget(cancelTarget))}
         onSaved={() => target && navigate(toTarget(target))}
       />
-    </section>
+    </Card>
   );
 }
 
@@ -1753,9 +1753,9 @@ function renderWorkbenchCell(
     }
     case "enumBadge":
       return (
-        <span className="neutral-badge">
+        <Badge variant="outline" className="neutral-badge">
           {t((column.prefixKey ?? "") + text(value))}
-        </span>
+        </Badge>
       );
     case "yesno":
       return <>{value === true ? t("runtime:yes") : t("runtime:no")}</>;
@@ -1789,10 +1789,10 @@ function renderWorkbenchCell(
       if (column.flagField && row[column.flagField] === true)
         return (
           <div className="cell-tags">
-            <span className="neutral-badge">
+            <Badge variant="outline" className="neutral-badge">
               <ShieldCheck size={11} />
               {t(column.flagLabelKey || "protocol.empty")}
-            </span>
+            </Badge>
           </div>
         );
       const groups = records(row[column.itemsField ?? ""]);
@@ -1826,9 +1826,9 @@ function renderWorkbenchCell(
       return (
         <div className="cell-tags">
           {values.map((value) => (
-            <span className="neutral-badge" key={value}>
+            <Badge variant="outline" className="neutral-badge" key={value}>
               {value.replace(":", " · ")}
-            </span>
+            </Badge>
           ))}
         </div>
       );
@@ -1844,7 +1844,7 @@ function renderWorkbenchCell(
       return (
         <div className="cell-tags">
           {values.map((item, index) => (
-            <span className="neutral-badge" key={index}>
+            <Badge variant="outline" className="neutral-badge" key={index}>
               {column.reference
                 ? label(
                     t,
@@ -1864,7 +1864,7 @@ function renderWorkbenchCell(
                           "name"
                       ],
                     )}
-            </span>
+            </Badge>
           ))}
         </div>
       );
@@ -2001,7 +2001,7 @@ export function TreeTablePanelComponent({
   };
   return (
     <div className="management-split">
-      <aside className="admin-panel tree-panel">
+      <Card render={<aside />} variant="flush" className="tree-panel">
         <div className="tree-title">
           <Icon name={text(props.treeIcon) || "network"} size={16} />
           {t(tree.titleKey ?? "")}
@@ -2080,7 +2080,7 @@ export function TreeTablePanelComponent({
           <Icon name={text(props.treeFootnoteIcon) || "network"} size={15} />
           {t(tree.footnoteKey ?? "")}
         </div>
-      </aside>
+      </Card>
       <TablePanelComponent
         componentId={componentId}
         panelId={panelId}
@@ -2240,7 +2240,12 @@ export function CardGridPanelComponent({
       {view === "grid" ? (
         <div className="role-card-grid">
           {filtered.map((row) => (
-            <article className="admin-panel role-card" key={String(row.id)}>
+            <Card
+              render={<article />}
+              variant="flush"
+              className="role-card"
+              key={String(row.id)}
+            >
               <div className="role-card-top">
                 <span className={`role-symbol tone-${Number(row.id) % 5}`}>
                   <ShieldCheck size={22} />
@@ -2303,11 +2308,11 @@ export function CardGridPanelComponent({
                   {t("admin:actions.manageAccess")}
                 </Link>
               </div>
-            </article>
+            </Card>
           ))}
         </div>
       ) : (
-        <section className="admin-panel">
+        <Card render={<section />} variant="flush">
           {columnEditor && (
             <div className="table-toolbar">
               <div className="toolbar-right ml-auto">{columnEditor}</div>
@@ -2364,7 +2369,7 @@ export function CardGridPanelComponent({
               },
             ]}
           />
-        </section>
+        </Card>
       )}
       {dialogMode && forms[dialogMode] && formMeta[dialogMode] && (
         <RuntimeFormDialog
@@ -2551,7 +2556,12 @@ export function MasterDetailPanelComponent({
   const mode = text(props.mode) || "edit";
   return (
     <div className="management-split permissions-split">
-      <nav aria-label={title} className="admin-panel permission-subjects">
+      <Card
+        render={<nav />}
+        variant="flush"
+        aria-label={title}
+        className="permission-subjects"
+      >
         <h2 className="px-2 pb-2 text-xs font-medium">{title}</h2>
         <ItemGroup className="gap-1">
           {rows.map((row) => {
@@ -2591,8 +2601,8 @@ export function MasterDetailPanelComponent({
             );
           })}
         </ItemGroup>
-      </nav>
-      <section className="admin-panel permission-detail">
+      </Card>
+      <Card render={<section />} variant="flush" className="permission-detail">
         {record && form ? (
           <>
             <div className="permission-detail-heading">
@@ -2614,7 +2624,7 @@ export function MasterDetailPanelComponent({
         ) : (
           <EmptyState />
         )}
-      </section>
+      </Card>
       {notice && (
         <SuccessNotice message={notice} onClose={() => setNotice("")} />
       )}
@@ -2952,9 +2962,9 @@ function ProtocolRecordForm({
       onSubmit={form.handleSubmit(submit)}
     >
       {errorKey ? (
-        <p className="text-sm text-destructive" role="alert">
+        <Alert variant="destructive" className="text-sm text-destructive">
           {t(errorKey)}
-        </p>
+        </Alert>
       ) : (
         error !== null && (
           <ProtocolErrorDialog error={error} onClose={() => setError(null)} />

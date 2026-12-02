@@ -1,8 +1,9 @@
+import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, Download, RefreshCw, Filter } from "lucide-react";
+import { Download, RefreshCw, Filter } from "lucide-react";
 import type {
   IdentityAuditListInput,
   IdentityAuditListOutput,
@@ -45,6 +46,12 @@ const pageSize = 30;
 export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
+  function pageHref(cursor?: number) {
+    const next = new URLSearchParams(params);
+    if (cursor !== undefined) next.set("before", String(cursor));
+    else next.delete("before");
+    return { search: next.toString() };
+  }
   const [filters, setFilters] = useState<AuditFilters>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [requestedPage, setRequestedPage] = useState<{
@@ -276,40 +283,19 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
       ) : (
         <DataTable framed rows={rows} columns={columns} serverPage />
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={beforeId === undefined || events.isFetching}
-          onClick={() =>
-            setParams((previous) => {
-              const next = new URLSearchParams(previous);
-              next.delete("before");
-              return next;
-            })
-          }
-        >
-          <RefreshCw />
-          {t("admin:security.audit.latest")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={
-            events.isFetching || !!events.error || rows.length < pageSize
-          }
-          onClick={() =>
-            setParams((previous) => {
-              const next = new URLSearchParams(previous);
-              next.set("before", String(rows[rows.length - 1].id));
-              return next;
-            })
-          }
-        >
-          <ArrowDown />
-          {t("admin:security.audit.older")}
-        </Button>
-      </div>
+      <PageControls
+        first={{
+          label: t("admin:security.audit.latest"),
+          disabled: beforeId === undefined || events.isFetching,
+          to: pageHref(),
+        }}
+        next={{
+          label: t("admin:security.audit.older"),
+          disabled:
+            events.isFetching || !!events.error || rows.length < pageSize,
+          to: pageHref(rows.at(-1)?.id),
+        }}
+      />
       {exportPolicy.data?.data.required && (
         <>
           <ApprovedAuditExports key={context} queryKey={queryKey} />

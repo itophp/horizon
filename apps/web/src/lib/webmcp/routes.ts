@@ -5,7 +5,7 @@ const runtimeRoutePolicy: Record<
   { module: string; permission?: string; connected?: boolean }
 > = {
   "/capabilities": { module: "capability", permission: "example.record.list" },
-  "/analytics": { module: "workspace" },
+  "/analytics": { module: "workspace", connected: false },
   "/ai-settings": { module: "ai-settings", permission: "ai.config.read" },
   "/ai/usage": { module: "ai", connected: false },
   "/mcp": { module: "development" },
@@ -141,6 +141,12 @@ export const webMcpRoutes = [
     module: "governance",
     permission: "file.content.read",
     connected: true,
+  },
+  {
+    path: "/documents/download/:id",
+    module: "documents",
+    permission: "document.artifact.download",
+    connected: false,
   },
   {
     path: "/notifications",

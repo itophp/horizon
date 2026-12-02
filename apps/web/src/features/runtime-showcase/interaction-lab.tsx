@@ -1,3 +1,11 @@
+import { Alert } from "@/components/ui/alert";
+import { SeriesChart } from "./series-chart";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import { Pie, PieChart } from "recharts";
 import { CardComposition } from "./card-composition";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -166,19 +174,6 @@ export function InteractionLab() {
       setInlineError("");
     }
   }
-  const circumference = 2 * Math.PI * 48;
-  const donutRender = donutSegments.map((segment, index) => {
-    const previous = donutSegments
-      .slice(0, index)
-      .reduce((sum, item) => sum + (item.value / 100) * circumference, 0);
-    const length = (segment.value / 100) * circumference;
-    return {
-      key: segment.key,
-      index,
-      length,
-      offset: previous,
-    };
-  });
   const values = areaValues[range];
 
   return (
@@ -221,7 +216,7 @@ export function InteractionLab() {
           <p className="sc-muted">{t("tagsHint")}</p>
           <div className="sc-tag-list">
             {tags.map((tag) => (
-              <span className="sc-tag" key={tag}>
+              <Badge variant="outline" className="sc-tag" key={tag}>
                 {tag}
                 <Button
                   variant="ghost"
@@ -231,7 +226,7 @@ export function InteractionLab() {
                 >
                   <X size={12} />
                 </Button>
-              </span>
+              </Badge>
             ))}
           </div>
           <Input
@@ -247,9 +242,9 @@ export function InteractionLab() {
             }}
           />
           {tagError && (
-            <p role="alert" className="sc-inline-error">
+            <Alert variant="destructive" className="sc-inline-error">
               {tagError}
-            </p>
+            </Alert>
           )}
         </Panel>
       </div>
@@ -274,9 +269,9 @@ export function InteractionLab() {
       <Panel title={t("inlineTitle")}>
         <p className="sc-muted">{t("inlineHint")}</p>
         {inlineError && (
-          <p role="alert" className="sc-inline-error">
+          <Alert variant="destructive" className="sc-inline-error">
             {inlineError}
-          </p>
+          </Alert>
         )}
         <Table>
           <TableHeader>
@@ -376,48 +371,43 @@ export function InteractionLab() {
           </CardHeader>
           <CardContent>
             <div className="sc-donut">
-              <svg
-                viewBox="0 0 120 120"
-                role="img"
-                aria-label={t("donutTitle")}
-              >
-                <title>{t("donutTitle")}</title>
-                {donutRender.map((segment) => {
-                  return (
-                    <circle
-                      key={segment.key}
-                      className={`sc-donut-segment sc-donut-${segment.index}`}
-                      cx="60"
-                      cy="60"
-                      r="48"
-                      fill="none"
-                      strokeWidth="16"
-                      strokeDasharray={`${segment.length} ${circumference - segment.length}`}
-                      strokeDashoffset={-segment.offset}
+              <div className="relative">
+                <ChartContainer
+                  aria-label={t("donutTitle")}
+                  config={{ value: { label: t("donutTitle") } }}
+                  className="aspect-square w-full"
+                >
+                  <PieChart accessibilityLayer>
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Pie
+                      data={donutSegments.map(({ key, value }, index) => ({
+                        label: t(key),
+                        value,
+                        fill: `var(--chart-${index + 1})`,
+                      }))}
+                      dataKey="value"
+                      nameKey="label"
+                      innerRadius="60%"
+                      outerRadius="90%"
+                      stroke="none"
+                      isAnimationActive={false}
                     />
-                  );
-                })}
-                <text
-                  x="60"
-                  y="57"
-                  textAnchor="middle"
-                  className="sc-donut-total"
-                >
-                  {t("donutTotal")}
-                </text>
-                <text
-                  x="60"
-                  y="74"
-                  textAnchor="middle"
-                  className="sc-donut-count"
-                >
-                  {percent.format(1)}
-                </text>
-              </svg>
+                  </PieChart>
+                </ChartContainer>
+                <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
+                  <span className="text-xs text-muted-foreground">
+                    {t("donutTotal")}
+                  </span>
+                  <strong>{percent.format(1)}</strong>
+                </div>
+              </div>
               <ul className="sc-donut-legend">
                 {donutSegments.map((segment, index) => (
                   <li key={segment.key}>
-                    <span className={`sc-donut-dot sc-donut-${index}`} />
+                    <span
+                      className="sc-donut-dot"
+                      style={{ background: `var(--chart-${index + 1})` }}
+                    />
                     {t(segment.key)}
                     <strong>{percent.format(segment.value / 100)}</strong>
                   </li>
@@ -444,59 +434,14 @@ export function InteractionLab() {
             </div>
           </CardHeader>
           <CardContent>
-            <svg
-              className="sc-area-chart"
-              viewBox="0 0 700 220"
-              role="img"
-              aria-label={t("areaTitle")}
-            >
-              <title>{t("areaTitle")}</title>
-              <defs>
-                <linearGradient id="sc-area-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" className="sc-area-top" />
-                  <stop offset="100%" className="sc-area-bottom" />
-                </linearGradient>
-              </defs>
-              {[0, 25, 50, 75, 100].map((line) => (
-                <line
-                  key={line}
-                  x1="40"
-                  x2="680"
-                  y1={190 - line * 1.5}
-                  y2={190 - line * 1.5}
-                  stroke="var(--app-line)"
-                />
-              ))}
-              {(() => {
-                const points = values.map(
-                  (value, index) =>
-                    `${40 + (index * 640) / (values.length - 1)},${190 - value * 2.4}`,
-                );
-                return (
-                  <>
-                    <path
-                      d={`M ${points.join(" L ")} L 680,190 L 40,190 Z`}
-                      fill="url(#sc-area-fill)"
-                    />
-                    <polyline
-                      points={points.join(" ")}
-                      fill="none"
-                      stroke="var(--app-green)"
-                      strokeWidth="3"
-                    />
-                    {values.map((value, index) => (
-                      <circle
-                        key={index}
-                        cx={40 + (index * 640) / (values.length - 1)}
-                        cy={190 - value * 2.4}
-                        r="4"
-                        fill="var(--app-green)"
-                      />
-                    ))}
-                  </>
-                );
-              })()}
-            </svg>
+            <SeriesChart
+              title={t("areaTitle")}
+              variant="area"
+              data={values.map((value, index) => ({
+                label: t("weekPrefix") + (index + 1),
+                value,
+              }))}
+            />
           </CardContent>
         </Card>
       </div>

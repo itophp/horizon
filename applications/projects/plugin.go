@@ -27,7 +27,7 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	entries := p.Module.Entries()
 	r.Capabilities(entries)
 	r.Entities(Entities())
-	r.Applications(runtimeApplication("2.0.0"), runtimeApplication("2.0.1"), runtimeApplication("2.0.2"), runtimeApplication("2.0.3"), runtimeApplication("2.0.4"), RuntimeApplication())
+	r.Applications(runtimeApplication("2.0.0"), runtimeApplication("2.0.1"), runtimeApplication("2.0.2"), runtimeApplication("2.0.3"), runtimeApplication("2.0.4"), runtimeApplication("2.0.5"), RuntimeApplication())
 	// Permission metadata is declarative manifest data; the registrar only
 	// needs the event names the capability definitions produce.
 	events := map[string]bool{}

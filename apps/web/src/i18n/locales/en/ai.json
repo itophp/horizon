@@ -141,6 +141,7 @@
     "pdfHint": "Open the PDF in your browser or download a copy.",
     "officeHint": "Download the file to open it in a compatible app.",
     "download": "Download file",
+    "downloadNamed": "Download {{filename}}",
     "openPDF": "Open PDF in a new tab",
     "loading": "Loading attachment…",
     "retry": "Retry loading attachment"
@@ -361,6 +362,10 @@
     "archive": "Archive",
     "archiveTask": "Archive {{title}}",
     "restore": "Restore",
-    "restoreTask": "Restore {{title}}"
+    "restoreTask": "Restore {{title}}",
+    "deleteTask": "Delete {{title}}",
+    "deleteTitle": "Delete archived conversation?",
+    "deleteDescription": "“{{title}}” and its chat history will be removed from the workbench. You can’t restore it.",
+    "deleteBusy": "This conversation is still running or has an action awaiting confirmation. Try again after it finishes."
   }
 }

@@ -9,7 +9,6 @@ import (
 	"fmt"
 
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -235,6 +234,7 @@ func listDefinition() contracts.Definition {
 	d := readBase("project.list", "List projects",
 		"List the projects the caller is a member of, newest first.", "project")
 	d.Input = contracts.Object(map[string]*contracts.Schema{
+		"filters":  projectListFilters(),
 		"status":   contracts.Enum(projectStates...),
 		"priority": contracts.Enum(priorities...),
 		"keyword":  contracts.Str(0, 120),
@@ -452,7 +452,7 @@ func taskCreateDefinition() contracts.Definition {
 
 func taskGetDefinition() contracts.Definition {
 	d := readBase("project.task.get", "Inspect project task",
-		"Read one task with its Markdown description and the latest AI brief when present.", "project_task")
+		"Read one task with its Markdown description and the latest handover brief when present.", "project_task")
 	d.Input = contracts.Object(map[string]*contracts.Schema{"id": projectIDSchema()}, "id")
 	properties := taskProperties()
 	properties["brief"] = &contracts.Schema{Type: "string"}
@@ -466,7 +466,8 @@ func taskListDefinition() contracts.Definition {
 	d := readBase("project.task.list", "List project tasks",
 		"List the tasks of one project, filtered by plan, assignee or status.", "project_task")
 	d.Input = contracts.Object(map[string]*contracts.Schema{
-		"page": contracts.Int(1, 1000000), "pageSize": contracts.Int(1, 100), "keyword": contracts.Str(0, 200),
+		"filters": taskListFilters(),
+		"page":    contracts.Int(1, 1000000), "pageSize": contracts.Int(1, 100), "keyword": contracts.Str(0, 200),
 		"projectId":  projectIDSchema(),
 		"planId":     contracts.Int(0, 1<<53),
 		"assigneeId": contracts.Int(0, 1<<53),
@@ -532,7 +533,7 @@ func taskAssignDefinition() contracts.Definition {
 
 func briefRecordDefinition() contracts.Definition {
 	d := writeBase("project.task.brief.record", "Record task brief",
-		"Store the AI handover brief for a task. Only an agent or workflow may call this: a person cannot hand-write a model conclusion.",
+		"Record or update the handover brief for a task accessible to the caller.",
 		"project_task_brief", WritePermission, TaskBriefRecordEvent)
 	d.Entities = []string{"project_task_brief", "project_task"}
 	d.Risk = contracts.RiskLow
@@ -543,8 +544,7 @@ func briefRecordDefinition() contracts.Definition {
 		"runId":   contracts.Int(0, 1<<53),
 	}, "taskId", "summary")
 	d.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}}, "id")
-	// The summary is model output derived from a sensitive body; keep it out of
-	// the audit projection.
+	// Brief text may contain business details and stays out of the audit projection.
 	d.Loggable = []string{"taskId", "runId"}
 	return d
 }
@@ -571,14 +571,4 @@ func event(name, aggregate string, id int64, payload map[string]any) []contracts
 	return []contracts.Event{{
 		Type: name, AggregateType: aggregate, AggregateID: fmt.Sprint(id), Payload: payload,
 	}}
-}
-
-// invocationOrigin reports where the current call came from. Executors use it to
-// keep a fact (a recorded AI verdict) from being produced by a page.
-func invocationOrigin(ctx context.Context) contracts.Origin {
-	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok {
-		return ""
-	}
-	return meta.Origin
 }

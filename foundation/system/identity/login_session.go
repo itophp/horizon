@@ -23,7 +23,7 @@ func (s *Service) authenticateUnscopedLogin(ctx context.Context, hash string) (*
 	return &Principal{TokenHash: hash, CSRF: login.CsrfToken, LoginAccountID: login.LoginAccountID.String(), SubjectID: login.PrincipalID.String()}, nil
 }
 
-func (s *Service) loginWithPassword(ctx context.Context, login dbgen.IAMUnscopedPasswordLoginRow, key string, policy SecurityPolicy, payload *genidentity.LoginPayload) (*genidentity.LoginResult, error) {
+func (s *Service) loginWithPassword(ctx context.Context, lookup dbgen.IAMUnscopedPasswordLoginParams, login dbgen.IAMUnscopedPasswordLoginRow, key string, policy SecurityPolicy, payload *genidentity.LoginPayload) (*genidentity.LoginResult, error) {
 	token, err := randomToken()
 	if err != nil {
 		return nil, safe(err)
@@ -48,6 +48,18 @@ func (s *Service) loginWithPassword(ctx context.Context, login dbgen.IAMUnscoped
 		return nil, err
 	}
 	if !valid {
+		if payload.MfaCode == nil && payload.RecoveryCode == nil {
+			// Recheck the credential after taking the account lock, in case it
+			// changed between password verification and this request for MFA.
+			current, err := q.IAMUnscopedPasswordLogin(ctx, lookup)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, safe(err)
+			}
+			if err != nil || current != login {
+				return nil, problem("unauthenticated")
+			}
+			return nil, problem("mfa_required")
+		}
 		if err = q.GovLoginFailure(ctx, dbgen.GovLoginFailureParams{AttemptKey: key, MaxFailures: int32(policy.LockAttempts), LockMinutes: int32(policy.LockMinutes)}); err != nil {
 			return nil, safe(err)
 		}

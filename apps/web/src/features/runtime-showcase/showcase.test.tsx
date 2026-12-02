@@ -7,6 +7,7 @@ import { createInstance } from "i18next";
 import en from "@/i18n/locales/en/showcase.json";
 import enGovernance from "@/i18n/locales/en/governance.json";
 import { ProjectForm } from "./form";
+import { InteractionLab } from "./interaction-lab";
 import { Records } from "./records";
 import { projects } from "./catalog";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -158,8 +159,6 @@ it("filters the command palette and navigates with the keyboard", async () => {
       Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scroll);
     else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
   });
-  const { InteractionLab } = await import("./interaction-lab");
-  const user = userEvent.setup();
   render(
     <MemoryRouter initialEntries={["/?pattern=interactionLab"]}>
       <LocationProbe />
@@ -170,22 +169,28 @@ it("filters the command palette and navigates with the keyboard", async () => {
       </I18nextProvider>
     </MemoryRouter>,
   );
-  await user.click(screen.getByRole("button", { name: en.commandOpen }));
-  await user.type(
-    screen.getByRole("combobox", { name: en.commandTitle }),
-    "review",
-  );
+  fireEvent.click(screen.getByRole("button", { name: en.commandOpen }));
+  const palette = await screen.findByRole("dialog", { name: en.commandTitle });
+  const search = within(palette).getByRole("combobox", {
+    name: en.commandTitle,
+  });
+  search.focus();
+  fireEvent.change(search, { target: { value: "review" } });
   expect(
-    screen.getByRole("option", { name: new RegExp(en.reviewDesk) }),
+    await within(palette).findByRole("option", {
+      name: new RegExp(en.reviewDesk),
+    }),
   ).toBeVisible();
-  await user.keyboard("{Enter}");
+  expect(
+    within(palette).queryByRole("option", { name: en.commandTheme }),
+  ).toBeNull();
+  fireEvent.keyDown(search, { key: "Enter", code: "Enter" });
   expect(screen.getByTestId("showcase-location")).toHaveTextContent(
     "pattern=reviewDesk",
   );
 });
 
 it("validates inline edits before saving a row", async () => {
-  const { InteractionLab } = await import("./interaction-lab");
   const user = userEvent.setup();
   render(
     <MemoryRouter initialEntries={["/?pattern=interactionLab"]}>
@@ -196,24 +201,27 @@ it("validates inline edits before saving a row", async () => {
       </I18nextProvider>
     </MemoryRouter>,
   );
-  await user.click(screen.getAllByRole("button", { name: en.inlineEdit })[0]);
-  const title = screen.getByRole("textbox", { name: en.name });
-  await user.clear(title);
-  await user.click(screen.getByRole("button", { name: en.save }));
+  const row = within(
+    screen.getByRole("row", { name: new RegExp(projects[0]) }),
+  );
+  fireEvent.click(row.getByRole("button", { name: en.inlineEdit }));
+  const title = row.getByRole("textbox", { name: en.name });
+  const save = row.getByRole("button", { name: en.save });
+  fireEvent.change(title, { target: { value: "" } });
+  await user.click(save);
   expect(screen.getByRole("alert")).toHaveTextContent(en.inlineValidTitle);
-  await user.type(title, "Northstar refresh");
-  const quantity = screen.getByRole("spinbutton", { name: en.inlineQty });
-  await user.clear(quantity);
-  await user.click(screen.getByRole("button", { name: en.save }));
+  fireEvent.change(title, { target: { value: "Northstar refresh" } });
+  const quantity = row.getByRole("spinbutton", { name: en.inlineQty });
+  fireEvent.change(quantity, { target: { value: "" } });
+  await user.click(save);
   expect(screen.getByRole("alert")).toHaveTextContent(en.inlineValidQty);
-  await user.type(quantity, "32");
-  await user.click(screen.getByRole("button", { name: en.save }));
-  expect(screen.getByText("Northstar refresh")).toBeVisible();
-  expect(screen.getByText(en.inlineSaved)).toBeVisible();
+  fireEvent.change(quantity, { target: { value: "32" } });
+  await user.click(save);
+  expect(row.getByText("Northstar refresh")).toBeVisible();
+  expect(row.getByText(en.inlineSaved)).toBeVisible();
 });
 
 it("adds, rejects duplicate, and removes tags", async () => {
-  const { InteractionLab } = await import("./interaction-lab");
   const user = userEvent.setup();
   render(
     <MemoryRouter initialEntries={["/?pattern=interactionLab"]}>

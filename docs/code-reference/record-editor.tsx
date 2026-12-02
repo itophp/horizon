@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { EditorDialog } from "@/features/identity/shared";
 
@@ -73,11 +74,11 @@ export function RecordEditor({
           />
         </label>
         {errors.name && (
-          <p id={errorId} role="alert">
+          <FieldError id={errorId}>
             {labels.invalidName}
-          </p>
+          </FieldError>
         )}
-        {failed && <p role="alert">{labels.failed}</p>}
+        {failed && <FieldError>{labels.failed}</FieldError>}
         <div className="flex justify-end gap-2">
           <Button
             type="button"

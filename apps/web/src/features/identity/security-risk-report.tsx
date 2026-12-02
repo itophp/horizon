@@ -7,6 +7,7 @@ import { identityGovernanceReport } from "@/lib/capabilities";
 import { formatNumber } from "@/lib/format";
 import { RiskAccountSignals } from "./risk-account-signals";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -136,7 +137,11 @@ export function SecurityRiskReport({
             <p className="text-sm text-muted-foreground">
               {t("admin:risk.asOf")} <ShortDate value={data.asOf} />
             </p>
-            <dl className="admin-panel grid gap-4 p-4 sm:grid-cols-3">
+            <Card
+              render={<dl />}
+              variant="flush"
+              className="grid gap-4 p-4 sm:grid-cols-3"
+            >
               <div>
                 <dt className="muted-text">{t("admin:risk.authentication")}</dt>
                 <dd className="text-2xl font-semibold">
@@ -155,7 +160,7 @@ export function SecurityRiskReport({
                   {formatNumber(data.privilegedGrantTotal, i18n.language)}
                 </dd>
               </div>
-            </dl>
+            </Card>
             <section
               className="space-y-2"
               aria-label={t("admin:risk.privileged")}

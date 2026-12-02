@@ -15,6 +15,16 @@ WHERE d.tenant_id = sqlc.arg(tenant_id)
   AND (sqlc.arg(keyword)::text = ''
        OR strpos(lower(d.title), lower(sqlc.arg(keyword))) > 0
        OR strpos(lower(d.content), lower(sqlc.arg(keyword))) > 0)
+  AND NOT EXISTS (
+    SELECT 1
+    FROM jsonb_to_recordset(sqlc.arg(filters)::jsonb) AS f(key text, condition text, value text)
+    WHERE (CASE f.key
+      WHEN 'keyword' THEN
+        (strpos(lower(d.title), lower(f.value)) > 0 OR
+         strpos(lower(d.content), lower(f.value)) > 0) = (f.condition = 'contains')
+      WHEN 'source' THEN (d.source = f.value) = (f.condition = 'eq')
+    END) IS NOT TRUE
+  )
 ORDER BY d.id DESC
 LIMIT sqlc.arg(row_limit)::int;
 
