@@ -45,7 +45,7 @@ func (m *Module) completeUpload(ctx context.Context, tx pgx.Tx, in contracts.Inp
 		return contracts.Output{}, err
 	}
 	u, err := q.DriveUploadCompleteLock(ctx, dbgen.DriveUploadCompleteLockParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		UploadID: input.UploadID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		UploadID: input.UploadID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}

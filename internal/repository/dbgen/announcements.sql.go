@@ -165,9 +165,11 @@ func (q *Queries) GovBindAnnouncementFile(ctx context.Context, arg GovBindAnnoun
 }
 
 const govCreateAnnouncement = `-- name: GovCreateAnnouncement :one
-INSERT INTO gov_announcements(tenant_id,sender_id,department_id,client_key,payload_hash,title,markdown,targets,email,recipient_count) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+INSERT INTO gov_announcements(tenant_id,sender_id,department_id,client_key,payload_hash,title,markdown,targets,email,recipient_count)
+VALUES($1,$2,NULLIF($3::bigint,0),$4,$5,
+    $6,$7,$8,$9,$10)
 ON CONFLICT(tenant_id,sender_id,client_key) DO UPDATE SET client_key=EXCLUDED.client_key
-RETURNING id,payload_hash,title,markdown,recipient_count,created_at,department_id,(xmax=0)::boolean AS inserted
+RETURNING id,payload_hash,title,markdown,recipient_count,created_at,COALESCE(department_id,0)::bigint AS department_id,(xmax=0)::boolean AS inserted
 `
 
 type GovCreateAnnouncementParams struct {
@@ -388,7 +390,10 @@ func (q *Queries) GovNotificationFile(ctx context.Context, arg GovNotificationFi
 }
 
 const govSentAnnouncements = `-- name: GovSentAnnouncements :many
-SELECT id,title,markdown,recipient_count,created_at FROM gov_announcements WHERE tenant_id=$1 AND sender_id=$2 AND department_id=$3 ORDER BY id DESC LIMIT 500
+SELECT id,title,markdown,recipient_count,created_at FROM gov_announcements
+WHERE tenant_id=$1 AND sender_id=$2
+    AND department_id IS NOT DISTINCT FROM NULLIF($3::bigint,0)
+ORDER BY id DESC LIMIT 500
 `
 
 type GovSentAnnouncementsParams struct {

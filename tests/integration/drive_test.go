@@ -273,8 +273,21 @@ func TestDriveDepartmentAndAccountGrants(t *testing.T) {
 	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=overrides || '[{"permission":"drive.file.upload","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
 		t.Fatal(err)
 	}
+	var departmentID int64
+	if err := h.pool.QueryRow(t.Context(), `
+		WITH department AS (
+			INSERT INTO identity_departments(tenant_id, organization_id, name, code, status)
+			SELECT tenant_id, id, 'Drive sharing', 'DRIVE-SHARING', 'active'
+			FROM identity_organizations WHERE tenant_id = 'tenant-a'
+			RETURNING tenant_id, organization_id, id
+		)
+		INSERT INTO identity_department_memberships(tenant_id, account_id, organization_id, department_id)
+		SELECT tenant_id, $1, organization_id, id FROM department
+		RETURNING department_id`, member.id).Scan(&departmentID); err != nil {
+		t.Fatal(err)
+	}
 	space := rowID(t, h.ok(t, owner, "drive.space.create", map[string]any{"name": "Department"}))
-	departmentGrant := rowID(t, h.ok(t, owner, "drive.member.add", map[string]any{"spaceId": space, "targetType": "department", "targetId": h.rootAccount.DepartmentID, "role": "viewer"}))
+	departmentGrant := rowID(t, h.ok(t, owner, "drive.member.add", map[string]any{"spaceId": space, "targetType": "department", "targetId": departmentID, "role": "viewer"}))
 	accountGrant := rowID(t, h.ok(t, owner, "drive.member.add", map[string]any{"spaceId": space, "targetType": "account", "targetId": member.id, "role": "editor"}))
 	role := func() string {
 		t.Helper()
@@ -315,6 +328,18 @@ func TestDriveDepartmentAndAccountGrants(t *testing.T) {
 		if _, err := h.call(t, member, test.name, test.input); contracts.Code(err) != "not_found" {
 			t.Errorf("%s after revocation: %v", test.name, err)
 		}
+	}
+	if _, err := h.pool.Exec(t.Context(), `UPDATE identity_departments SET status = 'inactive' WHERE tenant_id = 'tenant-a' AND id = $1`, departmentID); err != nil {
+		t.Fatal(err)
+	}
+	if got := role(); got != "" {
+		t.Fatalf("inactive department retains role %q", got)
+	}
+	if _, err := h.pool.Exec(t.Context(), `UPDATE identity_departments SET status = 'active' WHERE tenant_id = 'tenant-a' AND id = $1`, departmentID); err != nil {
+		t.Fatal(err)
+	}
+	if got := role(); got != "viewer" {
+		t.Fatalf("active department should restore the current grant, got %q", got)
 	}
 	h.ok(t, owner, "drive.member.remove", map[string]any{"spaceId": space, "memberId": departmentGrant})
 	if got := role(); got != "" {
@@ -459,7 +484,11 @@ func TestDriveCleanupRequiresSystemAndPreservesCompletedFiles(t *testing.T) {
 		t.Fatalf("ordinary account invoked system cleanup: %v", err)
 	}
 	principal, err := pluginIAM(t, h.pool).NewPrincipal(&genidentity.AccountRecord{ID: 0, DepartmentID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "drive.cleanup.batch", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{
+			{Permission: "drive.cleanup.claim", Effect: "allow", Scope: "ALL"},
+			{Permission: "drive.cleanup.batch", Effect: "allow", Scope: "ALL"},
+			{Permission: "drive.cleanup.upload", Effect: "allow", Scope: "ALL"},
+		})
 	if err != nil {
 		t.Fatal(err)
 	}

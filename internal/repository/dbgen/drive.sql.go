@@ -19,9 +19,10 @@ WHERE a.tenant_id = $2 AND a.status = 'active'
 UNION
 SELECT a.id AS account_id,dm.department_id FROM iam_accounts a
 JOIN identity_department_memberships dm ON dm.tenant_id=a.tenant_id AND dm.account_id=a.id
-JOIN identity_departments d ON d.tenant_id=dm.tenant_id AND d.id=dm.department_id AND d.status='active'
+JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
 JOIN drive_members m ON m.tenant_id=a.tenant_id AND m.space_id=$1 AND m.role='admin'
- AND (m.account_id=a.id OR m.department_id=dm.department_id)
+ AND m.department_id=dm.department_id
 WHERE a.tenant_id=$2 AND a.status='active'
 `
 
@@ -268,16 +269,19 @@ WHERE d.tenant_id=$1 AND d.space_id=$2 AND d.deleted_at IS NULL
  AND d.folder_id IS NOT DISTINCT FROM $3::bigint
  AND ((s.kind='personal' AND s.owner_id=$4) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND (m.account_id=$4 OR m.department_id=$5))))
+   AND (m.account_id=$4 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
 ORDER BY d.name,d.id
 `
 
 type DriveFileListParams struct {
-	TenantID     string
-	SpaceID      int64
-	FolderID     pgtype.Int8
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	FolderID pgtype.Int8
+	ActorID  int64
 }
 
 type DriveFileListRow struct {
@@ -295,7 +299,6 @@ func (q *Queries) DriveFileList(ctx context.Context, arg DriveFileListParams) ([
 		arg.SpaceID,
 		arg.FolderID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return nil, err
@@ -330,16 +333,19 @@ WHERE f.tenant_id=$2 AND f.space_id=$3 AND f.id=$4 AND f.deleted_at IS NULL
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=$5) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=$5 OR m.department_id=$6)))))
+    AND (m.account_id=$5 OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$5))))))
 `
 
 type DriveFileMoveParams struct {
-	FolderID     pgtype.Int8
-	TenantID     string
-	SpaceID      int64
-	FileID       int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	FolderID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	FileID   int64
+	ActorID  int64
 }
 
 func (q *Queries) DriveFileMove(ctx context.Context, arg DriveFileMoveParams) (int64, error) {
@@ -349,7 +355,6 @@ func (q *Queries) DriveFileMove(ctx context.Context, arg DriveFileMoveParams) (i
 		arg.SpaceID,
 		arg.FileID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return 0, err
@@ -364,15 +369,18 @@ JOIN gov_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id AND f.purpose='cl
 WHERE d.tenant_id=$1 AND d.space_id=$2 AND d.id=$3 AND d.deleted_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=$4) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND (m.account_id=$4 OR m.department_id=$5))))
+   AND (m.account_id=$4 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
 `
 
 type DriveFileReadParams struct {
-	TenantID     string
-	SpaceID      int64
-	FileID       int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	FileID   int64
+	ActorID  int64
 }
 
 type DriveFileReadRow struct {
@@ -390,7 +398,6 @@ func (q *Queries) DriveFileRead(ctx context.Context, arg DriveFileReadParams) (D
 		arg.SpaceID,
 		arg.FileID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	var i DriveFileReadRow
 	err := row.Scan(
@@ -410,16 +417,19 @@ WHERE f.tenant_id=$2 AND f.space_id=$3 AND f.id=$4 AND f.deleted_at IS NULL
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=$5) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=$5 OR m.department_id=$6)))))
+    AND (m.account_id=$5 OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$5))))))
 `
 
 type DriveFileRenameParams struct {
-	Name         string
-	TenantID     string
-	SpaceID      int64
-	FileID       int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	Name     string
+	TenantID string
+	SpaceID  int64
+	FileID   int64
+	ActorID  int64
 }
 
 func (q *Queries) DriveFileRename(ctx context.Context, arg DriveFileRenameParams) (int64, error) {
@@ -429,7 +439,6 @@ func (q *Queries) DriveFileRename(ctx context.Context, arg DriveFileRenameParams
 		arg.SpaceID,
 		arg.FileID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return 0, err
@@ -444,16 +453,19 @@ FROM drive_spaces s JOIN drive_files f ON f.tenant_id=s.tenant_id AND f.space_id
 WHERE s.tenant_id=$2 AND s.id=$3 AND f.id=$4 AND f.deleted_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=$1) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$1 OR m.department_id=$5))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$1 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$1)))))
 RETURNING id
 `
 
 type DriveFileTrashBatchCreateParams struct {
-	ActorID      int64
-	TenantID     string
-	SpaceID      int64
-	FileID       int64
-	DepartmentID pgtype.Int8
+	ActorID  int64
+	TenantID string
+	SpaceID  int64
+	FileID   int64
 }
 
 func (q *Queries) DriveFileTrashBatchCreate(ctx context.Context, arg DriveFileTrashBatchCreateParams) (int64, error) {
@@ -462,7 +474,6 @@ func (q *Queries) DriveFileTrashBatchCreate(ctx context.Context, arg DriveFileTr
 		arg.TenantID,
 		arg.SpaceID,
 		arg.FileID,
-		arg.DepartmentID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -501,19 +512,22 @@ FROM drive_spaces s
 WHERE s.tenant_id=$4 AND s.id=$5
  AND ((s.kind='personal' AND s.owner_id=$3) OR
       (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-       AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id=$6))))
+       AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id IN (
+         SELECT dm.department_id FROM identity_department_memberships dm
+         JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+         JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+         WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))))
  AND ($1::bigint IS NULL OR EXISTS
       (SELECT 1 FROM drive_folders p WHERE p.tenant_id=s.tenant_id AND p.space_id=s.id AND p.id=$1 AND p.deleted_at IS NULL))
 RETURNING id
 `
 
 type DriveFolderCreateParams struct {
-	ParentID     pgtype.Int8
-	Name         string
-	ActorID      int64
-	TenantID     string
-	SpaceID      int64
-	DepartmentID pgtype.Int8
+	ParentID pgtype.Int8
+	Name     string
+	ActorID  int64
+	TenantID string
+	SpaceID  int64
 }
 
 func (q *Queries) DriveFolderCreate(ctx context.Context, arg DriveFolderCreateParams) (int64, error) {
@@ -523,7 +537,6 @@ func (q *Queries) DriveFolderCreate(ctx context.Context, arg DriveFolderCreatePa
 		arg.ActorID,
 		arg.TenantID,
 		arg.SpaceID,
-		arg.DepartmentID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -537,16 +550,19 @@ WHERE f.tenant_id=$1 AND f.space_id=$2 AND f.deleted_at IS NULL
  AND f.parent_id IS NOT DISTINCT FROM $3::bigint
  AND ((s.kind='personal' AND s.owner_id=$4) OR
       (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-       AND (m.account_id=$4 OR m.department_id=$5))))
+       AND (m.account_id=$4 OR m.department_id IN (
+         SELECT dm.department_id FROM identity_department_memberships dm
+         JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+         JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+         WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
 ORDER BY f.name, f.id
 `
 
 type DriveFolderListParams struct {
-	TenantID     string
-	SpaceID      int64
-	ParentID     pgtype.Int8
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ParentID pgtype.Int8
+	ActorID  int64
 }
 
 type DriveFolderListRow struct {
@@ -561,7 +577,6 @@ func (q *Queries) DriveFolderList(ctx context.Context, arg DriveFolderListParams
 		arg.SpaceID,
 		arg.ParentID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return nil, err
@@ -596,16 +611,19 @@ WHERE f.tenant_id=$2 AND f.space_id=$3 AND f.id=$4 AND f.deleted_at IS NULL
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=$5) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=$5 OR m.department_id=$6)))))
+    AND (m.account_id=$5 OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$5))))))
 `
 
 type DriveFolderMoveParams struct {
-	ParentID     pgtype.Int8
-	TenantID     string
-	SpaceID      int64
-	ID           int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	ParentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ID       int64
+	ActorID  int64
 }
 
 func (q *Queries) DriveFolderMove(ctx context.Context, arg DriveFolderMoveParams) (int64, error) {
@@ -615,7 +633,6 @@ func (q *Queries) DriveFolderMove(ctx context.Context, arg DriveFolderMoveParams
 		arg.SpaceID,
 		arg.ID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return 0, err
@@ -630,7 +647,11 @@ WITH RECURSIVE ancestors AS (
  WHERE f.tenant_id=$1 AND f.space_id=$2 AND f.id=$3 AND f.deleted_at IS NULL
   AND ((s.kind='personal' AND s.owner_id=$4) OR
    (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-    AND (m.account_id=$4 OR m.department_id=$5))))
+    AND (m.account_id=$4 OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
  UNION ALL
  SELECT p.id,p.name,p.parent_id,a.visited||p.id,a.depth+1 FROM drive_folders p JOIN ancestors a ON p.id=a.parent_id
  WHERE p.tenant_id=$1 AND p.space_id=$2 AND p.deleted_at IS NULL AND NOT p.id=ANY(a.visited)
@@ -639,11 +660,10 @@ SELECT id,name,COALESCE(parent_id,0)::bigint AS parent_id FROM ancestors ORDER B
 `
 
 type DriveFolderPathParams struct {
-	TenantID     string
-	SpaceID      int64
-	FolderID     int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	FolderID int64
+	ActorID  int64
 }
 
 type DriveFolderPathRow struct {
@@ -658,7 +678,6 @@ func (q *Queries) DriveFolderPath(ctx context.Context, arg DriveFolderPathParams
 		arg.SpaceID,
 		arg.FolderID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return nil, err
@@ -684,16 +703,19 @@ WHERE f.tenant_id=$2 AND f.space_id=$3 AND f.id=$4 AND f.deleted_at IS NULL
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=$5) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=$5 OR m.department_id=$6)))))
+    AND (m.account_id=$5 OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$5))))))
 `
 
 type DriveFolderRenameParams struct {
-	Name         string
-	TenantID     string
-	SpaceID      int64
-	ID           int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	Name     string
+	TenantID string
+	SpaceID  int64
+	ID       int64
+	ActorID  int64
 }
 
 func (q *Queries) DriveFolderRename(ctx context.Context, arg DriveFolderRenameParams) (int64, error) {
@@ -703,7 +725,6 @@ func (q *Queries) DriveFolderRename(ctx context.Context, arg DriveFolderRenamePa
 		arg.SpaceID,
 		arg.ID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return 0, err
@@ -718,16 +739,19 @@ FROM drive_spaces s JOIN drive_folders f ON f.tenant_id=s.tenant_id AND f.space_
 WHERE s.tenant_id=$2 AND s.id=$3 AND f.id=$4 AND f.deleted_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=$1) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$1 OR m.department_id=$5))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$1 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$1)))))
 RETURNING id
 `
 
 type DriveFolderTrashBatchCreateParams struct {
-	ActorID      int64
-	TenantID     string
-	SpaceID      int64
-	FolderID     int64
-	DepartmentID pgtype.Int8
+	ActorID  int64
+	TenantID string
+	SpaceID  int64
+	FolderID int64
 }
 
 func (q *Queries) DriveFolderTrashBatchCreate(ctx context.Context, arg DriveFolderTrashBatchCreateParams) (int64, error) {
@@ -736,7 +760,6 @@ func (q *Queries) DriveFolderTrashBatchCreate(ctx context.Context, arg DriveFold
 		arg.TenantID,
 		arg.SpaceID,
 		arg.FolderID,
-		arg.DepartmentID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -881,15 +904,18 @@ FROM drive_members m
 WHERE m.tenant_id=$1 AND m.space_id=$2
  AND EXISTS (SELECT 1 FROM drive_members a JOIN drive_spaces s ON s.tenant_id=a.tenant_id AND s.id=a.space_id
    WHERE a.tenant_id=m.tenant_id AND a.space_id=m.space_id AND s.kind='shared' AND a.role='admin'
-   AND (a.account_id=$3 OR a.department_id=$4))
+   AND (a.account_id=$3 OR a.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=a.tenant_id AND dm.account_id=$3)))
 ORDER BY m.id
 `
 
 type DriveMemberListParams struct {
-	TenantID     string
-	SpaceID      int64
-	ActorID      pgtype.Int8
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ActorID  pgtype.Int8
 }
 
 type DriveMemberListRow struct {
@@ -901,12 +927,7 @@ type DriveMemberListRow struct {
 }
 
 func (q *Queries) DriveMemberList(ctx context.Context, arg DriveMemberListParams) ([]DriveMemberListRow, error) {
-	rows, err := q.db.Query(ctx, driveMemberList,
-		arg.TenantID,
-		arg.SpaceID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	rows, err := q.db.Query(ctx, driveMemberList, arg.TenantID, arg.SpaceID, arg.ActorID)
 	if err != nil {
 		return nil, err
 	}
@@ -1159,26 +1180,24 @@ func (q *Queries) DrivePurgeStoredFile(ctx context.Context, arg DrivePurgeStored
 const driveSharedAdminAllowed = `-- name: DriveSharedAdminAllowed :one
 SELECT EXISTS (SELECT 1 FROM drive_members m
  WHERE m.tenant_id=$1 AND m.space_id=$2 AND m.role='admin'
- AND (m.account_id=$3 OR m.department_id=$4)) AS allowed
+ AND (m.account_id=$3 OR m.department_id IN (
+   SELECT dm.department_id FROM identity_department_memberships dm
+   JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+   JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+   WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3))) AS allowed
 `
 
 type DriveSharedAdminAllowedParams struct {
-	TenantID     string
-	SpaceID      int64
-	ActorID      pgtype.Int8
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ActorID  pgtype.Int8
 }
 
 // This separate statement takes a fresh READ COMMITTED snapshot after the
 // space lock has been acquired, so a revoked administrator cannot use a stale
 // pre-lock membership check.
 func (q *Queries) DriveSharedAdminAllowed(ctx context.Context, arg DriveSharedAdminAllowedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, driveSharedAdminAllowed,
-		arg.TenantID,
-		arg.SpaceID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	row := q.db.QueryRow(ctx, driveSharedAdminAllowed, arg.TenantID, arg.SpaceID, arg.ActorID)
 	var allowed bool
 	err := row.Scan(&allowed)
 	return allowed, err
@@ -1188,26 +1207,24 @@ const driveSharedAdminLock = `-- name: DriveSharedAdminLock :one
 SELECT s.id FROM drive_spaces s
 WHERE s.tenant_id=$1 AND s.id=$2 AND s.kind='shared'
  AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-  AND m.role='admin' AND (m.account_id=$3 OR m.department_id=$4))
+  AND m.role='admin' AND (m.account_id=$3 OR m.department_id IN (
+    SELECT dm.department_id FROM identity_department_memberships dm
+    JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+    JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+    WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))
 FOR UPDATE OF s
 `
 
 type DriveSharedAdminLockParams struct {
-	TenantID     string
-	SpaceID      int64
-	ActorID      pgtype.Int8
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ActorID  pgtype.Int8
 }
 
 // Serialize membership changes for a space before evaluating the actor's
-// membership. The department is the authenticated session's active one.
+// membership. Department grants use current application department assignments.
 func (q *Queries) DriveSharedAdminLock(ctx context.Context, arg DriveSharedAdminLockParams) (int64, error) {
-	row := q.db.QueryRow(ctx, driveSharedAdminLock,
-		arg.TenantID,
-		arg.SpaceID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	row := q.db.QueryRow(ctx, driveSharedAdminLock, arg.TenantID, arg.SpaceID, arg.ActorID)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -1239,17 +1256,20 @@ SELECT s.id, s.kind, s.name, s.owner_id,
       WHEN bool_or(m.role='editor') THEN 'editor' ELSE 'viewer' END AS role
 FROM drive_spaces s
 LEFT JOIN drive_members m ON m.tenant_id=s.tenant_id AND m.space_id=s.id
- AND (m.account_id=$1 OR m.department_id=$2)
-WHERE s.tenant_id=$3
+ AND (m.account_id=$1 OR m.department_id IN (
+   SELECT dm.department_id FROM identity_department_memberships dm
+   JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+   JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+   WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$1))
+WHERE s.tenant_id=$2
  AND ((s.kind='personal' AND s.owner_id=$1) OR (s.kind='shared' AND m.id IS NOT NULL))
 GROUP BY s.id, s.kind, s.name, s.owner_id
 ORDER BY s.id DESC
 `
 
 type DriveSpaceListParams struct {
-	AccountID    pgtype.Int8
-	DepartmentID pgtype.Int8
-	TenantID     string
+	AccountID pgtype.Int8
+	TenantID  string
 }
 
 type DriveSpaceListRow struct {
@@ -1261,7 +1281,7 @@ type DriveSpaceListRow struct {
 }
 
 func (q *Queries) DriveSpaceList(ctx context.Context, arg DriveSpaceListParams) ([]DriveSpaceListRow, error) {
-	rows, err := q.db.Query(ctx, driveSpaceList, arg.AccountID, arg.DepartmentID, arg.TenantID)
+	rows, err := q.db.Query(ctx, driveSpaceList, arg.AccountID, arg.TenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -1313,14 +1333,17 @@ SELECT COALESCE((SELECT sum(f.size) FROM drive_files d JOIN gov_files f ON f.ten
 FROM drive_spaces s WHERE s.tenant_id=$1 AND s.id=$2
  AND ((s.kind='personal' AND s.owner_id=$3) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND (m.account_id=$3 OR m.department_id=$4))))
+   AND (m.account_id=$3 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))))
 `
 
 type DriveSpaceUsageParams struct {
-	TenantID     string
-	SpaceID      int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ActorID  int64
 }
 
 type DriveSpaceUsageRow struct {
@@ -1329,12 +1352,7 @@ type DriveSpaceUsageRow struct {
 }
 
 func (q *Queries) DriveSpaceUsage(ctx context.Context, arg DriveSpaceUsageParams) (DriveSpaceUsageRow, error) {
-	row := q.db.QueryRow(ctx, driveSpaceUsage,
-		arg.TenantID,
-		arg.SpaceID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	row := q.db.QueryRow(ctx, driveSpaceUsage, arg.TenantID, arg.SpaceID, arg.ActorID)
 	var i DriveSpaceUsageRow
 	err := row.Scan(&i.UsedBytes, &i.PendingBytes)
 	return i, err
@@ -1345,24 +1363,22 @@ SELECT s.id FROM drive_spaces s
 WHERE s.tenant_id=$1 AND s.id=$2
  AND ((s.kind='personal' AND s.owner_id=$3) OR
       (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-       AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id=$4))))
+       AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id IN (
+         SELECT dm.department_id FROM identity_department_memberships dm
+         JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+         JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+         WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))))
 FOR UPDATE OF s
 `
 
 type DriveSpaceWriteLockParams struct {
-	TenantID     string
-	SpaceID      int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ActorID  int64
 }
 
 func (q *Queries) DriveSpaceWriteLock(ctx context.Context, arg DriveSpaceWriteLockParams) (int64, error) {
-	row := q.db.QueryRow(ctx, driveSpaceWriteLock,
-		arg.TenantID,
-		arg.SpaceID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	row := q.db.QueryRow(ctx, driveSpaceWriteLock, arg.TenantID, arg.SpaceID, arg.ActorID)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -1432,18 +1448,21 @@ WHERE f.tenant_id=$3 AND f.space_id=$4 AND f.trash_batch_id=$5 AND f.trash_root
    AND d.space_id=f.space_id AND d.id=$1 AND d.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=$6) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$6 OR m.department_id=$7))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$6 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$6)))))
 RETURNING f.id
 `
 
 type DriveTrashFileRestoreParams struct {
-	FolderID     pgtype.Int8
-	Name         string
-	TenantID     string
-	SpaceID      int64
-	BatchID      pgtype.Int8
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	FolderID pgtype.Int8
+	Name     string
+	TenantID string
+	SpaceID  int64
+	BatchID  pgtype.Int8
+	ActorID  int64
 }
 
 func (q *Queries) DriveTrashFileRestore(ctx context.Context, arg DriveTrashFileRestoreParams) (int64, error) {
@@ -1454,7 +1473,6 @@ func (q *Queries) DriveTrashFileRestore(ctx context.Context, arg DriveTrashFileR
 		arg.SpaceID,
 		arg.BatchID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -1468,15 +1486,18 @@ JOIN drive_spaces s ON s.tenant_id=b.tenant_id AND s.id=b.space_id
 WHERE b.tenant_id=$1 AND b.space_id=$2 AND b.expires_at>now() AND b.purging_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=$3) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id=$4))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))))
 ORDER BY b.id DESC
 `
 
 type DriveTrashFilesListParams struct {
-	TenantID     string
-	SpaceID      int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ActorID  int64
 }
 
 type DriveTrashFilesListRow struct {
@@ -1489,12 +1510,7 @@ type DriveTrashFilesListRow struct {
 }
 
 func (q *Queries) DriveTrashFilesList(ctx context.Context, arg DriveTrashFilesListParams) ([]DriveTrashFilesListRow, error) {
-	rows, err := q.db.Query(ctx, driveTrashFilesList,
-		arg.TenantID,
-		arg.SpaceID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	rows, err := q.db.Query(ctx, driveTrashFilesList, arg.TenantID, arg.SpaceID, arg.ActorID)
 	if err != nil {
 		return nil, err
 	}
@@ -1527,15 +1543,18 @@ JOIN drive_spaces s ON s.tenant_id=b.tenant_id AND s.id=b.space_id
 WHERE b.tenant_id=$1 AND b.space_id=$2 AND b.expires_at>now() AND b.purging_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=$3) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id=$4))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))))
 ORDER BY b.id DESC
 `
 
 type DriveTrashListParams struct {
-	TenantID     string
-	SpaceID      int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	ActorID  int64
 }
 
 type DriveTrashListRow struct {
@@ -1548,12 +1567,7 @@ type DriveTrashListRow struct {
 }
 
 func (q *Queries) DriveTrashList(ctx context.Context, arg DriveTrashListParams) ([]DriveTrashListRow, error) {
-	rows, err := q.db.Query(ctx, driveTrashList,
-		arg.TenantID,
-		arg.SpaceID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	rows, err := q.db.Query(ctx, driveTrashList, arg.TenantID, arg.SpaceID, arg.ActorID)
 	if err != nil {
 		return nil, err
 	}
@@ -1604,15 +1618,18 @@ WHERE b.tenant_id=$1 AND b.space_id=$2 AND b.id=$3
  AND b.purging_at IS NULL AND s.tenant_id=b.tenant_id AND s.id=b.space_id
  AND ((s.kind='personal' AND s.owner_id=$4) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role='admin' AND (m.account_id=$4 OR m.department_id=$5))))
+   AND m.role='admin' AND (m.account_id=$4 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
 `
 
 type DriveTrashPurgeRequestParams struct {
-	TenantID     string
-	SpaceID      int64
-	BatchID      int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	SpaceID  int64
+	BatchID  int64
+	ActorID  int64
 }
 
 func (q *Queries) DriveTrashPurgeRequest(ctx context.Context, arg DriveTrashPurgeRequestParams) (int64, error) {
@@ -1621,7 +1638,6 @@ func (q *Queries) DriveTrashPurgeRequest(ctx context.Context, arg DriveTrashPurg
 		arg.SpaceID,
 		arg.BatchID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return 0, err
@@ -1677,18 +1693,21 @@ WHERE f.tenant_id=$3 AND f.space_id=$4 AND f.trash_batch_id=$5 AND f.trash_root
    AND p.space_id=f.space_id AND p.id=$1 AND p.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=$6) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$6 OR m.department_id=$7))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$6 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$6)))))
 RETURNING f.id
 `
 
 type DriveTrashRootPrepareParams struct {
-	ParentID     pgtype.Int8
-	Name         string
-	TenantID     string
-	SpaceID      int64
-	BatchID      pgtype.Int8
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	ParentID pgtype.Int8
+	Name     string
+	TenantID string
+	SpaceID  int64
+	BatchID  pgtype.Int8
+	ActorID  int64
 }
 
 func (q *Queries) DriveTrashRootPrepare(ctx context.Context, arg DriveTrashRootPrepareParams) (int64, error) {
@@ -1699,7 +1718,6 @@ func (q *Queries) DriveTrashRootPrepare(ctx context.Context, arg DriveTrashRootP
 		arg.SpaceID,
 		arg.BatchID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -1713,15 +1731,18 @@ WHERE u.tenant_id=$1 AND u.id=$2 AND u.space_id=$3
  AND u.owner_id=$4 AND u.state='open' AND s.tenant_id=u.tenant_id AND s.id=u.space_id
  AND ((s.kind='personal' AND s.owner_id=$4) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$4 OR m.department_id=$5))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$4 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
 `
 
 type DriveUploadCancelParams struct {
-	TenantID     string
-	UploadID     int64
-	SpaceID      int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	UploadID int64
+	SpaceID  int64
+	ActorID  int64
 }
 
 func (q *Queries) DriveUploadCancel(ctx context.Context, arg DriveUploadCancelParams) (int64, error) {
@@ -1730,7 +1751,6 @@ func (q *Queries) DriveUploadCancel(ctx context.Context, arg DriveUploadCancelPa
 		arg.UploadID,
 		arg.SpaceID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	if err != nil {
 		return 0, err
@@ -1747,17 +1767,20 @@ WHERE u.tenant_id=$1 AND u.id=$2 AND u.space_id=$3
  AND (u.folder_id IS NULL OR EXISTS (SELECT 1 FROM drive_folders f WHERE f.tenant_id=u.tenant_id AND f.space_id=u.space_id AND f.id=u.folder_id AND f.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=$4) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$4 OR m.department_id=$6))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$4 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
 FOR UPDATE OF u,c
 `
 
 type DriveUploadChunkLockParams struct {
-	TenantID     string
-	UploadID     int64
-	SpaceID      int64
-	ActorID      int64
-	ChunkIndex   int32
-	DepartmentID pgtype.Int8
+	TenantID   string
+	UploadID   int64
+	SpaceID    int64
+	ActorID    int64
+	ChunkIndex int32
 }
 
 type DriveUploadChunkLockRow struct {
@@ -1775,7 +1798,6 @@ func (q *Queries) DriveUploadChunkLock(ctx context.Context, arg DriveUploadChunk
 		arg.SpaceID,
 		arg.ActorID,
 		arg.ChunkIndex,
-		arg.DepartmentID,
 	)
 	var i DriveUploadChunkLockRow
 	err := row.Scan(
@@ -1916,16 +1938,19 @@ WHERE u.tenant_id=$1 AND u.id=$2 AND u.space_id=$3
  AND (u.folder_id IS NULL OR EXISTS (SELECT 1 FROM drive_folders f WHERE f.tenant_id=u.tenant_id AND f.space_id=u.space_id AND f.id=u.folder_id AND f.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=$4) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$4 OR m.department_id=$5))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$4 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$4)))))
 FOR UPDATE OF u
 `
 
 type DriveUploadCompleteLockParams struct {
-	TenantID     string
-	UploadID     int64
-	SpaceID      int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	UploadID int64
+	SpaceID  int64
+	ActorID  int64
 }
 
 type DriveUploadCompleteLockRow struct {
@@ -1942,7 +1967,6 @@ func (q *Queries) DriveUploadCompleteLock(ctx context.Context, arg DriveUploadCo
 		arg.UploadID,
 		arg.SpaceID,
 		arg.ActorID,
-		arg.DepartmentID,
 	)
 	var i DriveUploadCompleteLockRow
 	err := row.Scan(
@@ -1961,15 +1985,18 @@ JOIN drive_spaces s ON s.tenant_id=u.tenant_id AND s.id=u.space_id
 WHERE c.tenant_id=$1 AND c.upload_id=$2 AND u.owner_id=$3 AND c.uploaded_at IS NOT NULL
  AND ((s.kind='personal' AND s.owner_id=$3) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id=$4))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))))
 ORDER BY c.chunk_index
 `
 
 type DriveUploadCompletedChunksParams struct {
-	TenantID     string
-	UploadID     int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	UploadID int64
+	ActorID  int64
 }
 
 type DriveUploadCompletedChunksRow struct {
@@ -1978,12 +2005,7 @@ type DriveUploadCompletedChunksRow struct {
 }
 
 func (q *Queries) DriveUploadCompletedChunks(ctx context.Context, arg DriveUploadCompletedChunksParams) ([]DriveUploadCompletedChunksRow, error) {
-	rows, err := q.db.Query(ctx, driveUploadCompletedChunks,
-		arg.TenantID,
-		arg.UploadID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	rows, err := q.db.Query(ctx, driveUploadCompletedChunks, arg.TenantID, arg.UploadID, arg.ActorID)
 	if err != nil {
 		return nil, err
 	}
@@ -2009,7 +2031,11 @@ FROM drive_spaces s
 WHERE s.tenant_id=$7 AND s.id=$8
  AND ((s.kind='personal' AND s.owner_id=$2) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$2 OR m.department_id=$9))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$2 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$2)))))
  AND ($1::bigint IS NULL OR EXISTS (SELECT 1 FROM drive_folders f WHERE f.tenant_id=s.tenant_id
   AND f.space_id=s.id AND f.id=$1 AND f.deleted_at IS NULL))
 RETURNING id
@@ -2024,7 +2050,6 @@ type DriveUploadCreateParams struct {
 	Size             int64
 	TenantID         string
 	SpaceID          int64
-	DepartmentID     pgtype.Int8
 }
 
 func (q *Queries) DriveUploadCreate(ctx context.Context, arg DriveUploadCreateParams) (int64, error) {
@@ -2037,7 +2062,6 @@ func (q *Queries) DriveUploadCreate(ctx context.Context, arg DriveUploadCreatePa
 		arg.Size,
 		arg.TenantID,
 		arg.SpaceID,
-		arg.DepartmentID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -2051,14 +2075,17 @@ FROM drive_uploads u JOIN drive_spaces s ON s.tenant_id=u.tenant_id AND s.id=u.s
 WHERE u.tenant_id=$1 AND u.id=$2 AND u.owner_id=$3
  AND ((s.kind='personal' AND s.owner_id=$3) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id=$4))))
+   AND m.role IN ('admin','editor') AND (m.account_id=$3 OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=$3)))))
 `
 
 type DriveUploadStatusParams struct {
-	TenantID     string
-	UploadID     int64
-	ActorID      int64
-	DepartmentID pgtype.Int8
+	TenantID string
+	UploadID int64
+	ActorID  int64
 }
 
 type DriveUploadStatusRow struct {
@@ -2073,12 +2100,7 @@ type DriveUploadStatusRow struct {
 }
 
 func (q *Queries) DriveUploadStatus(ctx context.Context, arg DriveUploadStatusParams) (DriveUploadStatusRow, error) {
-	row := q.db.QueryRow(ctx, driveUploadStatus,
-		arg.TenantID,
-		arg.UploadID,
-		arg.ActorID,
-		arg.DepartmentID,
-	)
+	row := q.db.QueryRow(ctx, driveUploadStatus, arg.TenantID, arg.UploadID, arg.ActorID)
 	var i DriveUploadStatusRow
 	err := row.Scan(
 		&i.ID,

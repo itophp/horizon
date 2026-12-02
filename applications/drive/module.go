@@ -142,7 +142,7 @@ func (m *Module) listSpaces(ctx context.Context, _ contracts.Input) (contracts.O
 		return contracts.Output{}, contracts.Problem("unauthenticated")
 	}
 	rows, err := dbgen.New(m.pool).DriveSpaceList(ctx, dbgen.DriveSpaceListParams{TenantID: p.TenantID,
-		AccountID: pgtype.Int8{Int64: p.Account.ID, Valid: true}, DepartmentID: pgtype.Int8{Int64: p.Account.DepartmentID, Valid: true}})
+		AccountID: pgtype.Int8{Int64: p.Account.ID, Valid: true}})
 	if err != nil {
 		return contracts.Output{}, err
 	}

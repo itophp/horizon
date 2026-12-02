@@ -346,12 +346,11 @@ func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *Mana
 		if e != nil {
 			return e
 		}
-		t := governance.Target{Kind: "department", ID: p.Account.DepartmentID, Key: governance.TargetKey("department", p.Account.DepartmentID)}
 		detail, e := json.Marshal(map[string]interface{}{"purpose": payload.Purpose, "size": len(data), "storageVersion": version})
 		if e != nil {
 			return e
 		}
-		return s.Audit(ctx, q, p, t, "files.create", "file:"+strconvID(id), detail)
+		return s.Audit(ctx, q, p, fileAuditTarget(p), "files.create", "file:"+strconvID(id), detail)
 	})
 	if err != nil {
 		return nil, err
@@ -416,10 +415,18 @@ func (s *Service) Remove(ctx context.Context, payload *RemovePayload) (err error
 		if _, e := q.GovDeleteFile(ctx, dbgen.GovDeleteFileParams{TenantID: p.TenantID, ID: payload.ID, AllData: scope.All, OwnID: scope.OwnID, OrgIds: scope.OrgIDs, DeptIds: scope.DeptIDs}); e != nil {
 			return e
 		}
-		t := governance.Target{Kind: "department", ID: p.Account.DepartmentID, Key: governance.TargetKey("department", p.Account.DepartmentID)}
-		return s.Audit(ctx, q, p, t, "files.delete", "file:"+strconvID(payload.ID), []byte(`{}`))
+		return s.Audit(ctx, q, p, fileAuditTarget(p), "files.delete", "file:"+strconvID(payload.ID), []byte(`{}`))
 	})
 }
+
+func fileAuditTarget(p *identity.Principal) governance.Target {
+	kind, id := "account", p.Account.ID
+	if p.Account.DepartmentID > 0 {
+		kind, id = "department", p.Account.DepartmentID
+	}
+	return governance.Target{Kind: kind, ID: id, Key: governance.TargetKey(kind, id)}
+}
+
 func (s *Service) Purge(ctx context.Context) error {
 	rows, err := s.Q.GovPendingFileDeletes(ctx)
 	if err != nil {

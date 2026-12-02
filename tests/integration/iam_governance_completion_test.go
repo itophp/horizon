@@ -72,71 +72,81 @@ FROM iam_login_accounts author WHERE reviewer.username = 'policy-governance-revi
 	}
 }
 
-func TestIAMAccessReviewRevokesDirectPermissionWithoutRestoringInheritedAccess(t *testing.T) {
+func TestIAMAccessReviewRevokesBindingGrantWithoutFallingBackToBaseRole(t *testing.T) {
 	handler, pool, root := iamFixture(t)
-	admin := loginIAM(t, handler, root.Username)
-	role := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
-		"name": "Inherited resource role", "code": "inherit-roles", "description": "", "status": "active",
-		"grants": []any{map[string]any{"permission": "identity.roles.read", "effect": "allow", "scope": "ALL"}},
+	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	const username = "binding-review-member"
+	accountID := createIAMGovernanceUser(t, admin, username)
+	seedTenantRole(t, pool, "tenant-a", "binding-review-base", root.ID, accountID, []*genidentity.PermissionGrant{
+		{Permission: "example.record.create", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.get", Effect: "allow", Scope: "ALL"},
+	})
+	base := loginTenantIAM(t, handler, username, "tenant-a")
+	record := checkIAMInvocation(t, base.invoke(t, "example.record.create", map[string]any{"title": "Reviewed binding"}, true))
+	binding := checkIAMInvocation(t, base.invoke(t, "identity.binding.claim", map[string]any{
+		"identityType": "com.horizon.example.employee", "version": "1.0.0", "entityId": record["id"],
 	}, true))
-	var secondary int64
-	if err := pool.QueryRow(t.Context(), `SELECT id FROM identity_departments WHERE tenant_id = 'tenant-a'
-AND organization_id = $1 AND id <> $2 ORDER BY id LIMIT 1`, root.OrganizationID, root.DepartmentID).Scan(&secondary); err != nil {
-		t.Fatal(err)
-	}
-	readRoles := map[string]any{"permission": "identity.roles.read", "effect": "allow", "scope": "ALL"}
-	account := checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
-		"username": "direct-review-member", "fullName": "Direct review member", "initialStatus": "active",
-		"organizationId": root.OrganizationID, "departmentId": root.DepartmentID,
-		"roleIds": []any{role["id"]}, "password": accountCompletionPassword,
-		"overrides": []any{
-			readRoles,
-			map[string]any{"permission": "identity.accounts.read", "effect": "allow", "scope": "ALL"},
-		},
-		"departmentAccess": map[string]any{"memberships": []any{
-			map[string]any{"organizationId": root.OrganizationID, "departmentId": secondary, "roleIds": []any{role["id"]}, "overrides": []any{readRoles}},
-		}},
-	}, true))
-	member := loginIAM(t, handler, "direct-review-member")
-	checkIAMInvocation(t, member.invoke(t, "identity.roles.read", map[string]any{}, true))
-	reviewID := func(kind, permission string) float64 {
+
+	grantBindingRole := func(roleID any) any {
 		t.Helper()
+		return checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", map[string]any{
+			"accountId": accountID, "roleId": roleID, "bindingId": binding["id"],
+			"minutes": 30, "reason": "Verify binding-specific access review",
+		}, true))["id"]
+	}
+	createRole := func(code, name, permission string) any {
+		t.Helper()
+		return checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
+			"name": name, "code": code, "description": "", "status": "active",
+			"grants": []map[string]any{{"permission": permission, "effect": "allow", "scope": "ALL"}},
+		}, true))["id"]
+	}
+	const reviewedRoleName = "Reviewed record access"
+	readRole := createRole("binding-reviewed-read", reviewedRoleName, "example.record.get")
+	listRole := createRole("binding-kept-list", "Retained list access", "example.record.list")
+	originalGrant := grantBindingRole(readRole)
+	grantBindingRole(listRole)
+
+	bound := loginTenantIAM(t, handler, username, "tenant-a")
+	selected := bound.request(t, "POST", "/api/auth/identity", map[string]any{"identityBindingId": binding["id"]}, true)
+	checkStatus(t, selected, 200)
+	bound.csrf = decodeBody[genidentity.SessionProfile](t, selected).CsrfToken
+	input := map[string]any{"id": record["id"]}
+	checkIAMInvocation(t, bound.invoke(t, "example.record.get", input, true))
+
+	reviewID := func(target any) any {
+		t.Helper()
+		checkIAMInvocation(t, admin.invoke(t, "identity.review.start", map[string]any{}, true))
 		queue := checkIAMInvocation(t, admin.invoke(t, "identity.review.list", map[string]any{"status": "pending"}, true))
 		for _, raw := range queue["items"].([]any) {
 			item := raw.(map[string]any)
-			if item["kind"] == kind && item["permission"] == permission {
-				if item["principalName"] != "Direct review member" || item["departmentName"] == "" {
-					t.Fatalf("review omitted a display name: %v", item)
+			if item["kind"] == "context_role" && item["targetId"] == target {
+				if item["principalName"] != username || item["roleName"] != reviewedRoleName {
+					t.Fatalf("review omitted the principal or role name: %v", item)
 				}
-				return item["id"].(float64)
+				return item["id"]
 			}
 		}
-		t.Fatalf("no pending review of %s: %v", permission, queue)
-		return 0
+		t.Fatalf("no pending review of role assignment %v", target)
+		return nil
 	}
-	decide := func(id float64, status string) {
+	decide := func(id any, expected string) {
 		t.Helper()
 		result := checkIAMInvocation(t, admin.invoke(t, "identity.review.decide", map[string]any{
-			"id": id, "decision": "revoke", "reason": "Revoke direct access after review",
+			"id": id, "decision": "revoke", "reason": "Revoke reviewed contextual access",
 		}, true))
-		if result["status"] != status {
-			t.Fatalf("review status %v, want %s", result, status)
+		if result["status"] != expected {
+			t.Fatalf("review status %v, want %s", result, expected)
 		}
 	}
-	checkIAMInvocation(t, admin.invoke(t, "identity.review.start", map[string]any{}, true))
-	stale := reviewID("account_override", "identity.accounts.read")
-	if _, err := pool.Exec(t.Context(), `UPDATE iam_accounts SET overrides = jsonb_set(overrides, '{1,Scope}', '"OWN"')
-WHERE tenant_id = 'tenant-a' AND id = $1`, account["id"]); err != nil {
-		t.Fatal(err)
-	}
+
+	stale := reviewID(originalGrant)
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.revoke", map[string]any{"id": originalGrant}, true))
+	replacement := grantBindingRole(readRole)
 	decide(stale, "superseded")
-	decide(reviewID("account_override", "identity.roles.read"), "revoked")
-	checkStatus(t, member.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
-	checkIAMInvocation(t, member.invoke(t, "identity.accounts.read", map[string]any{}, true))
-	selected := member.request(t, "POST", "/api/auth/identity", map[string]any{"tenantId": "tenant-a", "departmentId": secondary}, true)
-	checkStatus(t, selected, 200)
-	member.csrf = decodeBody[genidentity.SessionProfile](t, selected).CsrfToken
-	checkIAMInvocation(t, member.invoke(t, "identity.roles.read", map[string]any{}, true))
-	decide(reviewID("department_override", "identity.roles.read"), "revoked")
-	checkStatus(t, member.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
+	checkIAMInvocation(t, bound.invoke(t, "example.record.get", input, true))
+	decide(reviewID(replacement), "revoked")
+	checkStatus(t, bound.invoke(t, "example.record.get", input, true), 403)
+	checkIAMInvocation(t, bound.invoke(t, "example.record.list", map[string]any{}, true))
+	checkIAMInvocation(t, base.invoke(t, "example.record.get", input, true))
 }

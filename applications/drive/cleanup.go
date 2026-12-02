@@ -81,7 +81,7 @@ func (m *Module) requestPurge(ctx context.Context, tx pgx.Tx, in contracts.Input
 		return contracts.Output{}, err
 	}
 	count, err := q.DriveTrashPurgeRequest(ctx, dbgen.DriveTrashPurgeRequestParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		BatchID: input.BatchID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		BatchID: input.BatchID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}

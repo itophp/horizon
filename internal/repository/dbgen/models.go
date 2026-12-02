@@ -443,7 +443,7 @@ type GovAnnouncement struct {
 	ID             int64
 	TenantID       string
 	SenderID       int64
-	DepartmentID   int64
+	DepartmentID   pgtype.Int8
 	ClientKey      string
 	PayloadHash    string
 	Title          string

@@ -24,7 +24,7 @@
 | ./horizon-cli check-change-scope | 根据选定的 Git 范围识别 `foundation/` 改动 | 交付范围单独审核，支持工作区、暂存区和已提交差异。[用法](development-rules.md#执行检查) |
 | ./horizon-cli check-badge-providers | 部署定义组装及徽标计数能力的 Agent 来源资格 | 改徽标定义或计数能力时单独执行。运行时授权、聚合范围和渲染行为另测。[功能验收](application-feature-standards.md#检查命令与证据) |
 | ./horizon-cli ci-fast | check-rules、格式、ESLint/Go vet、TypeScript、Vitest/Go/HTTP、i18n keys、生成一致性、实体、流程和构建 | 代码批次阶段验收统一执行一次；不需要 DB/浏览器。`check-generated` 会在当前工作树重新生成，需保护原文件时使用隔离副本 |
-| ./horizon-cli test-integration | 隔离真实 PostgreSQL、迁移、约束、scope、事务与并发 | SQL、Repository、事务或权限范围改动 |
+| ./horizon-cli test-integration | 隔离真实 PostgreSQL、迁移、约束、scope、事务与并发，完整集成测试包超时为 60 分钟 | SQL、Repository、事务或权限范围改动 |
 | ./horizon-cli test-security | 认证/授权/config/scope/HTTP 单元负向用例 + 数据库范围/字段投影/撤销 | 受保护端点、身份、权限、租户、敏感字段及配置边界变更 |
 | ./horizon-cli test-iam-migration-drill | 隔离 schema 的旧库备份、升级、恢复、数据/序列对比与再次升级 | IAM 发布前演练；需匹配 PostgreSQL 版本的客户端或显式指定本地容器 |
 | ./horizon-cli test-e2e | 真实 Go + 生产构建 preview 的关键流程，失败 screenshot/trace 和诊断 | 默认暂停；需要旁证时指定映射命中的单个 spec，全量需用户当轮明确授权 |

@@ -13,7 +13,8 @@ func announcementEntity() contracts.Entity {
 		Attributes: []contracts.Attribute{
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "senderId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
-			{Name: "departmentId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
+			{Name: "departmentId", Kind: contracts.AttributeReference, Type: contracts.TypeReference,
+				Description: "Sender's department when present. Workspace senders use their account context."},
 			{Name: "clientKey", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true,
 				Description: "Idempotency key supplied by the sender."},
 			{Name: "payloadHash", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
@@ -26,7 +27,7 @@ func announcementEntity() contracts.Entity {
 		},
 		Relations: []contracts.Relation{
 			{Name: "sender", Target: "account", Kind: "one", Via: "sender_id", Required: true},
-			{Name: "department", Target: "department", Kind: "one", Via: "department_id", Required: true},
+			{Name: "department", Target: "department", Kind: "one", Via: "department_id"},
 		},
 	}
 }

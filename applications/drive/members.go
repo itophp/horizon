@@ -145,7 +145,7 @@ func (m *Module) listMembers(ctx context.Context, in contracts.Input) (contracts
 		return contracts.Output{}, err
 	}
 	rows, err := dbgen.New(m.pool).DriveMemberList(ctx, dbgen.DriveMemberListParams{TenantID: p.TenantID,
-		SpaceID: input.SpaceID, ActorID: idValue(p.Account.ID), DepartmentID: idValue(p.Account.DepartmentID)})
+		SpaceID: input.SpaceID, ActorID: idValue(p.Account.ID)})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -190,12 +190,12 @@ func (m *Module) addMember(ctx context.Context, tx pgx.Tx, in contracts.Input) (
 }
 
 func lockAdmin(ctx context.Context, q *dbgen.Queries, p *identity.Principal, spaceID int64) error {
-	actor, department := idValue(p.Account.ID), idValue(p.Account.DepartmentID)
-	_, err := q.DriveSharedAdminLock(ctx, dbgen.DriveSharedAdminLockParams{TenantID: p.TenantID, SpaceID: spaceID, ActorID: actor, DepartmentID: department})
+	actor := idValue(p.Account.ID)
+	_, err := q.DriveSharedAdminLock(ctx, dbgen.DriveSharedAdminLockParams{TenantID: p.TenantID, SpaceID: spaceID, ActorID: actor})
 	if err != nil {
 		return memberProblem(err)
 	}
-	allowed, err := q.DriveSharedAdminAllowed(ctx, dbgen.DriveSharedAdminAllowedParams{TenantID: p.TenantID, SpaceID: spaceID, ActorID: actor, DepartmentID: department})
+	allowed, err := q.DriveSharedAdminAllowed(ctx, dbgen.DriveSharedAdminAllowedParams{TenantID: p.TenantID, SpaceID: spaceID, ActorID: actor})
 	if err != nil {
 		return err
 	}

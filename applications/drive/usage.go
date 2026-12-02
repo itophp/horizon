@@ -33,7 +33,7 @@ func (m *Module) spaceUsage(ctx context.Context, in contracts.Input) (contracts.
 		return contracts.Output{}, err
 	}
 	row, err := dbgen.New(m.pool).DriveSpaceUsage(ctx, dbgen.DriveSpaceUsageParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}

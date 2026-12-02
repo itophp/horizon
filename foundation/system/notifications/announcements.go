@@ -117,16 +117,22 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 	if err != nil {
 		return nil, err
 	}
+	payloadHash := governance.Hash(string(fingerprint))
+	senderDepartment := p.Account.DepartmentID
 	err = s.Transaction(ctx, func(q *dbgen.Queries) error {
 		rows, e := s.recipients(ctx, q, p, scope, payload.Targets)
 		if e != nil {
 			return e
 		}
-		created, e := q.GovCreateAnnouncement(ctx, dbgen.GovCreateAnnouncementParams{TenantID: p.TenantID, SenderID: p.Account.ID, DepartmentID: p.Account.DepartmentID, ClientKey: payload.ClientKey, PayloadHash: governance.Hash(string(fingerprint)), Title: payload.Title, Markdown: payload.Markdown, Targets: targets, Email: payload.Email, RecipientCount: int32(len(rows))})
+		created, e := q.GovCreateAnnouncement(ctx, dbgen.GovCreateAnnouncementParams{
+			TenantID: p.TenantID, SenderID: p.Account.ID, DepartmentID: senderDepartment,
+			ClientKey: payload.ClientKey, PayloadHash: payloadHash, Title: payload.Title,
+			Markdown: payload.Markdown, Targets: targets, Email: payload.Email, RecipientCount: int32(len(rows)),
+		})
 		if e != nil {
 			return e
 		}
-		if created.PayloadHash != governance.Hash(string(fingerprint)) || created.DepartmentID != p.Account.DepartmentID {
+		if created.PayloadHash != payloadHash || created.DepartmentID != senderDepartment {
 			return governance.Problem("conflict")
 		}
 		res = &SentNotification{ID: created.ID, Title: created.Title, Markdown: created.Markdown, RecipientCount: int(created.RecipientCount), CreatedAt: governance.Time(created.CreatedAt)}
@@ -183,9 +189,13 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 				}
 			}
 		}
-		t := governance.Target{Kind: "department", ID: p.Account.DepartmentID, Key: governance.TargetKey("department", p.Account.DepartmentID)}
+		target := governance.Target{Kind: "account", ID: p.Account.ID}
+		if senderDepartment > 0 {
+			target = governance.Target{Kind: "department", ID: senderDepartment}
+		}
+		target.Key = governance.TargetKey(target.Kind, target.ID)
 		// No Markdown or recipient addresses in audit.
-		return s.Audit(ctx, q, p, t, "notifications.send", fmt.Sprintf("announcement:%d", created.ID), []byte(fmt.Sprintf(`{"recipients":%d}`, created.RecipientCount)))
+		return s.Audit(ctx, q, p, target, "notifications.send", fmt.Sprintf("announcement:%d", created.ID), []byte(fmt.Sprintf(`{"recipients":%d}`, created.RecipientCount)))
 	})
 	if err != nil {
 		return nil, err

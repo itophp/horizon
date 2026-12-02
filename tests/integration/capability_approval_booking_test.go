@@ -25,6 +25,7 @@ import (
 // skipped: the real insert inside the booking transaction.
 func TestAutomationApprovalBooking(t *testing.T) {
 	_, pool, root := iamFixture(t)
+	assignNotificationDepartment(t, pool, root.ID)
 	ctx := context.Background()
 
 	iam := identity.New(pool, false)
@@ -87,6 +88,10 @@ func TestAutomationApprovalBooking(t *testing.T) {
 	if again.ApprovalID != booked.ApprovalID {
 		t.Fatalf("same payload must reuse the open card: %d vs %d", again.ApprovalID, booked.ApprovalID)
 	}
+	var sentCount int
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM gov_announcements WHERE tenant_id = 'tenant-a' AND sender_id = $1`, root.ID).Scan(&sentCount); err != nil || sentCount != 0 {
+		t.Fatalf("notification was sent before approval: %d, %v", sentCount, err)
+	}
 
 	reviewerID, err := dbgen.New(pool).IAMCreateAccount(ctx, dbgen.IAMCreateAccountParams{
 		TenantID: "tenant-a", Username: "notification-approver", Status: "active", PasswordHash: "unusable",
@@ -107,6 +112,9 @@ func TestAutomationApprovalBooking(t *testing.T) {
 	if executed.Status != contracts.StatusSucceeded {
 		t.Fatalf("approved send did not execute: %+v", executed)
 	}
+	if _, err = dispatcher.Decide(identity.WithPrincipal(ctx, reviewer), booked.ApprovalID, true, "retry decision"); contracts.Code(err) != "conflict" {
+		t.Fatalf("approval executed a second time: %v", err)
+	}
 	inbox, err := dispatcher.Invoke(callCtx, gateway.Request{
 		Name: "notification.inbox.read", Version: "1.0.0", Input: contracts.Input{},
 		Origin: contracts.OriginAgent, CorrelationID: "trace-booking",
@@ -115,7 +123,7 @@ func TestAutomationApprovalBooking(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages, ok := inbox.Data.([]*notifications.InboxMessage)
-	if !ok || len(messages) == 0 {
-		t.Fatalf("approved announcement is missing from the inbox: %+v", inbox.Data)
+	if !ok || len(messages) != 1 || messages[0].Title != input["title"] || messages[0].Markdown != input["markdown"] {
+		t.Fatalf("approved payload did not produce exactly one inbox item: %+v", inbox.Data)
 	}
 }

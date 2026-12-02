@@ -10,7 +10,11 @@ SELECT s.id FROM drive_spaces s
 WHERE s.tenant_id=sqlc.arg(tenant_id) AND s.id=sqlc.arg(space_id)
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
       (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-       AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+       AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+         SELECT dm.department_id FROM identity_department_memberships dm
+         JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+         JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+         WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 FOR UPDATE OF s;
 
 -- name: DriveFolderCreate :one
@@ -20,7 +24,11 @@ FROM drive_spaces s
 WHERE s.tenant_id=sqlc.arg(tenant_id) AND s.id=sqlc.arg(space_id)
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
       (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-       AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+       AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+         SELECT dm.department_id FROM identity_department_memberships dm
+         JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+         JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+         WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
  AND (sqlc.narg(parent_id)::bigint IS NULL OR EXISTS
       (SELECT 1 FROM drive_folders p WHERE p.tenant_id=s.tenant_id AND p.space_id=s.id AND p.id=sqlc.narg(parent_id) AND p.deleted_at IS NULL))
 RETURNING id;
@@ -32,7 +40,11 @@ WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.de
  AND f.parent_id IS NOT DISTINCT FROM sqlc.narg(parent_id)::bigint
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
       (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-       AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+       AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+         SELECT dm.department_id FROM identity_department_memberships dm
+         JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+         JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+         WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 ORDER BY f.name, f.id;
 
 -- name: DriveFolderPath :many
@@ -42,7 +54,11 @@ WITH RECURSIVE ancestors AS (
  WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.id=sqlc.arg(folder_id) AND f.deleted_at IS NULL
   AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
    (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
  UNION ALL
  SELECT p.id,p.name,p.parent_id,a.visited||p.id,a.depth+1 FROM drive_folders p JOIN ancestors a ON p.id=a.parent_id
  WHERE p.tenant_id=sqlc.arg(tenant_id) AND p.space_id=sqlc.arg(space_id) AND p.deleted_at IS NULL AND NOT p.id=ANY(a.visited)
@@ -55,7 +71,11 @@ WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.id
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id))))));
+    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id)))))));
 
 -- name: DriveFolderMove :execrows
 WITH RECURSIVE descendants(id) AS (
@@ -72,7 +92,11 @@ WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.id
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id))))));
+    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id)))))));
 
 -- name: DriveFolderTrashBatchCreate :one
 INSERT INTO drive_trash_batches(tenant_id,space_id,deleted_by)
@@ -81,7 +105,11 @@ FROM drive_spaces s JOIN drive_folders f ON f.tenant_id=s.tenant_id AND f.space_
 WHERE s.tenant_id=sqlc.arg(tenant_id) AND s.id=sqlc.arg(space_id) AND f.id=sqlc.arg(folder_id) AND f.deleted_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 RETURNING id;
 
 -- name: DriveFolderTrashMark :execrows
@@ -108,7 +136,11 @@ JOIN drive_spaces s ON s.tenant_id=b.tenant_id AND s.id=b.space_id
 WHERE b.tenant_id=sqlc.arg(tenant_id) AND b.space_id=sqlc.arg(space_id) AND b.expires_at>now() AND b.purging_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 ORDER BY b.id DESC;
 
 -- name: DriveTrashRootPrepare :one
@@ -121,7 +153,11 @@ WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.tr
    AND p.space_id=f.space_id AND p.id=sqlc.narg(parent_id) AND p.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 RETURNING f.id;
 
 -- name: DriveTrashRestoreFolders :execrows
@@ -151,7 +187,11 @@ SELECT s.id, s.kind, s.name, s.owner_id,
       WHEN bool_or(m.role='editor') THEN 'editor' ELSE 'viewer' END AS role
 FROM drive_spaces s
 LEFT JOIN drive_members m ON m.tenant_id=s.tenant_id AND m.space_id=s.id
- AND (m.account_id=sqlc.arg(account_id) OR m.department_id=sqlc.arg(department_id))
+ AND (m.account_id=sqlc.arg(account_id) OR m.department_id IN (
+   SELECT dm.department_id FROM identity_department_memberships dm
+   JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+   JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+   WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(account_id)))
 WHERE s.tenant_id=sqlc.arg(tenant_id)
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(account_id)) OR (s.kind='shared' AND m.id IS NOT NULL))
 GROUP BY s.id, s.kind, s.name, s.owner_id
@@ -159,11 +199,15 @@ ORDER BY s.id DESC;
 
 -- name: DriveSharedAdminLock :one
 -- Serialize membership changes for a space before evaluating the actor's
--- membership. The department is the authenticated session's active one.
+-- membership. Department grants use current application department assignments.
 SELECT s.id FROM drive_spaces s
 WHERE s.tenant_id=sqlc.arg(tenant_id) AND s.id=sqlc.arg(space_id) AND s.kind='shared'
  AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-  AND m.role='admin' AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))
+  AND m.role='admin' AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+    SELECT dm.department_id FROM identity_department_memberships dm
+    JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+    JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+    WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))
 FOR UPDATE OF s;
 
 -- name: DriveSharedAdminAllowed :one
@@ -172,7 +216,11 @@ FOR UPDATE OF s;
 -- pre-lock membership check.
 SELECT EXISTS (SELECT 1 FROM drive_members m
  WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.space_id=sqlc.arg(space_id) AND m.role='admin'
- AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id))) AS allowed;
+ AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+   SELECT dm.department_id FROM identity_department_memberships dm
+   JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+   JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+   WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id)))) AS allowed;
 
 -- name: DriveMemberList :many
 SELECT m.id, m.account_id, m.department_id, m.role, m.created_at
@@ -180,7 +228,11 @@ FROM drive_members m
 WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.space_id=sqlc.arg(space_id)
  AND EXISTS (SELECT 1 FROM drive_members a JOIN drive_spaces s ON s.tenant_id=a.tenant_id AND s.id=a.space_id
    WHERE a.tenant_id=m.tenant_id AND a.space_id=m.space_id AND s.kind='shared' AND a.role='admin'
-   AND (a.account_id=sqlc.arg(actor_id) OR a.department_id=sqlc.arg(department_id)))
+   AND (a.account_id=sqlc.arg(actor_id) OR a.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=a.tenant_id AND dm.account_id=sqlc.arg(actor_id))))
 ORDER BY m.id;
 
 -- name: DriveMemberAddAccount :one
@@ -215,9 +267,10 @@ WHERE a.tenant_id = sqlc.arg(tenant_id) AND a.status = 'active'
 UNION
 SELECT a.id AS account_id,dm.department_id FROM iam_accounts a
 JOIN identity_department_memberships dm ON dm.tenant_id=a.tenant_id AND dm.account_id=a.id
-JOIN identity_departments d ON d.tenant_id=dm.tenant_id AND d.id=dm.department_id AND d.status='active'
+JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
 JOIN drive_members m ON m.tenant_id=a.tenant_id AND m.space_id=sqlc.arg(space_id) AND m.role='admin'
- AND (m.account_id=a.id OR m.department_id=dm.department_id)
+ AND m.department_id=dm.department_id
 WHERE a.tenant_id=sqlc.arg(tenant_id) AND a.status='active';
 
 -- name: DriveUploadCreate :one
@@ -227,7 +280,11 @@ FROM drive_spaces s
 WHERE s.tenant_id=sqlc.arg(tenant_id) AND s.id=sqlc.arg(space_id)
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
  AND (sqlc.narg(folder_id)::bigint IS NULL OR EXISTS (SELECT 1 FROM drive_folders f WHERE f.tenant_id=s.tenant_id
   AND f.space_id=s.id AND f.id=sqlc.narg(folder_id) AND f.deleted_at IS NULL))
 RETURNING id;
@@ -246,7 +303,11 @@ SELECT COALESCE((SELECT sum(f.size) FROM drive_files d JOIN gov_files f ON f.ten
 FROM drive_spaces s WHERE s.tenant_id=sqlc.arg(tenant_id) AND s.id=sqlc.arg(space_id)
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))));
+   AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))));
 
 -- name: DriveUploadChunkReserve :exec
 INSERT INTO drive_upload_chunks(tenant_id,upload_id,chunk_index,storage_key,expected_size)
@@ -259,7 +320,11 @@ FROM drive_uploads u JOIN drive_spaces s ON s.tenant_id=u.tenant_id AND s.id=u.s
 WHERE u.tenant_id=sqlc.arg(tenant_id) AND u.id=sqlc.arg(upload_id) AND u.owner_id=sqlc.arg(actor_id)
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))));
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))));
 
 -- name: DriveUploadCompletedChunks :many
 SELECT c.chunk_index,c.sha256 FROM drive_upload_chunks c JOIN drive_uploads u ON u.tenant_id=c.tenant_id AND u.id=c.upload_id
@@ -267,7 +332,11 @@ JOIN drive_spaces s ON s.tenant_id=u.tenant_id AND s.id=u.space_id
 WHERE c.tenant_id=sqlc.arg(tenant_id) AND c.upload_id=sqlc.arg(upload_id) AND u.owner_id=sqlc.arg(actor_id) AND c.uploaded_at IS NOT NULL
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 ORDER BY c.chunk_index;
 
 -- name: DriveUploadChunkLock :one
@@ -279,7 +348,11 @@ WHERE u.tenant_id=sqlc.arg(tenant_id) AND u.id=sqlc.arg(upload_id) AND u.space_i
  AND (u.folder_id IS NULL OR EXISTS (SELECT 1 FROM drive_folders f WHERE f.tenant_id=u.tenant_id AND f.space_id=u.space_id AND f.id=u.folder_id AND f.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 FOR UPDATE OF u,c;
 
 -- name: DriveUploadChunkMark :execrows
@@ -295,7 +368,11 @@ WHERE u.tenant_id=sqlc.arg(tenant_id) AND u.id=sqlc.arg(upload_id) AND u.space_i
  AND (u.folder_id IS NULL OR EXISTS (SELECT 1 FROM drive_folders f WHERE f.tenant_id=u.tenant_id AND f.space_id=u.space_id AND f.id=u.folder_id AND f.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 FOR UPDATE OF u;
 
 -- name: DriveUploadChunksForAssembly :many
@@ -319,7 +396,11 @@ WHERE u.tenant_id=sqlc.arg(tenant_id) AND u.id=sqlc.arg(upload_id) AND u.space_i
  AND u.owner_id=sqlc.arg(actor_id) AND u.state='open' AND s.tenant_id=u.tenant_id AND s.id=u.space_id
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))));
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))));
 
 -- name: DriveFileList :many
 SELECT d.id,d.name,d.folder_id,f.size,f.created_at,f.sha256
@@ -329,7 +410,11 @@ WHERE d.tenant_id=sqlc.arg(tenant_id) AND d.space_id=sqlc.arg(space_id) AND d.de
  AND d.folder_id IS NOT DISTINCT FROM sqlc.narg(folder_id)::bigint
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 ORDER BY d.name,d.id;
 
 -- name: DriveFileRead :one
@@ -339,7 +424,11 @@ JOIN gov_files f ON f.tenant_id=d.tenant_id AND f.id=d.file_id AND f.purpose='cl
 WHERE d.tenant_id=sqlc.arg(tenant_id) AND d.space_id=sqlc.arg(space_id) AND d.id=sqlc.arg(file_id) AND d.deleted_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))));
+   AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))));
 
 -- name: DriveFileRename :execrows
 UPDATE drive_files f SET name=sqlc.arg(name),updated_at=now()
@@ -347,7 +436,11 @@ WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.id
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id))))));
+    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id)))))));
 
 -- name: DriveFileMove :execrows
 UPDATE drive_files f SET folder_id=sqlc.narg(folder_id),updated_at=now()
@@ -357,7 +450,11 @@ WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.id
  AND EXISTS (SELECT 1 FROM drive_spaces s WHERE s.tenant_id=f.tenant_id AND s.id=f.space_id
   AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR (s.kind='shared' AND EXISTS
    (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id AND m.role IN ('admin','editor')
-    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id))))));
+    AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+      SELECT dm.department_id FROM identity_department_memberships dm
+      JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+      JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+      WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id)))))));
 
 -- name: DriveFileTrashBatchCreate :one
 INSERT INTO drive_trash_batches(tenant_id,space_id,deleted_by)
@@ -366,7 +463,11 @@ FROM drive_spaces s JOIN drive_files f ON f.tenant_id=s.tenant_id AND f.space_id
 WHERE s.tenant_id=sqlc.arg(tenant_id) AND s.id=sqlc.arg(space_id) AND f.id=sqlc.arg(file_id) AND f.deleted_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 RETURNING id;
 
 -- name: DriveFileTrashMark :execrows
@@ -380,7 +481,11 @@ JOIN drive_spaces s ON s.tenant_id=b.tenant_id AND s.id=b.space_id
 WHERE b.tenant_id=sqlc.arg(tenant_id) AND b.space_id=sqlc.arg(space_id) AND b.expires_at>now() AND b.purging_at IS NULL
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 ORDER BY b.id DESC;
 
 -- name: DriveTrashFileRestore :one
@@ -393,7 +498,11 @@ WHERE f.tenant_id=sqlc.arg(tenant_id) AND f.space_id=sqlc.arg(space_id) AND f.tr
    AND d.space_id=f.space_id AND d.id=sqlc.narg(folder_id) AND d.deleted_at IS NULL))
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))))
+   AND m.role IN ('admin','editor') AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))))
 RETURNING f.id;
 
 -- name: DriveTrashPurgeRequest :execrows
@@ -403,7 +512,11 @@ WHERE b.tenant_id=sqlc.arg(tenant_id) AND b.space_id=sqlc.arg(space_id) AND b.id
  AND b.purging_at IS NULL AND s.tenant_id=b.tenant_id AND s.id=b.space_id
  AND ((s.kind='personal' AND s.owner_id=sqlc.arg(actor_id)) OR
   (s.kind='shared' AND EXISTS (SELECT 1 FROM drive_members m WHERE m.tenant_id=s.tenant_id AND m.space_id=s.id
-   AND m.role='admin' AND (m.account_id=sqlc.arg(actor_id) OR m.department_id=sqlc.arg(department_id)))));
+   AND m.role='admin' AND (m.account_id=sqlc.arg(actor_id) OR m.department_id IN (
+     SELECT dm.department_id FROM identity_department_memberships dm
+     JOIN identity_departments department ON department.tenant_id=dm.tenant_id AND department.id=dm.department_id AND department.status='active'
+     JOIN identity_organizations organization ON organization.tenant_id=dm.tenant_id AND organization.id=dm.organization_id AND organization.status='active'
+     WHERE dm.tenant_id=m.tenant_id AND dm.account_id=sqlc.arg(actor_id))))));
 
 -- name: DriveSystemSpaceLock :one
 SELECT id FROM drive_spaces WHERE tenant_id=sqlc.arg(tenant_id) AND id=sqlc.arg(space_id) FOR UPDATE;

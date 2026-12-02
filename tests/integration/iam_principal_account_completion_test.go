@@ -4,7 +4,6 @@ package tests
 
 import (
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 
@@ -107,22 +106,41 @@ func TestIAMPrincipalDetailAndRiskMetadata(t *testing.T) {
 
 func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 	handler, pool, root := iamFixture(t)
-	admin := loginIAM(t, handler, root.Username)
+	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
 	const primary = "duplicate-main"
 	const secondary = "duplicate-second"
-	create := func(username string) iamClient {
+	const unrelatedName = "duplicate-unrelated"
+	role := func(code, permission string) any {
 		t.Helper()
-		overrides := []any{}
-		if username == secondary {
-			overrides = append(overrides, map[string]any{"permission": "identity.roles.read", "scope": "ALL", "effect": "allow"})
-		}
-		checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
-			"username": username, "fullName": username, "initialStatus": "active", "organizationId": root.OrganizationID,
-			"departmentId": root.DepartmentID, "roleIds": []int64{}, "overrides": overrides, "password": accountCompletionPassword,
-		}, true))
-		return loginIAM(t, handler, username)
+		return checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
+			"name": code, "code": code, "description": "", "status": "active",
+			"grants": []map[string]any{{"permission": permission, "scope": "ALL", "effect": "allow"}},
+		}, true))["id"]
 	}
-	first, second, unrelated := create(primary), create(secondary), create("duplicate-unrelated")
+	baseRole := role("merge-fixture-base", "example.record.list")
+	secondaryRole := role("merge-fixture-secondary", "identity.roles.read")
+	grant := func(accountID int64, roleID any) any {
+		t.Helper()
+		return checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", map[string]any{
+			"accountId": accountID, "roleId": roleID, "minutes": 30, "reason": "Verify reviewed login merge boundaries",
+		}, true))["id"]
+	}
+	withdraw := func(ids ...any) {
+		t.Helper()
+		for _, id := range ids {
+			checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.revoke", map[string]any{"id": id}, true))
+		}
+	}
+	firstAccount := createIAMGovernanceUser(t, admin, primary)
+	secondAccount := createIAMGovernanceUser(t, admin, secondary)
+	otherAccount := createIAMGovernanceUser(t, admin, unrelatedName)
+	firstGrant, secondGrant := grant(firstAccount, baseRole), grant(secondAccount, secondaryRole)
+	grant(otherAccount, baseRole)
+	first := loginTenantIAM(t, handler, primary, "tenant-a")
+	second := loginTenantIAM(t, handler, secondary, "tenant-a")
+	unrelated := loginTenantIAM(t, handler, unrelatedName, "tenant-a")
+	checkStatus(t, first.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
+	checkIAMInvocation(t, second.invoke(t, "identity.roles.read", map[string]any{}, true))
 	placement := func(name string) (int64, string) {
 		t.Helper()
 		var id int64
@@ -134,7 +152,7 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 		}
 		return id, subject
 	}
-	_, firstID := placement(primary)
+	firstPlacement, firstID := placement(primary)
 	secondPlacement, secondID := placement(secondary)
 	request := checkIAMInvocation(t, first.invoke(t, "identity.loginMerge.request", map[string]any{
 		"username": secondary, "password": accountCompletionPassword, "reason": "Same person verified by two accounts",
@@ -142,11 +160,15 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 	decision := map[string]any{
 		"id": request["id"], "password": accountCompletionPassword, "reason": "Independent account review", "decision": "apply",
 	}
-	premature := admin.invoke(t, "identity.loginMerge.decide", decision, true)
-	checkStatus(t, premature, 200)
-	if failed := decodeBody[contracts.Result](t, premature); failed.ErrorCode != "conflict" {
-		t.Fatalf("merge without consent: %+v", failed)
+	conflict := func(reason string) {
+		t.Helper()
+		response := admin.invoke(t, "identity.loginMerge.decide", decision, true)
+		checkStatus(t, response, 200)
+		if failed := decodeBody[contracts.Result](t, response); failed.Status != contracts.StatusFailed || failed.ErrorCode != "conflict" {
+			t.Fatalf("%s: %+v", reason, failed)
+		}
 	}
+	conflict("merge before both parties confirmed")
 	list := checkIAMInvocation(t, unrelated.invoke(t, "identity.loginMerge.list", map[string]any{}, true))
 	if len(list["items"].([]any)) != 0 {
 		t.Fatal("unrelated login saw a private merge")
@@ -155,6 +177,10 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 	checkStatus(t, first.invoke(t, "identity.loginMerge.confirm", proof, true), 403)
 	checkIAMInvocation(t, second.invoke(t, "identity.loginMerge.confirm", proof, true))
 	checkStatus(t, first.invoke(t, "identity.loginMerge.decide", decision, true), 403)
+	conflict("merge with active contextual roles")
+	// The confirmed devices remain bound to the two logins while the
+	// administrator withdraws the contextual roles that block the merge.
+	withdraw(firstGrant, secondGrant)
 	applied := checkIAMInvocation(t, admin.invoke(t, "identity.loginMerge.decide", decision, true))
 	if applied["status"] != "applied" {
 		t.Fatalf("independent decision failed: %v", applied)
@@ -164,12 +190,19 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 	if account, subject := placement(secondary); subject != firstID || account != secondPlacement {
 		t.Fatal("merge did not preserve tenant account and resolve the common principal")
 	}
+	if account, subject := placement(primary); subject != firstID || account != firstPlacement {
+		t.Fatal("merge changed the primary login placement")
+	}
 	first = loginIAM(t, handler, primary)
 	second = loginIAM(t, handler, secondary)
-	firstProfile := decodeBody[genidentity.SessionProfile](t, first.request(t, "GET", "/api/auth/me", nil, false))
-	secondProfile := decodeBody[genidentity.SessionProfile](t, second.request(t, "GET", "/api/auth/me", nil, false))
-	if slices.Contains(firstProfile.Permissions, "identity.roles.read") || !slices.Contains(secondProfile.Permissions, "identity.roles.read") {
-		t.Fatal("merge combined account-scoped permissions")
+	for _, client := range []iamClient{first, second} {
+		me := client.request(t, http.MethodGet, "/api/auth/me", nil, false)
+		checkStatus(t, me, 200)
+		profile := decodeBody[genidentity.SessionProfile](t, me)
+		if profile.Account != nil || len(profile.Permissions) != 0 {
+			t.Fatal("merge revived withdrawn tenant authority")
+		}
+		checkStatus(t, client.invoke(t, "identity.roles.read", map[string]any{}, true), 401)
 	}
 	decision["decision"] = "rollback"
 	checkIAMInvocation(t, admin.invoke(t, "identity.loginMerge.decide", decision, true))
@@ -179,17 +212,17 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 	}
 	checkStatus(t, first.request(t, http.MethodGet, "/api/auth/me", nil, false), 401)
 
-	first, second = loginIAM(t, handler, primary), loginIAM(t, handler, secondary)
+	firstGrant, secondGrant = grant(firstAccount, baseRole), grant(secondAccount, secondaryRole)
+	first, second = loginTenantIAM(t, handler, primary, "tenant-a"), loginTenantIAM(t, handler, secondary, "tenant-a")
+	checkStatus(t, first.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
+	checkIAMInvocation(t, second.invoke(t, "identity.roles.read", map[string]any{}, true))
 	stale := checkIAMInvocation(t, first.invoke(t, "identity.loginMerge.request", map[string]any{
 		"username": secondary, "password": accountCompletionPassword, "reason": "Check expiration of verified session",
 	}, true))
 	proof["id"] = stale["id"]
 	checkIAMInvocation(t, second.invoke(t, "identity.loginMerge.confirm", proof, true))
 	checkStatus(t, first.request(t, "POST", "/api/auth/logout", nil, true), 200)
+	withdraw(firstGrant, secondGrant)
 	decision["id"], decision["decision"] = stale["id"], "apply"
-	expired := admin.invoke(t, "identity.loginMerge.decide", decision, true)
-	checkStatus(t, expired, 200)
-	if failed := decodeBody[contracts.Result](t, expired); failed.ErrorCode != "conflict" {
-		t.Fatalf("merge used a revoked confirmation session: %+v", failed)
-	}
+	conflict("merge used a revoked confirmation session")
 }

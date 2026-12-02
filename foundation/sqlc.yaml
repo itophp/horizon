@@ -11,6 +11,7 @@ sql:
       - ../deployment/database/storage_file_department.sql
       - ../deployment/database/workbench_conversation_deletion.sql
       - ../deployment/database/ai_model_usage.sql
+      - ../deployment/database/notification_sender_scope.sql
     gen:
       go:
         package: dbgen

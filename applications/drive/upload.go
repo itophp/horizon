@@ -70,7 +70,7 @@ func (m *Module) cancelUpload(ctx context.Context, tx pgx.Tx, in contracts.Input
 		return contracts.Output{}, err
 	}
 	count, err := q.DriveUploadCancel(ctx, dbgen.DriveUploadCancelParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		UploadID: input.UploadID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		UploadID: input.UploadID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -121,7 +121,7 @@ func (m *Module) startUpload(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		return contracts.Output{}, err
 	}
 	id, err := q.DriveUploadCreate(ctx, dbgen.DriveUploadCreateParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		FolderID: optionalID(input.FolderID), ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID),
+		FolderID: optionalID(input.FolderID), ActorID: p.Account.ID,
 		StorageProfileID: profileID, ObjectKey: objectKey, Name: input.Name, Size: input.Size})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
@@ -207,13 +207,13 @@ func (m *Module) uploadStatus(ctx context.Context, in contracts.Input) (contract
 		return contracts.Output{}, err
 	}
 	q := dbgen.New(m.pool)
-	params := dbgen.DriveUploadStatusParams{TenantID: p.TenantID, UploadID: input.ID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)}
+	params := dbgen.DriveUploadStatusParams{TenantID: p.TenantID, UploadID: input.ID, ActorID: p.Account.ID}
 	row, err := q.DriveUploadStatus(ctx, params)
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}
 	chunks, err := q.DriveUploadCompletedChunks(ctx, dbgen.DriveUploadCompletedChunksParams{TenantID: p.TenantID,
-		UploadID: input.ID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		UploadID: input.ID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}

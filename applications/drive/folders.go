@@ -59,7 +59,7 @@ func (m *Module) folderPath(ctx context.Context, in contracts.Input) (contracts.
 		return contracts.Output{}, err
 	}
 	rows, err := dbgen.New(m.pool).DriveFolderPath(ctx, dbgen.DriveFolderPathParams{TenantID: p.TenantID,
-		SpaceID: input.SpaceID, FolderID: input.FolderID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		SpaceID: input.SpaceID, FolderID: input.FolderID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -118,7 +118,7 @@ func (m *Module) changeFolder(ctx context.Context, tx pgx.Tx, in contracts.Input
 	}
 	q := dbgen.New(tx)
 	_, err = q.DriveSpaceWriteLock(ctx, dbgen.DriveSpaceWriteLockParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}
@@ -129,10 +129,10 @@ func (m *Module) changeFolder(ctx context.Context, tx pgx.Tx, in contracts.Input
 			return contracts.Output{}, contracts.Problem("invalid")
 		}
 		count, err = q.DriveFolderRename(ctx, dbgen.DriveFolderRenameParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-			ID: input.ID, Name: name, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+			ID: input.ID, Name: name, ActorID: p.Account.ID})
 	} else {
 		count, err = q.DriveFolderMove(ctx, dbgen.DriveFolderMoveParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-			ID: input.ID, ParentID: optionalID(input.ParentID), ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+			ID: input.ID, ParentID: optionalID(input.ParentID), ActorID: p.Account.ID})
 	}
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
@@ -161,12 +161,12 @@ func (m *Module) createFolder(ctx context.Context, tx pgx.Tx, in contracts.Input
 	}
 	q := dbgen.New(tx)
 	_, err = q.DriveSpaceWriteLock(ctx, dbgen.DriveSpaceWriteLockParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}
 	id, err := q.DriveFolderCreate(ctx, dbgen.DriveFolderCreateParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		ParentID: optionalID(input.ParentID), Name: input.Name, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		ParentID: optionalID(input.ParentID), Name: input.Name, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}
@@ -184,7 +184,7 @@ func (m *Module) listFolders(ctx context.Context, in contracts.Input) (contracts
 		return contracts.Output{}, err
 	}
 	rows, err := dbgen.New(m.pool).DriveFolderList(ctx, dbgen.DriveFolderListParams{TenantID: p.TenantID,
-		SpaceID: input.SpaceID, ParentID: optionalID(input.ParentID), ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		SpaceID: input.SpaceID, ParentID: optionalID(input.ParentID), ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}

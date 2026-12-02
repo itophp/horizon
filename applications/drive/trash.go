@@ -60,7 +60,7 @@ type trashInput struct {
 
 func lockWriteSpace(ctx context.Context, q *dbgen.Queries, p *identity.Principal, spaceID int64) error {
 	_, err := q.DriveSpaceWriteLock(ctx, dbgen.DriveSpaceWriteLockParams{TenantID: p.TenantID, SpaceID: spaceID,
-		ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		ActorID: p.Account.ID})
 	return memberProblem(err)
 }
 
@@ -78,7 +78,7 @@ func (m *Module) trashFolder(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		return contracts.Output{}, err
 	}
 	batch, err := q.DriveFolderTrashBatchCreate(ctx, dbgen.DriveFolderTrashBatchCreateParams{TenantID: p.TenantID,
-		SpaceID: input.SpaceID, FolderID: input.FolderID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		SpaceID: input.SpaceID, FolderID: input.FolderID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}
@@ -116,7 +116,7 @@ func (m *Module) restoreTrash(ctx context.Context, tx pgx.Tx, in contracts.Input
 	}
 	folder, err := q.DriveTrashRootPrepare(ctx, dbgen.DriveTrashRootPrepareParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
 		BatchID: idValue(input.BatchID), ParentID: optionalID(input.ParentID), Name: input.Name,
-		ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}
@@ -151,7 +151,7 @@ func (m *Module) listTrash(ctx context.Context, in contracts.Input) (contracts.O
 		return contracts.Output{}, err
 	}
 	rows, err := dbgen.New(m.pool).DriveTrashList(ctx, dbgen.DriveTrashListParams{TenantID: p.TenantID,
-		SpaceID: input.SpaceID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		SpaceID: input.SpaceID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -161,7 +161,7 @@ func (m *Module) listTrash(ctx context.Context, in contracts.Input) (contracts.O
 			"parentId": row.ParentID, "deletedAt": row.DeletedAt.Time.UTC().Format(time.RFC3339), "expiresAt": row.ExpiresAt.Time.UTC().Format(time.RFC3339)})
 	}
 	fileRows, err := dbgen.New(m.pool).DriveTrashFilesList(ctx, dbgen.DriveTrashFilesListParams{TenantID: p.TenantID,
-		SpaceID: input.SpaceID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		SpaceID: input.SpaceID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}

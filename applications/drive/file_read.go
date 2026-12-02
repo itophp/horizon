@@ -53,7 +53,7 @@ func (m *Module) listFiles(ctx context.Context, in contracts.Input) (contracts.O
 		return contracts.Output{}, err
 	}
 	rows, err := dbgen.New(m.pool).DriveFileList(ctx, dbgen.DriveFileListParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		FolderID: optionalID(input.FolderID), ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		FolderID: optionalID(input.FolderID), ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -78,7 +78,7 @@ func (m *Module) readFileChunk(ctx context.Context, in contracts.Input) (contrac
 		return contracts.Output{}, err
 	}
 	row, err := dbgen.New(m.pool).DriveFileRead(ctx, dbgen.DriveFileReadParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		FileID: input.FileID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		FileID: input.FileID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}

@@ -177,9 +177,9 @@ func TestExecutionPlanLifecycleAndIsolation(t *testing.T) {
 	if _, err = restricted.Invoke(identity.WithPrincipal(context.Background(), limited), gateway.Request{Name: "execution.plan.list", Input: target, Origin: contracts.OriginHumanUI}); contracts.Code(err) != "forbidden" {
 		t.Fatal("missing management permission accepted", err)
 	}
-	for _, def := range catalog.DiscoverAutomated(contracts.Caller{Admin: true}) {
+	for _, def := range catalog.DiscoverAutomated(contracts.Caller{TenantID: limited.TenantID, AccountID: limited.Account.ID, RestrictAdmin: true, Grants: limited.Effective()}) {
 		if def.Domain == "executionplans" {
-			t.Fatal("management exposed to automation")
+			t.Fatalf("management exposed to automation without permission: %s", def.Name)
 		}
 	}
 

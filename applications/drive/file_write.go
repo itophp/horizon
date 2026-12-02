@@ -88,10 +88,10 @@ func (m *Module) changeFile(ctx context.Context, tx pgx.Tx, in contracts.Input, 
 			return contracts.Output{}, contracts.Problem("invalid")
 		}
 		count, err = q.DriveFileRename(ctx, dbgen.DriveFileRenameParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-			FileID: input.FileID, Name: input.Name, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+			FileID: input.FileID, Name: input.Name, ActorID: p.Account.ID})
 	} else {
 		count, err = q.DriveFileMove(ctx, dbgen.DriveFileMoveParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-			FileID: input.FileID, FolderID: optionalID(input.FolderID), ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+			FileID: input.FileID, FolderID: optionalID(input.FolderID), ActorID: p.Account.ID})
 	}
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
@@ -116,7 +116,7 @@ func (m *Module) trashFile(ctx context.Context, tx pgx.Tx, in contracts.Input) (
 		return contracts.Output{}, err
 	}
 	batch, err := q.DriveFileTrashBatchCreate(ctx, dbgen.DriveFileTrashBatchCreateParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		FileID: input.FileID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		FileID: input.FileID, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}
@@ -149,7 +149,7 @@ func (m *Module) restoreFile(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	}
 	id, err := q.DriveTrashFileRestore(ctx, dbgen.DriveTrashFileRestoreParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
 		BatchID: idValue(input.BatchID), FolderID: optionalID(input.FolderID), Name: input.Name,
-		ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID)})
+		ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}

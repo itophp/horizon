@@ -121,32 +121,43 @@ func TestIAMInvitationExpiryAndAuthority(t *testing.T) {
 	recipient := loginIAM(t, handler, other.Username)
 	issue := func() map[string]any {
 		return checkIAMInvocation(t, admin.invoke(t, "identity.membership.invite", map[string]any{
-			"username": other.Username, "organizationId": account.OrganizationID, "departmentId": account.DepartmentID,
+			"username": other.Username,
 		}, true))
+	}
+	accept := func(invitation map[string]any) *httptest.ResponseRecorder {
+		return recipient.request(t, "POST", "/api/auth/invitation", map[string]any{"code": invitation["code"]}, true)
 	}
 	expired := issue()
 	if _, err = pool.Exec(t.Context(), `UPDATE iam_membership_invitations SET expires_at=now()-interval '1 second' WHERE id=$1::uuid`, expired["id"]); err != nil {
 		t.Fatal(err)
 	}
-	checkStatus(t, recipient.invoke(t, "identity.membership.accept", map[string]any{"code": expired["code"]}, true), 403)
+	checkStatus(t, accept(expired), 403)
 	revoked := issue()
-	checkStatus(t, recipient.invoke(t, "identity.membership.invitation.revoke", map[string]any{"id": revoked["id"]}, true), 403)
+	foreign := loginTenantIAM(t, handler, other.Username, "invitation-target")
+	checkStatus(t, foreign.invoke(t, "identity.membership.invitation.revoke", map[string]any{"id": revoked["id"]}, true), 403)
 	checkIAMInvocation(t, admin.invoke(t, "identity.membership.invitation.revoke", map[string]any{"id": revoked["id"]}, true))
-	checkStatus(t, recipient.invoke(t, "identity.membership.accept", map[string]any{"code": revoked["code"]}, true), 403)
+	checkStatus(t, accept(revoked), 403)
 	issuedBy := checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
-		"username": "invitation-issuer", "fullName": "Invitation issuer", "initialStatus": "active", "organizationId": account.OrganizationID,
-		"departmentId": account.DepartmentID, "roleIds": []int64{}, "password": "TestOnly!2026Secure",
-		"overrides": []map[string]any{{"permission": "identity.account.create", "effect": "allow", "scope": "ALL"}},
+		"username": "invitation-issuer", "fullName": "Invitation issuer", "initialStatus": "active",
+		"password": "TestOnly!2026Secure",
 	}, true))
-	inviter := loginIAM(t, handler, "invitation-issuer")
+	issuerRole := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
+		"name": "Invitation issuer", "code": "invitation-issuer", "description": "", "status": "active",
+		"grants": []map[string]any{
+			{"permission": "access:manage", "effect": "allow", "scope": "ALL"},
+			{"permission": "identity.membership.invite", "effect": "allow", "scope": "ALL"},
+		},
+	}, true))
+	issuerGrant := checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", map[string]any{
+		"accountId": issuedBy["id"], "roleId": issuerRole["id"], "minutes": 30, "reason": "Verify invitation authority revocation",
+	}, true))
+	inviter := loginTenantIAM(t, handler, "invitation-issuer", "tenant-a")
 	current := checkIAMInvocation(t, inviter.invoke(t, "identity.membership.invite", map[string]any{
-		"username": other.Username, "organizationId": account.OrganizationID, "departmentId": account.DepartmentID,
+		"username": other.Username,
 	}, true))
 	// Existing invitations must not borrow authority revoked from their issuer.
-	if _, err = pool.Exec(t.Context(), `UPDATE iam_accounts SET overrides='[]'::jsonb WHERE id=$1`, issuedBy["id"]); err != nil {
-		t.Fatal(err)
-	}
-	checkStatus(t, recipient.invoke(t, "identity.membership.accept", map[string]any{"code": current["code"]}, true), 403)
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.revoke", map[string]any{"id": issuerGrant["id"]}, true))
+	checkStatus(t, accept(current), 403)
 	var accepted bool
 	if err = pool.QueryRow(t.Context(), `SELECT accepted_at IS NOT NULL FROM iam_membership_invitations WHERE id=$1::uuid`, current["id"]).Scan(&accepted); err != nil || accepted {
 		t.Fatalf("rejected invitation consumed: %v %v", accepted, err)
@@ -226,7 +237,7 @@ func TestIAMPlatformPrincipalLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	operator := loginIAM(t, handler, root.Username)
-	tenantAdmin := loginIAM(t, handler, other.Username)
+	tenantAdmin := loginTenantIAM(t, handler, other.Username, "platform-other")
 	checkStatus(t, tenantAdmin.invoke(t, "identity.principal.list", map[string]any{"targetTenantId": "platform-other"}, true), 403)
 
 	change := func(operation, tenant, target string, extra map[string]any) *httptest.ResponseRecorder {
@@ -242,7 +253,7 @@ func TestIAMPlatformPrincipalLifecycle(t *testing.T) {
 	}
 	created := checkIAMInvocation(t, change("create", "platform-other", "platform-member", map[string]any{"displayName": "Platform member", "initialPassword": "TestOnly!2026Secure"}))
 	createdID := created["id"].(string)
-	subject := loginIAM(t, handler, "platform-member")
+	subject := loginIAM(t, deploymentForTenant(handler, "platform-other"), "platform-member")
 	directory := checkIAMInvocation(t, operator.invoke(t, "identity.principal.list", map[string]any{"targetTenantId": "platform-other", "principalId": createdID}, true))
 	if len(directory["items"].([]any)) != 1 {
 		t.Fatalf("target directory missed the new principal: %v", directory)
@@ -252,7 +263,7 @@ func TestIAMPlatformPrincipalLifecycle(t *testing.T) {
 	checkStatus(t, subject.request(t, "GET", "/api/auth/me", nil, false), 401)
 	checkIAMInvocation(t, change("restore", "platform-other", createdID, nil))
 	checkStatus(t, subject.request(t, "GET", "/api/auth/me", nil, false), 401)
-	checkStatus(t, loginIAM(t, handler, "platform-member").request(t, "GET", "/api/auth/me", nil, false), 200)
+	checkStatus(t, loginIAM(t, deploymentForTenant(handler, "platform-other"), "platform-member").request(t, "GET", "/api/auth/me", nil, false), 200)
 	var count int
 	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM iam_security_events WHERE tenant_id='platform-other' AND resource_id=$1 AND action IN ('identity.principal.create','identity.principal.suspend','identity.principal.restore') AND outcome='allowed'`, createdID).Scan(&count); err != nil || count != 3 {
 		t.Fatalf("global lifecycle audit did not reach the target tenant: %d %v", count, err)
@@ -265,10 +276,12 @@ func TestIAMAssociateIndependentLogin(t *testing.T) {
 	const password = "TestOnly!2026Secure"
 	const primary = "association-primary"
 	const secondary = "association-secondary"
-	checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
-		"username": primary, "fullName": "Primary login", "initialStatus": "active", "organizationId": root.OrganizationID,
-		"departmentId": root.DepartmentID, "roleIds": []int64{}, "overrides": []any{}, "password": password,
+	created := checkIAMInvocation(t, admin.invoke(t, "identity.account.create", map[string]any{
+		"username": primary, "fullName": "Primary login", "initialStatus": "active", "password": password,
 	}, true))
+	seedTenantRole(t, pool, "tenant-a", primary, root.ID, int64(created["id"].(float64)), []*genidentity.PermissionGrant{
+		{Permission: "identity.accounts.read", Effect: "allow", Scope: "OWN"},
+	})
 	hash, err := identity.HashPassword(password)
 	if err != nil {
 		t.Fatal(err)
@@ -305,7 +318,7 @@ INSERT INTO iam_password_credentials(login_account_id, password_hash) SELECT id,
 	}
 	checkStatus(t, priorSession.request(t, "GET", "/api/auth/me", nil, false), 401)
 	current := loginIAM(t, handler, secondary)
-	selection := map[string]any{"tenantId": "tenant-a", "departmentId": root.DepartmentID}
+	selection := map[string]any{}
 	checkStatus(t, current.request(t, "POST", "/api/auth/identity", selection, true), 403)
 	listed := checkIAMInvocation(t, owner.invoke(t, "identity.loginAssociation.list", map[string]any{}, true))
 	if len(listed["items"].([]any)) != 1 {

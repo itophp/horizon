@@ -71,7 +71,7 @@ func (m *Module) uploadChunk(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		return contracts.Output{}, err
 	}
 	row, err := q.DriveUploadChunkLock(ctx, dbgen.DriveUploadChunkLockParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
-		UploadID: input.UploadID, ActorID: p.Account.ID, DepartmentID: idValue(p.Account.DepartmentID), ChunkIndex: input.Index})
+		UploadID: input.UploadID, ActorID: p.Account.ID, ChunkIndex: input.Index})
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)
 	}

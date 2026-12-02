@@ -13,12 +13,17 @@ AND (sqlc.arg(all_data)::boolean OR account_id=sqlc.arg(own_id)::bigint OR organ
 ORDER BY account_id,department_id LIMIT 10001;
 
 -- name: GovCreateAnnouncement :one
-INSERT INTO gov_announcements(tenant_id,sender_id,department_id,client_key,payload_hash,title,markdown,targets,email,recipient_count) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+INSERT INTO gov_announcements(tenant_id,sender_id,department_id,client_key,payload_hash,title,markdown,targets,email,recipient_count)
+VALUES(sqlc.arg(tenant_id),sqlc.arg(sender_id),NULLIF(sqlc.arg(department_id)::bigint,0),sqlc.arg(client_key),sqlc.arg(payload_hash),
+    sqlc.arg(title),sqlc.arg(markdown),sqlc.arg(targets),sqlc.arg(email),sqlc.arg(recipient_count))
 ON CONFLICT(tenant_id,sender_id,client_key) DO UPDATE SET client_key=EXCLUDED.client_key
-RETURNING id,payload_hash,title,markdown,recipient_count,created_at,department_id,(xmax=0)::boolean AS inserted;
+RETURNING id,payload_hash,title,markdown,recipient_count,created_at,COALESCE(department_id,0)::bigint AS department_id,(xmax=0)::boolean AS inserted;
 
 -- name: GovSentAnnouncements :many
-SELECT id,title,markdown,recipient_count,created_at FROM gov_announcements WHERE tenant_id=$1 AND sender_id=$2 AND department_id=$3 ORDER BY id DESC LIMIT 500;
+SELECT id,title,markdown,recipient_count,created_at FROM gov_announcements
+WHERE tenant_id=sqlc.arg(tenant_id) AND sender_id=sqlc.arg(sender_id)
+    AND department_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(department_id)::bigint,0)
+ORDER BY id DESC LIMIT 500;
 
 -- name: GovBindAnnouncementFile :one
 INSERT INTO gov_announcement_files(tenant_id,announcement_id,file_id) SELECT f.tenant_id,$2,f.id FROM gov_files f WHERE f.tenant_id=$1 AND f.id=$3 AND f.owner_id=$4 AND f.purpose='attachment' AND f.deleted_at IS NULL ON CONFLICT(tenant_id,announcement_id,file_id) DO UPDATE SET file_id=EXCLUDED.file_id RETURNING file_id;

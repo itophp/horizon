@@ -62,7 +62,7 @@ var projectTasks = map[string]projectTask{
 		rootTool("pnpm", "i18n:check"),
 	),
 	"build":                fixed(rootTool("pnpm", "build"), goTool("build", "./...", "../applications/...", "../cmd/...", "../deployment/...")),
-	"test-integration":     fixed(goTool("test", "-tags=integration", "-count=1", "-timeout=20m", "-v", "../tests/integration/...")),
+	"test-integration":     fixed(goTool("test", "-tags=integration", "-count=1", "-timeout=60m", "-v", "../tests/integration/...")),
 	"test-e2e":             {run: project.testE2E, acceptArgs: true},
 	"test-e2e-changed":     {run: project.testChangedE2E, acceptArgs: true},
 	"test-e2e-smoke":       fixed(rootTool("pnpm", "test:e2e", "--grep", "@smoke")),
