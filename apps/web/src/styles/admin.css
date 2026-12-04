@@ -464,13 +464,6 @@ body {
 .heading-actions:empty {
   display: none;
 }
-.heading-actions [data-slot="button"] {
-  font-size: 11px;
-  height: 33px;
-  border-radius: 6px;
-  padding: 0 11px;
-  gap: 7px;
-}
 /* Detail header fields and the object tabs under a project. The grid keeps the
    overview readable without turning the page into a form. */
 .detail-body {
@@ -2763,10 +2756,6 @@ body {
   }
   .global-search-results {
     min-width: 245px;
-  }
-  .heading-actions [data-slot="button"] {
-    font-size: 9px;
-    height: 30px;
   }
   .date-chip {
     font-size: 8px;
