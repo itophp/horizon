@@ -123,7 +123,7 @@ func htmlTranslationPatches(source string) ([]htmlTranslationPatch, bool, error)
 			if tokenizer.Err() == io.EOF {
 				return patches, false, nil
 			}
-			return nil, false, contracts.Problem("invalid")
+			return nil, false, contracts.Invalid("format", "html", "HTML")
 		}
 		end := offset + len(tokenizer.Raw())
 		if kind == html.TextToken {

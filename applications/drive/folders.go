@@ -126,7 +126,7 @@ func (m *Module) changeFolder(ctx context.Context, tx pgx.Tx, in contracts.Input
 	if action == "rename" {
 		name := strings.TrimSpace(input.Name)
 		if name == "" {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("required", "name", "")
 		}
 		count, err = q.DriveFolderRename(ctx, dbgen.DriveFolderRenameParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
 			ID: input.ID, Name: name, ActorID: p.Account.ID})
@@ -157,7 +157,7 @@ func (m *Module) createFolder(ctx context.Context, tx pgx.Tx, in contracts.Input
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
 	}
 	q := dbgen.New(tx)
 	_, err = q.DriveSpaceWriteLock(ctx, dbgen.DriveSpaceWriteLockParams{TenantID: p.TenantID, SpaceID: input.SpaceID,

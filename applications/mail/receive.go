@@ -13,19 +13,36 @@ const receiveCredentialPurpose = "pop3"
 func (in *ReceiveInput) normalize(email string) error {
 	if in.Protocol == "" {
 		if in.Host != "" || in.Port != 0 || in.TLSMode != "" || in.Username != "" {
-			return contracts.Problem("invalid")
+			return contracts.Invalid("required", "receiveProtocol", "")
 		}
 		in.Protocol, in.Host, in.Port, in.TLSMode, in.Username = "pop3", in.POP3Host, in.POP3Port, "tls", in.POP3Username
 	} else if in.POP3Host != "" || in.POP3Port != 0 || in.POP3Username != "" {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("mixedReceiveFields", "receiveProtocol", "")
 	}
 	if in.TLSMode == "" {
 		in.TLSMode = "tls"
 	}
 	validMode := in.TLSMode == "tls" || (in.Protocol == "imap" && in.TLSMode == "starttls")
-	if (in.Protocol != "pop3" && in.Protocol != "imap") || !validMode ||
-		in.Host == "" || in.Port < 1 || in.Port > 65535 || !headerSafe(in.Host, in.Username) {
-		return contracts.Problem("invalid")
+	if in.Protocol != "pop3" && in.Protocol != "imap" {
+		return contracts.Invalid("enum", "receiveProtocol", "imap, pop3")
+	}
+	if !validMode {
+		return contracts.Invalid("receiveTlsMode", "receiveTls", "")
+	}
+	if in.Host == "" {
+		return contracts.Invalid("required", "receiveHost", "")
+	}
+	if in.Port < 1 {
+		return contracts.Invalid("minimum", "receivePort", "1")
+	}
+	if in.Port > 65535 {
+		return contracts.Invalid("maximum", "receivePort", "65535")
+	}
+	if !headerSafe(in.Host) {
+		return contracts.Invalid("mailHeader", "receiveHost", "")
+	}
+	if !headerSafe(in.Username) {
+		return contracts.Invalid("mailHeader", "receiveUsername", "")
 	}
 	if in.Username == "" {
 		in.Username = email

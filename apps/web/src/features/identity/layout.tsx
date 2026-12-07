@@ -1,9 +1,5 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Sidebar,
-  SidebarFooter,
-  SidebarProvider,
-} from "@/components/ui/sidebar";
+import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { useApplicationCatalog } from "@/features/application-runtime/catalog";
@@ -61,7 +57,7 @@ import { useTheme } from "@/app/providers/theme";
 import { AuthProvider, useAuth, useSession } from "./auth";
 import { useMenuOrder, sortByMenuOrder } from "./menu-order";
 import { ActivityCapture } from "./activity-capture";
-import { ConsoleMenuLink } from "./console-menu-link";
+import { ConsoleNavigation } from "./console-navigation";
 import { ConsoleSearch } from "./console-search";
 import {
   BrandMark,
@@ -72,6 +68,20 @@ import {
   StatusBadge,
   ErrorBanner,
 } from "./shared";
+
+const systemMenuApplications = new Set([
+  "accounts",
+  "organizations",
+  "permissions",
+  "ai-settings",
+  "system-settings",
+  "account-security",
+  "iam-governance",
+  "personal-preferences",
+  "agent-collaboration",
+  "capabilities",
+]);
+
 export function AuthBoundary() {
   return (
     <AuthProvider>
@@ -125,6 +135,7 @@ export function AdminLayout() {
   const session = useSession();
   const auth = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { theme, toggle } = useTheme();
   const { data } = useAdminData();
   const accountProfile = data.accounts.find(
@@ -182,6 +193,9 @@ export function AdminLayout() {
                     ? []
                     : [application.permission],
                 menuKey: `${application.id}/${nav.pageId}`,
+                workspace: systemMenuApplications.has(application.id)
+                  ? ("system" as const)
+                  : ("applications" as const),
                 badgeSource:
                   nav.badge && provider
                     ? {
@@ -211,6 +225,10 @@ export function AdminLayout() {
         icon: runtimeIcons[menu.icon],
         permissions: menu.permissions,
         menuKey: menu.key,
+        workspace:
+          menu.key === "platform/ai" || menu.key === "platform/knowledge"
+            ? ("applications" as const)
+            : ("system" as const),
       })),
   ];
   // Menu entries are gated by the capability their page reads (the same grant
@@ -307,38 +325,27 @@ export function AdminLayout() {
               <span>{brand.text("branding.tagline", t("admin:subtitle"))}</span>
             </div>
           </Link>
-          <nav
-            id="console-navigation"
-            className="console-nav"
-            aria-label={t("navigation:main")}
+          <ConsoleNavigation
+            key={pathname}
+            links={sidebarLinks}
+            pathname={pathname}
+            accountCount={data.accounts.length}
+            catalogReady={applicationCatalog.isSuccess}
+            systemFooter={
+              advancedLinks.some(permitted) && (
+                <Button
+                  variant="ghost"
+                  className="sidebar-guide"
+                  aria-label={t("admin:nav.advanced")}
+                  title={t("admin:nav.advanced")}
+                  onClick={() => setAdvancedOpen(true)}
+                >
+                  <Settings2 size={16} aria-hidden />
+                  <span>{t("admin:nav.advanced")}</span>
+                </Button>
+              )
+            }
           >
-            <div className="nav-section-label">{t("admin:nav.main")}</div>
-            {sidebarLinks.slice(0, 3).map((link) => (
-              <ConsoleMenuLink key={link.to} link={link} primary />
-            ))}
-            <div className="nav-section-label second-label">
-              {t("admin:nav.management")}
-            </div>
-            {sidebarLinks.slice(3).map((link) => (
-              <ConsoleMenuLink
-                key={link.to}
-                link={link}
-                primary={false}
-                accountCount={
-                  link.to === "/accounts" ? data.accounts.length : undefined
-                }
-              />
-            ))}
-          </nav>
-          <SidebarFooter className="sidebar-bottom px-0">
-            <Button
-              variant="ghost"
-              className="sidebar-guide"
-              onClick={() => setAdvancedOpen(true)}
-            >
-              <Settings2 size={16} />
-              <span>{t("admin:nav.advanced")}</span>
-            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -393,7 +400,7 @@ export function AdminLayout() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </SidebarFooter>
+          </ConsoleNavigation>
         </Sidebar>
         <div className="console-main">
           <header className="console-topbar">

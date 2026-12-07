@@ -48,9 +48,11 @@ func (m *Module) createServiceSchedule(ctx context.Context, tx pgx.Tx, in contra
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
 	var execution serviceExecution
-	if err := contracts.Bind(in, &execution); err != nil ||
-		json.Unmarshal([]byte(text(in, "arguments")), &execution.Input) != nil || execution.Input == nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if err := contracts.Bind(in, &execution); err != nil {
+		return contracts.Output{}, err
+	}
+	if json.Unmarshal([]byte(text(in, "arguments")), &execution.Input) != nil || execution.Input == nil {
+		return contracts.Output{}, contracts.Invalid("type", "arguments", "JSON object")
 	}
 	password, _ := in["password"].(string)
 	queries := dbgen.New(tx)
@@ -103,7 +105,7 @@ func (w *Worker) invokeService(ctx context.Context, row dbgen.AutomationRunsClai
 	var execution serviceExecution
 	raw, err := w.Core.Unseal(row.TenantID, serviceScheduleCapability, fmt.Sprint(row.TaskID), row.ServiceExecution.String)
 	if err != nil || json.Unmarshal([]byte(raw), &execution) != nil || execution.Input == nil {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("schedule_stored_invalid", "arguments", "")
 	}
 	service, err := w.Identity.PrincipalForScheduledService(ctx, row.TenantID, execution.AccountID, execution.CredentialID)
 	if err != nil {
@@ -119,7 +121,7 @@ func (w *Worker) invokeService(ctx context.Context, row dbgen.AutomationRunsClai
 	}
 	if result.Status != contracts.StatusSucceeded {
 		if result.ErrorCode != "" {
-			return contracts.Problem(result.ErrorCode)
+			return result.Problem()
 		}
 		return contracts.Problem("internal")
 	}

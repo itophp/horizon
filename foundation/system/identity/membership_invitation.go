@@ -64,9 +64,14 @@ func (s *Service) createMembershipInvitation(ctx context.Context, tx pgx.Tx, inp
 		Username string  `json:"username"`
 		Realm    *string `json:"realm"`
 	}
-	if err := contracts.Bind(input, &request); err != nil || !invitationUsername.MatchString(request.Username) ||
-		!loginRealmPattern.MatchString(authenticationRealm(request.Realm)) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if !invitationUsername.MatchString(request.Username) {
+		return contracts.Output{}, invalid("usernameFormat", "username", "")
+	}
+	if !loginRealmPattern.MatchString(authenticationRealm(request.Realm)) {
+		return contracts.Output{}, invalid("realmFormat", "realm", "")
 	}
 	queries := dbgen.New(tx)
 	inviter, err := s.workspaceIAMAdmin(ctx, queries)
@@ -96,7 +101,7 @@ func (s *Service) acceptMembershipInvitation(ctx context.Context, tx pgx.Tx, inp
 		Code string `json:"code"`
 	}
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	present, err := Current(ctx)
 	if err != nil {

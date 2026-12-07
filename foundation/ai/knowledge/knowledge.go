@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -70,7 +71,7 @@ type Store struct {
 func (s *Store) Index(ctx context.Context, p *identity.Principal, title, source string, content string) (int64, error) {
 	chunks := Split(content, chunkRunes, chunkOverlap)
 	if len(chunks) == 0 {
-		return 0, governance.Problem("invalid")
+		return 0, contracts.Invalid("required", "content", "")
 	}
 	if source != "manual" && source != "file" {
 		source = "manual"
@@ -116,7 +117,7 @@ func documentFragments(tenant string, id int64, title, version string, chunks []
 // narrows the search to the caller's workspace and reshapes the documents.
 func (s *Store) Search(ctx context.Context, p *identity.Principal, query string, limit int32) ([]*schema.Document, error) {
 	if strings.TrimSpace(query) == "" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("required", "query", "")
 	}
 	if limit <= 0 || limit > 20 {
 		limit = Limit

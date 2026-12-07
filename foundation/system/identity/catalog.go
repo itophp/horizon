@@ -328,6 +328,13 @@ func (s *Service) permissionApplication(definition contracts.Definition) permiss
 	return permissionApplication{ID: id, LabelKey: "admin:permissions.apps." + id}
 }
 
+// CapabilityPermissionGroup uses the same application and module metadata as
+// the permission catalog for capability pickers.
+func (s *Service) CapabilityPermissionGroup(definition contracts.Definition) (application, labelKey, module string) {
+	group := s.permissionApplication(definition)
+	return group.ID, group.LabelKey, permissionModule(definition.Name, definition.Domain)
+}
+
 // permissionCatalog is the whole tree data of this instance, ordered by
 // application, module and code.
 func (s *Service) permissionCatalog() []*genidentity.PermissionDefinition {

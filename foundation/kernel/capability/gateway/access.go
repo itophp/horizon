@@ -40,7 +40,7 @@ func (g *Gateway) ValidateServiceAutomationTarget(p *identity.Principal, name, v
 		return contracts.Problem("forbidden")
 	}
 	if err := entry.Definition.Input.Validate(input); err != nil {
-		return contracts.Problem("invalid")
+		return err
 	}
 	return checkInputAccess(p, entry.Definition, input)
 }

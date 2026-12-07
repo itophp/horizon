@@ -63,7 +63,7 @@ func inheritRequest(ctx context.Context, r *Request) error {
 		return nil
 	}
 	if meta.InTransaction {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("nestedTransaction", "", "")
 	}
 	// A nested caller cannot impersonate UI or an approved resumption.
 	r.Origin = contracts.OriginCapability

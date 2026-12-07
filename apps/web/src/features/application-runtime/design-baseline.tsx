@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { Alert } from "@/components/ui/alert";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import {
@@ -109,7 +110,7 @@ export function DesignBaseline({
                 crypto.randomUUID(),
               );
               if (result.status !== "succeeded")
-                throw new Error(result.errorCode || "unavailable");
+                throw ApiError.fromResult(result);
               await client.invalidateQueries({
                 queryKey: ["runtime-design-version", identity, applicationId],
               });

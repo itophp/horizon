@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "./shared";
 import { useTranslation } from "react-i18next";
 import type { IdentityPolicyCheckOutput } from "@/api/generated/capability-identity";
 
@@ -18,16 +20,21 @@ export function PolicyIssues({
   };
   return (
     <ul className="list-disc space-y-1 pl-5" aria-live="polite">
-      {issues.map((issue) => (
-        <li key={issue.rule}>
-          {issue.rule
-            ? t("admin:policy.issueRow", {
-                row: issue.rule,
-                issue: labels[issue.code] ?? labels.invalid,
-              })
-            : (labels[issue.code] ?? labels.invalid)}
-        </li>
-      ))}
+      {issues.map((issue) => {
+        const message = issue.issue
+          ? errorText(new ApiError(issue.code, 400, issue.issue), t)
+          : (labels[issue.code] ?? errorText(new ApiError(issue.code, 400), t));
+        return (
+          <li key={issue.rule}>
+            {issue.rule
+              ? t("admin:policy.issueRow", {
+                  row: issue.rule,
+                  issue: message,
+                })
+              : message}
+          </li>
+        );
+      })}
     </ul>
   );
 }

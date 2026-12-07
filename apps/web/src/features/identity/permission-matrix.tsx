@@ -9,6 +9,7 @@ import type {
   PermissionGrantScope,
 } from "@/api/generated/models";
 import { buildPermissionTree, permissionLabel } from "./permission-tree";
+import { PermissionQuickSelection } from "./permission-quick-selection";
 import {
   PermissionTable,
   type GrantChange,
@@ -97,13 +98,15 @@ export function PermissionMatrix({
     const touched = new Set(changes.map((change) => change.definition.code));
     const next = grants.filter((g) => !touched.has(g.permission));
     for (const { definition, effect } of changes) {
-      if (effect !== "inherit")
-        next.push({
-          permission: definition.code,
-          effect,
-          // The server fixes the scope of everything that is not configurable.
-          scope: definition.scopeConfigurable ? scope : "ALL",
-        });
+      if (effect === "inherit") continue;
+      const existing = grantsByCode.get(definition.code);
+      const grantScope = existing?.effect === effect ? existing.scope : scope;
+      next.push({
+        permission: definition.code,
+        effect,
+        // The server fixes the scope of everything that is not configurable.
+        scope: definition.scopeConfigurable ? grantScope : "ALL",
+      });
     }
     onChange(next);
   }
@@ -128,13 +131,23 @@ export function PermissionMatrix({
         />
       </div>
       <div className="permission-matrix">
-        <p className="permission-matrix-hint" id={hintId}>
-          {t(
-            request
-              ? "admin:permissions.requestHint"
-              : "admin:permissions.tableHint",
+        <div className="permission-matrix-toolbar">
+          <p className="permission-matrix-hint" id={hintId}>
+            {t(
+              request
+                ? "admin:permissions.requestHint"
+                : account
+                  ? "admin:permissions.overrideTableHint"
+                  : "admin:permissions.tableHint",
+            )}
+          </p>
+          {!disabled && applications.length > 0 && (
+            <PermissionQuickSelection
+              definitions={definitions}
+              editor={editor}
+            />
           )}
-        </p>
+        </div>
         {applications.length === 0 ? (
           <p className="permission-matrix-status">
             {t("admin:permissions.catalogEmpty")}
@@ -150,6 +163,7 @@ export function PermissionMatrix({
               applications={applications}
               editor={editor}
               hintId={hintId}
+              applicationSelection
             />
           </>
         )}

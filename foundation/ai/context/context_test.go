@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+func TestPromptUsesCurrentToolAuthorizationWhenPermissionListIsOmitted(t *testing.T) {
+	prompt := (Context{Admin: true, OmitPermissions: true}).Prompt()
+	if strings.Contains(prompt, "permissions: none") || !strings.Contains(prompt, "Each call checks the current user's authorization.") {
+		t.Fatalf("omitted permissions should refer to current tools:\n%s", prompt)
+	}
+}
+
 func TestPromptRendersEntityBlock(t *testing.T) {
 	context := Context{
 		AccountName: "Ada", Username: "ada", DepartmentID: 3,

@@ -1,6 +1,10 @@
 package settings
 
 import (
+	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
+	"strconv"
+
 	"context"
 	"encoding/json"
 	"horizon/foundation/system/governance"
@@ -17,7 +21,7 @@ type Service struct{ *governance.Core }
 func New(c *governance.Core) *Service { return &Service{c} }
 func apiError(err *error) {
 	if *err != nil {
-		*err = governance.Problem(governance.Code(*err))
+		*err = governance.PublicError(*err)
 	}
 }
 func target(t governance.Target) *ConfigTarget {
@@ -189,10 +193,16 @@ func (s *Service) validate(ctx context.Context, p *identity.Principal, t governa
 	out := []*ChangeEntry{}
 	sensitive := false
 	seen := map[string]bool{}
-	for _, ch := range changes {
+	for i, ch := range changes {
 		d := s.Definition(ch.Key)
-		if d == nil || seen[ch.Key] || !governance.Has(d.Scopes, t.Kind) {
-			return nil, false, governance.Problem("invalid")
+		if d == nil {
+			return nil, false, contracts.Invalid("setting_unknown", fmt.Sprintf("changes[%d].key", i), "")
+		}
+		if seen[ch.Key] {
+			return nil, false, contracts.Invalid("setting_duplicate_key", fmt.Sprintf("changes[%d].key", i), "")
+		}
+		if !governance.Has(d.Scopes, t.Kind) {
+			return nil, false, contracts.Invalid("setting_scope", fmt.Sprintf("changes[%d].key", i), "")
 		}
 		seen[ch.Key] = true
 		sensitive = sensitive || d.Sensitive
@@ -289,8 +299,11 @@ func (s *Service) combined(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 				return nil, e
 			}
 			next, e := governance.Number(raw)
-			if e != nil || next > parent {
-				return nil, governance.Problem("invalid")
+			if e != nil {
+				return nil, contracts.Invalid("type", key, "integer")
+			}
+			if next > parent {
+				return nil, contracts.Invalid("maximum", key, strconv.FormatInt(parent, 10))
 			}
 		}
 		if key == "files.extensions" {
@@ -303,7 +316,7 @@ func (s *Service) combined(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 			}
 			for _, v := range next {
 				if !governance.Has(allowed, v) {
-					return nil, governance.Problem("invalid")
+					return nil, contracts.Invalid("file_extension_parent", "files.extensions", "")
 				}
 			}
 		}
@@ -461,7 +474,7 @@ func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *
 		return nil, err
 	}
 	if row.Domain != "settings" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("settings_version_required", "versionId", "")
 	}
 	p, err := identity.Current(ctx)
 	if err != nil {
@@ -587,7 +600,7 @@ func (s *Service) Reauthenticate(ctx context.Context, payload *ReauthenticatePay
 			return nil, e
 		}
 		if r.Domain != "settings" || r.Status != "draft" {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("settings_draft_required", "resourceId", "")
 		}
 		resource = r.ResourceKey
 	case "settings.rollback", "dictionaries.rollback":
@@ -600,11 +613,11 @@ func (s *Service) Reauthenticate(ctx context.Context, payload *ReauthenticatePay
 			return nil, e
 		}
 		if payload.Operation == "settings.rollback" && r.Domain != "settings" || payload.Operation == "dictionaries.rollback" && r.Domain == "settings" {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("version_domain_mismatch", "resourceId", "")
 		}
 		resource = r.ResourceKey
 	default:
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("verification_operation_unsupported", "operation", "")
 	}
 	revision, err := s.Revision(ctx, p.TenantID, resource)
 	if err != nil {

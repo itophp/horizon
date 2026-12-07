@@ -19,6 +19,7 @@ export function SpaceNavigation({
     >
       <Button
         variant={current === "files" ? "secondary" : "ghost"}
+        nativeButton={false}
         render={
           <Link
             to={`/drive/${space.id}`}
@@ -32,6 +33,7 @@ export function SpaceNavigation({
       {space.kind === "shared" && space.role === "admin" && (
         <Button
           variant={current === "members" ? "secondary" : "ghost"}
+          nativeButton={false}
           render={
             <Link
               to={`/drive/${space.id}/members`}
@@ -46,6 +48,7 @@ export function SpaceNavigation({
       {space.role !== "viewer" && (
         <Button
           variant={current === "trash" ? "secondary" : "ghost"}
+          nativeButton={false}
           render={
             <Link
               to={`/drive/${space.id}/trash`}

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.0.1
  */
 import type { CapabilityResultStatus } from "./capabilityResultStatus";
+import type { ValidationIssue } from "./validationIssue";
 
 /**
  * Uniform invocation result. Business failures are reported in status/errorCode, not as transport errors.
@@ -16,6 +17,7 @@ export interface CapabilityResult {
   errorCode: string;
   eventIds: string[];
   invocationId: string;
+  issue?: ValidationIssue;
   replayed: boolean;
   status: CapabilityResultStatus;
   traceId: string;

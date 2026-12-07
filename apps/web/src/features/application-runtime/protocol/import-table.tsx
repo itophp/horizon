@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { useId, useRef, useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +10,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DataTable, type AdminColumn } from "@/features/identity/shared";
+import {
+  DataTable,
+  errorText,
+  type AdminColumn,
+} from "@/features/identity/shared";
 import type { RuntimeFieldV2 } from "@/api/generated/runtime";
 import { RegisteredControl } from "../components";
 import type { Json } from "../expression";
@@ -248,7 +253,9 @@ function ImportCell({
         )}
       {issue && (
         <small id={id + "-error"} className="field-error">
-          {t("runtime:batchImport.errors." + issue)}
+          {typeof issue === "string"
+            ? t("runtime:batchImport.errors." + issue)
+            : errorText(new ApiError("invalid", 400, issue), t)}
         </small>
       )}
     </div>

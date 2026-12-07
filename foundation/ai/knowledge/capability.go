@@ -51,7 +51,7 @@ func (s *Store) search(ctx context.Context, in contracts.Input) (contracts.Outpu
 	}
 	query, _ := in["query"].(string)
 	if query == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "query", "")
 	}
 	limit := int32(6)
 	if value, ok := in["limit"].(float64); ok && value >= 1 && value <= 10 {

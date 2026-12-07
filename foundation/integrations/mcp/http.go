@@ -99,15 +99,15 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 				if len(req.Params.Arguments) > 0 {
 					err = json.Unmarshal(req.Params.Arguments, &input)
 				}
-				if err == nil && input == nil {
-					err = contracts.Problem("invalid")
+				if err != nil || input == nil {
+					err = contracts.Invalid("type", "input", "JSON object")
 				}
 				key := ""
 				if err == nil && d.Idempotency.Required {
 					if value, exists := req.Params.Meta["idempotencyKey"]; exists {
 						supplied, ok := value.(string)
 						if !ok || strings.TrimSpace(supplied) == "" || len(supplied) > 128 {
-							err = contracts.Problem("invalid")
+							err = contracts.Invalid("idempotencyKeyFormat", "_meta.idempotencyKey", "128")
 						} else {
 							digest := sha256.Sum256([]byte(supplied))
 							key = fmt.Sprintf("mcp:%d:%s:%x", p.Account.ID, p.IdentityBindingID, digest)
@@ -142,6 +142,14 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 					return nil, errors.New("audit_unavailable")
 				}
 				if err != nil {
+					if issue := contracts.IssueOf(err); issue != nil {
+						problem := map[string]any{"code": code, "issue": issue}
+						body, encErr := json.Marshal(problem)
+						if encErr != nil {
+							return nil, encErr
+						}
+						return &sdk.CallToolResult{IsError: true, StructuredContent: problem, Content: []sdk.Content{&sdk.TextContent{Text: string(body)}}}, nil
+					}
 					return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: code}}}, nil
 				}
 				data, err := json.Marshal(result)

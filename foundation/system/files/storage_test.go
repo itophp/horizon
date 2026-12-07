@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"horizon/foundation/kernel/capability/contracts"
 )
 
 func TestLocalStorageContainsPathsAndCleansFailedWrites(t *testing.T) {
@@ -45,6 +47,20 @@ func TestLocalStorageContainsPathsAndCleansFailedWrites(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(root, profile.Directory, "cancelled.tmp")); !os.IsNotExist(err) {
 		t.Fatal("partial upload remained", err)
+	}
+}
+
+func TestUploadFailureIdentifiesNameAndContentSeparately(t *testing.T) {
+	for _, tc := range []struct{ filename, field, reason string }{
+		{"../private.txt", "name", "fileName"},
+		{"document.pdf", "content", "fileContentMismatch"},
+	} {
+		_, _, err := detect(tc.filename, "attachment", []byte("private body"))
+		apiError(&err)
+		issue := contracts.IssueOf(err)
+		if contracts.Code(err) != "invalid" || issue == nil || issue.Field != tc.field || issue.Reason != tc.reason || issue.Constraint != "" {
+			t.Errorf("unexpected public error: %+v", issue)
+		}
 	}
 }
 

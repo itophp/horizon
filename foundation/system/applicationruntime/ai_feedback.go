@@ -116,17 +116,17 @@ func aiFeedbackPatch(in contracts.Input) ([]byte, []string, string, error) {
 	switch signal {
 	case "displayed", "regenerated":
 		if len(entries) != 0 || submission != "" || rating != "" || reason != "" {
-			return nil, nil, "", contracts.Problem("invalid")
+			return nil, nil, "", contracts.Invalid("runtime_feedback_display", "signal", "")
 		}
 		patch[signal] = true
 	case "rating":
 		if len(entries) != 0 || submission != "" || rating == "" || reason != "" && rating != "issue" {
-			return nil, nil, "", contracts.Problem("invalid")
+			return nil, nil, "", contracts.Invalid("runtime_feedback_rating", "rating", "")
 		}
 		patch["rating"] = map[string]string{"value": rating, "reason": reason}
 	case "applied", "submitted":
 		if len(entries) == 0 || rating != "" || reason != "" || (signal == "submitted") != (submission != "") {
-			return nil, nil, "", contracts.Problem("invalid")
+			return nil, nil, "", contracts.Invalid("runtime_feedback_submission", "fields", "")
 		}
 		kind = "form"
 		for _, entry := range entries {
@@ -134,13 +134,13 @@ func aiFeedbackPatch(in contracts.Input) ([]byte, []string, string, error) {
 			field, outcome := item["field"].(string), item["outcome"].(string)
 			key := signal + ":" + field
 			if _, duplicate := patch[key]; duplicate || (signal == "applied") != (outcome == "manual" || outcome == "automatic") {
-				return nil, nil, "", contracts.Problem("invalid")
+				return nil, nil, "", contracts.Invalid("runtime_feedback_outcome", "fields", "")
 			}
 			fields = append(fields, field)
 			patch[key] = outcome
 		}
 	default:
-		return nil, nil, "", contracts.Problem("invalid")
+		return nil, nil, "", contracts.Invalid("enum", "signal", "displayed, regenerated, rating, applied, submitted")
 	}
 	data, err := json.Marshal(patch)
 	return data, fields, kind, err

@@ -3,7 +3,18 @@ package design
 import . "goa.design/goa/v3/dsl"
 
 var SessionCookie = APIKeySecurity("browser_session", func() { Description("HttpOnly session cookie; writes additionally require Origin and X-CSRF-Token") })
-var IAMProblem = Type("IAMProblem", func() { Attribute("code", String, func() { Meta("struct:error:name") }); Required("code") })
+var ValidationIssue = Type("ValidationIssue", func() {
+	Description("Public validation reason. Field paths and constraints describe the contract and never contain submitted values.")
+	Attribute("reason", String)
+	Attribute("field", String)
+	Attribute("constraint", String)
+	Required("reason")
+})
+var IAMProblem = Type("IAMProblem", func() {
+	Attribute("code", String, func() { Meta("struct:error:name") })
+	Attribute("issue", ValidationIssue)
+	Required("code")
+})
 var Grant = Type("PermissionGrant", func() {
 	Attribute("permission", String, func() { MinLength(1); MaxLength(80) })
 	Attribute("effect", String, func() { Enum("allow", "deny") })
@@ -134,7 +145,7 @@ func roleFields() {
 	Attribute("code", String, func() { Pattern("^[A-Za-z0-9_-]{2,40}$") })
 	Attribute("description", String, func() { MaxLength(500) })
 	Attribute("status", String, func() { Enum("active", "inactive") })
-	Attribute("grants", ArrayOf(Grant), func() { MaxLength(100) })
+	Attribute("grants", ArrayOf(Grant))
 	Required("name", "code", "description", "status", "grants")
 }
 

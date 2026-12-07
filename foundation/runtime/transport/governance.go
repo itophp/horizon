@@ -51,7 +51,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	if f == nil {
 		f = files.New(core)
 	}
-	brandinghttp.Mount(mux, brandinghttp.New(genbranding.NewEndpoints(brandingProjection{inner: &files.Branding{Files: f}}), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, nil))
+	brandinghttp.Mount(mux, brandinghttp.New(genbranding.NewEndpoints(brandingProjection{inner: &files.Branding{Files: f}}), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
 
 	// The MCP protocol endpoint is not a business command: it authenticates a
 	// token and then invokes capabilities like any other adapter.
@@ -136,7 +136,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 					if result.ErrorCode == "" {
 						return contracts.Problem("unavailable")
 					}
-					return contracts.Problem(result.ErrorCode)
+					return result.Problem()
 				}
 				return nil
 			}})
@@ -152,7 +152,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 				if result.ErrorCode == "" {
 					return contracts.Problem("unavailable")
 				}
-				return contracts.Problem(result.ErrorCode)
+				return result.Problem()
 			}
 			return nil
 		})
@@ -201,9 +201,9 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	relay := outbox.NewRelay(core.Pool, hub)
 	memoryConsumer := memorysystem.NewConsumer(core.Pool)
 
-	capabilityhttp.Mount(mux, capabilityhttp.New(gencapability.NewEndpoints(newCapability(dispatcher, catalog)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, nil))
-	aihttp.Mount(mux, aihttp.New(genai.NewEndpoints(newAI(agentService)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, nil))
-	assistanthttp.Mount(mux, assistanthttp.New(genassistant.NewEndpoints(newAssistant(assistantservice.New(core), agentService, knowledgeService)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, nil))
+	capabilityhttp.Mount(mux, capabilityhttp.New(gencapability.NewEndpoints(newCapability(dispatcher, catalog)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
+	aihttp.Mount(mux, aihttp.New(genai.NewEndpoints(newAI(agentService)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
+	assistanthttp.Mount(mux, assistanthttp.New(genassistant.NewEndpoints(newAssistant(assistantservice.New(core), agentService, knowledgeService)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
 
 	workers := append(app.PlatformWorkers(core), registration.Workers...)
 	var once sync.Once

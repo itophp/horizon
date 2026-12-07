@@ -9,6 +9,79 @@ const literalText = (node) =>
   node?.type === "Literal" &&
   typeof node.value === "string" &&
   node.value.trim().length > 0;
+
+function unwrapIssue(node) {
+  while (
+    [
+      "TSAsExpression",
+      "TSSatisfiesExpression",
+      "TSNonNullExpression",
+      "TSTypeAssertion",
+    ].includes(node?.type)
+  )
+    node = node.expression;
+  return node;
+}
+
+function emptyReason(value) {
+  const node = unwrapIssue(value);
+  if (!node || (node.type === "Identifier" && node.name === "undefined"))
+    return true;
+  if (node.type === "Literal")
+    return typeof node.value !== "string" || !node.value.trim();
+  return (
+    node.type === "TemplateLiteral" &&
+    !node.expressions.length &&
+    !node.quasis[0].value.cooked?.trim()
+  );
+}
+
+function missingIssue(value, previouslyMissing = true) {
+  const issue = unwrapIssue(value);
+  if (
+    !issue ||
+    issue.type === "Literal" ||
+    issue.type === "ArrayExpression" ||
+    emptyReason(issue)
+  )
+    return previouslyMissing;
+  if (issue.type !== "ObjectExpression") return false;
+  // Later properties win. A spread or computed key may carry a forwarded reason.
+  let missing = previouslyMissing;
+  for (const property of issue.properties) {
+    if (property.type === "SpreadElement")
+      missing = missingIssue(property.argument, missing);
+    else if (property.computed && property.key.type !== "Literal")
+      missing = missing && emptyReason(property.value);
+    else if ((property.key.name ?? property.key.value) === "reason")
+      missing = emptyReason(property.value);
+  }
+  return missing;
+}
+
+export const validationCause = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      missing:
+        "Keep the specific validation reason when constructing a user-facing error.",
+    },
+  },
+  create(context) {
+    return {
+      NewExpression(node) {
+        const [code, , issue] = node.arguments;
+        if (code?.type !== "Literal" || code.value !== "invalid") return;
+        if (
+          node.callee.name === "Error" ||
+          (node.callee.name === "ApiError" && missingIssue(issue))
+        )
+          context.report({ node, messageId: "missing" });
+      },
+    };
+  },
+};
 export const i18nText = {
   meta: {
     type: "problem",

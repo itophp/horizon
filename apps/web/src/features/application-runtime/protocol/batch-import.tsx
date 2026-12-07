@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { readFileBase64 } from "@/components/shared/read-file";
@@ -61,7 +63,7 @@ export function BatchImport({
   const [replacement, setReplacement] = useState<DraftRow[]>();
   const [onlyIssues, setOnlyIssues] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const rawFields = props.fields ?? emptyFields;
   const fields = useMemo(() => {
     const parsed = runtimeFieldV2Schema.array().safeParse(rawFields);
@@ -110,7 +112,7 @@ export function BatchImport({
 
   async function request(event: string, input: object) {
     let result: unknown;
-    let failure = "unavailable";
+    let failure = new ApiError("unavailable", 503);
     const ok = await emit(event, input, {
       ephemeral: true,
       ...(event !== "submit" && {
@@ -118,11 +120,11 @@ export function BatchImport({
           result = data;
         },
       }),
-      onError: (code) => {
-        failure = code;
+      onError: (code, cause) => {
+        failure = cause ?? new ApiError(code, 400);
       },
     });
-    if (!ok) throw new Error(failure);
+    if (!ok) throw failure;
     return result;
   }
 
@@ -134,7 +136,13 @@ export function BatchImport({
     try {
       await action();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "unavailable");
+      setError(
+        cause instanceof ApiError
+          ? cause
+          : cause instanceof Error
+            ? cause.message
+            : "unavailable",
+      );
     } finally {
       setParsing(undefined);
       setBusy(false);
@@ -153,9 +161,7 @@ export function BatchImport({
       setParsing(mode);
       if (!/\.xlsx$/i.test(file.name)) throw new Error("excel_invalid");
       if (file.size > maxFileBytes) throw new Error("excel_limit");
-      const content = await readFileBase64(file).catch(() => {
-        throw new Error("excel_invalid");
-      });
+      const content = await readFileBase64(file);
       const parsed = workbookResult.safeParse(
         await request("parse", {
           content,
@@ -226,10 +232,11 @@ export function BatchImport({
       </FieldError>
     );
   }
+  const errorCode = error instanceof ApiError ? error.code : error;
   const errorKey =
-    error === "conflict" && typeof props.conflictKey === "string"
+    errorCode === "conflict" && typeof props.conflictKey === "string"
       ? props.conflictKey
-      : "runtime:batchImport.errors." + error;
+      : "runtime:batchImport.errors." + errorCode;
   return (
     <section className="runtime-import" aria-label={label("title")}>
       <Input
@@ -327,7 +334,14 @@ export function BatchImport({
       )}
       {error && (
         <FieldError className="field-error">
-          {t(errorKey, { defaultValue: label("errors.unavailable") })}
+          {error instanceof ApiError && error.issue
+            ? errorText(error, t)
+            : t(errorKey, {
+                defaultValue:
+                  error instanceof ApiError
+                    ? errorText(error, t)
+                    : label("errors.unavailable"),
+              })}
         </FieldError>
       )}
       {replacement && (

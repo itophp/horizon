@@ -8,6 +8,7 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/plugin"
 	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 )
 
 //go:embed plugin.yaml
@@ -15,10 +16,11 @@ var manifestYAML []byte
 
 // installation is the persistent deployment key for the identity application.
 const installation = "system.identity"
-const runtimeVersion = "2.3.2"
+const runtimeVersion = "2.3.3"
 
 type Plugin struct {
 	IAM *identity.Service
+	DB  dbgen.DBTX
 }
 
 func (Plugin) Manifest() plugin.Manifest {

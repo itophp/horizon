@@ -44,7 +44,7 @@ func (s *Service) CreateAccount(ctx context.Context, payload *AccountInput) (*ge
 	}
 	hash, err := HashPassword(payload.Password)
 	if err != nil {
-		return nil, problem("invalid")
+		return nil, safe(err)
 	}
 	id, err := s.repo.q.IAMCreateAccount(ctx, dbgen.IAMCreateAccountParams{
 		TenantID: actor.TenantID, Username: payload.Username,
@@ -62,12 +62,15 @@ func (s *Service) CreateAccount(ctx context.Context, payload *AccountInput) (*ge
 func validateAccountProfile(payload *AccountInput) error {
 	payload.Username = strings.ToLower(strings.TrimSpace(payload.Username))
 	payload.FullName = strings.TrimSpace(payload.FullName)
-	if !invitationUsername.MatchString(payload.Username) || payload.FullName == "" {
-		return problem("invalid")
+	if !invitationUsername.MatchString(payload.Username) {
+		return invalid("usernameFormat", "username", "")
+	}
+	if payload.FullName == "" {
+		return invalid("required", "fullName", "")
 	}
 	if payload.Email != "" {
 		if _, err := mail.ParseAddress(payload.Email); err != nil {
-			return problem("invalid")
+			return invalid("format", "email", "email")
 		}
 	}
 	return nil
@@ -98,7 +101,7 @@ func (s *Service) UpdateAccount(ctx context.Context, payload *AccountInput) (*ge
 		}
 		passwordHash, err = HashPassword(payload.Password)
 		if err != nil {
-			return nil, problem("invalid")
+			return nil, safe(err)
 		}
 	}
 	_, err = s.repo.q.IAMUpdateAccountLogin(ctx, dbgen.IAMUpdateAccountLoginParams{

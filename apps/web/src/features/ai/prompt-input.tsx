@@ -5,6 +5,8 @@ import {
   invalidAIAttachment,
 } from "@/components/shared/ai-composer";
 import { InputGroupButton } from "@/components/ui/input-group";
+import { ChoiceSelect } from "@/components/shared/choice-select";
+import type { AIWorkbenchAgent } from "@/api/generated/models";
 
 export function PromptInput({
   draft,
@@ -13,6 +15,10 @@ export function PromptInput({
   onFileChange,
   busy,
   blocked,
+  agents,
+  agentRef,
+  agentSelectionChanged,
+  onAgentChange,
   onSend,
   onStop,
 }: {
@@ -22,12 +28,20 @@ export function PromptInput({
   onFileChange: (file: File | undefined) => void;
   busy: boolean;
   blocked: boolean;
+  agents?: AIWorkbenchAgent[];
+  agentRef: string | null;
+  agentSelectionChanged: boolean;
+  onAgentChange: (ref: string) => void;
   onSend: (value: string) => void;
   onStop: () => void;
 }) {
   const { t } = useTranslation("ai");
   const submitDisabled =
-    busy || blocked || (!draft.trim() && !file) || invalidAIAttachment(file);
+    busy ||
+    blocked ||
+    !agentRef ||
+    (!draft.trim() && !file) ||
+    invalidAIAttachment(file);
   const submit = () => {
     if (!submitDisabled) onSend(draft);
   };
@@ -54,26 +68,52 @@ export function PromptInput({
         onSubmit={submit}
         submitDisabled={submitDisabled}
         action={
-          busy ? (
-            <InputGroupButton
-              size="icon-sm"
-              variant="outline"
-              onClick={onStop}
-              aria-label={t("workbench.stop")}
-            >
-              <Square className="size-3.5" />
-            </InputGroupButton>
-          ) : (
-            <InputGroupButton
-              type="submit"
-              size="icon-sm"
-              variant="default"
-              disabled={submitDisabled}
-              aria-label={t("workbench.send")}
-            >
-              <ArrowUp />
-            </InputGroupButton>
-          )
+          <div className="flex min-w-0 max-w-[65%] items-center gap-2">
+            <ChoiceSelect
+              className="max-w-56"
+              aria-label={t("workbench.agent")}
+              value={agentRef}
+              placeholder={
+                !agents?.length
+                  ? t(
+                      agents
+                        ? "workbench.noPublishedAgents"
+                        : "workbench.agent",
+                    )
+                  : agentSelectionChanged
+                    ? t("workbench.chooseAgentAgain")
+                    : undefined
+              }
+              disabled={busy || !agents?.length}
+              onChange={onAgentChange}
+              options={(agents ?? []).map((agent) => ({
+                value: agent.ref,
+                label: agent.name,
+              }))}
+            />
+            {busy ? (
+              <InputGroupButton
+                size="icon-sm"
+                className="shrink-0"
+                variant="outline"
+                onClick={onStop}
+                aria-label={t("workbench.stop")}
+              >
+                <Square className="size-3.5" />
+              </InputGroupButton>
+            ) : (
+              <InputGroupButton
+                type="submit"
+                size="icon-sm"
+                className="shrink-0"
+                variant="default"
+                disabled={submitDisabled}
+                aria-label={t("workbench.send")}
+              >
+                <ArrowUp />
+              </InputGroupButton>
+            )}
+          </div>
         }
       />
     </form>

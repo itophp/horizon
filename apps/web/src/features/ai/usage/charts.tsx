@@ -1,182 +1,93 @@
-import { ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { AiUsageSeriesOutput } from "@/api/generated/capability-ai-config";
+import { RuntimeChart } from "@/features/application-runtime/protocol/shadcn-chart";
+import { usageLabel } from "./controls";
 
 export type UsageBucket = AiUsageSeriesOutput["items"][number];
+export const usageMeasures = [
+  "tokens",
+  "requests",
+  "runs",
+  "cacheSplit",
+  "cacheRate",
+] as const;
+export type UsageMeasure = (typeof usageMeasures)[number];
 
 export function UsageChart({
   rows,
   label,
-  title,
-  inputLabel,
-  outputLabel,
-  countLabel,
-  otherLabel,
-  unknownLabel,
-  timeLabel,
-  dataLabel,
-  chartDescription,
+  titleKey,
   onSelect,
-  measure,
-  format,
+  measure = "tokens",
+  horizontal = false,
 }: {
   rows: UsageBucket[];
   label: (item: UsageBucket) => string;
-  title: string;
-  inputLabel: string;
-  outputLabel: string;
-  countLabel: string;
-  otherLabel: string;
-  unknownLabel: string;
-  timeLabel: string;
-  dataLabel: string;
-  chartDescription: string;
-  onSelect: (item: UsageBucket) => void;
-  measure: "tokens" | "requests" | "runs";
-  format: (value: number) => string;
+  titleKey: string;
+  onSelect?: (item: UsageBucket) => void;
+  measure?: UsageMeasure;
+  horizontal?: boolean;
 }) {
-  const config = {
-    inputTokens: { label: inputLabel, color: "var(--chart-1)" },
-    outputTokens: { label: outputLabel, color: "var(--chart-2)" },
-    otherTokens: { label: otherLabel, color: "var(--chart-3)" },
-    [measure === "tokens" ? "totalTokens" : measure]: {
-      label: countLabel,
-      color: "var(--chart-1)",
-    },
-  } satisfies ChartConfig;
+  const tokens = measure === "tokens";
+  const stackedTokens = tokens && !horizontal;
+  const cacheSplit = measure === "cacheSplit";
+  const cacheRate = measure === "cacheRate";
   const data = rows.map((row) => ({
-    ...row,
     label: label(row),
+    requests: row.requests,
+    runs: row.runs,
+    totalTokens: row.requests && !row.measured ? null : row.totalTokens,
     inputTokens: row.requests && !row.inputMeasured ? null : row.inputTokens,
     outputTokens: row.requests && !row.outputMeasured ? null : row.outputTokens,
+    cachedTokens: row.cachedTokens,
+    uncachedTokens: row.uncachedTokens,
+    cacheRate: row.cacheRate,
     otherTokens: Math.max(
       0,
       row.totalTokens - row.inputTokens - row.outputTokens,
     ),
   }));
-  const hasOther = data.some((row) => row.otherTokens > 0);
-  const valueKeys =
-    measure === "tokens"
-      ? ["inputTokens", "outputTokens", ...(hasOther ? ["otherTokens"] : [])]
-      : [measure];
-
+  const series = stackedTokens
+    ? [
+        { field: "inputTokens", labelKey: usageLabel("input") },
+        { field: "outputTokens", labelKey: usageLabel("output") },
+        ...(data.some((row) => row.otherTokens > 0)
+          ? [{ field: "otherTokens", labelKey: usageLabel("otherTokens") }]
+          : []),
+      ]
+    : cacheSplit
+      ? [
+          { field: "cachedTokens", labelKey: usageLabel("cached") },
+          { field: "uncachedTokens", labelKey: usageLabel("uncached") },
+        ]
+      : [
+          {
+            field: tokens ? "totalTokens" : measure,
+            labelKey: usageLabel(tokens ? "total" : measure),
+          },
+        ];
   return (
-    <section aria-label={title} className="grid min-w-0 gap-3">
-      <p className="text-xs text-muted-foreground">{chartDescription}</p>
-      <ChartContainer config={config} className="h-[290px] w-full">
-        <BarChart accessibilityLayer data={data} margin={{ right: 12 }}>
-          <CartesianGrid vertical={false} />
-          <XAxis
-            dataKey="label"
-            tickLine={false}
-            axisLine={false}
-            minTickGap={22}
-          />
-          <YAxis
-            tickFormatter={(value: number) => format(value)}
-            width={68}
-            tickLine={false}
-            axisLine={false}
-            allowDecimals={false}
-          />
-          <ChartTooltip content={<ChartTooltipContent />} />
-          <ChartLegend content={<ChartLegendContent />} />
-          {valueKeys.map((key) => (
-            <Bar
-              key={key}
-              dataKey={key}
-              stackId="usage"
-              fill={`var(--color-${key})`}
-              isAnimationActive={false}
-              cursor="pointer"
-              onClick={(entry) => {
-                const item = rows.find(
-                  (row) => row.bucket === entry.payload?.bucket,
-                );
-                if (item) onSelect(item);
-              }}
-            />
-          ))}
-        </BarChart>
-      </ChartContainer>
-      <Collapsible className="text-sm">
-        <CollapsibleTrigger render={<Button variant="ghost" />}>
-          <ChevronDown aria-hidden />
-          {dataLabel}
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{timeLabel}</TableHead>
-                {measure === "tokens" && (
-                  <>
-                    <TableHead className="text-right">{inputLabel}</TableHead>
-                    <TableHead className="text-right">{outputLabel}</TableHead>
-                  </>
-                )}
-                <TableHead className="text-right">{countLabel}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.bucket}>
-                  <TableCell>
-                    <Button
-                      variant="link"
-                      className="underline underline-offset-4"
-                      onClick={() => onSelect(row)}
-                    >
-                      {label(row)}
-                    </Button>
-                  </TableCell>
-                  {measure === "tokens" && (
-                    <>
-                      <TableCell className="text-right tabular-nums">
-                        {row.requests && !row.inputMeasured
-                          ? unknownLabel
-                          : format(row.inputTokens)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {row.requests && !row.outputMeasured
-                          ? unknownLabel
-                          : format(row.outputTokens)}
-                      </TableCell>
-                    </>
-                  )}
-                  <TableCell className="text-right tabular-nums">
-                    {format(
-                      row[measure === "tokens" ? "totalTokens" : measure],
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CollapsibleContent>
-      </Collapsible>
-    </section>
+    <RuntimeChart
+      props={{
+        labelKey: titleKey,
+        variant: "bar",
+        series,
+        stacked: stackedTokens || cacheSplit,
+      }}
+      data={data}
+      horizontal={horizontal}
+      unknownLabelKey={usageLabel("unknown")}
+      numberFormatOptions={
+        cacheRate ? { style: "percent", maximumFractionDigits: 1 } : undefined
+      }
+      valueDomain={cacheRate ? [0, 1] : undefined}
+      tableTotal={
+        stackedTokens
+          ? { field: "totalTokens", labelKey: usageLabel("total") }
+          : undefined
+      }
+      readOnly={false}
+      emit={() => undefined}
+      onSelectRow={onSelect && ((index) => onSelect(rows[index]))}
+    />
   );
 }

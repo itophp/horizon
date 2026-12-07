@@ -17,7 +17,11 @@ func (m *Module) batchEntry() registry.Entry {
 	d := writeBase("project.task.assign.batch", "Assign selected tasks", "Bounded non-atomic task assignment through the Gateway.", "project_task", WritePermission, "project.task.assignment_batch.completed")
 	d.Layer = contracts.LayerOrchestration
 	d.Input = contracts.Object(map[string]*contracts.Schema{"ids": {Type: "array", Items: projectIDSchema(), MinItems: &min, MaxItems: &max}, "assigneeId": contracts.Int(0, 1<<53), "operationId": contracts.Str(1, 100)}, "ids", "assigneeId", "operationId")
-	d.Output = contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "status": {Type: "string"}, "errorCode": {Type: "string"}, "invocationId": {Type: "string"}}, "id", "status", "errorCode", "invocationId")}}, "items")
+	item := contracts.Object(map[string]*contracts.Schema{
+		"id": {Type: "integer"}, "status": contracts.Text(), "errorCode": contracts.Text(), "invocationId": contracts.Text(),
+		"issue": contracts.ValidationIssueSchema(),
+	}, "id", "status", "errorCode", "invocationId")
+	d.Output = contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: item}}, "items")
 	return registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 		if m.Invoke == nil {
 			return contracts.Output{}, contracts.Problem("unavailable")
@@ -39,9 +43,11 @@ func (m *Module) batchEntry() registry.Entry {
 			if ctx.Err() == nil {
 				key := contracts.Digest(contracts.Input{"tenant": p.TenantID, "account": p.Account.ID, "operation": in["operationId"], "id": id, "assignee": in["assigneeId"]})
 				result, err := m.Invoke(ctx, "project.task.assign", "1.0.0", contracts.Input{"id": id, "assigneeId": in["assigneeId"]}, key)
+				var issue *contracts.ValidationIssue
 				if err != nil {
 					row["status"] = "failed"
 					row["errorCode"] = contracts.Code(err)
+					issue = contracts.IssueOf(err)
 					if row["errorCode"] == "" {
 						row["errorCode"] = "internal"
 					}
@@ -49,6 +55,10 @@ func (m *Module) batchEntry() registry.Entry {
 					row["status"] = string(result.Status)
 					row["errorCode"] = result.ErrorCode
 					row["invocationId"] = result.InvocationID
+					issue = result.Issue
+				}
+				if issue != nil {
+					row["issue"] = map[string]any{"reason": issue.Reason, "field": issue.Field, "constraint": issue.Constraint}
 				}
 			}
 			rows = append(rows, row)

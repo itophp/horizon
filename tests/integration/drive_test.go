@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"horizon/applications/drive"
+	identityapp "horizon/applications/identity"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
@@ -43,7 +44,8 @@ func newDriveHarness(t *testing.T) *projectHarness {
 	core := governance.New(h.pool, h.iam, governance.Options{StorageRoot: t.TempDir()})
 	driveModule := drive.NewWithFiles(h.pool, files.New(core))
 	driveModule.AttachIdentity(h.iam)
-	catalog := registry.New(driveModule.Entries())
+	identityModule := identityapp.Plugin{IAM: h.iam, DB: h.pool}
+	catalog := registry.New(append(driveModule.Entries(), identityModule.Entries()...))
 	h.iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
@@ -273,19 +275,9 @@ func TestDriveDepartmentAndAccountGrants(t *testing.T) {
 	if _, err := h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=overrides || '[{"permission":"drive.file.upload","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, owner.id); err != nil {
 		t.Fatal(err)
 	}
-	var departmentID int64
-	if err := h.pool.QueryRow(t.Context(), `
-		WITH department AS (
-			INSERT INTO identity_departments(tenant_id, organization_id, name, code, status)
-			SELECT tenant_id, id, 'Drive sharing', 'DRIVE-SHARING', 'active'
-			FROM identity_organizations WHERE tenant_id = 'tenant-a'
-			RETURNING tenant_id, organization_id, id
-		)
-		INSERT INTO identity_department_memberships(tenant_id, account_id, organization_id, department_id)
-		SELECT tenant_id, $1, organization_id, id FROM department
-		RETURNING department_id`, member.id).Scan(&departmentID); err != nil {
-		t.Fatal(err)
-	}
+	departmentID := createMembershipTestDepartment(t, h, h.root, "Drive sharing", "DRIVE-SHARING").ID
+	membership := map[string]any{"accountId": member.id, "departmentId": departmentID}
+	h.ok(t, h.root, "identity.departmentMembership.add", membership)
 	space := rowID(t, h.ok(t, owner, "drive.space.create", map[string]any{"name": "Department"}))
 	departmentGrant := rowID(t, h.ok(t, owner, "drive.member.add", map[string]any{"spaceId": space, "targetType": "department", "targetId": departmentID, "role": "viewer"}))
 	accountGrant := rowID(t, h.ok(t, owner, "drive.member.add", map[string]any{"spaceId": space, "targetType": "account", "targetId": member.id, "role": "editor"}))
@@ -340,6 +332,14 @@ func TestDriveDepartmentAndAccountGrants(t *testing.T) {
 	}
 	if got := role(); got != "viewer" {
 		t.Fatalf("active department should restore the current grant, got %q", got)
+	}
+	h.ok(t, h.root, "identity.departmentMembership.remove", membership)
+	if got := role(); got != "" {
+		t.Fatalf("removed department member retains role %q", got)
+	}
+	h.ok(t, h.root, "identity.departmentMembership.add", membership)
+	if got := role(); got != "viewer" {
+		t.Fatalf("rejoined department member did not regain the current grant, got %q", got)
 	}
 	h.ok(t, owner, "drive.member.remove", map[string]any{"spaceId": space, "memberId": departmentGrant})
 	if got := role(); got != "" {

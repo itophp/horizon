@@ -97,7 +97,7 @@ func dateValue(in contracts.Input, key string) (pgtype.Date, error) {
 	}
 	parsed, err := time.Parse("2006-01-02", raw)
 	if err != nil {
-		return pgtype.Date{}, contracts.Problem("invalid")
+		return pgtype.Date{}, contracts.Invalid("format", key, "YYYY-MM-DD")
 	}
 	return pgtype.Date{Time: parsed, Valid: true}, nil
 }
@@ -141,6 +141,36 @@ func boundedLimit(in contracts.Input, fallback, max int32) int32 {
 		return max
 	}
 	return value
+}
+
+// projectCheckError projects only known database rules onto public fields.
+func projectCheckError(name string) error {
+	switch name {
+	case "projects_priority_check", "project_plans_priority_check", "project_tasks_priority_check":
+		return contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
+	case "projects_status_check":
+		return contracts.Invalid("enum", "status", strings.Join(projectStates, ", "))
+	case "project_plans_status_check":
+		return contracts.Invalid("enum", "status", strings.Join(planStates, ", "))
+	case "project_tasks_status_check":
+		return contracts.Invalid("enum", "status", strings.Join(taskStates, ", "))
+	case "project_plans_plan_type_check":
+		return contracts.Invalid("enum", "planType", strings.Join(planTypes, ", "))
+	case "projects_code_check":
+		return contracts.Invalid("lengthRange", "code", "1–32")
+	case "projects_name_check":
+		return contracts.Invalid("lengthRange", "name", "1–120")
+	case "project_task_briefs_summary_check":
+		return contracts.Invalid("lengthRange", "summary", "1–4000")
+	case "project_tasks_title_check", "project_plans_title_check":
+		return contracts.Invalid("lengthRange", "title", "1–200")
+	case "project_tasks_description_check":
+		return contracts.Invalid("maxLength", "description", "20000")
+	case "project_plans_content_check":
+		return contracts.Invalid("maxLength", "content", "20000")
+	default:
+		return contracts.Invalid("projectCheck", "", "")
+	}
 }
 
 func allowed(value string, allowed ...string) bool {

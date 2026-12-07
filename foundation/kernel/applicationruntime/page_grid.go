@@ -14,19 +14,19 @@ func WithPageGrid(app ApplicationV2) ApplicationV2 {
 	protocol.Pages = slices.Clone(protocol.Pages)
 	for i := range protocol.Pages {
 		page := &protocol.Pages[i]
-		page.Root = pageGrid(page.Root)
+		page.Root = pageGrid(page.Root, page.LayoutVersion)
 	}
 	app.Protocol = &protocol
 	return app
 }
 
-func pageGrid(root Node) Node {
+func pageGrid(root Node, version string) Node {
 	if root.Layout == nil || root.Layout.Props.GridColumns != nil {
 		return root
 	}
 	layout := *root.Layout
 	props := layout.Props
-	if (layout.Kind != "grid" && layout.Kind != "stack") || props.Columns != "" || props.Rows != "" ||
+	if (layout.Kind != "grid" && (layout.Kind != "stack" || version == CurrentLayoutVersion)) || props.Columns != "" || props.Rows != "" ||
 		props.Areas != "" || props.Justify != "" || props.Align != "" || len(props.Responsive) != 0 {
 		// A custom page layout is one full-width region of the platform grid.
 		return Node{Type: "layout", Layout: &LayoutSpec{

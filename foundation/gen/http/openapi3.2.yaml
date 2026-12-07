@@ -320,6 +320,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Placeat laborum necessitatibus dolor libero non omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -328,6 +332,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Alias natus voluptatem velit ut et impedit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -336,6 +344,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ducimus ratione dolore nemo molestiae asperiores et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -344,6 +356,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Corporis iusto ut nisi officiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/admin/temporary-access:
@@ -489,6 +505,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nihil modi adipisci id.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -497,6 +517,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sequi exercitationem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -505,6 +529,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aliquam dolorem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -513,6 +541,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sunt aperiam qui velit veritatis quam corporis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -521,6 +553,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Possimus voluptatem mollitia aut magni assumenda.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -529,6 +565,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Molestiae provident asperiores nesciunt tempore.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -537,6 +577,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui magni voluptatem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
         post:
@@ -610,6 +654,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nam amet earum ut ea natus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -618,6 +666,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Consequatur quis officiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -626,6 +678,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Est optio nulla iste.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -634,6 +690,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aut accusamus eligendi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -642,6 +702,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Suscipit qui deleniti quisquam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -650,6 +714,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Atque ut omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -658,6 +726,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Facere assumenda.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/admin/temporary-access/{id}/cancel:
@@ -725,6 +797,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eveniet ea corporis culpa non.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -733,6 +809,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Impedit mollitia impedit dicta et pariatur nisi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -741,6 +821,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Delectus ut blanditiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -749,6 +833,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Iure voluptatum similique accusamus qui saepe.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -757,6 +845,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et maiores ad consequatur est nostrum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -765,6 +857,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quis quis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -773,6 +869,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nam suscipit id aut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/admin/temporary-access/{id}/review:
@@ -867,6 +967,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Recusandae blanditiis nulla.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -875,6 +979,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Harum nam mollitia consequuntur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -883,6 +991,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolores non.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -891,6 +1003,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sint eos sit qui.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -899,6 +1015,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aspernatur qui quisquam architecto expedita.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -907,6 +1027,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolore architecto et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -915,6 +1039,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aut eum cum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/admin/temporary-access/{id}/revoke:
@@ -982,6 +1110,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolor qui omnis nam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -990,6 +1122,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Fuga at.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -998,6 +1134,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Deleniti id earum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -1006,6 +1146,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et maiores qui et animi quae qui.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -1014,6 +1158,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui excepturi id voluptatem pariatur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -1022,6 +1170,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eum sed voluptates.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -1030,6 +1182,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Accusantium neque fugiat veniam ab.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/conversations:
@@ -1118,6 +1274,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et nemo suscipit in.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -1126,6 +1286,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Debitis voluptate qui officiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -1134,6 +1298,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Non et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -1142,6 +1310,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Placeat et suscipit rerum sapiente labore.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -1150,6 +1322,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Labore voluptate nesciunt enim ipsa.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -1158,6 +1334,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Libero repellendus ullam eaque eligendi sunt.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/conversations/{sessionId}:
@@ -1211,6 +1391,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eum consequatur voluptate necessitatibus voluptas deleniti fugit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -1219,6 +1403,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Possimus nemo nisi maiores magnam suscipit voluptatem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -1227,6 +1415,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et ut id qui.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -1235,6 +1427,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Recusandae qui qui molestiae incidunt.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -1243,6 +1439,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Fugiat repudiandae aut aut aut et quaerat.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -1251,6 +1451,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et ea odio cupiditate repellendus sit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/runs:
@@ -1338,6 +1542,10 @@ paths:
                                           traceId: Eum aut.
                                           triggerDepth: 3328960312055392617
                                           version: Asperiores voluptatum blanditiis.
+                                      issue:
+                                        constraint: Fugiat deleniti.
+                                        field: Voluptatem placeat quo.
+                                        reason: Et eum rem amet.
                                       model: Aut aut ullam animi recusandae vel nihil.
                                       origin: api
                                       promptTokens: 1254517976634839703
@@ -1395,6 +1603,10 @@ paths:
                                           traceId: Eum aut.
                                           triggerDepth: 3328960312055392617
                                           version: Asperiores voluptatum blanditiis.
+                                      issue:
+                                        constraint: Fugiat deleniti.
+                                        field: Voluptatem placeat quo.
+                                        reason: Et eum rem amet.
                                       model: Aut aut ullam animi recusandae vel nihil.
                                       origin: api
                                       promptTokens: 1254517976634839703
@@ -1452,6 +1664,10 @@ paths:
                                           traceId: Eum aut.
                                           triggerDepth: 3328960312055392617
                                           version: Asperiores voluptatum blanditiis.
+                                      issue:
+                                        constraint: Fugiat deleniti.
+                                        field: Voluptatem placeat quo.
+                                        reason: Et eum rem amet.
                                       model: Aut aut ullam animi recusandae vel nihil.
                                       origin: api
                                       promptTokens: 1254517976634839703
@@ -1510,6 +1726,10 @@ paths:
                                       traceId: Eum aut.
                                       triggerDepth: 3328960312055392617
                                       version: Asperiores voluptatum blanditiis.
+                                  issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                   model: Aut aut ullam animi recusandae vel nihil.
                                   origin: api
                                   promptTokens: 1254517976634839703
@@ -1567,6 +1787,10 @@ paths:
                                       traceId: Eum aut.
                                       triggerDepth: 3328960312055392617
                                       version: Asperiores voluptatum blanditiis.
+                                  issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                   model: Aut aut ullam animi recusandae vel nihil.
                                   origin: api
                                   promptTokens: 1254517976634839703
@@ -1624,6 +1848,10 @@ paths:
                                       traceId: Eum aut.
                                       triggerDepth: 3328960312055392617
                                       version: Asperiores voluptatum blanditiis.
+                                  issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                   model: Aut aut ullam animi recusandae vel nihil.
                                   origin: api
                                   promptTokens: 1254517976634839703
@@ -1641,6 +1869,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Possimus sed.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -1649,6 +1881,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quod doloremque quidem quasi eveniet aperiam iste.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -1657,6 +1893,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Tempora nihil sapiente beatae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -1665,6 +1905,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eaque ea cupiditate deserunt tempora quia.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -1673,6 +1917,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et minima.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -1681,6 +1929,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Perspiciatis occaecati recusandae et nostrum nam repellat.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
         post:
@@ -1697,6 +1949,7 @@ paths:
                         schema:
                             $ref: '#/components/schemas/RunRequestBody'
                         example:
+                            agentRef: 90n
                             attachment:
                                 content: p6s
                                 name: 2u
@@ -1803,6 +2056,10 @@ paths:
                                       traceId: Eum aut.
                                       triggerDepth: 3328960312055392617
                                       version: Asperiores voluptatum blanditiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                 model: Error sapiente.
                                 origin: automation
                                 promptTokens: 8757904503096358304
@@ -1820,6 +2077,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eveniet iusto.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -1828,6 +2089,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Fuga laudantium.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -1836,6 +2101,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolorem praesentium consequatur ullam dolorem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -1844,6 +2113,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nihil aut at ea vel sit qui.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "422":
                     description: 'ai_model_image_unsupported: The selected model does not accept image input.'
                     content:
@@ -1852,6 +2125,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Omnis fugit esse neque eos.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -1860,6 +2137,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Natus similique animi saepe.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -1868,6 +2149,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Facilis modi nam consequatur esse.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/runs/{id}:
@@ -1960,6 +2245,10 @@ paths:
                                       traceId: Eum aut.
                                       triggerDepth: 3328960312055392617
                                       version: Asperiores voluptatum blanditiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                 model: Aut alias et tempora praesentium in.
                                 origin: event
                                 promptTokens: 3286761961603591277
@@ -1977,6 +2266,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Odio quia itaque earum molestiae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -1985,6 +2278,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et expedita distinctio fugit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -1993,6 +2290,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et cupiditate ut blanditiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -2001,6 +2302,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Velit voluptatum quis quis ratione exercitationem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2009,6 +2314,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Repellendus vero facilis repudiandae occaecati et sint.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2017,6 +2326,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nisi maxime sed placeat.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/runs/{id}/attachment:
@@ -2054,6 +2367,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptas incidunt provident non tenetur porro.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2062,6 +2379,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatem quae quas sequi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2070,6 +2391,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Omnis voluptas suscipit perferendis earum atque.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -2078,6 +2403,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quo ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2086,6 +2415,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eum velit nobis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2094,6 +2427,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Possimus et consequuntur numquam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/runs/{id}/continue-after-approvals:
@@ -2170,6 +2507,10 @@ paths:
                                           traceId: Eum aut.
                                           triggerDepth: 3328960312055392617
                                           version: Asperiores voluptatum blanditiis.
+                                    issue:
+                                        constraint: Fugiat deleniti.
+                                        field: Voluptatem placeat quo.
+                                        reason: Et eum rem amet.
                                     model: Aut aut ullam animi recusandae vel nihil.
                                     origin: api
                                     promptTokens: 1254517976634839703
@@ -2187,6 +2528,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Soluta architecto dolorum illum esse aut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2195,6 +2540,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sit voluptatibus quod ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2203,6 +2552,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui libero molestias expedita omnis excepturi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -2211,6 +2564,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ex distinctio minima qui consequatur iste dicta.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2219,6 +2576,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nulla corrupti in explicabo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2227,6 +2588,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Consequatur dolores nobis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/runs/{id}/events:
@@ -2289,6 +2654,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Velit dolor quia quod animi eum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2297,6 +2666,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui ducimus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2305,6 +2678,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nihil et minima assumenda.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -2313,6 +2690,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatem consectetur error voluptate reprehenderit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2321,6 +2702,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quas dolor et dolores.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2329,6 +2714,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Est et sunt veritatis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/runs/stream:
@@ -2346,6 +2735,7 @@ paths:
                         schema:
                             $ref: '#/components/schemas/RunRequestBody'
                         example:
+                            agentRef: "2"
                             attachment:
                                 content: p6s
                                 name: 2u
@@ -2385,6 +2775,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Iusto adipisci explicabo explicabo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2393,6 +2787,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nobis beatae omnis soluta.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2401,6 +2799,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quisquam ex odit corporis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -2409,6 +2811,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ut omnis delectus perferendis molestiae dolore in.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2417,6 +2823,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quod iusto nulla non.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2425,6 +2835,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et sit exercitationem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/ai/status:
@@ -2442,6 +2856,19 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/AIStatus'
                             example:
+                                agents:
+                                    - name: Sit earum doloremque est quas ratione.
+                                      ref: 6c3
+                                      version: 6928536924589438539
+                                    - name: Sit earum doloremque est quas ratione.
+                                      ref: 6c3
+                                      version: 6928536924589438539
+                                    - name: Sit earum doloremque est quas ratione.
+                                      ref: 6c3
+                                      version: 6928536924589438539
+                                    - name: Sit earum doloremque est quas ratione.
+                                      ref: 6c3
+                                      version: 6928536924589438539
                                 averageDurationMs: 5753823574465384931
                                 capabilityCount: 4183568923083258572
                                 completionRate: 0.9014654202879648
@@ -2462,6 +2889,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolor et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2470,6 +2901,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ut delectus eaque earum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2478,6 +2913,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Saepe non.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -2486,6 +2925,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolorum sed.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2494,6 +2937,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Facilis vero omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2502,6 +2949,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sint ut cupiditate vel voluptatum id.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/assistant/agent:
@@ -2580,6 +3031,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ab consequatur omnis et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2588,6 +3043,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ducimus est et ut tempore hic est.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2596,6 +3055,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et aut illo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2604,6 +3067,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Exercitationem occaecati.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2612,6 +3079,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Autem et sint temporibus assumenda deleniti est.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/assistant/chat:
@@ -2710,6 +3181,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sunt aperiam dolores autem id ducimus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2718,6 +3193,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Perferendis voluptatem distinctio dicta voluptatem eius porro.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2726,6 +3205,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Molestias dolorem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2734,6 +3217,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolore ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2742,6 +3229,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nam explicabo eveniet.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/assistant/knowledge:
@@ -2790,6 +3281,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Alias dolore qui ut nam praesentium et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2798,6 +3293,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ex ipsa.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2806,6 +3305,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quisquam et ratione non tenetur repudiandae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2814,6 +3317,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et aut exercitationem a.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2822,6 +3329,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Adipisci enim delectus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
         post:
@@ -2857,6 +3368,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Accusamus cumque perferendis adipisci.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2865,6 +3380,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Numquam ut ut qui qui.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2873,6 +3392,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Cum dignissimos eaque qui error autem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2881,6 +3404,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Veniam ut fugit et saepe accusamus et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2889,6 +3416,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sit minima quae ipsam qui repudiandae magnam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/assistant/status:
@@ -2918,6 +3449,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Corrupti consequuntur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -2926,6 +3461,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aut iste architecto voluptatem sapiente aliquam blanditiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -2934,6 +3473,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Cum non vitae et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2942,6 +3485,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aspernatur porro aliquid explicabo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -2950,6 +3497,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aliquam sunt reiciendis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/assistant/workflow:
@@ -3001,6 +3552,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Maxime sunt voluptatem vel ipsa.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -3009,6 +3564,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolor et dicta impedit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -3017,6 +3576,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Vel nobis odio.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3025,6 +3588,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sint totam ea et est vitae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3033,6 +3600,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Consequatur qui atque voluptatem deleniti fugiat rerum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/auth/federation/complete:
@@ -3103,6 +3674,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui temporibus ipsum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3111,6 +3686,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Asperiores et earum reiciendis saepe.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3119,6 +3698,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatem ut doloribus consequatur nihil.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3127,6 +3710,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eaque sed ex.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/federation/providers:
         get:
@@ -3161,6 +3748,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Veritatis possimus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3169,6 +3760,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatem cum deleniti id iusto sed.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/federation/saml/{providerId}/acs:
         post:
@@ -3226,6 +3821,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Iusto itaque et quasi sunt ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3234,6 +3833,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Omnis unde qui est.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3242,6 +3845,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Placeat iusto odit ipsam ea enim omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3250,6 +3857,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Iusto voluptate blanditiis quia.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/federation/saml/complete:
         post:
@@ -3317,6 +3928,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sed et placeat id perspiciatis cum velit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3325,6 +3940,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Assumenda et fuga tenetur quasi non.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3333,6 +3952,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: In quibusdam saepe voluptates praesentium provident.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3341,6 +3964,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et consequatur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/federation/start:
         post:
@@ -3381,6 +4008,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Assumenda quia tempora.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3389,6 +4020,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dignissimos laboriosam magni.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3397,6 +4032,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Facilis nam illo quis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3405,6 +4044,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et enim dicta eveniet.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/identities:
         get:
@@ -3455,6 +4098,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Est veritatis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3463,6 +4110,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Explicabo laudantium.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3471,6 +4122,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Harum nam labore vel enim.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/auth/identity:
@@ -3524,6 +4179,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Debitis exercitationem nihil exercitationem ad.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -3532,6 +4191,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui commodi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3540,6 +4203,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Consequatur alias tenetur asperiores.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3548,6 +4215,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Est perferendis ullam nisi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/auth/invitation:
@@ -3577,6 +4248,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptas aliquam esse illo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -3585,6 +4260,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sapiente voluptas aliquam expedita.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3593,6 +4272,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptas odit vero illum adipisci cumque.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3601,6 +4284,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Pariatur sequi consequuntur neque.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/auth/login:
@@ -3661,6 +4348,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Vel error expedita inventore voluptas assumenda labore.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'mfa_required: The code is unauthenticated for rejected credentials or mfa_required when a verified password must be followed by a second factor.'
                     content:
@@ -3669,6 +4360,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ratione odit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3677,6 +4372,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Iure eum nihil nam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3685,6 +4384,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Fuga dicta eum nesciunt quaerat.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3693,6 +4396,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui tenetur pariatur et magnam temporibus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/logout:
         post:
@@ -3717,6 +4424,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quo sunt ipsam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3725,6 +4436,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Alias consequatur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3733,6 +4448,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Corrupti occaecati unde eius.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/auth/me:
@@ -3774,6 +4493,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Non dolor adipisci velit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3782,6 +4505,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quod accusamus sit eos et praesentium dolores.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3790,6 +4517,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Omnis animi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/auth/password-reset/complete:
@@ -3822,6 +4553,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Alias sed alias asperiores ut nihil.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -3830,6 +4565,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et ut recusandae omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3838,6 +4577,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sed ducimus odio omnis aut sed aliquid.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3846,6 +4589,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Expedita nemo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3854,6 +4601,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Architecto et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/password-reset/request:
         post:
@@ -3883,6 +4634,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatem voluptatum ducimus officiis inventore quod ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3891,6 +4646,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Enim nobis sit quidem dolores.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3899,6 +4658,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Repudiandae quia ipsum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/registration/complete:
         post:
@@ -3927,6 +4690,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Animi tenetur consequatur nulla reiciendis quo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3935,6 +4702,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Possimus et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3943,6 +4714,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et autem vero nihil.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -3951,6 +4726,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et adipisci tenetur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/registration/request:
         post:
@@ -3981,6 +4760,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Rerum laudantium quidem consectetur nostrum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "429":
                     description: 'rate_limited: Too Many Requests response.'
                     content:
@@ -3989,6 +4772,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Assumenda id eum dolore.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3997,6 +4784,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Recusandae ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -4005,6 +4796,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Reiciendis labore voluptas.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/auth/session/refresh:
         post:
@@ -4063,6 +4858,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et in in voluptates architecto beatae nostrum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -4071,6 +4870,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Inventore iusto quo consequatur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -4079,6 +4882,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolor nulla officia repellendus culpa autem quae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -4087,6 +4894,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ipsa excepturi non in et recusandae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -4095,6 +4906,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ullam et rerum ratione eum repellendus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities:
@@ -4333,6 +5148,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ut aut enim porro est nulla.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -4341,6 +5160,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Consequatur et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -4349,6 +5172,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Consectetur sit debitis provident ea ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -4357,6 +5184,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Odio optio tempora velit placeat molestiae nihil.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -4365,6 +5196,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatibus sit consequatur autem nihil aperiam autem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -4373,6 +5208,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ut suscipit doloremque est aut commodi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -4381,6 +5220,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Mollitia nesciunt vero perferendis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities/{name}:
@@ -4438,6 +5281,10 @@ paths:
                                     - Non labore enim aut quos.
                                     - Nemo sunt.
                                 invocationId: Quia autem quis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                 replayed: false
                                 status: executing
                                 traceId: Occaecati sint consequatur adipisci voluptate ex.
@@ -4449,6 +5296,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptas qui alias quia velit in libero.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -4457,6 +5308,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quo praesentium commodi eos iure voluptatem aut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -4465,6 +5320,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Libero et quis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -4473,6 +5332,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Totam voluptas voluptatum rerum voluptatem quia.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -4481,6 +5344,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Animi ullam inventore consequatur qui.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -4489,6 +5356,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptas ducimus ex autem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -4497,6 +5368,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui doloremque molestiae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities/approvals:
@@ -4633,6 +5508,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aut nostrum quia et vitae quam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -4641,6 +5520,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolorem cupiditate deleniti voluptas in.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -4649,6 +5532,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Molestiae dolor et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -4657,6 +5544,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Perferendis rerum eos.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -4665,6 +5556,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Delectus ut unde suscipit consequatur recusandae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -4673,6 +5568,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Excepturi quas illum soluta dicta quia.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -4681,6 +5580,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sunt porro et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities/approvals/{id}/decisions:
@@ -4729,6 +5632,10 @@ paths:
                                     - Cupiditate temporibus et dicta nam.
                                     - Ut dolor a nihil dolorem illo provident.
                                 invocationId: Recusandae sed illum eius.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                 replayed: false
                                 status: failed
                                 traceId: Ut et animi.
@@ -4740,6 +5647,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nihil aliquam omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -4748,6 +5659,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatibus et et omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -4756,6 +5671,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Non temporibus quia est neque.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -4764,6 +5683,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Soluta qui dolores asperiores quidem minus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -4772,6 +5695,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Id rerum autem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -4780,6 +5707,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Qui ab amet reprehenderit eum molestiae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -4788,6 +5719,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Maxime odit soluta magnam enim.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities/events:
@@ -4880,6 +5815,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Cum et qui eos ea perspiciatis alias.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -4888,6 +5827,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Unde est commodi velit culpa.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -4896,6 +5839,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et molestiae odio.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -4904,6 +5851,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Adipisci placeat quo et nihil.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -4912,6 +5863,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quia ut recusandae aut expedita sed.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -4920,6 +5875,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eum sequi molestiae et velit adipisci.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -4928,6 +5887,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Maiores et voluptatem in aliquid voluptatem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities/history:
@@ -5070,6 +6033,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Et voluptatem laborum facilis et reprehenderit recusandae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -5078,6 +6045,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Saepe omnis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -5086,6 +6057,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ut at rem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -5094,6 +6069,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolorem rem repellat et eos dignissimos ipsam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -5102,6 +6081,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Adipisci eum quo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -5110,6 +6093,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Aliquid aut ut distinctio alias sapiente repudiandae.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -5118,6 +6105,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatem consectetur soluta fuga.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities/history/{invocationId}:
@@ -5170,6 +6161,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Quidem nemo natus itaque molestiae ut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -5178,6 +6173,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ut et quo veniam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -5186,6 +6185,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Placeat eius aut dolores ratione.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -5194,6 +6197,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Cum corrupti a dolorum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -5202,6 +6209,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ut quae et debitis aliquam incidunt.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -5210,6 +6221,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ab iusto vitae quam quod accusantium magni.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -5218,6 +6233,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Inventore harum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - browser_session_header_Cookie: []
     /api/capabilities/machine/{name}:
@@ -5271,6 +6290,10 @@ paths:
                                     - Aliquam architecto.
                                     - Adipisci laboriosam consequatur iusto ipsam sequi quia.
                                 invocationId: Quibusdam et maxime placeat corporis aut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                 replayed: true
                                 status: awaiting_approval
                                 traceId: Quia perferendis incidunt aut qui deserunt rem.
@@ -5282,6 +6305,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Omnis iusto officia ea neque velit eligendi.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -5290,6 +6317,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sit nobis sapiente sunt.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -5298,6 +6329,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Voluptatem quia vel aut porro voluptatem quo.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -5306,6 +6341,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Rerum repellendus deserunt aut voluptas.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -5314,6 +6353,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Ab inventore maiores est non.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -5322,6 +6365,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Doloremque repudiandae dolorem et natus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -5330,6 +6377,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Enim pariatur quia cum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security:
                 - machine_credential_header_Authorization: []
     /api/echo:
@@ -5408,6 +6459,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eveniet et totam et aut impedit.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/public/branding/logo:
         get:
@@ -5434,6 +6489,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Earum quisquam maiores consequatur.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -5442,6 +6501,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Neque cumque dicta est consequatur aperiam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
     /api/public/capabilities/{name}:
         post:
@@ -5495,6 +6558,10 @@ paths:
                                     - Commodi et.
                                     - Pariatur consequatur.
                                 invocationId: Dolorem et perferendis placeat non eum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                                 replayed: false
                                 status: failed
                                 traceId: Voluptas officia laboriosam voluptatibus officia vitae.
@@ -5506,6 +6573,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Iure enim similique.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "401":
                     description: 'unauthenticated: Unauthorized response.'
                     content:
@@ -5514,6 +6585,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Fugiat debitis quia qui eaque aut.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "403":
                     description: 'forbidden: Forbidden response.'
                     content:
@@ -5522,6 +6597,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Dolore sapiente blanditiis.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "404":
                     description: 'not_found: Not Found response.'
                     content:
@@ -5530,6 +6609,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Tempore et.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "409":
                     description: 'conflict: Conflict response.'
                     content:
@@ -5538,6 +6621,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Eum ut sed ad.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -5546,6 +6633,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Sed delectus.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "503":
                     description: 'unavailable: Service Unavailable response.'
                     content:
@@ -5554,6 +6645,10 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Iusto quas.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
             security: []
 components:
     schemas:
@@ -5613,6 +6708,10 @@ components:
                           traceId: Eum aut.
                           triggerDepth: 3328960312055392617
                           version: Asperiores voluptatum blanditiis.
+                    issue:
+                        constraint: Fugiat deleniti.
+                        field: Voluptatem placeat quo.
+                        reason: Et eum rem amet.
                     model: Aut aut ullam animi recusandae vel nihil.
                     origin: api
                     promptTokens: 1254517976634839703
@@ -5848,6 +6947,8 @@ components:
                           traceId: Eum aut.
                           triggerDepth: 3328960312055392617
                           version: Asperiores voluptatum blanditiis.
+                issue:
+                    $ref: '#/components/schemas/ValidationIssue'
                 model:
                     type: string
                     example: Error sapiente.
@@ -5976,6 +7077,10 @@ components:
                       traceId: Eum aut.
                       triggerDepth: 3328960312055392617
                       version: Asperiores voluptatum blanditiis.
+                issue:
+                    constraint: Fugiat deleniti.
+                    field: Voluptatem placeat quo.
+                    reason: Et eum rem amet.
                 model: Error sapiente.
                 origin: automation
                 promptTokens: 8757904503096358304
@@ -6071,6 +7176,23 @@ components:
         AIStatus:
             type: object
             properties:
+                agents:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AIWorkbenchAgent'
+                    example:
+                        - name: Sit earum doloremque est quas ratione.
+                          ref: 6c3
+                          version: 6928536924589438539
+                        - name: Sit earum doloremque est quas ratione.
+                          ref: 6c3
+                          version: 6928536924589438539
+                        - name: Sit earum doloremque est quas ratione.
+                          ref: 6c3
+                          version: 6928536924589438539
+                        - name: Sit earum doloremque est quas ratione.
+                          ref: 6c3
+                          version: 6928536924589438539
                 averageDurationMs:
                     type: integer
                     example: 5753823574465384931
@@ -6117,6 +7239,19 @@ components:
                     format: int64
             description: Runtime availability and quality snapshot. Credentials and endpoints are never returned.
             example:
+                agents:
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
                 averageDurationMs: 5753823574465384931
                 capabilityCount: 4183568923083258572
                 completionRate: 0.9014654202879648
@@ -6154,6 +7289,8 @@ components:
                 errorCode:
                     type: string
                     example: Ipsam inventore adipisci.
+                issue:
+                    $ref: '#/components/schemas/ValidationIssue'
                 kind:
                     type: string
                     example: completed
@@ -6179,6 +7316,10 @@ components:
                 capability: Quidem dicta amet sunt illum.
                 delta: Vitae incidunt ipsam quia.
                 errorCode: Ipsam inventore adipisci.
+                issue:
+                    constraint: Fugiat deleniti.
+                    field: Voluptatem placeat quo.
+                    reason: Et eum rem amet.
                 kind: completed
                 run:
                     agent: Vero molestiae culpa dignissimos.
@@ -6229,6 +7370,10 @@ components:
                           traceId: Eum aut.
                           triggerDepth: 3328960312055392617
                           version: Asperiores voluptatum blanditiis.
+                    issue:
+                        constraint: Fugiat deleniti.
+                        field: Voluptatem placeat quo.
+                        reason: Et eum rem amet.
                     model: Aut aut ullam animi recusandae vel nihil.
                     origin: api
                     promptTokens: 1254517976634839703
@@ -6247,6 +7392,30 @@ components:
                 - capability
                 - status
                 - errorCode
+        AIWorkbenchAgent:
+            type: object
+            properties:
+                name:
+                    type: string
+                    example: Sit earum doloremque est quas ratione.
+                ref:
+                    type: string
+                    example: 6c3
+                    maxLength: 75
+                version:
+                    type: integer
+                    example: 6928536924589438539
+                    format: int64
+                    minimum: 1
+            description: Latest published version of a workbench Agent in the caller's tenant.
+            example:
+                name: Sit earum doloremque est quas ratione.
+                ref: 6c3
+                version: 6928536924589438539
+            required:
+                - ref
+                - name
+                - version
         AccountRecord:
             type: object
             properties:
@@ -7843,6 +9012,8 @@ components:
                 invocationId:
                     type: string
                     example: Quia autem quis.
+                issue:
+                    $ref: '#/components/schemas/ValidationIssue'
                 replayed:
                     type: boolean
                     example: false
@@ -7870,6 +9041,10 @@ components:
                     - Non labore enim aut quos.
                     - Nemo sunt.
                 invocationId: Quia autem quis.
+                issue:
+                    constraint: Fugiat deleniti.
+                    field: Voluptatem placeat quo.
+                    reason: Et eum rem amet.
                 replayed: false
                 status: executing
                 traceId: Occaecati sint consequatur adipisci voluptate ex.
@@ -8415,8 +9590,14 @@ components:
                 code:
                     type: string
                     example: Ut delectus eaque earum.
+                issue:
+                    $ref: '#/components/schemas/ValidationIssue'
             example:
                 code: Ut delectus eaque earum.
+                issue:
+                    constraint: Fugiat deleniti.
+                    field: Voluptatem placeat quo.
+                    reason: Et eum rem amet.
             required:
                 - code
         IngestRequestBody:
@@ -9027,6 +10208,12 @@ components:
         RunRequestBody:
             type: object
             properties:
+                agentRef:
+                    type: string
+                    description: Published tenant Agent version. Omit to use the workspace Agent.
+                    example: 90n
+                    minLength: 1
+                    maxLength: 75
                 attachment:
                     $ref: '#/components/schemas/AIAttachment'
                 page:
@@ -9041,6 +10228,7 @@ components:
                     maxLength: 80
             description: Request body for run.
             example:
+                agentRef: 90n
                 attachment:
                     content: p6s
                     name: 2u
@@ -9676,6 +10864,25 @@ components:
             example:
                 archived: false
                 title: r1d
+        ValidationIssue:
+            type: object
+            properties:
+                constraint:
+                    type: string
+                    example: Fugiat deleniti.
+                field:
+                    type: string
+                    example: Voluptatem placeat quo.
+                reason:
+                    type: string
+                    example: Et eum rem amet.
+            description: Public validation reason. Field paths and constraints describe the contract and never contain submitted values.
+            example:
+                constraint: Fugiat deleniti.
+                field: Voluptatem placeat quo.
+                reason: Et eum rem amet.
+            required:
+                - reason
         WorkflowRequestBody:
             type: object
             properties:

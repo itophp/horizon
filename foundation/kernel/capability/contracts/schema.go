@@ -3,8 +3,12 @@ package contracts
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/eino-contrib/jsonschema"
@@ -39,9 +43,9 @@ type Schema struct {
 // Validate checks a decoded argument object against the contract.
 func (s *Schema) Validate(in Input) error {
 	if s == nil || s.Type != "object" {
-		return Problem("invalid")
+		return Invalid("type", "input", "object")
 	}
-	return s.validate(map[string]any(in), "arguments")
+	return s.validate(map[string]any(in), "input")
 }
 
 // ValidateValue checks a decoded output value against its declared schema.
@@ -51,7 +55,7 @@ func (s *Schema) ValidateValue(value any) error {
 
 func (s *Schema) validate(value any, path string) error {
 	if s == nil {
-		return Problem("invalid")
+		return Invalid("unsupportedSchema", path, "")
 	}
 	if len(s.AnyOf) > 0 {
 		for _, alternative := range s.AnyOf {
@@ -59,26 +63,27 @@ func (s *Schema) validate(value any, path string) error {
 				return nil
 			}
 		}
-		return Problem("invalid")
+		return Invalid("anyOf", path, "")
 	}
 	switch s.Type {
 	case "object":
 		object, ok := value.(map[string]any)
 		if !ok {
-			return Problem("invalid")
+			return Invalid("type", path, s.Type)
 		}
 		for _, key := range s.Required {
 			if _, present := object[key]; !present {
-				return Problem("invalid")
+				return Invalid("required", path+"."+key, "")
 			}
 		}
-		for key, raw := range object {
+		for _, key := range slices.Sorted(maps.Keys(object)) {
+			raw := object[key]
 			child, declared := s.Properties[key]
 			if !declared {
 				if s.AdditionalProperties {
 					continue
 				}
-				return Problem("invalid")
+				return Invalid("additionalProperties", path, "")
 			}
 			if err := child.validate(raw, path+"."+key); err != nil {
 				return err
@@ -87,34 +92,34 @@ func (s *Schema) validate(value any, path string) error {
 	case "array":
 		items, ok := value.([]any)
 		if !ok {
-			return Problem("invalid")
+			return Invalid("type", path, s.Type)
 		}
 		if s.MinItems != nil && len(items) < *s.MinItems {
-			return Problem("invalid")
+			return Invalid("minItems", path, strconv.Itoa(*s.MinItems))
 		}
 		if s.MaxItems != nil && len(items) > *s.MaxItems {
-			return Problem("invalid")
+			return Invalid("maxItems", path, strconv.Itoa(*s.MaxItems))
 		}
-		for _, item := range items {
-			if err := s.Items.validate(item, path+"[]"); err != nil {
+		for index, item := range items {
+			if err := s.Items.validate(item, fmt.Sprintf("%s[%d]", path, index)); err != nil {
 				return err
 			}
 		}
 	case "string":
 		text, ok := value.(string)
 		if !ok {
-			return Problem("invalid")
+			return Invalid("type", path, s.Type)
 		}
 		length := len([]rune(text))
 		if s.MinLength != nil && length < *s.MinLength {
-			return Problem("invalid")
+			return Invalid("minLength", path, strconv.Itoa(*s.MinLength))
 		}
 		if s.MaxLength != nil && length > *s.MaxLength {
-			return Problem("invalid")
+			return Invalid("maxLength", path, strconv.Itoa(*s.MaxLength))
 		}
 		if s.Format == "date" {
 			if _, err := time.Parse(time.DateOnly, text); err != nil {
-				return Problem("invalid")
+				return Invalid("format", path, "YYYY-MM-DD")
 			}
 		}
 		if len(s.Enum) > 0 {
@@ -126,37 +131,37 @@ func (s *Schema) validate(value any, path string) error {
 				}
 			}
 			if !matched {
-				return Problem("invalid")
+				return Invalid("enum", path, strings.Join(s.Enum, ", "))
 			}
 		}
 	case "integer":
 		number, ok := numeric(value)
 		if !ok || math.Trunc(number) != number {
-			return Problem("invalid")
+			return Invalid("type", path, s.Type)
 		}
-		return s.bounds(number)
+		return s.bounds(number, path)
 	case "number":
 		number, ok := numeric(value)
 		if !ok {
-			return Problem("invalid")
+			return Invalid("type", path, s.Type)
 		}
-		return s.bounds(number)
+		return s.bounds(number, path)
 	case "boolean":
 		if _, ok := value.(bool); !ok {
-			return Problem("invalid")
+			return Invalid("type", path, s.Type)
 		}
 	default:
-		return Problem("invalid")
+		return Invalid("unsupportedSchema", path, "")
 	}
 	return nil
 }
 
-func (s *Schema) bounds(value float64) error {
+func (s *Schema) bounds(value float64, path string) error {
 	if s.Minimum != nil && value < *s.Minimum {
-		return Problem("invalid")
+		return Invalid("minimum", path, strconv.FormatFloat(*s.Minimum, 'g', -1, 64))
 	}
 	if s.Maximum != nil && value > *s.Maximum {
-		return Problem("invalid")
+		return Invalid("maximum", path, strconv.FormatFloat(*s.Maximum, 'g', -1, 64))
 	}
 	return nil
 }

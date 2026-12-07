@@ -1,6 +1,6 @@
 {
   "description": "Permission catalog fixture: one entry per permission-protected capability plus the four kernel meta permissions, derived exactly like foundation/system/identity/catalog.go (application, module, action) and the policy groups that decide scopeConfigurable/temporaryEligible. Regenerate from `./horizon-cli capability --full` when the capability registry changes; see permission-tree.test.ts.",
-  "count": 292,
+  "count": 322,
   "items": [
     {
       "code": "access:manage",
@@ -3213,6 +3213,336 @@
       "description": "Change the plan, title, Markdown description, priority, assignee or due date of a task.",
       "temporaryEligible": false,
       "scopeConfigurable": true
+    },
+    {
+      "code": "ai.config.agent.bind",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "config",
+      "action": "bind",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "ai.config.agent.publish",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "config",
+      "action": "publish",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "ai.usage.breakdown",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "usage",
+      "action": "breakdown",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "ai.usage.export",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "usage",
+      "action": "export",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "ai.usage.get",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "usage",
+      "action": "get",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "ai.usage.list",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "usage",
+      "action": "list",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "ai.usage.options",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "usage",
+      "action": "options",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "ai.usage.series",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "usage",
+      "action": "series",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "ai.usage.summary",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "usage",
+      "action": "summary",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "application.runtime.ai.feedback.record",
+      "application": "applications",
+      "applicationLabelKey": "admin:permissions.apps.applications",
+      "module": "ai",
+      "action": "record",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "application.runtime.ai.observations.list",
+      "application": "applications",
+      "applicationLabelKey": "admin:permissions.apps.applications",
+      "module": "ai",
+      "action": "list",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": true
+    },
+    {
+      "code": "application.runtime.tableColumns.saveGlobal",
+      "application": "applications",
+      "applicationLabelKey": "admin:permissions.apps.applications",
+      "module": "tableColumns",
+      "action": "saveGlobal",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "document.artifact.download",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "document",
+      "action": "download",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "document.excel.generate",
+      "application": "ai",
+      "applicationLabelKey": "admin:permissions.apps.ai",
+      "module": "document",
+      "action": "generate",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mail.message.unread.count",
+      "application": "mail",
+      "applicationLabelKey": "mail:heading",
+      "module": "message",
+      "action": "count",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.accountOptions",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "accountOptions",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.create",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "create",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.disable",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "disable",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.grant",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "grant",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.invokeRead",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "invokeRead",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.list",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "list",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.probe",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "probe",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.publish",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "publish",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.revoke",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "revoke",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.rollback",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "rollback",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.setCredential",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "setCredential",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.tools",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "tools",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "mcp.connection.update",
+      "application": "agent",
+      "applicationLabelKey": "admin:permissions.apps.agent",
+      "module": "connection",
+      "action": "update",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "navigation.menu.order",
+      "application": "system",
+      "applicationLabelKey": "admin:permissions.apps.system",
+      "module": "settings",
+      "action": "order",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "navigation.menu.read",
+      "application": "system",
+      "applicationLabelKey": "admin:permissions.apps.system",
+      "module": "settings",
+      "action": "read",
+      "title": "",
+      "description": "",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
     }
   ]
 }

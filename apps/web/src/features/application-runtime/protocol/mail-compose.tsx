@@ -25,7 +25,12 @@ import { MailHtmlEditor } from "./mail-html-editor";
 
 const composeSchema = z.object({
   mailboxId: z.number().int().positive(),
-  to: z.string().trim().min(3, "required"),
+  to: z
+    .string()
+    .trim()
+    .min(3, {
+      error: (issue) => (issue.input === "" ? "required" : "recipientLength"),
+    }),
   cc: z.string(),
   subject: z.string().trim().min(1, "required"),
   html: z.string().min(1, "required").max(100000, "bodyLimit"),
@@ -148,7 +153,7 @@ export function ComposePanel({
         onResult: (_data, reference) => {
           submissionId = reference?.invocationId;
         },
-        onError: (code) => setError(new ApiError(code, 400)),
+        onError: (code, cause) => setError(cause ?? new ApiError(code, 400)),
       },
     );
     if (sent) {

@@ -51,7 +51,7 @@ func (m *Module) inspect(ctx context.Context, p *identity.Principal, in contract
 		return contracts.Output{}, err
 	}
 	if plan.Capability != d.Name || plan.CapabilityVersion != d.Version || plan.ContractHash != executionplan.ContractHash(d) || !executionplan.Executable(plan, d) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("planIncompatible", "", "")
 	}
 	if sample, ok := in["input"].(map[string]any); ok {
 		if err = d.Input.Validate(contracts.Input(sample)); err != nil {

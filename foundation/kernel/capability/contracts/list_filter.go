@@ -59,7 +59,7 @@ func ListFiltersJSON(in Input) (json.RawMessage, error) {
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return nil, Problem("invalid")
+		return nil, Invalid("format", "input.filters", "JSON")
 	}
 	return raw, nil
 }

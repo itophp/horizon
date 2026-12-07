@@ -40,7 +40,16 @@ var AIRunEvent = Type("AIRunEvent", func() {
 	Required("eventId", "type", "runId", "threadId", "timestamp", "snapshot")
 })
 
+var AIWorkbenchAgent = Type("AIWorkbenchAgent", func() {
+	Description("Latest published version of a workbench Agent in the caller's tenant.")
+	Attribute("ref", String, func() { MaxLength(75) })
+	Attribute("name", String)
+	Attribute("version", Int, func() { Minimum(1) })
+	Required("ref", "name", "version")
+})
+
 var AIStatus = Type("AIStatus", func() {
+	Attribute("agents", ArrayOf(AIWorkbenchAgent))
 	Description("Runtime availability and quality snapshot. Credentials and endpoints are never returned.")
 	Attribute("enabled", Boolean)
 	Attribute("configured", Boolean)
@@ -68,6 +77,7 @@ var AIRun = Type("AIRun", func() {
 	Attribute("instructionVersion", String)
 	Attribute("origin", String, func() { Enum("human-ui", "agent", "workflow", "api", "event", "approval", "automation") })
 	Attribute("errorCode", String)
+	Attribute("issue", ValidationIssue, "Public failure reason retained with a failed or cancelled run.")
 	Attribute("toolCalls", Int)
 	Attribute("promptTokens", Int)
 	Attribute("completionTokens", Int)
@@ -109,6 +119,7 @@ var AIStreamEvent = Type("AIStreamEvent", func() {
 	Attribute("capability", String)
 	Attribute("status", String)
 	Attribute("errorCode", String)
+	Attribute("issue", ValidationIssue)
 	Attribute("run", AIRun)
 	Required("sequence", "kind", "delta", "capability", "status", "errorCode")
 })
@@ -144,6 +155,7 @@ var _ = Service("ai", func() {
 			Attribute("question", String, func() { MaxLength(4000) })
 			Attribute("attachment", AIAttachment)
 			Attribute("sessionId", String, func() { MaxLength(80) })
+			Attribute("agentRef", String, "Published tenant Agent version. Omit to use the workspace Agent.", func() { MinLength(1); MaxLength(75) })
 			Attribute("page", AIPage)
 			Required("question")
 		})
@@ -162,6 +174,7 @@ var _ = Service("ai", func() {
 			Attribute("question", String, func() { MaxLength(4000) })
 			Attribute("attachment", AIAttachment)
 			Attribute("sessionId", String, func() { MaxLength(80) })
+			Attribute("agentRef", String, "Published tenant Agent version. Omit to use the workspace Agent.", func() { MinLength(1); MaxLength(75) })
 			Attribute("page", AIPage)
 			Required("question")
 		})

@@ -33,7 +33,7 @@ func aiProblem(err error) error {
 	if err == nil {
 		return nil
 	}
-	return &genai.IAMProblem{Code: aiErrorCode(err)}
+	return &genai.IAMProblem{Code: aiErrorCode(err), Issue: (*genai.ValidationIssue)(issueProjection(governance.PublicIssue(err)))}
 }
 
 func aiErrorCode(err error) string {
@@ -52,7 +52,12 @@ func (a *aiAdapter) Status(ctx context.Context, _ *genai.StatusPayload) (*genai.
 	if err != nil {
 		return nil, aiProblem(err)
 	}
+	agents := make([]*genai.AIWorkbenchAgent, 0, len(status.Agents))
+	for _, agent := range status.Agents {
+		agents = append(agents, &genai.AIWorkbenchAgent{Ref: agent.Ref, Name: agent.Name, Version: agent.Version})
+	}
 	return &genai.AIStatus{
+		Agents:  agents,
 		Enabled: status.Enabled, Configured: status.Configured, Model: status.Model,
 		RegistryVersion: registry.Version, CapabilityCount: status.CapabilityCount,
 		TasksTotal: status.Evaluation.Total, TasksCompleted: status.Evaluation.Completed,
@@ -63,7 +68,7 @@ func (a *aiAdapter) Status(ctx context.Context, _ *genai.StatusPayload) (*genai.
 }
 
 func (a *aiAdapter) Run(ctx context.Context, payload *genai.RunPayload) (*genai.AIRun, error) {
-	input := harness.RunInput{Question: payload.Question, Origin: contracts.OriginHumanUI}
+	input := harness.RunInput{Question: payload.Question, AgentRef: valueString(payload.AgentRef), Origin: contracts.OriginHumanUI}
 	if payload.Attachment != nil {
 		input.Attachment = &attachment.Upload{Name: payload.Attachment.Name, Content: payload.Attachment.Content}
 	}
@@ -181,7 +186,8 @@ func aiRunProjection(run *harness.Run) *genai.AIRun {
 		invocations = append(invocations, aiInvocationProjection(&run.Invocations[i]))
 	}
 	projection := &genai.AIRun{
-		ID: run.ID, Question: run.Question, Answer: run.Answer, Status: run.Status,
+		Issue: (*genai.ValidationIssue)(issueProjection(run.Issue)),
+		ID:    run.ID, Question: run.Question, Answer: run.Answer, Status: run.Status,
 		Agent: run.Agent, Model: run.Model, InstructionVersion: run.InstructionVersion,
 		Origin: run.Origin, ErrorCode: run.ErrorCode, ToolCalls: run.ToolCalls,
 		PromptTokens: run.PromptTokens, CompletionTokens: run.CompletionTokens,
@@ -223,7 +229,7 @@ func (a *aiAdapter) RunEvents(ctx context.Context, p *genai.RunEventsPayload, st
 	if p.LastEventID != nil && *p.LastEventID != "" {
 		n, err := strconv.ParseInt(*p.LastEventID, 10, 64)
 		if err != nil || n < 0 {
-			return aiProblem(contracts.Problem("invalid"))
+			return aiProblem(contracts.Invalid("format", "Last-Event-ID", "nonnegative integer"))
 		}
 		if n > after {
 			after = n

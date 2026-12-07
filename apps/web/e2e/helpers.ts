@@ -1,4 +1,13 @@
-import { expect, type APIRequestContext, type Locator } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Locator,
+} from "@playwright/test";
+import type {
+  EffectiveConfiguration,
+  LoginResult,
+} from "../src/api/generated/models";
 
 // The console and the browser fixtures share one entry point: every write is a
 // capability invocation, so a test cannot drift from what the UI actually calls.
@@ -36,6 +45,56 @@ export async function resetPreferences(
     ],
   });
 }
+
+export const appearanceTest = test.extend<{
+  appearance: { language: string; theme: string };
+}>({
+  appearance: [{ language: "en", theme: "dark" }, { option: true }],
+  page: async ({ page, baseURL, appearance }, runTest) => {
+    const origin = new URL("/", baseURL).origin;
+    const response = await page.request.post("/api/auth/login", {
+      headers: { Origin: origin },
+      data: { username: "admin", password: "TestOnly!2026Secure" },
+    });
+    await expect(response).toBeOK();
+    const login: LoginResult = await response.json();
+    const headers = { Origin: origin, "X-CSRF-Token": login.profile.csrfToken };
+    const current = await invoke<EffectiveConfiguration>(
+      page.request,
+      headers,
+      "settings.effective.read",
+      {},
+    );
+    const changes = [
+      {
+        key: "display.language",
+        operation: "set",
+        value: JSON.stringify(appearance.language),
+      },
+      {
+        key: "display.theme",
+        operation: "set",
+        value: JSON.stringify(appearance.theme),
+      },
+    ];
+    const restore = changes.map(({ key }) => {
+      const previous = current.entries.find((entry) => entry.key === key);
+      return previous?.overridden
+        ? { key, operation: "set", value: previous.value }
+        : { key, operation: "reset", value: "" };
+    });
+    try {
+      await invoke(page.request, headers, "settings.preferences.update", {
+        changes,
+      });
+      await runTest(page);
+    } finally {
+      await invoke(page.request, headers, "settings.preferences.update", {
+        changes: restore,
+      });
+    }
+  },
+});
 
 export async function chooseOption(select: Locator, name: string) {
   await select.click();

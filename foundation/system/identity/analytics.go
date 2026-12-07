@@ -83,7 +83,7 @@ func (s *Service) analyticsRead(ctx context.Context, input contracts.Input) (con
 	}
 	location, err := time.LoadLocation(zone)
 	if err != nil || zone == "Local" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, invalid("format", "timeZone", "IANA")
 	}
 
 	sections := make(map[string][]map[string]any, len(analyticsSources))

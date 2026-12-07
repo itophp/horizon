@@ -56,7 +56,7 @@ func (e *Engine) PlanReferences(ctx context.Context, q *dbgen.Queries, target co
 			add(g.Key(), g.Name, g.Version, hash)
 		}
 	default:
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("planMode", "", "")
 	}
 	sort.Slice(refs, func(i, j int) bool { return refs[i]["ref"].(string) < refs[j]["ref"].(string) })
 	if len(refs) > 50 {
@@ -85,13 +85,13 @@ func (e *Engine) InspectPlanReference(ctx context.Context, q *dbgen.Queries, tar
 			}
 		}
 	default:
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("planMode", "", "")
 	}
 	if err != nil {
 		return nil, err
 	}
 	if hash != expectedHash {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("planHash", "", "")
 	}
 	diagram, err := e.Diagram(ctx, name, version)
 	if err != nil {

@@ -55,6 +55,35 @@ V3 应用以 `ApplicationV2.protocol: ApplicationV3` 随部署定义发布，外
 
 布局节点只负责排列、尺寸、间距和响应式。需要边框、背景、标题或内容容器时，在布局中放置 `card@1.0`，用组件的 `content` 插槽承载下一层布局及内部组件。卡片插槽参与作用域、深度与权限校验。
 
+### 容器布局 1.1
+
+V3 应用继续使用 `schemaVersion: "3.0"`。新建页面和改变空间布局的页面在 **PageV3 顶层**声明 `"layoutVersion": "1.1"`。未声明的历史页面沿用原布局语义。修改已有翻译、Provider 绑定或事件可以保留原布局。更改布局属性、子项顺序、组件种类、组件根部静态类名或内容插槽结构时，将受影响页面迁入 1.1。
+
+| 属性 | 用法 |
+| --- | --- |
+| `gap` | 所有布局通用。取 1 或 2 个刻度，两个值依 CSS 顺序指定行距和列距。两个及以上直接子布局需指定基础 gap，贴边或互斥内容用 `"0"`。 |
+| `padding` | 到容器自身边缘的距离，支持 1 至 4 个刻度的 CSS 简写。gap 和 padding 共用 `0 / 4 / 8 / 12 / 16 / 20 / 24 / 32px`，非零值带 `px`，零可写 `0` 或 `0px`。 |
+| `direction`、`wrap` | `stack` 的 Flex 方向与换行。`direction` 接受 `row`、`column`，默认 `column`。`wrap` 接受 `wrap`、`nowrap`，默认 `nowrap`。 |
+| `justifyContent`、`align` | Stack 主轴对齐可取 `start / center / end / space-between / space-around / space-evenly`。交叉轴 `align` 可取 `start / center / end / stretch`。Grid 的 `justify` 和 `align` 控制网格项对齐。 |
+| `responsive` | 在 `sm / md / lg / xl` 中为相应布局覆盖基础属性。宽度分别对应小于 768px、至少 768px、至少 1024px、至少 1181px。选取当前宽度匹配的最具体已声明覆盖，与基础值合并。 |
+
+向在线设计器描述 Space 组合时，它使用 Stack 和 gap 表达同组控件。`/example` 的工作流按钮组使用下面的属性。窄屏保留换行能力，控件之间缩到 8px。页面外壳、面板和控件各自的边界见[容器间距](runtime-ui-generation.md#容器间距)。
+
+```json
+{
+  "direction": "row",
+  "wrap": "wrap",
+  "justifyContent": "start",
+  "align": "center",
+  "gap": "12px",
+  "responsive": { "sm": { "gap": "8px" } }
+}
+```
+
+代码 Agent 通过 `horizon-cli page schema` 查看属性，在线设计器通过 `application.runtime.definition.contracts` 查询 `kind=layout` 和精确名称 `stack@1.1` 或 `grid@1.1`。在应用设计页也可打开「界面契约」，将契约类型切换为「布局」后查看属性与示例。声明中的 `kind` 仍写 `stack` 或 `grid`，布局版本由页面选择。部署包在新版本迁移布局，旧包和已发布快照保持可读取。[历史部署布局指纹](../deployment/legacy_page_layouts.json)记录启用 1.1 时已经存在的结构。
+
+变更布局协议时，用同一个示例贯穿 Go 校验、设计器返回的属性说明、生成的 TS/Zod 契约和浏览器渲染，并验证旧发布版本。若属性允许断点覆盖，示例应同时给出基础值和覆盖值。运行时能够解析、作者能够发现、最终 DOM 符合预期，是三个独立的验收结果。
+
 等宽栅格在父 `grid` 的 `props.gridColumns` 声明 `12` 或 `24`，在每个子布局的 `props.columnSpan` 声明占用列数。组件放在对应子布局内。例如，父布局设 `{"gridColumns":12,"responsive":{"lg":{"gridColumns":24}}}`，子布局设 `{"columnSpan":6,"responsive":{"lg":{"columnSpan":12}}}`，即可在两个尺寸下都占半行。省略 `columnSpan` 的子项占一列，当前行列数不足时后续子项顺序换行。每个断点的跨列数必须在 1 到父栅格总列数之间。使用 `gridColumns` 的布局不能同时配置 `columns` 或 `areas`。既有 `columns` 布局继续支持自定义列宽。
 
 页面级栅格是平台默认布局。新页面应在根布局声明 `gridColumns`，并为主要区域声明 `columnSpan`。缺少根栅格的既有定义在 Runtime 解析、预览和 CLI 中默认采用 12 列，原有区块占满一行，自定义根布局作为一个完整区块排入栅格。此布局在读取时应用，发布快照及其摘要保持原值。页头按钮组等紧凑区域在各自区块内按内容宽度排列。
@@ -165,7 +194,7 @@ Runtime 标准表格默认显示「管理列」。入口覆盖 `table-panel`、`
 
 ### 绑定已发布的 Agent
 
-「AI 配置 → Agent」按 Agent 展示列表与版本记录。新建时填写名称，由服务端生成 ID。发布新版本沿用该 ID，已发布版本保持固定。Agent 可引用已有对话模型或继承场景的模型路由。允许的能力可设置为无、搜索选择固定版本，或使用运行时身份有权使用的全部合格只读能力。管理写入复用 AI 配置修订锁。
+「AI 配置 → Agent」按 Agent 展示列表与版本记录。新建时填写名称，由服务端生成 ID。发布新版本沿用该 ID，已发布版本保持固定。Agent 可引用已有对话模型或继承场景的模型路由。允许的能力可设置为无、搜索选择固定版本，或使用当前身份获准且场景允许的全部能力。人工在工作台运行已发布的 Agent 时，手动选择与「全部」模式均可使用声明支持工作台的写能力，经人工确认后执行。管理写入复用 AI 配置修订锁。
 
 `AIAnalysisSpec` 和 `aiAssistant` 可声明 `agentSlot` 或 `agentRef`。场景键以 `component:` 开头，管理员在「AI 配置 → 业务模型分配 → 场景绑定」搜索并选择已发布的 Agent 版本。固定引用随应用定义发布，并校验本租户存在该版本。未绑定的场景键沿用单次模型调用。项目应用 `2.0.5` 的「任务阻塞」使用 `component:projects.task-blockers`，绑定的 Agent 应允许 `project.task.list@1.0.0`。已安装的项目应用通过现有 Runtime 升级入口选取 `2.0.5`。
 

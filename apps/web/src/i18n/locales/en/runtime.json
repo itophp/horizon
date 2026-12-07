@@ -12,6 +12,19 @@
     "invalid": "Enter a valid value or clear a filter before adding another.",
     "yes": "Yes",
     "no": "No",
+    "custom": "Custom filters",
+    "matchAll": "Show results that match every rule.",
+    "by": "Filter by {{field}}",
+    "field": "Field",
+    "addRule": "Add rule",
+    "removeRule": "Remove rule",
+    "enterValue": "Enter a value",
+    "allField": "{{field}} · All",
+    "customField": "{{field}} · Custom",
+    "searchScope": "Search field",
+    "searchTarget": "{{field}} · {{condition}}",
+    "keywordPlaceholder": "Enter keywords…",
+    "restore": "Restore defaults",
     "conditions": {
       "eq": "equals",
       "ne": "does not equal",
@@ -129,7 +142,6 @@
   "back": "Back to list",
   "confirm": "Confirm",
   "discard": "Discard unsaved changes?",
-  "invalid": "Check the field value.",
   "denied": "You do not have access to this page.",
   "formHint": "Changes are validated and authorized by the server.",
   "assignSelected": "Assign selected tasks",
@@ -257,7 +269,7 @@
       "candidate": "Candidate & publish",
       "history": "Version history",
       "baseline": "Deployment baseline",
-      "contracts": "Component contracts"
+      "contracts": "UI contracts"
     },
     "overview": "Application overview",
     "publishedLabel": "Published",
@@ -281,7 +293,7 @@
       "rollback": "Restore",
       "rebase": "Merge"
     },
-    "contractsHint": "Component contracts describe available elements, props and slots. This view is read-only.",
+    "contractsHint": "Select a version to inspect its properties and example.",
     "sourceLine": "{{source}} · {{date}}",
     "packageValue": "{{source}}@{{version}}",
     "digestValue": "{{digest}}…"
@@ -319,7 +331,10 @@
     "pageOf": "Page {{current}} of {{total}}"
   },
   "contracts": {
-    "heading": "Component contracts",
+    "heading": "UI contracts",
+    "kind": "Contract type",
+    "elements": "Components",
+    "layouts": "Layouts",
     "previous": "Previous",
     "next": "Next",
     "events": "Events",
@@ -371,7 +386,6 @@
       "excel_cell": "Enter a value for this formula or Excel error.",
       "excel_reference": "Select an authorized record.",
       "excel_review": "Check this value.",
-      "invalid": "Enter a valid value.",
       "duplicate": "This value is duplicated in the draft.",
       "conflict": "The import conflicts with existing data. Review the records and try again.",
       "forbidden": "You do not have permission to perform this action.",

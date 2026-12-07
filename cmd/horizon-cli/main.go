@@ -33,6 +33,7 @@ const usage = `horizon-cli
   test-e2e|ci [Playwright arguments...]
   test-e2e-changed [--dry-run]
 
+Use page schema to inspect the page contract and the versioned props for each layout kind.
 Catalog output is JSON. Service state and logs live in .local/horizon-cli/.`
 
 func main() {

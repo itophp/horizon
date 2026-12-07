@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -72,6 +73,7 @@ func New(core *governance.Core, capabilities *registry.Registry, invocations *ga
 
 // RunInput is one user initiated task.
 type RunInput struct {
+	AgentRef   string
 	Attachment *attachment.Upload
 	Question   string
 	SessionID  string
@@ -120,8 +122,11 @@ func (s *Service) Run(ctx context.Context, in RunInput) (*Run, error) {
 		return nil, err
 	}
 	question := strings.TrimSpace(in.Question)
-	if (question == "" && in.Attachment == nil) || len([]rune(question)) > maxQuestionRunes {
-		return nil, governance.Problem("invalid")
+	if question == "" && in.Attachment == nil {
+		return nil, contracts.Invalid("question_or_attachment", "question", "")
+	}
+	if len([]rune(question)) > maxQuestionRunes {
+		return nil, contracts.Invalid("maxLength", "question", strconv.Itoa(maxQuestionRunes))
 	}
 	if strings.HasPrefix(in.SessionID, automationSessionPrefix) {
 		if _, err := s.runs.Conversation(ctx, p.TenantID, p.Account.ID, in.SessionID); err != nil {
@@ -129,11 +134,14 @@ func (s *Service) Run(ctx context.Context, in RunInput) (*Run, error) {
 		}
 	}
 	if err = in.Page.Validate(s.registry.EntitySet()); err != nil {
-		return nil, governance.Problem("invalid")
+		return nil, err
 	}
 	origin := in.Origin
 	if origin == "" {
 		origin = contracts.OriginHumanUI
+	}
+	if in.AgentRef != "" && (origin != contracts.OriginHumanUI || p.MachineCredentialID() != "") {
+		return nil, contracts.Problem("forbidden")
 	}
 	block := s.contextOf(ctx, p, in.Page, nil)
 	block.Semantic, err = s.resolveSemantic(ctx, in.Page)
@@ -156,6 +164,7 @@ func (s *Service) Run(ctx context.Context, in RunInput) (*Run, error) {
 	}
 	history := s.history(ctx, p, in.SessionID)
 	return s.startAndRun(ctx, p, governance.ModelWorkspace, StartInput{
+		AgentRef: in.AgentRef,
 		Question: question, SessionID: in.SessionID, Origin: origin,
 		TraceID: traceID(), Block: block, Source: source, Attachment: in.Attachment,
 	}, history)
@@ -213,8 +222,17 @@ func (s *Service) RunAutomation(ctx context.Context, in AutomationInput) (*Run, 
 		return nil, err
 	}
 	question := strings.TrimSpace(in.Instruction)
-	if question == "" || len([]rune(question)) > maxQuestionRunes || in.RunID <= 0 || in.TaskID <= 0 {
-		return nil, governance.Problem("invalid")
+	if question == "" {
+		return nil, contracts.Invalid("required", "instruction", "")
+	}
+	if len([]rune(question)) > maxQuestionRunes {
+		return nil, contracts.Invalid("maxLength", "instruction", strconv.Itoa(maxQuestionRunes))
+	}
+	if in.RunID <= 0 {
+		return nil, contracts.Invalid("minimum", "runId", "1")
+	}
+	if in.TaskID <= 0 {
+		return nil, contracts.Invalid("minimum", "taskId", "1")
 	}
 	correlation := automationSessionPrefix + strconv.FormatInt(in.RunID, 10)
 	block := s.contextOf(ctx, p, aicontext.Page{}, &aicontext.EventContext{
@@ -232,6 +250,7 @@ const automationSessionPrefix = "automation:"
 
 type StartInput struct {
 	AgentSlot         string
+	AgentRef          string
 	Agent             *configuration.Agent
 	ConversationTitle string
 	Source            *schema.Message
@@ -249,7 +268,7 @@ type StartInput struct {
 }
 
 func (s *Service) startAndRun(ctx context.Context, p *identity.Principal, use governance.AIModelUse, in StartInput, history []adk.Message) (*Run, error) {
-	profile, bound, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, in.AgentSlot, "")
+	profile, bound, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, in.AgentSlot, in.AgentRef)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +280,7 @@ func (s *Service) startAndRun(ctx context.Context, p *identity.Principal, use go
 		return nil, err
 	}
 	if in.Agent != nil {
-		in.Block, err = s.managedContext(ctx, in.Block, *in.Agent)
+		in.Block, err = s.managedContext(ctx, in.Block, *in.Agent, in.Origin)
 		if err != nil {
 			return nil, err
 		}
@@ -328,7 +347,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	}
 	model, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {
-		return fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_model_setup"), started)
 	}
 	adapter := &tools.Adapter{
 		Gateway: s.gateway, TraceID: run.TraceID, Depth: depth,
@@ -343,7 +362,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	}
 	available, release, err := s.runTools(ctx, adapter, run, profile)
 	if err != nil {
-		return fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_tools_setup"), started)
 	}
 	if release != nil {
 		defer release()
@@ -366,7 +385,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 		ToolsConfig:   adk.ToolsConfig{ToolsNodeConfig: compose.ToolsNodeConfig{Tools: available}},
 	})
 	if err != nil {
-		return fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_agent_setup"), started)
 	}
 	answer := ""
 	promptTokens, completionTokens := 0, 0
@@ -385,7 +404,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 			break
 		}
 		if event.Err != nil {
-			return fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+			return failRun(ctx, s.runs, p.TenantID, run, agentFailure(event.Err, "ai_agent_execution"), started)
 		}
 		if event.Output == nil || event.Output.MessageOutput == nil {
 			continue
@@ -396,7 +415,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 		}
 		message, err := publicMessage(ctx, output)
 		if err != nil {
-			return fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+			return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_read_response"), started)
 		}
 		if message == nil {
 			continue
@@ -414,7 +433,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 		return fail(ctx, s.runs, p.TenantID, run, "context_changed", started)
 	}
 	if answer == "" {
-		return fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
+		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(nil, "ai_empty_answer"), started)
 	}
 	AttachInvocations(ctx, s.audit, run)
 	status := StatusCompleted
@@ -447,7 +466,11 @@ func (s *Service) runTools(ctx context.Context, adapter *tools.Adapter, run *Run
 	if !profile.AllTools {
 		adapter.Refs = append([]string{}, profile.Tools...)
 	}
-	adapter.Allow = s.managedToolAllowed
+	allowWorkbenchWrites := run.Origin == string(contracts.OriginHumanUI)
+	adapter.Task.WorkbenchAgent = allowWorkbenchWrites
+	adapter.Allow = func(definition contracts.Definition) bool {
+		return s.managedToolAllowed(definition, allowWorkbenchWrites)
+	}
 	available, err := adapter.Tools(ctx)
 	return available, nil, err
 }
@@ -464,7 +487,23 @@ func (s *Service) agentTools(ctx context.Context, adapter *tools.Adapter, run *R
 	return append(available, external...), release, nil
 }
 
+// Agent execution may return errors that contain provider payloads. Only public
+// contract errors and the stage that failed can be returned to the caller.
+func agentFailure(cause error, stage string) error {
+	var coded *contracts.Error
+	var domain *governance.Error
+	if errors.As(cause, &coded) || errors.As(cause, &domain) {
+		if issue := governance.PublicIssue(cause); issue != nil || governance.Code(cause) != "unavailable" {
+			return governance.PublicError(cause)
+		}
+	}
+	return &contracts.Error{Code: "unavailable", Issue: &contracts.ValidationIssue{Reason: stage}}
+}
+
 func fail(ctx context.Context, runs *Store, tenant string, run *Run, code string, started time.Time) (*Run, error) {
+	return failRun(ctx, runs, tenant, run, governance.Problem(code), started)
+}
+func failRun(ctx context.Context, runs *Store, tenant string, run *Run, cause error, started time.Time) (*Run, error) {
 	// The caller may have disconnected, which cancels this context. The task is
 	// still ours to close, so the write is detached; a cancelled turn is recorded
 	// as such instead of looking like a model failure.
@@ -473,14 +512,15 @@ func fail(ctx context.Context, runs *Store, tenant string, run *Run, code string
 	if ctx.Err() != nil {
 		status = StatusCancelled
 	}
-	if err := runs.Finish(write, tenant, run.ID, Result{Status: status, ErrorCode: code, Duration: time.Since(started)}); err != nil {
+	if err := runs.Finish(write, tenant, run.ID, Result{Status: status, ErrorCode: governance.Code(cause), Issue: governance.PublicIssue(cause), Duration: time.Since(started)}); err != nil {
 		return nil, err
 	}
-	return nil, governance.Problem(code)
+	return nil, cause
 }
 
 // Status is the runtime availability projection.
 type Status struct {
+	Agents          []configuration.PublishedAgentOption
 	Enabled         bool
 	Configured      bool
 	Model           string
@@ -498,6 +538,13 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
+	var agents []configuration.PublishedAgentOption
+	if p.MachineCredentialID() == "" {
+		agents, err = configuration.WorkbenchAgents(ctx, s.Core, p.TenantID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	definitions, err := s.gateway.AgentDefinitions(ctx)
 	if err != nil {
 		return nil, err
@@ -507,6 +554,7 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 		summary = evaluation.FromRow(row)
 	}
 	return &Status{
+		Agents:  agents,
 		Enabled: cfg.Enabled, Configured: cfg.Configured(),
 		Model: cfg.Name, CapabilityCount: len(definitions), Evaluation: summary,
 	}, nil
@@ -538,14 +586,23 @@ func (s *Service) UpdateConversation(ctx context.Context, in ConversationUpdate)
 		return nil, err
 	}
 	sessionID := strings.TrimSpace(in.SessionID)
-	if sessionID == "" || len([]rune(sessionID)) > maxSessionRunes || (in.Title == nil && in.Archived == nil) {
-		return nil, governance.Problem("invalid")
+	if sessionID == "" {
+		return nil, contracts.Invalid("required", "sessionId", "")
+	}
+	if len([]rune(sessionID)) > maxSessionRunes {
+		return nil, contracts.Invalid("maxLength", "sessionId", strconv.Itoa(maxSessionRunes))
+	}
+	if in.Title == nil && in.Archived == nil {
+		return nil, contracts.Invalid("conversation_update_empty", "title", "")
 	}
 	title := ""
 	if in.Title != nil {
 		title = strings.TrimSpace(*in.Title)
-		if title == "" || len([]rune(title)) > maxTitleRunes {
-			return nil, governance.Problem("invalid")
+		if title == "" {
+			return nil, contracts.Invalid("required", "title", "")
+		}
+		if len([]rune(title)) > maxTitleRunes {
+			return nil, contracts.Invalid("maxLength", "title", strconv.Itoa(maxTitleRunes))
 		}
 	}
 	if _, err = s.runs.Conversation(ctx, p.TenantID, p.Account.ID, sessionID); err != nil {
@@ -688,8 +745,11 @@ func (s *Service) Answer(ctx context.Context, question string) (*Reply, error) {
 		return nil, governance.Problem("unavailable")
 	}
 	question = strings.TrimSpace(question)
-	if question == "" || len([]rune(question)) > maxQuestionRunes {
-		return nil, governance.Problem("invalid")
+	if question == "" {
+		return nil, contracts.Invalid("required", "question", "")
+	}
+	if len([]rune(question)) > maxQuestionRunes {
+		return nil, contracts.Invalid("maxLength", "question", strconv.Itoa(maxQuestionRunes))
 	}
 	if s.knowledge == nil || s.knowledge.Q == nil {
 		return nil, governance.Problem("unavailable")

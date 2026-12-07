@@ -109,6 +109,7 @@ export function DrivePage() {
             <CardFooter>
               <Button
                 variant="ghost"
+                nativeButton={false}
                 render={<Link to={`/drive/${space.id}`} />}
               >
                 {t("drive:open")}

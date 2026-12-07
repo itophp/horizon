@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readIssue, type PublicIssue } from "@/api/client/request";
 import type { RuntimeFieldV2 } from "@/api/generated/runtime";
 import { evaluate, type Json } from "../expression";
 import { formSchema } from "../form-schema";
@@ -32,7 +33,7 @@ export type DraftRow = {
   id: number;
   sourceRow: number;
   values: RecordData;
-  issues: Record<string, string>;
+  issues: Record<string, string | PublicIssue>;
 };
 
 function fieldDefault(field: RuntimeFieldV2): Json {
@@ -157,7 +158,12 @@ export function validateDraft(
     if (!result.success) {
       for (const issue of result.error.issues) {
         const field = String(issue.path[0]);
-        issues[field] ??= "invalid";
+        issues[field] ??= (issue.code === "custom" &&
+          readIssue(issue.params?.issue)) || {
+          reason: "type",
+          field,
+          constraint: "object",
+        };
       }
     }
     if ((counts.get(String(values[uniqueField])) ?? 0) > 1)

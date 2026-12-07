@@ -40,7 +40,7 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 					{Type: "layout", Layout: &ar.LayoutSpec{
 						ID: "accounts-panel", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"},
 						Children: []ar.Node{{Type: "component", Component: &ar.ComponentSpec{
-							ID: "directory", Kind: "table-panel", Version: "1.0", Data: "$directory",
+							ID: "directory", Kind: "table-panel", Version: "1.0", Data: "$directory", Events: departmentMembershipEvents(),
 							Props: map[string]any{
 								"rowsPath": "items", "keyField": "id", "searchParam": "q", "selectable": true,
 								"searchFields": []string{"fullName", "username", "email"},
@@ -58,11 +58,13 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 								"columns": []map[string]any{
 									{"name": "fullName", "labelKey": "admin:fields.fullName", "display": "account", "titleField": "fullName", "subtitleField": "email", "fallbackField": "username", "flagField": "isAdmin"},
 									{"name": "username", "labelKey": "admin:fields.username", "display": "mono"},
+									{"name": "memberships", "labelKey": "admin:departmentAssignments.departments", "display": "badges", "itemTextField": "departmentName", "emptyKey": "admin:fields.unassigned", "permission": "identity.departments.read"},
 									{"name": "status", "labelKey": "admin:fields.status", "display": "status"},
 									{"name": "createdAt", "labelKey": "admin:fields.createdAt", "display": "date"},
 								},
 								"rowActions": []map[string]any{
 									{"labelKey": "admin:actions.details", "icon": "eye", "mode": "view"},
+									{"labelKey": "admin:departmentAssignments.departments", "icon": "network", "mode": "membership", "owner": "account", "reference": "departments", "permission": "identity.departments.read"},
 									{"labelKey": "admin:actions.edit", "icon": "pencil", "mode": "edit", "permission": "identity.account.update"},
 									{"labelKey": "admin:actions.delete", "icon": "trash", "mode": "delete", "permission": "identity.account.delete", "notFlagField": "isAdmin", "notSelf": true},
 								},

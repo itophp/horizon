@@ -61,7 +61,7 @@ func (s *Service) loginStatusProof(ctx context.Context, input contracts.Input) (
 		Password  string `json:"password"`
 	}
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	if err = s.VerifyCurrentPassword(ctx, principal, request.Password); err != nil {
 		return contracts.Output{}, err
@@ -99,8 +99,11 @@ func (s *Service) changeLoginStatus(operation, oldStatus, newStatus string) cont
 			Proof     string `json:"proof"`
 			Reason    string `json:"reason"`
 		}
-		if err := contracts.Bind(input, &request); err != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-			return contracts.Output{}, contracts.Problem("invalid")
+		if err := contracts.Bind(input, &request); err != nil {
+			return contracts.Output{}, err
+		}
+		if len(strings.TrimSpace(request.Reason)) < 5 {
+			return contracts.Output{}, invalid("minBytes", "reason", "5")
 		}
 		if _, err = queries.GovConsumeProof(ctx, dbgen.GovConsumeProofParams{
 			TokenHash: tokenHash(request.Proof), TenantID: actor.TenantID, SessionHash: actor.TokenHash,

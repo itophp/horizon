@@ -1,6 +1,6 @@
 # 前端规则
 
-适用 apps/web，继承根规则。编码前使用 baseline-web-development；新增文案使用 baseline-internationalization；有新 API 需求先回 Goa DSL。
+适用 apps/web，继承根规则。新增或改造业务页面，先用 baseline-application-runtime 核对实际路由和页面 Schema，再用 baseline-ui-design 核对布局与实景。编写 React 组件使用 baseline-web-development，新增文案使用 baseline-internationalization，有新 API 需求先回 Goa DSL。
 
 - app 管路由、Provider、布局；features/<feature> 管功能；components/shared 只放真实跨功能复用；components/ui 复用 shadcn 原语。API/SQL 生成目录边界不变。
 - 禁止显式 TypeScript `any`。用户可见文案和辅助名称遵循 [i18n 规则](src/i18n/AGENTS.md)。
@@ -18,7 +18,9 @@
 
 ## 页面结构与交互密度
 
-应用界面遵循 [标准页面与组件规则](../../docs/application-feature-standards.md#页面布局与组件)。流程画布、对话工作区等专有交互由 Runtime 注册组件实现，登录页沿用认证入口。组件可维护局部样式，页面栅格和区块间距通过 Schema 与公共组件表达。
+新页面和更改空间布局的页面使用[容器布局 1.1](../../docs/application-runtime-development.md#容器布局-11)。先从 CLI 或设计器查对应版本的布局契约，再决定横向或纵向 Stack、网格和断点。
+
+应用界面遵循[标准页面与组件规则](../../docs/application-feature-standards.md#页面布局与组件)。流程画布、对话工作区等专有交互由 Runtime 注册组件实现，登录页沿用认证入口。依照[容器间距](../../docs/runtime-ui-generation.md#容器间距)，把相邻区块的 gap 写在实际排列它们的父容器，把到边框的 padding 写在拥有这条边界的容器。复用组件只负责内部排列，组件根元素不得给相邻业务区块添加外间距。
 
 模板只提供 [代码参考](../../docs/code-reference/README.md)，不为规范演示创建产品页面或菜单。AI 工作台、对话、工具步骤与节点 UI 先读 [AI 界面参考](../../docs/ui-ai-patterns.md)，优先核对 shadcn AI Elements 的 Base UI 组合；流程节点复用现有 X6 与 shadcn 内容组件，不为组件示例另起图引擎。
 

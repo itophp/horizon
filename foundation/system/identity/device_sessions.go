@@ -82,7 +82,7 @@ func (s *Service) reauthenticateDeviceSession(ctx context.Context, input contrac
 	}
 	var publicID pgtype.UUID
 	if err = publicID.Scan(input["id"]); err != nil || !publicID.Valid {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	password, _ := input["password"].(string)
 	if err = s.VerifyCurrentPassword(ctx, principal, password); err != nil {
@@ -134,7 +134,7 @@ func (s *Service) revokeDeviceSession(ctx context.Context, tx pgx.Tx, input cont
 	}
 	var publicID pgtype.UUID
 	if err = publicID.Scan(input["id"]); err != nil || !publicID.Valid {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	proof, _ := input["proof"].(string)
 	queries := dbgen.New(tx)

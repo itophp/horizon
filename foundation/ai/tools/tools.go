@@ -7,7 +7,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"horizon/foundation/kernel/capability/contracts"
@@ -88,7 +87,7 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 	input := contracts.Input{}
 	if argumentsInJSON != "" {
 		if err := json.Unmarshal([]byte(argumentsInJSON), &input); err != nil {
-			return envelope{OK: false, Status: "failed", ErrorCode: "invalid"}.String(), nil
+			return envelope{OK: false, Status: "failed", ErrorCode: "invalid", Issue: &contracts.ValidationIssue{Reason: "type", Field: "input", Constraint: "JSON object"}}.String(), nil
 		}
 	}
 	key := ""
@@ -108,13 +107,13 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 	})
 	if err != nil {
 		observe("failed")
-		return envelope{OK: false, Status: "failed", ErrorCode: mapCode(err)}.String(), nil
+		return envelope{OK: false, Status: "failed", ErrorCode: governance.Code(err), Issue: governance.PublicIssue(err)}.String(), nil
 	}
 	observe(string(result.Status))
 	out := envelope{
 		OK: result.Status == contracts.StatusSucceeded, Status: string(result.Status),
 		InvocationID: result.InvocationID, Data: result.Data, EventIDs: result.EventIDs,
-		ErrorCode: result.ErrorCode, ApprovalID: result.ApprovalID,
+		ErrorCode: result.ErrorCode, Issue: result.Issue, ApprovalID: result.ApprovalID,
 	}
 	if result.Status == contracts.StatusAwaitingApproval {
 		out.OK = false
@@ -127,13 +126,14 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 }
 
 type envelope struct {
-	OK           bool     `json:"ok"`
-	Status       string   `json:"status"`
-	InvocationID string   `json:"invocationId,omitempty"`
-	Data         any      `json:"data,omitempty"`
-	EventIDs     []string `json:"eventIds,omitempty"`
-	ErrorCode    string   `json:"errorCode,omitempty"`
-	ApprovalID   int64    `json:"approvalId,omitempty"`
+	Issue        *contracts.ValidationIssue `json:"issue,omitempty"`
+	OK           bool                       `json:"ok"`
+	Status       string                     `json:"status"`
+	InvocationID string                     `json:"invocationId,omitempty"`
+	Data         any                        `json:"data,omitempty"`
+	EventIDs     []string                   `json:"eventIds,omitempty"`
+	ErrorCode    string                     `json:"errorCode,omitempty"`
+	ApprovalID   int64                      `json:"approvalId,omitempty"`
 }
 
 func (e envelope) String() string {
@@ -146,19 +146,4 @@ func (e envelope) String() string {
 		return string(trimmed)
 	}
 	return string(raw)
-}
-
-func mapCode(err error) string {
-	if err == nil {
-		return ""
-	}
-	var coded *contracts.Error
-	if errors.As(err, &coded) {
-		return coded.Code
-	}
-	var domain *governance.Error
-	if errors.As(err, &domain) {
-		return domain.Code
-	}
-	return "internal"
 }

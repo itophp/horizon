@@ -1,5 +1,6 @@
 import { chooseOption } from "@/test/choose-option";
 import { useState, type ComponentProps } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { it, expect, vi, describe } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,6 +11,19 @@ import type {
 } from "@/api/generated/models";
 import fixture from "./permission-catalog.fixture.json";
 import { PermissionMatrix } from "./permission-matrix";
+
+const capabilityDefinitions = vi.hoisted(() => vi.fn());
+vi.mock("@/api/generated/baseline", async (original) => ({
+  ...(await original<typeof import("@/api/generated/baseline")>()),
+  capabilityDefinitions,
+}));
+vi.mock("./auth", () => ({
+  useSession: () => ({
+    tenantId: "tenant",
+    account: { id: 1 },
+    identityBindingId: 1,
+  }),
+}));
 
 type MatrixProps = ComponentProps<typeof PermissionMatrix>;
 
@@ -91,6 +105,14 @@ function Harness({
 
 const groupCell = (label: string) => screen.getByText(label).closest("th");
 const moduleToggle = (name: string) => screen.getByRole("checkbox", { name });
+
+function renderWithRiskCatalog(props: ComponentProps<typeof Harness>) {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Harness {...props} />
+    </QueryClientProvider>,
+  );
+}
 
 describe("PermissionMatrix table", () => {
   it("merges application and module cells across their capability rows", async () => {
@@ -300,6 +322,125 @@ describe("PermissionMatrix table", () => {
     expect(groupCell("Identity & Access")).toHaveTextContent("1/6 selected");
   });
 
+  it("selects and clears every module in one application from a mixed state", async () => {
+    await changeLanguage("en", false);
+    const onChange = vi.fn();
+    const matrix = (grants: PermissionGrant[]) => (
+      <PermissionMatrix catalog={catalog} grants={grants} onChange={onChange} />
+    );
+    const identityGrant = grant("identity.account.read");
+    const projectGrant = grant("project.plan.create", "allow", "ALL");
+    const { rerender } = render(matrix([identityGrant, projectGrant]));
+    const application = moduleToggle("Select all in Projects");
+    expect(application).toBePartiallyChecked();
+    await userEvent.click(application);
+    const applied = [
+      identityGrant,
+      projectGrant,
+      grant("project.plan.update"),
+      grant("project.task.create"),
+    ];
+    expect(onChange).toHaveBeenLastCalledWith(applied);
+    rerender(matrix(applied));
+    expect(moduleToggle("Clear all in Projects")).toBeChecked();
+    expect(moduleToggle("Clear all in Plans")).toBeChecked();
+    expect(moduleToggle("Clear all in Tasks")).toBeChecked();
+    expect(groupCell("Projects")).toHaveTextContent("3/3 selected");
+    await userEvent.click(application);
+    expect(onChange).toHaveBeenLastCalledWith([identityGrant]);
+    rerender(matrix([identityGrant]));
+    expect(moduleToggle("Select all in Projects")).not.toBeChecked();
+    expect(moduleToggle("Plans · Create")).not.toBeChecked();
+    expect(moduleToggle("Tasks · Create")).not.toBeChecked();
+    expect(moduleToggle("Accounts · Read")).toBeChecked();
+  });
+
+  it("adds permissions through the chosen risk while retaining existing overrides", async () => {
+    await changeLanguage("en", false);
+    capabilityDefinitions.mockResolvedValueOnce({
+      status: 200,
+      data: [
+        { name: "identity.account.read", risk: "low" },
+        { name: "identity.account.update", risk: "medium" },
+        { name: "identity.role.read", risk: "low" },
+        { name: "identity.role.update", risk: "critical" },
+        { name: "project.task.create", risk: "high" },
+        { name: "project.plan.update", risk: "high" },
+      ],
+    });
+    renderWithRiskCatalog({
+      catalog,
+      account: true,
+      initial: [
+        grant("identity.role.read", "deny"),
+        grant("identity.role.update", "allow", "ALL"),
+      ],
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Quick selection" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", {
+        name: "Add Medium risk and below",
+      }),
+    );
+    const effect = (capability: string, name: string) =>
+      within(screen.getByRole("group", { name: capability })).getByRole(
+        "button",
+        { name },
+      );
+    expect(effect("Accounts · Read", "Allow")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(effect("Accounts · Update", "Allow")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(effect("Roles · Read", "Deny")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(effect("Roles · Update", "Allow")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(effect("Access Administration", "Inherit")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(effect("Tasks · Create", "Inherit")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("selects and clears only the eligible entries in a temporary-access request", async () => {
+    await changeLanguage("en", false);
+    capabilityDefinitions.mockRejectedValue(new Error("unavailable"));
+    renderWithRiskCatalog({ catalog, request: true });
+    const menu = screen.getByRole("button", { name: "Quick selection" });
+    await userEvent.click(menu);
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Select all permissions" }),
+    );
+    expect(groupCell("Identity & Access")).toHaveTextContent("3/3 selected");
+    expect(moduleToggle("Clear all in Identity & Access")).toBeChecked();
+    expect(
+      screen.queryByRole("checkbox", { name: "Access Administration" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(menu);
+    expect(
+      await screen.findByRole("menuitem", {
+        name: "Retry loading risk levels",
+      }),
+    ).toBeEnabled();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Clear all selections" }),
+    );
+    expect(groupCell("Identity & Access")).toHaveTextContent("0/3 selected");
+  });
+
   it("limits request mode to temporary-eligible permissions", async () => {
     await changeLanguage("en", false);
     render(<Harness catalog={catalog} request />);
@@ -363,11 +504,18 @@ describe("PermissionMatrix table", () => {
       />,
     );
     // The shadcn checkbox announces `aria-disabled` and leaves the tab order.
-    for (const name of ["Plans · Create", "Select all in Plans"]) {
+    for (const name of [
+      "Plans · Create",
+      "Select all in Plans",
+      "Select all in Projects",
+    ]) {
       const checkbox = screen.getByRole("checkbox", { name });
       expect(checkbox).toHaveAttribute("aria-disabled", "true");
       expect(checkbox).toHaveAttribute("tabindex", "-1");
     }
+    expect(
+      screen.queryByRole("button", { name: "Quick selection" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Data scope" })).toBeDisabled();
     expect(
       await screen.findByRole("checkbox", { name: "Accounts · Read" }),
@@ -390,7 +538,7 @@ describe("PermissionMatrix table", () => {
     ).toBeInTheDocument();
     expect(moduleToggle("全选计划")).toHaveAttribute("aria-checked", "mixed");
     expect(
-      screen.getByText("使用模块列的复选框可全选或清空该模块的能力。"),
+      screen.getByText("使用应用或模块旁的复选框，可全选或清空其下的能力。"),
     ).toBeInTheDocument();
     expect(groupCell("身份与访问")).toHaveTextContent("已选 0/6");
   });

@@ -301,669 +301,777 @@ type SnapshotResponseBody struct {
 // service "saml_callback" endpoint HTTP response body for the
 // "unauthenticated" error.
 type SamlCallbackUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SamlCallbackRateLimitedResponseBody is the type of the "identity" service
 // "saml_callback" endpoint HTTP response body for the "rate_limited" error.
 type SamlCallbackRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SamlCallbackUnavailableResponseBody is the type of the "identity" service
 // "saml_callback" endpoint HTTP response body for the "unavailable" error.
 type SamlCallbackUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SamlCallbackInternalResponseBody is the type of the "identity" service
 // "saml_callback" endpoint HTTP response body for the "internal" error.
 type SamlCallbackInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteSamlUnauthenticatedResponseBody is the type of the "identity"
 // service "complete_saml" endpoint HTTP response body for the
 // "unauthenticated" error.
 type CompleteSamlUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteSamlRateLimitedResponseBody is the type of the "identity" service
 // "complete_saml" endpoint HTTP response body for the "rate_limited" error.
 type CompleteSamlRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteSamlUnavailableResponseBody is the type of the "identity" service
 // "complete_saml" endpoint HTTP response body for the "unavailable" error.
 type CompleteSamlUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteSamlInternalResponseBody is the type of the "identity" service
 // "complete_saml" endpoint HTTP response body for the "internal" error.
 type CompleteSamlInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // FederationProvidersUnavailableResponseBody is the type of the "identity"
 // service "federation_providers" endpoint HTTP response body for the
 // "unavailable" error.
 type FederationProvidersUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // FederationProvidersInternalResponseBody is the type of the "identity"
 // service "federation_providers" endpoint HTTP response body for the
 // "internal" error.
 type FederationProvidersInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StartFederationInvalidResponseBody is the type of the "identity" service
 // "start_federation" endpoint HTTP response body for the "invalid" error.
 type StartFederationInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StartFederationRateLimitedResponseBody is the type of the "identity" service
 // "start_federation" endpoint HTTP response body for the "rate_limited" error.
 type StartFederationRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StartFederationUnavailableResponseBody is the type of the "identity" service
 // "start_federation" endpoint HTTP response body for the "unavailable" error.
 type StartFederationUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StartFederationInternalResponseBody is the type of the "identity" service
 // "start_federation" endpoint HTTP response body for the "internal" error.
 type StartFederationInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteFederationUnauthenticatedResponseBody is the type of the "identity"
 // service "complete_federation" endpoint HTTP response body for the
 // "unauthenticated" error.
 type CompleteFederationUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteFederationRateLimitedResponseBody is the type of the "identity"
 // service "complete_federation" endpoint HTTP response body for the
 // "rate_limited" error.
 type CompleteFederationRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteFederationUnavailableResponseBody is the type of the "identity"
 // service "complete_federation" endpoint HTTP response body for the
 // "unavailable" error.
 type CompleteFederationUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteFederationInternalResponseBody is the type of the "identity" service
 // "complete_federation" endpoint HTTP response body for the "internal" error.
 type CompleteFederationInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // TemporaryAccessUnauthenticatedResponseBody is the type of the "identity"
 // service "temporary_access" endpoint HTTP response body for the
 // "unauthenticated" error.
 type TemporaryAccessUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // TemporaryAccessForbiddenResponseBody is the type of the "identity" service
 // "temporary_access" endpoint HTTP response body for the "forbidden" error.
 type TemporaryAccessForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // TemporaryAccessInvalidResponseBody is the type of the "identity" service
 // "temporary_access" endpoint HTTP response body for the "invalid" error.
 type TemporaryAccessInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // TemporaryAccessNotFoundResponseBody is the type of the "identity" service
 // "temporary_access" endpoint HTTP response body for the "not_found" error.
 type TemporaryAccessNotFoundResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // TemporaryAccessConflictResponseBody is the type of the "identity" service
 // "temporary_access" endpoint HTTP response body for the "conflict" error.
 type TemporaryAccessConflictResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // TemporaryAccessUnavailableResponseBody is the type of the "identity" service
 // "temporary_access" endpoint HTTP response body for the "unavailable" error.
 type TemporaryAccessUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // TemporaryAccessInternalResponseBody is the type of the "identity" service
 // "temporary_access" endpoint HTTP response body for the "internal" error.
 type TemporaryAccessInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestTemporaryAccessUnauthenticatedResponseBody is the type of the
 // "identity" service "request_temporary_access" endpoint HTTP response body
 // for the "unauthenticated" error.
 type RequestTemporaryAccessUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestTemporaryAccessForbiddenResponseBody is the type of the "identity"
 // service "request_temporary_access" endpoint HTTP response body for the
 // "forbidden" error.
 type RequestTemporaryAccessForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestTemporaryAccessInvalidResponseBody is the type of the "identity"
 // service "request_temporary_access" endpoint HTTP response body for the
 // "invalid" error.
 type RequestTemporaryAccessInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestTemporaryAccessNotFoundResponseBody is the type of the "identity"
 // service "request_temporary_access" endpoint HTTP response body for the
 // "not_found" error.
 type RequestTemporaryAccessNotFoundResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestTemporaryAccessConflictResponseBody is the type of the "identity"
 // service "request_temporary_access" endpoint HTTP response body for the
 // "conflict" error.
 type RequestTemporaryAccessConflictResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestTemporaryAccessUnavailableResponseBody is the type of the "identity"
 // service "request_temporary_access" endpoint HTTP response body for the
 // "unavailable" error.
 type RequestTemporaryAccessUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestTemporaryAccessInternalResponseBody is the type of the "identity"
 // service "request_temporary_access" endpoint HTTP response body for the
 // "internal" error.
 type RequestTemporaryAccessInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ReviewTemporaryAccessUnauthenticatedResponseBody is the type of the
 // "identity" service "review_temporary_access" endpoint HTTP response body for
 // the "unauthenticated" error.
 type ReviewTemporaryAccessUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ReviewTemporaryAccessForbiddenResponseBody is the type of the "identity"
 // service "review_temporary_access" endpoint HTTP response body for the
 // "forbidden" error.
 type ReviewTemporaryAccessForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ReviewTemporaryAccessInvalidResponseBody is the type of the "identity"
 // service "review_temporary_access" endpoint HTTP response body for the
 // "invalid" error.
 type ReviewTemporaryAccessInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ReviewTemporaryAccessNotFoundResponseBody is the type of the "identity"
 // service "review_temporary_access" endpoint HTTP response body for the
 // "not_found" error.
 type ReviewTemporaryAccessNotFoundResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ReviewTemporaryAccessConflictResponseBody is the type of the "identity"
 // service "review_temporary_access" endpoint HTTP response body for the
 // "conflict" error.
 type ReviewTemporaryAccessConflictResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ReviewTemporaryAccessUnavailableResponseBody is the type of the "identity"
 // service "review_temporary_access" endpoint HTTP response body for the
 // "unavailable" error.
 type ReviewTemporaryAccessUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ReviewTemporaryAccessInternalResponseBody is the type of the "identity"
 // service "review_temporary_access" endpoint HTTP response body for the
 // "internal" error.
 type ReviewTemporaryAccessInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CancelTemporaryAccessUnauthenticatedResponseBody is the type of the
 // "identity" service "cancel_temporary_access" endpoint HTTP response body for
 // the "unauthenticated" error.
 type CancelTemporaryAccessUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CancelTemporaryAccessForbiddenResponseBody is the type of the "identity"
 // service "cancel_temporary_access" endpoint HTTP response body for the
 // "forbidden" error.
 type CancelTemporaryAccessForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CancelTemporaryAccessInvalidResponseBody is the type of the "identity"
 // service "cancel_temporary_access" endpoint HTTP response body for the
 // "invalid" error.
 type CancelTemporaryAccessInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CancelTemporaryAccessNotFoundResponseBody is the type of the "identity"
 // service "cancel_temporary_access" endpoint HTTP response body for the
 // "not_found" error.
 type CancelTemporaryAccessNotFoundResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CancelTemporaryAccessConflictResponseBody is the type of the "identity"
 // service "cancel_temporary_access" endpoint HTTP response body for the
 // "conflict" error.
 type CancelTemporaryAccessConflictResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CancelTemporaryAccessUnavailableResponseBody is the type of the "identity"
 // service "cancel_temporary_access" endpoint HTTP response body for the
 // "unavailable" error.
 type CancelTemporaryAccessUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CancelTemporaryAccessInternalResponseBody is the type of the "identity"
 // service "cancel_temporary_access" endpoint HTTP response body for the
 // "internal" error.
 type CancelTemporaryAccessInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RevokeTemporaryAccessUnauthenticatedResponseBody is the type of the
 // "identity" service "revoke_temporary_access" endpoint HTTP response body for
 // the "unauthenticated" error.
 type RevokeTemporaryAccessUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RevokeTemporaryAccessForbiddenResponseBody is the type of the "identity"
 // service "revoke_temporary_access" endpoint HTTP response body for the
 // "forbidden" error.
 type RevokeTemporaryAccessForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RevokeTemporaryAccessInvalidResponseBody is the type of the "identity"
 // service "revoke_temporary_access" endpoint HTTP response body for the
 // "invalid" error.
 type RevokeTemporaryAccessInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RevokeTemporaryAccessNotFoundResponseBody is the type of the "identity"
 // service "revoke_temporary_access" endpoint HTTP response body for the
 // "not_found" error.
 type RevokeTemporaryAccessNotFoundResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RevokeTemporaryAccessConflictResponseBody is the type of the "identity"
 // service "revoke_temporary_access" endpoint HTTP response body for the
 // "conflict" error.
 type RevokeTemporaryAccessConflictResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RevokeTemporaryAccessUnavailableResponseBody is the type of the "identity"
 // service "revoke_temporary_access" endpoint HTTP response body for the
 // "unavailable" error.
 type RevokeTemporaryAccessUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RevokeTemporaryAccessInternalResponseBody is the type of the "identity"
 // service "revoke_temporary_access" endpoint HTTP response body for the
 // "internal" error.
 type RevokeTemporaryAccessInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ListSignInIdentitiesUnauthenticatedResponseBody is the type of the
 // "identity" service "list_sign_in_identities" endpoint HTTP response body for
 // the "unauthenticated" error.
 type ListSignInIdentitiesUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ListSignInIdentitiesUnavailableResponseBody is the type of the "identity"
 // service "list_sign_in_identities" endpoint HTTP response body for the
 // "unavailable" error.
 type ListSignInIdentitiesUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ListSignInIdentitiesInternalResponseBody is the type of the "identity"
 // service "list_sign_in_identities" endpoint HTTP response body for the
 // "internal" error.
 type ListSignInIdentitiesInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SelectSignInIdentityUnauthenticatedResponseBody is the type of the
 // "identity" service "select_sign_in_identity" endpoint HTTP response body for
 // the "unauthenticated" error.
 type SelectSignInIdentityUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SelectSignInIdentityForbiddenResponseBody is the type of the "identity"
 // service "select_sign_in_identity" endpoint HTTP response body for the
 // "forbidden" error.
 type SelectSignInIdentityForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SelectSignInIdentityUnavailableResponseBody is the type of the "identity"
 // service "select_sign_in_identity" endpoint HTTP response body for the
 // "unavailable" error.
 type SelectSignInIdentityUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SelectSignInIdentityInternalResponseBody is the type of the "identity"
 // service "select_sign_in_identity" endpoint HTTP response body for the
 // "internal" error.
 type SelectSignInIdentityInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RedeemSignInInvitationUnauthenticatedResponseBody is the type of the
 // "identity" service "redeem_sign_in_invitation" endpoint HTTP response body
 // for the "unauthenticated" error.
 type RedeemSignInInvitationUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RedeemSignInInvitationForbiddenResponseBody is the type of the "identity"
 // service "redeem_sign_in_invitation" endpoint HTTP response body for the
 // "forbidden" error.
 type RedeemSignInInvitationForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RedeemSignInInvitationUnavailableResponseBody is the type of the "identity"
 // service "redeem_sign_in_invitation" endpoint HTTP response body for the
 // "unavailable" error.
 type RedeemSignInInvitationUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RedeemSignInInvitationInternalResponseBody is the type of the "identity"
 // service "redeem_sign_in_invitation" endpoint HTTP response body for the
 // "internal" error.
 type RedeemSignInInvitationInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LoginRateLimitedResponseBody is the type of the "identity" service "login"
 // endpoint HTTP response body for the "rate_limited" error.
 type LoginRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LoginUnauthenticatedResponseBody is the type of the "identity" service
 // "login" endpoint HTTP response body for the "unauthenticated" error.
 type LoginUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LoginMfaRequiredResponseBody is the type of the "identity" service "login"
 // endpoint HTTP response body for the "mfa_required" error.
 type LoginMfaRequiredResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LoginInvalidResponseBody is the type of the "identity" service "login"
 // endpoint HTTP response body for the "invalid" error.
 type LoginInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LoginUnavailableResponseBody is the type of the "identity" service "login"
 // endpoint HTTP response body for the "unavailable" error.
 type LoginUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LoginInternalResponseBody is the type of the "identity" service "login"
 // endpoint HTTP response body for the "internal" error.
 type LoginInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestRegistrationInvalidResponseBody is the type of the "identity" service
 // "request_registration" endpoint HTTP response body for the "invalid" error.
 type RequestRegistrationInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestRegistrationRateLimitedResponseBody is the type of the "identity"
 // service "request_registration" endpoint HTTP response body for the
 // "rate_limited" error.
 type RequestRegistrationRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestRegistrationUnavailableResponseBody is the type of the "identity"
 // service "request_registration" endpoint HTTP response body for the
 // "unavailable" error.
 type RequestRegistrationUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestRegistrationInternalResponseBody is the type of the "identity"
 // service "request_registration" endpoint HTTP response body for the
 // "internal" error.
 type RequestRegistrationInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteRegistrationForbiddenResponseBody is the type of the "identity"
 // service "complete_registration" endpoint HTTP response body for the
 // "forbidden" error.
 type CompleteRegistrationForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteRegistrationRateLimitedResponseBody is the type of the "identity"
 // service "complete_registration" endpoint HTTP response body for the
 // "rate_limited" error.
 type CompleteRegistrationRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteRegistrationUnavailableResponseBody is the type of the "identity"
 // service "complete_registration" endpoint HTTP response body for the
 // "unavailable" error.
 type CompleteRegistrationUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompleteRegistrationInternalResponseBody is the type of the "identity"
 // service "complete_registration" endpoint HTTP response body for the
 // "internal" error.
 type CompleteRegistrationInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestPasswordResetRateLimitedResponseBody is the type of the "identity"
 // service "request_password_reset" endpoint HTTP response body for the
 // "rate_limited" error.
 type RequestPasswordResetRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestPasswordResetUnavailableResponseBody is the type of the "identity"
 // service "request_password_reset" endpoint HTTP response body for the
 // "unavailable" error.
 type RequestPasswordResetUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RequestPasswordResetInternalResponseBody is the type of the "identity"
 // service "request_password_reset" endpoint HTTP response body for the
 // "internal" error.
 type RequestPasswordResetInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompletePasswordResetInvalidResponseBody is the type of the "identity"
 // service "complete_password_reset" endpoint HTTP response body for the
 // "invalid" error.
 type CompletePasswordResetInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompletePasswordResetForbiddenResponseBody is the type of the "identity"
 // service "complete_password_reset" endpoint HTTP response body for the
 // "forbidden" error.
 type CompletePasswordResetForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompletePasswordResetRateLimitedResponseBody is the type of the "identity"
 // service "complete_password_reset" endpoint HTTP response body for the
 // "rate_limited" error.
 type CompletePasswordResetRateLimitedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompletePasswordResetUnavailableResponseBody is the type of the "identity"
 // service "complete_password_reset" endpoint HTTP response body for the
 // "unavailable" error.
 type CompletePasswordResetUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CompletePasswordResetInternalResponseBody is the type of the "identity"
 // service "complete_password_reset" endpoint HTTP response body for the
 // "internal" error.
 type CompletePasswordResetInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // MeUnauthenticatedResponseBody is the type of the "identity" service "me"
 // endpoint HTTP response body for the "unauthenticated" error.
 type MeUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // MeUnavailableResponseBody is the type of the "identity" service "me"
 // endpoint HTTP response body for the "unavailable" error.
 type MeUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // MeInternalResponseBody is the type of the "identity" service "me" endpoint
 // HTTP response body for the "internal" error.
 type MeInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LogoutUnauthenticatedResponseBody is the type of the "identity" service
 // "logout" endpoint HTTP response body for the "unauthenticated" error.
 type LogoutUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LogoutUnavailableResponseBody is the type of the "identity" service "logout"
 // endpoint HTTP response body for the "unavailable" error.
 type LogoutUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LogoutInternalResponseBody is the type of the "identity" service "logout"
 // endpoint HTTP response body for the "internal" error.
 type LogoutInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RefreshSessionInvalidResponseBody is the type of the "identity" service
 // "refresh_session" endpoint HTTP response body for the "invalid" error.
 type RefreshSessionInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RefreshSessionUnauthenticatedResponseBody is the type of the "identity"
 // service "refresh_session" endpoint HTTP response body for the
 // "unauthenticated" error.
 type RefreshSessionUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RefreshSessionForbiddenResponseBody is the type of the "identity" service
 // "refresh_session" endpoint HTTP response body for the "forbidden" error.
 type RefreshSessionForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RefreshSessionUnavailableResponseBody is the type of the "identity" service
 // "refresh_session" endpoint HTTP response body for the "unavailable" error.
 type RefreshSessionUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RefreshSessionInternalResponseBody is the type of the "identity" service
 // "refresh_session" endpoint HTTP response body for the "internal" error.
 type RefreshSessionInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SnapshotUnauthenticatedResponseBody is the type of the "identity" service
 // "snapshot" endpoint HTTP response body for the "unauthenticated" error.
 type SnapshotUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SnapshotForbiddenResponseBody is the type of the "identity" service
 // "snapshot" endpoint HTTP response body for the "forbidden" error.
 type SnapshotForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SnapshotUnavailableResponseBody is the type of the "identity" service
 // "snapshot" endpoint HTTP response body for the "unavailable" error.
 type SnapshotUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // SnapshotInternalResponseBody is the type of the "identity" service
 // "snapshot" endpoint HTTP response body for the "internal" error.
 type SnapshotInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// ValidationIssueResponseBody is used to define fields on response body types.
+type ValidationIssueResponseBody struct {
+	Reason     *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	Field      *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	Constraint *string `form:"constraint,omitempty" json:"constraint,omitempty" xml:"constraint,omitempty"`
 }
 
 // SessionProfileResponseBody is used to define fields on response body types.
@@ -1317,6 +1425,9 @@ func NewSamlCallbackUnauthenticated(body *SamlCallbackUnauthenticatedResponseBod
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1326,6 +1437,9 @@ func NewSamlCallbackUnauthenticated(body *SamlCallbackUnauthenticatedResponseBod
 func NewSamlCallbackRateLimited(body *SamlCallbackRateLimitedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1337,6 +1451,9 @@ func NewSamlCallbackUnavailable(body *SamlCallbackUnavailableResponseBody) *iden
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1346,6 +1463,9 @@ func NewSamlCallbackUnavailable(body *SamlCallbackUnavailableResponseBody) *iden
 func NewSamlCallbackInternal(body *SamlCallbackInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1371,6 +1491,9 @@ func NewCompleteSamlUnauthenticated(body *CompleteSamlUnauthenticatedResponseBod
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1380,6 +1503,9 @@ func NewCompleteSamlUnauthenticated(body *CompleteSamlUnauthenticatedResponseBod
 func NewCompleteSamlRateLimited(body *CompleteSamlRateLimitedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1391,6 +1517,9 @@ func NewCompleteSamlUnavailable(body *CompleteSamlUnavailableResponseBody) *iden
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1400,6 +1529,9 @@ func NewCompleteSamlUnavailable(body *CompleteSamlUnavailableResponseBody) *iden
 func NewCompleteSamlInternal(body *CompleteSamlInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1426,6 +1558,9 @@ func NewFederationProvidersUnavailable(body *FederationProvidersUnavailableRespo
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1435,6 +1570,9 @@ func NewFederationProvidersUnavailable(body *FederationProvidersUnavailableRespo
 func NewFederationProvidersInternal(body *FederationProvidersInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1457,6 +1595,9 @@ func NewStartFederationInvalid(body *StartFederationInvalidResponseBody) *identi
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1466,6 +1607,9 @@ func NewStartFederationInvalid(body *StartFederationInvalidResponseBody) *identi
 func NewStartFederationRateLimited(body *StartFederationRateLimitedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1477,6 +1621,9 @@ func NewStartFederationUnavailable(body *StartFederationUnavailableResponseBody)
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1486,6 +1633,9 @@ func NewStartFederationUnavailable(body *StartFederationUnavailableResponseBody)
 func NewStartFederationInternal(body *StartFederationInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1511,6 +1661,9 @@ func NewCompleteFederationUnauthenticated(body *CompleteFederationUnauthenticate
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1520,6 +1673,9 @@ func NewCompleteFederationUnauthenticated(body *CompleteFederationUnauthenticate
 func NewCompleteFederationRateLimited(body *CompleteFederationRateLimitedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1531,6 +1687,9 @@ func NewCompleteFederationUnavailable(body *CompleteFederationUnavailableRespons
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1540,6 +1699,9 @@ func NewCompleteFederationUnavailable(body *CompleteFederationUnavailableRespons
 func NewCompleteFederationInternal(body *CompleteFederationInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1585,6 +1747,9 @@ func NewTemporaryAccessUnauthenticated(body *TemporaryAccessUnauthenticatedRespo
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1594,6 +1759,9 @@ func NewTemporaryAccessUnauthenticated(body *TemporaryAccessUnauthenticatedRespo
 func NewTemporaryAccessForbidden(body *TemporaryAccessForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1605,6 +1773,9 @@ func NewTemporaryAccessInvalid(body *TemporaryAccessInvalidResponseBody) *identi
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1614,6 +1785,9 @@ func NewTemporaryAccessInvalid(body *TemporaryAccessInvalidResponseBody) *identi
 func NewTemporaryAccessNotFound(body *TemporaryAccessNotFoundResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1625,6 +1799,9 @@ func NewTemporaryAccessConflict(body *TemporaryAccessConflictResponseBody) *iden
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1635,6 +1812,9 @@ func NewTemporaryAccessUnavailable(body *TemporaryAccessUnavailableResponseBody)
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1644,6 +1824,9 @@ func NewTemporaryAccessUnavailable(body *TemporaryAccessUnavailableResponseBody)
 func NewTemporaryAccessInternal(body *TemporaryAccessInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1693,6 +1876,9 @@ func NewRequestTemporaryAccessUnauthenticated(body *RequestTemporaryAccessUnauth
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1702,6 +1888,9 @@ func NewRequestTemporaryAccessUnauthenticated(body *RequestTemporaryAccessUnauth
 func NewRequestTemporaryAccessForbidden(body *RequestTemporaryAccessForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1713,6 +1902,9 @@ func NewRequestTemporaryAccessInvalid(body *RequestTemporaryAccessInvalidRespons
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1722,6 +1914,9 @@ func NewRequestTemporaryAccessInvalid(body *RequestTemporaryAccessInvalidRespons
 func NewRequestTemporaryAccessNotFound(body *RequestTemporaryAccessNotFoundResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1733,6 +1928,9 @@ func NewRequestTemporaryAccessConflict(body *RequestTemporaryAccessConflictRespo
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1743,6 +1941,9 @@ func NewRequestTemporaryAccessUnavailable(body *RequestTemporaryAccessUnavailabl
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1752,6 +1953,9 @@ func NewRequestTemporaryAccessUnavailable(body *RequestTemporaryAccessUnavailabl
 func NewRequestTemporaryAccessInternal(body *RequestTemporaryAccessInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1801,6 +2005,9 @@ func NewReviewTemporaryAccessUnauthenticated(body *ReviewTemporaryAccessUnauthen
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1810,6 +2017,9 @@ func NewReviewTemporaryAccessUnauthenticated(body *ReviewTemporaryAccessUnauthen
 func NewReviewTemporaryAccessForbidden(body *ReviewTemporaryAccessForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1821,6 +2031,9 @@ func NewReviewTemporaryAccessInvalid(body *ReviewTemporaryAccessInvalidResponseB
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1830,6 +2043,9 @@ func NewReviewTemporaryAccessInvalid(body *ReviewTemporaryAccessInvalidResponseB
 func NewReviewTemporaryAccessNotFound(body *ReviewTemporaryAccessNotFoundResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1841,6 +2057,9 @@ func NewReviewTemporaryAccessConflict(body *ReviewTemporaryAccessConflictRespons
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1851,6 +2070,9 @@ func NewReviewTemporaryAccessUnavailable(body *ReviewTemporaryAccessUnavailableR
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1860,6 +2082,9 @@ func NewReviewTemporaryAccessUnavailable(body *ReviewTemporaryAccessUnavailableR
 func NewReviewTemporaryAccessInternal(body *ReviewTemporaryAccessInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1909,6 +2134,9 @@ func NewCancelTemporaryAccessUnauthenticated(body *CancelTemporaryAccessUnauthen
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1918,6 +2146,9 @@ func NewCancelTemporaryAccessUnauthenticated(body *CancelTemporaryAccessUnauthen
 func NewCancelTemporaryAccessForbidden(body *CancelTemporaryAccessForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1929,6 +2160,9 @@ func NewCancelTemporaryAccessInvalid(body *CancelTemporaryAccessInvalidResponseB
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1938,6 +2172,9 @@ func NewCancelTemporaryAccessInvalid(body *CancelTemporaryAccessInvalidResponseB
 func NewCancelTemporaryAccessNotFound(body *CancelTemporaryAccessNotFoundResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1949,6 +2186,9 @@ func NewCancelTemporaryAccessConflict(body *CancelTemporaryAccessConflictRespons
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1959,6 +2199,9 @@ func NewCancelTemporaryAccessUnavailable(body *CancelTemporaryAccessUnavailableR
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -1968,6 +2211,9 @@ func NewCancelTemporaryAccessUnavailable(body *CancelTemporaryAccessUnavailableR
 func NewCancelTemporaryAccessInternal(body *CancelTemporaryAccessInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2017,6 +2263,9 @@ func NewRevokeTemporaryAccessUnauthenticated(body *RevokeTemporaryAccessUnauthen
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2026,6 +2275,9 @@ func NewRevokeTemporaryAccessUnauthenticated(body *RevokeTemporaryAccessUnauthen
 func NewRevokeTemporaryAccessForbidden(body *RevokeTemporaryAccessForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2037,6 +2289,9 @@ func NewRevokeTemporaryAccessInvalid(body *RevokeTemporaryAccessInvalidResponseB
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2046,6 +2301,9 @@ func NewRevokeTemporaryAccessInvalid(body *RevokeTemporaryAccessInvalidResponseB
 func NewRevokeTemporaryAccessNotFound(body *RevokeTemporaryAccessNotFoundResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2057,6 +2315,9 @@ func NewRevokeTemporaryAccessConflict(body *RevokeTemporaryAccessConflictRespons
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2067,6 +2328,9 @@ func NewRevokeTemporaryAccessUnavailable(body *RevokeTemporaryAccessUnavailableR
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2076,6 +2340,9 @@ func NewRevokeTemporaryAccessUnavailable(body *RevokeTemporaryAccessUnavailableR
 func NewRevokeTemporaryAccessInternal(body *RevokeTemporaryAccessInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2102,6 +2369,9 @@ func NewListSignInIdentitiesUnauthenticated(body *ListSignInIdentitiesUnauthenti
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2112,6 +2382,9 @@ func NewListSignInIdentitiesUnavailable(body *ListSignInIdentitiesUnavailableRes
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2121,6 +2394,9 @@ func NewListSignInIdentitiesUnavailable(body *ListSignInIdentitiesUnavailableRes
 func NewListSignInIdentitiesInternal(body *ListSignInIdentitiesInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2156,6 +2432,9 @@ func NewSelectSignInIdentityUnauthenticated(body *SelectSignInIdentityUnauthenti
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2165,6 +2444,9 @@ func NewSelectSignInIdentityUnauthenticated(body *SelectSignInIdentityUnauthenti
 func NewSelectSignInIdentityForbidden(body *SelectSignInIdentityForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2176,6 +2458,9 @@ func NewSelectSignInIdentityUnavailable(body *SelectSignInIdentityUnavailableRes
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2185,6 +2470,9 @@ func NewSelectSignInIdentityUnavailable(body *SelectSignInIdentityUnavailableRes
 func NewSelectSignInIdentityInternal(body *SelectSignInIdentityInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2196,6 +2484,9 @@ func NewRedeemSignInInvitationUnauthenticated(body *RedeemSignInInvitationUnauth
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2205,6 +2496,9 @@ func NewRedeemSignInInvitationUnauthenticated(body *RedeemSignInInvitationUnauth
 func NewRedeemSignInInvitationForbidden(body *RedeemSignInInvitationForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2216,6 +2510,9 @@ func NewRedeemSignInInvitationUnavailable(body *RedeemSignInInvitationUnavailabl
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2225,6 +2522,9 @@ func NewRedeemSignInInvitationUnavailable(body *RedeemSignInInvitationUnavailabl
 func NewRedeemSignInInvitationInternal(body *RedeemSignInInvitationInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2246,6 +2546,9 @@ func NewLoginRateLimited(body *LoginRateLimitedResponseBody) *identity.IAMProble
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2255,6 +2558,9 @@ func NewLoginRateLimited(body *LoginRateLimitedResponseBody) *identity.IAMProble
 func NewLoginUnauthenticated(body *LoginUnauthenticatedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2266,6 +2572,9 @@ func NewLoginMfaRequired(body *LoginMfaRequiredResponseBody) *identity.IAMProble
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2274,6 +2583,9 @@ func NewLoginMfaRequired(body *LoginMfaRequiredResponseBody) *identity.IAMProble
 func NewLoginInvalid(body *LoginInvalidResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2285,6 +2597,9 @@ func NewLoginUnavailable(body *LoginUnavailableResponseBody) *identity.IAMProble
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2293,6 +2608,9 @@ func NewLoginUnavailable(body *LoginUnavailableResponseBody) *identity.IAMProble
 func NewLoginInternal(body *LoginInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2304,6 +2622,9 @@ func NewRequestRegistrationInvalid(body *RequestRegistrationInvalidResponseBody)
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2313,6 +2634,9 @@ func NewRequestRegistrationInvalid(body *RequestRegistrationInvalidResponseBody)
 func NewRequestRegistrationRateLimited(body *RequestRegistrationRateLimitedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2324,6 +2648,9 @@ func NewRequestRegistrationUnavailable(body *RequestRegistrationUnavailableRespo
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2333,6 +2660,9 @@ func NewRequestRegistrationUnavailable(body *RequestRegistrationUnavailableRespo
 func NewRequestRegistrationInternal(body *RequestRegistrationInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2344,6 +2674,9 @@ func NewCompleteRegistrationForbidden(body *CompleteRegistrationForbiddenRespons
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2353,6 +2686,9 @@ func NewCompleteRegistrationForbidden(body *CompleteRegistrationForbiddenRespons
 func NewCompleteRegistrationRateLimited(body *CompleteRegistrationRateLimitedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2364,6 +2700,9 @@ func NewCompleteRegistrationUnavailable(body *CompleteRegistrationUnavailableRes
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2373,6 +2712,9 @@ func NewCompleteRegistrationUnavailable(body *CompleteRegistrationUnavailableRes
 func NewCompleteRegistrationInternal(body *CompleteRegistrationInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2384,6 +2726,9 @@ func NewRequestPasswordResetRateLimited(body *RequestPasswordResetRateLimitedRes
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2393,6 +2738,9 @@ func NewRequestPasswordResetRateLimited(body *RequestPasswordResetRateLimitedRes
 func NewRequestPasswordResetUnavailable(body *RequestPasswordResetUnavailableResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2404,6 +2752,9 @@ func NewRequestPasswordResetInternal(body *RequestPasswordResetInternalResponseB
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2413,6 +2764,9 @@ func NewRequestPasswordResetInternal(body *RequestPasswordResetInternalResponseB
 func NewCompletePasswordResetInvalid(body *CompletePasswordResetInvalidResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2424,6 +2778,9 @@ func NewCompletePasswordResetForbidden(body *CompletePasswordResetForbiddenRespo
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2433,6 +2790,9 @@ func NewCompletePasswordResetForbidden(body *CompletePasswordResetForbiddenRespo
 func NewCompletePasswordResetRateLimited(body *CompletePasswordResetRateLimitedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2444,6 +2804,9 @@ func NewCompletePasswordResetUnavailable(body *CompletePasswordResetUnavailableR
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2453,6 +2816,9 @@ func NewCompletePasswordResetUnavailable(body *CompletePasswordResetUnavailableR
 func NewCompletePasswordResetInternal(body *CompletePasswordResetInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2488,6 +2854,9 @@ func NewMeUnauthenticated(body *MeUnauthenticatedResponseBody) *identity.IAMProb
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2497,6 +2866,9 @@ func NewMeUnavailable(body *MeUnavailableResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2505,6 +2877,9 @@ func NewMeUnavailable(body *MeUnavailableResponseBody) *identity.IAMProblem {
 func NewMeInternal(body *MeInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2525,6 +2900,9 @@ func NewLogoutUnauthenticated(body *LogoutUnauthenticatedResponseBody) *identity
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2535,6 +2913,9 @@ func NewLogoutUnavailable(body *LogoutUnavailableResponseBody) *identity.IAMProb
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2543,6 +2924,9 @@ func NewLogoutUnavailable(body *LogoutUnavailableResponseBody) *identity.IAMProb
 func NewLogoutInternal(body *LogoutInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2564,6 +2948,9 @@ func NewRefreshSessionInvalid(body *RefreshSessionInvalidResponseBody) *identity
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2573,6 +2960,9 @@ func NewRefreshSessionInvalid(body *RefreshSessionInvalidResponseBody) *identity
 func NewRefreshSessionUnauthenticated(body *RefreshSessionUnauthenticatedResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2584,6 +2974,9 @@ func NewRefreshSessionForbidden(body *RefreshSessionForbiddenResponseBody) *iden
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2594,6 +2987,9 @@ func NewRefreshSessionUnavailable(body *RefreshSessionUnavailableResponseBody) *
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2603,6 +2999,9 @@ func NewRefreshSessionUnavailable(body *RefreshSessionUnavailableResponseBody) *
 func NewRefreshSessionInternal(body *RefreshSessionInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2666,6 +3065,9 @@ func NewSnapshotUnauthenticated(body *SnapshotUnauthenticatedResponseBody) *iden
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2675,6 +3077,9 @@ func NewSnapshotUnauthenticated(body *SnapshotUnauthenticatedResponseBody) *iden
 func NewSnapshotForbidden(body *SnapshotForbiddenResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2686,6 +3091,9 @@ func NewSnapshotUnavailable(body *SnapshotUnavailableResponseBody) *identity.IAM
 	v := &identity.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -2695,6 +3103,9 @@ func NewSnapshotUnavailable(body *SnapshotUnavailableResponseBody) *identity.IAM
 func NewSnapshotInternal(body *SnapshotInternalResponseBody) *identity.IAMProblem {
 	v := &identity.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToIdentityValidationIssue(body.Issue)
 	}
 
 	return v
@@ -3183,6 +3594,11 @@ func ValidateSamlCallbackUnauthenticatedResponseBody(body *SamlCallbackUnauthent
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3191,6 +3607,11 @@ func ValidateSamlCallbackUnauthenticatedResponseBody(body *SamlCallbackUnauthent
 func ValidateSamlCallbackRateLimitedResponseBody(body *SamlCallbackRateLimitedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3201,6 +3622,11 @@ func ValidateSamlCallbackUnavailableResponseBody(body *SamlCallbackUnavailableRe
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3209,6 +3635,11 @@ func ValidateSamlCallbackUnavailableResponseBody(body *SamlCallbackUnavailableRe
 func ValidateSamlCallbackInternalResponseBody(body *SamlCallbackInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3219,6 +3650,11 @@ func ValidateCompleteSamlUnauthenticatedResponseBody(body *CompleteSamlUnauthent
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3227,6 +3663,11 @@ func ValidateCompleteSamlUnauthenticatedResponseBody(body *CompleteSamlUnauthent
 func ValidateCompleteSamlRateLimitedResponseBody(body *CompleteSamlRateLimitedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3237,6 +3678,11 @@ func ValidateCompleteSamlUnavailableResponseBody(body *CompleteSamlUnavailableRe
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3245,6 +3691,11 @@ func ValidateCompleteSamlUnavailableResponseBody(body *CompleteSamlUnavailableRe
 func ValidateCompleteSamlInternalResponseBody(body *CompleteSamlInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3255,6 +3706,11 @@ func ValidateFederationProvidersUnavailableResponseBody(body *FederationProvider
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3263,6 +3719,11 @@ func ValidateFederationProvidersUnavailableResponseBody(body *FederationProvider
 func ValidateFederationProvidersInternalResponseBody(body *FederationProvidersInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3273,6 +3734,11 @@ func ValidateStartFederationInvalidResponseBody(body *StartFederationInvalidResp
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3281,6 +3747,11 @@ func ValidateStartFederationInvalidResponseBody(body *StartFederationInvalidResp
 func ValidateStartFederationRateLimitedResponseBody(body *StartFederationRateLimitedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3291,6 +3762,11 @@ func ValidateStartFederationUnavailableResponseBody(body *StartFederationUnavail
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3299,6 +3775,11 @@ func ValidateStartFederationUnavailableResponseBody(body *StartFederationUnavail
 func ValidateStartFederationInternalResponseBody(body *StartFederationInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3309,6 +3790,11 @@ func ValidateCompleteFederationUnauthenticatedResponseBody(body *CompleteFederat
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3317,6 +3803,11 @@ func ValidateCompleteFederationUnauthenticatedResponseBody(body *CompleteFederat
 func ValidateCompleteFederationRateLimitedResponseBody(body *CompleteFederationRateLimitedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3327,6 +3818,11 @@ func ValidateCompleteFederationUnavailableResponseBody(body *CompleteFederationU
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3335,6 +3831,11 @@ func ValidateCompleteFederationUnavailableResponseBody(body *CompleteFederationU
 func ValidateCompleteFederationInternalResponseBody(body *CompleteFederationInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3345,6 +3846,11 @@ func ValidateTemporaryAccessUnauthenticatedResponseBody(body *TemporaryAccessUna
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3353,6 +3859,11 @@ func ValidateTemporaryAccessUnauthenticatedResponseBody(body *TemporaryAccessUna
 func ValidateTemporaryAccessForbiddenResponseBody(body *TemporaryAccessForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3363,6 +3874,11 @@ func ValidateTemporaryAccessInvalidResponseBody(body *TemporaryAccessInvalidResp
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3371,6 +3887,11 @@ func ValidateTemporaryAccessInvalidResponseBody(body *TemporaryAccessInvalidResp
 func ValidateTemporaryAccessNotFoundResponseBody(body *TemporaryAccessNotFoundResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3381,6 +3902,11 @@ func ValidateTemporaryAccessConflictResponseBody(body *TemporaryAccessConflictRe
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3389,6 +3915,11 @@ func ValidateTemporaryAccessConflictResponseBody(body *TemporaryAccessConflictRe
 func ValidateTemporaryAccessUnavailableResponseBody(body *TemporaryAccessUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3399,6 +3930,11 @@ func ValidateTemporaryAccessInternalResponseBody(body *TemporaryAccessInternalRe
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3407,6 +3943,11 @@ func ValidateTemporaryAccessInternalResponseBody(body *TemporaryAccessInternalRe
 func ValidateRequestTemporaryAccessUnauthenticatedResponseBody(body *RequestTemporaryAccessUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3417,6 +3958,11 @@ func ValidateRequestTemporaryAccessForbiddenResponseBody(body *RequestTemporaryA
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3425,6 +3971,11 @@ func ValidateRequestTemporaryAccessForbiddenResponseBody(body *RequestTemporaryA
 func ValidateRequestTemporaryAccessInvalidResponseBody(body *RequestTemporaryAccessInvalidResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3435,6 +3986,11 @@ func ValidateRequestTemporaryAccessNotFoundResponseBody(body *RequestTemporaryAc
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3443,6 +3999,11 @@ func ValidateRequestTemporaryAccessNotFoundResponseBody(body *RequestTemporaryAc
 func ValidateRequestTemporaryAccessConflictResponseBody(body *RequestTemporaryAccessConflictResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3453,6 +4014,11 @@ func ValidateRequestTemporaryAccessUnavailableResponseBody(body *RequestTemporar
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3461,6 +4027,11 @@ func ValidateRequestTemporaryAccessUnavailableResponseBody(body *RequestTemporar
 func ValidateRequestTemporaryAccessInternalResponseBody(body *RequestTemporaryAccessInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3471,6 +4042,11 @@ func ValidateReviewTemporaryAccessUnauthenticatedResponseBody(body *ReviewTempor
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3479,6 +4055,11 @@ func ValidateReviewTemporaryAccessUnauthenticatedResponseBody(body *ReviewTempor
 func ValidateReviewTemporaryAccessForbiddenResponseBody(body *ReviewTemporaryAccessForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3489,6 +4070,11 @@ func ValidateReviewTemporaryAccessInvalidResponseBody(body *ReviewTemporaryAcces
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3497,6 +4083,11 @@ func ValidateReviewTemporaryAccessInvalidResponseBody(body *ReviewTemporaryAcces
 func ValidateReviewTemporaryAccessNotFoundResponseBody(body *ReviewTemporaryAccessNotFoundResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3507,6 +4098,11 @@ func ValidateReviewTemporaryAccessConflictResponseBody(body *ReviewTemporaryAcce
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3515,6 +4111,11 @@ func ValidateReviewTemporaryAccessConflictResponseBody(body *ReviewTemporaryAcce
 func ValidateReviewTemporaryAccessUnavailableResponseBody(body *ReviewTemporaryAccessUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3525,6 +4126,11 @@ func ValidateReviewTemporaryAccessInternalResponseBody(body *ReviewTemporaryAcce
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3533,6 +4139,11 @@ func ValidateReviewTemporaryAccessInternalResponseBody(body *ReviewTemporaryAcce
 func ValidateCancelTemporaryAccessUnauthenticatedResponseBody(body *CancelTemporaryAccessUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3543,6 +4154,11 @@ func ValidateCancelTemporaryAccessForbiddenResponseBody(body *CancelTemporaryAcc
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3551,6 +4167,11 @@ func ValidateCancelTemporaryAccessForbiddenResponseBody(body *CancelTemporaryAcc
 func ValidateCancelTemporaryAccessInvalidResponseBody(body *CancelTemporaryAccessInvalidResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3561,6 +4182,11 @@ func ValidateCancelTemporaryAccessNotFoundResponseBody(body *CancelTemporaryAcce
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3569,6 +4195,11 @@ func ValidateCancelTemporaryAccessNotFoundResponseBody(body *CancelTemporaryAcce
 func ValidateCancelTemporaryAccessConflictResponseBody(body *CancelTemporaryAccessConflictResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3579,6 +4210,11 @@ func ValidateCancelTemporaryAccessUnavailableResponseBody(body *CancelTemporaryA
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3587,6 +4223,11 @@ func ValidateCancelTemporaryAccessUnavailableResponseBody(body *CancelTemporaryA
 func ValidateCancelTemporaryAccessInternalResponseBody(body *CancelTemporaryAccessInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3597,6 +4238,11 @@ func ValidateRevokeTemporaryAccessUnauthenticatedResponseBody(body *RevokeTempor
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3605,6 +4251,11 @@ func ValidateRevokeTemporaryAccessUnauthenticatedResponseBody(body *RevokeTempor
 func ValidateRevokeTemporaryAccessForbiddenResponseBody(body *RevokeTemporaryAccessForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3615,6 +4266,11 @@ func ValidateRevokeTemporaryAccessInvalidResponseBody(body *RevokeTemporaryAcces
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3623,6 +4279,11 @@ func ValidateRevokeTemporaryAccessInvalidResponseBody(body *RevokeTemporaryAcces
 func ValidateRevokeTemporaryAccessNotFoundResponseBody(body *RevokeTemporaryAccessNotFoundResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3633,6 +4294,11 @@ func ValidateRevokeTemporaryAccessConflictResponseBody(body *RevokeTemporaryAcce
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3641,6 +4307,11 @@ func ValidateRevokeTemporaryAccessConflictResponseBody(body *RevokeTemporaryAcce
 func ValidateRevokeTemporaryAccessUnavailableResponseBody(body *RevokeTemporaryAccessUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3651,6 +4322,11 @@ func ValidateRevokeTemporaryAccessInternalResponseBody(body *RevokeTemporaryAcce
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3659,6 +4335,11 @@ func ValidateRevokeTemporaryAccessInternalResponseBody(body *RevokeTemporaryAcce
 func ValidateListSignInIdentitiesUnauthenticatedResponseBody(body *ListSignInIdentitiesUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3669,6 +4350,11 @@ func ValidateListSignInIdentitiesUnavailableResponseBody(body *ListSignInIdentit
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3677,6 +4363,11 @@ func ValidateListSignInIdentitiesUnavailableResponseBody(body *ListSignInIdentit
 func ValidateListSignInIdentitiesInternalResponseBody(body *ListSignInIdentitiesInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3687,6 +4378,11 @@ func ValidateSelectSignInIdentityUnauthenticatedResponseBody(body *SelectSignInI
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3695,6 +4391,11 @@ func ValidateSelectSignInIdentityUnauthenticatedResponseBody(body *SelectSignInI
 func ValidateSelectSignInIdentityForbiddenResponseBody(body *SelectSignInIdentityForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3705,6 +4406,11 @@ func ValidateSelectSignInIdentityUnavailableResponseBody(body *SelectSignInIdent
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3713,6 +4419,11 @@ func ValidateSelectSignInIdentityUnavailableResponseBody(body *SelectSignInIdent
 func ValidateSelectSignInIdentityInternalResponseBody(body *SelectSignInIdentityInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3723,6 +4434,11 @@ func ValidateRedeemSignInInvitationUnauthenticatedResponseBody(body *RedeemSignI
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3731,6 +4447,11 @@ func ValidateRedeemSignInInvitationUnauthenticatedResponseBody(body *RedeemSignI
 func ValidateRedeemSignInInvitationForbiddenResponseBody(body *RedeemSignInInvitationForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3741,6 +4462,11 @@ func ValidateRedeemSignInInvitationUnavailableResponseBody(body *RedeemSignInInv
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3749,6 +4475,11 @@ func ValidateRedeemSignInInvitationUnavailableResponseBody(body *RedeemSignInInv
 func ValidateRedeemSignInInvitationInternalResponseBody(body *RedeemSignInInvitationInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3759,6 +4490,11 @@ func ValidateLoginRateLimitedResponseBody(body *LoginRateLimitedResponseBody) (e
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3767,6 +4503,11 @@ func ValidateLoginRateLimitedResponseBody(body *LoginRateLimitedResponseBody) (e
 func ValidateLoginUnauthenticatedResponseBody(body *LoginUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3777,6 +4518,11 @@ func ValidateLoginMfaRequiredResponseBody(body *LoginMfaRequiredResponseBody) (e
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3785,6 +4531,11 @@ func ValidateLoginMfaRequiredResponseBody(body *LoginMfaRequiredResponseBody) (e
 func ValidateLoginInvalidResponseBody(body *LoginInvalidResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3795,6 +4546,11 @@ func ValidateLoginUnavailableResponseBody(body *LoginUnavailableResponseBody) (e
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3803,6 +4559,11 @@ func ValidateLoginUnavailableResponseBody(body *LoginUnavailableResponseBody) (e
 func ValidateLoginInternalResponseBody(body *LoginInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3813,6 +4574,11 @@ func ValidateRequestRegistrationInvalidResponseBody(body *RequestRegistrationInv
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3821,6 +4587,11 @@ func ValidateRequestRegistrationInvalidResponseBody(body *RequestRegistrationInv
 func ValidateRequestRegistrationRateLimitedResponseBody(body *RequestRegistrationRateLimitedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3831,6 +4602,11 @@ func ValidateRequestRegistrationUnavailableResponseBody(body *RequestRegistratio
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3839,6 +4615,11 @@ func ValidateRequestRegistrationUnavailableResponseBody(body *RequestRegistratio
 func ValidateRequestRegistrationInternalResponseBody(body *RequestRegistrationInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3849,6 +4630,11 @@ func ValidateCompleteRegistrationForbiddenResponseBody(body *CompleteRegistratio
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3857,6 +4643,11 @@ func ValidateCompleteRegistrationForbiddenResponseBody(body *CompleteRegistratio
 func ValidateCompleteRegistrationRateLimitedResponseBody(body *CompleteRegistrationRateLimitedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3867,6 +4658,11 @@ func ValidateCompleteRegistrationUnavailableResponseBody(body *CompleteRegistrat
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3875,6 +4671,11 @@ func ValidateCompleteRegistrationUnavailableResponseBody(body *CompleteRegistrat
 func ValidateCompleteRegistrationInternalResponseBody(body *CompleteRegistrationInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3885,6 +4686,11 @@ func ValidateRequestPasswordResetRateLimitedResponseBody(body *RequestPasswordRe
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3893,6 +4699,11 @@ func ValidateRequestPasswordResetRateLimitedResponseBody(body *RequestPasswordRe
 func ValidateRequestPasswordResetUnavailableResponseBody(body *RequestPasswordResetUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3903,6 +4714,11 @@ func ValidateRequestPasswordResetInternalResponseBody(body *RequestPasswordReset
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3911,6 +4727,11 @@ func ValidateRequestPasswordResetInternalResponseBody(body *RequestPasswordReset
 func ValidateCompletePasswordResetInvalidResponseBody(body *CompletePasswordResetInvalidResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3921,6 +4742,11 @@ func ValidateCompletePasswordResetForbiddenResponseBody(body *CompletePasswordRe
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3929,6 +4755,11 @@ func ValidateCompletePasswordResetForbiddenResponseBody(body *CompletePasswordRe
 func ValidateCompletePasswordResetRateLimitedResponseBody(body *CompletePasswordResetRateLimitedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3939,6 +4770,11 @@ func ValidateCompletePasswordResetUnavailableResponseBody(body *CompletePassword
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3947,6 +4783,11 @@ func ValidateCompletePasswordResetUnavailableResponseBody(body *CompletePassword
 func ValidateCompletePasswordResetInternalResponseBody(body *CompletePasswordResetInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3957,6 +4798,11 @@ func ValidateMeUnauthenticatedResponseBody(body *MeUnauthenticatedResponseBody) 
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3965,6 +4811,11 @@ func ValidateMeUnauthenticatedResponseBody(body *MeUnauthenticatedResponseBody) 
 func ValidateMeUnavailableResponseBody(body *MeUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3975,6 +4826,11 @@ func ValidateMeInternalResponseBody(body *MeInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -3983,6 +4839,11 @@ func ValidateMeInternalResponseBody(body *MeInternalResponseBody) (err error) {
 func ValidateLogoutUnauthenticatedResponseBody(body *LogoutUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -3993,6 +4854,11 @@ func ValidateLogoutUnavailableResponseBody(body *LogoutUnavailableResponseBody) 
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4001,6 +4867,11 @@ func ValidateLogoutUnavailableResponseBody(body *LogoutUnavailableResponseBody) 
 func ValidateLogoutInternalResponseBody(body *LogoutInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -4011,6 +4882,11 @@ func ValidateRefreshSessionInvalidResponseBody(body *RefreshSessionInvalidRespon
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4019,6 +4895,11 @@ func ValidateRefreshSessionInvalidResponseBody(body *RefreshSessionInvalidRespon
 func ValidateRefreshSessionUnauthenticatedResponseBody(body *RefreshSessionUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -4029,6 +4910,11 @@ func ValidateRefreshSessionForbiddenResponseBody(body *RefreshSessionForbiddenRe
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4037,6 +4923,11 @@ func ValidateRefreshSessionForbiddenResponseBody(body *RefreshSessionForbiddenRe
 func ValidateRefreshSessionUnavailableResponseBody(body *RefreshSessionUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -4047,6 +4938,11 @@ func ValidateRefreshSessionInternalResponseBody(body *RefreshSessionInternalResp
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4055,6 +4951,11 @@ func ValidateRefreshSessionInternalResponseBody(body *RefreshSessionInternalResp
 func ValidateSnapshotUnauthenticatedResponseBody(body *SnapshotUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -4065,6 +4966,11 @@ func ValidateSnapshotForbiddenResponseBody(body *SnapshotForbiddenResponseBody) 
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4074,6 +4980,11 @@ func ValidateSnapshotUnavailableResponseBody(body *SnapshotUnavailableResponseBo
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -4082,6 +4993,29 @@ func ValidateSnapshotUnavailableResponseBody(body *SnapshotUnavailableResponseBo
 func ValidateSnapshotInternalResponseBody(body *SnapshotInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateValidationIssueResponseBody runs the validations defined on
+// ValidationIssue
+func ValidateValidationIssueResponseBody(body *ValidationIssueResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return
+}
+
+// validateValidationIssueResponseBody checks ValidationIssue and reports
+// errors using the path supplied by its caller
+func validateValidationIssueResponseBody(body *ValidationIssueResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}
 	return
 }

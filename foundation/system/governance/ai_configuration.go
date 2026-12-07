@@ -1,6 +1,8 @@
 package governance
 
 import (
+	"horizon/foundation/kernel/capability/contracts"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,7 +52,7 @@ func (s AIConfiguration) Values() map[string]Value {
 // AISetting is a server-side consumer of the committed AI snapshot.
 func (c *Core) AISetting(ctx context.Context, p *identity.Principal, key string) (string, error) {
 	if !IsAISetting(key) || FindDefinition(key) == nil {
-		return "", Problem("invalid")
+		return "", contracts.Invalid("setting_unknown", "key", "")
 	}
 	state, err := LoadAIConfiguration(ctx, c.Q, p.TenantID)
 	if err != nil {

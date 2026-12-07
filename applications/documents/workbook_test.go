@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"horizon/foundation/ai/workbook"
+	"horizon/foundation/kernel/capability/contracts"
 )
 
 func TestWorkbookRoundTrip(t *testing.T) {
@@ -39,16 +40,21 @@ func TestWorkbookRoundTrip(t *testing.T) {
 
 func TestWorkbookRejectsInvalidInputs(t *testing.T) {
 	text, number := "=1+1", 2.0
-	for name, sheets := range map[string][]worksheetInput{
-		"no sheets":      nil,
-		"invalid name":   {{Name: "A/B"}},
-		"duplicate name": {{Name: "Sheet"}, {Name: "sheet"}},
-		"ambiguous cell": {{Name: "Sheet", Rows: [][]workbookCell{{{Text: &text, Number: &number}}}}},
-		"too many cells": {{Name: "Sheet", Rows: [][]workbookCell{make([]workbookCell, maxColumns+1)}}},
+	for _, tc := range []struct {
+		name, reason, field string
+		sheets              []worksheetInput
+	}{
+		{"no sheets", "minItems", "sheets", nil},
+		{"invalid name", "worksheetName", "sheets[0].name", []worksheetInput{{Name: "A/B"}}},
+		{"duplicate name", "duplicate", "sheets[1].name", []worksheetInput{{Name: "Sheet"}, {Name: "sheet"}}},
+		{"ambiguous cell", "cellTypes", "sheets[0].rows[0][0]", []worksheetInput{{Name: "Sheet", Rows: [][]workbookCell{{{Text: &text, Number: &number}}}}}},
+		{"too many cells", "maxItems", "sheets[0].rows[0]", []worksheetInput{{Name: "Sheet", Rows: [][]workbookCell{make([]workbookCell, maxColumns+1)}}}},
 	} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := writeWorkbook(t.Context(), sheets); !errors.Is(err, errInvalidWorkbook) {
-				t.Fatalf("expected invalid workbook, got %v", err)
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := writeWorkbook(t.Context(), tc.sheets)
+			issue := contracts.IssueOf(err)
+			if contracts.Code(err) != "invalid" || issue == nil || issue.Reason != tc.reason || issue.Field != tc.field {
+				t.Fatalf("expected %s for %s, got %v (%+v)", tc.reason, tc.field, err, issue)
 			}
 		})
 	}

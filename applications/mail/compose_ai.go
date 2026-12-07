@@ -34,7 +34,7 @@ func (m *Module) suggestDraft(ctx context.Context, in contracts.Input) (contract
 	defer cancel()
 	brief := strings.TrimSpace(in["sourceText"].(string))
 	if brief == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "sourceText", "")
 	}
 	if meta, ok := gateway.CurrentInvocation(ctx); ok && meta.Runtime != nil {
 		ref := meta.Runtime
@@ -105,7 +105,7 @@ func explicitDraftAddresses(brief string) map[string]bool {
 		return unicode.IsSpace(r) || strings.ContainsRune(",;<>():[]{}\"，、；。！？：（）【】《》“”‘’", r)
 	}) {
 		token = strings.TrimRight(token, ".!?")
-		address, err := safeAddress(token)
+		address, err := safeAddress(token, "sourceText")
 		if err == nil && address == token && strings.Contains(address, "@") {
 			addresses[address] = true
 		}

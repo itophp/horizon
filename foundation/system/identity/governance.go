@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/internal/repository/dbgen"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -147,7 +148,7 @@ func (s *Service) validatePolicyPassword(ctx context.Context, p *Principal, raw 
 
 func validatePasswordPolicy(policy SecurityPolicy, raw string) error {
 	if utf8.RuneCountInString(raw) < policy.PasswordMin {
-		return problem("invalid")
+		return invalid("minLength", "password", strconv.Itoa(policy.PasswordMin))
 	}
 	var up, low, digit, symbol bool
 	for _, r := range raw {
@@ -156,8 +157,15 @@ func validatePasswordPolicy(policy SecurityPolicy, raw string) error {
 		digit = digit || unicode.IsDigit(r)
 		symbol = symbol || (!unicode.IsLetter(r) && !unicode.IsDigit(r))
 	}
-	if policy.Upper && !up || policy.Lower && !low || policy.Digit && !digit || policy.Symbol && !symbol {
-		return problem("invalid")
+	switch {
+	case policy.Upper && !up:
+		return invalid("passwordUpper", "password", "")
+	case policy.Lower && !low:
+		return invalid("passwordLower", "password", "")
+	case policy.Digit && !digit:
+		return invalid("passwordDigit", "password", "")
+	case policy.Symbol && !symbol:
+		return invalid("passwordSymbol", "password", "")
 	}
 	return nil
 }
@@ -234,7 +242,7 @@ func (s *Service) ReferenceOptions(ctx context.Context, source, search string, i
 			}
 		}
 	default:
-		return nil, problem("invalid")
+		return nil, invalid("enum", "source", "organizations, departments, roles, accounts")
 	}
 	if len(out) > 200 {
 		out = out[:200]

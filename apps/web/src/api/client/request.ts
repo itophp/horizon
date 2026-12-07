@@ -2,12 +2,57 @@ let csrfToken = "";
 export function setCSRFToken(value: string) {
   csrfToken = value;
 }
+export interface PublicIssue {
+  reason: string;
+  field?: string;
+  constraint?: string;
+}
+
+function publicCode(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z][a-z0-9_.-]*$/i.test(value);
+}
+
+export function readIssue(value: unknown): PublicIssue | undefined {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("reason" in value) ||
+    !publicCode(value.reason)
+  )
+    return undefined;
+  return {
+    reason: value.reason,
+    field:
+      "field" in value && typeof value.field === "string"
+        ? value.field
+        : undefined,
+    constraint:
+      "constraint" in value && typeof value.constraint === "string"
+        ? value.constraint
+        : undefined,
+  };
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly code: string,
     public readonly status: number,
+    public readonly issue?: PublicIssue,
+    public readonly reference?: string,
   ) {
     super(code);
+  }
+
+  static fromResult(
+    result: { errorCode?: string; issue?: unknown; invocationId?: string },
+    headers?: Headers,
+  ) {
+    return new ApiError(
+      publicCode(result.errorCode) ? result.errorCode : "internal",
+      400,
+      readIssue(result.issue),
+      result.invocationId || headers?.get("X-Request-ID") || undefined,
+    );
   }
 }
 // Long-running calls keep a larger budget than interactive reads: a capability
@@ -40,12 +85,24 @@ export async function openResponse(
     !["/api/auth/me", "/api/auth/login"].includes(url)
   )
     headers.set("X-Horizon-Context", csrfToken);
-  const response = await fetch(url, {
-    ...options,
-    signal,
-    headers,
-    credentials: "same-origin",
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      signal,
+      headers,
+      credentials: "same-origin",
+    });
+  } catch (cause) {
+    if (
+      signal.reason?.name === "TimeoutError" ||
+      (cause instanceof DOMException && cause.name === "TimeoutError")
+    )
+      throw new ApiError("request_timeout", 0);
+    if (!signal.aborted && cause instanceof TypeError)
+      throw new ApiError("request_network_failure", 0);
+    throw cause;
+  }
   if (!response.ok) {
     if (
       response.status === 401 &&
@@ -77,7 +134,21 @@ export async function openResponse(
         ].includes(url.split("?", 1)[0]))
     )
       window.dispatchEvent(new Event("baseline:unauthenticated"));
-    throw new ApiError(codes[response.status] ?? "internal", response.status);
+    const body: unknown = response.headers.get("content-type")?.includes("json")
+      ? await response.json().catch(() => undefined)
+      : undefined;
+    const problem =
+      body && typeof body === "object" && "code" in body ? body : undefined;
+    const code =
+      publicCode(problem?.code) && problem.code !== "mfa_required"
+        ? problem.code
+        : (codes[response.status] ?? "internal");
+    throw new ApiError(
+      code,
+      response.status,
+      readIssue(problem && "issue" in problem ? problem.issue : undefined),
+      response.headers.get("X-Request-ID") || undefined,
+    );
   }
   return response;
 }

@@ -41,6 +41,7 @@ vi.mock("@/lib/capabilities", async (original) => ({
     if (name === "application.runtime.list") return { items: [collaboration] };
     if (name === "mcp.token.list") return [];
     if (name === "mcp.connection.list") return { items: [], nextAfterId: 0 };
+    if (name === "ai.config.read") return { entries: [], revision: 0 };
     throw new Error("Unexpected read: " + name);
   },
 }));
@@ -330,3 +331,30 @@ it("opens external MCP in AI settings for an account with only MCP permissions",
     await screen.findByRole("dialog", { name: "Add connection" }),
   ).toBeVisible();
 });
+
+it.each([true, false])(
+  "shows AI model editing according to the save capability grant (%s)",
+  async (canSave) => {
+    fixture.permissions = ["ai.config.read"];
+    if (canSave) fixture.permissions.push("ai.config.save");
+    await changeLanguage("en", false);
+    const application = applications.find((app) => app.id === "ai-settings")!;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={["/ai-settings?tab=models"]}>
+          <ProtocolPage
+            application={application.protocol!}
+            page={application.protocol!.pages[0]}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("table");
+    const add = screen.queryByRole("button", { name: "Add custom model" });
+    if (canSave) {
+      expect(add).toBeEnabled();
+    } else {
+      expect(add).not.toBeInTheDocument();
+    }
+  },
+);

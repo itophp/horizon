@@ -77,7 +77,7 @@ func (e *Engine) compensate(ctx context.Context, d Definition) (bool, []string, 
 		}
 		var saved receipt
 		if json.Unmarshal(raw, &saved) != nil {
-			return false, uncompensated, contracts.Problem("invalid")
+			return false, uncompensated, contracts.Invalid("receiptDecode", "", "")
 		}
 		if saved.Status != "succeeded" {
 			continue
@@ -98,7 +98,7 @@ func (e *Engine) compensate(ctx context.Context, d Definition) (bool, []string, 
 			}
 			value, ok := source[m.Field]
 			if !ok {
-				return false, uncompensated, contracts.Problem("invalid")
+				return false, uncompensated, contracts.Invalid("mappingSource", "", "")
 			}
 			key := id + "_" + field
 			input[key] = value

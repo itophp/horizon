@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,6 +9,7 @@ import { Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorBanner } from "@/features/identity/shared";
+import { RunFailure } from "@/features/ai/shared";
 import { useSession } from "@/features/identity/auth";
 export function TaskPanel({ runId }: { runId: number }) {
   const { t } = useTranslation("runtime");
@@ -19,7 +21,7 @@ export function TaskPanel({ runId }: { runId: number }) {
     session.identityBindingId,
     session.authorizationVersion,
   ]);
-  const [failed, setFailed] = useState(false);
+  const [streamError, setStreamError] = useState<ApiError>();
   const [error, setError] = useState<unknown>();
   const key = ["runtime-task", identity, runId];
   const query = useQuery({
@@ -27,7 +29,7 @@ export function TaskPanel({ runId }: { runId: number }) {
     queryFn: ({ signal }) => aiRunDetail(runId, { signal }),
     retry: false,
     refetchInterval: (query) =>
-      failed &&
+      streamError &&
       !(
         query.state.data?.status === 200 &&
         ["completed", "failed", "cancelled"].includes(
@@ -51,7 +53,7 @@ export function TaskPanel({ runId }: { runId: number }) {
           queryKey: ["runtime-task", identity, runId],
         });
       },
-      () => setFailed(true),
+      setStreamError,
     );
   }, [runId, identity, client]);
   const run = query.data?.status === 200 ? query.data.data : undefined;
@@ -81,9 +83,11 @@ export function TaskPanel({ runId }: { runId: number }) {
         <Sparkles size={16} />
       </header>
       <div className="design-task-body">
+        {streamError && !terminal && <ErrorBanner error={streamError} />}
         {run && (
           <>
-            <p className="design-task-answer">{run.answer}</p>
+            <RunFailure run={run} />
+            {run.answer && <p className="design-task-answer">{run.answer}</p>}
             <small>{t("reference", { id: run.traceId })}</small>
           </>
         )}
@@ -104,7 +108,7 @@ export function TaskPanel({ runId }: { runId: number }) {
                   run.correlationId,
                 );
                 if (result.status === "failed")
-                  throw new Error(result.errorCode);
+                  throw ApiError.fromResult(result);
                 await query.refetch();
               } catch (error) {
                 setError(error);

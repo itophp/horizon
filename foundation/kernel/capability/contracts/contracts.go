@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
 	"sort"
@@ -45,6 +46,7 @@ type Origin string
 const (
 	TagSealedApprovalInput       = "sealed-approval-input"
 	TagSeparatePrincipalApproval = "separate-principal-approval"
+	TagWorkbenchWrite            = "workbench-write"
 )
 
 const (
@@ -199,14 +201,15 @@ type Output struct {
 
 // Result is the uniform invocation result returned to every caller.
 type Result struct {
-	InvocationID string   `json:"invocationId"`
-	Status       Status   `json:"status"`
-	Data         any      `json:"data,omitempty"`
-	EventIDs     []string `json:"eventIds"`
-	ApprovalID   int64    `json:"approvalId,omitempty"`
-	ErrorCode    string   `json:"errorCode,omitempty"`
-	TraceID      string   `json:"traceId"`
-	Replayed     bool     `json:"replayed,omitempty"`
+	InvocationID string           `json:"invocationId"`
+	Status       Status           `json:"status"`
+	Data         any              `json:"data,omitempty"`
+	EventIDs     []string         `json:"eventIds"`
+	ApprovalID   int64            `json:"approvalId,omitempty"`
+	ErrorCode    string           `json:"errorCode,omitempty"`
+	Issue        *ValidationIssue `json:"issue,omitempty"`
+	TraceID      string           `json:"traceId"`
+	Replayed     bool             `json:"replayed,omitempty"`
 }
 
 // Executor runs a capability outside a caller supplied transaction. Existing
@@ -328,8 +331,8 @@ func (d Definition) Validate() error {
 	if err := d.validateAccess(); err != nil {
 		return err
 	}
-	if len(d.Problems()) > 0 {
-		return Problem("invalid")
+	if problems := d.Problems(); len(problems) > 0 {
+		return fmt.Errorf("%w: %s", Invalid("definitionContract", "definition", ""), problems[0])
 	}
 	return nil
 }

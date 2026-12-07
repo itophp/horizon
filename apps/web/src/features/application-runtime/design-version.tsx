@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -179,7 +180,7 @@ export function DesignVersion({
             setError(undefined);
             try {
               if (!reviewed || !reviewedInstallation)
-                throw new Error("conflict");
+                throw new ApiError("conflict", 409);
               const packageChange =
                 reviewed.application.pluginVersion !==
                 reviewedInstallation.version;
@@ -217,7 +218,7 @@ export function DesignVersion({
                 crypto.randomUUID(),
               );
               if (result.status !== "succeeded")
-                throw new Error(result.errorCode || "unavailable");
+                throw ApiError.fromResult(result);
               await client.invalidateQueries({
                 predicate: (query) =>
                   typeof query.queryKey[0] === "string" &&

@@ -1,6 +1,8 @@
 package governance
 
 import (
+	"horizon/foundation/kernel/capability/contracts"
+
 	"context"
 	"maps"
 	"regexp"
@@ -191,7 +193,7 @@ func aiModelProfile(values map[string]Value, profile string, use AIModelUse) (AI
 		return AIModel{}, "", err
 	}
 	if !isModelProfile(profile) {
-		return AIModel{}, "", Problem("invalid")
+		return AIModel{}, "", contracts.Invalid("model_profile_invalid", "profile", "")
 	}
 	field := func(name string) string { return read(modelSettingKey(profile, name)) }
 	m := AIModel{

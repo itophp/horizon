@@ -42,7 +42,21 @@ func capabilityProblem(err error) error {
 	if err == nil {
 		return nil
 	}
-	return &gen.IAMProblem{Code: capabilityErrorCode(err)}
+	return &gen.IAMProblem{Code: capabilityErrorCode(err), Issue: issueProjection(governance.PublicIssue(err))}
+}
+
+func issueProjection(issue *contracts.ValidationIssue) *gen.ValidationIssue {
+	if issue == nil {
+		return nil
+	}
+	out := &gen.ValidationIssue{Reason: issue.Reason}
+	if issue.Field != "" {
+		out.Field = &issue.Field
+	}
+	if issue.Constraint != "" {
+		out.Constraint = &issue.Constraint
+	}
+	return out
 }
 
 func capabilityErrorCode(err error) string {
@@ -97,7 +111,7 @@ func schemaOrEmpty(schema *contracts.Schema) any {
 func (a *capabilityAdapter) Invoke(ctx context.Context, payload *gen.InvokePayload) (*gen.CapabilityResult, error) {
 	input, ok := payload.Input.(map[string]any)
 	if !ok {
-		return nil, capabilityProblem(contracts.Problem("invalid"))
+		return nil, capabilityProblem(contracts.Invalid("type", "input", "object"))
 	}
 	correlation, causation := "", ""
 	if payload.CorrelationID != nil {
@@ -144,7 +158,7 @@ func (a *capabilityAdapter) Invoke(ctx context.Context, payload *gen.InvokePaylo
 func (a *capabilityAdapter) InvokeAnonymous(ctx context.Context, payload *gen.InvokeAnonymousPayload) (*gen.CapabilityResult, error) {
 	input, ok := payload.Input.(map[string]any)
 	if !ok {
-		return nil, capabilityProblem(contracts.Problem("invalid"))
+		return nil, capabilityProblem(contracts.Invalid("type", "input", "object"))
 	}
 	key := ""
 	if payload.IdempotencyKey != nil {
@@ -161,7 +175,7 @@ func (a *capabilityAdapter) InvokeAnonymous(ctx context.Context, payload *gen.In
 func (a *capabilityAdapter) InvokeMachine(ctx context.Context, payload *gen.InvokeMachinePayload) (*gen.CapabilityResult, error) {
 	input, ok := payload.Input.(map[string]any)
 	if !ok {
-		return nil, capabilityProblem(contracts.Problem("invalid"))
+		return nil, capabilityProblem(contracts.Invalid("type", "input", "object"))
 	}
 	key := ""
 	if payload.IdempotencyKey != nil {
@@ -262,7 +276,7 @@ func (a *capabilityAdapter) Events(ctx context.Context, payload *gen.EventsPaylo
 func resultProjection(result *contracts.Result) *gen.CapabilityResult {
 	out := &gen.CapabilityResult{
 		InvocationID: result.InvocationID, Status: string(result.Status), Data: result.Data,
-		EventIds: result.EventIDs, ErrorCode: result.ErrorCode, TraceID: result.TraceID,
+		EventIds: result.EventIDs, ErrorCode: result.ErrorCode, Issue: issueProjection(result.Issue), TraceID: result.TraceID,
 		Replayed: result.Replayed,
 	}
 	if result.ApprovalID != 0 {

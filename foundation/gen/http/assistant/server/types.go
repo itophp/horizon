@@ -109,181 +109,218 @@ type IngestResponseBody struct {
 // StatusUnauthenticatedResponseBody is the type of the "assistant" service
 // "status" endpoint HTTP response body for the "unauthenticated" error.
 type StatusUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusForbiddenResponseBody is the type of the "assistant" service "status"
 // endpoint HTTP response body for the "forbidden" error.
 type StatusForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusInvalidResponseBody is the type of the "assistant" service "status"
 // endpoint HTTP response body for the "invalid" error.
 type StatusInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusUnavailableResponseBody is the type of the "assistant" service
 // "status" endpoint HTTP response body for the "unavailable" error.
 type StatusUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusInternalResponseBody is the type of the "assistant" service "status"
 // endpoint HTTP response body for the "internal" error.
 type StatusInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatUnauthenticatedResponseBody is the type of the "assistant" service
 // "chat" endpoint HTTP response body for the "unauthenticated" error.
 type ChatUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatForbiddenResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "forbidden" error.
 type ChatForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatInvalidResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "invalid" error.
 type ChatInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatUnavailableResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "unavailable" error.
 type ChatUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatInternalResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "internal" error.
 type ChatInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentUnauthenticatedResponseBody is the type of the "assistant" service
 // "agent" endpoint HTTP response body for the "unauthenticated" error.
 type AgentUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentForbiddenResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "forbidden" error.
 type AgentForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentInvalidResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "invalid" error.
 type AgentInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentUnavailableResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "unavailable" error.
 type AgentUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentInternalResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "internal" error.
 type AgentInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowUnauthenticatedResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "unauthenticated" error.
 type WorkflowUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowForbiddenResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "forbidden" error.
 type WorkflowForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowInvalidResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "invalid" error.
 type WorkflowInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowUnavailableResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "unavailable" error.
 type WorkflowUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowInternalResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "internal" error.
 type WorkflowInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeUnauthenticatedResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "unauthenticated" error.
 type KnowledgeUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeForbiddenResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "forbidden" error.
 type KnowledgeForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeInvalidResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "invalid" error.
 type KnowledgeInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeUnavailableResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "unavailable" error.
 type KnowledgeUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeInternalResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "internal" error.
 type KnowledgeInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestUnauthenticatedResponseBody is the type of the "assistant" service
 // "ingest" endpoint HTTP response body for the "unauthenticated" error.
 type IngestUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestForbiddenResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "forbidden" error.
 type IngestForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestInvalidResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "invalid" error.
 type IngestInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestUnavailableResponseBody is the type of the "assistant" service
 // "ingest" endpoint HTTP response body for the "unavailable" error.
 type IngestUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestInternalResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "internal" error.
 type IngestInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// ValidationIssueResponseBody is used to define fields on response body types.
+type ValidationIssueResponseBody struct {
+	Reason     string  `form:"reason" json:"reason" xml:"reason"`
+	Field      *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	Constraint *string `form:"constraint,omitempty" json:"constraint,omitempty" xml:"constraint,omitempty"`
 }
 
 // AssistantToolCallResponseBody is used to define fields on response body
@@ -459,6 +496,9 @@ func NewStatusUnauthenticatedResponseBody(res *assistant.IAMProblem) *StatusUnau
 	body := &StatusUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -467,6 +507,9 @@ func NewStatusUnauthenticatedResponseBody(res *assistant.IAMProblem) *StatusUnau
 func NewStatusForbiddenResponseBody(res *assistant.IAMProblem) *StatusForbiddenResponseBody {
 	body := &StatusForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -477,6 +520,9 @@ func NewStatusInvalidResponseBody(res *assistant.IAMProblem) *StatusInvalidRespo
 	body := &StatusInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -485,6 +531,9 @@ func NewStatusInvalidResponseBody(res *assistant.IAMProblem) *StatusInvalidRespo
 func NewStatusUnavailableResponseBody(res *assistant.IAMProblem) *StatusUnavailableResponseBody {
 	body := &StatusUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -495,6 +544,9 @@ func NewStatusInternalResponseBody(res *assistant.IAMProblem) *StatusInternalRes
 	body := &StatusInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -503,6 +555,9 @@ func NewStatusInternalResponseBody(res *assistant.IAMProblem) *StatusInternalRes
 func NewChatUnauthenticatedResponseBody(res *assistant.IAMProblem) *ChatUnauthenticatedResponseBody {
 	body := &ChatUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -513,6 +568,9 @@ func NewChatForbiddenResponseBody(res *assistant.IAMProblem) *ChatForbiddenRespo
 	body := &ChatForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -521,6 +579,9 @@ func NewChatForbiddenResponseBody(res *assistant.IAMProblem) *ChatForbiddenRespo
 func NewChatInvalidResponseBody(res *assistant.IAMProblem) *ChatInvalidResponseBody {
 	body := &ChatInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -531,6 +592,9 @@ func NewChatUnavailableResponseBody(res *assistant.IAMProblem) *ChatUnavailableR
 	body := &ChatUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -539,6 +603,9 @@ func NewChatUnavailableResponseBody(res *assistant.IAMProblem) *ChatUnavailableR
 func NewChatInternalResponseBody(res *assistant.IAMProblem) *ChatInternalResponseBody {
 	body := &ChatInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -549,6 +616,9 @@ func NewAgentUnauthenticatedResponseBody(res *assistant.IAMProblem) *AgentUnauth
 	body := &AgentUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -557,6 +627,9 @@ func NewAgentUnauthenticatedResponseBody(res *assistant.IAMProblem) *AgentUnauth
 func NewAgentForbiddenResponseBody(res *assistant.IAMProblem) *AgentForbiddenResponseBody {
 	body := &AgentForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -567,6 +640,9 @@ func NewAgentInvalidResponseBody(res *assistant.IAMProblem) *AgentInvalidRespons
 	body := &AgentInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -575,6 +651,9 @@ func NewAgentInvalidResponseBody(res *assistant.IAMProblem) *AgentInvalidRespons
 func NewAgentUnavailableResponseBody(res *assistant.IAMProblem) *AgentUnavailableResponseBody {
 	body := &AgentUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -585,6 +664,9 @@ func NewAgentInternalResponseBody(res *assistant.IAMProblem) *AgentInternalRespo
 	body := &AgentInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -593,6 +675,9 @@ func NewAgentInternalResponseBody(res *assistant.IAMProblem) *AgentInternalRespo
 func NewWorkflowUnauthenticatedResponseBody(res *assistant.IAMProblem) *WorkflowUnauthenticatedResponseBody {
 	body := &WorkflowUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -603,6 +688,9 @@ func NewWorkflowForbiddenResponseBody(res *assistant.IAMProblem) *WorkflowForbid
 	body := &WorkflowForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -611,6 +699,9 @@ func NewWorkflowForbiddenResponseBody(res *assistant.IAMProblem) *WorkflowForbid
 func NewWorkflowInvalidResponseBody(res *assistant.IAMProblem) *WorkflowInvalidResponseBody {
 	body := &WorkflowInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -621,6 +712,9 @@ func NewWorkflowUnavailableResponseBody(res *assistant.IAMProblem) *WorkflowUnav
 	body := &WorkflowUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -629,6 +723,9 @@ func NewWorkflowUnavailableResponseBody(res *assistant.IAMProblem) *WorkflowUnav
 func NewWorkflowInternalResponseBody(res *assistant.IAMProblem) *WorkflowInternalResponseBody {
 	body := &WorkflowInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -639,6 +736,9 @@ func NewKnowledgeUnauthenticatedResponseBody(res *assistant.IAMProblem) *Knowled
 	body := &KnowledgeUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -647,6 +747,9 @@ func NewKnowledgeUnauthenticatedResponseBody(res *assistant.IAMProblem) *Knowled
 func NewKnowledgeForbiddenResponseBody(res *assistant.IAMProblem) *KnowledgeForbiddenResponseBody {
 	body := &KnowledgeForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -657,6 +760,9 @@ func NewKnowledgeInvalidResponseBody(res *assistant.IAMProblem) *KnowledgeInvali
 	body := &KnowledgeInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -665,6 +771,9 @@ func NewKnowledgeInvalidResponseBody(res *assistant.IAMProblem) *KnowledgeInvali
 func NewKnowledgeUnavailableResponseBody(res *assistant.IAMProblem) *KnowledgeUnavailableResponseBody {
 	body := &KnowledgeUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -675,6 +784,9 @@ func NewKnowledgeInternalResponseBody(res *assistant.IAMProblem) *KnowledgeInter
 	body := &KnowledgeInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -683,6 +795,9 @@ func NewKnowledgeInternalResponseBody(res *assistant.IAMProblem) *KnowledgeInter
 func NewIngestUnauthenticatedResponseBody(res *assistant.IAMProblem) *IngestUnauthenticatedResponseBody {
 	body := &IngestUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -693,6 +808,9 @@ func NewIngestForbiddenResponseBody(res *assistant.IAMProblem) *IngestForbiddenR
 	body := &IngestForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -701,6 +819,9 @@ func NewIngestForbiddenResponseBody(res *assistant.IAMProblem) *IngestForbiddenR
 func NewIngestInvalidResponseBody(res *assistant.IAMProblem) *IngestInvalidResponseBody {
 	body := &IngestInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -711,6 +832,9 @@ func NewIngestUnavailableResponseBody(res *assistant.IAMProblem) *IngestUnavaila
 	body := &IngestUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -719,6 +843,9 @@ func NewIngestUnavailableResponseBody(res *assistant.IAMProblem) *IngestUnavaila
 func NewIngestInternalResponseBody(res *assistant.IAMProblem) *IngestInternalResponseBody {
 	body := &IngestInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }

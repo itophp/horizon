@@ -42,28 +42,28 @@ func New(entries []Entry) *Registry {
 		definition := entry.Definition.Normalized()
 		entry.Definition = definition
 		if err := definition.Validate(); err != nil {
-			r.err = contracts.Problem("invalid")
+			r.err = err
 			return r
 		}
 		if !entry.Handler.Matches(definition) {
-			r.err = contracts.Problem("invalid")
+			r.err = contracts.Invalid("handlerMismatch", "", "")
 			return r
 		}
 		if definition.AllowsAnonymous() && !definition.ReadOnly && entry.Handler.ExecuteTx == nil {
-			r.err = contracts.Problem("invalid")
+			r.err = contracts.Invalid("anonymousTransaction", "", "")
 			return r
 		}
 		entry.Definition.AllowedOrigins = slices.Clone(definition.AllowedOrigins)
 		entry.Definition.SecureInputFields = slices.Clone(definition.SecureInputFields)
 		entry.Definition.RowFilterAttributes = slices.Clone(definition.RowFilterAttributes)
 		if _, exists := r.byKey[definition.Key()]; exists {
-			r.err = contracts.Problem("invalid")
+			r.err = contracts.Invalid("capabilityDuplicate", "", "")
 			return r
 		}
 		// Multiple versions of one capability share a tool name; different
 		// capabilities must never collide.
 		if existing, exists := r.tools[definition.ToolName()]; exists && existing != definition.Name {
-			r.err = contracts.Problem("invalid")
+			r.err = contracts.Invalid("toolNameDuplicate", "", "")
 			return r
 		}
 		r.tools[definition.ToolName()] = definition.Name
@@ -87,16 +87,16 @@ func New(entries []Entry) *Registry {
 		}
 		if internal {
 			if len(parents) != 1 || entry.Definition.Layer != contracts.LayerAtomic {
-				r.err = contracts.Problem("invalid")
+				r.err = contracts.Invalid("internalParent", "", "")
 				return r
 			}
 			parent, exists := r.byKey[parents[0]]
 			if !exists || parent.Definition.Layer != contracts.LayerOrchestration {
-				r.err = contracts.Problem("invalid")
+				r.err = contracts.Invalid("parentOrchestration", "", "")
 				return r
 			}
 		} else if len(parents) != 0 {
-			r.err = contracts.Problem("invalid")
+			r.err = contracts.Invalid("unexpectedParent", "", "")
 			return r
 		}
 	}
@@ -179,12 +179,12 @@ func (r *Registry) RegisterEntities(entities []contracts.Entity) {
 	}
 	for _, entity := range entities {
 		if problems := entity.Problems(); len(problems) > 0 {
-			r.err = contracts.Problem("invalid")
+			r.err = contracts.Invalid("entityDefinition", "", "")
 			r.entityProblems = append(r.entityProblems, problems...)
 			continue
 		}
 		if _, exists := r.declared[entity.Name]; exists {
-			r.err = contracts.Problem("invalid")
+			r.err = contracts.Invalid("entityDuplicate", "", "")
 			r.entityProblems = append(r.entityProblems, entity.Name+": declared twice")
 			continue
 		}

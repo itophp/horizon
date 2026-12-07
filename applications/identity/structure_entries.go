@@ -19,6 +19,7 @@ func (p Plugin) Entries() []registry.Entry {
 		registry.Entry{Definition: departmentsReadDefinition(), Handler: contracts.Handler{Execute: p.departmentsRead}},
 		registry.Entry{Definition: accountsAdminReadDefinition(), Handler: contracts.Handler{Execute: p.accountsAdminRead}},
 	)
+	entries = append(entries, p.membershipEntry(true), p.membershipEntry(false))
 	for _, operation := range []struct {
 		definition contracts.Definition
 		execute    func(*structureService, context.Context, contracts.Input) (contracts.Output, error)

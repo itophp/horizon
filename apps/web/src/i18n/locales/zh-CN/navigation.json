@@ -3,6 +3,10 @@
   "overview": "概览",
   "principles": "架构说明",
   "main": "主导航",
+  "workspace": "工作台切换",
+  "applicationCenter": "应用中台",
+  "systemWorkbench": "系统工作台",
+  "noWorkspaceMenus": "暂无可用菜单",
   "skip": "跳转到内容",
   "opensInNewTab": "在新标签页打开"
 }

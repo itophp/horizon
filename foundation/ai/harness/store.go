@@ -110,12 +110,40 @@ func (s *Store) Finish(ctx context.Context, tenant string, id int64, result Resu
 	if !s.Available() {
 		return contracts.Problem("unavailable")
 	}
-	return dbgen.New(s.pool).AIFinishRun(ctx, dbgen.AIFinishRunParams{
+	params := dbgen.AIFinishRunParams{
 		TenantID: tenant, ID: id, Status: result.Status, Answer: result.Answer,
 		ErrorCode: result.ErrorCode, ToolCalls: int32(result.ToolCalls),
 		PromptTokens: int32(result.PromptTokens), CompletionTokens: int32(result.CompletionTokens),
 		DurationMs: int32(result.Duration.Milliseconds()),
-	})
+	}
+	if result.Issue == nil || (result.Status != StatusFailed && result.Status != StatusCancelled) {
+		_, err := dbgen.New(s.pool).AIFinishRun(ctx, params)
+		return err
+	}
+	raw, err := json.Marshal(result.Issue)
+	if err != nil {
+		return err
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	q := dbgen.New(tx)
+	updated, err := q.AIFinishRun(ctx, params)
+	if err != nil {
+		return err
+	}
+	if updated > 0 {
+		n, err := q.AISetRunFailureIssue(ctx, dbgen.AISetRunFailureIssueParams{TenantID: tenant, RunID: id, Issue: raw})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return errors.New("AI run failure event missing after terminal transition")
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 // List returns the caller's own tasks, newest first.
@@ -133,6 +161,9 @@ func (s *Store) List(ctx context.Context, tenant string, accountID int64, limit 
 	out := make([]Run, 0, len(rows))
 	for _, row := range rows {
 		run := runFromListRow(row)
+		if err := json.Unmarshal(row.Issue, &run.Issue); err != nil {
+			return nil, err
+		}
 		run.TenantID = tenant
 		out = append(out, run)
 	}
@@ -220,6 +251,9 @@ func (s *Store) ListSession(ctx context.Context, tenant string, accountID int64,
 	out := make([]Run, 0, len(rows))
 	for _, row := range rows {
 		run := runFromSessionRow(row)
+		if err := json.Unmarshal(row.Issue, &run.Issue); err != nil {
+			return nil, err
+		}
 		run.TenantID = tenant
 		out = append(out, run)
 	}
@@ -240,6 +274,9 @@ func (s *Store) Get(ctx context.Context, tenant string, accountID, id int64) (*R
 		return nil, err
 	}
 	run := runFromGetRow(row)
+	if err := json.Unmarshal(row.Issue, &run.Issue); err != nil {
+		return nil, err
+	}
 	run.TenantID = tenant
 	return &run, nil
 }

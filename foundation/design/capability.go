@@ -76,6 +76,7 @@ var CapabilityResult = Type("CapabilityResult", func() {
 	Attribute("eventIds", ArrayOf(String))
 	Attribute("approvalId", Int64)
 	Attribute("errorCode", String)
+	Attribute("issue", ValidationIssue)
 	Attribute("traceId", String)
 	Attribute("replayed", Boolean)
 	Required("invocationId", "status", "eventIds", "errorCode", "traceId", "replayed")

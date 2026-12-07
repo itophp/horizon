@@ -60,10 +60,10 @@ func (s *remoteSession) Close() {
 func endpointURL(value string) (*url.URL, error) {
 	u, err := url.Parse(value)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("mcpEndpoint", "endpoint", "")
 	}
 	if ip, err := netip.ParseAddr(u.Hostname()); err == nil && !publicAddress(ip) {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("mcpAddress", "endpoint", "")
 	}
 	return u, nil
 }
@@ -181,7 +181,7 @@ func connectHTTP(ctx context.Context, endpoint, transport, policy string, httpCl
 			preferred = "2025-11-25"
 		}
 	default:
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("mcpProtocol", "", "")
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "horizon", Version: "1.0.0"}, &mcp.ClientOptions{Capabilities: &mcp.ClientCapabilities{}})
 	session, err := client.Connect(ctx, wire, &mcp.ClientSessionOptions{ProtocolVersion: preferred})
@@ -221,7 +221,7 @@ func listTools(ctx context.Context, session *mcp.ClientSession) ([]remoteTool, e
 		}
 		for _, tool := range result.Tools {
 			if len(tools) == maxTools || names[tool.Name] {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("mcpCatalog", "", "")
 			}
 			names[tool.Name] = true
 			raw, err := json.Marshal(tool.InputSchema)
@@ -260,7 +260,7 @@ func listTools(ctx context.Context, session *mcp.ClientSession) ([]remoteTool, e
 		}
 		cursors[cursor] = true
 	}
-	return nil, contracts.Problem("invalid")
+	return nil, contracts.Invalid("mcpPagination", "", "")
 }
 
 func resolveInput(raw json.RawMessage) (*jsonschema.Resolved, error) {
@@ -279,7 +279,7 @@ func textResult(result *mcp.CallToolResult) (string, error) {
 	for _, item := range result.Content {
 		if part, ok := item.(*mcp.TextContent); ok {
 			if text.Len()+len(part.Text)+1 > 10000 || !utf8.ValidString(part.Text) {
-				return "", contracts.Problem("invalid")
+				return "", contracts.Invalid("mcpTextResult", "", "")
 			}
 			if text.Len() > 0 {
 				text.WriteByte('\n')
@@ -290,7 +290,7 @@ func textResult(result *mcp.CallToolResult) (string, error) {
 	if text.Len() == 0 && result.StructuredContent != nil {
 		data, err := json.Marshal(result.StructuredContent)
 		if err != nil || len(data) > 10000 {
-			return "", contracts.Problem("invalid")
+			return "", contracts.Invalid("mcpStructuredResult", "", "")
 		}
 		return string(data), nil
 	}

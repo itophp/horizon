@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	genidentity "horizon/foundation/gen/identity"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"mime"
@@ -80,7 +81,7 @@ func (s *Service) smtpConnect(ctx context.Context, c smtpConfig) (*smtp.Client, 
 	}
 	test := s.Options.AllowTestSMTP && net.ParseIP(c.Host) != nil && net.ParseIP(c.Host).IsLoopback()
 	if c.TLS != "tls" && c.TLS != "starttls" && !test {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("smtpTLS", "tls", "")
 	}
 	address := net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 	dialer := net.Dialer{Timeout: 10 * time.Second}
@@ -131,7 +132,7 @@ func (s *Service) smtpConnect(ctx context.Context, c smtpConfig) (*smtp.Client, 
 }
 func safeAddress(raw string) (string, error) {
 	if strings.ContainsAny(raw, "\r\n") {
-		return "", governance.Problem("invalid")
+		return "", contracts.Invalid("singleLine", "address", "")
 	}
 	a, err := mail.ParseAddress(raw)
 	if err != nil {
@@ -149,7 +150,7 @@ func (s *Service) send(ctx context.Context, c smtpConfig, to, subject, body, id 
 		return err
 	}
 	if strings.ContainsAny(subject, "\r\n") {
-		return governance.Problem("invalid")
+		return contracts.Invalid("singleLine", "subject", "")
 	}
 	client, err := s.smtpConnect(ctx, c)
 	if err != nil {

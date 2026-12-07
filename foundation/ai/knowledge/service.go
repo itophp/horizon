@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"horizon/foundation/kernel/capability/contracts"
 	"strings"
 
 	"horizon/foundation/system/governance"
@@ -34,8 +35,14 @@ func (s *Service) Ingest(ctx context.Context, title, content string) (int64, err
 	}
 	title = strings.TrimSpace(title)
 	content = strings.TrimSpace(content)
-	if title == "" || len([]rune(title)) > 200 || content == "" {
-		return 0, governance.Problem("invalid")
+	if title == "" {
+		return 0, contracts.Invalid("required", "title", "")
+	}
+	if len([]rune(title)) > 200 {
+		return 0, contracts.Invalid("maxLength", "title", "200")
+	}
+	if content == "" {
+		return 0, contracts.Invalid("required", "content", "")
 	}
 	if s == nil || s.Store == nil || s.Store.Q == nil {
 		return 0, governance.Problem("unavailable")
@@ -70,7 +77,7 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 		return governance.Problem("forbidden")
 	}
 	if id < 1 {
-		return governance.Problem("invalid")
+		return contracts.Invalid("minimum", "id", "1")
 	}
 	if s == nil || s.Store == nil || s.Store.Q == nil {
 		return governance.Problem("unavailable")

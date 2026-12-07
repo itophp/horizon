@@ -1,15 +1,14 @@
-import { getAiRunStreamUrl } from "@/api/generated/baseline";
-import type {
-  AIStreamEvent,
-  AIRun,
-  RunRequestBody,
-} from "@/api/generated/models";
-import { ApiError, openResponse } from "./request";
+import {
+  getAiRunStreamUrl,
+  type AiRunStreamMutationBody,
+} from "@/api/generated/baseline";
+import type { AIStreamEvent, AIRun } from "@/api/generated/models";
+import { ApiError, openResponse, readIssue } from "./request";
 
 // Orval supplies the URL and DTOs; the common client owns cookies, CSRF and errors.
 // A mutation stream is never automatically retried or reconnected.
 export async function streamAIRun(
-  input: RunRequestBody,
+  input: AiRunStreamMutationBody,
   options: {
     signal: AbortSignal;
     onEvent: (event: AIStreamEvent) => void;
@@ -58,7 +57,13 @@ export async function streamAIRun(
     if (event.kind === "completed" || event.kind === "failed") {
       terminal = true;
       result = event.run;
-      if (!result) throw new ApiError(event.errorCode || "unavailable", 502);
+      if (!result)
+        throw new ApiError(
+          event.errorCode || "unavailable",
+          502,
+          readIssue(event.issue),
+          response.headers.get("X-Request-ID") || undefined,
+        );
     }
   }
   try {

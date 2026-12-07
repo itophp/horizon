@@ -138,7 +138,7 @@ func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 		t.Fatal(replay, err)
 	}
 	engine.AgentModel = func(context.Context) (model.ToolCallingChatModel, error) { return &runtimeDesignerModel{}, nil }
-	designed, e := g.Invoke(ctx, gateway.Request{Name: "orchestration.workflow.run", Version: "1.0.0", Input: contracts.Input{"flow": "application-runtime-designer", "version": "1.0.0", "input": map[string]any{"applicationId": "projects", "request": "Add project navigation"}}, Origin: contracts.OriginHumanUI, IdempotencyKey: "design-run"})
+	designed, e := g.Invoke(ctx, gateway.Request{Name: "orchestration.workflow.run", Version: "1.0.0", Input: contracts.Input{"flow": "application-runtime-designer", "version": "1.1.0", "input": map[string]any{"applicationId": "projects", "request": "Add project navigation"}}, Origin: contracts.OriginHumanUI, IdempotencyKey: "design-run"})
 	if e != nil || designed.Status != contracts.StatusSucceeded {
 		t.Fatal(designed, e)
 	}
@@ -167,7 +167,7 @@ func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 	// available. Tenant proposals survive reconciliation and require explicit review.
 	nextSources := ar.Canonical(module.Versions)
 	for _, source := range module.Versions {
-		if source.ID == "projects" {
+		if source.ID == "projects" && source.Version == "2.0.4" {
 			next := ar.Canonical(source)
 			next.PluginVersion = "2.1.0"
 			next.Version = "2.1.0"

@@ -15,3 +15,7 @@ func (p project) checkRuleInventory() error {
 		counts.Instructions, counts.Skills, counts.Tasks, counts.Gates)
 	return nil
 }
+
+func (p project) checkValidationErrors() error {
+	return agentrules.CheckValidationErrors(p.root)
+}

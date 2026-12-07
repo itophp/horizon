@@ -67,21 +67,31 @@ var browserName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{0,47}$`)
 
 func validateBrowserTools(tools []BrowserTool) error {
 	if len(tools) > 40 {
-		return governance.Problem("invalid")
+		return contracts.Invalid("maxItems", "tools", "40")
 	}
 	seen := map[string]bool{}
-	for _, t := range tools {
-		if !browserName.MatchString(t.Name) || seen[t.Name] || len(t.Description) > 2000 || len(t.Parameters) > 32000 {
-			return governance.Problem("invalid")
+	for i, t := range tools {
+		field := fmt.Sprintf("tools[%d]", i)
+		if !browserName.MatchString(t.Name) {
+			return contracts.Invalid("invalid_pattern", field+".name", "")
+		}
+		if seen[t.Name] {
+			return contracts.Invalid("setting_duplicate_item", field+".name", "")
+		}
+		if len(t.Description) > 2000 {
+			return contracts.Invalid("maxBytes", field+".description", "2000")
+		}
+		if len(t.Parameters) > 32000 {
+			return contracts.Invalid("maxBytes", field+".parameters", "32000")
 		}
 		seen[t.Name] = true
 		var document js.Schema
 		if json.Unmarshal(t.Parameters, &document) != nil || document.Type != "object" {
-			return governance.Problem("invalid")
+			return contracts.Invalid("tool_parameters_schema", field+".parameters", "")
 		}
 		// The nil loader rejects external $refs; client schemas cannot cause SSRF.
 		if _, err := document.Resolve(nil); err != nil {
-			return governance.Problem("invalid")
+			return contracts.Invalid("tool_parameters_schema", field+".parameters", "")
 		}
 	}
 	return nil
@@ -105,8 +115,11 @@ func (t *browserTool) Info(context.Context) (*schema.ToolInfo, error) {
 }
 func (t *browserTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Option) (string, error) {
 	callID := compose.GetToolCallID(ctx)
-	if callID == "" || len(callID) > 120 || len(raw) > 12000 {
-		return `{"ok":false,"code":"invalid"}`, nil
+	if callID == "" || len(callID) > 120 {
+		return `{"ok":false,"code":"invalid","issue":{"reason":"requestIdentifier","field":"toolCallId","constraint":"120"}}`, nil
+	}
+	if len(raw) > 12000 {
+		return `{"ok":false,"code":"invalid","issue":{"reason":"maxBytes","field":"arguments","constraint":"12000"}}`, nil
 	}
 	interrupted, _, _ := tool.GetInterruptState[any](ctx)
 	if interrupted && t.bridge.result != nil && t.bridge.result.ID == callID && t.bridge.result.Name == t.definition.Name {
@@ -135,7 +148,7 @@ type browserCheckpoint struct {
 
 func (s browserCheckpoint) seal(key string, data []byte) (string, error) {
 	if len(data) > 4<<20 {
-		return "", governance.Problem("invalid")
+		return "", contracts.Invalid("maxBytes", "checkpoint", "4194304")
 	}
 	return s.core.Seal(s.tenant, fmt.Sprint(s.run), "embedded:"+key, base64.StdEncoding.EncodeToString(data))
 }
@@ -225,8 +238,17 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 	if !s.runs.Available() {
 		return nil, governance.Problem("unavailable")
 	}
-	if len(in.Question) > 8000 || strings.TrimSpace(in.Question) == "" || len(in.SessionID) > 80 || len(in.Result) > 12000 {
-		return nil, governance.Problem("invalid")
+	if len(in.Question) > 8000 {
+		return nil, contracts.Invalid("maxBytes", "question", "8000")
+	}
+	if strings.TrimSpace(in.Question) == "" {
+		return nil, contracts.Invalid("required", "question", "")
+	}
+	if len(in.SessionID) > 80 {
+		return nil, contracts.Invalid("maxBytes", "sessionId", "80")
+	}
+	if len(in.Result) > 12000 {
+		return nil, contracts.Invalid("maxBytes", "toolResult", "12000")
 	}
 	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelWorkspace)
 	if err != nil {
@@ -246,33 +268,36 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 	checkpoint := browserCheckpoint{core: s.Core, tenant: p.TenantID, account: p.Account.ID, run: in.RunID}
 	if in.RunID != 0 {
 		if in.Token == "" || in.CallID == "" || in.Result == "" {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("assistant_continuation_fields", "runId", "")
 		}
 		run, err = s.runs.Get(ctx, p.TenantID, p.Account.ID, in.RunID)
 		if err != nil {
 			var coded *contracts.Error
 			if errors.As(err, &coded) && coded.Code == "not_found" {
-				return nil, governance.Problem("invalid")
+				return nil, contracts.Invalid("assistant_continuation_unavailable", "runId", "")
 			}
 			return nil, err
 		}
 		if run.Agent != agentName || run.DepartmentID != p.Account.DepartmentID || run.IdentityBindingID != p.IdentityBindingID || run.Status != StatusRunning || run.SessionID != in.SessionID || run.Model != cfg.Name || run.Question != in.Question {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("assistant_continuation_unavailable", "runId", "")
 		}
 		sealed, e := q.OrchGetCheckpoint(ctx, dbgen.OrchGetCheckpointParams{TenantID: p.TenantID, AccountID: p.Account.ID, RunID: run.ID, CheckpointKey: "embedded:manifest"})
 		if e != nil {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("assistant_continuation_unavailable", "runId", "")
 		}
 		raw, e := checkpoint.unseal("manifest", sealed)
-		if e != nil || json.Unmarshal(raw, &manifest) != nil || manifest.Pending == nil || manifest.Pending.ID != in.CallID || manifest.Turns > 12 || !json.Valid([]byte(in.Result)) {
-			return nil, governance.Problem("invalid")
+		if !json.Valid([]byte(in.Result)) {
+			return nil, contracts.Invalid("invalid_format", "toolResult", "")
+		}
+		if e != nil || json.Unmarshal(raw, &manifest) != nil || manifest.Pending == nil || manifest.Pending.ID != in.CallID || manifest.Turns > 12 {
+			return nil, contracts.Invalid("assistant_continuation_unavailable", "runId", "")
 		}
 		if manifest.ModelStamp != "" && manifest.ModelStamp != modelStamp {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("assistant_model_changed", "runId", "")
 		}
 		if _, err = q.AIClaimPageTool(ctx, dbgen.AIClaimPageToolParams{TenantID: p.TenantID, AccountID: p.Account.ID, DepartmentID: p.Account.DepartmentID, RunID: run.ID, Token: in.Token}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return nil, governance.Problem("invalid")
+				return nil, contracts.Invalid("assistant_continuation_unavailable", "runId", "")
 			}
 			return nil, err
 		}
@@ -289,8 +314,11 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		result = &BrowserCall{ID: in.CallID, Name: manifest.Pending.Name, Arguments: in.Result}
 		manifest.Used = append(manifest.Used, manifest.Pending.Name)
 	} else {
-		if in.Token != "" || in.CallID != "" || in.Result != "" || validateBrowserTools(in.Tools) != nil {
-			return nil, governance.Problem("invalid")
+		if err := validateBrowserTools(in.Tools); err != nil {
+			return nil, err
+		}
+		if in.Token != "" || in.CallID != "" || in.Result != "" {
+			return nil, contracts.Invalid("assistant_continuation_unexpected", "runId", "")
 		}
 		if _, err = checkpoint.seal("preflight", []byte("check")); err != nil {
 			return nil, err
@@ -386,7 +414,7 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 			return nil, e
 		}
 		if rows != 1 {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("assistant_continuation_unavailable", "runId", "")
 		}
 		return reply, nil
 	}

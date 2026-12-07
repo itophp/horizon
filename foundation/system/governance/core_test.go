@@ -30,3 +30,17 @@ func TestRegisteredSettingsRejectUnsafeInput(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicSettingFailureIdentifiesRuleWithoutReturningSubmittedValues(t *testing.T) {
+	for _, tc := range []struct{ key, value, reason, field, constraint string }{
+		{"display.timezone", `"Not/AZone"`, "format", "display.timezone", "IANA time zone"},
+		{"security.passwordMin", `0`, "minimum", "security.passwordMin", "12"},
+		{"aiModels.custom-private.baseUrl", `"http://example.test"`, "https_required", "aiModels.custom.baseUrl", ""},
+	} {
+		err := PublicError(FindDefinition(tc.key).Validate(tc.value))
+		issue := PublicIssue(err)
+		if Code(err) != "invalid" || issue == nil || issue.Reason != tc.reason || issue.Field != tc.field || issue.Constraint != tc.constraint {
+			t.Errorf("%s: got %#v with category %v", tc.key, issue, err)
+		}
+	}
+}

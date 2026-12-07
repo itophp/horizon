@@ -31,7 +31,7 @@ func (s *Service) resolveSemantic(ctx context.Context, page aicontext.Page) (*ar
 		return nil, err
 	}
 	if result.Status != contracts.StatusSucceeded {
-		return nil, contracts.Problem(result.ErrorCode)
+		return nil, result.Problem()
 	}
 	raw, err := json.Marshal(result.Data)
 	if err != nil {

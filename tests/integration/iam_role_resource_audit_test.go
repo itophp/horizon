@@ -5,6 +5,8 @@ package tests
 import (
 	"fmt"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 
 	genidentity "horizon/foundation/gen/identity"
@@ -56,6 +58,53 @@ func TestIAMRoleCopyAndPreviewRevision(t *testing.T) {
 	preview = checkIAMInvocation(t, admin.invoke(t, "identity.role.preview", role, true))
 	role["revision"] = preview["revision"]
 	checkIAMInvocation(t, admin.invoke(t, "identity.role.update", role, true))
+}
+
+func TestIAMRoleKeepsFullPermissionCatalog(t *testing.T) {
+	handler, _, root := iamFixture(t)
+	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	readRoles := func() map[string]any {
+		return checkIAMInvocation(t, admin.invoke(t, "identity.roles.read", map[string]any{}, true))
+	}
+	grants := []any{}
+	for _, entry := range readRoles()["catalog"].([]any) {
+		code := entry.(map[string]any)["code"].(string)
+		if strings.Contains(code, ".") {
+			grants = append(grants, map[string]any{"permission": code, "effect": "allow", "scope": "ALL"})
+		}
+	}
+	if len(grants) <= 100 {
+		t.Fatalf("fixture must exceed the old limit, got %d permissions", len(grants))
+	}
+	role := map[string]any{
+		"name": "Full catalog role", "code": "full-catalog", "description": "", "status": "active",
+		"grants": grants,
+	}
+	created := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", role, true))
+	role["id"] = created["id"]
+	previewAndSave := func(selection []any, differenceKey string) {
+		t.Helper()
+		role["grants"] = selection
+		delete(role, "revision")
+		preview := checkIAMInvocation(t, admin.invoke(t, "identity.role.preview", role, true))
+		if difference := preview[differenceKey]; !reflect.DeepEqual(difference, grants) {
+			t.Fatalf("preview %s did not contain all %d grants", differenceKey, len(grants))
+		}
+		role["revision"] = preview["revision"]
+		checkIAMInvocation(t, admin.invoke(t, "identity.role.update", role, true))
+	}
+	previewAndSave([]any{}, "removed")
+	previewAndSave(grants, "added")
+	for _, item := range readRoles()["items"].([]any) {
+		stored := item.(map[string]any)
+		if stored["id"] == created["id"] {
+			if !reflect.DeepEqual(stored["grants"], grants) {
+				t.Fatalf("role did not retain all %d grants", len(grants))
+			}
+			return
+		}
+	}
+	t.Fatal("saved role was not returned")
 }
 
 func TestIAMResourceCatalogDisableAndRestore(t *testing.T) {

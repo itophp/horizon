@@ -18,7 +18,11 @@ import {
 import type { ConfigEntry } from "@/api/generated/models";
 import type { ConfigTarget, ConfigDefinition, ChangeEntry } from "@/api/types";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import {
+  ErrorBanner,
+  firstFormError,
+  Loading,
+} from "@/features/identity/shared";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -173,7 +177,7 @@ function SettingsForm({
   personal?: boolean;
   readOnly?: boolean;
 }) {
-  const { t } = useTranslation("governance");
+  const { t, i18n } = useTranslation("governance");
   const session = useSession();
   const task = useGovTask();
   const [group, setGroup] = useState(definitions[0]?.group ?? "display");
@@ -182,7 +186,12 @@ function SettingsForm({
     !readOnly &&
     (personal || session.permissions.includes("settings.draft.create"));
   const form = useForm({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema, {
+      error:
+        i18n.resolvedLanguage === "zh-CN"
+          ? z.locales.zhCN().localeError
+          : z.locales.en().localeError,
+    }),
     defaultValues: {
       reason: "",
       fields: definitions.map((d) => {
@@ -210,7 +219,7 @@ function SettingsForm({
       onSubmit={form.handleSubmit((values) => {
         if (!writable) return;
         if (!personal && values.reason.trim().length < 5) {
-          form.setError("reason", { message: "invalid" });
+          form.setError("reason", { message: t("reasonHint") });
           return;
         }
         const changes: ChangeEntry[] = [];
@@ -230,7 +239,12 @@ function SettingsForm({
             try {
               JSON.parse(field.value);
             } catch {
-              form.setError("root", { message: "invalid" });
+              form.setError("root", {
+                message: t("admin:errors.issue.format", {
+                  field: definition.key,
+                  constraint: "JSON",
+                }),
+              });
               return;
             }
             changes.push({
@@ -241,7 +255,7 @@ function SettingsForm({
           }
         }
         if (changes.length === 0) {
-          form.setError("root", { message: "noChanges" });
+          form.setError("root", { message: t("noChanges") });
           return;
         }
         task.mutate(async () => {
@@ -433,7 +447,7 @@ function SettingsForm({
       )}
       {Object.values(form.formState.errors).length > 0 && (
         <FieldError className="field-error">
-          {t(form.formState.errors.root?.message ?? "invalid")}
+          {firstFormError(form.formState.errors)}
         </FieldError>
       )}
       {task.error && <ErrorBanner error={task.error} />}{" "}

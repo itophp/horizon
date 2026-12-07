@@ -108,7 +108,7 @@ func (m *Module) restoreTrash(ctx context.Context, tx pgx.Tx, in contracts.Input
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
 	}
 	q := dbgen.New(tx)
 	if err = lockWriteSpace(ctx, q, p, input.SpaceID); err != nil {

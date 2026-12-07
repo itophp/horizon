@@ -130,7 +130,7 @@ func (s *Service) invoke(ctx context.Context, in contracts.Input) (contracts.Out
 	}
 	validator, err := resolveInput(tools[index].Schema)
 	if err != nil || validator.Validate(input.Arguments) != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("remoteToolSchema", "arguments", "")
 	}
 	key := sessionKey{input.ID, input.Revision, d.CredentialVersion}
 	session := run.sessions[key]
@@ -199,8 +199,11 @@ func (t *agentTool) Info(context.Context) (*schema.ToolInfo, error) {
 
 func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Option) (string, error) {
 	var args map[string]any
-	if len(raw) > 16<<10 || json.Unmarshal([]byte(raw), &args) != nil || args == nil {
-		return `{"ok":false,"errorCode":"invalid"}`, nil
+	if len(raw) > 16<<10 {
+		return `{"ok":false,"errorCode":"invalid","issue":{"reason":"maxBytes","field":"arguments","constraint":"16384"}}`, nil
+	}
+	if json.Unmarshal([]byte(raw), &args) != nil || args == nil {
+		return `{"ok":false,"errorCode":"invalid","issue":{"reason":"type","field":"arguments","constraint":"object"}}`, nil
 	}
 	ctx = gateway.WithTaskReference(context.WithValue(ctx, runKey{}, t.run), t.run.task)
 	result, err := t.gateway.Invoke(ctx, gateway.Request{
@@ -209,17 +212,24 @@ func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Opti
 		Input:       contracts.Input{"id": t.ID, "revision": t.Revision, "name": t.Tool.Name, "digest": t.Digest, "arguments": args},
 	})
 	code := "unavailable"
+	var issue *contracts.ValidationIssue
 	if result != nil {
 		if result.Status == contracts.StatusSucceeded {
 			data, marshalErr := json.Marshal(contracts.Input{"ok": true, "data": result.Data})
 			return string(data), marshalErr
 		}
 		code = result.ErrorCode
+		issue = result.Issue
 	}
-	if p, ok := err.(*contracts.Error); ok {
-		code = p.Code
+	if err != nil {
+		code = governance.Code(err)
+		issue = governance.PublicIssue(err)
 	}
-	data, marshalErr := json.Marshal(contracts.Input{"ok": false, "errorCode": code})
+	failure := contracts.Input{"ok": false, "errorCode": code}
+	if issue != nil {
+		failure["issue"] = issue
+	}
+	data, marshalErr := json.Marshal(failure)
 	return string(data), marshalErr
 }
 

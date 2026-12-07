@@ -142,12 +142,15 @@ func (s *Service) platformPrincipals(ctx context.Context, input contracts.Input)
 		After       string `json:"after"`
 		PrincipalID string `json:"principalId"`
 	}
-	if err = contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
 	}
 	var after, id pgtype.UUID
-	if request.After != "" && after.Scan(request.After) != nil || request.PrincipalID != "" && id.Scan(request.PrincipalID) != nil {
-		return contracts.Output{}, problem("invalid")
+	if request.After != "" && after.Scan(request.After) != nil {
+		return contracts.Output{}, invalid("format", "after", "UUID")
+	}
+	if request.PrincipalID != "" && id.Scan(request.PrincipalID) != nil {
+		return contracts.Output{}, invalid("format", "principalId", "UUID")
 	}
 	rows, err := s.repo.q.IAMListPrincipals(ctx, dbgen.IAMListPrincipalsParams{
 		TenantID: pgtype.Text{String: request.TenantID, Valid: true}, AfterID: after, PrincipalID: id,
@@ -179,8 +182,11 @@ func (s *Service) principalProof(ctx context.Context, input contracts.Input) (co
 		Password  string  `json:"password"`
 		Factor    *string `json:"factor"`
 	}
-	if err := contracts.Bind(input, &request); err != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if len(strings.TrimSpace(request.Reason)) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
 	}
 	actor, err := s.platformActor(ctx, s.repo.q)
 	if err != nil {
@@ -229,8 +235,11 @@ func (s *Service) changePrincipal(action string) contracts.TxExecutor {
 			InitialPassword string  `json:"initialPassword"`
 			Realm           *string `json:"realm"`
 		}
-		if err := contracts.Bind(input, &request); err != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-			return contracts.Output{}, problem("invalid")
+		if err := contracts.Bind(input, &request); err != nil {
+			return contracts.Output{}, err
+		}
+		if len(strings.TrimSpace(request.Reason)) < 5 {
+			return contracts.Output{}, invalid("minBytes", "reason", "5")
 		}
 		q := dbgen.New(tx)
 		actor, err := s.platformActor(ctx, q)
@@ -242,13 +251,18 @@ func (s *Service) changePrincipal(action string) contracts.TxExecutor {
 		}
 		var id pgtype.UUID
 		if action == "create" {
-			if !invitationUsername.MatchString(request.Target) || strings.TrimSpace(request.DisplayName) == "" ||
-				!loginRealmPattern.MatchString(authenticationRealm(request.Realm)) {
-				return contracts.Output{}, problem("invalid")
+			if !invitationUsername.MatchString(request.Target) {
+				return contracts.Output{}, invalid("usernameFormat", "target", "")
+			}
+			if strings.TrimSpace(request.DisplayName) == "" {
+				return contracts.Output{}, invalid("required", "displayName", "")
+			}
+			if !loginRealmPattern.MatchString(authenticationRealm(request.Realm)) {
+				return contracts.Output{}, invalid("realmFormat", "realm", "")
 			}
 			hash, hashErr := HashPassword(request.InitialPassword)
 			if hashErr != nil {
-				return contracts.Output{}, problem("invalid")
+				return contracts.Output{}, safe(hashErr)
 			}
 			id, err = q.IAMProvisionHumanPrincipal(ctx, dbgen.IAMProvisionHumanPrincipalParams{
 				TenantID: request.TenantID, Username: strings.ToLower(request.Target), PasswordHash: hash, DisplayName: strings.TrimSpace(request.DisplayName),
@@ -256,7 +270,7 @@ func (s *Service) changePrincipal(action string) contracts.TxExecutor {
 			})
 		} else if action == "setSecurity" {
 			if id.Scan(request.Target) != nil || !id.Valid {
-				return contracts.Output{}, problem("invalid")
+				return contracts.Output{}, invalid("format", "target", "UUID")
 			}
 			id, err = q.IAMUpdatePrincipalSecurity(ctx, dbgen.IAMUpdatePrincipalSecurityParams{
 				TenantID: pgtype.Text{String: request.TenantID, Valid: true}, PrincipalID: id,

@@ -984,6 +984,19 @@ func DecodeIngestResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 	}
 }
 
+// unmarshalValidationIssueResponseBodyToAssistantValidationIssue builds a
+// value of type *assistant.ValidationIssue from a value of type
+// *ValidationIssueResponseBody.
+func unmarshalValidationIssueResponseBodyToAssistantValidationIssue(v *ValidationIssueResponseBody) *assistant.ValidationIssue {
+	res := &assistant.ValidationIssue{
+		Reason:     *v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}
+
 // marshalAssistantAssistantMessageToAssistantMessageRequestBody builds a value
 // of type *AssistantMessageRequestBody from a value of type
 // *assistant.AssistantMessage.

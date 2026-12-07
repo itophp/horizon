@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"horizon/foundation/ai/configuration"
 	aicontext "horizon/foundation/ai/context"
 	"horizon/foundation/kernel/audit"
 	"horizon/foundation/kernel/capability/contracts"
@@ -34,7 +35,7 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 	if err != nil {
 		return nil, err
 	}
-	if parent.Agent != agentName || parent.Origin != string(contracts.OriginHumanUI) || parent.SessionID == "" ||
+	if p.MachineCredentialID() != "" || parent.Origin != string(contracts.OriginHumanUI) || parent.SessionID == "" ||
 		parent.DepartmentID != p.Account.DepartmentID || parent.IdentityBindingID != p.IdentityBindingID {
 		return nil, contracts.Problem("not_found")
 	}
@@ -81,23 +82,45 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 
 	var previous struct {
 		Page               aicontext.Page
+		AgentRef           string
 		ModelProfile       string
 		ModelConfiguration string
 	}
 	if err := json.Unmarshal(parent.Context, &previous); err != nil {
 		return nil, contracts.Problem("context_changed")
 	}
+	var profile *configuration.Agent
+	if previous.AgentRef != "" {
+		if previous.AgentRef != parent.Agent+"@"+parent.InstructionVersion {
+			return nil, contracts.Problem("context_changed")
+		}
+		pinned, found, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, "", previous.AgentRef)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			return nil, contracts.Problem("context_changed")
+		}
+		profile = &pinned
+	} else if parent.Agent != agentName || (previous.ModelConfiguration != "" && parent.InstructionVersion != instructionVersion) {
+		return nil, contracts.Problem("context_changed")
+	}
 	cfg, err := s.ResolveAgentModel(ctx, p, governance.ModelWorkspace, previous.ModelProfile)
 	if err != nil {
 		return nil, err
 	}
-	if previous.ModelConfiguration != "" && (previous.ModelConfiguration != modelConfiguration(cfg) || parent.InstructionVersion != instructionVersion) {
+	if previous.ModelConfiguration != "" && previous.ModelConfiguration != modelConfiguration(cfg) {
 		return nil, contracts.Problem("context_changed")
 	}
 	if !cfg.Enabled || !cfg.Configured() {
 		return nil, contracts.Problem("unavailable")
 	}
-	definitions, err := s.gateway.AgentDefinitions(ctx)
+	var definitions []contracts.Definition
+	if profile != nil && !profile.AllTools {
+		definitions, err = s.gateway.AgentDefinitionsFor(ctx, profile.Tools)
+	} else {
+		definitions, err = s.gateway.AgentDefinitions(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +129,13 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 		return nil, err
 	}
 	block := s.contextOf(ctx, p, aicontext.Page{}, nil)
-	if previous.Page.Validate(s.registry.EntitySet()) == nil {
+	if profile != nil {
+		block, err = s.managedContext(ctx, block, *profile, contracts.OriginHumanUI)
+		if err != nil {
+			return nil, err
+		}
+		block.AgentRef = profile.Ref()
+	} else if previous.Page.Validate(s.registry.EntitySet()) == nil {
 		if semantic, err := s.resolveSemantic(ctx, previous.Page); err == nil {
 			block.Page = previous.Page
 			block.Semantic = semantic
@@ -114,7 +143,7 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 	}
 	history := s.historyThrough(ctx, p, parent.SessionID, parent.ID)
 	child, existing, err := s.runs.reserveApprovalContinuation(ctx, parent, params, newRun(p, cfg, StartInput{
-		Question: parent.Question, SessionID: parent.SessionID, Origin: contracts.OriginHumanUI,
+		Agent: profile, Question: parent.Question, SessionID: parent.SessionID, Origin: contracts.OriginHumanUI,
 		TraceID: traceID(), CausationID: causation, Block: block,
 	}))
 	if err != nil {
@@ -126,7 +155,7 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 	// Keep the bounded follow-up alive if the user closes or reloads either UI.
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalContinuationLimit)
 	defer cancel()
-	result, err := s.loop(work, p, cfg, child, source, block, 0, history, nil)
+	result, err := s.loop(work, p, cfg, child, source, block, 0, history, profile)
 	if err != nil {
 		stored, readErr := s.approvalContinuation(ctx, parent, child.ID)
 		if readErr == nil && stored.Status != StatusRunning {

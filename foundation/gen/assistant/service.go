@@ -142,7 +142,8 @@ type ChatPayload struct {
 }
 
 type IAMProblem struct {
-	Code string
+	Code  string
+	Issue *ValidationIssue
 }
 
 // IngestPayload is the payload type of the assistant service ingest method.
@@ -174,6 +175,14 @@ type KnowledgePayload struct {
 // StatusPayload is the payload type of the assistant service status method.
 type StatusPayload struct {
 	Cookie string
+}
+
+// Public validation reason. Field paths and constraints describe the contract
+// and never contain submitted values.
+type ValidationIssue struct {
+	Reason     string
+	Field      *string
+	Constraint *string
 }
 
 // WorkflowPayload is the payload type of the assistant service workflow method.

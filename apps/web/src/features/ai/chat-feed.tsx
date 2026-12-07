@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoment } from "@/lib/capability";
-import { RunStatusBadge, RunTrace } from "./shared";
+import { RunFailure, RunStatusBadge, RunTrace } from "./shared";
 import type { Turn } from "./use-workbench";
 import { RunProgress } from "./run-progress";
 import { MessageAttachment } from "./message-attachment";
@@ -171,9 +171,13 @@ export function ChatFeed({
                       </Bubble>
                     )}
                     {turn.role === "assistant" && turn.run && (
-                      <AIRecordCards run={turn.run} />
+                      <>
+                        <RunFailure run={turn.run} />
+                        <AIRecordCards run={turn.run} />
+                      </>
                     )}
                     {approvalParentId(turn.run) &&
+                      !turn.run?.issue &&
                       turn.run?.status === "failed" && (
                         <Alert
                           variant="destructive"

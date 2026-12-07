@@ -37,7 +37,7 @@ func (s *Service) tenantMembers(ctx context.Context, input contracts.Input) (con
 		After int64 `json:"after"`
 	}
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	actor, err := s.workspaceIAMAdmin(ctx, s.repo.q)
 	if err != nil {
@@ -89,14 +89,17 @@ func (s *Service) membershipManagementEntries() []registry.Entry {
 				Reason    string `json:"reason"`
 				ExpiresAt string `json:"expiresAt"`
 			}
-			if err := contracts.Bind(input, &request); err != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-				return contracts.Output{}, contracts.Problem("invalid")
+			if err := contracts.Bind(input, &request); err != nil {
+				return contracts.Output{}, err
+			}
+			if len(strings.TrimSpace(request.Reason)) < 5 {
+				return contracts.Output{}, invalid("minBytes", "reason", "5")
 			}
 			var expiry pgtype.Timestamptz
 			if request.ExpiresAt != "" {
 				parsed, err := time.Parse(time.RFC3339Nano, request.ExpiresAt)
 				if err != nil {
-					return contracts.Output{}, contracts.Problem("invalid")
+					return contracts.Output{}, invalid("format", "expiresAt", "RFC 3339")
 				}
 				expiry = pgtype.Timestamptz{Time: parsed, Valid: true}
 			}
@@ -141,8 +144,11 @@ func (s *Service) revokeMembershipInvitation(ctx context.Context, tx pgx.Tx, inp
 		ID string `json:"id"`
 	}
 	var id pgtype.UUID
-	if err := contracts.Bind(input, &request); err != nil || id.Scan(request.ID) != nil || !id.Valid {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if id.Scan(request.ID) != nil || !id.Valid {
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	queries := dbgen.New(tx)
 	actor, err := s.workspaceIAMAdmin(ctx, queries)

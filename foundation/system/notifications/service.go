@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -19,7 +20,7 @@ type Service struct{ *governance.Core }
 func New(c *governance.Core) *Service { return &Service{c} }
 func apiError(err *error) {
 	if *err != nil {
-		*err = governance.Problem(governance.Code(*err))
+		*err = governance.PublicError(*err)
 	}
 }
 
@@ -60,7 +61,7 @@ func (s *Service) InboxPage(ctx context.Context, offset, limit int) ([]*InboxMes
 		return nil, err
 	}
 	if offset < 0 || offset > 10000 || limit < 1 || limit > 50 {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("inboxPage", "", "")
 	}
 	rows, err := s.Q.GovInboxPage(ctx, dbgen.GovInboxPageParams{TenantID: p.TenantID, RecipientID: p.Account.ID, DepartmentID: p.Account.DepartmentID, TenantBase: p.IdentityBindingID == "", CanReview: p.CanPermanent("temporary:approve"), PageLimit: int32(limit), PageOffset: int32(offset)})
 	if err != nil {

@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
@@ -205,7 +206,13 @@ it("saves a new custom model without modifying the legacy model slot", async () 
   const emit = vi
     .fn<ComponentRendererProps["emit"]>()
     .mockImplementationOnce(async (_event, _payload, options) => {
-      options?.onError?.("invalid");
+      options?.onError?.(
+        "invalid",
+        new ApiError("invalid", 400, {
+          reason: "required",
+          field: "input.model",
+        }),
+      );
       return false;
     })
     .mockResolvedValueOnce(true);
@@ -247,7 +254,7 @@ it("saves a new custom model without modifying the legacy model slot", async () 
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(screen.getByRole("dialog")).toBeVisible();
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Check the entered values",
+    "input.model is required.",
   );
   expect(screen.getByLabelText("Display name")).toHaveValue("New model");
   await user.click(screen.getByRole("button", { name: "Save" }));

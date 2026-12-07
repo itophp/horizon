@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   application: vi.fn(),
   read: vi.fn(),
   execute: vi.fn(),
+  previewRole: vi.fn(),
+  missingPermissions: new Set<string>(),
 }));
 
 vi.mock("@/lib/capabilities", async (original) => ({
@@ -20,6 +22,7 @@ vi.mock("@/lib/capabilities", async (original) => ({
   runtimeApplication: api.application,
   runtimeRead: api.read,
   runtimeExecute: api.execute,
+  previewIdentityRole: api.previewRole,
 }));
 
 vi.mock("@/features/identity/auth", () => ({
@@ -29,6 +32,9 @@ vi.mock("@/features/identity/auth", () => ({
 
     permissions: [
       "identity.accounts.admin.read",
+      "identity.accounts.read",
+      "identity.departmentMembership.add",
+      "identity.departmentMembership.remove",
       "identity.account.create",
       "identity.account.update",
       "identity.account.delete",
@@ -37,8 +43,10 @@ vi.mock("@/features/identity/auth", () => ({
       "identity.departments.read",
       "identity.roles.read",
       "identity.role.create",
+      "identity.role.preview",
+      "identity.role.update",
       "access:manage",
-    ],
+    ].filter((permission) => !api.missingPermissions.has(permission)),
   }),
 }));
 
@@ -186,6 +194,7 @@ function mount(path: string) {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  api.missingPermissions.clear();
   await changeLanguage("en", false);
   api.execute.mockResolvedValue({ status: "succeeded" });
   api.read.mockImplementation(
@@ -214,6 +223,14 @@ beforeEach(async () => {
         return {
           items: [adminDepartment],
           organizations: [departmentOrganization, departmentCompany],
+          accounts: [
+            {
+              id: account.id,
+              fullName: account.fullName,
+              username: account.username,
+              memberships: [],
+            },
+          ],
           total: 1,
         };
       if (name === "identity.roles.read")
@@ -291,6 +308,52 @@ it("renders the account console from the deployed V3 definition", async () => {
     screen.queryByText("Platform · Administrator"),
   ).not.toBeInTheDocument();
 });
+
+it.each([
+  ["accounts", "/accounts", "Departments", "Remove Platform", "remove"],
+  [
+    "organizations",
+    "/organizations?tab=departments",
+    "Department members",
+    "Add Alice Chen",
+    "add",
+  ],
+] as const)(
+  "manages department assignments through the %s row action",
+  async (application, path, action, button, operation) => {
+    const user = userEvent.setup();
+    api.application.mockResolvedValue(
+      applications.find((item) => item.id === application),
+    );
+    mount(path);
+    const table = within(await screen.findByRole("table"));
+    await user.click(await table.findByRole("button", { name: "Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: action }));
+    const dialog = within(await screen.findByRole("dialog", { name: action }));
+    await user.click(dialog.getByRole("button", { name: button }));
+    if (operation === "remove")
+      await user.click(dialog.getByRole("button", { name: "Confirm removal" }));
+    await waitFor(() =>
+      expect(api.execute).toHaveBeenCalledWith(
+        `identity.departmentMembership.${operation}`,
+        "1.0.0",
+        { accountId: account.id, departmentId: department.id },
+        expect.any(String),
+        expect.any(String),
+        expect.anything(),
+      ),
+    );
+    const directory =
+      application === "accounts"
+        ? "identity.accounts.admin.read"
+        : "identity.departments.read";
+    await waitFor(() =>
+      expect(
+        api.read.mock.calls.filter(([name]) => name === directory).length,
+      ).toBeGreaterThan(1),
+    );
+  },
+);
 
 it("creates an account without assigning a department or role", async () => {
   const user = userEvent.setup();
@@ -535,6 +598,120 @@ it("renders the schema-declared role permission table", async () => {
   expect(
     within(table).getByRole("checkbox", { name: "Accounts · Read" }),
   ).toHaveAttribute("aria-checked", "false");
+});
+
+it("places save above the role matrix and confirms the previewed grants", async () => {
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "permissions"),
+  );
+  const grants = [
+    { permission: "identity.account.read", effect: "allow", scope: "OWN" },
+  ];
+  api.previewRole.mockResolvedValueOnce({
+    data: {
+      added: grants,
+      removed: [],
+      statusBefore: "active",
+      statusAfter: "active",
+      revision: "role-revision",
+      impact: { principals: 0, sessions: 0, tasks: 0 },
+    },
+  });
+  const user = userEvent.setup();
+  mount("/permissions?type=role&id=4");
+
+  const table = await screen.findByRole("table", { name: "Permission matrix" });
+  const save = screen.getByRole("button", { name: "Save changes" });
+  expect(
+    save.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  await user.click(
+    within(table).getByRole("checkbox", { name: "Accounts · Read" }),
+  );
+  await user.click(save);
+  expect(api.previewRole).toHaveBeenCalledWith(
+    expect.objectContaining({ id: role.id, grants }),
+  );
+  expect(api.execute).not.toHaveBeenCalled();
+  expect(screen.getByRole("region", { name: "Preview changes" })).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Confirm role update" }));
+  expect(api.execute.mock.calls[0]?.slice(0, 3)).toEqual([
+    "identity.role.update",
+    "1.0.0",
+    expect.objectContaining({ id: role.id, grants, revision: "role-revision" }),
+  ]);
+});
+
+it("previews and saves all 322 permissions selected in an application", async () => {
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "permissions"),
+  );
+  const grants = Array.from({ length: 322 }, (_, index) => ({
+    permission: `identity.account.test${index}.read`,
+    effect: "allow",
+    scope: "OWN",
+  }));
+  const read = api.read.getMockImplementation()!;
+  api.read.mockImplementation(async (name, input) => {
+    const result = await read(name, input);
+    if (name !== "identity.roles.read") return result;
+    return {
+      ...result,
+      catalog: grants.map(({ permission }) => ({
+        ...result.catalog[0],
+        code: permission,
+      })),
+    };
+  });
+  api.previewRole.mockResolvedValueOnce({
+    data: {
+      added: grants,
+      removed: [],
+      statusBefore: "active",
+      statusAfter: "active",
+      revision: "role-revision",
+      impact: { principals: 0, sessions: 0, tasks: 0 },
+    },
+  });
+  const user = userEvent.setup();
+  mount("/permissions?type=role&id=4");
+  await user.click(
+    await screen.findByRole("checkbox", {
+      name: "Select all in Identity & Access",
+    }),
+  );
+  expect(screen.getAllByText("322/322 selected")[0]).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  const submittedGrants = api.previewRole.mock.calls[0]?.[0].grants;
+  expect(submittedGrants).toHaveLength(grants.length);
+  expect(submittedGrants).toEqual(expect.arrayContaining(grants));
+
+  await user.click(screen.getByRole("button", { name: "Confirm role update" }));
+  expect(api.execute.mock.calls[0]?.[2]).toEqual(
+    expect.objectContaining({
+      grants: submittedGrants,
+      revision: "role-revision",
+    }),
+  );
+});
+
+it("shows the role matrix as read-only when a save prerequisite is missing", async () => {
+  api.missingPermissions.add("identity.role.preview");
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "permissions"),
+  );
+  mount("/permissions?type=role&id=4");
+  const table = await screen.findByRole("table", { name: "Permission matrix" });
+  expect(
+    within(table).getByRole("checkbox", { name: "Accounts · Read" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  expect(
+    screen.getByText(
+      "Saving requires access administration and permission to preview and update roles.",
+    ),
+  ).toBeVisible();
 });
 
 it("switches permission subjects and loads each role's own grants", async () => {

@@ -62,6 +62,7 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 					"agents":           {Type: "array", Items: agentSchema()},
 					"agentBindings":    {Type: "array", Items: bindingSchema()},
 					"agentToolOptions": {Type: "array", Items: agentToolOptionSchema()},
+					"agentToolLimit":   contracts.Int(1, agentToolLimit),
 					"agentOptions": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 						"ref": {Type: "string"}, "name": {Type: "string"}, "version": contracts.Int(1, 256),
 					}, "ref", "name", "version")},
@@ -78,11 +79,11 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 					return contracts.Output{}, contracts.Problem("forbidden")
 				}
 				if input["toolSearch"] != nil {
-					return searchAgentTools(ctx, input, lookup, discover)
+					return searchAgentTools(ctx, input, lookup, discover, core.Identity)
 				}
 				snapshot, err := governance.LoadAIConfiguration(ctx, core.Q, p.TenantID)
 				if err != nil {
-					return contracts.Output{}, contracts.Problem(governance.Code(err))
+					return contracts.Output{}, governance.PublicError(err)
 				}
 				if !human {
 					return readable(snapshot), nil
@@ -157,27 +158,30 @@ func save(ctx context.Context, core *governance.Core, tx pgx.Tx, in contracts.In
 	q := dbgen.New(tx)
 	snapshot, err := governance.LoadAIConfiguration(ctx, q, p.TenantID)
 	if err != nil {
-		return contracts.Output{}, contracts.Problem(governance.Code(err))
+		return contracts.Output{}, governance.PublicError(err)
 	}
 	if snapshot.Revision != input.BaseRevision {
 		return contracts.Output{}, contracts.Problem("conflict")
 	}
 	before := snapshot.Values()
 	if err := applyChanges(core, p.TenantID, snapshot.Overrides, input.Changes); err != nil {
-		return contracts.Output{}, contracts.Problem(governance.Code(err))
+		return contracts.Output{}, governance.PublicError(err)
 	}
 	if err := governance.ValidateAIModelChanges(before, snapshot.Values()); err != nil {
-		return contracts.Output{}, contracts.Problem(governance.Code(err))
+		return contracts.Output{}, governance.PublicError(err)
 	}
 	return commitConfiguration(ctx, q, p.TenantID, snapshot)
 }
 
 func applyChanges(core *governance.Core, tenant string, overrides map[string]json.RawMessage, changes []change) error {
 	seen := map[string]bool{}
-	for _, change := range changes {
+	for i, change := range changes {
 		definition := governance.FindDefinition(change.Key)
-		if seen[change.Key] || !governance.IsAISetting(change.Key) || definition == nil {
-			return governance.Problem("invalid")
+		if seen[change.Key] {
+			return contracts.Invalid("setting_duplicate_key", "changes["+strconv.Itoa(i)+"].key", "")
+		}
+		if !governance.IsAISetting(change.Key) || definition == nil {
+			return contracts.Invalid("setting_unknown", "changes["+strconv.Itoa(i)+"].key", "")
 		}
 		seen[change.Key] = true
 		if change.Operation == "reset" {

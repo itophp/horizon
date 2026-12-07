@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"horizon/foundation/kernel/audit"
+	"horizon/foundation/kernel/capability/contracts"
 )
 
 // Run status values.
@@ -49,6 +50,7 @@ type Run struct {
 	Answer             string
 	Status             string
 	ErrorCode          string
+	Issue              *contracts.ValidationIssue
 	ToolCalls          int
 	PromptTokens       int
 	CompletionTokens   int
@@ -73,6 +75,7 @@ type Result struct {
 	Status           string
 	Answer           string
 	ErrorCode        string
+	Issue            *contracts.ValidationIssue
 	ToolCalls        int
 	PromptTokens     int
 	CompletionTokens int

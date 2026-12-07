@@ -76,8 +76,21 @@ it("shows the empty state when no menus are visible", () => {
 
 it("moves a row and submits identifier and position pairs", async () => {
   const user = userEvent.setup();
-  const { emit, invalidate } = renderPanel();
+  const { emit, invalidate } = renderPanel({
+    data: [
+      ...items,
+      {
+        key: "ai-usage/ai-usage.home",
+        applicationId: "ai-usage",
+        applicationLabelKey: "ai:usage.title",
+        labelKey: "ai:usage.title",
+        route: "/ai/usage",
+        sort: 0,
+      },
+    ],
+  });
   const rows = screen.getAllByRole("listitem");
+  expect(rows).toHaveLength(3);
   await user.click(
     withinRow(rows[0]).getByRole("button", { name: "Move down" }),
   );

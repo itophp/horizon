@@ -56,8 +56,11 @@ func (s *Service) managedBindings(ctx context.Context, input contracts.Input) (c
 		After string `json:"after"`
 	}
 	var after pgtype.UUID
-	if err = contracts.Bind(input, &request); err != nil || request.After != "" && after.Scan(request.After) != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if request.After != "" && after.Scan(request.After) != nil {
+		return contracts.Output{}, invalid("format", "after", "UUID")
 	}
 	rows, err := s.repo.q.IAMManagedBindings(ctx, dbgen.IAMManagedBindingsParams{TenantID: actor.TenantID, AfterID: after})
 	if err != nil {
@@ -86,8 +89,14 @@ func (s *Service) changeBinding(event, next string, previous []string) contracts
 			Reason string `json:"reason"`
 		}
 		var id pgtype.UUID
-		if err := contracts.Bind(input, &request); err != nil || id.Scan(request.ID) != nil || !id.Valid || len(strings.TrimSpace(request.Reason)) < 5 {
-			return contracts.Output{}, problem("invalid")
+		if err := contracts.Bind(input, &request); err != nil {
+			return contracts.Output{}, err
+		}
+		if id.Scan(request.ID) != nil || !id.Valid {
+			return contracts.Output{}, invalid("format", "id", "UUID")
+		}
+		if len(strings.TrimSpace(request.Reason)) < 5 {
+			return contracts.Output{}, invalid("minBytes", "reason", "5")
 		}
 		q := dbgen.New(tx)
 		actor, err := s.workspaceIAMAdmin(ctx, q)

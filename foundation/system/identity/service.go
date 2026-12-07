@@ -59,6 +59,18 @@ func New(pool *pgxpool.Pool, secure bool) *Service {
 }
 func problem(code string) error { return &genidentity.IAMProblem{Code: code} }
 
+// invalid returns the Goa error type expected by both identity endpoints and Gateway.
+func invalid(reason, field, constraint string) error {
+	issue := &genidentity.ValidationIssue{Reason: reason}
+	if field != "" {
+		issue.Field = &field
+	}
+	if constraint != "" {
+		issue.Constraint = &constraint
+	}
+	return &genidentity.IAMProblem{Code: "invalid", Issue: issue}
+}
+
 // MapStorageError converts repository failures into stable security API errors.
 func MapStorageError(err error) error { return safe(err) }
 
@@ -70,16 +82,33 @@ func safe(err error) error {
 	if errors.As(err, &api) {
 		return err
 	}
+	var coded *contracts.Error
+	if errors.As(err, &coded) {
+		public := &genidentity.IAMProblem{Code: coded.Code}
+		if detail := coded.Issue; detail != nil {
+			public.Issue = &genidentity.ValidationIssue{Reason: detail.Reason}
+			if detail.Field != "" {
+				public.Issue.Field = &detail.Field
+			}
+			if detail.Constraint != "" {
+				public.Issue.Constraint = &detail.Constraint
+			}
+		}
+		return public
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return problem("not_found")
 	}
 	var pgerr *pgconn.PgError
 	if errors.As(err, &pgerr) {
-		if pgerr.Code == "23505" || pgerr.Code == "23503" {
-			return problem("conflict")
+		if pgerr.Code == "23505" {
+			return &genidentity.IAMProblem{Code: "conflict", Issue: &genidentity.ValidationIssue{Reason: "duplicateRecord"}}
+		}
+		if pgerr.Code == "23503" {
+			return &genidentity.IAMProblem{Code: "conflict", Issue: &genidentity.ValidationIssue{Reason: "referenceConflict"}}
 		}
 		if pgerr.Code == "23514" {
-			return problem("invalid")
+			return invalid("recordConstraint", "", "")
 		}
 	}
 	slog.Error("identity repository operation failed", "error_type", fmt.Sprintf("%T", err))
@@ -308,13 +337,22 @@ func (s *Service) Snapshot(ctx context.Context, _ *genidentity.SnapshotPayload) 
 }
 func (s *Service) validateTenantGrants(grants []*genidentity.PermissionGrant) error {
 	seen := map[string]bool{}
-	for _, grant := range grants {
-		if grant == nil || s.permissionDefinition(grant.Permission) == nil || seen[grant.Permission] ||
-			grant.Effect != "allow" || (grant.Scope != "ALL" && grant.Scope != "OWN") {
-			return problem("invalid")
+	for index, grant := range grants {
+		path := fmt.Sprintf("grants[%d]", index)
+		switch {
+		case grant == nil:
+			return invalid("type", path, "object")
+		case s.permissionDefinition(grant.Permission) == nil:
+			return invalid("unknownPermission", path+".permission", "")
+		case seen[grant.Permission]:
+			return invalid("duplicatePermission", path+".permission", "")
+		case grant.Effect != "allow":
+			return invalid("enum", path+".effect", "allow")
+		case grant.Scope != "ALL" && grant.Scope != "OWN":
+			return invalid("enum", path+".scope", "ALL, OWN")
 		}
 		if (grant.Permission == "access:manage" || grant.Permission == "temporary:approve") && grant.Scope != "ALL" {
-			return problem("invalid")
+			return invalid("enum", path+".scope", "ALL")
 		}
 		seen[grant.Permission] = true
 	}

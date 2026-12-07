@@ -13,6 +13,7 @@ type TaskReference struct {
 	TenantID          string
 	AccountID         int64
 	IdentityBindingID string
+	WorkbenchAgent    bool
 }
 type taskReferenceKey struct{}
 

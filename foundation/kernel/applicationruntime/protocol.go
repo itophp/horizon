@@ -51,14 +51,17 @@ type LayoutSpec struct {
 // LayoutProps holds CSS Grid and general layout properties.
 type LayoutProps struct {
 	// CSS Grid properties
-	GridColumns *int   `json:"gridColumns,omitempty"` // Equal-width tracks, either 12 or 24.
-	ColumnSpan  *int   `json:"columnSpan,omitempty"`  // Tracks occupied in the parent grid.
-	Columns     string `json:"columns,omitempty"`     // grid-template-columns: "1fr 2fr" | "repeat(3, 1fr)"
-	Rows        string `json:"rows,omitempty"`        // grid-template-rows: "auto 1fr"
-	Gap         string `json:"gap,omitempty"`         // gap: "16px" | "8px 16px"
-	Areas       string `json:"areas,omitempty"`       // grid-template-areas: '"header header" "sidebar main"'
-	Justify     string `json:"justify,omitempty"`     // justify-items: "start" | "center" | "end" | "stretch"
-	Align       string `json:"align,omitempty"`       // align-items: "start" | "center" | "end" | "stretch"
+	GridColumns    *int   `json:"gridColumns,omitempty"` // Equal-width tracks, either 12 or 24.
+	ColumnSpan     *int   `json:"columnSpan,omitempty"`  // Tracks occupied in the parent grid.
+	Columns        string `json:"columns,omitempty"`     // grid-template-columns: "1fr 2fr" | "repeat(3, 1fr)"
+	Rows           string `json:"rows,omitempty"`        // grid-template-rows: "auto 1fr"
+	Gap            string `json:"gap,omitempty"`         // gap: "16px" | "8px 16px"
+	Areas          string `json:"areas,omitempty"`       // grid-template-areas: '"header header" "sidebar main"'
+	Justify        string `json:"justify,omitempty"`     // justify-items: "start" | "center" | "end" | "stretch"
+	Align          string `json:"align,omitempty"`       // align-items: "start" | "center" | "end" | "stretch"
+	Direction      string `json:"direction,omitempty"`
+	Wrap           string `json:"wrap,omitempty"`
+	JustifyContent string `json:"justifyContent,omitempty"`
 
 	// General properties
 	Padding   string `json:"padding,omitempty"`   // padding: "16px"
@@ -151,7 +154,8 @@ type Disclosure struct {
 
 // PageV3 is the new page definition using the v3 protocol.
 type PageV3 struct {
-	SchemaVersion string `json:"schemaVersion"` // Always "3.0"
+	SchemaVersion string `json:"schemaVersion"`           // Always "3.0"
+	LayoutVersion string `json:"layoutVersion,omitempty"` // Omitted in historical page definitions.
 	ID            string `json:"id"`
 	Route         string `json:"route"`
 	TitleKey      string `json:"titleKey"`
@@ -457,11 +461,14 @@ func ValidateProtocol(app ApplicationV3) error {
 		if page.Root.Type != "layout" || page.Root.Layout == nil {
 			return fmt.Errorf("schema_invalid: page %s root must be layout", page.ID)
 		}
+		if page.LayoutVersion != "" && page.LayoutVersion != CurrentLayoutVersion {
+			return fmt.Errorf("schema_version_unsupported: page %s layoutVersion %q", page.ID, page.LayoutVersion)
+		}
 		providerIDs := map[string]bool{}
 		for _, p := range app.Providers {
 			providerIDs[p.ID] = true
 		}
-		if err := validateLayout(page.Root.Layout, nil, providerIDs, nil, 0, 10); err != nil {
+		if err := validateLayout(page.Root.Layout, nil, providerIDs, nil, 0, 10, page.LayoutVersion); err != nil {
 			return fmt.Errorf("page %s: %w", page.ID, err)
 		}
 	}
@@ -869,7 +876,7 @@ func validateInvocationResult(event EventBinding, definition contracts.Definitio
 }
 
 // validateLayout recursively validates a layout node and its children.
-func validateLayout(layout, parent *LayoutSpec, providers, dataScope map[string]bool, depth, maxDepth int) error {
+func validateLayout(layout, parent *LayoutSpec, providers, dataScope map[string]bool, depth, maxDepth int, layoutVersion string) error {
 	if depth > maxDepth {
 		return fmt.Errorf("schema_invalid: max nesting depth %d exceeded", maxDepth)
 	}
@@ -878,6 +885,9 @@ func validateLayout(layout, parent *LayoutSpec, providers, dataScope map[string]
 	}
 	if !validLayoutKinds[layout.Kind] {
 		return fmt.Errorf("schema_invalid: unknown layout kind %q", layout.Kind)
+	}
+	if err := validateVersionedLayout(layout, layoutVersion); err != nil {
+		return fmt.Errorf("schema_invalid: layout %s: %w", layout.ID, err)
 	}
 	if layout.Visible != nil {
 		if err := ValidateExpression(*layout.Visible, 0); err != nil {
@@ -920,6 +930,11 @@ func validateLayout(layout, parent *LayoutSpec, providers, dataScope map[string]
 			if child.Component == nil {
 				return fmt.Errorf("schema_invalid: child %d missing component spec", i)
 			}
+			if layoutVersion == CurrentLayoutVersion {
+				if err := validateComponentSpacing(child.Component); err != nil {
+					return err
+				}
+			}
 			componentCount++
 			if componentCount > 1 {
 				return fmt.Errorf("schema_invalid: layout %s has %d components, max 1", layout.ID, componentCount)
@@ -928,7 +943,7 @@ func validateLayout(layout, parent *LayoutSpec, providers, dataScope map[string]
 				return fmt.Errorf("layout %s child %d: %w", layout.ID, i, err)
 			}
 			if content := child.Component.Content; content != nil {
-				if err := validateLayout(content, nil, providers, scope, depth+1, maxDepth); err != nil {
+				if err := validateLayout(content, nil, providers, scope, depth+1, maxDepth, layoutVersion); err != nil {
 					return err
 				}
 			}
@@ -936,7 +951,7 @@ func validateLayout(layout, parent *LayoutSpec, providers, dataScope map[string]
 			if child.Layout == nil {
 				return fmt.Errorf("schema_invalid: child %d missing layout spec", i)
 			}
-			if err := validateLayout(child.Layout, layout, providers, scope, depth+1, maxDepth); err != nil {
+			if err := validateLayout(child.Layout, layout, providers, scope, depth+1, maxDepth, layoutVersion); err != nil {
 				return fmt.Errorf("layout %s child %d: %w", layout.ID, i, err)
 			}
 		default:

@@ -180,7 +180,7 @@ func (m *Module) addMember(ctx context.Context, tx pgx.Tx, in contracts.Input) (
 	case "department":
 		id, err = q.DriveMemberAddDepartment(ctx, dbgen.DriveMemberAddDepartmentParams{TenantID: p.TenantID, SpaceID: input.SpaceID, DepartmentID: input.TargetID, Role: input.Role})
 	default:
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "targetType", "account, department")
 	}
 	if err != nil {
 		return contracts.Output{}, memberProblem(err)

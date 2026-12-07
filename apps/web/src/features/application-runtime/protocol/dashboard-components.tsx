@@ -70,16 +70,41 @@ export function MetricValue({ props, dataMap }: ComponentRendererProps) {
     ),
   );
   return (
-    <div className="protocol-metric">
+    <RuntimeMetric
+      title={t(String(props.titleKey))}
+      value={number.format(value)}
+      icon={Icon && <Icon size={20} aria-hidden />}
+      detail={
+        typeof props.detailKey === "string"
+          ? t(props.detailKey, args)
+          : undefined
+      }
+    />
+  );
+}
+
+export function RuntimeMetric({
+  title,
+  value,
+  icon,
+  detail,
+}: {
+  title: string;
+  value: string;
+  icon?: ReactNode;
+  detail?: string;
+}) {
+  return (
+    <div className="protocol-metric grid">
       <div className="protocol-metric-heading">
-        <h2>{t(String(props.titleKey))}</h2>
-        {Icon && <Icon size={20} aria-hidden />}
+        <h2>{title}</h2>
+        {icon}
       </div>
-      <strong>{number.format(value)}</strong>
-      {typeof props.detailKey === "string" && (
+      <strong>{value}</strong>
+      {detail && (
         <p>
           <span className="stat-dot" aria-hidden />
-          {t(props.detailKey, args)}
+          {detail}
         </p>
       )}
     </div>
@@ -405,6 +430,11 @@ export function LayoutTabs({
         setParams(
           (previous) => {
             const next = new URLSearchParams(previous);
+            if (Array.isArray(props.resetParams)) {
+              for (const key of props.resetParams) {
+                if (typeof key === "string") next.delete(key);
+              }
+            }
             next.set(param, value);
             return next;
           },

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"mime"
 	"mime/multipart"
@@ -57,13 +58,13 @@ func allowedEndpoint(host string, port int, allowed []string) bool {
 	return false
 }
 
-func safeAddress(raw string) (string, error) {
+func safeAddress(raw, field string) (string, error) {
 	if strings.ContainsAny(raw, "\r\n") {
-		return "", governance.Problem("invalid")
+		return "", contracts.Invalid("mailHeader", field, "")
 	}
 	address, err := mail.ParseAddress(raw)
 	if err != nil || address.Address == "" {
-		return "", governance.Problem("invalid")
+		return "", contracts.Invalid("format", field, "email")
 	}
 	return address.Address, nil
 }
@@ -73,7 +74,7 @@ func smtpConnect(ctx context.Context, e smtpEndpoint, allowed []string) (*smtp.C
 		return nil, governance.Problem("forbidden")
 	}
 	if e.TLSMode != "starttls" && e.TLSMode != "tls" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("enum", "smtpTls", "starttls, tls")
 	}
 	dialer := net.Dialer{Timeout: 10 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", endpoint(e.Host, e.Port))
@@ -139,10 +140,16 @@ func encodeBody(writer *multipart.Writer, contentType, body string) error {
 }
 
 func sendSMTP(ctx context.Context, e smtpEndpoint, allowed []string, from string, recipients []outboundRecipient, subject, textBody, htmlBody, messageID, replyTo string, attachments []outboundAttachment) error {
-	if !headerSafe(subject, messageID, replyTo) {
-		return governance.Problem("invalid")
+	if !headerSafe(subject) {
+		return contracts.Invalid("mailHeader", "subject", "")
 	}
-	sender, err := safeAddress(from)
+	if !headerSafe(messageID) {
+		return contracts.Invalid("mailHeader", "messageId", "")
+	}
+	if !headerSafe(replyTo) {
+		return contracts.Invalid("mailHeader", "replyTo", "")
+	}
+	sender, err := safeAddress(from, "from")
 	if err != nil {
 		return err
 	}
@@ -150,7 +157,7 @@ func sendSMTP(ctx context.Context, e smtpEndpoint, allowed []string, from string
 	headerTo := make([]string, 0, len(recipients))
 	headerCc := make([]string, 0, len(recipients))
 	for _, recipient := range recipients {
-		address, err := safeAddress(recipient.Address.Address)
+		address, err := safeAddress(recipient.Address.Address, "recipients.address")
 		if err != nil {
 			return err
 		}
@@ -163,15 +170,15 @@ func sendSMTP(ctx context.Context, e smtpEndpoint, allowed []string, from string
 		case "bcc":
 			// BCC participates in the envelope only and must not leak in headers.
 		default:
-			return governance.Problem("invalid")
+			return contracts.Invalid("enum", "recipients.kind", "to, cc, bcc")
 		}
 	}
 	if len(envelope) == 0 {
-		return governance.Problem("invalid")
+		return contracts.Invalid("minItems", "recipients", "1")
 	}
 	replyHeader := ""
 	if replyTo != "" {
-		replyAddress, err := safeAddress(replyTo)
+		replyAddress, err := safeAddress(replyTo, "replyTo")
 		if err != nil {
 			return err
 		}

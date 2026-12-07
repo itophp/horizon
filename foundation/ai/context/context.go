@@ -29,25 +29,34 @@ var entityPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
 
 // Validate rejects malformed page context instead of passing it to the model.
 func (p Page) Validate(entities map[string]bool) error {
-	if len(p.ApplicationID) > 80 || len(p.PageID) > 100 || len(p.MetadataVersion) > 100 || len(p.Selection) > 20 {
-		return contracts.Problem("invalid")
+	if len(p.ApplicationID) > 80 {
+		return contracts.Invalid("maxBytes", "page.applicationId", "80")
+	}
+	if len(p.PageID) > 100 {
+		return contracts.Invalid("maxBytes", "page.pageId", "100")
+	}
+	if len(p.MetadataVersion) > 100 {
+		return contracts.Invalid("maxBytes", "page.metadataVersion", "100")
+	}
+	if len(p.Selection) > 20 {
+		return contracts.Invalid("maxItems", "page.selection", "20")
 	}
 	if (p.ApplicationID == "") != (p.PageID == "") {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("page_id_pair", "page", "")
 	}
 	if p.Route != "" && !routePattern.MatchString(p.Route) {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("invalid_pattern", "page.route", "")
 	}
 	if p.Entity != "" {
 		if !entityPattern.MatchString(p.Entity) || !entities[p.Entity] {
-			return contracts.Problem("invalid")
+			return contracts.Invalid("page_entity_unknown", "page.entity", "")
 		}
 	}
 	if p.EntityID < 0 {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("minimum", "page.entityId", "0")
 	}
 	if p.EntityID != 0 && p.Entity == "" {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("required", "page.entity", "")
 	}
 	return nil
 }
@@ -77,6 +86,7 @@ type Context struct {
 	DepartmentID       int64
 	Admin              bool
 	Permissions        []string
+	OmitPermissions    bool
 	Page               Page
 	Entities           []EntityContext
 	// Event is the triggering business event, rendered as a bounded block.
@@ -131,7 +141,9 @@ func (c Context) Prompt() string {
 		role = "administrator"
 	}
 	permissions := "none"
-	if len(c.Permissions) > 0 {
+	if c.OmitPermissions {
+		permissions = "Use the tools provided for this run. Each call checks the current user's authorization."
+	} else if len(c.Permissions) > 0 {
 		permissions = strings.Join(c.Permissions, ", ")
 	}
 	block := fmt.Sprintf(`<workspace_context>

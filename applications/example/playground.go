@@ -11,6 +11,8 @@ import (
 // living inside the platform capability console.
 type viewProps = map[string]any
 
+const playgroundLayoutVersion = "1.1"
+
 // -- protocol construction helpers -------------------------------------------
 
 func constant(value any) ar.Expression {
@@ -55,9 +57,9 @@ func componentOf(node ar.Node) *ar.ComponentSpec {
 	return node.Layout.Children[0].Component
 }
 
-func panel(id, className string, children ...ar.Node) ar.Node {
+func panel(id, className, gap string, children ...ar.Node) ar.Node {
 	node := componentNode(id, "card", "", viewProps{"className": className})
-	componentOf(node).Content = layoutNode(id+"-content", ar.LayoutProps{}, children...).Layout
+	componentOf(node).Content = layoutNode(id+"-content", ar.LayoutProps{Gap: gap}, children...).Layout
 	return node
 }
 
@@ -149,7 +151,7 @@ func recordCreatedNotice() ar.Node {
 	return notice
 }
 
-func exampleRecords() ar.Node {
+func exampleRecords(panelGap string) ar.Node {
 	create := componentNode("record-create", "inline-input", "", viewProps{
 		"inputId": "record-title", "labelKey": "capability:records.titleLabel", "placeholderKey": "capability:records.titlePlaceholder",
 		"submitKey": "capability:records.create", "pendingKey": "capability:records.creating", "className": "capability-create", "buttonClassName": "ai-button",
@@ -177,14 +179,14 @@ func exampleRecords() ar.Node {
 	forbidden := captions("records-forbidden", "", viewProps{"labelKey": "capability:forbidden", "className": "gov-empty"})
 	noRead := operation("not", read)
 	componentOf(forbidden).Visible = &noRead
-	return panel("records-card", "entity-card capability-records",
+	return panel("records-card", "entity-card capability-records", panelGap,
 		heading("records-heading", "records.title", "records.hint", action("refresh", "invocations.title", "ai-button is-ghost", "refresh"),
 			ar.EventBinding{Event: "action", Action: "refresh", Target: "_records"}),
 		create, table, forbidden,
 	)
 }
 
-func workflowExample() ar.Node {
+func workflowExample(layoutVersion, panelGap string) ar.Node {
 	canStart := operation("and", permits("orchestration.workflow.run"), permits("orchestration.workflow.list"),
 		permits("example.record.list"), permits("example.record.create"), permits("example.record.archive"))
 	modelReady := operation("and", permits("assistant:use"), fieldPath("data._model.enabled"), fieldPath("data._model.configured"))
@@ -226,10 +228,21 @@ func workflowExample() ar.Node {
 	componentOf(cancel).Visible = &canCancel
 	controls = append(controls, cancel)
 	toolbar := layoutNode("run-actions", ar.LayoutProps{Columns: "repeat(auto-fit, minmax(min(100%, 145px), max-content))", Gap: "10px"}, controls...)
+	bodyGap := "10px"
+	panelStyle, hintStyle := "entity-card workflow-example", "workflow-example-hint"
+	if layoutVersion == playgroundLayoutVersion {
+		bodyGap = "12px"
+		panelStyle, hintStyle = "entity-card", "text-xs text-muted-foreground"
+		toolbar.Layout.Kind = "stack"
+		toolbar.Layout.Props = ar.LayoutProps{
+			Direction: "row", Wrap: "wrap", JustifyContent: "start", Align: "center", Gap: "12px",
+			Responsive: map[string]ar.LayoutProps{"sm": {Gap: "8px"}},
+		}
+	}
 	hints := captions("run-hints", "",
 		viewProps{"labelKey": "capability:demo.forbidden", "className": "gov-empty", "when": operation("not", canStart)},
-		viewProps{"labelKey": "capability:demo.fullReady", "className": "workflow-example-hint", "when": operation("and", canStart, modelReady)},
-		viewProps{"labelKey": "capability:demo.modelRequired", "className": "workflow-example-hint", "when": operation("and", canStart, operation("not", modelReady))},
+		viewProps{"labelKey": "capability:demo.fullReady", "className": hintStyle, "when": operation("and", canStart, modelReady)},
+		viewProps{"labelKey": "capability:demo.modelRequired", "className": hintStyle, "when": operation("and", canStart, operation("not", modelReady))},
 	)
 	result := captions("run-status", "$_run",
 		viewProps{"labelKey": "capability:demo.run", "format": "strong", "when": operation("exists", fieldPath("data._runSelection.runId")), "args": viewProps{"id": fieldPath("data._runSelection.runId")}},
@@ -273,8 +286,8 @@ func workflowExample() ar.Node {
 	run := layoutNode("run-details", ar.LayoutProps{Gap: "12px"}, result, stages, outcomes, approvals)
 	hasRun := operation("and", operation("exists", fieldPath("data._runSelection")), operation("not", same("data._runSelection.status", "cancelled")))
 	run.Layout.Visible = &hasRun
-	body := layoutNode("run-body", ar.LayoutProps{Padding: "16px 20px", Gap: "10px"}, toolbar, hints, run)
-	return panel("workflow-example", "entity-card workflow-example",
+	body := layoutNode("run-body", ar.LayoutProps{Padding: "16px 20px", Gap: bodyGap}, toolbar, hints, run)
+	return panel("workflow-example", panelStyle, panelGap,
 		heading("workflow-heading", "demo.title", "demo.hint", action("refresh", "demo.refresh", "ai-button is-ghost", "refresh"),
 			ar.EventBinding{Event: "action", Action: "refresh", Target: "_trace"}),
 		body,
@@ -285,14 +298,30 @@ func workflowExample() ar.Node {
 // deployment-baseline managed package: reconcile installs and upgrades every
 // tenant automatically, and tenant lifecycle stays forbidden.
 func ExampleRuntimeApplication() ar.ApplicationV2 {
-	const version = "1.0.0"
+	return exampleRuntimeApplication(Plugin{}.Manifest().Version, playgroundLayoutVersion)
+}
+
+func exampleRuntimeApplication(version, layoutVersion string) ar.ApplicationV2 {
 	// The playground is the example application's own package, so the page
 	// permission comes from its declared catalog instead of the platform's
 	// authenticated wildcard reserved for builtin: sources.
 	const permission = "example.record.list"
-	root := layoutNode("example-playground", ar.LayoutProps{Width: "full"},
-		recordCreatedNotice(), workflowExample(), exampleRecords(),
+	rootProps := ar.LayoutProps{Width: "full"}
+	var panelGap string
+	if layoutVersion == playgroundLayoutVersion {
+		rootProps.GridColumns = new(12)
+		rootProps.Gap = "16px"
+		// Card headers and the flush body share their boundary.
+		panelGap = "0"
+	}
+	root := layoutNode("example-playground", rootProps,
+		recordCreatedNotice(), workflowExample(layoutVersion, panelGap), exampleRecords(panelGap),
 	)
+	if rootProps.GridColumns != nil {
+		for _, region := range root.Layout.Children {
+			region.Layout.Props.ColumnSpan = new(12)
+		}
+	}
 	runAvailable := operation("exists", fieldPath("data._runSelection.runId"))
 	traceAvailable := operation("exists", fieldPath("data._runSelection.traceId"))
 	tracePolling := operation("or", operation("not", operation("exists", fieldPath("data._run.status"))),
@@ -312,7 +341,7 @@ func ExampleRuntimeApplication() ar.ApplicationV2 {
 	protocol := &ar.ApplicationV3{
 		SchemaVersion: "3.0", ID: "example-playground", Version: version, Source: "com.horizon.example", RuntimeCompatibility: "3.0",
 		LabelKey: "capability:demo.title", Permission: permission, Route: "/example",
-		Pages: []ar.PageV3{{SchemaVersion: "3.0", ID: "example.playground", Route: "/example",
+		Pages: []ar.PageV3{{SchemaVersion: "3.0", LayoutVersion: layoutVersion, ID: "example.playground", Route: "/example",
 			TitleKey: "capability:demo.title", SubtitleKey: "capability:demo.hint", Permission: permission, Root: root}},
 		Providers: []ar.Provider{
 			{ID: "records", Capability: ar.Ref("example.record.list"), KeyField: "id", ResultPath: "records",

@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"horizon/foundation/kernel/capability/contracts"
 	"strings"
 
 	"horizon/foundation/ai/modelclient"
@@ -44,7 +45,7 @@ func chatCompletion(ctx context.Context, cfg governance.AIModel, payload *genass
 		}
 	}
 	if len(messages) == 0 {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("assistant_messages_required", "messages", "")
 	}
 	tools := []*schema.ToolInfo{}
 	for _, tool := range payload.Tools {
@@ -54,7 +55,7 @@ func chatCompletion(ctx context.Context, cfg governance.AIModel, payload *genass
 		raw, err := json.Marshal(tool.Parameters)
 		var parameters einoschema.Schema
 		if err != nil || json.Unmarshal(raw, &parameters) != nil {
-			return nil, governance.Problem("invalid")
+			return nil, contracts.Invalid("tool_parameters_schema", "tools.parameters", "")
 		}
 		tools = append(tools, &schema.ToolInfo{Name: tool.Name, Desc: tool.Description, ParamsOneOf: schema.NewParamsOneOfByJSONSchema(&parameters)})
 	}
@@ -64,7 +65,7 @@ func chatCompletion(ctx context.Context, cfg governance.AIModel, payload *genass
 	}
 	bound, err := chat.WithTools(tools)
 	if err != nil {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("agent_tool_unavailable", "tools", "")
 	}
 	reply, err := bound.Generate(ctx, append([]*schema.Message{schema.SystemMessage(instructions)}, messages...))
 	if err != nil || reply == nil {

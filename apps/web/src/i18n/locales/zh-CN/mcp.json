@@ -57,7 +57,6 @@
   "failure": {
     "forbidden": "当前密码不正确，或当前身份没有签发 Token 的权限。",
     "unauthenticated": "登录状态已失效，请重新登录后再试。",
-    "invalid": "服务端拒绝了这次提交，请检查 Token 名称和有效期。",
     "unavailable": "服务暂不可用，请确认后端已启动并完成数据库迁移。",
     "rate_limited": "尝试过于频繁，请稍后再试。",
     "internal": "服务端处理失败，请查看后端日志。",
@@ -169,7 +168,6 @@
     "error": {
       "forbidden": "当前身份或远端凭证没有访问权限。",
       "conflict": "连接或工具已变化，请刷新并重新审核。",
-      "invalid": "请检查连接配置和所选工具。",
       "not_found": "连接或修订不可用。",
       "unavailable": "无法完成 MCP 请求。",
       "unknown": "操作失败。"

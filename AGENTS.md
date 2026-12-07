@@ -8,15 +8,16 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 用户最新明确指令优先。
 
-Agent 开发按 [开发与验收规则](docs/development-rules.md) 路由任务、选择证据；各目录 AGENTS.md 与专项 Skill 约束具体实现。
+按 [开发与验收规则](docs/development-rules.md) 路由任务、选取证据，按各目录 AGENTS.md 与专项 Skill 实施。
 
 ## 开始任务与规则发现
 
-1. 检查 Git 状态和目标模块，保留已有修改。编辑前主动读取根到目标文件父目录沿途所有 AGENTS.md。
-2. 功能开发先用 [baseline-feature-development](.agents/skills/baseline-feature-development/SKILL.md)，按 [任务矩阵](docs/agent-tooling.md) 选 Skill。README 维护见 docs/AGENTS.md。
-3. 使用锁文件版本；新增或升级依赖先核对官方 API、兼容性和许可证，记录于 docs/versions.md / docs/decisions。
-4. 涉及 MCP 暴露时按能力契约和安全规则核对读写及授权范围。
+1. 检查 Git 和目标模块，保留已有修改。编辑前读根到目标目录沿途的 AGENTS.md。
+2. 功能开发先用 [baseline-feature-development](.agents/skills/baseline-feature-development/SKILL.md)，按 [任务矩阵](docs/agent-tooling.md) 选 Skill。README 见 docs/AGENTS.md。
+3. 使用锁定版本。增改依赖先核对官方 API、兼容性与许可证，记录于 docs/versions.md / docs/decisions。
+4. MCP 暴露按能力契约和安全规则核对读写与授权范围。
 5. 分析能力、流程、Graph、应用或页面前，用 `./horizon-cli capability|workflow|graph|application|page` 和 `./horizon-cli <类型> schema [标识@版本]` 核对契约。二进制不可用时用 `go run ./cmd/horizon-cli`。[CLI 用法](docs/local-development.md#horizon-cli)
+6. 参数校验、数量上限、流程校验、状态转移等业务规则须有明确需求依据。增改或移除前须说明理由与影响，经需求方明确确认后实施。
 
 ## 身份应用与 IAM
 
@@ -28,14 +29,15 @@ Agent 开发按 [开发与验收规则](docs/development-rules.md) 路由任务�
 
 - 可独立触发的业务动作由所属模块在 `Entries()` 注册一次；页面、API、Agent、Workflow 和事件共用 Gateway。能力之间也只经 Gateway 调用，事务执行器内禁止互调。判据见 [能力拆分与组合](docs/capability-composition.md)。
 - 业务入口共用权限和数据范围。工作台与 AI 助手共享能力及外部 MCP 目录。调用来源用于审计、审批和可信协议校验。
-- 业务模块维护实体、关系与状态转移。新增表、字段、能力或修改状态时同步实体声明，并运行 `./horizon-cli check-entities`。原子业务写入与 Outbox 同事务提交；既有的提交后写事件路径按其实际一致性边界说明。详见 [实体模型](docs/entity-model.md) 和 [底座实现规则](foundation/AGENTS.md)。
+- 业务模块维护实体、关系和状态转移。新增表、字段、能力或修改状态须同步声明并运行 `./horizon-cli check-entities`。原子写入与 Outbox 同事务。既有提交后写事件须说明一致性边界。[实体模型](docs/entity-model.md) · [底座规则](foundation/AGENTS.md)
 - 服务端以可信身份执行授权和租户、账号范围检查。各入口的审批、幂等与敏感数据保护遵循同一契约。调用、事件和 AI 任务通过关联标识追踪。
-- 生成产物统一由源重新生成。改动契约或生成输入后运行 `./horizon-cli generate` 与 `./horizon-cli check-generated`。禁止手改生成代码、关闭检查、吞异常、删除断言或伪造测试结果。
-- **内核边界与授权**：应用开发不涉及内核变动，内核相关的业务声明一律以 Schema（插件 manifest/plugin.yaml）方式写入，任何业务名称出现在 `foundation/` 内核文件中均属违规。业务应用的数据库 schema 执行归应用安装、升级、卸载流程（迁移随 `applications/<module>/migrations/`），不写入 `foundation/db/migrations/`。**`foundation/` 下任何文件变动（代码、迁移、规则文档、AGENTS.md）必须先获得用户明确授权才能进行**；规则细节见 [baseline-database-change](.agents/skills/baseline-database-change/SKILL.md)。
+- 校验失败须返回具体原因与相关字段或业务条件，所有入口保留原因。[错误契约](docs/development-rules.md#错误契约与验收)
+- 改动契约或生成输入后运行 `./horizon-cli generate` 与 `./horizon-cli check-generated`。禁止手改生成物、关闭检查、吞异常、删断言或伪造结果。
+- **内核边界与授权**。应用开发不动内核，内核相关业务由插件 manifest/plugin.yaml 的 Schema 声明。`foundation/` 内核文件禁止写入业务名称。应用迁移随 `applications/<module>/migrations/` 由应用安装、升级、卸载流程执行，禁止写入 `foundation/db/migrations/`。**修改 `foundation/` 下任何文件（包括代码、迁移、规则文档和 AGENTS.md）须先获用户明确授权**。详见 [baseline-database-change](.agents/skills/baseline-database-change/SKILL.md)。
 
 ## 目录与任务入口
 
-**业务功能开发必须放在 `applications/`。** 新业务模块建在 `applications/<module>/`，已有业务功能在所属应用内扩展。业务逻辑、实体声明、能力定义和 Runtime 应用贡献随所属应用维护。
+**业务功能归属 `applications/<module>/`。** 在所属应用新增或扩展业务逻辑、实体、能力和 Runtime 贡献。
 
 | 目录 | 职责与规则 |
 |---|---|

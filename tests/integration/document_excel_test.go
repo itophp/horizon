@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -17,6 +18,69 @@ import (
 	businessmcp "horizon/foundation/integrations/mcp"
 	"horizon/foundation/system/identity"
 )
+
+func TestCapabilityValidationIssueHTTPAndReplay(t *testing.T) {
+	handler, pool, _ := iamFixture(t)
+	owner := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	const endpoint = "/api/capabilities/document.excel.generate"
+	const private = "unpublished-budget-canary"
+	assertIssue := func(response *httptest.ResponseRecorder, issue *gen.ValidationIssue, reason, field string) {
+		t.Helper()
+		if strings.Contains(response.Body.String(), private) {
+			t.Fatal("response disclosed submitted workbook data")
+		}
+		if issue == nil || issue.Reason != reason || issue.Field == nil || *issue.Field != field {
+			t.Fatalf("expected issue %s on %s, got %s", reason, field, response.Body)
+		}
+	}
+	schemaFailure := owner.request(t, "POST", endpoint, map[string]any{
+		"idempotencyKey": "invalid-sheet-schema",
+		"input": map[string]any{
+			"filename": private,
+			"sheets":   []any{map[string]any{"name": private}},
+		},
+	}, true)
+	checkStatus(t, schemaFailure, http.StatusBadRequest)
+	problem := decodeBody[gen.IAMProblem](t, schemaFailure)
+	if problem.Code != "invalid" {
+		t.Fatalf("expected invalid request, got %q", problem.Code)
+	}
+	assertIssue(schemaFailure, problem.Issue, "required", "input.sheets[0].rows")
+
+	request := map[string]any{
+		"idempotencyKey": "invalid-cell-types",
+		"input": map[string]any{
+			"filename": private,
+			"sheets": []any{map[string]any{
+				"name": "Summary",
+				"rows": [][]map[string]any{{{"text": private, "number": 42}}},
+			}},
+		},
+	}
+	var invocationID string
+	for _, replayed := range []bool{false, true} {
+		response := owner.request(t, "POST", endpoint, request, true)
+		checkStatus(t, response, http.StatusOK)
+		result := decodeBody[gen.CapabilityResult](t, response)
+		if result.Status != "failed" || result.ErrorCode != "invalid" || result.Replayed != replayed || result.InvocationID == "" {
+			t.Fatalf("unexpected failure envelope (replayed=%t): %s", replayed, response.Body)
+		}
+		assertIssue(response, result.Issue, "cellTypes", "sheets[0].rows[0][0]")
+		if replayed && result.InvocationID != invocationID {
+			t.Fatal("the same idempotency key produced another invocation")
+		}
+		invocationID = result.InvocationID
+	}
+	var input, result string
+	if err := pool.QueryRow(t.Context(),
+		"SELECT input::text, result::text FROM cap_invocations WHERE tenant_id = $1 AND invocation_id = $2",
+		"tenant-a", invocationID).Scan(&input, &result); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(input, private) || strings.Contains(result, private) {
+		t.Fatal("stored invocation disclosed workbook input")
+	}
+}
 
 func TestDocumentExcelGeneration(t *testing.T) {
 	handler, pool, _ := iamFixture(t)

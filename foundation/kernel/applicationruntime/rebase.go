@@ -2,7 +2,8 @@ package applicationruntime
 
 import (
 	"encoding/json"
-	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
+
 	"reflect"
 	"sort"
 )
@@ -179,7 +180,7 @@ func RebaseDefinition(base, current, next ApplicationV2) (ApplicationV2, []strin
 	}
 	sort.Strings(conflicts)
 	if len(raw) > 1048576 {
-		return next, nil, fmt.Errorf("invalid")
+		return next, nil, contracts.Invalid("maxBytes", "definition", "1048576")
 	}
 	return result, conflicts, nil
 }

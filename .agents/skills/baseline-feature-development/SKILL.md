@@ -55,7 +55,7 @@ description: "Implement or change a feature in this repository; route affected l
 
 ## Application Runtime 页面选型
 
-涉及业务界面先使用 [baseline-application-runtime](../baseline-application-runtime/SKILL.md) 检查已有实体、能力、Provider 和可信组件，选择配置、代码或混合路径，再决定是否写专用 React 页面。部署基线与数据库已发布定制分开管理；代码交付、候选保存、配置发布及生效验证分别报告。详见 [Runtime 开发规范](../../../docs/application-runtime-development.md)。
+新增或改造业务页先使用 [baseline-application-runtime](../baseline-application-runtime/SKILL.md) 定位实际路由和页面 Schema，按[页面组合规则](../../../docs/application-feature-standards.md#页面布局与组件)确定改动区域、Provider 及局部可信组件。布局和视觉验收用 [baseline-ui-design](../baseline-ui-design/SKILL.md)。部署基线与数据库已发布定制分开管理；代码交付、候选保存、配置发布及生效验证分别报告。详见 [Runtime 开发规范](../../../docs/application-runtime-development.md)。
 
 ## Memory Center 任务路由
 
@@ -71,7 +71,7 @@ description: "Implement or change a feature in this repository; route affected l
 把用户需求转成可观察的验收条件，确认涉及 UI、API、持久化、权限、国际化中的哪些层。只加载相关 Skill：
 
 - 需要设置项、字典选项、文件上传/读取/下载或通知：先用 baseline-shared-capabilities 复用公共服务，再按层路由。
-- 页面、表单、表格：baseline-web-development。
+- 页面、表单、表格：先按上节组合 Runtime 页面，编写渲染器、表单控件或可信组件时使用 baseline-web-development。
 - 能力组合/持久化流程：baseline-capability-composition；从现有 Definition、生成的 workflow.schema.json 和完整生命周期示例开始。同步聚合用 Go Executor，跨请求等待用 Eino Workflow，循环用 Eino Graph，受限决策用 Eino ADK；先运行候选定义检查，不另造调度器。
 - HTTP 契约、参数、响应、错误或安全方案：现有官方 goa-service-designer；不要另造后端 DTO 或请求类型。
 - 表、查询、事务和范围：baseline-database-change。

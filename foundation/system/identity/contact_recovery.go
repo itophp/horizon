@@ -97,11 +97,11 @@ func (s *Service) verifiedContacts(ctx context.Context, _ contracts.Input) (cont
 func (s *Service) startContactVerification(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	var request struct{ Proof, Channel, Destination string }
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, err
 	}
 	destination, valid := normalizeContact(request.Channel, request.Destination)
 	if !valid {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("contactFormat", "destination", "")
 	}
 	if s.contactDelivery[request.Channel] == nil || s.mfaSecrets == nil {
 		return contracts.Output{}, problem("unavailable")
@@ -156,7 +156,7 @@ func (s *Service) startContactVerification(ctx context.Context, tx pgx.Tx, input
 func (s *Service) verifyContact(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	var request struct{ Code string }
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, err
 	}
 	present, err := Current(ctx)
 	if err != nil {
@@ -241,7 +241,7 @@ func (s *Service) VerifyApplicationPasswordRecovery(ctx context.Context, payload
 		return err
 	}
 	if payload.MfaCode != nil && payload.RecoveryCode != nil {
-		return problem("invalid")
+		return invalid("oneVerificationCode", "mfaCode", "")
 	}
 	realm, err := applicationAuthentication(ctx)
 	if err != nil {
@@ -305,7 +305,7 @@ func (s *Service) VerifyApplicationPasswordRecovery(ctx context.Context, payload
 	}
 	hash, err := HashPassword(payload.NewPassword)
 	if err != nil {
-		return problem("invalid")
+		return safe(err)
 	}
 	id, err := q.IAMConsumePasswordReset(ctx, dbgen.IAMConsumePasswordResetParams{TokenHash: digest, LoginAccountID: login})
 	if err != nil {

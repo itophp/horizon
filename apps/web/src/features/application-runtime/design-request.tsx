@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { FieldError } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useState } from "react";
@@ -10,7 +11,9 @@ import { runtimeExecute } from "@/lib/capabilities";
 import { ErrorBanner } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
 
-const schema = z.object({ request: z.string().min(1).max(4000) });
+const schema = z.object({
+  request: z.string().min(1, "required").max(4000, "maxLength"),
+});
 
 export function DesignRequest({
   applicationId,
@@ -38,18 +41,23 @@ export function DesignRequest({
             "1.0.0",
             {
               flow: "application-runtime-designer",
-              version: "1.0.0",
+              version: "1.1.0",
               input: { applicationId, request: values.request },
             },
             crypto.randomUUID(),
             crypto.randomUUID(),
           );
-          if (result.status !== "succeeded")
-            throw new Error(result.errorCode || "unavailable");
+          if (result.status !== "succeeded") throw ApiError.fromResult(result);
           const accepted = z
             .object({ runId: z.number().int().positive() })
-            .parse(result.data);
-          onStarted(accepted.runId);
+            .safeParse(result.data);
+          if (!accepted.success)
+            throw new ApiError("invalid", 502, {
+              reason: "type",
+              field: "result.runId",
+              constraint: "positive integer",
+            });
+          onStarted(accepted.data.runId);
         } catch (error) {
           setError(error);
         }
@@ -66,7 +74,14 @@ export function DesignRequest({
           {...form.register("request")}
         />
       </label>
-      {form.formState.errors.request && <FieldError>{t("invalid")}</FieldError>}
+      {form.formState.errors.request && (
+        <FieldError>
+          {t(`admin:errors.issue.${form.formState.errors.request.message}`, {
+            field: t("design.request"),
+            constraint: "4000",
+          })}
+        </FieldError>
+      )}
       {error !== undefined && <ErrorBanner error={error} />}
       <div className="design-request-actions">
         <Button

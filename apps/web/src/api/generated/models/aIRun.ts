@@ -8,6 +8,7 @@
 import type { AIRunOrigin } from "./aIRunOrigin";
 import type { AIRunStatus } from "./aIRunStatus";
 import type { CapabilityInvocation } from "./capabilityInvocation";
+import type { ValidationIssue } from "./validationIssue";
 
 /**
  * One AI task with the business calls it caused. Business invocation state stays independent.
@@ -28,6 +29,7 @@ export interface AIRun {
   id: number;
   instructionVersion: string;
   invocations: CapabilityInvocation[];
+  issue?: ValidationIssue;
   model: string;
   origin: AIRunOrigin;
   promptTokens: number;

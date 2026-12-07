@@ -50,7 +50,7 @@ func (s *Service) externalIdentityEntries() []registry.Entry {
 
 func (s *Service) requireExternalLogin(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	if input["confirm"] != true {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("confirmationRequired", "confirm", "")
 	}
 	present, err := Current(ctx)
 	if err != nil {
@@ -105,7 +105,7 @@ func (s *Service) listExternalIdentities(ctx context.Context, _ contracts.Input)
 func (s *Service) linkExternalIdentity(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	var request struct{ Proof, Password string }
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, err
 	}
 	queries := dbgen.New(tx)
 	actor, err := s.delegationOwner(ctx, queries, request.Password)
@@ -151,8 +151,11 @@ func (s *Service) linkExternalIdentity(ctx context.Context, tx pgx.Tx, input con
 func (s *Service) unlinkExternalIdentity(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	var request struct{ ID, Password string }
 	var id pgtype.UUID
-	if err := contracts.Bind(input, &request); err != nil || id.Scan(request.ID) != nil || !id.Valid {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if id.Scan(request.ID) != nil || !id.Valid {
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	queries := dbgen.New(tx)
 	actor, err := s.delegationOwner(ctx, queries, request.Password)

@@ -101,7 +101,7 @@ function MailboxForm({
             verified =
               (result as { status?: string } | undefined)?.status === "active";
         },
-        onError: (code) => setError(new ApiError(code, 400)),
+        onError: (code, cause) => setError(cause ?? new ApiError(code, 400)),
       })
     )
       onSaved(verified);
@@ -193,7 +193,7 @@ function MailCredentialForm({
       { mailboxId: mailbox.id, purpose, password },
       {
         ephemeral: true,
-        onError: (code) => setError(new ApiError(code, 400)),
+        onError: (code, cause) => setError(cause ?? new ApiError(code, 400)),
       },
     );
     if (saved) onSaved();

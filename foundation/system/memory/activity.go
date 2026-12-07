@@ -49,7 +49,7 @@ func (m *Module) collectActivity(ctx context.Context, tx pgx.Tx, in contracts.In
 	}
 	batch, ok := in["events"].([]any)
 	if !ok || len(batch) == 0 || len(batch) > 25 {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("activityBatch", "events", "")
 	}
 	now := time.Now().UTC()
 	meta, ok := gateway.CurrentInvocation(ctx)
@@ -61,7 +61,7 @@ func (m *Module) collectActivity(ctx context.Context, tx pgx.Tx, in contracts.In
 	for _, raw := range batch {
 		entry, ok := raw.(map[string]any)
 		if !ok {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("type", "events[]", "object")
 		}
 		id, _ := entry["id"].(string)
 		kind, _ := entry["kind"].(string)
@@ -70,13 +70,13 @@ func (m *Module) collectActivity(ctx context.Context, tx pgx.Tx, in contracts.In
 		at, _ := entry["occurredAt"].(string)
 		occurred, parseErr := time.Parse(time.RFC3339Nano, at)
 		if !activityID.MatchString(id) || !activityPages[page] || parseErr != nil || occurred.Before(now.Add(-24*time.Hour)) || occurred.After(now.Add(5*time.Minute)) {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("activityIdentity", "events[]", "")
 		}
 		eventType := "activity.interaction.recorded"
 		if kind == "page_view" && action == "view" {
 			eventType = "activity.page.viewed"
 		} else if kind != "interaction" || action == "view" {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("activityKind", "events[].action", "")
 		}
 		e := canonical.Envelope{EventID: "web:" + strconv.FormatInt(p.Account.ID, 10) + ":" + id, EventType: eventType, TenantID: p.TenantID,
 			Actor: canonical.Actor{ID: strconv.FormatInt(p.Account.ID, 10), Type: "user"}, DepartmentID: p.Account.DepartmentID,
@@ -84,7 +84,7 @@ func (m *Module) collectActivity(ctx context.Context, tx pgx.Tx, in contracts.In
 			InvocationID: meta.InvocationID, TraceID: meta.CorrelationID, CorrelationID: meta.CorrelationID, CausationID: meta.InvocationID, Depth: meta.Depth}
 		e, err = (canonical.Policy{eventType: {"action": {"view", "open", "submit", "success", "failure"}}}).Normalize(e, now)
 		if err != nil {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("activityEnvelope", "events[]", "")
 		}
 		payload, err := json.Marshal(e.Payload)
 		if err != nil {

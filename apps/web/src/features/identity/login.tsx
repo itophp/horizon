@@ -32,8 +32,17 @@ import { FederationProviders } from "./federation-providers";
 import { LoginIdentityOptions } from "./login-identity-options";
 import { PasswordRecovery } from "./password-recovery";
 const schema = z.object({
-  username: z.string().min(3, { message: "required" }).max(80),
-  password: z.string().min(1, { message: "required" }).max(128),
+  username: z
+    .string()
+    .min(3, {
+      error: (issue) =>
+        issue.input === "" ? "required" : "loginUsernameLength",
+    })
+    .max(80, "loginUsernameLength"),
+  password: z
+    .string()
+    .min(1, { message: "required" })
+    .max(128, "loginPasswordLength"),
 });
 export function LoginPage() {
   const { application } = useParams();

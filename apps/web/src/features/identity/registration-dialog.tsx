@@ -79,7 +79,10 @@ export function RegistrationDialog({
                   { signal },
                 );
                 if (result.status !== 204)
-                  throw new ApiError("invalid", result.status);
+                  throw new ApiError(
+                    "registration_result_invalid",
+                    result.status,
+                  );
                 if (!signal.aborted) {
                   password.current = entered;
                   setStage("verify");

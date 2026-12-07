@@ -9,13 +9,14 @@ import (
 )
 
 type policyIssue struct {
-	Rule int    `json:"rule"`
-	Code string `json:"code"`
+	Issue *contracts.ValidationIssue `json:"issue,omitempty"`
+	Rule  int                        `json:"rule"`
+	Code  string                     `json:"code"`
 }
 
 func policyIssuesSchema() *contracts.Schema {
 	return contracts.Array(contracts.Object(map[string]*contracts.Schema{
-		"rule": contracts.Int(0, 100), "code": contracts.Str(1, 100),
+		"rule": contracts.Int(0, 100), "code": contracts.Str(1, 100), "issue": contracts.ValidationIssueSchema(),
 	}, "rule", "code"), 0, 100)
 }
 
@@ -25,14 +26,14 @@ func (s *Service) checkPolicy(ctx context.Context, input contracts.Input) (contr
 	}
 	var candidate struct{ Rules []authorizationRule }
 	if err := contracts.Bind(input, &candidate); err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, err
 	}
 	return contracts.Output{Data: map[string]any{"issues": s.policyIssues(candidate.Rules)}}, nil
 }
 
 func (s *Service) policyIssues(rules []authorizationRule) []policyIssue {
-	if rule, code := authorizationRuleIssue(rules); code != "" {
-		return []policyIssue{{Rule: rule, Code: code}}
+	if rule, err := authorizationRuleIssue(rules); err != nil {
+		return []policyIssue{{Rule: rule, Code: contracts.Code(err), Issue: contracts.IssueOf(err)}}
 	}
 	issues := make([]policyIssue, 0)
 	for index, rule := range rules {

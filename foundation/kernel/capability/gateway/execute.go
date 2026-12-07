@@ -21,6 +21,7 @@ import (
 
 // storedResult is the durable projection returned on idempotent replay.
 type storedResult struct {
+	Issue            *contracts.ValidationIssue  `json:"issue,omitempty"`
 	ExecutionBinding *contracts.ExecutionBinding `json:"executionBinding,omitempty"`
 	Data             any                         `json:"data"`
 	Summary          string                      `json:"summary"`
@@ -91,7 +92,10 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 	g.persistAIObservation(ctx, p.TenantID, invocationID, observation, output.Data, err != nil)
 	if err != nil {
 		code := mapCode(err)
-		_ = g.finish(ctx, p.TenantID, invocationID, contracts.StatusFailed, nil, code, time.Since(started))
+		issue := governance.PublicIssue(err)
+		if finishErr := g.finishFailure(ctx, p.TenantID, invocationID, err, time.Since(started)); finishErr != nil {
+			return nil, finishErr
+		}
 		// A denial is a request level outcome, not a business failure: the caller
 		// must see 401/403 instead of a 200 envelope, exactly like the catalog
 		// check before the executor ran.
@@ -99,7 +103,7 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 			return nil, contracts.Problem(code)
 		}
 		return &contracts.Result{
-			InvocationID: invocationID, Status: contracts.StatusFailed, ErrorCode: code,
+			InvocationID: invocationID, Status: contracts.StatusFailed, ErrorCode: code, Issue: issue,
 			TraceID: traceID, EventIDs: []string{},
 		}, nil
 	}
@@ -252,10 +256,10 @@ func appendEvents(ctx context.Context, q *dbgen.Queries, definition contracts.De
 	ids := make([]string, 0, len(events))
 	for _, event := range events {
 		if !declared(definition.SuccessEvents, event.Type) {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("eventUndeclared", "", "")
 		}
 		if event.AggregateType == "" || event.AggregateID == "" {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("eventAggregate", "", "")
 		}
 		pending := outbox.NewEvent(tenant, event.Type, event.AggregateType, event.AggregateID, event.Payload, meta)
 		if !pending.Valid() {
@@ -281,6 +285,21 @@ func declared(events []string, eventType string) bool {
 		}
 	}
 	return false
+}
+
+// Persist the same public issue returned on the first attempt for idempotent replay.
+func (g *Gateway) finishFailure(ctx context.Context, tenant, invocationID string, cause error, duration time.Duration) error {
+	var result []byte
+	if issue := governance.PublicIssue(cause); issue != nil {
+		var err error
+		result, err = json.Marshal(struct {
+			Issue *contracts.ValidationIssue `json:"issue"`
+		}{issue})
+		if err != nil {
+			return err
+		}
+	}
+	return g.finish(ctx, tenant, invocationID, contracts.StatusFailed, result, mapCode(cause), duration)
 }
 
 func (g *Gateway) finish(ctx context.Context, tenant, invocationID string, status contracts.Status, result []byte, code string, duration time.Duration) error {

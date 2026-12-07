@@ -27,7 +27,15 @@ export type AiConfigReadInput = {
 export type AiConfigReadOutput = {
   agentBindings?: Array<{ ref: string; slot: string }>;
   agentOptions?: Array<{ name: string; ref: string; version: number }>;
-  agentToolOptions?: Array<{ name: string; title: string; version: string }>;
+  agentToolLimit?: number;
+  agentToolOptions?: Array<{
+    application: string;
+    applicationLabelKey: string;
+    module: string;
+    name: string;
+    title: string;
+    version: string;
+  }>;
   agents?: Array<{
     allTools?: boolean;
     contextSources?: Array<"workspace" | "entities">;
@@ -88,6 +96,9 @@ export type AiUsageBreakdownOutput = {
     bucket: string;
     bucketEnd?: string;
     bucketStart?: string;
+    cacheMeasuredRequests?: number;
+    cacheRate?: number;
+    cachedTokens?: number;
     dimension: string;
     failedTokens: number;
     failures: number;
@@ -112,6 +123,7 @@ export type AiUsageBreakdownOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    uncachedTokens?: number;
     version: string;
   }>;
 };
@@ -294,6 +306,9 @@ export type AiUsageSeriesOutput = {
     bucket: string;
     bucketEnd?: string;
     bucketStart?: string;
+    cacheMeasuredRequests?: number;
+    cacheRate?: number;
+    cachedTokens?: number;
     dimension: string;
     failedTokens: number;
     failures: number;
@@ -318,6 +333,7 @@ export type AiUsageSeriesOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    uncachedTokens?: number;
     version: string;
   }>;
 };
@@ -347,6 +363,9 @@ export type AiUsageSummaryOutput = {
     bucket: string;
     bucketEnd?: string;
     bucketStart?: string;
+    cacheMeasuredRequests?: number;
+    cacheRate?: number;
+    cachedTokens?: number;
     dimension: string;
     failedTokens: number;
     failures: number;
@@ -371,6 +390,7 @@ export type AiUsageSummaryOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    uncachedTokens?: number;
     version: string;
   };
   legacy?: { inputTokens: number; outputTokens: number; runs: number };
@@ -379,6 +399,9 @@ export type AiUsageSummaryOutput = {
     bucket: string;
     bucketEnd?: string;
     bucketStart?: string;
+    cacheMeasuredRequests?: number;
+    cacheRate?: number;
+    cachedTokens?: number;
     dimension: string;
     failedTokens: number;
     failures: number;
@@ -403,6 +426,7 @@ export type AiUsageSummaryOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    uncachedTokens?: number;
     version: string;
   };
   workspaceAvailable: boolean;

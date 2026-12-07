@@ -79,7 +79,7 @@ func (m *Module) entityFlow(ctx context.Context, name string, in contracts.Input
 		if r.ErrorCode == "" {
 			return contracts.Output{}, contracts.Problem("unavailable")
 		}
-		return contracts.Output{}, contracts.Problem(r.ErrorCode)
+		return contracts.Output{}, r.Problem()
 	}
 	if op == "list" || op == "get" || op == "sources" {
 		if err := m.authorizeEntity(ctx, in); err != nil {

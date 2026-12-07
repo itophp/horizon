@@ -374,7 +374,7 @@ func dictionaryImportDialog() ar.Node {
 	form := componentNode("dictionary-import-form", "file-review-form", "", viewProps{
 		"formats": []string{"csv", "json"}, "maxBytes": 10 << 20, "fileKey": "governance:filename",
 		"reviewKey": "governance:preview", "submitKey": "governance:importDraft", "cancelKey": "governance:cancel",
-		"reasonKey": "governance:reason", "invalidFileKey": "governance:fileLimit", "invalidReasonKey": "governance:invalid",
+		"reasonKey": "governance:reason", "invalidFileKey": "admin:errors.issue.maxBytes", "invalidReasonKey": "admin:errors.issue.minLength",
 	}, ar.EventBinding{
 		Event: "review", Action: "invoke", Target: "dictionary.import.preview@1.0.0",
 		Payload: objectValue(input...), ResultTarget: dictionaryImportData, Result: &result,
@@ -398,8 +398,8 @@ func dictionaryImportDialog() ar.Node {
 	})
 	componentOf(rows).Visible = &accepted
 	errors := componentNode("dictionary-import-errors", "content-table", "$"+dictionaryImportData, viewProps{"rowsPath": "errors",
-		"columns": []viewProps{{"labelKey": "governance:invalid", "fields": []viewProps{{
-			"format": "issue", "labelKey": "governance:importError", "labelPrefix": "governance:importErrors.", "fallbackKey": "governance:invalid",
+		"columns": []viewProps{{"labelKey": "governance:importErrorsTitle", "fields": []viewProps{{
+			"format": "issue", "labelKey": "governance:importError", "labelPrefix": "governance:importErrors.",
 		}}}},
 	})
 	componentOf(form).Content = layoutNode("dictionary-import-result", ar.LayoutProps{Gap: "8px"}, summary, errors, rows).Layout

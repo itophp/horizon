@@ -67,7 +67,7 @@ func settingsChangeFormProps(include func(governance.Definition) bool, saveLabel
 		"fields": fields, "groups": groups, "entriesPath": "entries",
 		"operationLabelKey": "governance:fieldOperation", "resetLabelKey": "governance:resetDefault",
 		"setLabelKey": "governance:set", "saveLabelKey": saveLabel, "clearLabelKey": "governance:clear",
-		"noChangesKey": "governance:noChanges", "successKey": "governance:saved", "invalidKey": "governance:invalid",
+		"noChangesKey": "governance:noChanges", "successKey": "governance:saved",
 		"configuredKey": "governance:configured", "secretHintKey": "governance:secretHint",
 		"effectiveKey": "governance:effective",
 	}, seen["branding"]
@@ -267,7 +267,7 @@ func workspaceActionDialog(kind string) ar.Node {
 		input = append(input, mapping("scheduledAt", fieldPath("event.values.scheduledAt")))
 		fields = append(fields, constant(viewProps{
 			"name": "scheduledAt", "type": "datetime-local", "labelKey": "governance:scheduledAt",
-			"timeZoneKey": "governance:scheduleZone", "invalidKey": "governance:invalid",
+			"timeZoneKey": "governance:scheduleZone",
 			"defaultOffsetMinutes": 60, "required": true,
 		}))
 	case "rollback":

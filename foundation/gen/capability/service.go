@@ -164,6 +164,7 @@ type CapabilityResult struct {
 	EventIds     []string
 	ApprovalID   *int64
 	ErrorCode    string
+	Issue        *ValidationIssue
 	TraceID      string
 	Replayed     bool
 }
@@ -191,7 +192,8 @@ type EventsPayload struct {
 }
 
 type IAMProblem struct {
-	Code string
+	Code  string
+	Issue *ValidationIssue
 }
 
 // InvocationPayload is the payload type of the capability service invocation
@@ -251,6 +253,14 @@ type RuntimeInvocationReference struct {
 	ApplicationVersion   *string
 	DefinitionDigest     *string
 	CatalogRevision      *int64
+}
+
+// Public validation reason. Field paths and constraints describe the contract
+// and never contain submitted values.
+type ValidationIssue struct {
+	Reason     string
+	Field      *string
+	Constraint *string
 }
 
 // Error returns an error description.

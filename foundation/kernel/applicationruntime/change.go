@@ -2,7 +2,7 @@ package applicationruntime
 
 import (
 	"encoding/json"
-	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
 	"io"
 	"reflect"
 	"strings"
@@ -17,16 +17,22 @@ type DefinitionChange struct {
 }
 
 func ApplyDefinitionChanges(source ApplicationV2, changes []DefinitionChange) (ApplicationV2, error) {
-	if len(changes) == 0 || len(changes) > 100 {
-		return source, fmt.Errorf("invalid")
+	if len(changes) == 0 {
+		return source, contracts.Invalid("minItems", "changes", "1")
+	}
+	if len(changes) > 100 {
+		return source, contracts.Invalid("maxItems", "changes", "100")
 	}
 	out := Canonical(source)
 	if out.Protocol == nil {
-		return source, fmt.Errorf("schema_version_unsupported")
+		return source, contracts.Problem("schema_version_unsupported")
 	}
 	for _, change := range changes {
-		if change.ID == "" || (change.Operation != "upsert" && change.Operation != "remove" && change.Operation != "order") {
-			return source, fmt.Errorf("invalid")
+		if change.ID == "" {
+			return source, contracts.Invalid("required", "changes.id", "")
+		}
+		if change.Operation != "upsert" && change.Operation != "remove" && change.Operation != "order" {
+			return source, contracts.Invalid("enum", "changes.operation", "upsert, remove, order")
 		}
 		var target any
 		key := "ID"
@@ -45,19 +51,19 @@ func ApplyDefinitionChanges(source ApplicationV2, changes []DefinitionChange) (A
 			target = &out.Theme
 			key = "Name"
 		default:
-			return source, fmt.Errorf("field_not_allowed")
+			return source, contracts.Invalid("enum", "changes.section", "pages, providers, navigation, messages, theme")
 		}
 		list := reflect.ValueOf(target).Elem()
 		if change.Operation == "order" {
 			var ids []string
 			if json.Unmarshal([]byte(change.Value), &ids) != nil || len(ids) != list.Len() {
-				return source, fmt.Errorf("invalid")
+				return source, contracts.Invalid("runtime_order", "changes.value", "")
 			}
 			reordered := reflect.MakeSlice(list.Type(), 0, list.Len())
 			seen := map[string]bool{}
 			for _, id := range ids {
 				if seen[id] {
-					return source, fmt.Errorf("invalid")
+					return source, contracts.Invalid("duplicate", "changes.value", "")
 				}
 				seen[id] = true
 				found := false
@@ -69,7 +75,7 @@ func ApplyDefinitionChanges(source ApplicationV2, changes []DefinitionChange) (A
 					}
 				}
 				if !found {
-					return source, fmt.Errorf("not_found")
+					return source, contracts.Invalid("runtime_change_missing", "changes.id", "")
 				}
 			}
 			list.Set(reordered)
@@ -85,7 +91,7 @@ func ApplyDefinitionChanges(source ApplicationV2, changes []DefinitionChange) (A
 		}
 		if change.Operation == "remove" {
 			if at < 0 {
-				return source, fmt.Errorf("not_found")
+				return source, contracts.Invalid("runtime_change_missing", "changes.id", "")
 			}
 			list.Set(reflect.AppendSlice(list.Slice(0, at), list.Slice(at+1, list.Len())))
 			continue
@@ -94,14 +100,14 @@ func ApplyDefinitionChanges(source ApplicationV2, changes []DefinitionChange) (A
 		decoder := json.NewDecoder(strings.NewReader(change.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(item.Interface()); err != nil {
-			return source, fmt.Errorf("schema_invalid")
+			return source, contracts.Invalid("runtime_change_json", "changes.value", "")
 		}
 		var trailing any
 		if decoder.Decode(&trailing) != io.EOF {
-			return source, fmt.Errorf("schema_invalid")
+			return source, contracts.Invalid("runtime_change_json", "changes.value", "")
 		}
 		if item.Elem().FieldByName(key).String() != change.ID {
-			return source, fmt.Errorf("invalid")
+			return source, contracts.Invalid("runtime_change_id", "changes.id", "")
 		}
 		if at < 0 {
 			list.Set(reflect.Append(list, item.Elem()))
@@ -110,8 +116,11 @@ func ApplyDefinitionChanges(source ApplicationV2, changes []DefinitionChange) (A
 		}
 	}
 	raw, err := json.Marshal(out)
-	if err != nil || len(raw) > 1048576 {
-		return source, fmt.Errorf("invalid")
+	if err != nil {
+		return source, contracts.Invalid("runtime_encoding", "definition", "")
+	}
+	if len(raw) > 1048576 {
+		return source, contracts.Invalid("maxBytes", "definition", "1048576")
 	}
 	return out, nil
 }

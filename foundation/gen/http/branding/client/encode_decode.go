@@ -209,3 +209,16 @@ func unmarshalConfigEntryResponseBodyToBrandingConfigEntry(v *ConfigEntryRespons
 
 	return res
 }
+
+// unmarshalValidationIssueResponseBodyToBrandingValidationIssue builds a value
+// of type *branding.ValidationIssue from a value of type
+// *ValidationIssueResponseBody.
+func unmarshalValidationIssueResponseBodyToBrandingValidationIssue(v *ValidationIssueResponseBody) *branding.ValidationIssue {
+	res := &branding.ValidationIssue{
+		Reason:     *v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}

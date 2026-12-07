@@ -5,6 +5,7 @@ import { PageControls } from "@/components/shared/page-controls";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RoleChangePreview } from "@/features/identity/role-change-preview";
+import { DepartmentMembershipDialog } from "./department-membership-dialog";
 import type { IdentityRolePreviewOutput } from "@/api/generated/capability-identity";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -26,6 +27,7 @@ import {
   FileText,
   Play,
   RefreshCw,
+  Save,
   ShieldCheck,
   Trash2,
   Users,
@@ -106,6 +108,7 @@ import { useRuntimeTableColumns } from "./table-columns";
 import { runtimeAIAnalysisSpecSchema } from "@/api/generated/runtime";
 import type { ComponentRendererProps } from "./component-registry";
 import type { ProtocolRecord } from "./types";
+import { ListFilters, FilterableHeading } from "./list-filters";
 import { withoutLegacyPanelClass } from "./legacy-panel-class";
 
 type Translator = (key: string, values?: Record<string, unknown>) => string;
@@ -250,6 +253,7 @@ function RuntimeFormDialog({
 }
 
 export function TablePanelComponent({
+  listFilter,
   props,
   data,
   dataMap,
@@ -260,10 +264,12 @@ export function TablePanelComponent({
   events,
   dataRefreshing,
   children,
+  footer,
   renderRowActions,
   onOpenRow,
 }: ComponentRendererProps & {
   panelId?: string;
+  footer?: ReactNode;
   renderRowActions?: (row: ProtocolRecord) => ReactNode;
   onOpenRow?: (row: ProtocolRecord) => void;
 }) {
@@ -434,9 +440,10 @@ export function TablePanelComponent({
   });
   const baseColumns = ((props.columns as WorkbenchColumn[]) ?? []).filter(
     (column) =>
-      column.display !== "ai" ||
-      readOnly ||
-      Boolean(events?.includes(column.analysis?.action ?? "")),
+      (!column.permission || session.permissions.includes(column.permission)) &&
+      (column.display !== "ai" ||
+        readOnly ||
+        Boolean(events?.includes(column.analysis?.action ?? ""))),
   );
   const columns = baseColumns.filter(
     (column) => !dynamicColumns.hidden.has(column.name),
@@ -550,7 +557,13 @@ export function TablePanelComponent({
               </span>
             );
           }
-        : undefined,
+        : listFilter && !readOnly
+          ? () => (
+              <FilterableHeading state={listFilter} name={column.name}>
+                {column.labelKey ? t(column.labelKey) : column.name}
+              </FilterableHeading>
+            )
+          : undefined,
     className: column.className,
     style: column.width ? { width: column.width } : undefined,
     cell:
@@ -696,6 +709,17 @@ export function TablePanelComponent({
   const selected =
     loadedRecords[String(dialogId)] ??
     rows.find((row) => Number(row[keyField]) === dialogId);
+  const membershipOwner = rows.find(
+    (row) => Number(row[keyField]) === dialogId,
+  );
+  const membershipAction =
+    dialog === "membership" && membershipOwner
+      ? actionConfig.find(
+          (action) =>
+            action.mode === "membership" &&
+            workbenchActionVisible(action, membershipOwner, session),
+        )
+      : undefined;
   const forms = (props.forms ?? {}) as Record<string, RuntimeFormV2>;
   const dialogMode =
     dialog && ["create", "edit", "access", "view"].includes(dialog)
@@ -749,7 +773,7 @@ export function TablePanelComponent({
         result.status !== "succeeded" &&
         result.status !== "awaiting_approval"
       )
-        throw new ApiError(result.errorCode || "internal", 400);
+        throw ApiError.fromResult(result);
       await client.invalidateQueries({ queryKey: ["protocol-v3"] });
       setDeleting(null);
       setNotice(t("admin:feedback.deleted"));
@@ -779,9 +803,12 @@ export function TablePanelComponent({
 
   const listContent = (
     <>
-      {(children || showSearch || showToolbarActions) && (
-        <div className="table-toolbar">
+      {(children || showSearch || showToolbarActions || listFilter) && (
+        <div
+          className={listFilter ? "table-toolbar flex-wrap" : "table-toolbar"}
+        >
           {children}
+          {listFilter && <ListFilters state={listFilter} readOnly={readOnly} />}
           {showSearch && (
             <ListSearch
               value={search}
@@ -974,6 +1001,7 @@ export function TablePanelComponent({
           }}
         />
       )}
+      {footer}
     </>
   );
 
@@ -1048,6 +1076,27 @@ export function TablePanelComponent({
           onClose={closeDialog}
         />
       )}
+      {!readOnly &&
+        membershipAction?.owner &&
+        membershipAction.reference &&
+        membershipOwner && (
+          <DepartmentMembershipDialog
+            key={`${membershipAction.owner}-${dialogId}`}
+            owner={membershipAction.owner}
+            record={membershipOwner}
+            options={references[membershipAction.reference] ?? []}
+            canAdd={
+              Boolean(events?.includes("addMembership")) &&
+              can("identity.departmentMembership.add")
+            }
+            canRemove={
+              Boolean(events?.includes("removeMembership")) &&
+              can("identity.departmentMembership.remove")
+            }
+            emit={emit}
+            onClose={closeDialog}
+          />
+        )}
       {deleting && (
         <EditorDialog
           open
@@ -1624,7 +1673,9 @@ export function RecordFormPanelComponent({
 type WorkbenchAction = {
   labelKey: string;
   icon?: string;
-  mode: "view" | "edit" | "access" | "delete" | "event" | "copy";
+  mode: "view" | "edit" | "access" | "delete" | "event" | "copy" | "membership";
+  owner?: "account" | "department";
+  reference?: string;
   event?: string;
   permission?: string;
   requirePermissions?: string[];
@@ -1660,6 +1711,7 @@ function workbenchActionVisible(
 
 type WorkbenchColumn = {
   name: string;
+  permission?: string;
   analysis?: import("@/api/generated/runtime").RuntimeAIAnalysisSpec;
   languageFields?: Record<string, string>;
   fields?: ContentField[];
@@ -2171,7 +2223,7 @@ export function CardGridPanelComponent({
         result.status !== "succeeded" &&
         result.status !== "awaiting_approval"
       )
-        throw new ApiError(result.errorCode || "internal", 400);
+        throw ApiError.fromResult(result);
       await client.invalidateQueries({ queryKey: ["protocol-v3"] });
       setDeleting(null);
       setNotice(t("admin:feedback.deleted"));
@@ -2448,6 +2500,7 @@ export function PageTabsComponent({
   dataMap,
   readOnly,
   emit,
+  events,
   componentId,
 }: ComponentRendererProps) {
   const namedData = Object.fromEntries(Object.entries(dataMap ?? {}));
@@ -2470,6 +2523,7 @@ export function PageTabsComponent({
       dataMap: scopedData,
       readOnly,
       emit,
+      events,
     };
     if (panel.type === "detail")
       return <DetailPanelComponent {...renderer} data={data} />;
@@ -2669,6 +2723,17 @@ function ProtocolRecordForm({
   const route = useParams();
   const [params] = useSearchParams();
   const command = mode === "create" ? definition.create : definition.edit;
+  const permissionField = command.fields.find(
+    (field) => field.component === "permission-matrix",
+  );
+  const roleUpdate = command.capability.name === "identity.role.update";
+  const editRolePermissions =
+    roleUpdate && Boolean(permissionField) && mode === "edit";
+  const rolePermissionsReadOnly =
+    editRolePermissions &&
+    !["access:manage", "identity.role.preview", "identity.role.update"].every(
+      (permission) => session.permissions.includes(permission),
+    );
   const config = useConfiguration();
   const passwordMin = Number(config.value("security.passwordMin", 12));
   const { referencePaths: formPaths = {}, referenceFilters = {} } =
@@ -2689,6 +2754,7 @@ function ProtocolRecordForm({
   const errorCode = error instanceof ApiError ? error.code : undefined;
   const errorKey =
     errorCode &&
+    !(error instanceof ApiError && error.issue) &&
     presentation?.errorKeys &&
     Object.hasOwn(presentation.errorKeys, errorCode)
       ? presentation.errorKeys[errorCode]
@@ -2761,6 +2827,8 @@ function ProtocolRecordForm({
     string,
     unknown
   >;
+  const canSubmit =
+    !readOnly && mode !== "view" && !reloadRequired && !rolePermissionsReadOnly;
   const tabGroups = (definition.groups ?? []).filter(
     (group) => group.type === "tabs",
   );
@@ -2783,6 +2851,7 @@ function ProtocolRecordForm({
   const isFieldDisabled = (field: RuntimeFieldV2) =>
     busy ||
     readOnly ||
+    rolePermissionsReadOnly ||
     mode === "view" ||
     field.readOnly ||
     (field.disabledWhen?.kind
@@ -2882,7 +2951,7 @@ function ProtocolRecordForm({
   };
 
   async function submit(values: Record<string, unknown>) {
-    if (busy || readOnly || reloadRequired) return;
+    if (busy || !canSubmit) return;
     setBusy(true);
     setError(null);
     setNotice("");
@@ -2913,7 +2982,7 @@ function ProtocolRecordForm({
         context: { accountId: session.account.id },
       });
       const submission = { ...input };
-      if (command.capability.name === "identity.role.update") {
+      if (roleUpdate) {
         const signature = JSON.stringify(input);
         if (rolePreview?.input !== signature) {
           setRolePreview(undefined);
@@ -2935,8 +3004,7 @@ function ProtocolRecordForm({
         setNotice(t("runtime:approvalPrefix"));
         return;
       }
-      if (result.status !== "succeeded")
-        throw new ApiError(result.errorCode || "internal", 400);
+      if (result.status !== "succeeded") throw ApiError.fromResult(result);
       aiAdoption.saved(result.invocationId, active);
       await client.invalidateQueries({ queryKey: ["protocol-v3"] });
       onSaved?.();
@@ -2955,6 +3023,20 @@ function ProtocolRecordForm({
     }
   }
 
+  const submitButton = (
+    <Button type="submit" disabled={busy || !canSubmit}>
+      {editRolePermissions &&
+        (rolePreview ? <ShieldCheck aria-hidden /> : <Save aria-hidden />)}
+      {busy
+        ? t("admin:actions.saving")
+        : roleUpdate && rolePreview
+          ? t("admin:roleReview.apply")
+          : roleUpdate && !editRolePermissions
+            ? t("admin:roleReview.preview")
+            : t(presentation?.submitKey ?? "admin:actions.save")}
+    </Button>
+  );
+
   return (
     <form
       className="entity-form"
@@ -2971,6 +3053,23 @@ function ProtocolRecordForm({
         )
       )}
       {notice && <div role="status">{notice}</div>}
+      {editRolePermissions && (
+        <div className="sticky top-0 z-10 mb-4 grid gap-2 rounded-md border bg-card p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              {rolePermissionsReadOnly
+                ? t("admin:roleReview.permissionsReadOnly")
+                : t("admin:roleReview.saveHint")}
+            </p>
+            {submitButton}
+          </div>
+          {rolePreview && (
+            <div className="max-h-[35dvh] overflow-auto">
+              <RoleChangePreview result={rolePreview.result} />
+            </div>
+          )}
+        </div>
+      )}
       {showAssistant && aiContext && (
         <AIFormAssistant
           spec={assistant}
@@ -3081,13 +3180,21 @@ function ProtocolRecordForm({
             key={field.name}
             control={form.control}
             name={field.name}
-            render={({ field: controlled }) => (
+            render={({
+              field: controlled,
+              fieldState: { error: fieldError },
+            }) => (
               <>
                 {field.component === "permission-matrix" ? (
                   <div className="field-wide">
                     <div className="editor-section-heading">
                       <h3>{t("admin:permissions.matrix")}</h3>
                     </div>
+                    {fieldError && (
+                      <p className="field-error" role="alert">
+                        {fieldError.message}
+                      </p>
+                    )}
                     <PermissionMatrix
                       catalog={
                         records(
@@ -3099,13 +3206,16 @@ function ProtocolRecordForm({
                       }
                       grants={(controlled.value as PermissionGrant[]) ?? []}
                       disabled={isFieldDisabled(field)}
-                      onChange={controlled.onChange}
+                      onChange={(next) => {
+                        controlled.onChange(next);
+                        setRolePreview(undefined);
+                      }}
                     />
                   </div>
                 ) : (
                   <FormField
                     label={t(field.labelKey)}
-                    error={form.formState.errors[field.name]?.message}
+                    error={fieldError?.message}
                     wide={
                       field.component === "textarea" ||
                       field.component === "subtable" ||
@@ -3143,43 +3253,36 @@ function ProtocolRecordForm({
           />
         ))}
       </div>
-      <div className="editor-footer">
-        {onCancel && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            disabled={busy}
-          >
-            {t("admin:actions.cancel")}
-          </Button>
-        )}
-        {onClose && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            {t("admin:actions.cancel")}
-          </Button>
-        )}
-        {rolePreview && <RoleChangePreview result={rolePreview.result} />}
-        <Button
-          type="submit"
-          disabled={busy || readOnly || mode === "view" || reloadRequired}
-        >
-          {busy
-            ? t("admin:actions.saving")
-            : command.capability.name === "identity.role.update"
-              ? t(
-                  rolePreview
-                    ? "admin:roleReview.apply"
-                    : "admin:roleReview.preview",
-                )
-              : t(presentation?.submitKey ?? "admin:actions.save")}
-        </Button>
-      </div>
+      {(!editRolePermissions || onCancel || onClose) && (
+        <div className="editor-footer">
+          {onCancel && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={busy}
+            >
+              {t("admin:actions.cancel")}
+            </Button>
+          )}
+          {onClose && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={busy}
+            >
+              {t("admin:actions.cancel")}
+            </Button>
+          )}
+          {!editRolePermissions && (
+            <>
+              {rolePreview && <RoleChangePreview result={rolePreview.result} />}
+              {submitButton}
+            </>
+          )}
+        </div>
+      )}
     </form>
   );
 }

@@ -17,7 +17,6 @@ import {
   TraceCollapsibleContent,
 } from "@/components/ui/trace";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { Check, ShieldAlert, X } from "lucide-react";
 import type {
   AIRun,
@@ -25,6 +24,8 @@ import type {
   CapabilityInvocation,
 } from "@/api/generated/models";
 import { useSession } from "@/features/identity/auth";
+import { ErrorBanner, errorText } from "@/features/identity/shared";
+import { ApiError } from "@/api/client/request";
 import { capabilityLabel, formatMoment } from "@/lib/capability";
 import { SecureApprovalForm, type DecideApproval } from "./secure-approval";
 
@@ -69,13 +70,33 @@ export function RunStatusBadge({ status }: { status: string }) {
   );
 }
 
-export function resultLabel(t: TFunction, code: string) {
-  if (!code) return "";
-  return t(`code.${code}`, { defaultValue: code });
+export function RunFailure({ run }: { run: AIRun }) {
+  if (
+    (run.status !== "failed" && run.status !== "cancelled") ||
+    (!run.errorCode && !run.issue)
+  )
+    return null;
+  return (
+    <ErrorBanner
+      error={ApiError.fromResult({
+        errorCode: run.errorCode,
+        issue: run.issue,
+        invocationId: run.traceId,
+      })}
+    />
+  );
 }
 
 function Invocation({ item }: { item: CapabilityInvocation }) {
   const { t, i18n } = useTranslation(["ai", "capability"]);
+  const error = ApiError.fromResult({
+    errorCode: item.errorCode,
+    issue:
+      item.result && typeof item.result === "object" && "issue" in item.result
+        ? item.result.issue
+        : undefined,
+    invocationId: item.invocationId,
+  });
   const tone =
     item.status === "failed"
       ? "is-failed"
@@ -117,7 +138,12 @@ function Invocation({ item }: { item: CapabilityInvocation }) {
               }),
               error: item.errorCode
                 ? t("trace.errorSuffix", {
-                    code: resultLabel(t, item.errorCode),
+                    code:
+                      error.issue ||
+                      item.errorCode === "invalid" ||
+                      !i18n.exists(`ai:code.${item.errorCode}`)
+                        ? errorText(error, t)
+                        : t(`ai:code.${item.errorCode}`),
                   })
                 : "",
               duration: item.durationMs

@@ -1,4 +1,6 @@
+import type { ApiError } from "@/api/client/request";
 import { createContext, type ReactNode } from "react";
+import type { ListFilterState } from "./list-filter-state";
 
 export const PresentationPermissions = createContext<readonly string[]>([]);
 export const PresentationContext = createContext<Record<string, unknown>>({});
@@ -7,13 +9,15 @@ export type ProtocolEventPayload = unknown;
 export type ProtocolResultReference = { invocationId: string };
 export type ProtocolEventOptions = {
   ephemeral?: boolean;
+  signal?: AbortSignal;
   onResult?: (data: unknown, reference?: ProtocolResultReference) => void;
   onAIResult?: (data: unknown, reference?: ProtocolResultReference) => void;
   onOutcome?: (status: "succeeded" | "failed") => void;
-  onError?: (code: string) => void;
+  onError?: (code: string, error?: ApiError) => void;
 };
 
 export interface ComponentRendererProps {
+  listFilter?: ListFilterState;
   props: Record<string, unknown>;
   data?: unknown;
   dataRefreshing?: boolean;

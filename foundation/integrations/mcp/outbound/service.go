@@ -48,7 +48,7 @@ type toolApproval struct {
 func parse(in contracts.Input) (request, error) {
 	var r request
 	if err := contracts.Bind(in, &r); err != nil {
-		return r, contracts.Problem("invalid")
+		return r, err
 	}
 	return r, nil
 }
@@ -118,7 +118,7 @@ func (s *Service) list(ctx context.Context, in contracts.Input) (contracts.Outpu
 	}
 	var filter struct{ AfterID int64 }
 	if err := contracts.Bind(in, &filter); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	rows, err := s.Q.MCPOutboundList(ctx, dbgen.MCPOutboundListParams{TenantID: tenant(p), AccountID: governance.Int(p.Account.ID),
 		Manage: p.HasTenantWideGrant(listName), Platform: s.platform(p, listName), AfterID: filter.AfterID})
@@ -166,7 +166,7 @@ func (s *Service) accountOptions(ctx context.Context, in contracts.Input) (contr
 	}
 	keyword := strings.TrimSpace(filter.Keyword)
 	if keyword == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "keyword", "")
 	}
 	rows, err := s.Q.AccountSearch(ctx, dbgen.AccountSearchParams{TenantID: p.TenantID, Keyword: pgtype.Text{String: keyword, Valid: true}, MaxRows: 20})
 	if err != nil {
@@ -213,10 +213,13 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, in contracts.Input) (co
 		}
 		params.TenantID = pgtype.Text{}
 	default:
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("mcpScope", "scope", "")
 	}
-	if params.Name == "" || validateDraft(draft) != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if params.Name == "" {
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
+	}
+	if err := validateDraft(draft); err != nil {
+		return contracts.Output{}, err
 	}
 	id, err := q.MCPOutboundCreate(ctx, params)
 	if err != nil {
@@ -248,7 +251,7 @@ func validateDraft(d dbgen.MCPOutboundDraftParams) error {
 		return err
 	}
 	if d.Transport != "sse" && d.Transport != "streamable_http" || d.ProtocolPolicy != "auto" && d.ProtocolPolicy != "legacy" && d.ProtocolPolicy != "modern" || d.Transport == "sse" && d.ProtocolPolicy == "modern" {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("mcpProtocol", "", "")
 	}
 	return nil
 }
@@ -301,7 +304,7 @@ func (s *Service) credential(ctx context.Context, q *dbgen.Queries, _ *identity.
 	var cipher, endpoint string
 	if r.Secret != "" {
 		if strings.ContainsAny(r.Secret, "\r\n\x00") || strings.TrimSpace(r.Secret) != r.Secret {
-			return contracts.Problem("invalid")
+			return contracts.Invalid("secretWhitespace", "secret", "")
 		}
 		d, err := q.MCPOutboundRevision(ctx, dbgen.MCPOutboundRevisionParams{ConnectionID: c.ID, Revision: c.DraftRevision})
 		if err != nil {
@@ -438,7 +441,7 @@ func selectTools(manifest []byte, choices []toolApproval) ([]remoteTool, error) 
 		name := choice.Name
 		i := slices.IndexFunc(tools, func(t remoteTool) bool { return t.Name == name && t.reviewable() })
 		if i < 0 || chosen[name] {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("mcpToolSelection", "tools", "")
 		}
 		out = append(out, tools[i])
 		chosen[name] = true

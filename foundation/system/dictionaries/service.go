@@ -3,6 +3,7 @@ package dictionaries
 import (
 	"context"
 	"encoding/json"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -18,7 +19,7 @@ type Service struct{ *governance.Core }
 func New(c *governance.Core) *Service { return &Service{c} }
 func apiError(err *error) {
 	if *err != nil {
-		*err = governance.Problem(governance.Code(*err))
+		*err = governance.PublicError(*err)
 	}
 }
 
@@ -35,7 +36,9 @@ func normalizeDocument(doc *DictionaryDocument) {
 	doc.Definition.Target = &ConfigTarget{Kind: "workspace", ID: 0}
 	doc.Definition.AllowExtensions = false
 	for _, item := range doc.Items {
-		item.Owner = &ConfigTarget{Kind: "workspace", ID: 0}
+		if item != nil {
+			item.Owner = &ConfigTarget{Kind: "workspace", ID: 0}
+		}
 	}
 }
 
@@ -67,7 +70,7 @@ func def(row dbgen.GovDictionaryRow) (*DictionaryDefinition, error) {
 }
 func (s *Service) readContext(ctx context.Context, permission, kind string, id int64) (*identity.Principal, governance.Target, []string, bool, error) {
 	if kind == "account" {
-		return nil, governance.Target{}, nil, false, governance.Problem("invalid")
+		return nil, governance.Target{}, nil, false, contracts.Invalid("dictionaryScope", "targetKind", "")
 	}
 	p, t, err := s.Check(ctx, permission, kind, id, true)
 	if err != nil {
@@ -240,21 +243,45 @@ var codePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,80}$`)
 var colorPattern = regexp.MustCompile(`^(|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|neutral|green|red|amber|blue)$`)
 
 func validItem(item *DictionaryItem) error {
-	if item == nil || !codePattern.MatchString(item.Code) || strings.TrimSpace(item.LabelEn) == "" || len([]rune(item.LabelEn)) > 200 || len([]rune(item.LabelZh)) > 200 || !governance.Has([]string{"active", "inactive", "archived"}, item.Status) || !colorPattern.MatchString(item.Color) || len(item.Icon) > 40 {
-		return governance.Problem("invalid")
+	if item == nil {
+		return contracts.Invalid("required", "item", "")
+	}
+	if !codePattern.MatchString(item.Code) {
+		return contracts.Invalid("dictionaryCode", "code", "")
+	}
+	if strings.TrimSpace(item.LabelEn) == "" {
+		return contracts.Invalid("required", "labelEn", "")
+	}
+	if len([]rune(item.LabelEn)) > 200 {
+		return contracts.Invalid("maxLength", "labelEn", "200")
+	}
+	if len([]rune(item.LabelZh)) > 200 {
+		return contracts.Invalid("maxLength", "labelZh", "200")
+	}
+	if !governance.Has([]string{"active", "inactive", "archived"}, item.Status) {
+		return contracts.Invalid("enum", "status", "active, inactive, archived")
+	}
+	if !colorPattern.MatchString(item.Color) {
+		return contracts.Invalid("dictionaryColor", "color", "")
+	}
+	if len(item.Icon) > 40 {
+		return contracts.Invalid("maxBytes", "icon", "40")
 	}
 	var start, end time.Time
 	var err error
 	if item.StartsAt != "" {
 		start, err = time.Parse(time.RFC3339, item.StartsAt)
 		if err != nil {
-			return governance.Problem("invalid")
+			return contracts.Invalid("format", "startsAt", "RFC3339")
 		}
 	}
 	if item.EndsAt != "" {
 		end, err = time.Parse(time.RFC3339, item.EndsAt)
-		if err != nil || !start.IsZero() && !end.After(start) {
-			return governance.Problem("invalid")
+		if err != nil {
+			return contracts.Invalid("format", "endsAt", "RFC3339")
+		}
+		if !start.IsZero() && !end.After(start) {
+			return contracts.Invalid("endAfterStart", "endsAt", "")
 		}
 	}
 	return nil
@@ -262,35 +289,43 @@ func validItem(item *DictionaryItem) error {
 func validateTree(items []*DictionaryItem, kind string) error {
 	byCode := map[string]*DictionaryItem{}
 	defaults := 0
-	for _, item := range items {
+	for i, item := range items {
+		field := "items[" + strconv.Itoa(i) + "]"
 		if err := validItem(item); err != nil {
-			return err
+			issue := contracts.IssueOf(err)
+			if item != nil {
+				field += "." + issue.Field
+			}
+			return contracts.Invalid(issue.Reason, field, issue.Constraint)
 		}
 		if byCode[item.Code] != nil {
-			return governance.Problem("invalid")
+			return contracts.Invalid("duplicate", field+".code", "")
 		}
 		byCode[item.Code] = item
 		if item.IsDefault && item.Status == "active" {
 			defaults++
 		}
 		if kind == "flat" && item.ParentCode != "" {
-			return governance.Problem("invalid")
+			return contracts.Invalid("flatParent", field+".parentCode", "")
 		}
 	}
 	if defaults > 1 {
-		return governance.Problem("invalid")
+		return contracts.Invalid("defaultCount", "isDefault", "")
 	}
 	for _, item := range items {
 		seen := map[string]bool{}
 		node := item
 		for depth := 0; node != nil && node.ParentCode != ""; depth++ {
-			if depth >= 16 || seen[node.Code] {
-				return governance.Problem("invalid")
+			if depth >= 16 {
+				return contracts.Invalid("dictionaryDepth", "parentCode", "16")
+			}
+			if seen[node.Code] {
+				return contracts.Invalid("parentCycle", "parentCode", "")
 			}
 			seen[node.Code] = true
 			parent, ok := byCode[node.ParentCode]
 			if !ok {
-				return governance.Problem("invalid")
+				return contracts.Invalid("missingParent", "parentCode", "")
 			}
 			node = parent
 		}
@@ -300,23 +335,32 @@ func validateTree(items []*DictionaryItem, kind string) error {
 func (s *Service) validateDocument(ctx context.Context, p *identity.Principal, t governance.Target, doc *DictionaryDocument, existing *DictionaryDocument) error {
 	d := doc.Definition
 	if d.AllowExtensions {
-		return governance.Problem("invalid")
+		return contracts.Invalid("extensionsDisabled", "allowExtensions", "")
 	}
-	if d.Target.Kind != t.Kind || d.Target.ID != t.ID || t.Kind == "account" || strings.HasPrefix(d.Code, "system.") || strings.HasPrefix(d.Code, "iam.") {
-		return governance.Problem("invalid")
+	if d.Target.Kind != t.Kind || d.Target.ID != t.ID {
+		return contracts.Invalid("dictionaryTarget", "definition.target", "")
+	}
+	if t.Kind == "account" {
+		return contracts.Invalid("dictionaryScope", "definition.target.kind", "")
+	}
+	if strings.HasPrefix(d.Code, "system.") || strings.HasPrefix(d.Code, "iam.") {
+		return contracts.Invalid("dictionaryPrefix", "definition.code", "")
 	}
 	if d.Kind == "dynamic" {
-		if !governance.Has([]string{"organizations", "departments", "roles", "accounts"}, d.Provider) || len(doc.Items) > 0 || d.AllowExtensions {
-			return governance.Problem("invalid")
+		if !governance.Has([]string{"organizations", "departments", "roles", "accounts"}, d.Provider) {
+			return contracts.Invalid("enum", "definition.provider", "organizations, departments, roles, accounts")
+		}
+		if len(doc.Items) > 0 {
+			return contracts.Invalid("dynamicItems", "items", "")
 		}
 	} else if d.Provider != "" {
-		return governance.Problem("invalid")
+		return contracts.Invalid("staticProvider", "definition.provider", "")
 	}
 	if d.ConsumerPermission != "" && !s.Identity.KnowsPermission(d.ConsumerPermission) {
-		return governance.Problem("invalid")
+		return contracts.Invalid("unknownPermission", "definition.consumerPermission", "")
 	}
 	if len(doc.Items) > 10000 {
-		return governance.Problem("invalid")
+		return contracts.Invalid("maxItems", "items", "10000")
 	}
 	if existing != nil {
 		old := existing.Definition
@@ -324,7 +368,10 @@ func (s *Service) validateDocument(ctx context.Context, p *identity.Principal, t
 			return governance.Problem("conflict")
 		}
 		newCodes := map[string]*DictionaryItem{}
-		for _, item := range doc.Items {
+		for i, item := range doc.Items {
+			if item == nil {
+				return contracts.Invalid("required", "items["+strconv.Itoa(i)+"]", "")
+			}
 			newCodes[item.Code] = item
 		}
 		for _, item := range existing.Items {
@@ -341,7 +388,13 @@ func (s *Service) Draft(ctx context.Context, payload *DraftPayload) (res *Change
 	return s.draft(ctx, payload, "")
 }
 func (s *Service) draft(ctx context.Context, payload *DraftPayload, requested string) (res *ChangeRecord, err error) {
+	if payload.Document == nil || payload.Document.Definition == nil {
+		return nil, contracts.Invalid("required", "document.definition", "")
+	}
 	d := payload.Document.Definition
+	if d.Target == nil {
+		return nil, contracts.Invalid("required", "document.definition.target", "")
+	}
 	permission := "dictionary.draft.create"
 	if requested != "" {
 		permission = requested
@@ -416,7 +469,7 @@ func (s *Service) saveItems(ctx context.Context, q *dbgen.Queries, p *identity.P
 }
 func (s *Service) validateOverlay(ctx context.Context, q *dbgen.Queries, p *identity.Principal, t governance.Target, id int64, body draftBody) (*DictionaryDocument, error) {
 	if t.Kind == "account" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("dictionaryScope", "targetKind", "")
 	}
 	chain, err := s.ChainWith(ctx, q, p.TenantID, t, p)
 	if err != nil {
@@ -427,14 +480,14 @@ func (s *Service) validateOverlay(ctx context.Context, q *dbgen.Queries, p *iden
 		return nil, err
 	}
 	if row.ScopeKey == t.Key {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("overlayScope", "target", "")
 	}
 	doc, err := s.document(ctx, q, p.TenantID, row, chain)
 	if err != nil {
 		return nil, err
 	}
 	if doc.Definition.Kind == "dynamic" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("dynamicOverlay", "overrides", "")
 	}
 	byID := map[int64]*DictionaryItem{}
 	codes := map[string]bool{}
@@ -444,13 +497,19 @@ func (s *Service) validateOverlay(ctx context.Context, q *dbgen.Queries, p *iden
 	}
 	seen := map[int64]bool{}
 	for _, o := range body.Overrides {
-		if o == nil || seen[o.ItemID] || byID[o.ItemID] == nil {
-			return nil, governance.Problem("invalid")
+		if o == nil {
+			return nil, contracts.Invalid("required", "overrides.item", "")
+		}
+		if seen[o.ItemID] {
+			return nil, contracts.Invalid("duplicate", "overrides.itemId", "")
+		}
+		if byID[o.ItemID] == nil {
+			return nil, contracts.Invalid("unknownItem", "overrides.itemId", "")
 		}
 		seen[o.ItemID] = true
 		for _, f := range o.Fields {
 			if !governance.Has([]string{"labelEn", "labelZh", "sort", "status", "isDefault"}, f) {
-				return nil, governance.Problem("invalid")
+				return nil, contracts.Invalid("enum", "overrides.fields", "labelEn, labelZh, sort, status, isDefault")
 			}
 		}
 	}
@@ -471,7 +530,7 @@ func (s *Service) validateOverlay(ctx context.Context, q *dbgen.Queries, p *iden
 			}
 		} else {
 			if item.ID != 0 {
-				return nil, governance.Problem("invalid")
+				return nil, contracts.Invalid("newItemId", "extensions.id", "")
 			}
 			combined = append(combined, item)
 		}
@@ -517,7 +576,7 @@ func (s *Service) Override(ctx context.Context, _ *OverridePayload) (res *Change
 	if _, _, err = s.Identity.Authorize(ctx, "dictionary.override.save", true); err != nil {
 		return nil, err
 	}
-	return nil, governance.Problem("invalid")
+	return nil, contracts.Invalid("overridesDisabled", "overrides", "")
 }
 func (s *Service) apply(ctx context.Context, q *dbgen.Queries, p *identity.Principal, t governance.Target, domain string, entity, base int64, body *draftBody, reason string) (int64, error) {
 	normalizeDocument(body.Document)
@@ -691,7 +750,7 @@ func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *
 		return nil, err
 	}
 	if row.Domain == "settings" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("dictionaryChangeSet", "id", "")
 	}
 	p, err := identity.Current(ctx)
 	if err != nil {
@@ -908,8 +967,17 @@ func (s *Service) ReplaceReferences(ctx context.Context, q *dbgen.Queries, code,
 	if err != nil {
 		return err
 	}
-	if resourceType == "" || len(resourceType) > 80 || resourceID <= 0 || len(itemIDs) > 200 {
-		return governance.Problem("invalid")
+	if resourceType == "" {
+		return contracts.Invalid("required", "resourceType", "")
+	}
+	if len(resourceType) > 80 {
+		return contracts.Invalid("maxBytes", "resourceType", "80")
+	}
+	if resourceID <= 0 {
+		return contracts.Invalid("minimum", "resourceId", "1")
+	}
+	if len(itemIDs) > 200 {
+		return contracts.Invalid("maxItems", "itemIds", "200")
 	}
 	options, err := bound.Options(ctx, &OptionsPayload{Code: code, Language: "en", Ids: itemIDs})
 	if err != nil {
@@ -918,13 +986,13 @@ func (s *Service) ReplaceReferences(ctx context.Context, q *dbgen.Queries, code,
 	allowed := map[int64]bool{}
 	for _, o := range options {
 		if o.Source != "dictionary" {
-			return governance.Problem("invalid")
+			return contracts.Invalid("dynamicReference", "itemIds", "")
 		}
 		allowed[o.ID] = !o.Disabled || governance.HasInt(previousIDs, o.ID)
 	}
 	for _, id := range itemIDs {
 		if !allowed[id] {
-			return governance.Problem("invalid")
+			return contracts.Invalid("unselectableItem", "itemIds", "")
 		}
 	}
 	chain, err := bound.ContextChain(ctx, p)

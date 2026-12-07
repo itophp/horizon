@@ -31,19 +31,22 @@ type LogoResponseBody struct {
 // GetInternalResponseBody is the type of the "branding" service "get" endpoint
 // HTTP response body for the "internal" error.
 type GetInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LogoNotFoundResponseBody is the type of the "branding" service "logo"
 // endpoint HTTP response body for the "not_found" error.
 type LogoNotFoundResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LogoInternalResponseBody is the type of the "branding" service "logo"
 // endpoint HTTP response body for the "internal" error.
 type LogoInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConfigEntryResponseBody is used to define fields on response body types.
@@ -53,6 +56,13 @@ type ConfigEntryResponseBody struct {
 	Source     *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	Overridden *bool   `form:"overridden,omitempty" json:"overridden,omitempty" xml:"overridden,omitempty"`
 	Configured *bool   `form:"configured,omitempty" json:"configured,omitempty" xml:"configured,omitempty"`
+}
+
+// ValidationIssueResponseBody is used to define fields on response body types.
+type ValidationIssueResponseBody struct {
+	Reason     *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	Field      *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	Constraint *string `form:"constraint,omitempty" json:"constraint,omitempty" xml:"constraint,omitempty"`
 }
 
 // NewGetEffectiveConfigurationOK builds a "branding" service "get" endpoint
@@ -78,6 +88,9 @@ func NewGetInternal(body *GetInternalResponseBody) *branding.IAMProblem {
 	v := &branding.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToBrandingValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -99,6 +112,9 @@ func NewLogoNotFound(body *LogoNotFoundResponseBody) *branding.IAMProblem {
 	v := &branding.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToBrandingValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -107,6 +123,9 @@ func NewLogoNotFound(body *LogoNotFoundResponseBody) *branding.IAMProblem {
 func NewLogoInternal(body *LogoInternalResponseBody) *branding.IAMProblem {
 	v := &branding.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToBrandingValidationIssue(body.Issue)
 	}
 
 	return v
@@ -150,6 +169,11 @@ func ValidateGetInternalResponseBody(body *GetInternalResponseBody) (err error) 
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -159,6 +183,11 @@ func ValidateLogoNotFoundResponseBody(body *LogoNotFoundResponseBody) (err error
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -167,6 +196,11 @@ func ValidateLogoNotFoundResponseBody(body *LogoNotFoundResponseBody) (err error
 func ValidateLogoInternalResponseBody(body *LogoInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -208,6 +242,24 @@ func validateConfigEntryResponseBody(body *ConfigEntryResponseBody, path string)
 	}
 	if body.Configured == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("configured", path))
+	}
+	return
+}
+
+// ValidateValidationIssueResponseBody runs the validations defined on
+// ValidationIssue
+func ValidateValidationIssueResponseBody(body *ValidationIssueResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return
+}
+
+// validateValidationIssueResponseBody checks ValidationIssue and reports
+// errors using the path supplied by its caller
+func validateValidationIssueResponseBody(body *ValidationIssueResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}
 	return
 }

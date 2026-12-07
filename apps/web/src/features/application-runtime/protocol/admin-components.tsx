@@ -43,6 +43,7 @@ import { AIAnalysisPanel, AIResultComponent } from "./ai-components";
 import { ItemListComponent } from "./item-list";
 import { ChangeListForm } from "./change-list-form";
 import { AIUsageDashboard } from "@/features/ai/usage/dashboard";
+import { registerUsageSections } from "@/features/ai/usage/runtime-sections";
 import { AIAgentSettings } from "./ai-agent-settings";
 import { AIAgentBindings } from "./ai-agent-bindings";
 import { AIModelSettings } from "./ai-model-settings";
@@ -61,6 +62,7 @@ import {
 import { CalendarDays } from "lucide-react";
 import { registerKnowledgeComponents } from "@/features/knowledge/runtime-components";
 import { useConfiguration } from "@/features/governance/runtime";
+import { FilterableHeading } from "./list-filters";
 import { useRuntimeTableColumns } from "./table-columns";
 import {
   DistributionPie,
@@ -151,6 +153,8 @@ function PageHeadingComponent({
             <Button
               key={action.labelKey}
               variant="outline"
+              nativeButton={false}
+              role="link"
               render={<Link to={action.href} />}
             >
               {t(text(action.labelKey))}
@@ -198,6 +202,7 @@ function SearchComponent({
 }
 
 function DataTableComponent({
+  listFilter,
   props,
   data,
   readOnly,
@@ -238,6 +243,14 @@ function DataTableComponent({
     .map((column: ProtocolTableColumn) => ({
       id: column.name,
       header: column.labelKey ? t(column.labelKey) : column.name,
+      renderHeader:
+        listFilter && !readOnly
+          ? () => (
+              <FilterableHeading state={listFilter} name={column.name}>
+                {column.labelKey ? t(column.labelKey) : column.name}
+              </FilterableHeading>
+            )
+          : undefined,
       cell: (row) => renderCell(column, row, t),
       style: column.width ? { width: column.width } : undefined,
       className: column.className,
@@ -429,6 +442,7 @@ export function createAdminRegistry(): ComponentRegistry {
   registry.register("change-list-form", "1.0", ChangeListForm);
   registry.register("ai-model-settings", "1.0", AIModelSettings);
   registry.register("ai-usage-dashboard", "1.0", AIUsageDashboard);
+  registerUsageSections(registry);
   registry.register("ai-agent-settings", "1.0", AIAgentSettings);
   registry.register("ai-agent-bindings", "1.0", AIAgentBindings);
   registry.register("metric-value", "1.0", MetricValue);

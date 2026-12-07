@@ -288,7 +288,12 @@ it("selects a project status condition and shows the server's filtered total", a
   );
   mount("/projects");
   expect(await screen.findByText("21 projects")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Status" }));
+  await user.click(
+    within(screen.getByRole("columnheader", { name: /Status/ })).getByRole(
+      "button",
+      { name: "Filter by Status" },
+    ),
+  );
   await chooseOption(
     user,
     screen.getByRole("combobox", { name: "Value for Status" }),
@@ -310,12 +315,14 @@ it("selects a project status condition and shows the server's filtered total", a
 it("reveals the project priority filter and clears the applied condition", async () => {
   const user = userEvent.setup();
   mount("/projects");
-  const more = await screen.findByRole("button", { name: "More filters" });
-  expect(
-    screen.queryByRole("button", { name: "Priority" }),
-  ).not.toBeInTheDocument();
-  await user.click(more);
-  await user.click(screen.getByRole("button", { name: "Priority" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Custom filters" }),
+  );
+  await chooseOption(
+    user,
+    screen.getByRole("combobox", { name: "Field" }),
+    "Priority",
+  );
   await chooseOption(
     user,
     screen.getByRole("combobox", { name: "Value for Priority" }),

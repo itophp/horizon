@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"math"
 	"path"
@@ -13,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"horizon/foundation/kernel/capability/contracts"
 )
 
 const (
@@ -28,10 +29,7 @@ const (
 	packageRelNS  = "http://schemas.openxmlformats.org/package/2006/relationships"
 )
 
-var (
-	errInvalidWorkbook    = errors.New("invalid workbook")
-	escapedExcelCharacter = regexp.MustCompile(`_[xX][0-9a-fA-F]{4}_`)
-)
+var escapedExcelCharacter = regexp.MustCompile(`_[xX][0-9a-fA-F]{4}_`)
 
 type workbookInput struct {
 	Filename string           `json:"filename"`
@@ -52,7 +50,7 @@ type workbookCell struct {
 func workbookFilename(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") || !validXMLText(name) || strings.ContainsAny(name, "\t\r\n") {
-		return "", errInvalidWorkbook
+		return "", contracts.Invalid("workbookFilename", "filename", "")
 	}
 	switch ext := path.Ext(name); {
 	case ext == "" && !strings.HasSuffix(name, "."):
@@ -60,14 +58,17 @@ func workbookFilename(name string) (string, error) {
 	case strings.EqualFold(ext, ".xlsx") && len(name) > len(ext):
 		name = strings.TrimSpace(name[:len(name)-len(ext)]) + ".xlsx"
 	default:
-		return "", errInvalidWorkbook
+		return "", contracts.Invalid("workbookExtension", "filename", ".xlsx")
 	}
 	return name, nil
 }
 
 func writeWorkbook(ctx context.Context, sheets []worksheetInput) ([]byte, error) {
-	if len(sheets) == 0 || len(sheets) > maxSheets {
-		return nil, errInvalidWorkbook
+	if len(sheets) == 0 {
+		return nil, contracts.Invalid("minItems", "sheets", "1")
+	}
+	if len(sheets) > maxSheets {
+		return nil, contracts.Invalid("maxItems", "sheets", strconv.Itoa(maxSheets))
 	}
 	var buffer bytes.Buffer
 	archive := zip.NewWriter(&buffer)
@@ -81,8 +82,9 @@ func writeWorkbook(ctx context.Context, sheets []worksheetInput) ([]byte, error)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if !validWorksheet(sheet, sheets[:i]) {
-			return nil, errInvalidWorkbook
+		sheetField := fmt.Sprintf("sheets[%d]", i)
+		if err := validateWorksheet(sheet, sheets[:i], sheetField); err != nil {
+			return nil, err
 		}
 		id := i + 1
 		relativePath := fmt.Sprintf("worksheets/sheet%d.xml", id)
@@ -93,18 +95,21 @@ func writeWorkbook(ctx context.Context, sheets []worksheetInput) ([]byte, error)
 		fmt.Fprintf(&worksheet, `<worksheet xmlns="%s"><sheetData>`, spreadsheetNS)
 		for rowIndex, row := range sheet.Rows {
 			cellCount += len(row)
-			if len(row) > maxColumns || cellCount > maxCells {
-				return nil, errInvalidWorkbook
+			if len(row) > maxColumns {
+				return nil, contracts.Invalid("maxItems", fmt.Sprintf("%s.rows[%d]", sheetField, rowIndex), strconv.Itoa(maxColumns))
+			}
+			if cellCount > maxCells {
+				return nil, contracts.Invalid("maxWorkbookCells", "sheets", strconv.Itoa(maxCells))
 			}
 			fmt.Fprintf(&worksheet, `<row r="%d">`, rowIndex+1)
 			for column, cell := range row {
 				if cell.Text != nil {
 					textBytes += len(*cell.Text)
 					if textBytes > maxTextBytes {
-						return nil, errInvalidWorkbook
+						return nil, contracts.Invalid("workbookTextBytes", "sheets", strconv.Itoa(maxTextBytes))
 					}
 				}
-				if err := writeCell(&worksheet, cellAddress(column+1, rowIndex+1), cell); err != nil {
+				if err := writeCell(&worksheet, sheetField, rowIndex, column, cell); err != nil {
 					return nil, err
 				}
 			}
@@ -136,20 +141,26 @@ func writeWorkbook(ctx context.Context, sheets []worksheetInput) ([]byte, error)
 	return buffer.Bytes(), nil
 }
 
-func validWorksheet(sheet worksheetInput, previous []worksheetInput) bool {
+func validateWorksheet(sheet worksheetInput, previous []worksheetInput, field string) error {
 	name := sheet.Name
-	if strings.TrimSpace(name) == "" || len(utf16.Encode([]rune(name))) > 31 ||
-		strings.ContainsAny(name, "[]:*?/\\\t\n\r") || strings.HasPrefix(name, "'") ||
-		strings.HasSuffix(name, "'") || strings.EqualFold(name, "History") ||
-		!validXMLText(name) || len(sheet.Rows) > maxRows {
-		return false
+	switch {
+	case strings.TrimSpace(name) == "":
+		return contracts.Invalid("required", field+".name", "")
+	case len(utf16.Encode([]rune(name))) > 31:
+		return contracts.Invalid("utf16Length", field+".name", "31")
+	case strings.ContainsAny(name, "[]:*?/\\\t\n\r") || strings.HasPrefix(name, "'") || strings.HasSuffix(name, "'") || !validXMLText(name):
+		return contracts.Invalid("worksheetName", field+".name", "")
+	case strings.EqualFold(name, "History"):
+		return contracts.Invalid("reservedName", field+".name", "History")
+	case len(sheet.Rows) > maxRows:
+		return contracts.Invalid("maxItems", field+".rows", strconv.Itoa(maxRows))
 	}
 	for _, other := range previous {
 		if strings.EqualFold(name, other.Name) {
-			return false
+			return contracts.Invalid("duplicate", field+".name", "")
 		}
 	}
-	return true
+	return nil
 }
 
 func writePart(archive *zip.Writer, name, body string) error {
@@ -161,16 +172,27 @@ func writePart(archive *zip.Writer, name, body string) error {
 	return err
 }
 
-func writeCell(out *strings.Builder, address string, cell workbookCell) error {
+func writeCell(out *strings.Builder, sheet string, row, column int, cell workbookCell) error {
+	address := cellAddress(column+1, row+1)
+	field := func() string { return fmt.Sprintf("%s.rows[%d][%d]", sheet, row, column) }
 	switch {
 	case cell.Text != nil:
-		if cell.Number != nil || cell.Boolean != nil || !validXMLText(*cell.Text) || len(utf16.Encode([]rune(*cell.Text))) > maxCellText {
-			return errInvalidWorkbook
+		if cell.Number != nil || cell.Boolean != nil {
+			return contracts.Invalid("cellTypes", field(), "")
+		}
+		if !validXMLText(*cell.Text) {
+			return contracts.Invalid("cellCharacters", field()+".text", "")
+		}
+		if len(utf16.Encode([]rune(*cell.Text))) > maxCellText {
+			return contracts.Invalid("utf16Length", field()+".text", strconv.Itoa(maxCellText))
 		}
 		fmt.Fprintf(out, `<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, address, escapeExcelText(*cell.Text))
 	case cell.Number != nil:
-		if cell.Boolean != nil || math.IsNaN(*cell.Number) || math.IsInf(*cell.Number, 0) {
-			return errInvalidWorkbook
+		if cell.Boolean != nil {
+			return contracts.Invalid("cellTypes", field(), "")
+		}
+		if math.IsNaN(*cell.Number) || math.IsInf(*cell.Number, 0) {
+			return contracts.Invalid("finiteNumber", field()+".number", "")
 		}
 		fmt.Fprintf(out, `<c r="%s" t="n"><v>%s</v></c>`, address, strconv.FormatFloat(*cell.Number, 'g', -1, 64))
 	case cell.Boolean != nil:

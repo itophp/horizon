@@ -96,12 +96,9 @@ func (m *Module) generate(ctx context.Context, tx pgx.Tx, input contracts.Input)
 	}
 	filename, err := workbookFilename(request.Filename)
 	if err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	data, err := writeWorkbook(ctx, request.Sheets)
-	if errors.Is(err, errInvalidWorkbook) {
-		return contracts.Output{}, contracts.Problem("invalid")
-	}
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -114,7 +111,7 @@ func (m *Module) generate(ctx context.Context, tx pgx.Tx, input contracts.Input)
 		return contracts.Output{}, err
 	}
 	if len(data) > maxWorkbookBytes || int64(len(data)) > limit {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("maxBytes", "workbook", fmt.Sprint(min(int64(maxWorkbookBytes), limit)))
 	}
 	row, _, err := service.CreateBoundInTx(ctx, tx, p, filename, workbookMIME, artifactPurpose, data)
 	if err != nil {
@@ -155,8 +152,11 @@ func (m *Module) download(ctx context.Context, input contracts.Input) (contracts
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if row.Mime != workbookMIME || row.Size > maxWorkbookBytes {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if row.Mime != workbookMIME {
+		return contracts.Output{}, contracts.Invalid("workbookType", "id", "")
+	}
+	if row.Size > maxWorkbookBytes {
+		return contracts.Output{}, contracts.Invalid("maxBytes", "workbook", fmt.Sprint(maxWorkbookBytes))
 	}
 	result := map[string]any{"filename": row.Name, "mime": row.Mime}
 	if request.MetadataOnly {

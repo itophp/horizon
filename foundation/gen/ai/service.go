@@ -156,19 +156,21 @@ type AIRun struct {
 	InstructionVersion string
 	Origin             string
 	ErrorCode          string
-	ToolCalls          int
-	PromptTokens       int
-	CompletionTokens   int
-	DurationMs         int
-	TraceID            string
-	CorrelationID      string
-	CausationID        string
-	TriggerDepth       int
-	TriggerPolicy      string
-	EventID            string
-	CreatedAt          string
-	FinishedAt         string
-	Invocations        []*CapabilityInvocation
+	// Public failure reason retained with a failed or cancelled run.
+	Issue            *ValidationIssue
+	ToolCalls        int
+	PromptTokens     int
+	CompletionTokens int
+	DurationMs       int
+	TraceID          string
+	CorrelationID    string
+	CausationID      string
+	TriggerDepth     int
+	TriggerPolicy    string
+	EventID          string
+	CreatedAt        string
+	FinishedAt       string
+	Invocations      []*CapabilityInvocation
 	// Whether the current identity can read an attachment for this turn.
 	HasAttachment *bool
 }
@@ -189,6 +191,7 @@ type AIRunEvent struct {
 
 // AIStatus is the result type of the ai service status method.
 type AIStatus struct {
+	Agents            []*AIWorkbenchAgent
 	Enabled           bool
 	Configured        bool
 	Model             string
@@ -211,7 +214,15 @@ type AIStreamEvent struct {
 	Capability string
 	Status     string
 	ErrorCode  string
+	Issue      *ValidationIssue
 	Run        *AIRun
+}
+
+// Latest published version of a workbench Agent in the caller's tenant.
+type AIWorkbenchAgent struct {
+	Ref     string
+	Name    string
+	Version int
 }
 
 // One audited capability call. Input is the redacted projection; the digest
@@ -251,7 +262,8 @@ type ConversationsPayload struct {
 }
 
 type IAMProblem struct {
-	Code string
+	Code  string
+	Issue *ValidationIssue
 }
 
 // RunAttachmentPayload is the payload type of the ai service runAttachment
@@ -281,7 +293,9 @@ type RunPayload struct {
 	Question   string
 	Attachment *AIAttachment
 	SessionID  *string
-	Page       *AIPage
+	// Published tenant Agent version. Omit to use the workspace Agent.
+	AgentRef *string
+	Page     *AIPage
 }
 
 // RunStreamPayload is the payload type of the ai service runStream method.
@@ -290,7 +304,9 @@ type RunStreamPayload struct {
 	Question   string
 	Attachment *AIAttachment
 	SessionID  *string
-	Page       *AIPage
+	// Published tenant Agent version. Omit to use the workspace Agent.
+	AgentRef *string
+	Page     *AIPage
 }
 
 // RunsPayload is the payload type of the ai service runs method.
@@ -316,6 +332,14 @@ type UpdateConversationPayload struct {
 	// True archives the conversation, false restores it. Omitted leaves the
 	// current state untouched.
 	Archived *bool
+}
+
+// Public validation reason. Field paths and constraints describe the contract
+// and never contain submitted values.
+type ValidationIssue struct {
+	Reason     string
+	Field      *string
+	Constraint *string
 }
 
 // Error returns an error description.

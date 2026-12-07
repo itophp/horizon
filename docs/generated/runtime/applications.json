@@ -99,7 +99,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "accounts",
-      "version": "2.3.2",
+      "version": "2.3.3",
       "source": "system.identity",
       "runtimeCompatibility": "3.0",
       "labelKey": "admin:accounts.title",
@@ -201,6 +201,14 @@
                                 "display": "mono",
                                 "labelKey": "admin:fields.username",
                                 "name": "username"
+                              },
+                              {
+                                "display": "badges",
+                                "emptyKey": "admin:fields.unassigned",
+                                "itemTextField": "departmentName",
+                                "labelKey": "admin:departmentAssignments.departments",
+                                "name": "memberships",
+                                "permission": "identity.departments.read"
                               },
                               {
                                 "display": "status",
@@ -2274,6 +2282,14 @@
                                 "mode": "view"
                               },
                               {
+                                "icon": "network",
+                                "labelKey": "admin:departmentAssignments.departments",
+                                "mode": "membership",
+                                "owner": "account",
+                                "permission": "identity.departments.read",
+                                "reference": "departments"
+                              },
+                              {
                                 "icon": "pencil",
                                 "labelKey": "admin:actions.edit",
                                 "mode": "edit",
@@ -2333,7 +2349,91 @@
                               "param": "status"
                             }
                           },
-                          "data": "$directory"
+                          "data": "$directory",
+                          "events": [
+                            {
+                              "idempotencyKey": {
+                                "kind": "path",
+                                "path": "event.requestId",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              },
+                              "event": "addMembership",
+                              "action": "invoke",
+                              "target": "identity.departmentMembership.add@1.0.0",
+                              "payload": {
+                                "kind": "object",
+                                "path": "",
+                                "literal": "",
+                                "items": [],
+                                "fields": [
+                                  {
+                                    "target": "accountId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.accountId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  },
+                                  {
+                                    "target": "departmentId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.departmentId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  }
+                                ]
+                              },
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false}},\"required\":[\"accountId\",\"departmentId\"],\"additionalProperties\":false}"
+                            },
+                            {
+                              "idempotencyKey": {
+                                "kind": "path",
+                                "path": "event.requestId",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              },
+                              "event": "removeMembership",
+                              "action": "invoke",
+                              "target": "identity.departmentMembership.remove@1.0.0",
+                              "payload": {
+                                "kind": "object",
+                                "path": "",
+                                "literal": "",
+                                "items": [],
+                                "fields": [
+                                  {
+                                    "target": "accountId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.accountId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  },
+                                  {
+                                    "target": "departmentId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.departmentId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  }
+                                ]
+                              },
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false}},\"required\":[\"accountId\",\"departmentId\"],\"additionalProperties\":false}"
+                            }
+                          ]
                         }
                       }
                     ]
@@ -2389,7 +2489,7 @@
         },
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false}},\"required\":[\"id\",\"memberships\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"fullName\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"fullName\",\"id\",\"memberships\",\"username\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
           "permission": "identity.departments.read",
           "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
           "id": "protocol.department.options",
@@ -2438,7 +2538,7 @@
         }
       ]
     },
-    "pluginVersion": "2.3.2",
+    "pluginVersion": "2.3.3",
     "navigation": [
       {
         "pageId": "accounts.console",
@@ -2448,8 +2548,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "accounts",
-    "version": "2.3.2",
-    "metadataVersion": "38536d3cd5561d8e5cbd5f0ae48f07698f2420495f59cab14dff3f97050e6f57",
+    "version": "2.3.3",
+    "metadataVersion": "1b8db0da0644dddf46383dd004d45f691c1c86fa1d9aa7281b08f243fa132104",
     "source": "system.identity",
     "runtimeCompatibility": "3.0",
     "labelKey": "admin:accounts.title",
@@ -6893,7 +6993,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "ai-settings",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "source": "builtin:ai-settings",
       "runtimeCompatibility": "3.0",
       "labelKey": "governance:aiSettings.title",
@@ -7061,7 +7161,7 @@
                                                                   {
                                                                     "kind": "literal",
                                                                     "path": "",
-                                                                    "literal": "\"aiConfig:update\"",
+                                                                    "literal": "\"ai.config.save\"",
                                                                     "items": [],
                                                                     "fields": []
                                                                   },
@@ -7097,7 +7197,7 @@
                                                               {
                                                                 "kind": "literal",
                                                                 "path": "",
-                                                                "literal": "\"aiConfig:update\"",
+                                                                "literal": "\"ai.config.save\"",
                                                                 "items": [],
                                                                 "fields": []
                                                               },
@@ -7228,7 +7328,7 @@
                                                                   {
                                                                     "kind": "literal",
                                                                     "path": "",
-                                                                    "literal": "\"aiConfig:update\"",
+                                                                    "literal": "\"ai.config.save\"",
                                                                     "items": [],
                                                                     "fields": []
                                                                   },
@@ -7264,7 +7364,7 @@
                                                               {
                                                                 "kind": "literal",
                                                                 "path": "",
-                                                                "literal": "\"aiConfig:update\"",
+                                                                "literal": "\"ai.config.save\"",
                                                                 "items": [],
                                                                 "fields": []
                                                               },
@@ -7395,7 +7495,7 @@
                                                                   {
                                                                     "kind": "literal",
                                                                     "path": "",
-                                                                    "literal": "\"aiConfig:update\"",
+                                                                    "literal": "\"ai.config.save\"",
                                                                     "items": [],
                                                                     "fields": []
                                                                   },
@@ -7431,7 +7531,7 @@
                                                               {
                                                                 "kind": "literal",
                                                                 "path": "",
-                                                                "literal": "\"aiConfig:update\"",
+                                                                "literal": "\"ai.config.save\"",
                                                                 "items": [],
                                                                 "fields": []
                                                               },
@@ -7646,7 +7746,7 @@
                                                                   {
                                                                     "kind": "literal",
                                                                     "path": "",
-                                                                    "literal": "\"aiConfig:update\"",
+                                                                    "literal": "\"ai.config.save\"",
                                                                     "items": [],
                                                                     "fields": []
                                                                   },
@@ -7768,7 +7868,6 @@
                                                             "labelKey": "governance:groups.knowledge"
                                                           }
                                                         ],
-                                                        "invalidKey": "governance:invalid",
                                                         "noChangesKey": "governance:noChanges",
                                                         "operationLabelKey": "governance:fieldOperation",
                                                         "resetLabelKey": "governance:resetDefault",
@@ -7788,7 +7887,7 @@
                                                               {
                                                                 "kind": "literal",
                                                                 "path": "",
-                                                                "literal": "\"aiConfig:update\"",
+                                                                "literal": "\"ai.config.save\"",
                                                                 "items": [],
                                                                 "fields": []
                                                               },
@@ -11857,7 +11956,7 @@
                                                             "items": [],
                                                             "fields": []
                                                           },
-                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"allTools\":{\"type\":\"boolean\",\"additionalProperties\":false},\"baseRevision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false},\"contextSources\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"workspace\",\"entities\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"id\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"additionalProperties\":false},\"instruction\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000,\"additionalProperties\":false},\"maxIterations\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":12,\"additionalProperties\":false},\"modelProfile\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":0,\"maxItems\":24,\"additionalProperties\":false}},\"required\":[\"instruction\",\"maxIterations\",\"modelProfile\",\"tools\",\"baseRevision\"],\"additionalProperties\":false}"
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"allTools\":{\"type\":\"boolean\",\"additionalProperties\":false},\"baseRevision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false},\"contextSources\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"workspace\",\"entities\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"id\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"additionalProperties\":false},\"instruction\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000,\"additionalProperties\":false},\"maxIterations\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":12,\"additionalProperties\":false},\"modelProfile\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":0,\"maxItems\":256,\"additionalProperties\":false}},\"required\":[\"instruction\",\"maxIterations\",\"modelProfile\",\"tools\",\"baseRevision\"],\"additionalProperties\":false}"
                                                         }
                                                       ]
                                                     }
@@ -11933,9 +12032,9 @@
       "providers": [
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"agentBindings\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"ref\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":75,\"additionalProperties\":false},\"slot\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":160,\"additionalProperties\":false}},\"required\":[\"ref\",\"slot\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agentOptions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"ref\":{\"type\":\"string\",\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":256,\"additionalProperties\":false}},\"required\":[\"name\",\"ref\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agentToolOptions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"title\":{\"type\":\"string\",\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"name\",\"title\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agents\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"allTools\":{\"type\":\"boolean\",\"additionalProperties\":false},\"contextSources\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"workspace\",\"entities\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"id\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"additionalProperties\":false},\"instruction\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000,\"additionalProperties\":false},\"maxIterations\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":12,\"additionalProperties\":false},\"modelProfile\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":0,\"maxItems\":24,\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":256,\"additionalProperties\":false}},\"required\":[\"id\",\"instruction\",\"maxIterations\",\"modelProfile\",\"tools\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"embeddingModels\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"additionalProperties\":false},\"label\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"label\"],\"additionalProperties\":false},\"additionalProperties\":false},\"entries\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"configured\":{\"type\":\"boolean\",\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"additionalProperties\":false},\"overridden\":{\"type\":\"boolean\",\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"configured\",\"key\",\"overridden\",\"value\"],\"additionalProperties\":false},\"additionalProperties\":false},\"revision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false}},\"required\":[\"entries\",\"revision\"],\"additionalProperties\":false}",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"agentBindings\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"ref\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":75,\"additionalProperties\":false},\"slot\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":160,\"additionalProperties\":false}},\"required\":[\"ref\",\"slot\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agentOptions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"ref\":{\"type\":\"string\",\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":256,\"additionalProperties\":false}},\"required\":[\"name\",\"ref\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agentToolLimit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":256,\"additionalProperties\":false},\"agentToolOptions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"application\":{\"type\":\"string\",\"additionalProperties\":false},\"applicationLabelKey\":{\"type\":\"string\",\"additionalProperties\":false},\"module\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"title\":{\"type\":\"string\",\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"application\",\"applicationLabelKey\",\"module\",\"name\",\"title\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"agents\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"allTools\":{\"type\":\"boolean\",\"additionalProperties\":false},\"contextSources\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"workspace\",\"entities\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":2,\"additionalProperties\":false},\"id\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":64,\"additionalProperties\":false},\"instruction\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4000,\"additionalProperties\":false},\"maxIterations\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":12,\"additionalProperties\":false},\"modelProfile\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"tools\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":0,\"maxItems\":256,\"additionalProperties\":false},\"version\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":256,\"additionalProperties\":false}},\"required\":[\"id\",\"instruction\",\"maxIterations\",\"modelProfile\",\"tools\",\"version\"],\"additionalProperties\":false},\"additionalProperties\":false},\"embeddingModels\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"additionalProperties\":false},\"label\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"label\"],\"additionalProperties\":false},\"additionalProperties\":false},\"entries\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"configured\":{\"type\":\"boolean\",\"additionalProperties\":false},\"key\":{\"type\":\"string\",\"additionalProperties\":false},\"overridden\":{\"type\":\"boolean\",\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"configured\",\"key\",\"overridden\",\"value\"],\"additionalProperties\":false},\"additionalProperties\":false},\"revision\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false}},\"required\":[\"entries\",\"revision\"],\"additionalProperties\":false}",
           "permission": "ai.config.read",
-          "inputSchema": "{\"type\":\"object\",\"properties\":{\"agentSearch\":{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"selected\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":75,\"additionalProperties\":false}},\"additionalProperties\":false},\"toolSearch\":{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"refs\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":1,\"maxItems\":24,\"additionalProperties\":false}},\"additionalProperties\":false}},\"additionalProperties\":false}",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"agentSearch\":{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"selected\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":75,\"additionalProperties\":false}},\"additionalProperties\":false},\"toolSearch\":{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":120,\"additionalProperties\":false},\"refs\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":120,\"additionalProperties\":false},\"minItems\":1,\"maxItems\":256,\"additionalProperties\":false}},\"additionalProperties\":false}},\"additionalProperties\":false}",
           "id": "ai-configuration",
           "capability": {
             "name": "ai.config.read",
@@ -12001,11 +12100,11 @@
         }
       ]
     },
-    "pluginVersion": "1.0.8",
+    "pluginVersion": "1.0.9",
     "schemaVersion": "3.0",
     "id": "ai-settings",
-    "version": "1.0.8",
-    "metadataVersion": "2ee2f2ab563c3993a3045437b715e71ca1cd534c6793f9b631745f3e64474e65",
+    "version": "1.0.9",
+    "metadataVersion": "f2c24a0f41a1fa64c2c0789ece10095d68cd2774aa204c870751122b1a8b7ca8",
     "source": "builtin:ai-settings",
     "runtimeCompatibility": "3.0",
     "labelKey": "governance:aiSettings.title",
@@ -12020,7 +12119,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "ai-usage",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "source": "builtin:ai-usage",
       "runtimeCompatibility": "3.0",
       "labelKey": "ai:usage.title",
@@ -12036,18 +12135,372 @@
           "root": {
             "type": "layout",
             "layout": {
-              "id": "ai-usage-root",
+              "id": "usage-root",
               "kind": "grid",
               "props": {
                 "gridColumns": 12,
                 "gap": "16px",
                 "width": "full"
               },
+              "data": [
+                {
+                  "id": "_usageInput",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                },
+                {
+                  "enabledWhen": {
+                    "kind": "exists",
+                    "path": "",
+                    "literal": "",
+                    "items": [
+                      {
+                        "kind": "path",
+                        "path": "data._usageInput.from",
+                        "literal": "",
+                        "items": [],
+                        "fields": []
+                      }
+                    ],
+                    "fields": []
+                  },
+                  "nonBlocking": true,
+                  "id": "summary",
+                  "provider": "summary",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                },
+                {
+                  "enabledWhen": {
+                    "kind": "and",
+                    "path": "",
+                    "literal": "",
+                    "items": [
+                      {
+                        "kind": "exists",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.from",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      },
+                      {
+                        "kind": "eq",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.view",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          },
+                          {
+                            "kind": "literal",
+                            "path": "",
+                            "literal": "\"overview\"",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      }
+                    ],
+                    "fields": []
+                  },
+                  "nonBlocking": true,
+                  "id": "_series",
+                  "provider": "series",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                },
+                {
+                  "enabledWhen": {
+                    "kind": "and",
+                    "path": "",
+                    "literal": "",
+                    "items": [
+                      {
+                        "kind": "exists",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.from",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      },
+                      {
+                        "kind": "or",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "eq",
+                            "path": "",
+                            "literal": "",
+                            "items": [
+                              {
+                                "kind": "path",
+                                "path": "data._usageInput.view",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              },
+                              {
+                                "kind": "literal",
+                                "path": "",
+                                "literal": "\"overview\"",
+                                "items": [],
+                                "fields": []
+                              }
+                            ],
+                            "fields": []
+                          },
+                          {
+                            "kind": "eq",
+                            "path": "",
+                            "literal": "",
+                            "items": [
+                              {
+                                "kind": "path",
+                                "path": "data._usageInput.view",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              },
+                              {
+                                "kind": "literal",
+                                "path": "",
+                                "literal": "\"rankings\"",
+                                "items": [],
+                                "fields": []
+                              }
+                            ],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      }
+                    ],
+                    "fields": []
+                  },
+                  "nonBlocking": true,
+                  "id": "_ranking",
+                  "provider": "ranking",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                },
+                {
+                  "enabledWhen": {
+                    "kind": "and",
+                    "path": "",
+                    "literal": "",
+                    "items": [
+                      {
+                        "kind": "exists",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.from",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      },
+                      {
+                        "kind": "eq",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.view",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          },
+                          {
+                            "kind": "literal",
+                            "path": "",
+                            "literal": "\"overview\"",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      }
+                    ],
+                    "fields": []
+                  },
+                  "nonBlocking": true,
+                  "id": "_distribution",
+                  "provider": "distribution",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                },
+                {
+                  "enabledWhen": {
+                    "kind": "and",
+                    "path": "",
+                    "literal": "",
+                    "items": [
+                      {
+                        "kind": "exists",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.from",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      },
+                      {
+                        "kind": "eq",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.view",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          },
+                          {
+                            "kind": "literal",
+                            "path": "",
+                            "literal": "\"runsTab\"",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      }
+                    ],
+                    "fields": []
+                  },
+                  "nonBlocking": true,
+                  "id": "_runs",
+                  "provider": "runs",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                },
+                {
+                  "enabledWhen": {
+                    "kind": "and",
+                    "path": "",
+                    "literal": "",
+                    "items": [
+                      {
+                        "kind": "exists",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.from",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      },
+                      {
+                        "kind": "eq",
+                        "path": "",
+                        "literal": "",
+                        "items": [
+                          {
+                            "kind": "path",
+                            "path": "data._usageInput.view",
+                            "literal": "",
+                            "items": [],
+                            "fields": []
+                          },
+                          {
+                            "kind": "literal",
+                            "path": "",
+                            "literal": "\"requestsTab\"",
+                            "items": [],
+                            "fields": []
+                          }
+                        ],
+                        "fields": []
+                      }
+                    ],
+                    "fields": []
+                  },
+                  "nonBlocking": true,
+                  "id": "_requests",
+                  "provider": "requests",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                }
+              ],
               "children": [
                 {
                   "type": "layout",
                   "layout": {
-                    "id": "ai-usage-heading-layout",
+                    "id": "usage-heading-layout",
                     "kind": "grid",
                     "props": {
                       "columnSpan": 12
@@ -12056,11 +12509,10 @@
                       {
                         "type": "component",
                         "component": {
-                          "id": "ai-usage-heading",
+                          "id": "usage-heading",
                           "kind": "page-heading",
                           "version": "1.0",
                           "props": {
-                            "subtitleKey": "",
                             "titleKey": "ai:usage.title"
                           }
                         }
@@ -12071,7 +12523,7 @@
                 {
                   "type": "layout",
                   "layout": {
-                    "id": "ai-usage-dashboard-layout",
+                    "id": "usage-filters-layout",
                     "kind": "grid",
                     "props": {
                       "columnSpan": 12
@@ -12080,10 +12532,559 @@
                       {
                         "type": "component",
                         "component": {
-                          "id": "ai-usage-dashboard",
-                          "kind": "ai-usage-dashboard",
+                          "id": "usage-filters",
+                          "kind": "ai-usage-filters",
                           "version": "1.0",
-                          "props": {}
+                          "props": {},
+                          "events": [
+                            {
+                              "event": "change",
+                              "action": "setData",
+                              "target": "_usageInput",
+                              "payload": {
+                                "kind": "",
+                                "path": "",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              }
+                            },
+                            {
+                              "event": "export",
+                              "action": "invoke",
+                              "target": "ai.usage.export@1.0.0",
+                              "payload": {
+                                "kind": "",
+                                "path": "",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              },
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"agent\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"agentOnly\":{\"type\":\"boolean\",\"additionalProperties\":false},\"agentVersion\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":300,\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"scope\":{\"type\":\"string\",\"enum\":[\"own\",\"workspace\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"running\",\"succeeded\",\"failed\",\"cancelled\",\"incomplete\"],\"additionalProperties\":false},\"to\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"zone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false}},\"required\":[\"from\",\"to\",\"zone\"],\"additionalProperties\":false}"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "usage-views-layout",
+                    "kind": "grid",
+                    "props": {
+                      "columnSpan": 12
+                    },
+                    "children": [
+                      {
+                        "type": "component",
+                        "component": {
+                          "content": {
+                            "id": "usage-tab-panels",
+                            "kind": "grid",
+                            "props": {},
+                            "children": [
+                              {
+                                "type": "layout",
+                                "layout": {
+                                  "id": "usage-tab-overview-layout",
+                                  "kind": "grid",
+                                  "props": {},
+                                  "children": [
+                                    {
+                                      "type": "component",
+                                      "component": {
+                                        "content": {
+                                          "id": "usage-content-overview",
+                                          "kind": "grid",
+                                          "props": {
+                                            "gap": "16px"
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "id": "usage-metrics-layout",
+                                                "kind": "grid",
+                                                "props": {},
+                                                "children": [
+                                                  {
+                                                    "type": "component",
+                                                    "component": {
+                                                      "id": "usage-metrics",
+                                                      "kind": "ai-usage-metrics",
+                                                      "version": "1.0",
+                                                      "props": {},
+                                                      "data": "$summary"
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "visible": {
+                                                  "kind": "or",
+                                                  "path": "",
+                                                  "literal": "",
+                                                  "items": [
+                                                    {
+                                                      "kind": "in",
+                                                      "path": "",
+                                                      "literal": "",
+                                                      "items": [
+                                                        {
+                                                          "kind": "literal",
+                                                          "path": "",
+                                                          "literal": "\"ai.usage.series\"",
+                                                          "items": [],
+                                                          "fields": []
+                                                        },
+                                                        {
+                                                          "kind": "path",
+                                                          "path": "context.permissions",
+                                                          "literal": "",
+                                                          "items": [],
+                                                          "fields": []
+                                                        }
+                                                      ],
+                                                      "fields": []
+                                                    },
+                                                    {
+                                                      "kind": "in",
+                                                      "path": "",
+                                                      "literal": "",
+                                                      "items": [
+                                                        {
+                                                          "kind": "literal",
+                                                          "path": "",
+                                                          "literal": "\"ai.usage.breakdown\"",
+                                                          "items": [],
+                                                          "fields": []
+                                                        },
+                                                        {
+                                                          "kind": "path",
+                                                          "path": "context.permissions",
+                                                          "literal": "",
+                                                          "items": [],
+                                                          "fields": []
+                                                        }
+                                                      ],
+                                                      "fields": []
+                                                    }
+                                                  ],
+                                                  "fields": []
+                                                },
+                                                "id": "overview-charts",
+                                                "kind": "grid",
+                                                "props": {
+                                                  "columns": "minmax(0, 1fr)",
+                                                  "gap": "16px",
+                                                  "responsive": {
+                                                    "xl": {
+                                                      "columns": "repeat(auto-fit, minmax(min(100%, 30rem), 1fr))"
+                                                    }
+                                                  }
+                                                },
+                                                "children": [
+                                                  {
+                                                    "type": "layout",
+                                                    "layout": {
+                                                      "visible": {
+                                                        "kind": "in",
+                                                        "path": "",
+                                                        "literal": "",
+                                                        "items": [
+                                                          {
+                                                            "kind": "literal",
+                                                            "path": "",
+                                                            "literal": "\"ai.usage.series\"",
+                                                            "items": [],
+                                                            "fields": []
+                                                          },
+                                                          {
+                                                            "kind": "path",
+                                                            "path": "context.permissions",
+                                                            "literal": "",
+                                                            "items": [],
+                                                            "fields": []
+                                                          }
+                                                        ],
+                                                        "fields": []
+                                                      },
+                                                      "id": "usage-trend-layout",
+                                                      "kind": "grid",
+                                                      "props": {},
+                                                      "children": [
+                                                        {
+                                                          "type": "component",
+                                                          "component": {
+                                                            "id": "usage-trend",
+                                                            "kind": "ai-usage-trend",
+                                                            "version": "1.0",
+                                                            "props": {},
+                                                            "data": "$_series"
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  {
+                                                    "type": "layout",
+                                                    "layout": {
+                                                      "visible": {
+                                                        "kind": "in",
+                                                        "path": "",
+                                                        "literal": "",
+                                                        "items": [
+                                                          {
+                                                            "kind": "literal",
+                                                            "path": "",
+                                                            "literal": "\"ai.usage.breakdown\"",
+                                                            "items": [],
+                                                            "fields": []
+                                                          },
+                                                          {
+                                                            "kind": "path",
+                                                            "path": "context.permissions",
+                                                            "literal": "",
+                                                            "items": [],
+                                                            "fields": []
+                                                          }
+                                                        ],
+                                                        "fields": []
+                                                      },
+                                                      "id": "usage-top-agents-layout",
+                                                      "kind": "grid",
+                                                      "props": {},
+                                                      "children": [
+                                                        {
+                                                          "type": "component",
+                                                          "component": {
+                                                            "id": "usage-top-agents",
+                                                            "kind": "ai-usage-top-agents",
+                                                            "version": "1.0",
+                                                            "props": {},
+                                                            "data": "$_ranking"
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "visible": {
+                                                  "kind": "in",
+                                                  "path": "",
+                                                  "literal": "",
+                                                  "items": [
+                                                    {
+                                                      "kind": "literal",
+                                                      "path": "",
+                                                      "literal": "\"ai.usage.breakdown\"",
+                                                      "items": [],
+                                                      "fields": []
+                                                    },
+                                                    {
+                                                      "kind": "path",
+                                                      "path": "context.permissions",
+                                                      "literal": "",
+                                                      "items": [],
+                                                      "fields": []
+                                                    }
+                                                  ],
+                                                  "fields": []
+                                                },
+                                                "id": "usage-distribution-layout",
+                                                "kind": "grid",
+                                                "props": {},
+                                                "children": [
+                                                  {
+                                                    "type": "component",
+                                                    "component": {
+                                                      "id": "usage-distribution",
+                                                      "kind": "ai-usage-distribution",
+                                                      "version": "1.0",
+                                                      "props": {},
+                                                      "data": "$_distribution"
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "id": "usage-tab-overview",
+                                        "kind": "layout-tab-panel",
+                                        "version": "1.0",
+                                        "props": {
+                                          "tab": "overview"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "layout",
+                                "layout": {
+                                  "id": "usage-tab-rankings-layout",
+                                  "kind": "grid",
+                                  "props": {},
+                                  "children": [
+                                    {
+                                      "type": "component",
+                                      "component": {
+                                        "content": {
+                                          "id": "usage-content-rankings",
+                                          "kind": "grid",
+                                          "props": {
+                                            "gap": "16px"
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "visible": {
+                                                  "kind": "in",
+                                                  "path": "",
+                                                  "literal": "",
+                                                  "items": [
+                                                    {
+                                                      "kind": "literal",
+                                                      "path": "",
+                                                      "literal": "\"ai.usage.breakdown\"",
+                                                      "items": [],
+                                                      "fields": []
+                                                    },
+                                                    {
+                                                      "kind": "path",
+                                                      "path": "context.permissions",
+                                                      "literal": "",
+                                                      "items": [],
+                                                      "fields": []
+                                                    }
+                                                  ],
+                                                  "fields": []
+                                                },
+                                                "id": "usage-rankings-layout",
+                                                "kind": "grid",
+                                                "props": {},
+                                                "children": [
+                                                  {
+                                                    "type": "component",
+                                                    "component": {
+                                                      "id": "usage-rankings",
+                                                      "kind": "ai-usage-rankings",
+                                                      "version": "1.0",
+                                                      "props": {},
+                                                      "data": "$_ranking"
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "id": "usage-tab-rankings",
+                                        "kind": "layout-tab-panel",
+                                        "version": "1.0",
+                                        "props": {
+                                          "tab": "rankings"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "layout",
+                                "layout": {
+                                  "id": "usage-tab-runsTab-layout",
+                                  "kind": "grid",
+                                  "props": {},
+                                  "children": [
+                                    {
+                                      "type": "component",
+                                      "component": {
+                                        "content": {
+                                          "id": "usage-content-runsTab",
+                                          "kind": "grid",
+                                          "props": {
+                                            "gap": "16px"
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "visible": {
+                                                  "kind": "in",
+                                                  "path": "",
+                                                  "literal": "",
+                                                  "items": [
+                                                    {
+                                                      "kind": "literal",
+                                                      "path": "",
+                                                      "literal": "\"ai.usage.breakdown\"",
+                                                      "items": [],
+                                                      "fields": []
+                                                    },
+                                                    {
+                                                      "kind": "path",
+                                                      "path": "context.permissions",
+                                                      "literal": "",
+                                                      "items": [],
+                                                      "fields": []
+                                                    }
+                                                  ],
+                                                  "fields": []
+                                                },
+                                                "id": "usage-runs-layout",
+                                                "kind": "grid",
+                                                "props": {},
+                                                "children": [
+                                                  {
+                                                    "type": "component",
+                                                    "component": {
+                                                      "id": "usage-runs",
+                                                      "kind": "ai-usage-runs",
+                                                      "version": "1.0",
+                                                      "props": {},
+                                                      "data": "$_runs"
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "id": "usage-tab-runsTab",
+                                        "kind": "layout-tab-panel",
+                                        "version": "1.0",
+                                        "props": {
+                                          "tab": "runsTab"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "layout",
+                                "layout": {
+                                  "id": "usage-tab-requestsTab-layout",
+                                  "kind": "grid",
+                                  "props": {},
+                                  "children": [
+                                    {
+                                      "type": "component",
+                                      "component": {
+                                        "content": {
+                                          "id": "usage-content-requestsTab",
+                                          "kind": "grid",
+                                          "props": {
+                                            "gap": "16px"
+                                          },
+                                          "children": [
+                                            {
+                                              "type": "layout",
+                                              "layout": {
+                                                "visible": {
+                                                  "kind": "in",
+                                                  "path": "",
+                                                  "literal": "",
+                                                  "items": [
+                                                    {
+                                                      "kind": "literal",
+                                                      "path": "",
+                                                      "literal": "\"ai.usage.list\"",
+                                                      "items": [],
+                                                      "fields": []
+                                                    },
+                                                    {
+                                                      "kind": "path",
+                                                      "path": "context.permissions",
+                                                      "literal": "",
+                                                      "items": [],
+                                                      "fields": []
+                                                    }
+                                                  ],
+                                                  "fields": []
+                                                },
+                                                "id": "usage-requests-layout",
+                                                "kind": "grid",
+                                                "props": {},
+                                                "children": [
+                                                  {
+                                                    "type": "component",
+                                                    "component": {
+                                                      "id": "usage-requests",
+                                                      "kind": "ai-usage-requests",
+                                                      "version": "1.0",
+                                                      "props": {},
+                                                      "data": "$_requests"
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "id": "usage-tab-requestsTab",
+                                        "kind": "layout-tab-panel",
+                                        "version": "1.0",
+                                        "props": {
+                                          "tab": "requestsTab"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "id": "usage-views",
+                          "kind": "layout-tabs",
+                          "version": "1.0",
+                          "props": {
+                            "labelKey": "ai:usage.title",
+                            "param": "view",
+                            "resetParams": [
+                              "bucketFrom",
+                              "bucketTo",
+                              "runRef",
+                              "runPage",
+                              "requestCursors",
+                              "requestSort"
+                            ],
+                            "tabs": [
+                              {
+                                "id": "overview",
+                                "labelKey": "ai:usage.overview"
+                              },
+                              {
+                                "id": "rankings",
+                                "labelKey": "ai:usage.rankings",
+                                "permission": "ai.usage.breakdown"
+                              },
+                              {
+                                "id": "runsTab",
+                                "labelKey": "ai:usage.runsTab",
+                                "permission": "ai.usage.breakdown"
+                              },
+                              {
+                                "id": "requestsTab",
+                                "labelKey": "ai:usage.requestsTab",
+                                "permission": "ai.usage.list"
+                              }
+                            ]
+                          }
                         }
                       }
                     ]
@@ -12094,7 +13095,1258 @@
           }
         }
       ],
-      "providers": [],
+      "providers": [
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"current\":{\"type\":\"object\",\"properties\":{\"averageRunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"bucket\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketEnd\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketStart\":{\"type\":\"string\",\"additionalProperties\":false},\"cacheMeasuredRequests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"cacheRate\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"additionalProperties\":false},\"cachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"dimension\":{\"type\":\"string\",\"additionalProperties\":false},\"failedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"failures\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"firstAt\":{\"type\":\"string\",\"additionalProperties\":false},\"inputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"lastAt\":{\"type\":\"string\",\"additionalProperties\":false},\"measured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"measuredRuns\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outcomes\":{\"type\":\"string\",\"additionalProperties\":false},\"outputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"p95RunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"previousTotal\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"reported\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"requests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runAgent\":{\"type\":\"string\",\"additionalProperties\":false},\"runModel\":{\"type\":\"string\",\"additionalProperties\":false},\"runOrigin\":{\"type\":\"string\",\"additionalProperties\":false},\"runScene\":{\"type\":\"string\",\"additionalProperties\":false},\"runVersion\":{\"type\":\"string\",\"additionalProperties\":false},\"runs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"totalTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"uncachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"averageRunTokens\",\"bucket\",\"dimension\",\"failedTokens\",\"failures\",\"inputMeasured\",\"inputTokens\",\"measured\",\"measuredRuns\",\"outputMeasured\",\"outputTokens\",\"p95RunTokens\",\"reported\",\"requests\",\"runs\",\"totalTokens\",\"version\"],\"additionalProperties\":false},\"legacy\":{\"type\":\"object\",\"properties\":{\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false}},\"required\":[\"inputTokens\",\"outputTokens\",\"runs\"],\"additionalProperties\":false},\"previous\":{\"type\":\"object\",\"properties\":{\"averageRunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"bucket\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketEnd\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketStart\":{\"type\":\"string\",\"additionalProperties\":false},\"cacheMeasuredRequests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"cacheRate\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"additionalProperties\":false},\"cachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"dimension\":{\"type\":\"string\",\"additionalProperties\":false},\"failedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"failures\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"firstAt\":{\"type\":\"string\",\"additionalProperties\":false},\"inputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"lastAt\":{\"type\":\"string\",\"additionalProperties\":false},\"measured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"measuredRuns\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outcomes\":{\"type\":\"string\",\"additionalProperties\":false},\"outputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"p95RunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"previousTotal\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"reported\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"requests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runAgent\":{\"type\":\"string\",\"additionalProperties\":false},\"runModel\":{\"type\":\"string\",\"additionalProperties\":false},\"runOrigin\":{\"type\":\"string\",\"additionalProperties\":false},\"runScene\":{\"type\":\"string\",\"additionalProperties\":false},\"runVersion\":{\"type\":\"string\",\"additionalProperties\":false},\"runs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"totalTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"uncachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"averageRunTokens\",\"bucket\",\"dimension\",\"failedTokens\",\"failures\",\"inputMeasured\",\"inputTokens\",\"measured\",\"measuredRuns\",\"outputMeasured\",\"outputTokens\",\"p95RunTokens\",\"reported\",\"requests\",\"runs\",\"totalTokens\",\"version\"],\"additionalProperties\":false},\"workspaceAvailable\":{\"type\":\"boolean\",\"additionalProperties\":false}},\"required\":[\"current\",\"previous\",\"workspaceAvailable\"],\"additionalProperties\":false}",
+          "permission": "ai.usage.summary",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"agent\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"agentOnly\":{\"type\":\"boolean\",\"additionalProperties\":false},\"agentVersion\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":300,\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"scope\":{\"type\":\"string\",\"enum\":[\"own\",\"workspace\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"running\",\"succeeded\",\"failed\",\"cancelled\",\"incomplete\"],\"additionalProperties\":false},\"to\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"zone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false}},\"required\":[\"from\",\"to\",\"zone\"],\"additionalProperties\":false}",
+          "id": "summary",
+          "capability": {
+            "name": "ai.usage.summary",
+            "version": "1.0.0"
+          },
+          "input": [
+            {
+              "target": "from",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.from",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "to",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.to",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "zone",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.zone",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scope",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scope",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentOnly",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentOnly",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agent",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agent",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentVersion",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentVersion",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "origin",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.origin",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "model",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.model",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "provider",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.provider",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scene",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scene",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "status",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.status",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "usageStatus",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.usageStatus",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "runRef",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.runRef",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "accountId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.accountId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "departmentId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.departmentId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "organizationId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.organizationId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            }
+          ],
+          "resultPath": "",
+          "keyField": "current",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
+        },
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"hasMore\":{\"type\":\"boolean\",\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"averageRunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"bucket\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketEnd\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketStart\":{\"type\":\"string\",\"additionalProperties\":false},\"cacheMeasuredRequests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"cacheRate\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"additionalProperties\":false},\"cachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"dimension\":{\"type\":\"string\",\"additionalProperties\":false},\"failedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"failures\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"firstAt\":{\"type\":\"string\",\"additionalProperties\":false},\"inputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"lastAt\":{\"type\":\"string\",\"additionalProperties\":false},\"measured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"measuredRuns\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outcomes\":{\"type\":\"string\",\"additionalProperties\":false},\"outputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"p95RunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"previousTotal\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"reported\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"requests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runAgent\":{\"type\":\"string\",\"additionalProperties\":false},\"runModel\":{\"type\":\"string\",\"additionalProperties\":false},\"runOrigin\":{\"type\":\"string\",\"additionalProperties\":false},\"runScene\":{\"type\":\"string\",\"additionalProperties\":false},\"runVersion\":{\"type\":\"string\",\"additionalProperties\":false},\"runs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"totalTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"uncachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"averageRunTokens\",\"bucket\",\"dimension\",\"failedTokens\",\"failures\",\"inputMeasured\",\"inputTokens\",\"measured\",\"measuredRuns\",\"outputMeasured\",\"outputTokens\",\"p95RunTokens\",\"reported\",\"requests\",\"runs\",\"totalTokens\",\"version\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":500,\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
+          "permission": "ai.usage.series",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"agent\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"agentOnly\":{\"type\":\"boolean\",\"additionalProperties\":false},\"agentVersion\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"grain\":{\"type\":\"string\",\"enum\":[\"hour\",\"day\",\"week\",\"month\"],\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":300,\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"scope\":{\"type\":\"string\",\"enum\":[\"own\",\"workspace\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"running\",\"succeeded\",\"failed\",\"cancelled\",\"incomplete\"],\"additionalProperties\":false},\"to\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"zone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false}},\"required\":[\"from\",\"to\",\"zone\"],\"additionalProperties\":false}",
+          "id": "series",
+          "capability": {
+            "name": "ai.usage.series",
+            "version": "1.0.0"
+          },
+          "input": [
+            {
+              "target": "from",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.from",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "to",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.to",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "zone",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.zone",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scope",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scope",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentOnly",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentOnly",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agent",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agent",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentVersion",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentVersion",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "origin",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.origin",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "model",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.model",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "provider",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.provider",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scene",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scene",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "status",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.status",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "usageStatus",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.usageStatus",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "runRef",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.runRef",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "accountId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.accountId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "departmentId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.departmentId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "organizationId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.organizationId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "grain",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.grain",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            }
+          ],
+          "resultPath": "",
+          "keyField": "bucket",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
+        },
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"hasMore\":{\"type\":\"boolean\",\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"averageRunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"bucket\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketEnd\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketStart\":{\"type\":\"string\",\"additionalProperties\":false},\"cacheMeasuredRequests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"cacheRate\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"additionalProperties\":false},\"cachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"dimension\":{\"type\":\"string\",\"additionalProperties\":false},\"failedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"failures\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"firstAt\":{\"type\":\"string\",\"additionalProperties\":false},\"inputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"lastAt\":{\"type\":\"string\",\"additionalProperties\":false},\"measured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"measuredRuns\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outcomes\":{\"type\":\"string\",\"additionalProperties\":false},\"outputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"p95RunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"previousTotal\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"reported\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"requests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runAgent\":{\"type\":\"string\",\"additionalProperties\":false},\"runModel\":{\"type\":\"string\",\"additionalProperties\":false},\"runOrigin\":{\"type\":\"string\",\"additionalProperties\":false},\"runScene\":{\"type\":\"string\",\"additionalProperties\":false},\"runVersion\":{\"type\":\"string\",\"additionalProperties\":false},\"runs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"totalTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"uncachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"averageRunTokens\",\"bucket\",\"dimension\",\"failedTokens\",\"failures\",\"inputMeasured\",\"inputTokens\",\"measured\",\"measuredRuns\",\"outputMeasured\",\"outputTokens\",\"p95RunTokens\",\"reported\",\"requests\",\"runs\",\"totalTokens\",\"version\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":500,\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
+          "permission": "ai.usage.breakdown",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"agent\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"agentOnly\":{\"type\":\"boolean\",\"additionalProperties\":false},\"agentVersion\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"group\":{\"type\":\"string\",\"enum\":[\"agent\",\"version\",\"origin\",\"model\",\"run\"],\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":300,\"additionalProperties\":false},\"offset\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100000,\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"scope\":{\"type\":\"string\",\"enum\":[\"own\",\"workspace\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"running\",\"succeeded\",\"failed\",\"cancelled\",\"incomplete\"],\"additionalProperties\":false},\"to\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"zone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false}},\"required\":[\"from\",\"to\",\"zone\"],\"additionalProperties\":false}",
+          "id": "ranking",
+          "capability": {
+            "name": "ai.usage.breakdown",
+            "version": "1.0.0"
+          },
+          "input": [
+            {
+              "target": "from",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.from",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "to",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.to",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "zone",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.zone",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scope",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scope",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentOnly",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentOnly",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agent",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agent",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentVersion",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentVersion",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "origin",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.origin",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "model",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.model",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "provider",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.provider",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scene",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scene",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "status",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.status",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "usageStatus",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.usageStatus",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "runRef",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.runRef",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "accountId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.accountId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "departmentId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.departmentId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "organizationId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.organizationId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "group",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.rankGroup",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "limit",
+              "value": {
+                "kind": "literal",
+                "path": "",
+                "literal": "50",
+                "items": [],
+                "fields": []
+              }
+            }
+          ],
+          "resultPath": "",
+          "keyField": "dimension",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
+        },
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"hasMore\":{\"type\":\"boolean\",\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"averageRunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"bucket\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketEnd\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketStart\":{\"type\":\"string\",\"additionalProperties\":false},\"cacheMeasuredRequests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"cacheRate\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"additionalProperties\":false},\"cachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"dimension\":{\"type\":\"string\",\"additionalProperties\":false},\"failedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"failures\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"firstAt\":{\"type\":\"string\",\"additionalProperties\":false},\"inputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"lastAt\":{\"type\":\"string\",\"additionalProperties\":false},\"measured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"measuredRuns\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outcomes\":{\"type\":\"string\",\"additionalProperties\":false},\"outputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"p95RunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"previousTotal\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"reported\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"requests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runAgent\":{\"type\":\"string\",\"additionalProperties\":false},\"runModel\":{\"type\":\"string\",\"additionalProperties\":false},\"runOrigin\":{\"type\":\"string\",\"additionalProperties\":false},\"runScene\":{\"type\":\"string\",\"additionalProperties\":false},\"runVersion\":{\"type\":\"string\",\"additionalProperties\":false},\"runs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"totalTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"uncachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"averageRunTokens\",\"bucket\",\"dimension\",\"failedTokens\",\"failures\",\"inputMeasured\",\"inputTokens\",\"measured\",\"measuredRuns\",\"outputMeasured\",\"outputTokens\",\"p95RunTokens\",\"reported\",\"requests\",\"runs\",\"totalTokens\",\"version\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":500,\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
+          "permission": "ai.usage.breakdown",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"agent\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"agentOnly\":{\"type\":\"boolean\",\"additionalProperties\":false},\"agentVersion\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"group\":{\"type\":\"string\",\"enum\":[\"agent\",\"version\",\"origin\",\"model\",\"run\"],\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":300,\"additionalProperties\":false},\"offset\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100000,\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"scope\":{\"type\":\"string\",\"enum\":[\"own\",\"workspace\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"running\",\"succeeded\",\"failed\",\"cancelled\",\"incomplete\"],\"additionalProperties\":false},\"to\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"zone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false}},\"required\":[\"from\",\"to\",\"zone\"],\"additionalProperties\":false}",
+          "id": "distribution",
+          "capability": {
+            "name": "ai.usage.breakdown",
+            "version": "1.0.0"
+          },
+          "input": [
+            {
+              "target": "from",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.from",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "to",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.to",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "zone",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.zone",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scope",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scope",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentOnly",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentOnly",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agent",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agent",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentVersion",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentVersion",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "origin",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.origin",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "model",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.model",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "provider",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.provider",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scene",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scene",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "status",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.status",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "usageStatus",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.usageStatus",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "runRef",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.runRef",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "accountId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.accountId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "departmentId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.departmentId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "organizationId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.organizationId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "group",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.distribution",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "limit",
+              "value": {
+                "kind": "literal",
+                "path": "",
+                "literal": "50",
+                "items": [],
+                "fields": []
+              }
+            }
+          ],
+          "resultPath": "",
+          "keyField": "dimension",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
+        },
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"hasMore\":{\"type\":\"boolean\",\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"averageRunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"bucket\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketEnd\":{\"type\":\"string\",\"additionalProperties\":false},\"bucketStart\":{\"type\":\"string\",\"additionalProperties\":false},\"cacheMeasuredRequests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"cacheRate\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1,\"additionalProperties\":false},\"cachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"dimension\":{\"type\":\"string\",\"additionalProperties\":false},\"failedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"failures\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"firstAt\":{\"type\":\"string\",\"additionalProperties\":false},\"inputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"lastAt\":{\"type\":\"string\",\"additionalProperties\":false},\"measured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"measuredRuns\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outcomes\":{\"type\":\"string\",\"additionalProperties\":false},\"outputMeasured\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"p95RunTokens\":{\"type\":\"number\",\"additionalProperties\":false},\"previousTotal\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"reported\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"requests\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runAgent\":{\"type\":\"string\",\"additionalProperties\":false},\"runModel\":{\"type\":\"string\",\"additionalProperties\":false},\"runOrigin\":{\"type\":\"string\",\"additionalProperties\":false},\"runScene\":{\"type\":\"string\",\"additionalProperties\":false},\"runVersion\":{\"type\":\"string\",\"additionalProperties\":false},\"runs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"totalTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"uncachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"averageRunTokens\",\"bucket\",\"dimension\",\"failedTokens\",\"failures\",\"inputMeasured\",\"inputTokens\",\"measured\",\"measuredRuns\",\"outputMeasured\",\"outputTokens\",\"p95RunTokens\",\"reported\",\"requests\",\"runs\",\"totalTokens\",\"version\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":500,\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
+          "permission": "ai.usage.breakdown",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"agent\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"agentOnly\":{\"type\":\"boolean\",\"additionalProperties\":false},\"agentVersion\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"group\":{\"type\":\"string\",\"enum\":[\"agent\",\"version\",\"origin\",\"model\",\"run\"],\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":300,\"additionalProperties\":false},\"offset\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":100000,\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"scope\":{\"type\":\"string\",\"enum\":[\"own\",\"workspace\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"running\",\"succeeded\",\"failed\",\"cancelled\",\"incomplete\"],\"additionalProperties\":false},\"to\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"zone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false}},\"required\":[\"from\",\"to\",\"zone\"],\"additionalProperties\":false}",
+          "id": "runs",
+          "capability": {
+            "name": "ai.usage.breakdown",
+            "version": "1.0.0"
+          },
+          "input": [
+            {
+              "target": "from",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.from",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "to",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.to",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "zone",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.zone",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scope",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scope",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentOnly",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentOnly",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agent",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agent",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentVersion",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentVersion",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "origin",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.origin",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "model",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.model",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "provider",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.provider",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scene",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scene",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "status",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.status",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "usageStatus",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.usageStatus",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "runRef",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.runRef",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "accountId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.accountId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "departmentId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.departmentId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "organizationId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.organizationId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "group",
+              "value": {
+                "kind": "literal",
+                "path": "",
+                "literal": "\"run\"",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "limit",
+              "value": {
+                "kind": "literal",
+                "path": "",
+                "literal": "30",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "offset",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.offset",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            }
+          ],
+          "resultPath": "",
+          "keyField": "dimension",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
+        },
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"agent\":{\"type\":\"string\",\"additionalProperties\":false},\"cachedTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"durationMs\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"finishedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"httpStatus\":{\"type\":\"integer\",\"minimum\":100,\"maximum\":599,\"additionalProperties\":false},\"id\":{\"type\":\"string\",\"additionalProperties\":false},\"inputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"invocationId\":{\"type\":\"string\",\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"additionalProperties\":false},\"modelConfiguration\":{\"type\":\"string\",\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"additionalProperties\":false},\"outputTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"additionalProperties\":false},\"reasoningTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"additionalProperties\":false},\"sessionRef\":{\"type\":\"string\",\"additionalProperties\":false},\"startedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false},\"totalTokens\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":9007199254740992,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"version\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"agent\",\"id\",\"invocationId\",\"model\",\"modelConfiguration\",\"origin\",\"provider\",\"runRef\",\"scene\",\"startedAt\",\"status\",\"usageStatus\",\"version\"],\"additionalProperties\":false},\"minItems\":0,\"maxItems\":100,\"additionalProperties\":false},\"nextCursor\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
+          "permission": "ai.usage.list",
+          "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"agent\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"agentOnly\":{\"type\":\"boolean\",\"additionalProperties\":false},\"agentVersion\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"cursor\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":500,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"from\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100,\"additionalProperties\":false},\"model\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":300,\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740992,\"additionalProperties\":false},\"origin\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":100,\"additionalProperties\":false},\"provider\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":80,\"additionalProperties\":false},\"runRef\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":160,\"additionalProperties\":false},\"scene\":{\"type\":\"string\",\"minLength\":0,\"maxLength\":500,\"additionalProperties\":false},\"scope\":{\"type\":\"string\",\"enum\":[\"own\",\"workspace\"],\"additionalProperties\":false},\"sort\":{\"type\":\"string\",\"enum\":[\"time\",\"tokens\",\"sequence\"],\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"enum\":[\"running\",\"succeeded\",\"failed\",\"cancelled\",\"incomplete\"],\"additionalProperties\":false},\"to\":{\"type\":\"string\",\"minLength\":10,\"maxLength\":40,\"additionalProperties\":false},\"usageStatus\":{\"type\":\"string\",\"enum\":[\"reported\",\"partial\",\"unknown\"],\"additionalProperties\":false},\"zone\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false}},\"required\":[\"from\",\"to\",\"zone\"],\"additionalProperties\":false}",
+          "id": "requests",
+          "capability": {
+            "name": "ai.usage.list",
+            "version": "1.0.0"
+          },
+          "input": [
+            {
+              "target": "from",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.from",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "to",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.to",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "zone",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.zone",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scope",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scope",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentOnly",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentOnly",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agent",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agent",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "agentVersion",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.agentVersion",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "origin",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.origin",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "model",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.model",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "provider",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.provider",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "scene",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.scene",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "status",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.status",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "usageStatus",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.usageStatus",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "runRef",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.runRef",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "accountId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.accountId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "departmentId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.departmentId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "organizationId",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.organizationId",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "limit",
+              "value": {
+                "kind": "literal",
+                "path": "",
+                "literal": "30",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "sort",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.sort",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            },
+            {
+              "target": "cursor",
+              "value": {
+                "kind": "path",
+                "path": "data._usageInput.cursor",
+                "literal": "",
+                "items": [],
+                "fields": []
+              }
+            }
+          ],
+          "resultPath": "",
+          "keyField": "id",
+          "labelField": "",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
+        }
+      ],
       "navigation": [
         {
           "pageId": "ai-usage.home",
@@ -12103,7 +14355,7 @@
         }
       ]
     },
-    "pluginVersion": "1.0.0",
+    "pluginVersion": "1.0.1",
     "navigation": [
       {
         "pageId": "ai-usage.home",
@@ -12113,8 +14365,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "ai-usage",
-    "version": "1.0.0",
-    "metadataVersion": "78ab86544e347929d95d3badb22ce1a0d3ad785a8ad2f97dd89cb0dcea02cda5",
+    "version": "1.0.1",
+    "metadataVersion": "b9d8ba1b5a217dbd4695c833260ba7d1ff37a3d2dc61b0b047952787b77832db",
     "source": "builtin:ai-usage",
     "runtimeCompatibility": "3.0",
     "labelKey": "ai:usage.title",
@@ -21761,7 +24013,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "example-playground",
-      "version": "1.0.0",
+      "version": "1.0.3",
       "source": "com.horizon.example",
       "runtimeCompatibility": "3.0",
       "labelKey": "capability:demo.title",
@@ -21770,6 +24022,7 @@
       "pages": [
         {
           "schemaVersion": "3.0",
+          "layoutVersion": "1.1",
           "id": "example.playground",
           "route": "/example",
           "titleKey": "capability:demo.title",
@@ -21782,6 +24035,7 @@
               "kind": "grid",
               "props": {
                 "gridColumns": 12,
+                "gap": "16px",
                 "width": "full"
               },
               "data": [
@@ -22106,7 +24360,9 @@
                           "content": {
                             "id": "workflow-example-content",
                             "kind": "grid",
-                            "props": {},
+                            "props": {
+                              "gap": "0"
+                            },
                             "children": [
                               {
                                 "type": "layout",
@@ -22158,7 +24414,7 @@
                                   "id": "run-body",
                                   "kind": "grid",
                                   "props": {
-                                    "gap": "10px",
+                                    "gap": "12px",
                                     "padding": "16px 20px"
                                   },
                                   "children": [
@@ -22166,10 +24422,18 @@
                                       "type": "layout",
                                       "layout": {
                                         "id": "run-actions",
-                                        "kind": "grid",
+                                        "kind": "stack",
                                         "props": {
-                                          "columns": "repeat(auto-fit, minmax(min(100%, 145px), max-content))",
-                                          "gap": "10px"
+                                          "gap": "12px",
+                                          "align": "center",
+                                          "direction": "row",
+                                          "wrap": "wrap",
+                                          "justifyContent": "start",
+                                          "responsive": {
+                                            "sm": {
+                                              "gap": "8px"
+                                            }
+                                          }
                                         },
                                         "children": [
                                           {
@@ -23436,7 +25700,7 @@
                                                     }
                                                   },
                                                   {
-                                                    "className": "workflow-example-hint",
+                                                    "className": "text-xs text-muted-foreground",
                                                     "labelKey": "capability:demo.fullReady",
                                                     "when": {
                                                       "fields": null,
@@ -23610,7 +25874,7 @@
                                                     }
                                                   },
                                                   {
-                                                    "className": "workflow-example-hint",
+                                                    "className": "text-xs text-muted-foreground",
                                                     "labelKey": "capability:demo.modelRequired",
                                                     "when": {
                                                       "fields": null,
@@ -24803,7 +27067,7 @@
                           "kind": "card",
                           "version": "1.0",
                           "props": {
-                            "className": "entity-card workflow-example"
+                            "className": "entity-card"
                           }
                         }
                       }
@@ -24825,7 +27089,9 @@
                           "content": {
                             "id": "records-card-content",
                             "kind": "grid",
-                            "props": {},
+                            "props": {
+                              "gap": "0"
+                            },
                             "children": [
                               {
                                 "type": "layout",
@@ -25272,7 +27538,7 @@
         },
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"additionalProperties\":true}",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"issue\":{\"type\":\"object\",\"properties\":{\"constraint\":{\"type\":\"string\",\"additionalProperties\":false},\"field\":{\"type\":\"string\",\"additionalProperties\":false},\"reason\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"reason\"],\"additionalProperties\":false}},\"additionalProperties\":true}",
           "permission": "orchestration.workflow.get",
           "inputSchema": "{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"integer\",\"minimum\":1,\"additionalProperties\":false}},\"required\":[\"runId\"],\"additionalProperties\":false}",
           "id": "run",
@@ -25321,11 +27587,11 @@
         }
       ]
     },
-    "pluginVersion": "1.0.2",
+    "pluginVersion": "1.0.3",
     "schemaVersion": "3.0",
     "id": "example-playground",
-    "version": "1.0.0",
-    "metadataVersion": "dd679cdaf66dfc84539a25eef4e6cc265761066cb97806ece75d72b07326420e",
+    "version": "1.0.3",
+    "metadataVersion": "0bd3e7c47cd5db4e22633510bc8673ccd4207cc0c7b3c6c64de30bcd029b7d9e",
     "source": "com.horizon.example",
     "runtimeCompatibility": "3.0",
     "labelKey": "capability:demo.title",
@@ -30797,7 +33063,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "organizations",
-      "version": "2.3.2",
+      "version": "2.3.3",
       "source": "system.identity",
       "runtimeCompatibility": "3.0",
       "labelKey": "admin:organizations.title",
@@ -31207,6 +33473,7 @@
                                     "field": "departmentId",
                                     "labelKey": "admin:fields.members",
                                     "name": "memberCount",
+                                    "permission": "identity.accounts.read",
                                     "reference": "accounts"
                                   },
                                   {
@@ -33748,6 +36015,14 @@
                                 },
                                 "rowActions": [
                                   {
+                                    "icon": "users",
+                                    "labelKey": "admin:departmentAssignments.members",
+                                    "mode": "membership",
+                                    "owner": "department",
+                                    "permission": "identity.accounts.read",
+                                    "reference": "accounts"
+                                  },
+                                  {
                                     "icon": "pencil",
                                     "labelKey": "admin:actions.edit",
                                     "mode": "edit",
@@ -33771,7 +36046,91 @@
                               }
                             ],
                             "param": "tab"
-                          }
+                          },
+                          "events": [
+                            {
+                              "idempotencyKey": {
+                                "kind": "path",
+                                "path": "event.requestId",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              },
+                              "event": "addMembership",
+                              "action": "invoke",
+                              "target": "identity.departmentMembership.add@1.0.0",
+                              "payload": {
+                                "kind": "object",
+                                "path": "",
+                                "literal": "",
+                                "items": [],
+                                "fields": [
+                                  {
+                                    "target": "accountId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.accountId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  },
+                                  {
+                                    "target": "departmentId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.departmentId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  }
+                                ]
+                              },
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false}},\"required\":[\"accountId\",\"departmentId\"],\"additionalProperties\":false}"
+                            },
+                            {
+                              "idempotencyKey": {
+                                "kind": "path",
+                                "path": "event.requestId",
+                                "literal": "",
+                                "items": [],
+                                "fields": []
+                              },
+                              "event": "removeMembership",
+                              "action": "invoke",
+                              "target": "identity.departmentMembership.remove@1.0.0",
+                              "payload": {
+                                "kind": "object",
+                                "path": "",
+                                "literal": "",
+                                "items": [],
+                                "fields": [
+                                  {
+                                    "target": "accountId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.accountId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  },
+                                  {
+                                    "target": "departmentId",
+                                    "value": {
+                                      "kind": "path",
+                                      "path": "event.departmentId",
+                                      "literal": "",
+                                      "items": [],
+                                      "fields": []
+                                    }
+                                  }
+                                ]
+                              },
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false}},\"required\":[\"accountId\",\"departmentId\"],\"additionalProperties\":false}"
+                            }
+                          ]
                         }
                       }
                     ]
@@ -33806,7 +36165,7 @@
         },
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false}},\"required\":[\"id\",\"memberships\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"fullName\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"fullName\",\"id\",\"memberships\",\"username\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
           "permission": "identity.departments.read",
           "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
           "id": "protocol.departments",
@@ -33827,7 +36186,7 @@
         },
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false}},\"required\":[\"id\",\"memberships\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"fullName\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"fullName\",\"id\",\"memberships\",\"username\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
           "permission": "identity.departments.read",
           "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
           "id": "protocol.department.options",
@@ -33855,7 +36214,7 @@
         }
       ]
     },
-    "pluginVersion": "2.3.2",
+    "pluginVersion": "2.3.3",
     "navigation": [
       {
         "pageId": "organizations.console",
@@ -33865,8 +36224,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "organizations",
-    "version": "2.3.2",
-    "metadataVersion": "f64326a2cc259ad1289ae35f3973d8a669f2bba580aca9b8cb5d0f24f72d1af6",
+    "version": "2.3.3",
+    "metadataVersion": "fdd4fe4c009b2d02601dbd4ad7d2acd1fbef42528cbd6f4e49f744ffd83dfe07",
     "source": "system.identity",
     "runtimeCompatibility": "3.0",
     "labelKey": "admin:organizations.title",
@@ -33881,7 +36240,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "permissions",
-      "version": "2.3.2",
+      "version": "2.3.3",
       "source": "system.identity",
       "runtimeCompatibility": "3.0",
       "labelKey": "admin:permissions.title",
@@ -38171,7 +40530,7 @@
         },
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false}},\"required\":[\"id\",\"memberships\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"fullName\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"fullName\",\"id\",\"memberships\",\"username\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
           "permission": "identity.departments.read",
           "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
           "id": "protocol.department.options",
@@ -38220,7 +40579,7 @@
         }
       ]
     },
-    "pluginVersion": "2.3.2",
+    "pluginVersion": "2.3.3",
     "navigation": [
       {
         "pageId": "permissions.console",
@@ -38230,8 +40589,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "permissions",
-    "version": "2.3.2",
-    "metadataVersion": "e8be990fc7c6f7ca2af08f0829ab0e8dab4dec8dac6bd929f1d61eab6a1a3c57",
+    "version": "2.3.3",
+    "metadataVersion": "3b492afb5c818f061637bcd46cca453eecb51679fa9c9bef68a7eca7d4b89743",
     "source": "system.identity",
     "runtimeCompatibility": "3.0",
     "labelKey": "admin:permissions.title",
@@ -54359,7 +56718,6 @@
                                                                   "labelKey": "governance:groups.files"
                                                                 }
                                                               ],
-                                                              "invalidKey": "governance:invalid",
                                                               "noChangesKey": "governance:noChanges",
                                                               "operationLabelKey": "governance:fieldOperation",
                                                               "reasonKey": "governance:reason",
@@ -55975,7 +58333,7 @@
                                                                                       {
                                                                                         "kind": "literal",
                                                                                         "path": "",
-                                                                                        "literal": "{\"defaultOffsetMinutes\":60,\"invalidKey\":\"governance:invalid\",\"labelKey\":\"governance:scheduledAt\",\"name\":\"scheduledAt\",\"required\":true,\"timeZoneKey\":\"governance:scheduleZone\",\"type\":\"datetime-local\"}",
+                                                                                        "literal": "{\"defaultOffsetMinutes\":60,\"labelKey\":\"governance:scheduledAt\",\"name\":\"scheduledAt\",\"required\":true,\"timeZoneKey\":\"governance:scheduleZone\",\"type\":\"datetime-local\"}",
                                                                                         "items": [],
                                                                                         "fields": []
                                                                                       },
@@ -59862,13 +62220,12 @@
                                                                                             {
                                                                                               "fields": [
                                                                                                 {
-                                                                                                  "fallbackKey": "governance:invalid",
                                                                                                   "format": "issue",
                                                                                                   "labelKey": "governance:importError",
                                                                                                   "labelPrefix": "governance:importErrors."
                                                                                                 }
                                                                                               ],
-                                                                                              "labelKey": "governance:invalid"
+                                                                                              "labelKey": "governance:importErrorsTitle"
                                                                                             }
                                                                                           ],
                                                                                           "rowsPath": "errors"
@@ -59994,8 +62351,8 @@
                                                                               "csv",
                                                                               "json"
                                                                             ],
-                                                                            "invalidFileKey": "governance:fileLimit",
-                                                                            "invalidReasonKey": "governance:invalid",
+                                                                            "invalidFileKey": "admin:errors.issue.maxBytes",
+                                                                            "invalidReasonKey": "admin:errors.issue.minLength",
                                                                             "maxBytes": 10485760,
                                                                             "reasonKey": "governance:reason",
                                                                             "reviewKey": "governance:preview",
@@ -63030,7 +65387,7 @@
                                                     {
                                                       "kind": "literal",
                                                       "path": "",
-                                                      "literal": "{\"defaultOffsetMinutes\":60,\"invalidKey\":\"governance:invalid\",\"labelKey\":\"governance:scheduledAt\",\"name\":\"scheduledAt\",\"required\":true,\"timeZoneKey\":\"governance:scheduleZone\",\"type\":\"datetime-local\"}",
+                                                      "literal": "{\"defaultOffsetMinutes\":60,\"labelKey\":\"governance:scheduledAt\",\"name\":\"scheduledAt\",\"required\":true,\"timeZoneKey\":\"governance:scheduleZone\",\"type\":\"datetime-local\"}",
                                                       "items": [],
                                                       "fields": []
                                                     },
@@ -63523,7 +65880,7 @@
     "schemaVersion": "3.0",
     "id": "system-settings",
     "version": "1.0.7",
-    "metadataVersion": "e35f066b6d8863af73aef3e5314f66ec82700da983926e523e96a5767738d353",
+    "metadataVersion": "0d95aa2b0f2a71c3d2b8b5b2941a0a6e8fab059a7107e1c236f90b987c901c7d",
     "source": "builtin:system-settings",
     "runtimeCompatibility": "3.0",
     "labelKey": "governance:settings",

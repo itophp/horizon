@@ -56,7 +56,7 @@ func handlerWithCore(systemService system.Service, options governance.Options, c
 	errors := func(_ context.Context, _ http.ResponseWriter, err error) {
 		slog.Error("transport failure", "error", err)
 	}
-	systemhttp.Mount(mux, systemhttp.New(system.NewEndpoints(systemService), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, errors, nil))
+	systemhttp.Mount(mux, systemhttp.New(system.NewEndpoints(systemService), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, errors, formatProblem))
 	var identityGuard func(http.ResponseWriter, *http.Request) (*http.Request, bool)
 	var signIns applicationSignIns
 	start := func(context.Context) {}
@@ -140,9 +140,13 @@ func isCapabilityPost(r *http.Request, prefix string) bool {
 }
 
 func deny(w http.ResponseWriter, status int, code string) {
+	writeProblem(w, responseProblem{Code: code, status: status})
+}
+
+func writeProblem(w http.ResponseWriter, problem responseProblem) {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(map[string]string{"code": code}); err != nil {
+	w.WriteHeader(problem.status)
+	if err := json.NewEncoder(w).Encode(problem); err != nil {
 		slog.Error("error response write failed", "error", err)
 	}
 }

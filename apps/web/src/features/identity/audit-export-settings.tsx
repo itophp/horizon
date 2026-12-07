@@ -148,7 +148,7 @@ export function AuditExportReviewQueue({
       if (response.status !== 200)
         throw new ApiError("forbidden", response.status);
       if (approve && response.data.status !== "succeeded")
-        throw new ApiError(response.data.errorCode || "internal", 400);
+        throw ApiError.fromResult(response.data, response.headers);
     },
     onSuccess: async () => {
       setSelected(undefined);

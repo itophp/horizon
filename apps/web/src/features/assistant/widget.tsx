@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { Alert } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Empty } from "@/components/ui/empty";
@@ -234,7 +236,9 @@ export function AssistantLauncher() {
           ) : null}
           {assistant.error ? (
             <Alert variant="destructive" className="assistant-error">
-              {t(`errors.${assistant.error}` as "errors.failed")}
+              {assistant.error instanceof ApiError
+                ? errorText(assistant.error, t)
+                : t(`errors.${assistant.error}` as "errors.failed")}
             </Alert>
           ) : null}
         </div>

@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import type {
   RuntimeExpression,
   RuntimeMapping,
@@ -133,54 +134,65 @@ export function mapInput(
 // Validate the exact Schema subset published by the Capability contract.
 export function validateInput(value: unknown, raw: string): void {
   const schema = JSON.parse(raw) as unknown;
-  validateSchema(value, schema);
+  validateSchema(value, schema, "input");
 }
-function validateSchema(value: unknown, raw: unknown): void {
+function validateSchema(value: unknown, raw: unknown, field: string): void {
   if (!raw || typeof raw !== "object") throw new Error("schema_invalid");
   const s = raw as Record<string, unknown>;
-  const fail = () => {
-    throw new Error("invalid");
+  const fail = (
+    reason: string,
+    constraint?: string | number,
+    path = field,
+  ): never => {
+    throw new ApiError("invalid", 400, {
+      reason,
+      field: path,
+      constraint: constraint === undefined ? undefined : String(constraint),
+    });
   };
   if (Array.isArray(s.anyOf)) {
     for (const alternative of s.anyOf) {
       try {
-        validateSchema(value, alternative);
+        validateSchema(value, alternative, field);
         return;
       } catch {
         continue;
       }
     }
-    return fail();
+    return fail("anyOf");
   }
   if (s.type === "object") {
     if (!value || typeof value !== "object" || Array.isArray(value))
-      return fail();
+      return fail("type", s.type);
     const object = value as Record<string, unknown>;
     const props = (s.properties ?? {}) as Record<string, unknown>;
     for (const key of (s.required ?? []) as string[])
-      if (!Object.hasOwn(object, key)) fail();
+      if (!Object.hasOwn(object, key))
+        fail("required", undefined, `${field}.${key}`);
     for (const [key, v] of Object.entries(object)) {
-      if (unsafe.has(key)) fail();
-      if (Object.hasOwn(props, key)) validateSchema(v, props[key]);
-      else if (!s.additionalProperties) fail();
+      if (unsafe.has(key)) fail("additionalProperties");
+      if (Object.hasOwn(props, key))
+        validateSchema(v, props[key], `${field}.${key}`);
+      else if (!s.additionalProperties) fail("additionalProperties");
     }
   } else if (s.type === "array") {
-    if (!Array.isArray(value)) return fail();
-    if (
-      (typeof s.minItems === "number" && value.length < s.minItems) ||
-      (typeof s.maxItems === "number" && value.length > s.maxItems)
-    )
-      fail();
-    for (const item of value) validateSchema(item, s.items);
+    if (!Array.isArray(value)) return fail("type", s.type);
+    if (typeof s.minItems === "number" && value.length < s.minItems)
+      fail("minItems", s.minItems);
+    if (typeof s.maxItems === "number" && value.length > s.maxItems)
+      fail("maxItems", s.maxItems);
+    value.forEach((item, index) =>
+      validateSchema(item, s.items, `${field}[${index}]`),
+    );
   } else if (s.type === "string") {
-    if (typeof value !== "string") return fail();
+    if (typeof value !== "string") return fail("type", s.type);
     const length = [...value].length;
-    if (
-      (typeof s.minLength === "number" && length < s.minLength) ||
-      (typeof s.maxLength === "number" && length > s.maxLength)
-    )
-      fail();
-    if (Array.isArray(s.enum) && !s.enum.includes(value)) fail();
+    if (typeof s.minLength === "number" && length < s.minLength)
+      fail("minLength", s.minLength);
+    if (typeof s.maxLength === "number" && length > s.maxLength)
+      fail("maxLength", s.maxLength);
+    if (Array.isArray(s.enum) && !s.enum.includes(value))
+      fail("enum", s.enum.join(", "));
     if (s.format === "date") {
       const date = new Date(`${value}T00:00:00Z`);
       if (
@@ -188,7 +200,7 @@ function validateSchema(value: unknown, raw: unknown): void {
         Number.isNaN(date.getTime()) ||
         date.toISOString().slice(0, 10) !== value
       )
-        fail();
+        fail("format", s.format);
     }
   } else if (s.type === "integer" || s.type === "number") {
     if (
@@ -196,13 +208,12 @@ function validateSchema(value: unknown, raw: unknown): void {
       !Number.isFinite(value) ||
       (s.type === "integer" && !Number.isInteger(value))
     )
-      return fail();
-    if (
-      (typeof s.minimum === "number" && value < s.minimum) ||
-      (typeof s.maximum === "number" && value > s.maximum)
-    )
-      fail();
+      return fail("type", s.type);
+    if (typeof s.minimum === "number" && value < s.minimum)
+      fail("minimum", s.minimum);
+    if (typeof s.maximum === "number" && value > s.maximum)
+      fail("maximum", s.maximum);
   } else if (s.type === "boolean") {
-    if (typeof value !== "boolean") fail();
-  } else fail();
+    if (typeof value !== "boolean") fail("type", s.type);
+  } else fail("unsupportedSchema");
 }

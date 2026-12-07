@@ -125,8 +125,11 @@ func (m *Module) providerCall(ctx context.Context, app ar.ApplicationV2, id stri
 			continue
 		}
 		d, ok := m.Definitions[provider.Capability.Name+"@"+provider.Capability.Version]
-		if !ok || !d.ReadOnly || d.Input.Validate(input) != nil {
-			return nil, contracts.Problem("invalid")
+		if !ok || !d.ReadOnly {
+			return nil, contracts.Invalid("runtime_read_capability", "provider.capability", "")
+		}
+		if err := d.Input.Validate(input); err != nil {
+			return nil, err
 		}
 		deadline := 5 * time.Second
 		if provider.TimeoutMs > 0 {
@@ -139,7 +142,7 @@ func (m *Module) providerCall(ctx context.Context, app ar.ApplicationV2, id stri
 			return nil, err
 		}
 		if result.Status != contracts.StatusSucceeded {
-			return nil, contracts.Problem(result.ErrorCode)
+			return nil, result.Problem()
 		}
 		return result.Data, nil
 	}
@@ -148,11 +151,11 @@ func (m *Module) providerCall(ctx context.Context, app ar.ApplicationV2, id stri
 func normalized(v any) (map[string]any, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("runtime_encoding", "provider.result", "")
 	}
 	out := map[string]any{}
 	if json.Unmarshal(raw, &out) != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("type", "provider.result", "object")
 	}
 	return out, nil
 }
@@ -178,7 +181,7 @@ func (m *Module) record(ctx context.Context, app ar.ApplicationV2, page ar.PageV
 						"record": map[string]any{"id": id},
 					})
 					if mapErr != nil {
-						return nil, contracts.Problem("invalid")
+						return nil, contracts.Invalid("runtime_mapping", "provider.input", "")
 					}
 					value, callErr := m.providerCall(ctx, app, provider.ID, contracts.Input(input))
 					if callErr != nil {
@@ -200,7 +203,7 @@ func (m *Module) record(ctx context.Context, app ar.ApplicationV2, page ar.PageV
 				if provider.ID == detail.Provider {
 					input, err := ar.Map(provider.Input, map[string]any{"route": map[string]any{"id": id}, "record": map[string]any{"id": id}})
 					if err != nil {
-						return nil, contracts.Problem("invalid")
+						return nil, contracts.Invalid("runtime_mapping", "provider.input", "")
 					}
 					v, err := m.providerCall(ctx, app, provider.ID, contracts.Input(input))
 					if err != nil {
@@ -253,7 +256,7 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 		}
 		input, ok := in["input"].(map[string]any)
 		if !ok {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("type", "input", "object")
 		}
 		var binding ar.Provider
 		for _, provider := range app.Providers {
@@ -264,26 +267,26 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 		if filter, ok := in["filter"]; ok {
 			raw, e := json.Marshal(filter)
 			if e != nil {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("runtime_encoding", "filter", "")
 			}
 			var expr ar.FilterExpression
 			if json.Unmarshal(raw, &expr) != nil {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("type", "filter", "FilterExpression")
 			}
 			mapped, e := ar.CompileFilter(expr, binding)
 			if e != nil {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, e
 			}
 			for key, value := range mapped {
 				if _, exists := input[key]; exists {
-					return contracts.Output{}, contracts.Problem("invalid")
+					return contracts.Output{}, contracts.Invalid("runtime_filter_collision", "filter", "")
 				}
 				input[key] = value
 			}
 		}
 		for _, key := range []string{"pageSize", "limit"} {
 			if value, ok := input[key]; ok && inputInt(value) > 100 {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("maximum", key, "100")
 			}
 		}
 		v, err := m.providerCall(ctx, app, providerID, contracts.Input(input))
@@ -293,7 +296,7 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 		selected := append([]string{}, binding.Select...)
 		if requested, ok := in["select"].([]any); ok {
 			if len(requested) > 50 {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("maxItems", "select", "50")
 			}
 			allowed := map[string]bool{}
 			for _, field := range binding.Select {
@@ -337,7 +340,7 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 			limit = 100
 		}
 		if len(ids) > limit {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("maxItems", "selection", fmt.Sprint(limit))
 		}
 		for _, id := range ids {
 			r, e := m.record(ctx, app, page, id)
@@ -362,7 +365,7 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 			}
 			input, e := ar.Map(action.Input, scope)
 			if e != nil {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("runtime_mapping", "action.input", "")
 			}
 			result, e := m.Invoke(ctx, action.Capability.Name, action.Capability.Version, contracts.Input(input), gateway.ChildKey(ctx, action.ID))
 			if e != nil {
@@ -442,7 +445,7 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 			}
 			input, e := ar.Map(provider.Input, map[string]any{"route": map[string]any{"id": record["id"]}, "record": record, "query": map[string]any{"page": 1, "pageSize": binding.MaxItems, "keyword": "", "referenceKeyword": ""}})
 			if e != nil {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("runtime_mapping", "provider.input", "")
 			}
 			data, e := m.providerCall(ctx, app, provider.ID, contracts.Input(input))
 			if e != nil {
@@ -460,14 +463,14 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 				for _, part := range strings.Split(provider.ResultPath, ".") {
 					object, ok := value.(map[string]any)
 					if !ok {
-						return contracts.Output{}, contracts.Problem("invalid")
+						return contracts.Output{}, contracts.Invalid("runtime_result_path", "provider.resultPath", "")
 					}
 					value = object[part]
 				}
 			}
 			rows, ok := value.([]any)
 			if !ok {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("type", "provider.result", "array")
 			}
 			for index, raw := range rows {
 				if index >= binding.MaxItems || len(semantic.References) >= 10 {
@@ -476,11 +479,11 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 				}
 				row, ok := raw.(map[string]any)
 				if !ok {
-					return contracts.Output{}, contracts.Problem("invalid")
+					return contracts.Output{}, contracts.Invalid("type", "provider.result[]", "object")
 				}
 				id, ok := row[provider.KeyField]
 				if !ok {
-					return contracts.Output{}, contracts.Problem("invalid")
+					return contracts.Output{}, contracts.Invalid("required", "provider.keyField", "")
 				}
 				semantic.References = append(semantic.References, ar.RecordReference{EntityRef: binding.EntityRef, RecordID: fmt.Sprint(id)})
 			}
@@ -514,7 +517,7 @@ func projectProvider(value any, provider ar.Provider, fields []string) (any, err
 		for _, part := range parts {
 			m, ok := target.(map[string]any)
 			if !ok {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("runtime_result_path", "provider.resultPath", "")
 			}
 			target = m[part]
 		}

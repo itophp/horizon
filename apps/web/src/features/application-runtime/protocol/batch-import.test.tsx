@@ -125,6 +125,7 @@ it("submits edited values, retains failed drafts and reuses a key until a revisi
   await user.click(screen.getByRole("button", { name: "Row 2 · Name" }));
   const name = screen.getByRole("textbox", { name: "Row 2 · Name" });
   await user.clear(name);
+  expect(await screen.findByText("name is required.")).toBeVisible();
   await user.type(name, "Edited project");
   await user.tab();
   await user.click(screen.getByRole("button", { name: "Next" }));

@@ -6,12 +6,13 @@ import (
 	"horizon/foundation/ai/harness"
 	genai "horizon/foundation/gen/ai"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/system/governance"
 	"sync"
 )
 
 // The generated Goa SSE transport shares the authenticated run boundary.
 func (a *aiAdapter) RunStream(ctx context.Context, payload *genai.RunStreamPayload, stream genai.RunStreamServerStream) error {
-	input := harness.RunInput{Question: payload.Question, Origin: contracts.OriginHumanUI}
+	input := harness.RunInput{Question: payload.Question, AgentRef: valueString(payload.AgentRef), Origin: contracts.OriginHumanUI}
 	if payload.Attachment != nil {
 		input.Attachment = &attachment.Upload{Name: payload.Attachment.Name, Content: payload.Attachment.Content}
 	}
@@ -19,6 +20,10 @@ func (a *aiAdapter) RunStream(ctx context.Context, payload *genai.RunStreamPaylo
 		input.SessionID = *payload.SessionID
 	}
 	if payload.Page != nil {
+		input.Page.ApplicationID = valueString(payload.Page.ApplicationID)
+		input.Page.PageID = valueString(payload.Page.PageID)
+		input.Page.MetadataVersion = valueString(payload.Page.MetadataVersion)
+		input.Page.Selection = payload.Page.Selection
 		if payload.Page.Route != nil {
 			input.Page.Route = *payload.Page.Route
 		}
@@ -39,7 +44,7 @@ func (a *aiAdapter) RunStream(ctx context.Context, payload *genai.RunStreamPaylo
 			return
 		}
 		sequence++
-		value := &genai.AIStreamEvent{Sequence: sequence, Kind: event.Kind, Delta: event.Delta, Capability: event.Capability, Status: event.Status, ErrorCode: event.ErrorCode}
+		value := &genai.AIStreamEvent{Sequence: sequence, Kind: event.Kind, Delta: event.Delta, Capability: event.Capability, Status: event.Status, ErrorCode: event.ErrorCode, Issue: (*genai.ValidationIssue)(issueProjection(event.Issue))}
 		if event.Run != nil {
 			value.Run = aiRunProjection(event.Run)
 		}
@@ -54,7 +59,7 @@ func (a *aiAdapter) RunStream(ctx context.Context, payload *genai.RunStreamPaylo
 		if !started {
 			return aiProblem(err)
 		}
-		emit(harness.Progress{Kind: "failed", ErrorCode: aiErrorCode(err)})
+		emit(harness.Progress{Kind: "failed", ErrorCode: aiErrorCode(err), Issue: governance.PublicIssue(err)})
 	} else {
 		kind := "completed"
 		if run.Status == harness.StatusFailed || run.Status == harness.StatusCancelled {

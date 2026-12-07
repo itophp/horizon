@@ -94,7 +94,7 @@ func (m *Module) listOrders(ctx context.Context, input contracts.Input) (contrac
 		PageSize int32 `json:"pageSize"`
 	}{Page: 1, PageSize: 30}
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	// Published Runtime pages may still send an explicit limit alongside pageSize.
 	if request.Limit == 0 {
@@ -168,7 +168,7 @@ func (m *Module) updateOrder(ctx context.Context, tx pgx.Tx, input contracts.Inp
 		Title string  `json:"title"`
 	}
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	ids := request.IDs
 	if request.ID > 0 {

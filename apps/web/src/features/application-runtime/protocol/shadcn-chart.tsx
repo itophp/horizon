@@ -3,6 +3,8 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from "@/components/ui/collapsible";
+import { Button } from "@/components/ui/button";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -11,6 +13,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  LabelList,
   Pie,
   PieChart,
   PolarAngleAxis,
@@ -42,7 +45,16 @@ import {
 import type { ComponentRendererProps } from "./component-registry";
 import { useUI } from "./shadcn-props";
 
-export function RuntimeChart(p: ComponentRendererProps) {
+export function RuntimeChart(
+  p: ComponentRendererProps & {
+    onSelectRow?: (index: number) => void;
+    horizontal?: boolean;
+    tableTotal?: { field: string; labelKey: string };
+    unknownLabelKey?: string;
+    numberFormatOptions?: Intl.NumberFormatOptions;
+    valueDomain?: [number, number];
+  },
+) {
   const { title, label, string, t, i18n } = useUI(p);
   const labelField = string("labelField") ?? "label";
   const variant = string("variant");
@@ -78,7 +90,7 @@ export function RuntimeChart(p: ComponentRendererProps) {
     color: `var(--chart-${(index % 5) + 1})`,
   }));
   const rows = Array.isArray(p.data)
-    ? p.data.slice(0, 500).flatMap((row: unknown) => {
+    ? p.data.slice(0, 500).flatMap((row: unknown, index) => {
         if (!row || typeof row !== "object" || !Object.hasOwn(row, labelField))
           return [];
         const record = row as Record<string, unknown>;
@@ -94,22 +106,54 @@ export function RuntimeChart(p: ComponentRendererProps) {
             ? value
             : null;
         });
-        return values.some((value) => value !== null) ? [{ name, values }] : [];
+        const total =
+          p.tableTotal && Object.hasOwn(record, p.tableTotal.field)
+            ? record[p.tableTotal.field]
+            : undefined;
+        return p.unknownLabelKey || values.some((value) => value !== null)
+          ? [{ name, values, index, total }]
+          : [];
       })
     : [];
-  const data = rows.map(({ name, values }) => ({
+  const data = rows.map(({ name, values, index }) => ({
     name,
+    index,
     ...Object.fromEntries(series.map(({ key }, index) => [key, values[index]])),
   }));
   const config: ChartConfig = Object.fromEntries(
     series.map(({ key, label, color }) => [key, { label, color }]),
   );
+  const formatter = new Intl.NumberFormat(
+    i18n.resolvedLanguage,
+    p.numberFormatOptions,
+  );
+  const unknownLabel = p.unknownLabelKey ? t(p.unknownLabelKey) : null;
+  const selectRow = p.readOnly ? undefined : p.onSelectRow;
   const axes = (
     <>
       <CartesianGrid vertical={false} />
-      <XAxis dataKey="name" />
-      <YAxis />
-      <ChartTooltip content={<ChartTooltipContent />} />
+      {p.horizontal ? (
+        <>
+          <XAxis type="number" hide />
+          <YAxis dataKey="name" type="category" width={120} tickLine={false} />
+        </>
+      ) : (
+        <>
+          <XAxis dataKey="name" />
+          <YAxis
+            tickFormatter={(value: number) => formatter.format(value)}
+            domain={p.valueDomain}
+            width={64}
+          />
+        </>
+      )}
+      <ChartTooltip
+        content={
+          <ChartTooltipContent
+            numberFormatter={p.numberFormatOptions && formatter.format}
+          />
+        }
+      />
       {(p.props.legend === true ||
         (p.props.legend !== false && series.length > 1)) && (
         <ChartLegend content={<ChartLegendContent />} />
@@ -123,15 +167,22 @@ export function RuntimeChart(p: ComponentRendererProps) {
       }))
     : [];
   const stackId = p.props.stacked === true ? "total" : undefined;
-  const formatter = new Intl.NumberFormat(i18n.resolvedLanguage);
   return (
-    <figure aria-label={title}>
+    <figure aria-label={title ?? label}>
       {title && <figcaption>{title}</figcaption>}
       {data.length === 0 ? (
         <p>{t("protocol.empty")}</p>
       ) : (
         <>
-          <ChartContainer config={config} className="min-h-48 w-full">
+          <ChartContainer
+            config={config}
+            className={p.horizontal ? "aspect-auto w-full" : "min-h-48 w-full"}
+            style={
+              p.horizontal
+                ? { height: Math.max(72, rows.length * 34) }
+                : undefined
+            }
+          >
             {variant === "line" ? (
               <LineChart accessibilityLayer data={data}>
                 {axes}
@@ -201,7 +252,12 @@ export function RuntimeChart(p: ComponentRendererProps) {
                 />
               </PieChart>
             ) : (
-              <BarChart accessibilityLayer data={data}>
+              <BarChart
+                accessibilityLayer
+                data={data}
+                layout={p.horizontal ? "vertical" : "horizontal"}
+                margin={p.horizontal ? { right: 66 } : undefined}
+              >
                 {axes}
                 {series.map(({ key }) => (
                   <Bar
@@ -210,13 +266,36 @@ export function RuntimeChart(p: ComponentRendererProps) {
                     stackId={stackId}
                     fill={`var(--color-${key})`}
                     radius={4}
-                  />
+                    cursor={selectRow ? "pointer" : undefined}
+                    onClick={
+                      selectRow
+                        ? (entry) => {
+                            const index: unknown = entry.payload?.index;
+                            if (typeof index === "number") selectRow(index);
+                          }
+                        : undefined
+                    }
+                  >
+                    {p.horizontal && (
+                      <LabelList
+                        dataKey={key}
+                        position="right"
+                        className="fill-foreground"
+                        formatter={(value) =>
+                          typeof value === "number"
+                            ? formatter.format(value)
+                            : ""
+                        }
+                      />
+                    )}
+                  </Bar>
                 ))}
               </BarChart>
             )}
           </ChartContainer>
           <Collapsible>
-            <CollapsibleTrigger className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring">
+            <CollapsibleTrigger render={<Button variant="ghost" size="sm" />}>
+              <ChevronDown aria-hidden />
               {t("components.chartData")}
             </CollapsibleTrigger>
             <CollapsibleContent keepMounted>
@@ -227,19 +306,41 @@ export function RuntimeChart(p: ComponentRendererProps) {
                     {series.map(({ key, label }) => (
                       <TableHead key={key}>{label}</TableHead>
                     ))}
+                    {p.tableTotal && (
+                      <TableHead>{t(p.tableTotal.labelKey)}</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map(({ name, values }, index) => (
+                  {rows.map(({ name, values, index, total }) => (
                     <TableRow key={index}>
-                      <TableCell>{name}</TableCell>
+                      <TableCell>
+                        {selectRow ? (
+                          <Button
+                            variant="link"
+                            onClick={() => selectRow(index)}
+                          >
+                            <ChevronRight aria-hidden />
+                            {name}
+                          </Button>
+                        ) : (
+                          name
+                        )}
+                      </TableCell>
                       {series.map(({ key }, index) => (
                         <TableCell key={key}>
                           {values[index] === null
-                            ? null
+                            ? unknownLabel
                             : formatter.format(values[index])}
                         </TableCell>
                       ))}
+                      {p.tableTotal && (
+                        <TableCell>
+                          {typeof total === "number"
+                            ? formatter.format(total)
+                            : unknownLabel}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

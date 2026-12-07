@@ -11,6 +11,7 @@ import {
   permissionLabel,
   permissionLabelParts,
   permissionModuleLabel,
+  permissionModulePart,
   type PermissionLabelPart,
 } from "./permission-tree";
 
@@ -43,7 +44,7 @@ function labelParts(definition: PermissionDefinition) {
     ),
     capability.override,
     capability.meta,
-    capability.module,
+    permissionModulePart(definition.application, definition.module),
     ...capability.segments,
     capability.action,
   ].filter((part): part is PermissionLabelPart => part !== undefined);

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -78,7 +79,7 @@ func (s *Service) HasPurpose(purpose string) bool {
 }
 func apiError(err *error) {
 	if *err != nil {
-		*err = governance.Problem(governance.Code(*err))
+		*err = governance.PublicError(*err)
 	}
 }
 func (s *Service) profile(ctx context.Context, tenant string, id int64) (Profile, error) {
@@ -196,18 +197,21 @@ func ValidateAttachment(name string, content []byte) (string, error) {
 
 func detect(name, purpose string, content []byte) (string, []byte, error) {
 	if strings.ContainsAny(name, "\x00\r\n/\\") || name == "." || name == ".." {
-		return "", nil, governance.Problem("invalid")
+		return "", nil, contracts.Invalid("fileName", "name", "")
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")
 	mime := http.DetectContentType(content)
 	switch ext {
 	case "png", "jpg", "jpeg":
 		if ext == "png" && mime != "image/png" || ext != "png" && mime != "image/jpeg" {
-			return "", nil, governance.Problem("invalid")
+			return "", nil, contracts.Invalid("fileContentMismatch", "content", "")
 		}
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(content))
-		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > 16000000 {
-			return "", nil, governance.Problem("invalid")
+		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+			return "", nil, contracts.Invalid("imageHeader", "content", "")
+		}
+		if int64(cfg.Width)*int64(cfg.Height) > 16000000 {
+			return "", nil, contracts.Invalid("imagePixels", "content", "16000000")
 		}
 		if purpose == "logo" {
 			img, _, err := image.Decode(bytes.NewReader(content))
@@ -226,18 +230,21 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 			content = b.Bytes()
 		}
 	case "webp":
-		if purpose == "logo" || len(content) < 12 || string(content[:4]) != "RIFF" || string(content[8:12]) != "WEBP" {
-			return "", nil, governance.Problem("invalid")
+		if purpose == "logo" {
+			return "", nil, contracts.Invalid("logoType", "content", "")
+		}
+		if len(content) < 12 || string(content[:4]) != "RIFF" || string(content[8:12]) != "WEBP" {
+			return "", nil, contracts.Invalid("fileContentMismatch", "content", "")
 		}
 		mime = "image/webp"
 	case "pdf":
 		if !bytes.HasPrefix(content, []byte("%PDF-")) {
-			return "", nil, governance.Problem("invalid")
+			return "", nil, contracts.Invalid("fileContentMismatch", "content", "")
 		}
 		mime = "application/pdf"
 	case "txt", "csv":
 		if !utf8.Valid(content) || bytes.IndexByte(content, 0) >= 0 {
-			return "", nil, governance.Problem("invalid")
+			return "", nil, contracts.Invalid("utf8Text", "content", "")
 		}
 		mime = "text/plain"
 		if ext == "csv" {
@@ -245,8 +252,11 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 		}
 	case "docx", "xlsx":
 		r, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
-		if err != nil || len(r.File) > 1000 {
-			return "", nil, governance.Problem("invalid")
+		if err != nil {
+			return "", nil, contracts.Invalid("officePackage", "content", "")
+		}
+		if len(r.File) > 1000 {
+			return "", nil, contracts.Invalid("packageEntries", "content", "1000")
 		}
 		contentTypes, document := false, false
 		for _, file := range r.File {
@@ -254,7 +264,7 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 			document = document || ext == "docx" && file.Name == "word/document.xml" || ext == "xlsx" && file.Name == "xl/workbook.xml"
 		}
 		if !contentTypes || !document {
-			return "", nil, governance.Problem("invalid")
+			return "", nil, contracts.Invalid("officePackage", "content", "")
 		}
 		if ext == "docx" {
 			mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -262,10 +272,10 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 			mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 		}
 	default:
-		return "", nil, governance.Problem("invalid")
+		return "", nil, contracts.Invalid("fileExtension", "name", "png, jpg, jpeg, webp, pdf, txt, csv, docx, xlsx")
 	}
 	if purpose == "logo" && mime != "image/png" && mime != "image/jpeg" {
-		return "", nil, governance.Problem("invalid")
+		return "", nil, contracts.Invalid("logoType", "content", "")
 	}
 	return mime, content, nil
 }
@@ -279,7 +289,7 @@ func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *Mana
 		return nil, governance.Problem("forbidden")
 	}
 	if payload.Purpose != "attachment" && payload.Purpose != "logo" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("enum", "purpose", "attachment, logo")
 	}
 	raw, err := s.Setting(ctx, p, "files.extensions")
 	if err != nil {
@@ -291,7 +301,7 @@ func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *Mana
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(payload.Name)), ".")
 	if !governance.Has(allowed, ext) {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("blockedExtension", "name", "")
 	}
 	key := "files.maxBytes"
 	if payload.Purpose == "logo" {
@@ -306,14 +316,14 @@ func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *Mana
 		return nil, err
 	}
 	if int64(len(payload.Content)) > limit {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
 	}
 	mime, data, err := detect(payload.Name, payload.Purpose, payload.Content)
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
 	}
 	profile, version, err := s.prepareProfile(ctx, p)
 	if err != nil {
@@ -460,7 +470,7 @@ func (s *Service) ValidateLogo(ctx context.Context, p *identity.Principal, id in
 		return err
 	}
 	if row.Purpose != "logo" || (row.Mime != "image/png" && row.Mime != "image/jpeg") {
-		return governance.Problem("invalid")
+		return contracts.Invalid("logoReference", "logoFileId", "")
 	}
 	return nil
 }
@@ -543,7 +553,7 @@ func (s *Service) ValidateStorage(ctx context.Context, tenant string, values map
 		return e
 	}
 	if !driver.Descriptor().Writable {
-		return governance.Problem("invalid")
+		return contracts.Invalid("readOnlyDriver", "storage.driver", "")
 	}
 	for _, f := range driver.Descriptor().Fields {
 		v := values[f.Key]

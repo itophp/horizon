@@ -15,9 +15,48 @@ test("falls back to the cheap cross-layer file for shared frontend code", () => 
   assert.deepEqual(specs, ["foundation"]);
 });
 
+test("exercises the inbox when its definition or standalone filter layout changes", () => {
+  for (const file of [
+    "applications/mail/runtime_v3.go",
+    "apps/web/src/features/application-runtime/protocol/mail-message-list.tsx",
+    "apps/web/src/features/application-runtime/protocol/layout-renderer.tsx",
+    "apps/web/src/features/application-runtime/protocol/list-filters.tsx",
+    "apps/web/src/components/shared/list-query/list-query-bar.tsx",
+  ]) {
+    assert.ok(selectSpecs([file]).specs.includes("mail"), file);
+  }
+});
+
 test("runs an edited spec even when nothing else changed", () => {
   const { specs } = selectSpecs(["apps/web/e2e/webmcp.spec.ts"]);
   assert.deepEqual(specs, ["webmcp"]);
+});
+
+test("selects the real example for stack renderer and layout declaration changes", () => {
+  for (const path of [
+    "applications/example/playground.go",
+    "apps/web/src/features/application-runtime/protocol/layout-renderer.tsx",
+    "apps/web/src/features/application-runtime/protocol/layout-presence.ts",
+    "apps/web/src/features/application-runtime/protocol/protocol-page.tsx",
+    "apps/web/src/features/application-runtime/protocol/protocol.css",
+    "foundation/kernel/applicationruntime/layout_contract.go",
+    "internal/layoutschema/page.go",
+  ])
+    assert.ok(selectSpecs([path]).specs.includes("runtime-layout"), path);
+});
+
+test("selects the usage report independently of the AI workbench", () => {
+  for (const path of [
+    "applications/aiusage/runtime.go",
+    "apps/web/src/features/ai/usage/runtime-sections.tsx",
+    "apps/web/src/features/application-runtime/protocol/runtime-tabs.tsx",
+    "apps/web/e2e/ai-usage.spec.ts",
+  ]) {
+    assert.deepEqual(selectSpecs([path]).specs, ["ai-usage"]);
+  }
+  assert.deepEqual(selectSpecs(["apps/web/src/features/ai/page.tsx"]).specs, [
+    "ai",
+  ]);
 });
 
 test("keeps documentation and rule batches out of the browser", () => {

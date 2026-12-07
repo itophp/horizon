@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	gencap "horizon/foundation/gen/capability"
+	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -128,11 +129,63 @@ func TestRuntimeDynamicApplicationStartsDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Cloning a published legacy application creates newly authored pages.
+	rejected := decodeBody[gencap.CapabilityResult](t, client.invoke(t, "application.runtime.definition.create", map[string]any{"slug": "operations", "definition": string(raw)}, true))
+	if rejected.Status != "failed" {
+		t.Fatalf("creation without a layout version: %s", rejected.Status)
+	}
+	var authored ar.ApplicationV2
+	if err := json.Unmarshal(raw, &authored); err != nil {
+		t.Fatal(err)
+	}
+	// The historical import page contains a bare component beside layout
+	// siblings. Its published grid projection already wraps that component.
+	authored = ar.WithPageGrid(authored)
+	for i := range authored.Protocol.Pages {
+		authored.Protocol.Pages[i].LayoutVersion = ar.CurrentLayoutVersion
+	}
+	if err := ar.ValidateProtocol(*authored.Protocol); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = json.Marshal(authored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var invalidBlueprint map[string]any
+	if err := json.Unmarshal(raw, &invalidBlueprint); err != nil {
+		t.Fatal(err)
+	}
+	pageProps := func(page map[string]any) map[string]any {
+		return page["root"].(map[string]any)["layout"].(map[string]any)["props"].(map[string]any)
+	}
+	first := invalidBlueprint["protocol"].(map[string]any)["pages"].([]any)[0].(map[string]any)
+	pageProps(first)["padding"] = nil
+	invalidRaw, err := json.Marshal(invalidBlueprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rejected = decodeBody[gencap.CapabilityResult](t, client.invoke(t, "application.runtime.definition.create", map[string]any{"slug": "operations", "definition": string(invalidRaw)}, true))
+	if rejected.Status != "failed" || rejected.ErrorCode != "invalid" {
+		t.Fatalf("creation accepted null padding: %+v", rejected)
+	}
 	created := call("application.runtime.definition.create", map[string]any{"slug": "operations", "definition": string(raw)})
 	id := created["applicationId"]
 	candidate := call("application.runtime.definition.get", map[string]any{"applicationId": id})
 	if candidate["version"] != "0.1.0.1" {
 		t.Fatal(candidate)
+	}
+	edit := candidate["application"].(map[string]any)["protocol"].(map[string]any)["pages"].([]any)[0].(map[string]any)
+	pageProps(edit)["padding"] = ""
+	invalidRaw, err = json.Marshal(edit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rejected = decodeBody[gencap.CapabilityResult](t, client.invoke(t, "application.runtime.definition.propose", map[string]any{
+		"applicationId": id, "baseVersion": candidate["version"], "revision": candidate["revision"],
+		"changes": []any{map[string]any{"section": "pages", "id": edit["id"], "operation": "upsert", "value": string(invalidRaw)}},
+	}, true))
+	if rejected.Status != "failed" || rejected.ErrorCode != "invalid" {
+		t.Fatalf("proposal accepted empty padding: %+v", rejected)
 	}
 	call("application.runtime.definition.publish", map[string]any{"applicationId": id, "version": candidate["version"], "digest": candidate["digest"], "revision": candidate["revision"]})
 	hidden := decodeBody[gencap.CapabilityResult](t, client.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": id}, true))
@@ -235,6 +288,14 @@ func TestRuntimeDesignContractDiscovery(t *testing.T) {
 	}
 	if r := get(map[string]any{"kind": "component", "name": "money@2.0"}); r.Status != "succeeded" {
 		t.Fatal(r)
+	}
+	stack := get(map[string]any{"kind": "layout", "name": "stack@" + ar.CurrentLayoutVersion})
+	if stack.Status != "succeeded" {
+		t.Fatal(stack)
+	}
+	props, err := json.Marshal(ar.LayoutPropsSchema("stack"))
+	if err != nil || stack.Data.(map[string]any)["contract"].(map[string]any)["propsSchema"] != string(props) {
+		t.Fatal("online stack contract differs from the validator", err)
 	}
 }
 

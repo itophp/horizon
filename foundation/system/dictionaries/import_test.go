@@ -3,6 +3,8 @@ package dictionaries
 import (
 	"strings"
 	"testing"
+
+	"horizon/foundation/kernel/capability/contracts"
 )
 
 func TestCSVFormulaProtectionRoundTripsLabels(t *testing.T) {
@@ -13,6 +15,24 @@ func TestCSVFormulaProtectionRoundTripsLabels(t *testing.T) {
 		}
 		if strings.ContainsAny(strings.TrimLeft(label, " \t\r\n")[:1], "=+-@") && !strings.HasPrefix(encoded, "'") {
 			t.Fatal("formula not escaped", label)
+		}
+	}
+}
+
+func TestImportDraftKeepsParserAndItemIssues(t *testing.T) {
+	_, problems := parseImport("csv", "code,labelEn,sort\na,A,not-a-number\n")
+	if len(problems) != 1 {
+		t.Fatalf("expected one parser diagnostic, got %v", problems)
+	}
+	for _, tc := range []struct{ diagnostic, field, reason, constraint string }{
+		{problems[0], "content.rows[1].sort", "type", "integer"},
+		{"3:labelEn:maxLength:200", "content.rows[2].labelEn", "maxLength", "200"},
+	} {
+		err := importPreviewError(tc.diagnostic)
+		apiError(&err)
+		issue := contracts.IssueOf(err)
+		if contracts.Code(err) != "invalid" || issue == nil || issue.Field != tc.field || issue.Reason != tc.reason || issue.Constraint != tc.constraint {
+			t.Errorf("unexpected public error for %s: %+v", tc.diagnostic, issue)
 		}
 	}
 }

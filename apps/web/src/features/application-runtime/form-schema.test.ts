@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { runtimeFieldV2Schema } from "@/api/generated/runtime";
 import { formSchema } from "./form-schema";
+import { changeLanguage } from "@/i18n";
 
 const emptyExpression = {
   kind: "",
@@ -10,7 +11,8 @@ const emptyExpression = {
   fields: [],
 };
 
-it("keeps money exact and rejects malformed typed subtable values", () => {
+it("keeps money exact and identifies malformed nested values and row limits", async () => {
+  await changeLanguage("zh-CN", false);
   const base = runtimeFieldV2Schema.parse({
     name: "title",
     labelKey: "articles:title",
@@ -56,12 +58,20 @@ it("keeps money exact and rejects malformed typed subtable values", () => {
     maxItems: 2,
     children: [{ ...money, name: "amount" }],
   });
-  expect(
-    formSchema([table], {}).safeParse({ rows: [{ amount: false }] }).success,
-  ).toBe(false);
-  expect(
-    formSchema([table], {}).safeParse({
-      rows: [{ amount: "1" }, { amount: "2" }, { amount: "3" }],
-    }).success,
-  ).toBe(false);
+  const nested = formSchema([table], {}).safeParse({
+    rows: [{ amount: false }],
+  });
+  expect(nested.error?.issues[0]).toMatchObject({
+    path: ["rows"],
+    params: {
+      issue: { field: "rows[0].amount", reason: "type", constraint: "string" },
+    },
+    message: "字段 rows[0].amount 需要 string 类型的值。",
+  });
+  const excess = formSchema([table], {}).safeParse({
+    rows: [{ amount: "1" }, { amount: "2" }, { amount: "3" }],
+  });
+  expect(excess.error?.issues[0]).toMatchObject({
+    params: { issue: { field: "rows", reason: "maxItems", constraint: "2" } },
+  });
 });

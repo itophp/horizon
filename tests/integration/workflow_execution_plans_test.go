@@ -207,6 +207,19 @@ func TestWorkflowExecutionPlanApprovalRollbackAndRestart(t *testing.T) {
 	engine := runtime.New(core, definitions)
 	plans := &executionplans.Module{Pool: pool, Definitions: map[string]contracts.Definition{}, ValidateWorkflow: engine.ValidatePlanWithQueries}
 	entries := append(example.New(pool).Entries(), plans.Entries()...)
+	// Model a prerequisite which reports its missing business reference.
+	for i := range entries {
+		if entries[i].Definition.Name == "example.record.get" {
+			get := entries[i].Handler.Execute
+			entries[i].Handler.Execute = func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+				out, err := get(ctx, in)
+				if contracts.Code(err) == "not_found" {
+					return contracts.Output{}, contracts.Invalid("referenceConflict", "input.id", "")
+				}
+				return out, err
+			}
+		}
+	}
 	entries = append(entries, (&orchmodule.Module{Engine: engine}).Entries()...)
 	for _, entry := range entries {
 		plans.Definitions[entry.Definition.Key()] = entry.Definition
@@ -358,6 +371,21 @@ func TestWorkflowExecutionPlanApprovalRollbackAndRestart(t *testing.T) {
 	failedRow, err := q.CapGetInvocation(ctx, dbgen.CapGetInvocationParams{TenantID: "tenant-a", AccountID: root.ID, InvocationID: failed.InvocationID})
 	if err != nil || failedRow.Status != "failed" {
 		t.Fatal(failedRow, err)
+	}
+	failedReplay := invoke("example.record.archive", "failed-plan", contracts.Input{"id": 999999})
+	if !failedReplay.Replayed || failedReplay.ErrorCode != "invalid" || failedReplay.Issue == nil ||
+		failedReplay.Issue.Reason != "referenceConflict" || failedReplay.Issue.Field != "input.id" {
+		t.Fatalf("parent replay lost the failed prerequisite: %+v", failedReplay)
+	}
+	failedRun, err := q.ExecutionRunForInvocation(ctx, dbgen.ExecutionRunForInvocationParams{TenantID: "tenant-a", AccountID: root.ID, InvocationID: failed.InvocationID})
+	if err != nil || !failedRun.Valid {
+		t.Fatal(failedRun, err)
+	}
+	detail := invoke("orchestration.workflow.get", "", contracts.Input{"runId": failedRun.Int64})
+	info := detail.Data.(map[string]any)
+	issue, ok := info["issue"].(map[string]any)
+	if info["errorCode"] != "invalid" || !ok || issue["reason"] != failedReplay.Issue.Reason || issue["field"] != failedReplay.Issue.Field {
+		t.Fatalf("workflow detail lost the failed prerequisite: %+v", info)
 	}
 	// Self active-plan recursion is rejected before publication.
 	bad := conditional

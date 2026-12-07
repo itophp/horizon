@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -215,7 +216,7 @@ export function DesignHistory({
                 crypto.randomUUID(),
               );
               if (result.status !== "succeeded")
-                throw new Error(result.errorCode || "unavailable");
+                throw ApiError.fromResult(result);
               await client.invalidateQueries({
                 predicate: (query) =>
                   typeof query.queryKey[0] === "string" &&

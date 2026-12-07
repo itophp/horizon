@@ -20,7 +20,9 @@ type RunRequestBody struct {
 	Question   *string                  `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	Attachment *AIAttachmentRequestBody `form:"attachment,omitempty" json:"attachment,omitempty" xml:"attachment,omitempty"`
 	SessionID  *string                  `form:"sessionId,omitempty" json:"sessionId,omitempty" xml:"sessionId,omitempty"`
-	Page       *AIPageRequestBody       `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
+	// Published tenant Agent version. Omit to use the workspace Agent.
+	AgentRef *string            `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
+	Page     *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
 }
 
 // RunStreamRequestBody is the type of the "ai" service "runStream" endpoint
@@ -29,7 +31,9 @@ type RunStreamRequestBody struct {
 	Question   *string                  `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	Attachment *AIAttachmentRequestBody `form:"attachment,omitempty" json:"attachment,omitempty" xml:"attachment,omitempty"`
 	SessionID  *string                  `form:"sessionId,omitempty" json:"sessionId,omitempty" xml:"sessionId,omitempty"`
-	Page       *AIPageRequestBody       `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
+	// Published tenant Agent version. Omit to use the workspace Agent.
+	AgentRef *string            `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
+	Page     *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
 }
 
 // UpdateConversationRequestBody is the type of the "ai" service
@@ -45,45 +49,48 @@ type UpdateConversationRequestBody struct {
 // StatusResponseBody is the type of the "ai" service "status" endpoint HTTP
 // response body.
 type StatusResponseBody struct {
-	Enabled           bool    `form:"enabled" json:"enabled" xml:"enabled"`
-	Configured        bool    `form:"configured" json:"configured" xml:"configured"`
-	Model             string  `form:"model" json:"model" xml:"model"`
-	RegistryVersion   string  `form:"registryVersion" json:"registryVersion" xml:"registryVersion"`
-	CapabilityCount   int     `form:"capabilityCount" json:"capabilityCount" xml:"capabilityCount"`
-	TasksTotal        int64   `form:"tasksTotal" json:"tasksTotal" xml:"tasksTotal"`
-	TasksCompleted    int64   `form:"tasksCompleted" json:"tasksCompleted" xml:"tasksCompleted"`
-	TasksFailed       int64   `form:"tasksFailed" json:"tasksFailed" xml:"tasksFailed"`
-	CompletionRate    float64 `form:"completionRate" json:"completionRate" xml:"completionRate"`
-	AverageDurationMs int64   `form:"averageDurationMs" json:"averageDurationMs" xml:"averageDurationMs"`
-	PromptTokens      int64   `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
-	CompletionTokens  int64   `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
+	Agents            []*AIWorkbenchAgentResponseBody `form:"agents,omitempty" json:"agents,omitempty" xml:"agents,omitempty"`
+	Enabled           bool                            `form:"enabled" json:"enabled" xml:"enabled"`
+	Configured        bool                            `form:"configured" json:"configured" xml:"configured"`
+	Model             string                          `form:"model" json:"model" xml:"model"`
+	RegistryVersion   string                          `form:"registryVersion" json:"registryVersion" xml:"registryVersion"`
+	CapabilityCount   int                             `form:"capabilityCount" json:"capabilityCount" xml:"capabilityCount"`
+	TasksTotal        int64                           `form:"tasksTotal" json:"tasksTotal" xml:"tasksTotal"`
+	TasksCompleted    int64                           `form:"tasksCompleted" json:"tasksCompleted" xml:"tasksCompleted"`
+	TasksFailed       int64                           `form:"tasksFailed" json:"tasksFailed" xml:"tasksFailed"`
+	CompletionRate    float64                         `form:"completionRate" json:"completionRate" xml:"completionRate"`
+	AverageDurationMs int64                           `form:"averageDurationMs" json:"averageDurationMs" xml:"averageDurationMs"`
+	PromptTokens      int64                           `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
+	CompletionTokens  int64                           `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
 }
 
 // RunResponseBody is the type of the "ai" service "run" endpoint HTTP response
 // body.
 type RunResponseBody struct {
-	ID                 int64                   `form:"id" json:"id" xml:"id"`
-	Question           string                  `form:"question" json:"question" xml:"question"`
-	Answer             string                  `form:"answer" json:"answer" xml:"answer"`
-	Status             string                  `form:"status" json:"status" xml:"status"`
-	Agent              string                  `form:"agent" json:"agent" xml:"agent"`
-	Model              string                  `form:"model" json:"model" xml:"model"`
-	InstructionVersion string                  `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
-	Origin             string                  `form:"origin" json:"origin" xml:"origin"`
-	ErrorCode          string                  `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	ToolCalls          int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
-	PromptTokens       int                     `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
-	CompletionTokens   int                     `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
-	DurationMs         int                     `form:"durationMs" json:"durationMs" xml:"durationMs"`
-	TraceID            string                  `form:"traceId" json:"traceId" xml:"traceId"`
-	CorrelationID      string                  `form:"correlationId" json:"correlationId" xml:"correlationId"`
-	CausationID        string                  `form:"causationId" json:"causationId" xml:"causationId"`
-	TriggerDepth       int                     `form:"triggerDepth" json:"triggerDepth" xml:"triggerDepth"`
-	TriggerPolicy      string                  `form:"triggerPolicy" json:"triggerPolicy" xml:"triggerPolicy"`
-	EventID            string                  `form:"eventId" json:"eventId" xml:"eventId"`
-	CreatedAt          string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
-	FinishedAt         string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
-	Invocations        []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
+	ID                 int64  `form:"id" json:"id" xml:"id"`
+	Question           string `form:"question" json:"question" xml:"question"`
+	Answer             string `form:"answer" json:"answer" xml:"answer"`
+	Status             string `form:"status" json:"status" xml:"status"`
+	Agent              string `form:"agent" json:"agent" xml:"agent"`
+	Model              string `form:"model" json:"model" xml:"model"`
+	InstructionVersion string `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
+	Origin             string `form:"origin" json:"origin" xml:"origin"`
+	ErrorCode          string `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	// Public failure reason retained with a failed or cancelled run.
+	Issue            *ValidationIssue        `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	ToolCalls        int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
+	PromptTokens     int                     `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
+	CompletionTokens int                     `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
+	DurationMs       int                     `form:"durationMs" json:"durationMs" xml:"durationMs"`
+	TraceID          string                  `form:"traceId" json:"traceId" xml:"traceId"`
+	CorrelationID    string                  `form:"correlationId" json:"correlationId" xml:"correlationId"`
+	CausationID      string                  `form:"causationId" json:"causationId" xml:"causationId"`
+	TriggerDepth     int                     `form:"triggerDepth" json:"triggerDepth" xml:"triggerDepth"`
+	TriggerPolicy    string                  `form:"triggerPolicy" json:"triggerPolicy" xml:"triggerPolicy"`
+	EventID          string                  `form:"eventId" json:"eventId" xml:"eventId"`
+	CreatedAt        string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
+	FinishedAt       string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
+	Invocations      []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
 	// Whether the current identity can read an attachment for this turn.
 	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
 }
@@ -91,13 +98,14 @@ type RunResponseBody struct {
 // RunStreamResponseBody is the type of the "ai" service "runStream" endpoint
 // HTTP response body.
 type RunStreamResponseBody struct {
-	Sequence   int    `form:"sequence" json:"sequence" xml:"sequence"`
-	Kind       string `form:"kind" json:"kind" xml:"kind"`
-	Delta      string `form:"delta" json:"delta" xml:"delta"`
-	Capability string `form:"capability" json:"capability" xml:"capability"`
-	Status     string `form:"status" json:"status" xml:"status"`
-	ErrorCode  string `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	Run        *AIRun `form:"run,omitempty" json:"run,omitempty" xml:"run,omitempty"`
+	Sequence   int              `form:"sequence" json:"sequence" xml:"sequence"`
+	Kind       string           `form:"kind" json:"kind" xml:"kind"`
+	Delta      string           `form:"delta" json:"delta" xml:"delta"`
+	Capability string           `form:"capability" json:"capability" xml:"capability"`
+	Status     string           `form:"status" json:"status" xml:"status"`
+	ErrorCode  string           `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Issue      *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	Run        *AIRun           `form:"run,omitempty" json:"run,omitempty" xml:"run,omitempty"`
 }
 
 // RunsResponseBody is the type of the "ai" service "runs" endpoint HTTP
@@ -126,28 +134,30 @@ type RunEventsResponseBody struct {
 // RunDetailResponseBody is the type of the "ai" service "runDetail" endpoint
 // HTTP response body.
 type RunDetailResponseBody struct {
-	ID                 int64                   `form:"id" json:"id" xml:"id"`
-	Question           string                  `form:"question" json:"question" xml:"question"`
-	Answer             string                  `form:"answer" json:"answer" xml:"answer"`
-	Status             string                  `form:"status" json:"status" xml:"status"`
-	Agent              string                  `form:"agent" json:"agent" xml:"agent"`
-	Model              string                  `form:"model" json:"model" xml:"model"`
-	InstructionVersion string                  `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
-	Origin             string                  `form:"origin" json:"origin" xml:"origin"`
-	ErrorCode          string                  `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	ToolCalls          int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
-	PromptTokens       int                     `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
-	CompletionTokens   int                     `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
-	DurationMs         int                     `form:"durationMs" json:"durationMs" xml:"durationMs"`
-	TraceID            string                  `form:"traceId" json:"traceId" xml:"traceId"`
-	CorrelationID      string                  `form:"correlationId" json:"correlationId" xml:"correlationId"`
-	CausationID        string                  `form:"causationId" json:"causationId" xml:"causationId"`
-	TriggerDepth       int                     `form:"triggerDepth" json:"triggerDepth" xml:"triggerDepth"`
-	TriggerPolicy      string                  `form:"triggerPolicy" json:"triggerPolicy" xml:"triggerPolicy"`
-	EventID            string                  `form:"eventId" json:"eventId" xml:"eventId"`
-	CreatedAt          string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
-	FinishedAt         string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
-	Invocations        []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
+	ID                 int64  `form:"id" json:"id" xml:"id"`
+	Question           string `form:"question" json:"question" xml:"question"`
+	Answer             string `form:"answer" json:"answer" xml:"answer"`
+	Status             string `form:"status" json:"status" xml:"status"`
+	Agent              string `form:"agent" json:"agent" xml:"agent"`
+	Model              string `form:"model" json:"model" xml:"model"`
+	InstructionVersion string `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
+	Origin             string `form:"origin" json:"origin" xml:"origin"`
+	ErrorCode          string `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	// Public failure reason retained with a failed or cancelled run.
+	Issue            *ValidationIssue        `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	ToolCalls        int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
+	PromptTokens     int                     `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
+	CompletionTokens int                     `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
+	DurationMs       int                     `form:"durationMs" json:"durationMs" xml:"durationMs"`
+	TraceID          string                  `form:"traceId" json:"traceId" xml:"traceId"`
+	CorrelationID    string                  `form:"correlationId" json:"correlationId" xml:"correlationId"`
+	CausationID      string                  `form:"causationId" json:"causationId" xml:"causationId"`
+	TriggerDepth     int                     `form:"triggerDepth" json:"triggerDepth" xml:"triggerDepth"`
+	TriggerPolicy    string                  `form:"triggerPolicy" json:"triggerPolicy" xml:"triggerPolicy"`
+	EventID          string                  `form:"eventId" json:"eventId" xml:"eventId"`
+	CreatedAt        string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
+	FinishedAt       string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
+	Invocations      []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
 	// Whether the current identity can read an attachment for this turn.
 	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
 }
@@ -179,373 +189,448 @@ type UpdateConversationResponseBody struct {
 // StatusUnauthenticatedResponseBody is the type of the "ai" service "status"
 // endpoint HTTP response body for the "unauthenticated" error.
 type StatusUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusForbiddenResponseBody is the type of the "ai" service "status"
 // endpoint HTTP response body for the "forbidden" error.
 type StatusForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusInvalidResponseBody is the type of the "ai" service "status" endpoint
 // HTTP response body for the "invalid" error.
 type StatusInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusNotFoundResponseBody is the type of the "ai" service "status" endpoint
 // HTTP response body for the "not_found" error.
 type StatusNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusUnavailableResponseBody is the type of the "ai" service "status"
 // endpoint HTTP response body for the "unavailable" error.
 type StatusUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusInternalResponseBody is the type of the "ai" service "status" endpoint
 // HTTP response body for the "internal" error.
 type StatusInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunAiModelImageUnsupportedResponseBody is the type of the "ai" service "run"
 // endpoint HTTP response body for the "ai_model_image_unsupported" error.
 type RunAiModelImageUnsupportedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunUnauthenticatedResponseBody is the type of the "ai" service "run"
 // endpoint HTTP response body for the "unauthenticated" error.
 type RunUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunForbiddenResponseBody is the type of the "ai" service "run" endpoint HTTP
 // response body for the "forbidden" error.
 type RunForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunInvalidResponseBody is the type of the "ai" service "run" endpoint HTTP
 // response body for the "invalid" error.
 type RunInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunNotFoundResponseBody is the type of the "ai" service "run" endpoint HTTP
 // response body for the "not_found" error.
 type RunNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunUnavailableResponseBody is the type of the "ai" service "run" endpoint
 // HTTP response body for the "unavailable" error.
 type RunUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunInternalResponseBody is the type of the "ai" service "run" endpoint HTTP
 // response body for the "internal" error.
 type RunInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunStreamUnauthenticatedResponseBody is the type of the "ai" service
 // "runStream" endpoint HTTP response body for the "unauthenticated" error.
 type RunStreamUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunStreamForbiddenResponseBody is the type of the "ai" service "runStream"
 // endpoint HTTP response body for the "forbidden" error.
 type RunStreamForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunStreamInvalidResponseBody is the type of the "ai" service "runStream"
 // endpoint HTTP response body for the "invalid" error.
 type RunStreamInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunStreamNotFoundResponseBody is the type of the "ai" service "runStream"
 // endpoint HTTP response body for the "not_found" error.
 type RunStreamNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunStreamUnavailableResponseBody is the type of the "ai" service "runStream"
 // endpoint HTTP response body for the "unavailable" error.
 type RunStreamUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunStreamInternalResponseBody is the type of the "ai" service "runStream"
 // endpoint HTTP response body for the "internal" error.
 type RunStreamInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunsUnauthenticatedResponseBody is the type of the "ai" service "runs"
 // endpoint HTTP response body for the "unauthenticated" error.
 type RunsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunsForbiddenResponseBody is the type of the "ai" service "runs" endpoint
 // HTTP response body for the "forbidden" error.
 type RunsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunsInvalidResponseBody is the type of the "ai" service "runs" endpoint HTTP
 // response body for the "invalid" error.
 type RunsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunsNotFoundResponseBody is the type of the "ai" service "runs" endpoint
 // HTTP response body for the "not_found" error.
 type RunsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunsUnavailableResponseBody is the type of the "ai" service "runs" endpoint
 // HTTP response body for the "unavailable" error.
 type RunsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunsInternalResponseBody is the type of the "ai" service "runs" endpoint
 // HTTP response body for the "internal" error.
 type RunsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConversationsUnauthenticatedResponseBody is the type of the "ai" service
 // "conversations" endpoint HTTP response body for the "unauthenticated" error.
 type ConversationsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConversationsForbiddenResponseBody is the type of the "ai" service
 // "conversations" endpoint HTTP response body for the "forbidden" error.
 type ConversationsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConversationsInvalidResponseBody is the type of the "ai" service
 // "conversations" endpoint HTTP response body for the "invalid" error.
 type ConversationsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConversationsNotFoundResponseBody is the type of the "ai" service
 // "conversations" endpoint HTTP response body for the "not_found" error.
 type ConversationsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConversationsUnavailableResponseBody is the type of the "ai" service
 // "conversations" endpoint HTTP response body for the "unavailable" error.
 type ConversationsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConversationsInternalResponseBody is the type of the "ai" service
 // "conversations" endpoint HTTP response body for the "internal" error.
 type ConversationsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunEventsUnauthenticatedResponseBody is the type of the "ai" service
 // "runEvents" endpoint HTTP response body for the "unauthenticated" error.
 type RunEventsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunEventsForbiddenResponseBody is the type of the "ai" service "runEvents"
 // endpoint HTTP response body for the "forbidden" error.
 type RunEventsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunEventsInvalidResponseBody is the type of the "ai" service "runEvents"
 // endpoint HTTP response body for the "invalid" error.
 type RunEventsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunEventsNotFoundResponseBody is the type of the "ai" service "runEvents"
 // endpoint HTTP response body for the "not_found" error.
 type RunEventsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunEventsUnavailableResponseBody is the type of the "ai" service "runEvents"
 // endpoint HTTP response body for the "unavailable" error.
 type RunEventsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunEventsInternalResponseBody is the type of the "ai" service "runEvents"
 // endpoint HTTP response body for the "internal" error.
 type RunEventsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunDetailUnauthenticatedResponseBody is the type of the "ai" service
 // "runDetail" endpoint HTTP response body for the "unauthenticated" error.
 type RunDetailUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunDetailForbiddenResponseBody is the type of the "ai" service "runDetail"
 // endpoint HTTP response body for the "forbidden" error.
 type RunDetailForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunDetailInvalidResponseBody is the type of the "ai" service "runDetail"
 // endpoint HTTP response body for the "invalid" error.
 type RunDetailInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunDetailNotFoundResponseBody is the type of the "ai" service "runDetail"
 // endpoint HTTP response body for the "not_found" error.
 type RunDetailNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunDetailUnavailableResponseBody is the type of the "ai" service "runDetail"
 // endpoint HTTP response body for the "unavailable" error.
 type RunDetailUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunDetailInternalResponseBody is the type of the "ai" service "runDetail"
 // endpoint HTTP response body for the "internal" error.
 type RunDetailInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunAttachmentUnauthenticatedResponseBody is the type of the "ai" service
 // "runAttachment" endpoint HTTP response body for the "unauthenticated" error.
 type RunAttachmentUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunAttachmentForbiddenResponseBody is the type of the "ai" service
 // "runAttachment" endpoint HTTP response body for the "forbidden" error.
 type RunAttachmentForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunAttachmentInvalidResponseBody is the type of the "ai" service
 // "runAttachment" endpoint HTTP response body for the "invalid" error.
 type RunAttachmentInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunAttachmentNotFoundResponseBody is the type of the "ai" service
 // "runAttachment" endpoint HTTP response body for the "not_found" error.
 type RunAttachmentNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunAttachmentUnavailableResponseBody is the type of the "ai" service
 // "runAttachment" endpoint HTTP response body for the "unavailable" error.
 type RunAttachmentUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // RunAttachmentInternalResponseBody is the type of the "ai" service
 // "runAttachment" endpoint HTTP response body for the "internal" error.
 type RunAttachmentInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ContinueAfterApprovalsUnauthenticatedResponseBody is the type of the "ai"
 // service "continueAfterApprovals" endpoint HTTP response body for the
 // "unauthenticated" error.
 type ContinueAfterApprovalsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ContinueAfterApprovalsForbiddenResponseBody is the type of the "ai" service
 // "continueAfterApprovals" endpoint HTTP response body for the "forbidden"
 // error.
 type ContinueAfterApprovalsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ContinueAfterApprovalsInvalidResponseBody is the type of the "ai" service
 // "continueAfterApprovals" endpoint HTTP response body for the "invalid" error.
 type ContinueAfterApprovalsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ContinueAfterApprovalsNotFoundResponseBody is the type of the "ai" service
 // "continueAfterApprovals" endpoint HTTP response body for the "not_found"
 // error.
 type ContinueAfterApprovalsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ContinueAfterApprovalsUnavailableResponseBody is the type of the "ai"
 // service "continueAfterApprovals" endpoint HTTP response body for the
 // "unavailable" error.
 type ContinueAfterApprovalsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ContinueAfterApprovalsInternalResponseBody is the type of the "ai" service
 // "continueAfterApprovals" endpoint HTTP response body for the "internal"
 // error.
 type ContinueAfterApprovalsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // UpdateConversationUnauthenticatedResponseBody is the type of the "ai"
 // service "updateConversation" endpoint HTTP response body for the
 // "unauthenticated" error.
 type UpdateConversationUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // UpdateConversationForbiddenResponseBody is the type of the "ai" service
 // "updateConversation" endpoint HTTP response body for the "forbidden" error.
 type UpdateConversationForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // UpdateConversationInvalidResponseBody is the type of the "ai" service
 // "updateConversation" endpoint HTTP response body for the "invalid" error.
 type UpdateConversationInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // UpdateConversationNotFoundResponseBody is the type of the "ai" service
 // "updateConversation" endpoint HTTP response body for the "not_found" error.
 type UpdateConversationNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // UpdateConversationUnavailableResponseBody is the type of the "ai" service
 // "updateConversation" endpoint HTTP response body for the "unavailable" error.
 type UpdateConversationUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // UpdateConversationInternalResponseBody is the type of the "ai" service
 // "updateConversation" endpoint HTTP response body for the "internal" error.
 type UpdateConversationInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// AIWorkbenchAgentResponseBody is used to define fields on response body types.
+type AIWorkbenchAgentResponseBody struct {
+	Ref     string `form:"ref" json:"ref" xml:"ref"`
+	Name    string `form:"name" json:"name" xml:"name"`
+	Version int    `form:"version" json:"version" xml:"version"`
+}
+
+// ValidationIssue is used to define fields on response body types.
+type ValidationIssue struct {
+	Reason     string  `form:"reason" json:"reason" xml:"reason"`
+	Field      *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	Constraint *string `form:"constraint,omitempty" json:"constraint,omitempty" xml:"constraint,omitempty"`
 }
 
 // CapabilityInvocation is used to define fields on response body types.
@@ -571,28 +656,30 @@ type CapabilityInvocation struct {
 
 // AIRun is used to define fields on response body types.
 type AIRun struct {
-	ID                 int64                   `form:"id" json:"id" xml:"id"`
-	Question           string                  `form:"question" json:"question" xml:"question"`
-	Answer             string                  `form:"answer" json:"answer" xml:"answer"`
-	Status             string                  `form:"status" json:"status" xml:"status"`
-	Agent              string                  `form:"agent" json:"agent" xml:"agent"`
-	Model              string                  `form:"model" json:"model" xml:"model"`
-	InstructionVersion string                  `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
-	Origin             string                  `form:"origin" json:"origin" xml:"origin"`
-	ErrorCode          string                  `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	ToolCalls          int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
-	PromptTokens       int                     `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
-	CompletionTokens   int                     `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
-	DurationMs         int                     `form:"durationMs" json:"durationMs" xml:"durationMs"`
-	TraceID            string                  `form:"traceId" json:"traceId" xml:"traceId"`
-	CorrelationID      string                  `form:"correlationId" json:"correlationId" xml:"correlationId"`
-	CausationID        string                  `form:"causationId" json:"causationId" xml:"causationId"`
-	TriggerDepth       int                     `form:"triggerDepth" json:"triggerDepth" xml:"triggerDepth"`
-	TriggerPolicy      string                  `form:"triggerPolicy" json:"triggerPolicy" xml:"triggerPolicy"`
-	EventID            string                  `form:"eventId" json:"eventId" xml:"eventId"`
-	CreatedAt          string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
-	FinishedAt         string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
-	Invocations        []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
+	ID                 int64  `form:"id" json:"id" xml:"id"`
+	Question           string `form:"question" json:"question" xml:"question"`
+	Answer             string `form:"answer" json:"answer" xml:"answer"`
+	Status             string `form:"status" json:"status" xml:"status"`
+	Agent              string `form:"agent" json:"agent" xml:"agent"`
+	Model              string `form:"model" json:"model" xml:"model"`
+	InstructionVersion string `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
+	Origin             string `form:"origin" json:"origin" xml:"origin"`
+	ErrorCode          string `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	// Public failure reason retained with a failed or cancelled run.
+	Issue            *ValidationIssue        `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	ToolCalls        int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
+	PromptTokens     int                     `form:"promptTokens" json:"promptTokens" xml:"promptTokens"`
+	CompletionTokens int                     `form:"completionTokens" json:"completionTokens" xml:"completionTokens"`
+	DurationMs       int                     `form:"durationMs" json:"durationMs" xml:"durationMs"`
+	TraceID          string                  `form:"traceId" json:"traceId" xml:"traceId"`
+	CorrelationID    string                  `form:"correlationId" json:"correlationId" xml:"correlationId"`
+	CausationID      string                  `form:"causationId" json:"causationId" xml:"causationId"`
+	TriggerDepth     int                     `form:"triggerDepth" json:"triggerDepth" xml:"triggerDepth"`
+	TriggerPolicy    string                  `form:"triggerPolicy" json:"triggerPolicy" xml:"triggerPolicy"`
+	EventID          string                  `form:"eventId" json:"eventId" xml:"eventId"`
+	CreatedAt        string                  `form:"createdAt" json:"createdAt" xml:"createdAt"`
+	FinishedAt       string                  `form:"finishedAt" json:"finishedAt" xml:"finishedAt"`
+	Invocations      []*CapabilityInvocation `form:"invocations" json:"invocations" xml:"invocations"`
 	// Whether the current identity can read an attachment for this turn.
 	HasAttachment *bool `form:"hasAttachment,omitempty" json:"hasAttachment,omitempty" xml:"hasAttachment,omitempty"`
 }
@@ -641,6 +728,16 @@ func NewStatusResponseBody(res *ai.AIStatus) *StatusResponseBody {
 		PromptTokens:      res.PromptTokens,
 		CompletionTokens:  res.CompletionTokens,
 	}
+	if res.Agents != nil {
+		body.Agents = make([]*AIWorkbenchAgentResponseBody, len(res.Agents))
+		for i, val := range res.Agents {
+			if val == nil {
+				body.Agents[i] = nil
+				continue
+			}
+			body.Agents[i] = marshalAiAIWorkbenchAgentToAIWorkbenchAgentResponseBody(val)
+		}
+	}
 	return body
 }
 
@@ -671,6 +768,9 @@ func NewRunResponseBody(res *ai.AIRun) *RunResponseBody {
 		FinishedAt:         res.FinishedAt,
 		HasAttachment:      res.HasAttachment,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	if res.Invocations != nil {
 		body.Invocations = make([]*CapabilityInvocation, len(res.Invocations))
 		for i, val := range res.Invocations {
@@ -696,6 +796,9 @@ func NewRunStreamResponseBody(res *ai.AIStreamEvent) *RunStreamResponseBody {
 		Capability: res.Capability,
 		Status:     res.Status,
 		ErrorCode:  res.ErrorCode,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	if res.Run != nil {
 		body.Run = marshalAiAIRunToAIRun(res.Run)
@@ -776,6 +879,9 @@ func NewRunDetailResponseBody(res *ai.AIRun) *RunDetailResponseBody {
 		FinishedAt:         res.FinishedAt,
 		HasAttachment:      res.HasAttachment,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	if res.Invocations != nil {
 		body.Invocations = make([]*CapabilityInvocation, len(res.Invocations))
 		for i, val := range res.Invocations {
@@ -831,6 +937,9 @@ func NewStatusUnauthenticatedResponseBody(res *ai.IAMProblem) *StatusUnauthentic
 	body := &StatusUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -839,6 +948,9 @@ func NewStatusUnauthenticatedResponseBody(res *ai.IAMProblem) *StatusUnauthentic
 func NewStatusForbiddenResponseBody(res *ai.IAMProblem) *StatusForbiddenResponseBody {
 	body := &StatusForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -849,6 +961,9 @@ func NewStatusInvalidResponseBody(res *ai.IAMProblem) *StatusInvalidResponseBody
 	body := &StatusInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -857,6 +972,9 @@ func NewStatusInvalidResponseBody(res *ai.IAMProblem) *StatusInvalidResponseBody
 func NewStatusNotFoundResponseBody(res *ai.IAMProblem) *StatusNotFoundResponseBody {
 	body := &StatusNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -867,6 +985,9 @@ func NewStatusUnavailableResponseBody(res *ai.IAMProblem) *StatusUnavailableResp
 	body := &StatusUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -875,6 +996,9 @@ func NewStatusUnavailableResponseBody(res *ai.IAMProblem) *StatusUnavailableResp
 func NewStatusInternalResponseBody(res *ai.IAMProblem) *StatusInternalResponseBody {
 	body := &StatusInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -885,6 +1009,9 @@ func NewRunAiModelImageUnsupportedResponseBody(res *ai.IAMProblem) *RunAiModelIm
 	body := &RunAiModelImageUnsupportedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -893,6 +1020,9 @@ func NewRunAiModelImageUnsupportedResponseBody(res *ai.IAMProblem) *RunAiModelIm
 func NewRunUnauthenticatedResponseBody(res *ai.IAMProblem) *RunUnauthenticatedResponseBody {
 	body := &RunUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -903,6 +1033,9 @@ func NewRunForbiddenResponseBody(res *ai.IAMProblem) *RunForbiddenResponseBody {
 	body := &RunForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -911,6 +1044,9 @@ func NewRunForbiddenResponseBody(res *ai.IAMProblem) *RunForbiddenResponseBody {
 func NewRunInvalidResponseBody(res *ai.IAMProblem) *RunInvalidResponseBody {
 	body := &RunInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -921,6 +1057,9 @@ func NewRunNotFoundResponseBody(res *ai.IAMProblem) *RunNotFoundResponseBody {
 	body := &RunNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -929,6 +1068,9 @@ func NewRunNotFoundResponseBody(res *ai.IAMProblem) *RunNotFoundResponseBody {
 func NewRunUnavailableResponseBody(res *ai.IAMProblem) *RunUnavailableResponseBody {
 	body := &RunUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -939,6 +1081,9 @@ func NewRunInternalResponseBody(res *ai.IAMProblem) *RunInternalResponseBody {
 	body := &RunInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -947,6 +1092,9 @@ func NewRunInternalResponseBody(res *ai.IAMProblem) *RunInternalResponseBody {
 func NewRunStreamUnauthenticatedResponseBody(res *ai.IAMProblem) *RunStreamUnauthenticatedResponseBody {
 	body := &RunStreamUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -957,6 +1105,9 @@ func NewRunStreamForbiddenResponseBody(res *ai.IAMProblem) *RunStreamForbiddenRe
 	body := &RunStreamForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -965,6 +1116,9 @@ func NewRunStreamForbiddenResponseBody(res *ai.IAMProblem) *RunStreamForbiddenRe
 func NewRunStreamInvalidResponseBody(res *ai.IAMProblem) *RunStreamInvalidResponseBody {
 	body := &RunStreamInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -975,6 +1129,9 @@ func NewRunStreamNotFoundResponseBody(res *ai.IAMProblem) *RunStreamNotFoundResp
 	body := &RunStreamNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -983,6 +1140,9 @@ func NewRunStreamNotFoundResponseBody(res *ai.IAMProblem) *RunStreamNotFoundResp
 func NewRunStreamUnavailableResponseBody(res *ai.IAMProblem) *RunStreamUnavailableResponseBody {
 	body := &RunStreamUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -993,6 +1153,9 @@ func NewRunStreamInternalResponseBody(res *ai.IAMProblem) *RunStreamInternalResp
 	body := &RunStreamInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1001,6 +1164,9 @@ func NewRunStreamInternalResponseBody(res *ai.IAMProblem) *RunStreamInternalResp
 func NewRunsUnauthenticatedResponseBody(res *ai.IAMProblem) *RunsUnauthenticatedResponseBody {
 	body := &RunsUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1011,6 +1177,9 @@ func NewRunsForbiddenResponseBody(res *ai.IAMProblem) *RunsForbiddenResponseBody
 	body := &RunsForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1019,6 +1188,9 @@ func NewRunsForbiddenResponseBody(res *ai.IAMProblem) *RunsForbiddenResponseBody
 func NewRunsInvalidResponseBody(res *ai.IAMProblem) *RunsInvalidResponseBody {
 	body := &RunsInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1029,6 +1201,9 @@ func NewRunsNotFoundResponseBody(res *ai.IAMProblem) *RunsNotFoundResponseBody {
 	body := &RunsNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1037,6 +1212,9 @@ func NewRunsNotFoundResponseBody(res *ai.IAMProblem) *RunsNotFoundResponseBody {
 func NewRunsUnavailableResponseBody(res *ai.IAMProblem) *RunsUnavailableResponseBody {
 	body := &RunsUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1047,6 +1225,9 @@ func NewRunsInternalResponseBody(res *ai.IAMProblem) *RunsInternalResponseBody {
 	body := &RunsInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1055,6 +1236,9 @@ func NewRunsInternalResponseBody(res *ai.IAMProblem) *RunsInternalResponseBody {
 func NewConversationsUnauthenticatedResponseBody(res *ai.IAMProblem) *ConversationsUnauthenticatedResponseBody {
 	body := &ConversationsUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1065,6 +1249,9 @@ func NewConversationsForbiddenResponseBody(res *ai.IAMProblem) *ConversationsFor
 	body := &ConversationsForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1073,6 +1260,9 @@ func NewConversationsForbiddenResponseBody(res *ai.IAMProblem) *ConversationsFor
 func NewConversationsInvalidResponseBody(res *ai.IAMProblem) *ConversationsInvalidResponseBody {
 	body := &ConversationsInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1083,6 +1273,9 @@ func NewConversationsNotFoundResponseBody(res *ai.IAMProblem) *ConversationsNotF
 	body := &ConversationsNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1091,6 +1284,9 @@ func NewConversationsNotFoundResponseBody(res *ai.IAMProblem) *ConversationsNotF
 func NewConversationsUnavailableResponseBody(res *ai.IAMProblem) *ConversationsUnavailableResponseBody {
 	body := &ConversationsUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1101,6 +1297,9 @@ func NewConversationsInternalResponseBody(res *ai.IAMProblem) *ConversationsInte
 	body := &ConversationsInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1109,6 +1308,9 @@ func NewConversationsInternalResponseBody(res *ai.IAMProblem) *ConversationsInte
 func NewRunEventsUnauthenticatedResponseBody(res *ai.IAMProblem) *RunEventsUnauthenticatedResponseBody {
 	body := &RunEventsUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1119,6 +1321,9 @@ func NewRunEventsForbiddenResponseBody(res *ai.IAMProblem) *RunEventsForbiddenRe
 	body := &RunEventsForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1127,6 +1332,9 @@ func NewRunEventsForbiddenResponseBody(res *ai.IAMProblem) *RunEventsForbiddenRe
 func NewRunEventsInvalidResponseBody(res *ai.IAMProblem) *RunEventsInvalidResponseBody {
 	body := &RunEventsInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1137,6 +1345,9 @@ func NewRunEventsNotFoundResponseBody(res *ai.IAMProblem) *RunEventsNotFoundResp
 	body := &RunEventsNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1145,6 +1356,9 @@ func NewRunEventsNotFoundResponseBody(res *ai.IAMProblem) *RunEventsNotFoundResp
 func NewRunEventsUnavailableResponseBody(res *ai.IAMProblem) *RunEventsUnavailableResponseBody {
 	body := &RunEventsUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1155,6 +1369,9 @@ func NewRunEventsInternalResponseBody(res *ai.IAMProblem) *RunEventsInternalResp
 	body := &RunEventsInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1163,6 +1380,9 @@ func NewRunEventsInternalResponseBody(res *ai.IAMProblem) *RunEventsInternalResp
 func NewRunDetailUnauthenticatedResponseBody(res *ai.IAMProblem) *RunDetailUnauthenticatedResponseBody {
 	body := &RunDetailUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1173,6 +1393,9 @@ func NewRunDetailForbiddenResponseBody(res *ai.IAMProblem) *RunDetailForbiddenRe
 	body := &RunDetailForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1181,6 +1404,9 @@ func NewRunDetailForbiddenResponseBody(res *ai.IAMProblem) *RunDetailForbiddenRe
 func NewRunDetailInvalidResponseBody(res *ai.IAMProblem) *RunDetailInvalidResponseBody {
 	body := &RunDetailInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1191,6 +1417,9 @@ func NewRunDetailNotFoundResponseBody(res *ai.IAMProblem) *RunDetailNotFoundResp
 	body := &RunDetailNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1199,6 +1428,9 @@ func NewRunDetailNotFoundResponseBody(res *ai.IAMProblem) *RunDetailNotFoundResp
 func NewRunDetailUnavailableResponseBody(res *ai.IAMProblem) *RunDetailUnavailableResponseBody {
 	body := &RunDetailUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1209,6 +1441,9 @@ func NewRunDetailInternalResponseBody(res *ai.IAMProblem) *RunDetailInternalResp
 	body := &RunDetailInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1217,6 +1452,9 @@ func NewRunDetailInternalResponseBody(res *ai.IAMProblem) *RunDetailInternalResp
 func NewRunAttachmentUnauthenticatedResponseBody(res *ai.IAMProblem) *RunAttachmentUnauthenticatedResponseBody {
 	body := &RunAttachmentUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1227,6 +1465,9 @@ func NewRunAttachmentForbiddenResponseBody(res *ai.IAMProblem) *RunAttachmentFor
 	body := &RunAttachmentForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1235,6 +1476,9 @@ func NewRunAttachmentForbiddenResponseBody(res *ai.IAMProblem) *RunAttachmentFor
 func NewRunAttachmentInvalidResponseBody(res *ai.IAMProblem) *RunAttachmentInvalidResponseBody {
 	body := &RunAttachmentInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1245,6 +1489,9 @@ func NewRunAttachmentNotFoundResponseBody(res *ai.IAMProblem) *RunAttachmentNotF
 	body := &RunAttachmentNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1254,6 +1501,9 @@ func NewRunAttachmentUnavailableResponseBody(res *ai.IAMProblem) *RunAttachmentU
 	body := &RunAttachmentUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1262,6 +1512,9 @@ func NewRunAttachmentUnavailableResponseBody(res *ai.IAMProblem) *RunAttachmentU
 func NewRunAttachmentInternalResponseBody(res *ai.IAMProblem) *RunAttachmentInternalResponseBody {
 	body := &RunAttachmentInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1273,6 +1526,9 @@ func NewContinueAfterApprovalsUnauthenticatedResponseBody(res *ai.IAMProblem) *C
 	body := &ContinueAfterApprovalsUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1281,6 +1537,9 @@ func NewContinueAfterApprovalsUnauthenticatedResponseBody(res *ai.IAMProblem) *C
 func NewContinueAfterApprovalsForbiddenResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsForbiddenResponseBody {
 	body := &ContinueAfterApprovalsForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1291,6 +1550,9 @@ func NewContinueAfterApprovalsInvalidResponseBody(res *ai.IAMProblem) *ContinueA
 	body := &ContinueAfterApprovalsInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1299,6 +1561,9 @@ func NewContinueAfterApprovalsInvalidResponseBody(res *ai.IAMProblem) *ContinueA
 func NewContinueAfterApprovalsNotFoundResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsNotFoundResponseBody {
 	body := &ContinueAfterApprovalsNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1310,6 +1575,9 @@ func NewContinueAfterApprovalsUnavailableResponseBody(res *ai.IAMProblem) *Conti
 	body := &ContinueAfterApprovalsUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1318,6 +1586,9 @@ func NewContinueAfterApprovalsUnavailableResponseBody(res *ai.IAMProblem) *Conti
 func NewContinueAfterApprovalsInternalResponseBody(res *ai.IAMProblem) *ContinueAfterApprovalsInternalResponseBody {
 	body := &ContinueAfterApprovalsInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1329,6 +1600,9 @@ func NewUpdateConversationUnauthenticatedResponseBody(res *ai.IAMProblem) *Updat
 	body := &UpdateConversationUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1337,6 +1611,9 @@ func NewUpdateConversationUnauthenticatedResponseBody(res *ai.IAMProblem) *Updat
 func NewUpdateConversationForbiddenResponseBody(res *ai.IAMProblem) *UpdateConversationForbiddenResponseBody {
 	body := &UpdateConversationForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1347,6 +1624,9 @@ func NewUpdateConversationInvalidResponseBody(res *ai.IAMProblem) *UpdateConvers
 	body := &UpdateConversationInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1355,6 +1635,9 @@ func NewUpdateConversationInvalidResponseBody(res *ai.IAMProblem) *UpdateConvers
 func NewUpdateConversationNotFoundResponseBody(res *ai.IAMProblem) *UpdateConversationNotFoundResponseBody {
 	body := &UpdateConversationNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1365,6 +1648,9 @@ func NewUpdateConversationUnavailableResponseBody(res *ai.IAMProblem) *UpdateCon
 	body := &UpdateConversationUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
 	return body
 }
 
@@ -1373,6 +1659,9 @@ func NewUpdateConversationUnavailableResponseBody(res *ai.IAMProblem) *UpdateCon
 func NewUpdateConversationInternalResponseBody(res *ai.IAMProblem) *UpdateConversationInternalResponseBody {
 	body := &UpdateConversationInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
 	}
 	return body
 }
@@ -1390,6 +1679,7 @@ func NewRunPayload(body *RunRequestBody, cookie string) *ai.RunPayload {
 	v := &ai.RunPayload{
 		Question:  *body.Question,
 		SessionID: body.SessionID,
+		AgentRef:  body.AgentRef,
 	}
 	if body.Attachment != nil {
 		v.Attachment = unmarshalAIAttachmentRequestBodyToAiAIAttachment(body.Attachment)
@@ -1407,6 +1697,7 @@ func NewRunStreamPayload(body *RunStreamRequestBody, cookie string) *ai.RunStrea
 	v := &ai.RunStreamPayload{
 		Question:  *body.Question,
 		SessionID: body.SessionID,
+		AgentRef:  body.AgentRef,
 	}
 	if body.Attachment != nil {
 		v.Attachment = unmarshalAIAttachmentRequestBodyToAiAIAttachment(body.Attachment)
@@ -1510,6 +1801,14 @@ func ValidateRunRequestBody(body *RunRequestBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.sessionId", *body.SessionID, utf8.RuneCountInString(*body.SessionID), 80, false))
 		}
 	}
+	if body.AgentRef != nil {
+		if utf8.RuneCountInString(*body.AgentRef) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agentRef", *body.AgentRef, utf8.RuneCountInString(*body.AgentRef), 1, true))
+		}
+		if utf8.RuneCountInString(*body.AgentRef) > 75 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agentRef", *body.AgentRef, utf8.RuneCountInString(*body.AgentRef), 75, false))
+		}
+	}
 	if body.Page != nil {
 		if err2 := validateAIPageRequestBody(body.Page, "body.page"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -1537,6 +1836,14 @@ func ValidateRunStreamRequestBody(body *RunStreamRequestBody) (err error) {
 	if body.SessionID != nil {
 		if utf8.RuneCountInString(*body.SessionID) > 80 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.sessionId", *body.SessionID, utf8.RuneCountInString(*body.SessionID), 80, false))
+		}
+	}
+	if body.AgentRef != nil {
+		if utf8.RuneCountInString(*body.AgentRef) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agentRef", *body.AgentRef, utf8.RuneCountInString(*body.AgentRef), 1, true))
+		}
+		if utf8.RuneCountInString(*body.AgentRef) > 75 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.agentRef", *body.AgentRef, utf8.RuneCountInString(*body.AgentRef), 75, false))
 		}
 	}
 	if body.Page != nil {

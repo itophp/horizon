@@ -67,8 +67,8 @@ func (s *Service) listResources(ctx context.Context, input contracts.Input) (con
 		return contracts.Output{}, safe(err)
 	}
 	var request struct{ After, Search string }
-	if contracts.Bind(input, &request) != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
 	}
 	grouped := make(map[string][]contracts.Definition)
 	for _, definition := range s.authorizationCatalog.All() {
@@ -119,8 +119,11 @@ func (s *Service) changeResource(ctx context.Context, tx pgx.Tx, input contracts
 		Enabled                    bool
 		Factor                     *string
 	}
-	if contracts.Bind(input, &request) != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if len(strings.TrimSpace(request.Reason)) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
 	}
 	q := dbgen.New(tx)
 	if _, err := s.workspaceIAMAdmin(ctx, q); err != nil {

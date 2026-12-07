@@ -43,13 +43,28 @@ function mount(element: React.ReactNode, path = "/ai-settings?tab=agents") {
   );
 }
 
-it("lists each Agent once and creates an Agent by name with capabilities selected from search", async () => {
+it("selects more than 24 capabilities using the permission modules", async () => {
   await changeLanguage("en", false);
   const emit = vi.fn().mockResolvedValue(true);
+  const records = Array.from({ length: 31 }, (_, index) => ({
+    name: "example.record.list" + index,
+    version: "1.0.0",
+    title: "List records",
+    application: "example",
+    applicationLabelKey: "",
+    module: "record",
+  }));
+  const tasks = ["list", "read"].map((action) => ({
+    name: "project.task." + action,
+    version: "1.0.0",
+    title: action === "list" ? "List tasks" : "Read tasks",
+    application: "project",
+    applicationLabelKey: "",
+    module: "task",
+  }));
   vi.mocked(runtimeRead).mockResolvedValue({
-    agentToolOptions: [
-      { name: "project.task.list", version: "1.0.0", title: "List tasks" },
-    ],
+    agentToolOptions: [...records, ...tasks],
+    agentToolLimit: 256,
   });
   const user = userEvent.setup();
   mount(
@@ -82,13 +97,19 @@ it("lists each Agent once and creates an Agent by name with capabilities selecte
   );
   await user.type(within(dialog).getByRole("searchbox"), "tasks");
   await user.click(
-    await within(dialog).findByRole("checkbox", {
-      name: /project.task.list@1.0.0/,
-    }),
+    await within(dialog).findByRole("checkbox", { name: /select all.*task/i }),
   );
+  await user.clear(within(dialog).getByRole("searchbox"));
+  expect(
+    within(dialog).getByRole("checkbox", { name: /list tasks/i }),
+  ).toBeChecked();
+  await user.click(
+    within(dialog).getByRole("checkbox", { name: /select all.*record/i }),
+  );
+  expect(within(dialog).getByText("33 of 256 selected")).toBeVisible();
   expect(runtimeRead).toHaveBeenCalledWith(
     "ai.config.read",
-    { toolSearch: { keyword: "tasks" } },
+    { toolSearch: {} },
     expect.any(AbortSignal),
   );
   await user.click(
@@ -103,7 +124,9 @@ it("lists each Agent once and creates an Agent by name with capabilities selecte
       baseRevision: 9,
       name: "Blockers",
       instruction: "Look for blockers",
-      tools: ["project.task.list@1.0.0"],
+      tools: expect.arrayContaining(
+        [...tasks, ...records].map((item) => item.name + "@" + item.version),
+      ),
       allTools: false,
       contextSources: ["workspace"],
       modelProfile: "",

@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { MultiChoiceSelect } from "@/components/shared/choice-select";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -130,11 +131,11 @@ export function SubtableControl(p: ControlProps) {
 function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("unavailable"));
+    reader.onerror = () => reject(new ApiError("file_read_failed", 400));
     reader.onload = () =>
       typeof reader.result === "string"
         ? resolve(reader.result.split(",")[1])
-        : reject(new Error("invalid"));
+        : reject(new ApiError("file_read_failed", 400));
     reader.readAsDataURL(file);
   });
 }

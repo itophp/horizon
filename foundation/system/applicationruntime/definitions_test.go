@@ -23,6 +23,25 @@ func TestDecodeDefinitionDiscardsLegacyAgentTools(t *testing.T) {
 	}
 }
 
+func TestDefinitionValidationReturnsPublicReason(t *testing.T) {
+	for _, tc := range []struct{ raw, reason string }{
+		{`{"secret-user-input":true}`, "runtime_definition_json"},
+		{`{} {"secret-user-input":true}`, "runtime_json_trailing"},
+	} {
+		_, err := decodeDefinition([]byte(tc.raw))
+		out, e := definitionValidationFailure(err)
+		data, _ := out.Data.(map[string]any)
+		issue, ok := data["issue"].(map[string]any)
+		if e != nil || data["valid"] != false || data["code"] != "invalid" || !ok || issue["reason"] != tc.reason || issue["field"] != "definition" {
+			t.Fatalf("unexpected validation response: %+v, %v", out.Data, e)
+		}
+		raw, e := json.Marshal(out.Data)
+		if e != nil || strings.Contains(string(raw), "secret-user-input") {
+			t.Fatalf("input exposed: %s, %v", raw, e)
+		}
+	}
+}
+
 func TestCandidateAssemblyIncludesTransitiveDependencies(t *testing.T) {
 	candidate := ar.ApplicationV2{ID: "candidate", Version: "2.0.0", Dependencies: []string{"parent", "shared"}}
 	published := []ar.ApplicationV2{

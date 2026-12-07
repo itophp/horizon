@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"io"
+	"strconv"
 	"time"
 
 	"horizon/foundation/kernel/capability/contracts"
@@ -83,7 +84,7 @@ func (m *Module) readFileChunk(ctx context.Context, in contracts.Input) (contrac
 		return contracts.Output{}, memberProblem(err)
 	}
 	if input.Offset > row.Size {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("maximum", "offset", strconv.FormatInt(row.Size, 10))
 	}
 	profile, err := m.files.Profile(ctx, p.TenantID, row.StorageProfileID)
 	if err != nil {

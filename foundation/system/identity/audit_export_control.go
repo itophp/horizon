@@ -97,8 +97,11 @@ func (s *Service) configureAuditExport(ctx context.Context, tx pgx.Tx, input con
 		Reason, Password string
 		Factor           *string
 	}
-	if contracts.Bind(input, &request) != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if len(strings.TrimSpace(request.Reason)) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
 	}
 	q := dbgen.New(tx)
 	if _, err := s.workspaceIAMAdmin(ctx, q); err != nil {
@@ -130,9 +133,17 @@ func (s *Service) issueAuditExportPermit(ctx context.Context, tx pgx.Tx, input c
 		Filter            contracts.Input
 	}
 	var requestID pgtype.UUID
-	if contracts.Bind(input, &request) != nil || requestID.Scan(request.RequestID) != nil || !requestID.Valid ||
-		len(strings.TrimSpace(request.Reason)) < 5 || (request.Filter["beforeId"] == nil || request.Filter["afterId"] == nil) {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if requestID.Scan(request.RequestID) != nil || !requestID.Valid {
+		return contracts.Output{}, invalid("format", "requestId", "UUID")
+	}
+	if len(strings.TrimSpace(request.Reason)) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
+	}
+	if request.Filter["beforeId"] == nil || request.Filter["afterId"] == nil {
+		return contracts.Output{}, invalid("auditBounds", "filter", "")
 	}
 	actor, err := Current(ctx)
 	if err != nil {
@@ -151,7 +162,7 @@ func (s *Service) issueAuditExportPermit(ctx context.Context, tx pgx.Tx, input c
 	}
 	filterJSON, err := json.Marshal(request.Filter)
 	if err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("format", "filter", "JSON")
 	}
 	if err = q.IAMCreateAuditExportPermit(ctx, dbgen.IAMCreateAuditExportPermitParams{
 		TenantID: actor.TenantID, AccountID: actor.Account.ID,

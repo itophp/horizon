@@ -14,6 +14,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/emersion/go-message"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 )
 
@@ -26,8 +27,11 @@ func imapConnect(ctx context.Context, config ReceiveInput, password string, allo
 	if !allowedEndpoint(config.Host, config.Port, allowed) {
 		return nil, governance.Problem("forbidden")
 	}
-	if config.Username == "" || (config.TLSMode != "tls" && config.TLSMode != "starttls") {
-		return nil, governance.Problem("invalid")
+	if config.Username == "" {
+		return nil, contracts.Invalid("required", "receiveUsername", "")
+	}
+	if config.TLSMode != "tls" && config.TLSMode != "starttls" {
+		return nil, contracts.Invalid("enum", "receiveTls", "tls, starttls")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	addr := endpoint(config.Host, config.Port)

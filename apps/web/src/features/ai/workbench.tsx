@@ -99,13 +99,7 @@ export function Workbench(props: {
           {blocked && (
             <p className="ai-empty-note" role="status">
               {t("workbench.disabled")}{" "}
-              <Link
-                to={
-                  snapshot?.enabled
-                    ? "/ai-settings"
-                    : "/ai-settings?tab=general"
-                }
-              >
+              <Link to="/ai-settings?tab=general">
                 {t("workbench.openAISettings")}
               </Link>
             </p>
@@ -145,6 +139,10 @@ export function Workbench(props: {
           onFileChange={state.setFile}
           busy={busy}
           blocked={blocked}
+          agents={state.agents}
+          agentRef={state.agentRef}
+          agentSelectionChanged={state.agentSelectionChanged}
+          onAgentChange={state.setAgentRef}
           onSend={(value) => void state.send(value)}
           onStop={state.stop}
         />

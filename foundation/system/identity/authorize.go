@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -49,62 +50,63 @@ type authorizationRule struct {
 var authorizationName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_.-]{0,199}$`)
 
 func validateAuthorizationRules(rules []authorizationRule) error {
-	_, code := authorizationRuleIssue(rules)
-	if code != "" {
-		return contracts.Problem(code)
-	}
-	return nil
+	_, err := authorizationRuleIssue(rules)
+	return err
 }
 
-func authorizationRuleIssue(rules []authorizationRule) (int, string) {
-	if rules == nil || len(rules) > 100 {
-		return 0, "invalid"
+func authorizationRuleIssue(rules []authorizationRule) (int, error) {
+	if rules == nil {
+		return 0, contracts.Invalid("required", "rules", "")
+	}
+	if len(rules) > 100 {
+		return 0, contracts.Invalid("maxItems", "rules", "100")
 	}
 	requirements := make(map[[2]string]string)
 	attributes := make(map[[3]string]string)
 	seen := make(map[authorizationRule]bool)
 	for index, rule := range rules {
+		path := "rules[" + strconv.Itoa(index) + "]"
 		if !authorizationName.MatchString(rule.Action) || !authorizationName.MatchString(rule.Resource) ||
 			strings.HasPrefix(rule.Action, "identity.policy.") ||
 			(rule.BindingType != "" && !authorizationName.MatchString(rule.BindingType)) {
-			return index + 1, "invalid"
+			return index + 1, contracts.Invalid("policyRuleTarget", path, "")
 		}
 		if seen[rule] {
-			return index + 1, "conflict"
+			return index + 1, &contracts.Error{Code: "conflict", Issue: &contracts.ValidationIssue{Reason: "policyRepeatedRule", Field: path}}
 		}
 		seen[rule] = true
 		switch rule.Effect {
 		case "deny":
 			if rule.Attribute != "" || rule.Equals != "" {
-				return index + 1, "invalid"
+				return index + 1, contracts.Invalid("policyDenyFields", path, "")
 			}
 		case "require_binding":
 			key := [2]string{rule.Action, rule.Resource}
 			if previous := requirements[key]; rule.BindingType == "" || rule.Attribute != "" || rule.Equals != "" || (previous != "" && previous != rule.BindingType) {
-				return index + 1, "conflict"
+				return index + 1, &contracts.Error{Code: "conflict", Issue: &contracts.ValidationIssue{Reason: "policyBindingConflict", Field: path}}
 			}
 			requirements[key] = rule.BindingType
 		case "require_attribute", "filter_row":
 			key := [3]string{rule.Action, rule.Resource, rule.Attribute}
 			if !validAuthorizationAttribute(rule.Attribute) || rule.Equals == "" || len(rule.Equals) > 256 || rule.BindingType != "" {
-				return index + 1, "invalid"
+				return index + 1, contracts.Invalid("policyAttributeFields", path, "")
 			}
 			if rule.Effect == "filter_row" && !strings.HasPrefix(rule.Attribute, "resource.") {
-				return index + 1, "invalid"
+				return index + 1, contracts.Invalid("policyFilterAttribute", path, "")
 			}
 			if before := attributes[key]; before != "" && before != rule.Equals {
-				return index + 1, "conflict"
+				return index + 1, &contracts.Error{Code: "conflict", Issue: &contracts.ValidationIssue{Reason: "policyAttributeConflict", Field: path}}
 			}
 			attributes[key] = rule.Equals
 		case "mask_output":
 			if !contracts.ValidRowFilterName(rule.Attribute) || rule.Equals != "" {
-				return index + 1, "invalid"
+				return index + 1, contracts.Invalid("policyMaskFields", path, "")
 			}
 		default:
-			return index + 1, "invalid"
+			return index + 1, contracts.Invalid("policyRuleEffect", path, "")
 		}
 	}
-	return 0, ""
+	return 0, nil
 }
 
 func decideWithAttributes(input AuthorizationInput, version int64, rules []authorizationRule, resolve func(string) (string, bool)) AuthorizationDecision {

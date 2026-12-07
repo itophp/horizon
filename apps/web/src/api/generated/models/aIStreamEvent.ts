@@ -7,6 +7,7 @@
  */
 import type { AIRun } from "./aIRun";
 import type { AIStreamEventKind } from "./aIStreamEventKind";
+import type { ValidationIssue } from "./validationIssue";
 
 /**
  * Ordered public execution progress. No private reasoning or raw tool inputs/outputs.
@@ -15,6 +16,7 @@ export interface AIStreamEvent {
   capability: string;
   delta: string;
   errorCode: string;
+  issue?: ValidationIssue;
   kind: AIStreamEventKind;
   run?: AIRun;
   sequence: number;

@@ -163,6 +163,7 @@ beforeEach(async () => {
     data: {
       enabled: true,
       configured: true,
+      agents: [{ ref: "review@2", name: "Review Agent", version: 2 }],
       model: "glm-test",
       registryVersion: "test",
       capabilityCount: 7,
@@ -237,6 +238,64 @@ beforeEach(async () => {
       replayed: false,
     },
   });
+});
+
+it("shows the Agent picker when the tenant has no published Agents", async () => {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: { enabled: true, configured: true, agents: [] },
+  });
+  const user = userEvent.setup();
+  show();
+  expect(await screen.findByText("No published Agents yet")).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Agent" })).toBeDisabled();
+  await user.type(
+    screen.getByRole("textbox", { name: "Ask the agent" }),
+    "Check this",
+  );
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  expect(api.stream).not.toHaveBeenCalled();
+});
+
+it("selects the first published Agent and switches by name while sending exact refs", async () => {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: {
+      enabled: true,
+      configured: true,
+      agents: [
+        { ref: "review@2", name: "Review Agent", version: 2 },
+        { ref: "support@3", name: "Support Agent", version: 3 },
+      ],
+    },
+  });
+  const user = userEvent.setup();
+  show();
+  const picker = await screen.findByRole("combobox", { name: "Agent" });
+  expect(
+    await within(picker).findByText("Review Agent", { exact: true }),
+  ).toBeVisible();
+  const composer = screen.getByRole("textbox", { name: "Ask the agent" });
+  await user.type(composer, "Check this");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(api.stream).toHaveBeenLastCalledWith(
+    expect.objectContaining({ agentRef: "review@2", question: "Check this" }),
+    expect.anything(),
+  );
+  await waitFor(() => expect(picker).toBeEnabled());
+  await user.click(picker);
+  const options = await screen.findAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual([
+    "Review Agent",
+    "Support Agent",
+  ]);
+  await user.click(screen.getByRole("option", { name: "Support Agent" }));
+  await user.type(composer, "Follow up");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(api.stream).toHaveBeenLastCalledWith(
+    expect.objectContaining({ agentRef: "support@3", question: "Follow up" }),
+    expect.anything(),
+  );
 });
 
 it("keeps the first conversation in the URL and restores its image after a reload", async () => {
@@ -523,6 +582,43 @@ it("shows each approval result and then adds one Agent reply to the same turn", 
     expect.anything(),
   );
   expect(api.run).toHaveBeenCalledTimes(1);
+});
+
+it("shows the saved validation reason when reopening a failed conversation", async () => {
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...run,
+        status: "failed",
+        answer: "",
+        errorCode: "invalid",
+        invocations: [
+          {
+            ...run.invocations[0],
+            status: "failed",
+            approvalId: 0,
+            errorCode: "invalid",
+            result: {
+              issue: {
+                reason: "minLength",
+                field: "input.title",
+                constraint: "4",
+              },
+            },
+          },
+        ],
+        issue: { reason: "minLength", field: "input.name", constraint: "2" },
+      },
+    ],
+  });
+  show("/ai?session=session-1");
+  expect(
+    await screen.findByText("input.name must contain at least 2 characters."),
+  ).toBeVisible();
+  expect(
+    await screen.findByText(/input.title must contain at least 4 characters/),
+  ).toBeVisible();
 });
 
 it("lists tasks and reopens one with its history", async () => {

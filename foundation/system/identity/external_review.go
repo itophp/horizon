@@ -62,8 +62,11 @@ func (s *Service) listExternalReviews(ctx context.Context, input contracts.Input
 		Reviewer bool
 	}
 	var after pgtype.UUID
-	if err := contracts.Bind(input, &request); err != nil || request.After != "" && after.Scan(request.After) != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if request.After != "" && after.Scan(request.After) != nil {
+		return contracts.Output{}, invalid("format", "after", "UUID")
 	}
 	actor, err := Current(ctx)
 	if err != nil {
@@ -104,7 +107,7 @@ func (s *Service) listExternalReviews(ctx context.Context, input contracts.Input
 func (s *Service) confirmExternalReview(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	var id pgtype.UUID
 	if err := id.Scan(input["id"]); err != nil || !id.Valid {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	q := dbgen.New(tx)
 	actor, login, err := s.lockMFAAccount(ctx, q)
@@ -124,8 +127,14 @@ func (s *Service) confirmExternalReview(ctx context.Context, tx pgx.Tx, input co
 func (s *Service) decideExternalReview(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	var request struct{ ID, Decision, Reason string }
 	var id pgtype.UUID
-	if err := contracts.Bind(input, &request); err != nil || id.Scan(request.ID) != nil || !id.Valid || len(strings.TrimSpace(request.Reason)) < 5 {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if id.Scan(request.ID) != nil || !id.Valid {
+		return contracts.Output{}, invalid("format", "id", "UUID")
+	}
+	if len(strings.TrimSpace(request.Reason)) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
 	}
 	q := dbgen.New(tx)
 	actor, err := s.workspaceIAMAdmin(ctx, q)

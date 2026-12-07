@@ -1,5 +1,7 @@
 package applicationruntime
 
+import "horizon/foundation/kernel/capability/contracts"
+
 type DefinitionView struct {
 	Enabled          bool          `json:"enabled"`
 	Application      ApplicationV2 `json:"application"`
@@ -21,8 +23,9 @@ type DefinitionSummary struct {
 }
 
 type DefinitionValidation struct {
-	Valid bool   `json:"valid"`
-	Code  string `json:"code"`
+	Valid bool                       `json:"valid"`
+	Code  string                     `json:"code"`
+	Issue *contracts.ValidationIssue `json:"issue,omitempty"`
 }
 type DefinitionList struct {
 	Items []DefinitionSummary `json:"items"`

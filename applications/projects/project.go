@@ -3,6 +3,7 @@ package projects
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
@@ -23,15 +24,18 @@ var projectTransitions = map[string][]string{
 
 func (m *Module) createProject(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	code, name := text(in, "code"), text(in, "name")
-	if code == "" || name == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if code == "" {
+		return contracts.Output{}, contracts.Invalid("required", "code", "")
+	}
+	if name == "" {
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
 	}
 	priority := text(in, "priority")
 	if priority == "" {
 		priority = "normal"
 	}
 	if !allowed(priority, priorities...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
 	}
 	due, err := dateValue(in, "dueDate")
 	if err != nil {
@@ -73,10 +77,10 @@ func (m *Module) getProject(ctx context.Context, q *dbgen.Queries, p *identity.P
 func (m *Module) listProjects(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	status, priority := text(in, "status"), text(in, "priority")
 	if status != "" && !allowed(status, projectStates...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "status", strings.Join(projectStates, ", "))
 	}
 	if priority != "" && !allowed(priority, priorities...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
 	}
 	page, size := paging(in, 30)
 	filters, err := contracts.ListFiltersJSON(in)
@@ -108,15 +112,18 @@ func (m *Module) listProjects(ctx context.Context, q *dbgen.Queries, p *identity
 
 func (m *Module) updateProject(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, name := integer(in, "id"), text(in, "name")
-	if id < 1 || name == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
+	}
+	if name == "" {
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
 	}
 	priority := text(in, "priority")
 	if priority == "" {
 		priority = "normal"
 	}
 	if !allowed(priority, priorities...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
 	}
 	due, err := dateValue(in, "dueDate")
 	if err != nil {
@@ -141,11 +148,17 @@ func (m *Module) updateProject(ctx context.Context, q *dbgen.Queries, p *identit
 
 func (m *Module) changeProjectStatus(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, from, to := integer(in, "id"), text(in, "from"), text(in, "status")
-	if id < 1 || !allowed(from, projectStates...) || !allowed(to, projectStates...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
+	}
+	if !allowed(from, projectStates...) {
+		return contracts.Output{}, contracts.Invalid("enum", "from", strings.Join(projectStates, ", "))
+	}
+	if !allowed(to, projectStates...) {
+		return contracts.Output{}, contracts.Invalid("enum", "status", strings.Join(projectStates, ", "))
 	}
 	if !reachable(projectTransitions, from, to) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("transition", "status", from+" → "+to)
 	}
 	// Archiving is the owner's decision; pausing and completing are not.
 	requireOwner := to == "archived"
@@ -192,7 +205,7 @@ func (m *Module) searchAccounts(ctx context.Context, q *dbgen.Queries, p *identi
 	projectID := integer(in, "projectId")
 	keyword := text(in, "keyword")
 	if keyword == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "keyword", "")
 	}
 	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
 		return contracts.Output{}, problem(err)
@@ -212,8 +225,11 @@ func (m *Module) searchAccounts(ctx context.Context, q *dbgen.Queries, p *identi
 
 func (m *Module) addMember(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	projectID, accountID := integer(in, "projectId"), integer(in, "accountId")
-	if projectID < 1 || accountID < 1 {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if projectID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "projectId", "1")
+	}
+	if accountID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "accountId", "1")
 	}
 	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
 		return contracts.Output{}, problem(err)
@@ -259,8 +275,11 @@ func (m *Module) addMember(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 
 func (m *Module) removeMember(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	projectID, accountID := integer(in, "projectId"), integer(in, "accountId")
-	if projectID < 1 || accountID < 1 {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if projectID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "projectId", "1")
+	}
+	if accountID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "accountId", "1")
 	}
 	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
 		return contracts.Output{}, problem(err)
@@ -298,8 +317,11 @@ func (m *Module) removeMember(ctx context.Context, q *dbgen.Queries, p *identity
 
 func (m *Module) transferOwner(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	projectID, accountID := integer(in, "projectId"), integer(in, "accountId")
-	if projectID < 1 || accountID < 1 {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if projectID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "projectId", "1")
+	}
+	if accountID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "accountId", "1")
 	}
 	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
 		return contracts.Output{}, problem(err)
@@ -315,7 +337,7 @@ func (m *Module) transferOwner(ctx context.Context, q *dbgen.Queries, p *identit
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if owner.OwnerID == accountID {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("sameOwner", "accountId", "")
 	}
 	rows, err := q.ProjectOwnerSet(ctx, dbgen.ProjectOwnerSetParams{
 		NewOwnerID: accountID, TenantID: p.TenantID, ID: projectID, ActorID: p.Account.ID,

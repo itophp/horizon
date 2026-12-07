@@ -11,6 +11,10 @@ import { z } from "zod";
 import { runtimeRead } from "@/lib/capabilities";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 const pageSchema = z.object({
   names: z.array(z.string()),
@@ -33,28 +37,29 @@ const detailSchema = z.object({
 
 export function DesignContracts({ identity }: { identity: string }) {
   const { t } = useTranslation("runtime");
+  const [kind, setKind] = useState<"element" | "layout">("element");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string>();
   const list = useQuery({
-    queryKey: ["runtime-design-contracts", identity, offset],
+    queryKey: ["runtime-design-contracts", identity, kind, offset],
     queryFn: async ({ signal }) =>
       pageSchema.parse(
         await runtimeRead(
           "application.runtime.definition.contracts",
-          { kind: "element", offset },
+          { kind, offset },
           signal,
         ),
       ),
     retry: false,
   });
   const detail = useQuery({
-    queryKey: ["runtime-design-contract", identity, selected],
+    queryKey: ["runtime-design-contract", identity, kind, selected],
     enabled: !!selected,
     queryFn: async ({ signal }) =>
       detailSchema.parse(
         await runtimeRead(
           "application.runtime.definition.contracts",
-          { kind: "element", name: selected },
+          { kind, name: selected },
           signal,
         ),
       ),
@@ -70,6 +75,24 @@ export function DesignContracts({ identity }: { identity: string }) {
         {t("contracts.heading")}
       </h2>
       <p className="design-tab-hint">{t("design.contractsHint")}</p>
+      <label className="flex flex-wrap items-center gap-2">
+        {t("contracts.kind")}
+        <NativeSelect
+          value={kind}
+          onChange={(event) => {
+            setKind(event.target.value === "layout" ? "layout" : "element");
+            setSelected(undefined);
+            setOffset(0);
+          }}
+        >
+          <NativeSelectOption value="element">
+            {t("contracts.elements")}
+          </NativeSelectOption>
+          <NativeSelectOption value="layout">
+            {t("contracts.layouts")}
+          </NativeSelectOption>
+        </NativeSelect>
+      </label>
       {list.isPending && <Loading />}
       {list.isError && <ErrorBanner error={list.error} />}
       {list.data && (

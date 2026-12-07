@@ -71,7 +71,7 @@ func (g *Gateway) InvokePinned(ctx context.Context, r Request, id string, versio
 		return nil, err
 	}
 	if plan.Status != "published" || plan.Capability != entry.Definition.Name || plan.CapabilityVersion != entry.Definition.Version || plan.ContractHash != executionplan.ContractHash(entry.Definition) || !executionplan.Executable(plan, entry.Definition) {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("planIncompatible", "plan", "")
 	}
 	b := contracts.ExecutionBinding{ScopeType: "tenant", ScopeID: p.TenantID, BindingID: "pinned", Plan: executionplan.Plan(plan)}
 	return g.invoke(ctx, r, &b)
@@ -109,7 +109,7 @@ func (g *Gateway) CompleteWorkflowPlan(ctx context.Context, parent, nativeInvoca
 		return err
 	}
 	if native.Status != "succeeded" || native.CausationID != parent || native.Capability != entry.Definition.Name || native.CapabilityVersion != entry.Definition.Version {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("resultInvocation", "invocationId", "")
 	}
 	var stored storedResult
 	if err = json.Unmarshal(native.Result, &stored); err != nil {
@@ -117,10 +117,10 @@ func (g *Gateway) CompleteWorkflowPlan(ctx context.Context, parent, nativeInvoca
 	}
 	data, ok := stored.Data.(map[string]any)
 	if !ok {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("type", "result", "object")
 	}
 	if entry.Definition.Output != nil {
-		if err = entry.Definition.Output.Validate(contracts.Input(data)); err != nil {
+		if err = entry.Definition.Output.ValidateValue(data); err != nil {
 			return err
 		}
 	}
@@ -157,7 +157,7 @@ func (g *Gateway) startWorkflowInvocation(ctx context.Context, p *identity.Princ
 			}
 		}
 		if resumed {
-			if e := g.finish(ctx, p.TenantID, id, contracts.StatusFailed, nil, mapCode(cause), 0); e != nil {
+			if e := g.finishFailure(ctx, p.TenantID, id, cause, 0); e != nil {
 				return nil, e
 			}
 		}
@@ -223,11 +223,11 @@ func (g *Gateway) CompleteGraphPlan(ctx context.Context, parent string, data map
 		return err
 	}
 	if b.Plan.Mode != "graph" || !entry.Definition.ReadOnly || entry.Definition.TransientResult || entry.Definition.Output == nil {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("graphResultUnavailable", "result", "")
 	}
 	q := dbgen.New(g.pool)
 
-	if err = entry.Definition.Output.Validate(contracts.Input(data)); err != nil {
+	if err = entry.Definition.Output.ValidateValue(data); err != nil {
 		return err
 	}
 	projected, err := projectOutput(p, entry.Definition, data)
@@ -270,7 +270,7 @@ func (g *Gateway) executionPlanTask(ctx context.Context, parent string) (*identi
 		return nil, entry, binding, err
 	}
 	if json.Unmarshal(raw, &binding) != nil || (binding.Plan.Mode != "graph" && binding.Plan.Mode != "workflow") {
-		return nil, entry, binding, contracts.Problem("invalid")
+		return nil, entry, binding, contracts.Invalid("planBinding", "", "")
 	}
 	entry, ok = g.registry.Resolve(binding.Plan.CapabilityID, binding.Plan.CapabilityVersion)
 	if !ok {

@@ -1,50 +1,22 @@
-import type {
-  RuntimeListFilter,
-  RuntimeListFilterField,
-} from "@/api/generated/runtime";
+import { ApiError } from "@/api/client/request";
+import type { RuntimeListFilterField } from "@/api/generated/runtime";
 import { validateInput } from "../expression";
 
-export type ListFilter = RuntimeListFilter & {
-  value: string | number | boolean;
-};
+import {
+  isConfiguredFilter,
+  type ListFilter,
+} from "@/components/shared/list-query/model";
+export type { ListFilter } from "@/components/shared/list-query/model";
 
 export type ListFilterState = {
   fields: RuntimeListFilterField[];
   filters: ListFilter[];
   param: string;
   invalid: boolean;
+  error?: ApiError;
   inputSchema: string;
   resetParams: string[];
 };
-
-function validValue(field: RuntimeListFilterField, value: unknown): boolean {
-  switch (field.valueType) {
-    case "boolean":
-      return typeof value === "boolean";
-    case "number":
-      return typeof value === "number" && Number.isFinite(value);
-    case "enum":
-      return Boolean(field.options?.some((option) => option.value === value));
-    default:
-      return typeof value === "string" && value.trim().length > 0;
-  }
-}
-
-export function isConfiguredFilter(
-  fields: RuntimeListFilterField[],
-  value: unknown,
-): value is ListFilter {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const candidate = value as Partial<RuntimeListFilter>;
-  const field = fields.find(({ key }) => key === candidate.key);
-  return Boolean(
-    field &&
-    typeof candidate.condition === "string" &&
-    field.conditions.includes(candidate.condition) &&
-    Object.keys(value).length === 3 &&
-    validValue(field, candidate.value),
-  );
-}
 
 export function validateListFilters(
   inputSchema: string,
@@ -73,7 +45,7 @@ export function resolveListFilters(
   };
   try {
     if (typeof raw === "string" && raw.length > 24000)
-      throw new Error("invalid");
+      throw new ApiError("filter_query_too_long", 400);
     const candidate: unknown =
       raw === undefined
         ? fields.flatMap((field) => {
@@ -108,10 +80,14 @@ export function resolveListFilters(
       !Array.isArray(candidate) ||
       !candidate.every((filter) => isConfiguredFilter(fields, filter))
     )
-      throw new Error("invalid");
+      throw new ApiError("filter_configuration_invalid", 400);
     validateListFilters(inputSchema, candidate);
     state.filters = candidate;
-  } catch {
+  } catch (cause) {
+    state.error =
+      cause instanceof ApiError
+        ? cause
+        : new ApiError("filter_json_invalid", 400);
     state.invalid = true;
   }
   return state;

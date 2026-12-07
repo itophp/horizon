@@ -87,19 +87,23 @@ func (s *Service) securityAuditList(ctx context.Context, input contracts.Input) 
 		Origin         string `json:"origin"`
 		DelegationID   string `json:"delegationId"`
 	}{BeforeID: math.MaxInt64, Limit: 30}
-	if err = contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
 	}
 	if request.BeforeID <= request.AfterID {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("auditIdOrder", "beforeId", "")
 	}
-	for _, id := range []*string{&request.PrincipalID, &request.LoginAccountID, &request.BindingID, &request.DelegationID} {
+	for _, field := range []struct {
+		name string
+		id   *string
+	}{{"principalId", &request.PrincipalID}, {"loginAccountId", &request.LoginAccountID}, {"bindingId", &request.BindingID}, {"delegationId", &request.DelegationID}} {
+		id := field.id
 		if *id == "" {
 			continue
 		}
 		var parsed pgtype.UUID
 		if err := parsed.Scan(*id); err != nil || !parsed.Valid {
-			return contracts.Output{}, problem("invalid")
+			return contracts.Output{}, invalid("format", field.name, "UUID")
 		}
 		*id = parsed.String()
 	}
@@ -111,11 +115,14 @@ func (s *Service) securityAuditList(ctx context.Context, input contracts.Input) 
 	}
 	from, err := auditTime(request.From)
 	if err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("format", "from", "RFC 3339")
 	}
 	until, err := auditTime(request.Until)
-	if err != nil || (from.Valid && until.Valid && !from.Time.Before(until.Time)) {
-		return contracts.Output{}, problem("invalid")
+	if err != nil {
+		return contracts.Output{}, invalid("format", "until", "RFC 3339")
+	}
+	if from.Valid && until.Valid && !from.Time.Before(until.Time) {
+		return contracts.Output{}, invalid("auditWindow", "until", "")
 	}
 	var subject pgtype.Int8
 	if request.AccountID != nil {

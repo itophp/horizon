@@ -12,6 +12,19 @@
     "invalid": "请输入有效值，或清除已有条件后再添加。",
     "yes": "是",
     "no": "否",
+    "custom": "自定义筛选",
+    "matchAll": "显示同时满足以下条件的记录。",
+    "by": "按{{field}}筛选",
+    "field": "字段",
+    "addRule": "添加条件",
+    "removeRule": "移除条件",
+    "enterValue": "输入筛选值",
+    "allField": "{{field}} · 全部",
+    "customField": "{{field}} · 自定义",
+    "searchScope": "检索字段",
+    "searchTarget": "{{field}} · {{condition}}",
+    "keywordPlaceholder": "输入关键词…",
+    "restore": "恢复默认条件",
     "conditions": {
       "eq": "等于",
       "ne": "不等于",
@@ -129,7 +142,6 @@
   "back": "返回列表",
   "confirm": "确认",
   "discard": "放弃尚未保存的修改？",
-  "invalid": "请检查字段值。",
   "denied": "无权访问此页面。",
   "formHint": "修改由服务端重新校验并授权。",
   "assignSelected": "分配所选任务",
@@ -257,7 +269,7 @@
       "candidate": "候选与发布",
       "history": "版本历史",
       "baseline": "部署基线",
-      "contracts": "组件契约"
+      "contracts": "界面契约"
     },
     "overview": "应用概览",
     "publishedLabel": "已发布",
@@ -281,7 +293,7 @@
       "rollback": "恢复",
       "rebase": "合并"
     },
-    "contractsHint": "组件契约用于核对可用的 Element、属性与插槽；此视图只读。",
+    "contractsHint": "选择一个版本，查看它的属性和示例。",
     "sourceLine": "{{source}} · {{date}}",
     "packageValue": "{{source}}@{{version}}",
     "digestValue": "{{digest}}…"
@@ -319,7 +331,10 @@
     "pageOf": "第 {{current}} 页，共 {{total}} 页"
   },
   "contracts": {
-    "heading": "组件契约",
+    "heading": "界面契约",
+    "kind": "契约类型",
+    "elements": "组件",
+    "layouts": "布局",
     "previous": "上一页",
     "next": "下一页",
     "events": "事件",
@@ -371,7 +386,6 @@
       "excel_cell": "请为公式或 Excel 错误单元格手动填写值。",
       "excel_reference": "请选择有权访问的记录。",
       "excel_review": "请核对此值。",
-      "invalid": "请输入有效值。",
       "duplicate": "此值在草稿中重复。",
       "conflict": "导入数据与已有记录冲突，请核对后重试。",
       "forbidden": "你没有执行此操作的权限。",

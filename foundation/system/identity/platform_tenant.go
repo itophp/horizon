@@ -55,7 +55,7 @@ func (s *Service) platformTenants(ctx context.Context, input contracts.Input) (c
 	}
 	var request struct{ After string }
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, err
 	}
 	rows, err := s.repo.q.IAMPlatformListTenants(ctx, request.After)
 	if err != nil {
@@ -80,8 +80,11 @@ func (s *Service) changeTenant(operation string) contracts.TxExecutor {
 			Proof           string `json:"proof"`
 			InitialPassword string `json:"initialPassword"`
 		}
-		if err := contracts.Bind(input, &request); err != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-			return contracts.Output{}, problem("invalid")
+		if err := contracts.Bind(input, &request); err != nil {
+			return contracts.Output{}, err
+		}
+		if len(strings.TrimSpace(request.Reason)) < 5 {
+			return contracts.Output{}, invalid("minBytes", "reason", "5")
 		}
 		q := dbgen.New(tx)
 		actor, err := s.platformActor(ctx, q)
@@ -98,12 +101,15 @@ func (s *Service) changeTenant(operation string) contracts.TxExecutor {
 			return contracts.Output{}, err
 		}
 		if operation == "create" {
-			if !tenantIdentifier.MatchString(request.TenantID) || !invitationUsername.MatchString(request.Target) {
-				return contracts.Output{}, problem("invalid")
+			if !tenantIdentifier.MatchString(request.TenantID) {
+				return contracts.Output{}, invalid("tenantFormat", "tenantId", "")
+			}
+			if !invitationUsername.MatchString(request.Target) {
+				return contracts.Output{}, invalid("usernameFormat", "target", "")
 			}
 			hash, err := HashPassword(request.InitialPassword)
 			if err != nil {
-				return contracts.Output{}, problem("invalid")
+				return contracts.Output{}, safe(err)
 			}
 			accountID, err := bootstrapTenant(ctx, q, request.TenantID, request.Target, hash)
 			if errors.Is(err, errTenantAlreadyBootstrapped) {

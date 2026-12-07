@@ -1,15 +1,15 @@
 ---
 name: baseline-web-development
-description: "Build or modify React pages, navigation, shared UI, forms, tables, or frontend API consumers in apps/web. Apply the existing shadcn design system, server-state and generated SDK boundaries."
+description: "在 apps/web 实现 Runtime 渲染器、注册组件、公共布局、导航及 SDK 消费。业务页面先核对 Runtime Schema，React 开发复用现有 shadcn 组件、状态和生成 SDK。"
 ---
 
 # 前端功能开发
 
 先读 [前端规则](../../../apps/web/AGENTS.md)，公共 UI 变更再读 [组件规则](../../../apps/web/src/components/ui/AGENTS.md)。
 
-- 涉及业务界面先按 [baseline-application-runtime](../baseline-application-runtime/SKILL.md) 选择配置、代码或混合路径；标准列表/详情/表单优先复用定义，专用交互使用可信组件或插槽。在线配置按精确候选校验/预览/人工发布，不复制通用页面或手改生成定义。
+- 涉及业务界面先按 [baseline-application-runtime](../baseline-application-runtime/SKILL.md) 核对目标路由和页面 Schema；列表、详情、表单和统计页由声明组合，专用交互使用已注册的局部组件或插槽。在线配置按精确候选校验/预览/人工发布，不复制通用页面或手改生成定义。
 
-- 页面进 features/<feature>，路由/布局/Provider 进 app。跨功能复用才进入 shared；领域逻辑不放入 UI 原语。
+- React 组件进 features/<feature>，通用路由装配和布局进 app，业务页面定义随所属应用维护。跨功能复用才进入 shared；领域逻辑不放入 UI 原语。
 - 页面结构按 [前端规则](../../../apps/web/AGENTS.md#页面结构与交互密度)：列表与详情分路由，多个业务对象用页内标签或独立页面，增删改走 `EditorDialog`；不把列表、详情和常驻表单堆在同一页，单文件接近 300 行就拆分。设置页是表单即主体的特例，不作业务列表参照。
 - React Router 管理 URL 和页面导航；可分享的筛选条件优先放 URL，不复制为多份全局状态。
 - 查询和写操作通过 Orval 生成 SDK / TanStack Query 接入，更新后失效相关 query key；跨用户/租户切换需清理或隔离缓存。组件不用裸 fetch 或自建 API DTO。

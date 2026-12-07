@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { runtimeDefinitionValidationSchema } from "@/api/generated/runtime";
@@ -44,6 +45,8 @@ export function DesignValidation({
   return query.data.valid ? (
     <p role="status">{t("design.validated")}</p>
   ) : (
-    <ErrorBanner error={new Error(query.data.code)} />
+    <ErrorBanner
+      error={new ApiError(query.data.code, 400, query.data.issue ?? undefined)}
+    />
   );
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"horizon/foundation/kernel/capability/contracts"
 	"io"
 	"net/http"
 	"strings"
@@ -39,7 +40,17 @@ const defaultInstructions = "You are the embedded assistant of this administrati
 
 func apiError(err *error) {
 	if *err != nil {
-		*err = &genassistant.IAMProblem{Code: governance.Code(*err)}
+		problem := &genassistant.IAMProblem{Code: governance.Code(*err)}
+		if issue := governance.PublicIssue(*err); issue != nil {
+			problem.Issue = &genassistant.ValidationIssue{Reason: issue.Reason}
+			if issue.Field != "" {
+				problem.Issue.Field = &issue.Field
+			}
+			if issue.Constraint != "" {
+				problem.Issue.Constraint = &issue.Constraint
+			}
+		}
+		*err = problem
 	}
 }
 
@@ -196,7 +207,7 @@ func (s *Service) Chat(ctx context.Context, payload *genassistant.ChatPayload) (
 	}
 	input, instructions := s.input(payload.Messages, defaultInstructions)
 	if len(input) == 0 {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("assistant_messages_required", "messages", "")
 	}
 	request := responseRequest{Model: cfg.Name, Input: input, Instructions: instructions, Stream: false}
 	for _, tool := range payload.Tools {
@@ -207,7 +218,7 @@ func (s *Service) Chat(ctx context.Context, payload *genassistant.ChatPayload) (
 	}
 	raw, err := json.Marshal(request)
 	if err != nil {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("assistant_request_encoding", "tools", "")
 	}
 	return s.send(ctx, cfg, raw)
 }

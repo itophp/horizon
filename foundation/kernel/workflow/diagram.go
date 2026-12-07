@@ -80,7 +80,7 @@ func (e *Engine) Diagram(ctx context.Context, name, version string) (*Diagram, e
 	}
 	_, info, err := e.compileWithGraph(ctx, d, true)
 	if err != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("workflowCompile", "", "")
 	}
 	return buildDiagram(d, info), nil
 }

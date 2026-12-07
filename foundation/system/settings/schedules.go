@@ -58,7 +58,7 @@ func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *
 	}
 	at, err := time.Parse(time.RFC3339Nano, payload.ScheduledAt)
 	if err != nil {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("format", "scheduledAt", "RFC 3339")
 	}
 	var id int64
 	err = s.Transaction(ctx, func(q *dbgen.Queries) error {
@@ -100,7 +100,7 @@ func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *
 		}
 		id, e = q.GovCreateSettingsSchedule(ctx, dbgen.GovCreateSettingsScheduleParams{TenantID: p.TenantID, DraftID: row.ID, ActorID: p.Account.ID, DepartmentID: p.Account.DepartmentID, BindingID: p.IdentityBindingID, BaseRevision: payload.BaseRevision, DraftHash: governance.Hash(string(row.Payload)), SensitiveConfirmed: confirmed, ScheduledAt: pgtype.Timestamptz{Time: at.UTC(), Valid: true}})
 		if errors.Is(e, pgx.ErrNoRows) {
-			return governance.Problem("invalid")
+			return contracts.Invalid("settings_schedule_window", "scheduledAt", "")
 		}
 		if e != nil {
 			return e

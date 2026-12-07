@@ -194,7 +194,8 @@ type FederationStartResult struct {
 }
 
 type IAMProblem struct {
-	Code string
+	Code  string
+	Issue *ValidationIssue
 }
 
 // ListSignInIdentitiesPayload is the payload type of the identity service
@@ -434,6 +435,14 @@ type TemporaryAccessWorkspace struct {
 	Catalog         []*PermissionDefinition
 	EffectiveGrants []*PermissionGrant
 	CanReview       bool
+}
+
+// Public validation reason. Field paths and constraints describe the contract
+// and never contain submitted values.
+type ValidationIssue struct {
+	Reason     string
+	Field      *string
+	Constraint *string
 }
 
 // Error returns an error description.

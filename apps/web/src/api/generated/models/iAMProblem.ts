@@ -5,7 +5,9 @@
  * Application infrastructure and technical demonstrations
  * OpenAPI spec version: 0.0.1
  */
+import type { ValidationIssue } from "./validationIssue";
 
 export interface IAMProblem {
   code: string;
+  issue?: ValidationIssue;
 }

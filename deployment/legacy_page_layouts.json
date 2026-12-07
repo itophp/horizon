@@ -1,0 +1,224 @@
+{
+  "account-security": {
+    "1.0.0": {
+      "account-security.home": "f45718f93f498e2fb337ae654da6e86a9aa5beae4721e3924f9706bdcd85b47a"
+    }
+  },
+  "accounts": {
+    "2.3.2": {
+      "accounts.console": "4804fc6d7f3641698f2c7802391315cdba1499969a0fb99a17663ded26a4fc89"
+    }
+  },
+  "agent-collaboration": {
+    "1.0.0": {
+      "agent-collaboration.home": "9906844b14d6cf26589af5cd326ddd67c194c0ccf99af84c7217a06d0d2231e1"
+    },
+    "1.0.1": {
+      "agent-collaboration.home": "678544765a1e3affab6a1239e359fd2b90079c3eb8dadb5d03c1257218331883"
+    },
+    "1.0.2": {
+      "agent-collaboration.home": "7b9e2fe74b7a3ff100906500a8bcde60cbe963af0322d41bbbfaf93f832ca658"
+    },
+    "1.0.3": {
+      "agent-collaboration.home": "7b9e2fe74b7a3ff100906500a8bcde60cbe963af0322d41bbbfaf93f832ca658"
+    },
+    "1.0.4": {
+      "agent-collaboration.home": "c3daeb2c94619596e60fa2ef673365af86ad49762c4d6ed9f69e671d8a6584c2"
+    },
+    "1.0.5": {
+      "agent-collaboration.home": "7b9e2fe74b7a3ff100906500a8bcde60cbe963af0322d41bbbfaf93f832ca658"
+    }
+  },
+  "ai-settings": {
+    "1.0.0": {
+      "ai-settings.home": "aee06287c93f3915fb1b843a52cd8184b2254b6dafeb18bb560a2eaa2ed8b1eb"
+    },
+    "1.0.1": {
+      "ai-settings.home": "54a6dde261ad06a589f0b0251dfb68cab5adeb3e90e5ef94fd97db49237b6b70"
+    },
+    "1.0.2": {
+      "ai-settings.home": "54a6dde261ad06a589f0b0251dfb68cab5adeb3e90e5ef94fd97db49237b6b70"
+    },
+    "1.0.3": {
+      "ai-settings.home": "54a6dde261ad06a589f0b0251dfb68cab5adeb3e90e5ef94fd97db49237b6b70"
+    },
+    "1.0.4": {
+      "ai-settings.home": "54a6dde261ad06a589f0b0251dfb68cab5adeb3e90e5ef94fd97db49237b6b70"
+    },
+    "1.0.5": {
+      "ai-settings.home": "38f2424bf3b2dae153fbed66f19ed80022faaad4802d3c5c8cde983e6546104f"
+    },
+    "1.0.6": {
+      "ai-settings.home": "2d9ef50288dfa43bfe7e8ed344261284d455294b8390923ffbffac26bd49df6c"
+    },
+    "1.0.7": {
+      "ai-settings.home": "e3b48265cfb196067a6321b2636e3c2b948d2b00dcd88023498ad534fd0792f5"
+    },
+    "1.0.8": {
+      "ai-settings.home": "5a9ab5a31d11818584092cefe75d504751a9a3e214bd59ae0c3a3e6fdb1f77ed"
+    },
+    "1.0.9": {
+      "ai-settings.home": "5a9ab5a31d11818584092cefe75d504751a9a3e214bd59ae0c3a3e6fdb1f77ed"
+    }
+  },
+  "ai-usage": {
+    "1.0.0": {
+      "ai-usage.home": "d175c91aa715a8f682b41f23f870195c2ecc790b865c78f29d074b152db98112"
+    },
+    "1.0.1": {
+      "ai-usage.home": "5f7d657dd718ac0c5a9479989f8014ed42b83259c36cc02761884031e842c527"
+    }
+  },
+  "analytics": {
+    "1.0.0": {
+      "analytics.dashboard": "7b4b02df58010c4a0b43d6af71e8824be289c64c5315231b560e6299f79877b8"
+    },
+    "1.0.1": {
+      "analytics.dashboard": "98fb127e35dacdbda3bef5aa4f87353504929a715cb5b2ca9033180c2f79426d"
+    }
+  },
+  "automation": {
+    "1.0.3": {
+      "automation.detail": "7fc7c2b7551f783cd774c482eb3ca98348751cffc27a3604852fefdc989c250f",
+      "automation.list": "412f33c839b989dc506a62445403c2108675ea48efa1b7d01e4467f7222a9107",
+      "automation.run.detail": "709bb20be8b1b90a9abb03bbb244338d3a8050d1c455daa67374adc3e7ce90c1"
+    }
+  },
+  "capabilities": {
+    "1.1.0": {
+      "capabilities.console": "de41d004f6c4bdfa85c6e047094838cd97faa33df751ce72638ea442c7d57d5f"
+    }
+  },
+  "example-playground": {
+    "1.0.2": {
+      "example.playground": "e18f3ad20e27db016f77a4f0f7e4d8511483663578ded1a80fef6e09f45a86c1"
+    }
+  },
+  "iam-governance": {
+    "1.0.0": {
+      "iam-governance.policies": "fe3f5a529959b73f47002ed82c9d2e749f43299750c5a1b5366253cdeeb9c21e"
+    }
+  },
+  "knowledge": {
+    "1.0.0": {
+      "knowledge.detail": "6ea3f792dda19390e44e957cd310f65767ac888bd541bfed7dc089208919da7b",
+      "knowledge.list": "dc044774c9167d27476d13ed95b5a662105e0d1e6073fbeb809bfc760b5aa784"
+    },
+    "1.0.1": {
+      "knowledge.detail": "6ea3f792dda19390e44e957cd310f65767ac888bd541bfed7dc089208919da7b",
+      "knowledge.list": "dc044774c9167d27476d13ed95b5a662105e0d1e6073fbeb809bfc760b5aa784"
+    }
+  },
+  "mail": {
+    "1.1.17": {
+      "mail.compose-page": "6774f89dc0fb33d62bdfeaba727886ef29dcd8ea83da55c202d3d20b4441254f",
+      "mail.delivery-page": "e089de0d0799f001c9b2ff1984191de2c15ec8dc70ccb039549e171fef6c6293",
+      "mail.detail-page": "dd9c37f72a2743adc9bd7885561e8cbcbc923ad7c163093b3a38a5b08308e64b",
+      "mail.inbox": "4232686be479b76963da88c39522e586cd822b9dc24735f249435806328bffff",
+      "mail.mailbox-page": "544227de5ec0a03ed82d7e96d0432cb2ca77b7233fcbac9a55b8fed4330561dd",
+      "mail.sent-page": "b298570e6627ef0f6b50896a51ac24152c081384e6e2939275c3b27d32b58ddc"
+    }
+  },
+  "organizations": {
+    "2.3.2": {
+      "organizations.console": "07751552264f90b741ea4b4378e81acf11ceff2932dcc2e8bbb24ce71aed9634"
+    }
+  },
+  "permissions": {
+    "2.3.2": {
+      "permissions.console": "42e8cf1d0821aff07b78f744ba86707837722a01e204194556b623bb4f8b98ce"
+    }
+  },
+  "personal-preferences": {
+    "1.0.0": {
+      "personal-preferences.home": "b18f53ac70eb889210c0389c16ffb4fed243d8df15d32d893049729911496ecb"
+    },
+    "1.0.1": {
+      "personal-preferences.home": "14982792f9a8ee83ff3b5f9fcb79e5ef969966cb7e54348befc57f9c444a85d2"
+    }
+  },
+  "projects": {
+    "2.0.0": {
+      "project.detail": "1456edd85aba17acea3dd845564b628c2fa9447ba181b96206a5b972b9d396fe",
+      "project.list": "44986d8b1d1d0edd8cb03bf801cacc5e51ef4729f322e6dd8aa132aff45f365f",
+      "project.tasks": "937f330cdeae7fabd1d52eb4fedc2a033fdf9e113a1d105185180ffa1e439b64",
+      "task.detail": "4a36c178c823f99a1c18dfea1b139ff850bdf76f5ecd34f20acc49575700e359"
+    },
+    "2.0.1": {
+      "project.detail": "349ce4c71d6bce7e6ffbd2bfd6712a19ca1da340d351e4debadedc104e99e440",
+      "project.list": "44986d8b1d1d0edd8cb03bf801cacc5e51ef4729f322e6dd8aa132aff45f365f",
+      "project.tasks": "937f330cdeae7fabd1d52eb4fedc2a033fdf9e113a1d105185180ffa1e439b64",
+      "task.detail": "4a36c178c823f99a1c18dfea1b139ff850bdf76f5ecd34f20acc49575700e359"
+    },
+    "2.0.2": {
+      "project.detail": "22c0fe8052747382e368e9b83345991c906623e1f5fef2c59efba96377ab53e5",
+      "project.list": "44986d8b1d1d0edd8cb03bf801cacc5e51ef4729f322e6dd8aa132aff45f365f",
+      "project.tasks": "937f330cdeae7fabd1d52eb4fedc2a033fdf9e113a1d105185180ffa1e439b64",
+      "task.detail": "4a36c178c823f99a1c18dfea1b139ff850bdf76f5ecd34f20acc49575700e359"
+    },
+    "2.0.3": {
+      "project.detail": "22c0fe8052747382e368e9b83345991c906623e1f5fef2c59efba96377ab53e5",
+      "project.import": "081b8311b2234e684bd18605f11c022ee1cf38e85d06026d258e22b107f99b10",
+      "project.list": "44986d8b1d1d0edd8cb03bf801cacc5e51ef4729f322e6dd8aa132aff45f365f",
+      "project.tasks": "937f330cdeae7fabd1d52eb4fedc2a033fdf9e113a1d105185180ffa1e439b64",
+      "task.detail": "4a36c178c823f99a1c18dfea1b139ff850bdf76f5ecd34f20acc49575700e359"
+    },
+    "2.0.4": {
+      "project.detail": "22c0fe8052747382e368e9b83345991c906623e1f5fef2c59efba96377ab53e5",
+      "project.import": "081b8311b2234e684bd18605f11c022ee1cf38e85d06026d258e22b107f99b10",
+      "project.list": "44986d8b1d1d0edd8cb03bf801cacc5e51ef4729f322e6dd8aa132aff45f365f",
+      "project.tasks": "937f330cdeae7fabd1d52eb4fedc2a033fdf9e113a1d105185180ffa1e439b64",
+      "task.detail": "4a36c178c823f99a1c18dfea1b139ff850bdf76f5ecd34f20acc49575700e359"
+    },
+    "2.0.5": {
+      "project.detail": "22c0fe8052747382e368e9b83345991c906623e1f5fef2c59efba96377ab53e5",
+      "project.import": "081b8311b2234e684bd18605f11c022ee1cf38e85d06026d258e22b107f99b10",
+      "project.list": "44986d8b1d1d0edd8cb03bf801cacc5e51ef4729f322e6dd8aa132aff45f365f",
+      "project.tasks": "937f330cdeae7fabd1d52eb4fedc2a033fdf9e113a1d105185180ffa1e439b64",
+      "task.detail": "4a36c178c823f99a1c18dfea1b139ff850bdf76f5ecd34f20acc49575700e359"
+    },
+    "2.0.6": {
+      "project.detail": "22c0fe8052747382e368e9b83345991c906623e1f5fef2c59efba96377ab53e5",
+      "project.import": "081b8311b2234e684bd18605f11c022ee1cf38e85d06026d258e22b107f99b10",
+      "project.list": "44986d8b1d1d0edd8cb03bf801cacc5e51ef4729f322e6dd8aa132aff45f365f",
+      "project.tasks": "937f330cdeae7fabd1d52eb4fedc2a033fdf9e113a1d105185180ffa1e439b64",
+      "task.detail": "4a36c178c823f99a1c18dfea1b139ff850bdf76f5ecd34f20acc49575700e359"
+    }
+  },
+  "runtime-protocol": {
+    "2.3.1": {
+      "runtime-protocol.accounts": "143184c03041f9071012eb57e072ea0a151e8b42ade6e1c5f08b4abaa4bcaf08"
+    }
+  },
+  "system-settings": {
+    "1.0.0": {
+      "system-settings.home": "8c3d05e8f8e0bdb93ac9ca9389316806994cf2b1565317768e7c51f6ad5620c5"
+    },
+    "1.0.1": {
+      "system-settings.home": "eda876fa479b1062ede125056f52b0968f3552992cf512541bf1bca46b873431"
+    },
+    "1.0.2": {
+      "system-settings.home": "eda876fa479b1062ede125056f52b0968f3552992cf512541bf1bca46b873431"
+    },
+    "1.0.3": {
+      "system-settings.ai": "dda66b17e9a501a6e34ba58fe75c718cc45e8ac6fa10fb47784805e9f778bc38",
+      "system-settings.home": "eda876fa479b1062ede125056f52b0968f3552992cf512541bf1bca46b873431"
+    },
+    "1.0.4": {
+      "system-settings.ai": "dda66b17e9a501a6e34ba58fe75c718cc45e8ac6fa10fb47784805e9f778bc38",
+      "system-settings.home": "eda876fa479b1062ede125056f52b0968f3552992cf512541bf1bca46b873431"
+    },
+    "1.0.5": {
+      "system-settings.ai": "dda66b17e9a501a6e34ba58fe75c718cc45e8ac6fa10fb47784805e9f778bc38",
+      "system-settings.home": "5c095f26ac71b5686d5de95a9a897769a3be58b904d8fb2fa5493dc40fbd4969"
+    },
+    "1.0.6": {
+      "system-settings.ai": "dda66b17e9a501a6e34ba58fe75c718cc45e8ac6fa10fb47784805e9f778bc38",
+      "system-settings.home": "0ddab61b76714150b048e116cf46b1e44d08994259c58ae662be96370bbed932"
+    },
+    "1.0.7": {
+      "system-settings.ai": "dda66b17e9a501a6e34ba58fe75c718cc45e8ac6fa10fb47784805e9f778bc38",
+      "system-settings.home": "0ddab61b76714150b048e116cf46b1e44d08994259c58ae662be96370bbed932"
+    }
+  }
+}

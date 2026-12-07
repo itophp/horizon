@@ -103,8 +103,14 @@ func (m *Module) runAI(ctx context.Context, definition contracts.Definition, in 
 	if raw, hasReference := in["runtime"]; hasReference {
 		var inputRef contracts.RuntimeReference
 		fields, isObject := raw.(map[string]any)
-		if !isObject || contracts.Bind(contracts.Input(fields), &inputRef) != nil || (ref != nil && *ref != inputRef) {
-			return contracts.Output{}, contracts.Problem("invalid")
+		if !isObject {
+			return contracts.Output{}, contracts.Invalid("type", "runtime", "object")
+		}
+		if err := contracts.Bind(contracts.Input(fields), &inputRef); err != nil {
+			return contracts.Output{}, err
+		}
+		if ref != nil && *ref != inputRef {
+			return contracts.Output{}, contracts.Invalid("runtime_reference", "runtime", "")
 		}
 		if ref == nil {
 			if m.Pool == nil {
@@ -176,13 +182,13 @@ func (m *Module) readAIProviderRoute(ctx context.Context, app ar.ApplicationV2, 
 			case mapping.Value.Kind == "literal":
 				value, err := ar.Evaluate(mapping.Value, nil)
 				if err != nil {
-					return nil, contracts.Problem("invalid")
+					return nil, contracts.Invalid("runtime_literal", "provider.input", "")
 				}
 				input[mapping.Target] = value
 			}
 		}
 		if !bound {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("runtime_route_binding", "provider.input", "")
 		}
 		if related {
 			input["page"], input["pageSize"] = 1, 20
@@ -199,7 +205,7 @@ func (m *Module) readAIProviderRoute(ctx context.Context, app ar.ApplicationV2, 
 		}
 		return normalized(out)
 	}
-	return nil, contracts.Problem("invalid")
+	return nil, contracts.Invalid("runtime_provider_missing", "provider", "")
 }
 
 func aiFields(record map[string]any, fields []string) map[string]any {
@@ -219,11 +225,11 @@ func (m *Module) analyzeAI(ctx context.Context, app ar.ApplicationV2, component 
 	if aiInteger(in, "recordId") <= 0 {
 		// Analysis is always about an existing record; only form suggestions may
 		// run against a draft with no record.
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("minimum", "recordId", "1")
 	}
 	scenarios, err := ar.AIAnalyses(component)
 	if err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("runtime_analysis_config", "component.aiAnalyses", "")
 	}
 	for _, scenario := range scenarios {
 		spec := scenario.Analysis
@@ -281,7 +287,7 @@ func (m *Module) analyzeAI(ctx context.Context, app ar.ApplicationV2, component 
 			return contracts.Output{}, err
 		}
 		if strings.TrimSpace(result["summary"].(string)) == "" || (component.Kind == "table-panel" && result["label"] == nil) {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_analysis_output", "result", "")
 		}
 		result["status"] = "succeeded"
 		if coverage != nil {
@@ -411,29 +417,29 @@ func (m *Module) suggestAI(ctx context.Context, p *identity.Principal, app ar.Ap
 	suggestions, ok := result["suggestions"].([]any)
 	if !ok {
 		slog.Warn("AI suggestions are not an array")
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("type", "result.suggestions", "array")
 	}
 	for _, raw := range suggestions {
 		item, ok := raw.(map[string]any)
 		if !ok {
 			slog.Warn("AI suggestion item is not an object")
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("type", "result.suggestions[]", "object")
 		}
 		name, nameOK := item["field"].(string)
 		value, valueOK := item["value"].(string)
 		if !nameOK || !valueOK {
 			slog.Warn("AI suggestion item is missing field or value")
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_suggestion_item", "result.suggestions", "")
 		}
 		field := targets[name]
 		if seen[name] || strings.TrimSpace(value) == "" {
 			slog.Warn("AI suggestion rejected", "reason", "empty_or_duplicate", "field", name)
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_suggestion_unique", "result.suggestions", "")
 		}
 		value = aiSuggestionValue(field, value)
 		if !aiSuggestionValid(field, value) {
 			slog.Warn("AI suggestion rejected", "reason", "value", "field", name, "type", field.Type)
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_suggestion_value", "result.suggestions", "")
 		}
 		item["value"] = value
 		seen[name] = true
@@ -590,12 +596,15 @@ func (m *Module) generateAI(ctx context.Context, prompt, language string, data m
 
 func (m *Module) generateAIWithAgent(ctx context.Context, prompt, language string, data map[string]any, schema *contracts.Schema, image *attachment.Image, agent *configuration.Agent, available []tool.BaseTool) (map[string]any, error) {
 	raw, err := json.Marshal(data)
-	if err != nil || len(raw) > 24*1024 {
-		return nil, contracts.Problem("invalid")
+	if err != nil {
+		return nil, contracts.Invalid("runtime_encoding", "modelInput", "")
+	}
+	if len(raw) > 24*1024 {
+		return nil, contracts.Invalid("maxBytes", "modelInput", "24576")
 	}
 	format, err := json.Marshal(schema)
 	if err != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("runtime_encoding", "modelOutputSchema", "")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -637,13 +646,16 @@ func decodeAIObject(text string, schema *contracts.Schema) (map[string]any, erro
 		text = strings.TrimSpace(strings.Join(lines, "\n"))
 	}
 	var out map[string]any
-	if text == "" || len(text) > 24*1024 || json.Unmarshal([]byte(text), &out) != nil {
+	if len(text) > 24*1024 {
+		return nil, contracts.Invalid("maxBytes", "result", "24576")
+	}
+	if text == "" || json.Unmarshal([]byte(text), &out) != nil {
 		slog.Warn("AI structured output is not a JSON object", "length", len(text))
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("runtime_model_json", "result", "")
 	}
 	if err := schema.Validate(out); err != nil {
 		slog.Warn("AI structured output does not match the schema", "length", len(text))
-		return nil, contracts.Problem("invalid")
+		return nil, err
 	}
 	return out, nil
 }

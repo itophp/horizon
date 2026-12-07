@@ -54,7 +54,15 @@ func (s *Service) Events(ctx context.Context, id, after int64, send func(TaskEve
 			after = r.Sequence
 		}
 		if len(rows) == 0 {
-			if err = send(TaskEvent{ID: strconv.FormatInt(after, 10), Type: "STATE_SNAPSHOT", RunID: strconv.FormatInt(id, 10), ThreadID: thread, Timestamp: time.Now().UnixMilli(), Snapshot: map[string]any{"status": run.Status, "code": run.ErrorCode}}); err != nil {
+			snapshot := map[string]any{"status": run.Status, "code": run.ErrorCode}
+			var issue *contracts.ValidationIssue
+			if err := json.Unmarshal(run.Issue, &issue); err != nil {
+				return err
+			}
+			if issue != nil {
+				snapshot["issue"] = issue
+			}
+			if err = send(TaskEvent{ID: strconv.FormatInt(after, 10), Type: "STATE_SNAPSHOT", RunID: strconv.FormatInt(id, 10), ThreadID: thread, Timestamp: time.Now().UnixMilli(), Snapshot: snapshot}); err != nil {
 				return err
 			}
 		}

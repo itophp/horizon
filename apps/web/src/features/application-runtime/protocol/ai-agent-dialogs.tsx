@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { useId, useState } from "react";
 import { ChartColumn } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -27,7 +29,7 @@ export function AgentPublishForm({
   models: { id: string; label: string }[];
   publish: (
     input: Omit<AiConfigAgentPublishInput, "baseRevision">,
-    onError: (code: string) => void,
+    onError: (code: string, error?: ApiError) => void,
   ) => void | Promise<boolean | void>;
   close: () => void;
 }) {
@@ -39,7 +41,7 @@ export function AgentPublishForm({
   const [mode, setMode] = useState<ToolScope>(
     agent?.allTools ? "all" : agent?.tools.length ? "selected" : "none",
   );
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
 
   async function submit(form: FormData) {
     const name = String(form.get("name") ?? "").trim();
@@ -66,7 +68,12 @@ export function AgentPublishForm({
         ),
         maxIterations: Number(form.get("maxIterations")),
       },
-      (code) => setError(code === "conflict" ? "conflict" : "error"),
+      (code, cause) =>
+        setError(
+          code === "conflict" && !cause?.issue
+            ? "conflict"
+            : (cause ?? new ApiError(code, 400)),
+        ),
     );
     if (result === true) close();
     else setError((previous) => previous ?? "error");
@@ -134,7 +141,11 @@ export function AgentPublishForm({
           defaultValue={agent?.maxIterations ?? 5}
         />
       </div>
-      {error && <Alert variant="destructive">{tr(error)}</Alert>}
+      {error && (
+        <Alert variant="destructive">
+          {error instanceof ApiError ? errorText(error, t) : tr(error)}
+        </Alert>
+      )}
     </SaveForm>
   );
 }

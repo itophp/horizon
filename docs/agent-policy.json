@@ -97,6 +97,7 @@
     "docs/api-contracts.md",
     "docs/database-conventions.md",
     "docs/design-system.md",
+    "docs/runtime-ui-generation.md",
     "docs/page-templates.md",
     "docs/ui-component-guidelines.md",
     "docs/ui-interaction-patterns.md",
@@ -187,7 +188,11 @@
     },
     {
       "id": "web",
-      "skills": ["baseline-web-development", "baseline-application-runtime"],
+      "skills": [
+        "baseline-web-development",
+        "baseline-application-runtime",
+        "baseline-ui-design"
+      ],
       "instructions": [
         "apps/web/AGENTS.md",
         "apps/web/src/components/ui/AGENTS.md"

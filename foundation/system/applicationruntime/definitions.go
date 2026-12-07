@@ -12,6 +12,7 @@ import (
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/identity"
+	"horizon/internal/layoutschema"
 	"horizon/internal/repository/dbgen"
 	"io"
 	"slices"
@@ -120,11 +121,14 @@ func decodeDefinition(raw []byte) (ar.ApplicationV2, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	if len(raw) > 1048576 || decoder.Decode(&stored) != nil {
-		return ar.ApplicationV2{}, contracts.Problem("invalid")
+	if len(raw) > 1048576 {
+		return ar.ApplicationV2{}, contracts.Invalid("maxBytes", "definition", "1048576")
+	}
+	if decoder.Decode(&stored) != nil {
+		return ar.ApplicationV2{}, contracts.Invalid("runtime_definition_json", "definition", "")
 	}
 	if decoder.Decode(new(any)) != io.EOF {
-		return ar.ApplicationV2{}, contracts.Problem("invalid")
+		return ar.ApplicationV2{}, contracts.Invalid("runtime_json_trailing", "definition", "")
 	}
 	return stored.ApplicationV2, nil
 }
@@ -234,7 +238,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 			return contracts.Output{}, e
 		}
 		if len(raw) > 10000 {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("maxBytes", "content", "10000")
 		}
 		return contracts.Output{Data: result}, nil
 	}
@@ -244,7 +248,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 			return contracts.Output{}, e
 		}
 		if target.ApplicationID != id || target.PluginID != head.PluginID {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_snapshot_target", "targetDigest", "")
 		}
 		if !m.trustsDeploymentSnapshot(target.Digest) {
 			return contracts.Output{}, contracts.Problem("unavailable")
@@ -261,9 +265,14 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		if e != nil {
 			return contracts.Output{}, e
 		}
-		_, conflicts, e := ar.RebaseDefinition(base, app, next)
+		merged, conflicts, e := ar.RebaseDefinition(base, app, next)
 		if e != nil {
 			return contracts.Output{}, e
+		}
+		if len(conflicts) == 0 {
+			if err := ar.RequireCurrentPageLayouts(app.Protocol, merged.Protocol); err != nil {
+				conflicts = append(conflicts, err.Error())
+			}
 		}
 		if conflicts == nil {
 			conflicts = []string{}
@@ -295,9 +304,14 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		return projection(ar.DefinitionHistory{Items: items})
 	}
 	if op == "validate" {
+		if version == head.ProposalVersion && version != head.PublishedVersion {
+			if err := validateProposedPageLayouts(ctx, q, p.TenantID, head.PublishedVersion, app); err != nil {
+				return definitionValidationFailure(err)
+			}
+		}
 		_, err = m.validateCandidate(ctx, q, p, app)
 		if err != nil {
-			return projection(ar.DefinitionValidation{Valid: false, Code: contracts.Code(err)})
+			return definitionValidationFailure(err)
 		}
 		return projection(ar.DefinitionValidation{Valid: true})
 	}
@@ -322,6 +336,28 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 	return contracts.Output{Data: map[string]any{"enabled": state.Enabled, "application": app, "version": version, "digest": row.Digest, "revision": head.Revision, "publishedVersion": head.PublishedVersion, "proposalVersion": head.ProposalVersion, "readOnly": op == "preview"}}, nil
 }
 
+func definitionValidationFailure(err error) (contracts.Output, error) {
+	return projection(ar.DefinitionValidation{Valid: false, Code: contracts.Code(err), Issue: contracts.IssueOf(err)})
+}
+
+// A proposal may have been saved before the current layout contract shipped.
+// Only the already published definition is grandfathered at publication.
+func validateProposedPageLayouts(ctx context.Context, q *dbgen.Queries, tenantID, publishedVersion string, candidate ar.ApplicationV2) error {
+	var previous *ar.ApplicationV3
+	if publishedVersion != "" {
+		row, err := q.RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{TenantID: tenantID, ApplicationID: candidate.ID, Version: publishedVersion})
+		if err != nil {
+			return err
+		}
+		app, err := decodeDefinition(row.Definition)
+		if err != nil {
+			return err
+		}
+		previous = app.Protocol
+	}
+	return ar.RequireCurrentPageLayouts(previous, candidate.Protocol)
+}
+
 // System Settings declares a signed-in audience so dictionary readers can
 // open its fields tab. Definition access still requires both permanent grants.
 func (m *Module) canManageSettingsDefinition(p *identity.Principal, app ar.ApplicationV2, permission string) bool {
@@ -340,7 +376,7 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	}
 	bound, err := ar.BindApplicationMessages(app)
 	if err != nil {
-		return app, contracts.Problem("invalid")
+		return app, contracts.Invalid("runtime_message_binding", "messages", "")
 	}
 	app = bound
 	messageKeys := map[string]bool{}
@@ -354,7 +390,7 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	}
 	for _, key := range ar.MessageReferences(app) {
 		if !messageKeys[key] {
-			return app, contracts.Problem("invalid")
+			return app, contracts.Invalid("runtime_message_missing", "messages", "")
 		}
 	}
 	trustedAudience := slices.ContainsFunc(m.contributions(), func(source ar.ApplicationV2) bool {
@@ -393,7 +429,7 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	}
 	result, err := ar.Assemble(candidateAssemblySources(app, existing), m.Entities, definitions)
 	if err != nil {
-		return app, contracts.Problem("invalid")
+		return app, contracts.Invalid("runtime_assembly", "definition", "")
 	}
 	for _, candidate := range result {
 		if candidate.ID == app.ID {
@@ -407,7 +443,7 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 			return candidate, nil
 		}
 	}
-	return app, contracts.Problem("invalid")
+	return app, contracts.Invalid("runtime_candidate_missing", "applicationId", "")
 }
 
 // Assemble checks every definition it receives. Include the candidate's
@@ -495,19 +531,23 @@ func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op strin
 		if version != head.ProposalVersion || row.Digest != in["digest"] {
 			return contracts.Output{}, contracts.Problem("conflict")
 		}
+		if err = validateProposedPageLayouts(ctx, q, p.TenantID, head.PublishedVersion, app); err != nil {
+			return contracts.Output{}, err
+		}
 		if _, err = m.validateCandidate(ctx, q, p, app); err != nil {
 			return contracts.Output{}, err
 		}
 		_, err = q.RuntimeDefinitionPublish(ctx, dbgen.RuntimeDefinitionPublishParams{TenantID: p.TenantID, ApplicationID: id, Revision: head.Revision, PublishedVersion: version})
 	} else {
 		baseDigest := row.BaseDigest
+		previousProtocol := app.Protocol
 		if op == "rebase" {
 			target, e := q.RuntimeDefinitionSnapshot(ctx, in["targetDigest"].(string))
 			if e != nil {
 				return contracts.Output{}, e
 			}
 			if target.ApplicationID != id || target.PluginID != head.PluginID {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("runtime_snapshot_target", "targetDigest", "")
 			}
 			if !m.trustsDeploymentSnapshot(target.Digest) {
 				return contracts.Output{}, contracts.Problem("unavailable")
@@ -547,14 +587,26 @@ func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op strin
 			}
 			changes := []ar.DefinitionChange{}
 			if json.Unmarshal(raw, &changes) != nil {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("type", "changes", "DefinitionChange[]")
+			}
+			for _, change := range changes {
+				if change.Section == "pages" && change.Operation == "upsert" {
+					if err := layoutschema.ValidatePage(json.RawMessage(change.Value)); err != nil {
+						return contracts.Output{}, contracts.Invalid("page_layout_schema", "changes.pages", "")
+					}
+				}
 			}
 			app, e = ar.ApplyDefinitionChanges(app, changes)
 			if e != nil {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, e
 			}
 		} else if op != "rebase" && row.Digest != in["digest"] {
 			return contracts.Output{}, contracts.Problem("conflict")
+		}
+		if op == "propose" || op == "rebase" {
+			if err := ar.RequireCurrentPageLayouts(previousProtocol, app.Protocol); err != nil {
+				return contracts.Output{}, err
+			}
 		}
 		app.ApplicationVersion = fmt.Sprintf("%s.%d", app.Version, head.NextConfiguration)
 		app, err = m.validateCandidate(ctx, q, p, app)
@@ -566,7 +618,7 @@ func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op strin
 			return contracts.Output{}, e
 		}
 		if len(raw) > 1048576 {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("maxBytes", "definition", "1048576")
 		}
 		source := "human"
 		meta, present := gateway.CurrentInvocation(ctx)

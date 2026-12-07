@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -166,7 +167,7 @@ func (s *Service) preview(ctx context.Context, payload *ImportPayload) (*ImportP
 	seen := map[string]bool{}
 	for i, item := range items {
 		if item == nil {
-			out.Errors = append(out.Errors, fmt.Sprintf("%d:item:invalid", i+1))
+			out.Errors = append(out.Errors, fmt.Sprintf("%d:item:required", i+1))
 			continue
 		}
 		if seen[item.Code] {
@@ -175,7 +176,8 @@ func (s *Service) preview(ctx context.Context, payload *ImportPayload) (*ImportP
 		}
 		seen[item.Code] = true
 		if err := validItem(item); err != nil {
-			out.Errors = append(out.Errors, fmt.Sprintf("%d:item:invalid", i+1))
+			issue := contracts.IssueOf(err)
+			out.Errors = append(out.Errors, fmt.Sprintf("%d:%s:%s:%s", i+1, issue.Field, issue.Reason, issue.Constraint))
 			continue
 		}
 		item.Owner = doc.Definition.Target
@@ -196,7 +198,11 @@ func (s *Service) preview(ctx context.Context, payload *ImportPayload) (*ImportP
 	}
 	if len(out.Errors) == 0 {
 		if err = s.validateDocument(ctx, p, t, doc, nil); err != nil {
-			out.Errors = append(out.Errors, "0:document:invalid")
+			if issue := contracts.IssueOf(err); issue != nil {
+				out.Errors = append(out.Errors, fmt.Sprintf("0:%s:%s:%s", issue.Field, issue.Reason, issue.Constraint))
+			} else {
+				return nil, err
+			}
 		}
 	}
 	return out, nil
@@ -212,9 +218,42 @@ func (s *Service) ImportDraft(ctx context.Context, payload *ImportDraftPayload) 
 		return nil, err
 	}
 	if len(preview.Errors) > 0 {
-		return nil, governance.Problem("invalid")
+		return nil, importPreviewError(preview.Errors[0])
 	}
 	return s.draft(ctx, &DraftPayload{Document: preview.Document, BaseRevision: payload.BaseRevision, Reason: payload.Reason}, "dictionary.import.draft")
+}
+
+// importPreviewError promotes a parser or validation diagnostic produced by preview
+// into the same public field/constraint contract as a direct draft.
+func importPreviewError(diagnostic string) error {
+	parts := strings.SplitN(diagnostic, ":", 4)
+	line, field, reason := parts[0], parts[1], parts[2]
+	if line != "0" {
+		row, _ := strconv.Atoi(line)
+		field = fmt.Sprintf("content.rows[%d].%s", row-1, field)
+	}
+	if len(parts) == 4 {
+		return contracts.Invalid(reason, field, parts[3])
+	}
+	switch reason {
+	case "too_large":
+		return contracts.Invalid("maxBytes", field, strconv.Itoa(10<<20))
+	case "too_many":
+		return contracts.Invalid("maxItems", field, "10000")
+	case "json":
+		return contracts.Invalid("format", field, "JSON")
+	case "columns":
+		return contracts.Invalid("csvColumns", field, "")
+	case "integer", "boolean":
+		return contracts.Invalid("type", field, reason)
+	case "invalid":
+		if field == "format" {
+			return contracts.Invalid("enum", field, "csv, json")
+		}
+		return contracts.Invalid("csvHeader", field, "")
+	default:
+		return contracts.Invalid(reason, field, "")
+	}
 }
 func (s *Service) Export(ctx context.Context, payload *ExportPayload) (res *ExportResult, err error) {
 	defer apiError(&err)

@@ -237,6 +237,9 @@ func (p project) checkGenerated() error {
 }
 
 func (p project) checkRules() error {
+	if err := p.checkValidationErrors(); err != nil {
+		return err
+	}
 	if err := goTool("test", "../internal/agentrules")(p); err != nil {
 		return err
 	}

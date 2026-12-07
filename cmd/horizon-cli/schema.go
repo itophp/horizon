@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/workflow/spec"
+	"horizon/internal/layoutschema"
 )
 
 type schemaGuide struct {
@@ -255,6 +257,16 @@ func schemaFor(kind string) (schemaGuide, error) {
 	if err != nil {
 		return schemaGuide{}, err
 	}
+	if kind == "page" || kind == "application" {
+		layouts, err := layoutschema.Page(layoutschema.CLI)
+		if err != nil {
+			return schemaGuide{}, err
+		}
+		maps.Copy(g.Schema.Defs, layouts.Defs)
+		layouts.Defs = nil
+		g.Schema.Defs["RuntimePage"].AllOf = append(g.Schema.Defs["RuntimePage"].AllOf, layouts)
+		g.Rules = append(g.Rules, fmt.Sprintf("Set page.layoutVersion to %s for new or modified layouts. CurrentLayoutProps_stack and the other CurrentLayoutProps_* definitions list each container's allowed props, spacing and breakpoint overrides. Read historical pages without a layout version using their original layout.", ar.CurrentLayoutVersion))
+	}
 	if kind == "capability" {
 		g.Schema.Properties["Output"] = &js.Schema{AnyOf: []*js.Schema{
 			{Ref: "#/$defs/CapabilitySchema"}, {Type: "null"},
@@ -279,6 +291,13 @@ func inspectSchema(args []string) (bool, error) {
 	}
 	if len(args) > 3 {
 		return true, fmt.Errorf("usage: horizon-cli %s schema [id[@version]]", args[0])
+	}
+	if len(args) == 3 && (args[2] == "--help" || args[2] == "-h") {
+		fmt.Printf("Usage: horizon-cli %s schema [id[@version]]\n", args[0])
+		if args[0] == "page" || args[0] == "application" {
+			fmt.Println("Inspect schema.$defs.CurrentLayoutProps_<kind> for container props and responsive overrides. Supply a catalog ID to include the registered definition.")
+		}
+		return true, nil
 	}
 	guide, err := schemaFor(args[0])
 	if err != nil {

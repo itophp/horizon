@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -56,7 +57,7 @@ func (s *Service) recipients(ctx context.Context, q *dbgen.Queries, p *identity.
 		return nil, err
 	}
 	if len(rows) == 0 || len(rows) > 10000 {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("announcementAudience", "", "")
 	}
 	return rows, nil
 }
@@ -77,19 +78,19 @@ var fileReference = regexp.MustCompile(`file:([0-9]+)`)
 
 func validateContent(title, markdown string, ids []int64) error {
 	if strings.TrimSpace(title) == "" || strings.TrimSpace(markdown) == "" || strings.ContainsAny(title, "\r\n\x00") {
-		return governance.Problem("invalid")
+		return contracts.Invalid("announcementContent", "", "")
 	}
 	allowed := map[int64]bool{}
 	for _, id := range ids {
 		if id <= 0 || allowed[id] {
-			return governance.Problem("invalid")
+			return contracts.Invalid("attachmentIds", "attachments", "")
 		}
 		allowed[id] = true
 	}
 	for _, match := range fileReference.FindAllStringSubmatch(markdown, -1) {
 		id, e := strconv.ParseInt(match[1], 10, 64)
 		if e != nil || !allowed[id] {
-			return governance.Problem("invalid")
+			return contracts.Invalid("attachmentReference", "", "")
 		}
 	}
 	return nil
@@ -151,7 +152,7 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 				return e
 			}
 			if file.Purpose != "attachment" {
-				return governance.Problem("invalid")
+				return contracts.Invalid("attachmentPurpose", "", "")
 			}
 			if _, e = q.GovBindAnnouncementFile(ctx, dbgen.GovBindAnnouncementFileParams{TenantID: p.TenantID, AnnouncementID: created.ID, ID: id, OwnerID: p.Account.ID}); e != nil {
 				return e

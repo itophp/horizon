@@ -12,6 +12,12 @@ import type { AIPage } from "./aIPage";
  * Request body for run.
  */
 export interface RunRequestBody {
+  /**
+   * Published tenant Agent version. Omit to use the workspace Agent.
+   * @minLength 1
+   * @maxLength 75
+   */
+  agentRef?: string;
   attachment?: AIAttachment;
   page?: AIPage;
   /** @maxLength 4000 */

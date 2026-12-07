@@ -84,10 +84,10 @@ export function PlanInspector({
       try {
         input = JSON.parse(sample);
       } catch {
-        throw new ApiError("invalid", 400);
+        throw new ApiError("plan_sample_json", 400);
       }
       const object = z.record(z.string(), z.unknown()).safeParse(input);
-      if (!object.success) throw new ApiError("invalid", 400);
+      if (!object.success) throw new ApiError("plan_sample_object", 400);
       return executionPlans.preflight({
         ...selector(target, source.plan),
         input: object.data,
@@ -125,7 +125,7 @@ export function PlanInspector({
       ) : (
         <>
           {metadata?.diagram && !parsed.success && (
-            <ErrorBanner error={new ApiError("invalid", 400)} />
+            <ErrorBanner error={new ApiError("plan_diagram_invalid", 400)} />
           )}
           {parsed.success && <WorkflowViewer diagram={parsed.data} />}
           <div className="grid gap-3 md:grid-cols-2">

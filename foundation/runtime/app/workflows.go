@@ -6,7 +6,7 @@ import runtime "horizon/foundation/kernel/workflow/spec"
 // deployed composition root and offline generators. Application workflows
 // travel with their plugin packages and are assembled by the deployment.
 func WorkflowDefinitions() []runtime.Definition {
-	return []runtime.Definition{runtime.RuntimeDesigner()}
+	return runtime.RuntimeDesigners()
 }
 
 // GraphDefinitions is the platform graph contribution. Application graphs are

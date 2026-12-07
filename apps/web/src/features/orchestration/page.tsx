@@ -25,9 +25,10 @@ import type {
   CapabilityInvocation,
   CapabilityResult,
 } from "@/api/generated/models";
-import { ApiError } from "@/api/client/request";
+import { ApiError, readIssue } from "@/api/client/request";
 import {
   ErrorBanner,
+  errorText,
   Loading,
   SuccessNotice,
 } from "@/features/identity/shared";
@@ -301,7 +302,9 @@ function WorkflowDetail({
     ? textOf(record(run.data?.data).status) || "running"
     : "";
   const running = active(status);
-  const errorCode = textOf(record(run.data?.data).errorCode);
+  const result = record(run.data?.data);
+  const errorCode = textOf(result.errorCode);
+  const issue = readIssue(result.issue);
 
   const invocations = useQuery({
     queryKey: [...scope, "trace", traceId],
@@ -379,7 +382,7 @@ function WorkflowDetail({
         result.data.status !== "succeeded" &&
         result.data.status !== "cancelled"
       )
-        throw new ApiError(result.data.errorCode || "invalid", 400);
+        throw ApiError.fromResult(result.data, result.headers);
       return result.data;
     },
     onSuccess: refresh,
@@ -520,9 +523,20 @@ function WorkflowDetail({
               {!!errorCode && (
                 <p className="orchestration-problem">
                   {t("run.failed", {
-                    code: t(`ai:code.${errorCode}`, {
-                      defaultValue: errorCode,
-                    }),
+                    code:
+                      issue || errorCode === "invalid"
+                        ? errorText(
+                            new ApiError(
+                              errorCode,
+                              400,
+                              issue,
+                              textOf(result.correlationId),
+                            ),
+                            t,
+                          )
+                        : t(`ai:code.${errorCode}`, {
+                            defaultValue: errorCode,
+                          }),
                   })}
                 </p>
               )}

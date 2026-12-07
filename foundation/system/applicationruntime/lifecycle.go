@@ -375,7 +375,7 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 			}
 		}
 		if !found {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_plugin_app", "applicationId", "")
 		}
 	}
 	if err = m.lifecycleDefinitions(ctx, q, p, action, candidate, in); err != nil {

@@ -12,6 +12,7 @@ import (
 
 	"horizon/deployment/database"
 	gencapability "horizon/foundation/gen/capability"
+	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/system/identity"
 )
 
@@ -30,9 +31,13 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 	}
 	other := loginTenantIAM(t, handler, "other-admin", "tenant-b")
 	page := root.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "ai-usage"}, true)
-	checkSucceeded(t, page)
-	if !strings.Contains(page.Body.String(), "ai-usage-dashboard") {
-		t.Fatal("AI usage Runtime page is not active")
+	definition := decodeData[ar.ApplicationV2](t, page)
+	if definition.Protocol == nil || len(definition.Protocol.Pages) != 1 || definition.Protocol.Pages[0].Route != "/ai/usage" {
+		t.Fatal("active usage application has no reporting page")
+	}
+	requestsComponent, _ := ar.FindAIComponent(definition.Protocol.Pages[0].Root, "usage-requests")
+	if requestsComponent == nil || requestsComponent.Data != "$_requests" {
+		t.Fatal("active request list must consume the Runtime request provider")
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -102,5 +107,81 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 	denied := decodeBody[gencapability.CapabilityResult](t, other.invoke(t, "ai.usage.get", filter, true))
 	if denied.Status != "failed" || denied.ErrorCode != "not_found" {
 		t.Fatalf("foreign request lookup: %+v", denied)
+	}
+
+	t.Run("cache aggregation", func(t *testing.T) {
+		const scene = "fixture-cache-aggregation"
+		for _, sample := range []struct {
+			day           string
+			input, cached any
+		}{
+			{"2026-01-01", 8, 6},
+			{"2026-01-03", 13, 2},
+			{"2026-01-03", 9, 7},
+			{"2026-01-04", 2, 0},
+			{"2026-01-05", 0, 0},
+			{"2026-01-06", 4, 6},
+			{"2026-01-06", 9, nil},
+			{"2026-01-06", nil, 3},
+		} {
+			result, err := pool.Exec(t.Context(), `
+				INSERT INTO ai_model_usage (
+					id, tenant_id, account_id, department_id, identity_binding_id, organization_id, portal,
+					agent, agent_version, origin, scene, run_ref, session_ref, invocation_id, provider, model,
+					model_configuration, started_at, status, input_tokens, output_tokens, total_tokens, cached_tokens
+				)
+				SELECT gen_random_uuid(), tenant_id, account_id, department_id, identity_binding_id, organization_id, portal,
+					agent, agent_version, origin, $2, gen_random_uuid()::text, session_ref, invocation_id, provider, model,
+					model_configuration, $3::timestamptz, status, $4::bigint, 0, $4::bigint, $5::bigint
+				FROM ai_model_usage WHERE id = $1::uuid`, item["id"], scene, sample.day+"T12:00:00Z", sample.input, sample.cached)
+			if err != nil || result.RowsAffected() != 1 {
+				t.Fatalf("seed cache sample %+v: rows=%d, err=%v", sample, result.RowsAffected(), err)
+			}
+		}
+		cacheFilter := map[string]any{"from": "2026-01-03", "to": "2026-01-07", "zone": "UTC", "scene": scene, "agent": "workspace_agent"}
+		queryCache := func(client iamClient, action string) map[string]any {
+			t.Helper()
+			response := client.invoke(t, "ai.usage."+action, cacheFilter, true)
+			checkSucceeded(t, response)
+			return decodeData[map[string]any](t, response)
+		}
+		summary := queryCache(root, "summary")
+		current := map[string]float64{"cachedTokens": 9, "uncachedTokens": 15, "cacheRate": 0.375, "cacheMeasuredRequests": 4}
+		checkUsageCache(t, summary["current"], current)
+		checkUsageCache(t, summary["previous"], map[string]float64{"cachedTokens": 6, "uncachedTokens": 2, "cacheRate": 0.75, "cacheMeasuredRequests": 1})
+		foreignSummary := queryCache(other, "summary")
+		checkUsageCache(t, foreignSummary["current"], map[string]float64{"cacheMeasuredRequests": 0})
+
+		cacheFilter["grain"] = "day"
+		series := queryCache(root, "series")["items"].([]any)
+		if len(series) != 4 {
+			t.Fatalf("expected four daily buckets, got %+v", series)
+		}
+		checkUsageCache(t, series[0], map[string]float64{"cachedTokens": 9, "uncachedTokens": 13, "cacheRate": 9.0 / 22, "cacheMeasuredRequests": 2})
+		checkUsageCache(t, series[1], map[string]float64{"cachedTokens": 0, "uncachedTokens": 2, "cacheRate": 0, "cacheMeasuredRequests": 1})
+		checkUsageCache(t, series[2], map[string]float64{"cachedTokens": 0, "uncachedTokens": 0, "cacheMeasuredRequests": 1})
+		checkUsageCache(t, series[3], map[string]float64{"cacheMeasuredRequests": 0})
+		delete(cacheFilter, "grain")
+
+		cacheFilter["group"] = "agent"
+		ranking := queryCache(root, "breakdown")["items"].([]any)
+		if len(ranking) != 1 || ranking[0].(map[string]any)["dimension"] != "workspace_agent" {
+			t.Fatalf("expected one ranked Agent, got %+v", ranking)
+		}
+		checkUsageCache(t, ranking[0], current)
+	})
+}
+
+func checkUsageCache(t *testing.T, value any, want map[string]float64) {
+	t.Helper()
+	row, ok := value.(map[string]any)
+	if !ok {
+		t.Fatalf("expected a usage bucket, got %+v", value)
+	}
+	for _, field := range []string{"cachedTokens", "uncachedTokens", "cacheRate", "cacheMeasuredRequests"} {
+		expected, required := want[field]
+		if actual, present := row[field]; present != required || present && actual != expected {
+			t.Errorf("%s = %v (present=%t), want %v (present=%t) in %+v", field, actual, present, expected, required, row)
+		}
 	}
 }

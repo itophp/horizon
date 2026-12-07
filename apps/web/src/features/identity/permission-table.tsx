@@ -33,6 +33,8 @@ export interface PermissionEditor {
   disabled: boolean;
   effectOf: (definition: PermissionDefinition) => Effect;
   setGrants: (changes: GrantChange[]) => void;
+  labelOf?: (definition: PermissionDefinition) => string;
+  canChange?: (changes: GrantChange[]) => boolean;
 }
 
 const EFFECTS: readonly Effect[] = ["inherit", "allow", "deny"];
@@ -48,10 +50,12 @@ export function PermissionTable({
   applications,
   editor,
   hintId,
+  applicationSelection = false,
 }: {
   applications: PermissionApplicationGroup[];
   editor: PermissionEditor;
-  hintId: string;
+  hintId?: string;
+  applicationSelection?: boolean;
 }) {
   const { t } = useTranslation();
   const tableId = useId();
@@ -89,6 +93,7 @@ export function PermissionTable({
               application={application}
               applicationHeaderId={`${tableId}-application-${applicationIndex}`}
               firstModule={index === 0}
+              applicationSelection={applicationSelection}
               module={module}
               editor={editor}
               grantColumnId={grantColumnId}
@@ -118,10 +123,46 @@ function SelectionCount({
   );
 }
 
+function GroupCheckbox({
+  entries,
+  label,
+  selected,
+  editor,
+}: {
+  entries: PermissionDefinition[];
+  label: string;
+  selected: number;
+  editor: PermissionEditor;
+}) {
+  const { t } = useTranslation();
+  const allAllowed = entries.every(
+    (definition) => editor.effectOf(definition) === "allow",
+  );
+  const changes: GrantChange[] = entries.map((definition) => ({
+    definition,
+    effect: allAllowed ? "inherit" : "allow",
+  }));
+  return (
+    <Checkbox
+      checked={allAllowed}
+      indeterminate={!allAllowed && selected > 0}
+      disabled={editor.disabled || editor.canChange?.(changes) === false}
+      aria-label={t(
+        allAllowed
+          ? "admin:permissions.clearSelection"
+          : "admin:permissions.selectAll",
+        { module: label },
+      )}
+      onCheckedChange={() => editor.setGrants(changes)}
+    />
+  );
+}
+
 function ModuleRows({
   application,
   applicationHeaderId,
   firstModule,
+  applicationSelection,
   module,
   editor,
   grantColumnId,
@@ -129,15 +170,12 @@ function ModuleRows({
   application: PermissionApplicationGroup;
   applicationHeaderId: string;
   firstModule: boolean;
+  applicationSelection: boolean;
   module: PermissionModuleGroup;
   editor: PermissionEditor;
   grantColumnId?: string;
 }) {
-  const { t } = useTranslation();
   const moduleId = useId();
-  const allAllowed = module.entries.every(
-    (definition) => editor.effectOf(definition) === "allow",
-  );
 
   return module.entries.map((definition, index) => (
     <TableRow
@@ -153,6 +191,14 @@ function ModuleRows({
         >
           <div className="permission-group-label">
             <span>{application.label}</span>
+            {applicationSelection && (
+              <GroupCheckbox
+                entries={application.modules.flatMap((group) => group.entries)}
+                label={application.label}
+                selected={application.selected}
+                editor={editor}
+              />
+            )}
             <SelectionCount
               selected={application.selected}
               total={application.total}
@@ -169,24 +215,11 @@ function ModuleRows({
         >
           <div className="permission-group-label">
             <span>{module.label}</span>
-            <Checkbox
-              checked={allAllowed}
-              indeterminate={!allAllowed && module.selected > 0}
-              disabled={editor.disabled}
-              aria-label={t(
-                allAllowed
-                  ? "admin:permissions.clearSelection"
-                  : "admin:permissions.selectAll",
-                { module: module.label },
-              )}
-              onCheckedChange={() =>
-                editor.setGrants(
-                  module.entries.map((definition) => ({
-                    definition,
-                    effect: allAllowed ? "inherit" : "allow",
-                  })),
-                )
-              }
+            <GroupCheckbox
+              entries={module.entries}
+              label={module.label}
+              selected={module.selected}
+              editor={editor}
             />
             <SelectionCount
               selected={module.selected}
@@ -218,7 +251,7 @@ function CapabilityCells({
 }) {
   const { t } = useTranslation();
   const capabilityId = useId();
-  const label = permissionLabel(definition, t);
+  const label = editor.labelOf?.(definition) ?? permissionLabel(definition, t);
   const effect = editor.effectOf(definition);
   const change = (next: Effect) =>
     editor.setGrants([{ definition, effect: next }]);
@@ -235,7 +268,15 @@ function CapabilityCells({
         <div className="permission-capability-entry">
           {!grantColumnId && (
             <Checkbox
-              disabled={editor.disabled}
+              disabled={
+                editor.disabled ||
+                editor.canChange?.([
+                  {
+                    definition,
+                    effect: effect === "allow" ? "inherit" : "allow",
+                  },
+                ]) === false
+              }
               checked={effect === "allow"}
               aria-label={label}
               onCheckedChange={(checked) =>

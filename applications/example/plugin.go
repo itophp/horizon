@@ -30,7 +30,9 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	entries := p.Module.Entries()
 	r.Capabilities(entries)
 	r.Entities(Entities())
-	r.Applications(ExampleRuntimeApplication())
+	previous := exampleRuntimeApplication("1.0.0", "")
+	previous.PluginVersion = "1.0.2"
+	r.Applications(previous, ExampleRuntimeApplication())
 	// The registrar only needs the event names the capability definitions
 	// produce; the permission catalog comes from the manifest.
 	events := map[string]bool{}

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Check, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isConsoleMenuRoute } from "@/features/identity/console-menu-visibility";
 import { Loading } from "@/features/identity/shared";
 import { menuOrderQueryKey } from "@/features/identity/menu-order";
 import type { ComponentRendererProps } from "./component-registry";
@@ -25,10 +26,12 @@ export function MenuOrderPanel({
 }: ComponentRendererProps) {
   const { t } = useTranslation("governance");
   const queryClient = useQueryClient();
-  const rows = useMemo<MenuRow[]>(
-    () => (Array.isArray(data) ? data.filter(isMenuRow) : []),
-    [data],
-  );
+  const rows = useMemo<MenuRow[]>(() => {
+    if (!Array.isArray(data)) return [];
+    return data.filter(
+      (row): row is MenuRow => isMenuRow(row) && isConsoleMenuRoute(row.route),
+    );
+  }, [data]);
   const [draft, setDraft] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);

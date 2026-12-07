@@ -114,8 +114,11 @@ func (s *Service) createAgentDelegation(ctx context.Context, tx pgx.Tx, input co
 		Password               string   `json:"password"`
 		AdditionalCapabilities []string `json:"additionalCapabilities"`
 	}
-	if err := contracts.Bind(input, &request); err != nil || !machineCapabilityPattern.MatchString(request.Capability) {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if !machineCapabilityPattern.MatchString(request.Capability) {
+		return contracts.Output{}, invalid("machineCapabilities", "capability", "")
 	}
 	queries := dbgen.New(tx)
 	actor, err := s.delegationOwner(ctx, queries, request.Password)
@@ -127,7 +130,7 @@ func (s *Service) createAgentDelegation(ctx context.Context, tx pgx.Tx, input co
 	}
 	actions := append([]string{request.Capability}, request.AdditionalCapabilities...)
 	if !validMachineCapabilities(actions) {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("machineCapabilities", "capabilities", "")
 	}
 	var resource string
 	for _, key := range actions {
@@ -170,8 +173,11 @@ func (s *Service) revokeAgentDelegation(ctx context.Context, tx pgx.Tx, input co
 		Password string `json:"password"`
 	}
 	var id pgtype.UUID
-	if err := contracts.Bind(input, &request); err != nil || id.Scan(request.ID) != nil || !id.Valid {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if id.Scan(request.ID) != nil || !id.Valid {
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	queries := dbgen.New(tx)
 	actor, err := s.delegationOwner(ctx, queries, request.Password)

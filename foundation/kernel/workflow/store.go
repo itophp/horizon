@@ -42,7 +42,7 @@ type checkpointStore struct {
 func current(ctx context.Context) (execution, error) {
 	e, ok := ctx.Value(executionKey{}).(execution)
 	if !ok {
-		return e, contracts.Problem("invalid")
+		return e, contracts.Invalid("required", "execution", "")
 	}
 	return e, nil
 }
@@ -52,7 +52,7 @@ func (s checkpointStore) Set(ctx context.Context, key string, data []byte) error
 		return err
 	}
 	if len(data) > 4<<20 {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("maxBytes", "checkpoint", "4194304")
 	}
 	key = s.prefix + key
 	encrypted, err := s.core.Seal(e.Tenant, fmt.Sprint(e.ID), key, base64.StdEncoding.EncodeToString(data))

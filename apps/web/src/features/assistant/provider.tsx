@@ -50,7 +50,7 @@ export interface AssistantContextValue {
   historyLoading: boolean;
   historyFailed: boolean;
   busy: boolean;
-  error: string | null;
+  error: string | ApiError | null;
   model: string;
   ready: boolean;
   configured: boolean;
@@ -114,7 +114,7 @@ function ScopedAssistantProvider({
   );
   const sessionId = useRef<string | undefined>(restoredId);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | ApiError | null>(null);
   const controller = useRef<AbortController | null>(null);
   const mounted = useRef(true);
 
@@ -261,7 +261,7 @@ function ScopedAssistantProvider({
             return;
           }
           if (!reply.runId || !reply.resumeToken)
-            throw new ApiError("invalid", 400);
+            throw new ApiError("assistant_continuation_missing", 400);
           history = [
             ...history,
             {
@@ -309,7 +309,7 @@ function ScopedAssistantProvider({
             toolResult,
           };
         }
-        throw new ApiError("invalid", 400);
+        throw new ApiError("assistant_round_limit", 400);
       } catch (caught) {
         if (abort.signal.aborted) return;
         const code =
@@ -326,7 +326,9 @@ function ScopedAssistantProvider({
                 ? "unavailable"
                 : code === "timeout"
                   ? "timeout"
-                  : "failed",
+                  : caught instanceof ApiError
+                    ? caught
+                    : "failed",
           );
         }
       } finally {

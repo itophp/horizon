@@ -50,7 +50,7 @@ func (s *Service) riskReport(ctx context.Context, input contracts.Input) (contra
 		WindowHours int32 `json:"windowHours"`
 	}{WindowHours: 24}
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	// All sections, the clock and authority use the same database snapshot.
 	tx, err := s.repo.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})

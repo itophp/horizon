@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
@@ -24,15 +25,18 @@ var taskTransitions = map[string][]string{
 func (m *Module) createTask(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	projectID := integer(in, "projectId")
 	title := text(in, "title")
-	if projectID < 1 || title == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if projectID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "projectId", "1")
+	}
+	if title == "" {
+		return contracts.Output{}, contracts.Invalid("required", "title", "")
 	}
 	priority := text(in, "priority")
 	if priority == "" {
 		priority = "normal"
 	}
 	if !allowed(priority, priorities...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
 	}
 	due, err := dateValue(in, "dueDate")
 	if err != nil {
@@ -93,7 +97,7 @@ func (m *Module) listTasks(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 	projectID := integer(in, "projectId")
 	status := text(in, "status")
 	if status != "" && !allowed(status, taskStates...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "status", strings.Join(taskStates, ", "))
 	}
 	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
 		return contracts.Output{}, problem(err)
@@ -130,15 +134,18 @@ func (m *Module) listTasks(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 
 func (m *Module) updateTask(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, title := integer(in, "id"), text(in, "title")
-	if id < 1 || title == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
+	}
+	if title == "" {
+		return contracts.Output{}, contracts.Invalid("required", "title", "")
 	}
 	priority := text(in, "priority")
 	if priority == "" {
 		priority = "normal"
 	}
 	if !allowed(priority, priorities...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
 	}
 	due, err := dateValue(in, "dueDate")
 	if err != nil {
@@ -177,11 +184,17 @@ func (m *Module) updateTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 
 func (m *Module) changeTaskStatus(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, from, to := integer(in, "id"), text(in, "from"), text(in, "status")
-	if id < 1 || !allowed(from, taskStates...) || !allowed(to, taskStates...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
+	}
+	if !allowed(from, taskStates...) {
+		return contracts.Output{}, contracts.Invalid("enum", "from", strings.Join(taskStates, ", "))
+	}
+	if !allowed(to, taskStates...) {
+		return contracts.Output{}, contracts.Invalid("enum", "status", strings.Join(taskStates, ", "))
 	}
 	if !reachable(taskTransitions, from, to) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("transition", "status", from+" → "+to)
 	}
 	rows, err := q.ProjectTaskStatusChange(ctx, dbgen.ProjectTaskStatusChangeParams{
 		ToStatus: to, TenantID: p.TenantID, ID: id, FromStatus: from, ActorID: p.Account.ID,
@@ -209,8 +222,11 @@ func (m *Module) changeTaskStatus(ctx context.Context, q *dbgen.Queries, p *iden
 
 func (m *Module) assignTask(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, assigneeID := integer(in, "id"), integer(in, "assigneeId")
-	if id < 1 || assigneeID < 1 {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
+	}
+	if assigneeID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "assigneeId", "1")
 	}
 	current, err := q.ProjectTaskGet(ctx, dbgen.ProjectTaskGetParams{TenantID: p.TenantID, ID: id, AccountID: p.Account.ID})
 	if err != nil {
@@ -223,7 +239,7 @@ func (m *Module) assignTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 		return contracts.Output{}, err
 	}
 	if !member {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("projectMember", "assigneeId", "")
 	}
 	if idText(current.AssigneeID) == assigneeID {
 		// Assigning the same person changes nothing, so it cannot report
@@ -252,8 +268,11 @@ func (m *Module) assignTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 // recordBrief saves the handover brief for a task visible to the caller.
 func (m *Module) recordBrief(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	taskID, summary := integer(in, "taskId"), text(in, "summary")
-	if taskID < 1 || summary == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if taskID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "taskId", "1")
+	}
+	if summary == "" {
+		return contracts.Output{}, contracts.Invalid("required", "summary", "")
 	}
 	if _, err := q.ProjectTaskGet(ctx, dbgen.ProjectTaskGetParams{TenantID: p.TenantID, ID: taskID, AccountID: p.Account.ID}); err != nil {
 		return contracts.Output{}, problem(err)
@@ -286,7 +305,7 @@ func (m *Module) checkPlan(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 		return problem(err)
 	}
 	if plan.ProjectID != projectID {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("projectPlan", "planId", "")
 	}
 	return nil
 }
@@ -303,7 +322,7 @@ func (m *Module) checkAssignee(ctx context.Context, q *dbgen.Queries, p *identit
 		return err
 	}
 	if !member {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("projectMember", "assigneeId", "")
 	}
 	return nil
 }

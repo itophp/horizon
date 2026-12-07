@@ -153,6 +153,6 @@ export async function readSystemData(
       );
     }
     default:
-      throw new ApiError("invalid", 400);
+      throw new ApiError("system_adapter_unknown", 400);
   }
 }

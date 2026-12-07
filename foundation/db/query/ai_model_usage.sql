@@ -83,7 +83,8 @@ WITH matched AS (
         WHEN 'model' THEN model
         WHEN 'run' THEN run_ref
         ELSE '' END AS dimension,
-      CASE WHEN sqlc.arg(group_mode)::text='version' THEN agent_version ELSE '' END AS version
+      CASE WHEN sqlc.arg(group_mode)::text='version' THEN agent_version ELSE '' END AS version,
+      (cached_tokens BETWEEN 0 AND input_tokens) AS cache_measured
     FROM matched
 ), per_run AS (
     SELECT bucket, dimension, version, run_ref,
@@ -92,6 +93,9 @@ WITH matched AS (
       COUNT(*) FILTER (WHERE status='failed') AS failures,
       SUM(input_tokens)::bigint AS input_count, SUM(output_tokens)::bigint AS output_count,
       SUM(total_tokens)::bigint AS token_count,
+      COUNT(*) FILTER (WHERE cache_measured) AS cache_measured_requests,
+      SUM(input_tokens) FILTER (WHERE cache_measured)::bigint AS cache_input_count,
+      SUM(cached_tokens) FILTER (WHERE cache_measured)::bigint AS cached_count,
       SUM(total_tokens) FILTER (WHERE status='failed')::bigint AS failure_tokens,
       max(started_at) AS last_at, min(started_at) AS first_at,
       min(agent) AS run_agent, min(agent_version) AS run_version, min(origin) AS run_origin,
@@ -103,6 +107,9 @@ SELECT bucket, dimension, version, COUNT(*)::bigint AS runs, SUM(requests)::bigi
   SUM(measured)::bigint AS measured, SUM(input_measured)::bigint AS input_measured, SUM(output_measured)::bigint AS output_measured, SUM(reported)::bigint AS reported, SUM(failures)::bigint AS failures,
   COALESCE(SUM(input_count),0)::bigint AS input_tokens, COALESCE(SUM(output_count),0)::bigint AS output_tokens,
   COALESCE(SUM(token_count),0)::bigint AS total_tokens, COALESCE(SUM(failure_tokens),0)::bigint AS failed_tokens,
+  SUM(cache_measured_requests)::bigint AS cache_measured_requests,
+  COALESCE(SUM(cache_input_count),0)::bigint AS cache_input_tokens,
+  COALESCE(SUM(cached_count),0)::bigint AS cached_tokens,
   COALESCE(AVG(token_count) FILTER (WHERE reported=requests),0)::double precision AS average_run_tokens,
   COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY token_count) FILTER (WHERE reported=requests),0)::double precision AS p95_run_tokens,
   COUNT(*) FILTER (WHERE reported=requests)::bigint AS measured_runs,

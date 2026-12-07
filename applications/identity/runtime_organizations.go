@@ -20,10 +20,11 @@ func OrganizationsRuntimeApplication() ar.ApplicationV2 {
 	departmentColumns := []map[string]any{
 		{"name": "name", "labelKey": "admin:fields.name", "display": "tree", "subtitleField": "code", "icon": "network"},
 		{"name": "manager", "labelKey": "admin:departments.manager", "display": "fallback", "emptyKey": "admin:fields.unassigned"},
-		{"name": "memberCount", "labelKey": "admin:fields.members", "display": "membershipCount", "reference": "accounts", "field": "departmentId"},
+		{"name": "memberCount", "labelKey": "admin:fields.members", "display": "membershipCount", "reference": "accounts", "field": "departmentId", "permission": "identity.accounts.read"},
 		{"name": "status", "labelKey": "admin:fields.status", "display": "status"},
 	}
 	departmentActions := []map[string]any{
+		{"labelKey": "admin:departmentAssignments.members", "icon": "users", "mode": "membership", "owner": "department", "reference": "accounts", "permission": "identity.accounts.read"},
 		{"labelKey": "admin:actions.edit", "icon": "pencil", "mode": "edit", "permission": "identity.department.update"},
 		{"labelKey": "admin:actions.delete", "icon": "trash", "mode": "delete", "permission": "identity.department.delete"},
 	}
@@ -67,7 +68,7 @@ func OrganizationsRuntimeApplication() ar.ApplicationV2 {
 						{Type: "component", Component: &ar.ComponentSpec{ID: "heading", Kind: "page-heading", Version: "1.0", Props: map[string]any{"titleKey": "admin:organizations.title", "subtitleKey": "admin:organizations.subtitle"}}},
 					}}},
 					{Type: "layout", Layout: &ar.LayoutSpec{ID: "tabs", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"}, Children: []ar.Node{
-						{Type: "component", Component: &ar.ComponentSpec{ID: "views", Kind: "page-tabs", Version: "1.0", Props: map[string]any{
+						{Type: "component", Component: &ar.ComponentSpec{ID: "views", Kind: "page-tabs", Version: "1.0", Events: departmentMembershipEvents(), Props: map[string]any{
 							"param": "tab", "panels": []map[string]any{
 								protocolMergePanel(map[string]any{"id": "organizations", "labelKey": "admin:organizations.tabOrganizations", "icon": "building2", "permission": "identity.organizations.read"}, organizationPanel),
 								protocolMergePanel(map[string]any{"id": "departments", "labelKey": "admin:organizations.tabDepartments", "icon": "network", "permission": "identity.departments.read"}, departmentPanel),

@@ -104,7 +104,7 @@ function tableColumnSnapshot(value: unknown): Snapshot {
         Array.isArray(revision.columns),
     )
   ) {
-    throw new ApiError("invalid", 502);
+    throw new ApiError("table_columns_result_invalid", 502);
   }
   return data as Snapshot;
 }
@@ -258,8 +258,7 @@ export function useRuntimeTableColumns({
         requestId,
         requestId,
       );
-      if (result.status !== "succeeded")
-        throw new ApiError(result.errorCode || "unavailable", 400);
+      if (result.status !== "succeeded") throw ApiError.fromResult(result);
       const data = result.data as ApplicationRuntimeTableColumnsGenerateOutput;
       state = {
         signature,

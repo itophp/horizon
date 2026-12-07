@@ -17,6 +17,7 @@ import { useSession } from "@/features/identity/auth";
 import {
   EditorDialog,
   ErrorBanner,
+  firstFormError,
   ShortDate,
   DataTable,
   type AdminColumn,
@@ -348,10 +349,24 @@ function PublishDialog({
   const form = useForm({
     resolver: zodResolver(
       z.object({
-        password: reauth ? z.string().min(1) : z.string(),
-        reason: rollback ? z.string().trim().min(5) : z.string(),
+        password: reauth
+          ? z
+              .string()
+              .min(
+                1,
+                t("admin:errors.issue.required", { field: t("password") }),
+              )
+          : z.string(),
+        reason: rollback
+          ? z.string().trim().min(5, t("reasonHint"))
+          : z.string(),
         scheduledAt: schedule
-          ? z.string().refine((value) => Boolean(scheduleInstant(value)))
+          ? z.string().refine(
+              (value) => Boolean(scheduleInstant(value)),
+              t("admin:errors.issue.scheduleWindow", {
+                field: t("scheduledAt"),
+              }),
+            )
           : z.string(),
       }),
     ),
@@ -386,7 +401,12 @@ function PublishDialog({
               ? scheduleInstant(data.scheduledAt)
               : undefined;
             if (schedule && !scheduledAt) {
-              form.setError("scheduledAt", { type: "validate" });
+              form.setError("scheduledAt", {
+                type: "validate",
+                message: t("admin:errors.issue.scheduleWindow", {
+                  field: t("scheduledAt"),
+                }),
+              });
               return;
             }
             let proof = "";
@@ -474,7 +494,9 @@ function PublishDialog({
           </label>
         )}
         {Object.keys(form.formState.errors).length > 0 && (
-          <Alert variant="destructive">{t("invalid")}</Alert>
+          <Alert variant="destructive">
+            {firstFormError(form.formState.errors)}
+          </Alert>
         )}
         {task.error && <ErrorBanner error={task.error} />}
         <div className="form-actions">

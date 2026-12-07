@@ -122,7 +122,7 @@ func (m *Module) readMenus(ctx context.Context, _ contracts.Input) (contracts.Ou
 	}
 	if result.Status != contracts.StatusSucceeded {
 		if result.ErrorCode != "" {
-			return contracts.Output{}, contracts.Problem(result.ErrorCode)
+			return contracts.Output{}, result.Problem()
 		}
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
@@ -206,20 +206,20 @@ func (m *Module) orderMenus(ctx context.Context, tx pgx.Tx, in contracts.Input) 
 	}
 	raw, err := json.Marshal(in["orders"])
 	if err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("format", "orders", "JSON")
 	}
 	var submitted []struct {
 		Key  string `json:"key"`
 		Sort int64  `json:"sort"`
 	}
 	if json.Unmarshal(raw, &submitted) != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("type", "orders", "array")
 	}
 	seen := map[string]bool{}
 	keys := make([]string, 0, len(submitted))
 	for _, order := range submitted {
 		if !menuKeyPattern.MatchString(order.Key) || order.Sort < 1 || order.Sort > 1000000 || seen[order.Key] {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("menuOrder", "", "")
 		}
 		seen[order.Key] = true
 		keys = append(keys, order.Key)

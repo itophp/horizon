@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"goa.design/goa/v3/security"
 	genidentity "horizon/foundation/gen/identity"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	"log/slog"
@@ -31,7 +32,50 @@ type Error struct{ Code string }
 
 func (e *Error) Error() string  { return e.Code }
 func Problem(code string) error { return &Error{code} }
+
+// PublicIssue extracts only reviewed metadata from domain and storage errors.
+func PublicIssue(err error) *contracts.ValidationIssue {
+	if issue := contracts.IssueOf(err); issue != nil {
+		return issue
+	}
+	var iam *genidentity.IAMProblem
+	if errors.As(err, &iam) && iam.Issue != nil {
+		issue := &contracts.ValidationIssue{Reason: iam.Issue.Reason}
+		if iam.Issue.Field != nil {
+			issue.Field = *iam.Issue.Field
+		}
+		if iam.Issue.Constraint != nil {
+			issue.Constraint = *iam.Issue.Constraint
+		}
+		return issue
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "23505":
+			return &contracts.ValidationIssue{Reason: "duplicateRecord"}
+		case "23503":
+			return &contracts.ValidationIssue{Reason: "referenceConflict"}
+		case "23514":
+			return &contracts.ValidationIssue{Reason: "recordConstraint"}
+		}
+	}
+	return nil
+}
+
+// PublicError keeps the stable category and its safe diagnostic across adapters.
+func PublicError(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &contracts.Error{Code: Code(err), Issue: PublicIssue(err)}
+}
+
 func Code(err error) string {
+	var coded *contracts.Error
+	if errors.As(err, &coded) {
+		return coded.Code
+	}
 	var g *Error
 	if errors.As(err, &g) {
 		return g.Code
@@ -173,7 +217,7 @@ func (c *Core) ResolveWith(ctx context.Context, q *dbgen.Queries, tenant, kind s
 	switch kind {
 	case "workspace":
 		if id != 0 {
-			return t, Problem("invalid")
+			return t, contracts.Invalid("workspace_id_zero", "target.id", "")
 		}
 	case "enterprise", "company":
 		o, err := q.IAMGetOrganization(ctx, dbgen.IAMGetOrganizationParams{TenantID: tenant, ID: id, AllData: true})
@@ -181,7 +225,7 @@ func (c *Core) ResolveWith(ctx context.Context, q *dbgen.Queries, tenant, kind s
 			return t, err
 		}
 		if o.Kind != kind {
-			return t, Problem("invalid")
+			return t, contracts.Invalid("target_kind_mismatch", "target.kind", "")
 		}
 		t.OrgID = id
 	case "department":
@@ -195,7 +239,7 @@ func (c *Core) ResolveWith(ctx context.Context, q *dbgen.Queries, tenant, kind s
 			return t, err
 		}
 	default:
-		return t, Problem("invalid")
+		return t, contracts.Invalid("enum", "target.kind", "workspace, enterprise, company, department, account")
 	}
 	return t, nil
 }
@@ -219,7 +263,7 @@ func (c *Core) Check(ctx context.Context, permission, kind string, id int64, per
 		return nil, Target{}, err
 	}
 	if (strings.HasPrefix(permission, "settings.") || strings.HasPrefix(permission, "dictionary.") && permission != "dictionary.options.read") && (kind != "workspace" || id != 0) {
-		return nil, Target{}, Problem("invalid")
+		return nil, Target{}, contracts.Invalid("workspace_target_required", "target", "")
 	}
 	t, err := c.Resolve(ctx, p.TenantID, kind, id)
 	if err != nil {
@@ -445,7 +489,7 @@ func (c *Core) ValuesWith(ctx context.Context, q *dbgen.Queries, tenant string, 
 }
 func String(raw string) (string, error) {
 	if strings.TrimSpace(raw) == "null" {
-		return "", Problem("invalid")
+		return "", contracts.Invalid("type", "value", "string")
 	}
 	var v string
 	err := json.Unmarshal([]byte(raw), &v)
@@ -453,7 +497,7 @@ func String(raw string) (string, error) {
 }
 func Number(raw string) (int64, error) {
 	if strings.TrimSpace(raw) == "null" {
-		return 0, Problem("invalid")
+		return 0, contracts.Invalid("type", "value", "integer")
 	}
 	var v int64
 	err := json.Unmarshal([]byte(raw), &v)
@@ -461,7 +505,7 @@ func Number(raw string) (int64, error) {
 }
 func Bool(raw string) (bool, error) {
 	if strings.TrimSpace(raw) == "null" {
-		return false, Problem("invalid")
+		return false, contracts.Invalid("type", "value", "boolean")
 	}
 	var v bool
 	err := json.Unmarshal([]byte(raw), &v)
@@ -478,7 +522,7 @@ func (c *Core) Setting(ctx context.Context, p *identity.Principal, key string) (
 	}
 	v, ok := values[key]
 	if !ok {
-		return "", Problem("invalid")
+		return "", contracts.Invalid("setting_unknown", "key", "")
 	}
 	return c.settingValue(p.TenantID, key, v)
 }
@@ -531,8 +575,11 @@ func (c *Core) ValidateCombined(values map[string]Value) error {
 		return err
 	}
 	absolute, err := Number(values["security.sessionMinutes"].Raw)
-	if err != nil || idle > absolute {
-		return Problem("invalid")
+	if err != nil {
+		return contracts.Invalid("type", "security.sessionMinutes", "integer")
+	}
+	if idle > absolute {
+		return contracts.Invalid("session_idle_limit", "security.idleMinutes", "")
 	}
 	maximum, err := Number(values["temporary.maximumMinutes"].Raw)
 	if err != nil {
@@ -544,7 +591,7 @@ func (c *Core) ValidateCombined(values map[string]Value) error {
 	}
 	for _, v := range minutes {
 		if int64(v) > maximum {
-			return Problem("invalid")
+			return contracts.Invalid("temporary_duration_limit", "temporary.allowedMinutes", "")
 		}
 	}
 	enabled, err := Bool(values["smtp.enabled"].Raw)
@@ -554,11 +601,11 @@ func (c *Core) ValidateCombined(values map[string]Value) error {
 	if enabled {
 		host, err := String(values["smtp.host"].Raw)
 		if err != nil || host == "" || !Has(c.Options.SMTPHosts, host) {
-			return Problem("invalid")
+			return contracts.Invalid("smtp_host_allowed", "smtp.host", "")
 		}
 		from, err := String(values["smtp.from"].Raw)
 		if err != nil || from == "" {
-			return Problem("invalid")
+			return contracts.Invalid("required", "smtp.from", "")
 		}
 	}
 	raw, err := String(values["storage.baseUrl"].Raw)
@@ -571,7 +618,7 @@ func (c *Core) ValidateCombined(values map[string]Value) error {
 			return err
 		}
 		if u.Scheme == "http" && u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" && u.Hostname() != "::1" {
-			return Problem("invalid")
+			return contracts.Invalid("https_required", "storage.baseUrl", "")
 		}
 	}
 	return nil

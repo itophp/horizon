@@ -172,7 +172,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 	}
 	if hasArgs {
 		if json.Unmarshal(storedArgs, &args) != nil {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("format", "arguments", "JSON")
 		}
 	} else {
 		for k, v := range s.Constants {
@@ -181,11 +181,11 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 		for k, m := range s.Input {
 			source, ok := values[m.From].(map[string]any)
 			if !ok {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("type", "source", "object")
 			}
 			v, ok := source[m.Field]
 			if !ok {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("mappingSource", "", "")
 			}
 			args[k] = v
 		}
@@ -212,7 +212,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 	if ok {
 		var saved receipt
 		if json.Unmarshal(raw, &saved) != nil {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("receiptDecode", "", "")
 		}
 		if saved.Status == "succeeded" {
 			return saved.Data, nil
@@ -227,7 +227,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 				Data map[string]any `json:"data"`
 			}
 			if json.Unmarshal(inv.Result, &result) != nil {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("format", "result", "JSON")
 			}
 			return e.saveReceipt(ctx, key, receipt{Invocation: saved.Invocation, Status: "succeeded", Data: result.Data})
 		case "awaiting_approval", "executing":
@@ -241,7 +241,15 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 			if code == "" {
 				code = "workflow_step_failed"
 			}
-			return nil, contracts.Problem(code)
+			var failure struct {
+				Issue *contracts.ValidationIssue `json:"issue"`
+			}
+			if len(inv.Result) > 0 {
+				if err := json.Unmarshal(inv.Result, &failure); err != nil {
+					return nil, err
+				}
+			}
+			return nil, &contracts.Error{Code: code, Issue: failure.Issue}
 		}
 	}
 	origin := contracts.OriginWorkflow
@@ -280,11 +288,10 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 		return nil, compose.Interrupt(ctx, "awaiting_approval")
 	}
 	if result.Status != contracts.StatusSucceeded {
-		code := result.ErrorCode
-		if code == "" {
-			code = "workflow_step_failed"
+		if result.ErrorCode == "" {
+			return nil, contracts.Problem("workflow_step_failed")
 		}
-		return nil, contracts.Problem(code)
+		return nil, result.Problem()
 	}
 	return out, nil
 }
@@ -303,7 +310,7 @@ func object(v any) (map[string]any, error) {
 	}
 	var out map[string]any
 	if json.Unmarshal(raw, &out) != nil || out == nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("type", "result", "JSON object")
 	}
 	return out, nil
 }
@@ -362,7 +369,7 @@ func (e *Engine) loop(s Step) (*compose.Graph[map[string]any, map[string]any], e
 	if err := g.AddLambdaNode("result", compose.InvokableLambda(func(ctx context.Context, in map[string]any) (map[string]any, error) {
 		v, ok := in["__result"].(map[string]any)
 		if !ok {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("type", "result", "object")
 		}
 		return v, nil
 	})); err != nil {

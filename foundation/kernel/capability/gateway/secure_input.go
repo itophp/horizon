@@ -21,6 +21,9 @@ func secureInputSession(ctx context.Context, p *identity.Principal, r Request, d
 		!ok || task.RunID <= 0 || task.AccountID != p.Account.ID || task.TenantID != p.TenantID || task.IdentityBindingID != p.IdentityBindingID {
 		return ""
 	}
+	if slices.Contains(d.Tags, contracts.TagWorkbenchWrite) && !task.WorkbenchAgent {
+		return ""
+	}
 	public := d.Input.ModelInput()
 	if public.Validate(r.Input) != nil || public.NeedsConfidentialInput(r.Input) {
 		return ""
@@ -53,7 +56,7 @@ func (g *Gateway) confirmSecureInput(card *approval.Approval, p *identity.Princi
 	var envelope approval.SealedArguments
 	if json.Unmarshal(card.Arguments, &envelope) != nil || envelope.SecureSession == "" {
 		if len(values) != 0 {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("secureInputUnexpected", "secureInput", "")
 		}
 		return nil, nil
 	}
@@ -61,7 +64,7 @@ func (g *Gateway) confirmSecureInput(card *approval.Approval, p *identity.Princi
 		return nil, contracts.Problem("forbidden")
 	}
 	if note != "" || (!approve && len(values) != 0) {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("secureDecision", "secureInput", "")
 	}
 	if !approve {
 		return nil, nil
@@ -75,20 +78,26 @@ func (g *Gateway) confirmSecureInput(card *approval.Approval, p *identity.Princi
 		return nil, contracts.Problem("forbidden")
 	}
 	if len(d.SecureInputFields) == 0 || len(d.SecureInputFields) != len(values) {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("secureFields", "secureInput", "")
 	}
 	input, err := g.openApprovalArguments(card, d)
-	if err != nil || d.Input.ModelInput().Validate(input) != nil {
-		return nil, contracts.Problem("invalid")
+	if err != nil {
+		return nil, err
+	}
+	if err = d.Input.ModelInput().Validate(input); err != nil {
+		return nil, err
 	}
 	for key, value := range values {
 		if !slices.Contains(d.SecureInputFields, key) {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("secureFields", "secureInput", "")
 		}
 		input[key] = value
 	}
-	if d.Input.Validate(input) != nil || checkInputAccess(p, d, input) != nil {
-		return nil, contracts.Problem("invalid")
+	if err = d.Input.Validate(input); err != nil {
+		return nil, err
+	}
+	if checkInputAccess(p, d, input) != nil {
+		return nil, contracts.Invalid("secureFields", "secureInput", "")
 	}
 	return input, nil
 }

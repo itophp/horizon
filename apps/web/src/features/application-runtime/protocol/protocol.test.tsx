@@ -1,12 +1,19 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { i18n, changeLanguage } from "@/i18n";
 import { ComponentRegistry } from "./component-registry";
+import { useContentFields } from "./content-components";
 import { ProtocolRenderer } from "./layout-renderer";
 import { DynamicApplicationRoute } from "../route";
 import { ProtocolPage } from "./protocol-page";
@@ -59,6 +66,22 @@ vi.mock("@/features/governance/runtime", () => ({
 function expression(value: Partial<Expression>): Expression {
   return { kind: "", path: "", literal: "", items: [], fields: [], ...value };
 }
+
+it("renders row-level dictionary constraints in the active language", async () => {
+  await changeLanguage("zh-CN", false);
+  const { result } = renderHook(() => useContentFields(undefined));
+  const config = {
+    format: "issue" as const,
+    labelKey: "governance:importError",
+    labelPrefix: "governance:importErrors.",
+  };
+  expect(result.current.field(config, "3:sort:minimum:1")).toContain(
+    "第 3 行，字段 sort：字段 sort 的值不能小于 1。",
+  );
+  expect(result.current.field(config, "2:code:duplicate")).toContain(
+    "列名或代码重复",
+  );
+});
 
 const accountProvider: ProtocolProvider = {
   adapter: "capability",
@@ -399,14 +422,19 @@ it("sends configured filters, keeps hidden defaults visible, and clears them wit
       "1.0.1",
     ),
   );
-  expect(screen.getByText("Total tasks is at least 0")).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Total tasks" }),
-  ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "More filters" }));
-  expect(
-    screen.getByRole("button", { name: "Total tasks" }),
+    await screen.findByText("Total tasks is at least 0"),
   ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Custom filters" }));
+  const editor = await screen.findByRole("dialog", { name: "Custom filters" });
+  expect(
+    within(editor).getByRole("spinbutton", { name: "Value for Total tasks" }),
+  ).toHaveValue(0);
+  await user.click(within(editor).getByRole("button", { name: "Add rule" }));
+  expect(
+    within(editor).getAllByRole("combobox", { name: "Field" }),
+  ).toHaveLength(3);
+  await user.click(within(editor).getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "Clear filters" }));
   await waitFor(() =>
     expect(api.read).toHaveBeenLastCalledWith(
@@ -419,7 +447,12 @@ it("sends configured filters, keeps hidden defaults visible, and clears them wit
   expect(
     screen.queryByText("Total tasks is at least 0"),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Name" }));
+  await user.click(
+    within(screen.getByRole("columnheader", { name: /Name/ })).getByRole(
+      "button",
+      { name: "Filter by Name" },
+    ),
+  );
   await user.type(
     await screen.findByRole("textbox", { name: "Value for Name" }),
     "Bob",
@@ -431,6 +464,15 @@ it("sends configured filters, keeps hidden defaults visible, and clears them wit
       {
         filters: [{ key: "name", condition: "notContains", value: "Bob" }],
       },
+      expect.any(AbortSignal),
+      "1.0.1",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Restore defaults" }));
+  await waitFor(() =>
+    expect(api.read).toHaveBeenLastCalledWith(
+      "test.account.list",
+      { filters: [{ key: "score", condition: "gte", value: 0 }] },
       expect.any(AbortSignal),
       "1.0.1",
     ),
@@ -856,6 +898,39 @@ it("discards result data if an invocation response is marked as replayed", async
   expect(api.execute).toHaveBeenCalled();
   expect(screen.queryByText("fixture-replayed-secret")).not.toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("shows MCP validation details in the action form for outbound connections", async () => {
+  const page = disclosurePage();
+  const form = page.root.layout!.children![0].layout!.children![0].component!;
+  form.kind = "action-form";
+  form.props = {
+    fields: [],
+    submitKey: "mcp:addToken",
+    errorPrefix: "mcp:outbound.error",
+  };
+  form.events![0].event = "submit";
+  form.events![0].payload = expression({ kind: "path", path: "event.values" });
+  api.execute
+    .mockResolvedValueOnce({
+      status: "failed",
+      errorCode: "invalid",
+      issue: { reason: "required", field: "endpoint" },
+    })
+    .mockResolvedValueOnce({
+      status: "failed",
+      errorCode: "invalid",
+      invocationId: "mcp-error-reference",
+    });
+  mount(false, page);
+  const submit = screen.getByRole("button", { name: "Add token" });
+  const user = userEvent.setup();
+  await user.click(submit);
+  expect(await screen.findByText("endpoint is required.")).toBeVisible();
+  await user.click(submit);
+  expect(
+    await screen.findByText(/Reference mcp-error-reference/),
+  ).toBeVisible();
 });
 
 it("submits an action form without retaining its password in the page retry state", async () => {

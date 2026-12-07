@@ -44,7 +44,11 @@ import {
   ShieldCheck,
   Square,
 } from "lucide-react";
-import { ShortDate, SuccessNotice } from "@/features/identity/shared";
+import {
+  importRowErrorText,
+  ShortDate,
+  SuccessNotice,
+} from "@/features/identity/shared";
 import { formatMoment } from "@/lib/capability";
 import { evaluate, pathValue } from "../expression";
 import {
@@ -53,6 +57,7 @@ import {
 } from "./component-registry";
 import type { Expression } from "./types";
 import { withoutLegacyPanelClass } from "./legacy-panel-class";
+import { FilterableHeading } from "./list-filters";
 import { useRuntimeTableColumns } from "./table-columns";
 
 export const contentIcons = {
@@ -148,14 +153,12 @@ export function useContentFields(data: Record<string, unknown> | undefined) {
         ? pathValue(record, field.path)
         : undefined;
     if (field.format === "issue") {
-      const [row, key, reason] = String(value ?? record ?? "").split(":");
-      return t(String(field.labelKey ?? ""), {
-        row,
-        field: key,
-        reason: t(String(field.labelPrefix ?? "") + reason, {
-          defaultValue: t(String(field.fallbackKey ?? "")),
-        }),
-      });
+      return importRowErrorText(
+        String(value ?? record ?? ""),
+        field.labelKey ?? "",
+        field.labelPrefix ?? "",
+        t,
+      );
     }
     if (field.format === "details") {
       const rows = Array.isArray(value) ? value : [];
@@ -418,6 +421,7 @@ export function ContentNotice({
 }
 
 export function ContentTable({
+  listFilter,
   props,
   data,
   dataMap,
@@ -510,7 +514,12 @@ export function ContentTable({
               <TableRow>
                 {visibleColumns.map((column) => (
                   <TableHead key={column.labelKey}>
-                    {t(column.labelKey)}
+                    <FilterableHeading
+                      state={readOnly ? undefined : listFilter}
+                      name={column.fields?.[0]?.path}
+                    >
+                      {t(column.labelKey)}
+                    </FilterableHeading>
                   </TableHead>
                 ))}
                 {derived.map((column) => (

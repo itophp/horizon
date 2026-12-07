@@ -178,9 +178,14 @@ function UploadDialog({ onClose }: { onClose: () => void }) {
         className="admin-form"
         onSubmit={form.handleSubmit((data) =>
           task.mutate(async () => {
-            if (!file) throw new ApiError("invalid", 400);
+            if (!file) throw new ApiError("file_required", 400);
             if (file.size > (data.purpose === "logo" ? 2 : 20) * 1024 * 1024)
-              throw new ApiError("invalid", 400);
+              throw new ApiError(
+                data.purpose === "logo"
+                  ? "logo_too_large"
+                  : "attachment_too_large",
+                400,
+              );
             const raw = new Uint8Array(await file.arrayBuffer());
             let binary = "";
             for (let offset = 0; offset < raw.length; offset += 8192)

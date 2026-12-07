@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -54,7 +56,7 @@ function BindingEditor({
   const id = useId();
   const [slot, setSlot] = useState("");
   const [selected, setSelected] = useState("");
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const options = [...(workspace.agents ?? [])]
     .sort(
       (a, b) =>
@@ -94,7 +96,12 @@ function BindingEditor({
         ref: selected,
       },
       {
-        onError: (code) => setError(code === "conflict" ? "conflict" : "error"),
+        onError: (code, cause) =>
+          setError(
+            code === "conflict" && !cause?.issue
+              ? "conflict"
+              : (cause ?? new ApiError(code, 400)),
+          ),
       },
     );
     if (result !== true) setError((previous) => previous ?? "error");
@@ -162,7 +169,11 @@ function BindingEditor({
                 options.find((option) => option.id === selected)?.label
               }
             />
-            {error && <Alert variant="destructive">{tr(error)}</Alert>}
+            {error && (
+              <Alert variant="destructive">
+                {error instanceof ApiError ? errorText(error, t) : tr(error)}
+              </Alert>
+            )}
           </SaveForm>
         )}
       </CardContent>

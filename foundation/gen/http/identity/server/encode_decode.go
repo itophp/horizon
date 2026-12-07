@@ -2749,6 +2749,19 @@ func EncodeSnapshotError(encoder func(context.Context, http.ResponseWriter) goah
 	}
 }
 
+// marshalIdentityValidationIssueToValidationIssueResponseBody builds a value
+// of type *ValidationIssueResponseBody from a value of type
+// *identity.ValidationIssue.
+func marshalIdentityValidationIssueToValidationIssueResponseBody(v *identity.ValidationIssue) *ValidationIssueResponseBody {
+	res := &ValidationIssueResponseBody{
+		Reason:     v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}
+
 // marshalIdentitySessionProfileToSessionProfileResponseBody builds a value of
 // type *SessionProfileResponseBody from a value of type
 // *identity.SessionProfile.

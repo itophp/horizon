@@ -1,6 +1,9 @@
 package contracts
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"errors"
+)
 
 // Bind decodes a capability argument object into a module owned payload type.
 // The gateway has already validated the schema, so a decode failure here means
@@ -8,10 +11,16 @@ import "encoding/json"
 func Bind(in Input, out any) error {
 	raw, err := json.Marshal(in)
 	if err != nil {
-		return Problem("invalid")
+		return Invalid("contractMismatch", "input", "")
 	}
 	if err = json.Unmarshal(raw, out); err != nil {
-		return Problem("invalid")
+		var mismatch *json.UnmarshalTypeError
+		if errors.As(err, &mismatch) && mismatch.Field != "" {
+			// Field comes from the destination struct. Value can include the
+			// submitted number or string and must never be copied into an issue.
+			return Invalid("contractMismatch", "input."+mismatch.Field, "")
+		}
+		return Invalid("contractMismatch", "input", "")
 	}
 	return nil
 }

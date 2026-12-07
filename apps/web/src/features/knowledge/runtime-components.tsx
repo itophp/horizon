@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { Alert } from "@/components/ui/alert";
 import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
@@ -31,7 +33,7 @@ function KnowledgeSearch({
   const { t } = useTranslation("knowledge");
   const session = useSession();
   const [reindexing, setReindexing] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ApiError>();
   const [rebuilt, setRebuilt] = useState(false);
   const keyword = (data as Search | undefined)?.keyword ?? "";
 
@@ -44,7 +46,7 @@ function KnowledgeSearch({
         "reindex",
         {},
         {
-          onError: setError,
+          onError: (code, cause) => setError(cause ?? new ApiError(code, 400)),
           onOutcome: (status) => setRebuilt(status === "succeeded"),
         },
       );
@@ -53,7 +55,7 @@ function KnowledgeSearch({
     }
   }
 
-  const embeddingError = knowledgeEmbeddingError(error);
+  const embeddingError = knowledgeEmbeddingError(error?.code);
 
   return (
     <>
@@ -88,7 +90,9 @@ function KnowledgeSearch({
       )}
       {error && (
         <Alert variant="destructive" className="text-sm text-destructive">
-          {t(embeddingError ?? "errors.failed")}{" "}
+          {error.issue || !embeddingError
+            ? errorText(error, t)
+            : t(embeddingError)}{" "}
           {embeddingError && session.permissions.includes("ai.config.read") && (
             <Link className="underline" to="/ai-settings?tab=general">
               {t("governance:aiSettings.title")}

@@ -12,6 +12,7 @@ const eslint = new ESLint({
 const projectRuleIDs = new Set([
   "project/i18n-text",
   "project/shadcn-controls",
+  "project/validation-cause",
   "no-restricted-syntax",
 ]);
 
@@ -39,6 +40,51 @@ test("localized visible copy and technical attributes remain valid", async () =>
     ),
     [],
   );
+});
+
+test("invalid errors preserve their validation reason at UI call sites", async () => {
+  for (const src of [
+    "new Error('invalid')",
+    "new ApiError('invalid',400)",
+    "new ApiError('invalid',400,undefined)",
+    "new ApiError('invalid',400,{})",
+    "new ApiError('invalid',400,{field:'name'})",
+    "new ApiError('invalid',400,{reason:''})",
+    "new ApiError('invalid',400,{reason:`  `})",
+    "new ApiError('invalid',400,{...{}})",
+    "new ApiError('invalid',400,{...previous, ...{reason:''}})",
+    "new ApiError('invalid',400,{...previous, reason:'  '} as PublicIssue)",
+  ]) {
+    await rejects(src, "project/validation-cause", "src/lib/errors.ts");
+  }
+  assert.deepEqual(
+    await messages(
+      `new ApiError('invalid',400,{reason:'required',field:'name'});
+       new ApiError('invalid',400,previous);
+       new ApiError('invalid',400,{reason});
+       new ApiError('invalid',400,{reason, ...{field:'name'}});
+       new ApiError('invalid',400,{reason:'', ...previous});`,
+      "src/lib/errors.ts",
+    ),
+    [],
+  );
+});
+
+test("Web sources preserve validation reasons", async () => {
+  const checker = new ESLint({
+    cwd: fileURLToPath(new URL(".", import.meta.url)),
+    ruleFilter: ({ ruleId }) => ruleId === "project/validation-cause",
+  });
+  const results = await checker.lintFiles(["src/**/*.{ts,tsx}"]);
+  const violations = results.flatMap(({ filePath, messages }) =>
+    messages
+      .filter(
+        (message) =>
+          message.fatal || message.ruleId === "project/validation-cause",
+      )
+      .map(({ line, message }) => `${filePath}:${line} ${message}`),
+  );
+  assert.deepEqual(violations, []);
 });
 test("requires shadcn controls in feature code and allows technical inputs", async () => {
   for (const control of [

@@ -185,7 +185,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.1",
-    digest: "495daf756c95e829b6ef5b08e33e9143b8e4ad4083abb98d2d27f3d9d661e92a",
+    digest: "62ddc0cb8d73d15eace8d4563777f806351aff327b4310db96cff062bdc896f8",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -197,7 +197,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.2",
-    digest: "41a3e4f1d156a6e042a5312d1c0d4fb5c20636e053bf0b760ef081fc8df7dfe5",
+    digest: "06f7b9bd8a9cef829a60f5545abe5f793a0712f0c571e54f3c1fbc387982ac35",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -209,7 +209,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.3",
-    digest: "66b42767cba8888365eed1e7c83ef2d65a2b3337a3d1b788f218cead6dcfa5b6",
+    digest: "9334af345c37484b0360264bf58a00d870b4bdb6095fc4913735d719da570206",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -221,7 +221,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.4",
-    digest: "0cd07349b3d15a055c735ec9e3b4b2ee64301f8c5a70a6eada7f33024a8653ea",
+    digest: "8fafa0ea4b5cac8714b0f64360636b0740c8e02d2085269ebdb11fc009bd3b03",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -233,7 +233,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.5",
-    digest: "35d54327ae0ecb1ad9ff17b6cb8f73b8b4466c89fd391e7d3572d065ca6efa37",
+    digest: "4fd2b39f39119bdb520f5dc10e2de690c6abe5cf8f4979813016fe275ada3644",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -245,7 +245,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.6",
-    digest: "a6311785f230bfb2e1c0e3b1c033d333b0fc4198c744720f1170d4f1382bec3b",
+    digest: "19e3dedcff1e285a250755a4abaf84c533ec22a38ba61a606d593c02e34e9d26",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -257,7 +257,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.7",
-    digest: "4c030c324070e29dffadffe396dbfa6ffb95ca6d4afae4afdaf5413d01e6d39f",
+    digest: "ba5542ce44dc422f267a152170f464c186305892fe56c958aacc88e5eebd3c04",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -281,7 +281,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.0",
-    digest: "73322e14adab4cccea3e3c2f59518f4c34b347708830e5f1fdf7ef5424ab289b",
+    digest: "ae89c3c40c8e7c1cc2e445f511bb877f064794aaf23286ff7a0c59f8d87a0c9f",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -293,7 +293,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.1",
-    digest: "e10e1abfc101be23e6b35576d0e8498b028a2dc2984872807430b7fe3354a7bb",
+    digest: "baccfb365f483d7ca7f6cce046cfda5a963aad20b2f487fd721c39ae1fc548ab",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -305,7 +305,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.2",
-    digest: "49512deaaba99e1a07c640df96b06e98cf9c546be5156a3438d55a581f96b5fb",
+    digest: "5e5f61d72b040d4c34c725dd2422fb6e8548492ed82edce1670c0cd5297ecbda",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -317,7 +317,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.3",
-    digest: "ccaf4d58ecabf2561485d53f0ed0fe8165ff3ac92d2dbff3ae248eb81c46a692",
+    digest: "5f4d1caed086d0bd9381b0aa2a947bc315533ae43ee151919c594010f1f17d1e",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -329,7 +329,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.4",
-    digest: "f5744ff8478d3708428770652a7b9f15f09d92a7b9d3b54fac95c87063e92fb6",
+    digest: "f9275bb6011ed128a5f0958b2d982ed3e32c9cd13e741ad0cf6a5d672d12c015",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -341,7 +341,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.5",
-    digest: "7fba9d519026b06aa1125fcdc6e9443e10b626345c3a1e8d3719b105dbb05fd1",
+    digest: "7b1884237e53a424f6be81dbc969b98b3f4e1809009f3e969300e100a03dec80",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -353,7 +353,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.6",
-    digest: "48b0ea998db749077fda6f9ab234e84dc1118802ad7bc2a7fc4e740169662847",
+    digest: "cb78dd63a468797bf97b5e2dc25e33286020a48db242e7c13da54ef9a6c4367b",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -365,7 +365,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.7",
-    digest: "d655af97c39b78734ae3be75784eb53ebe20ab69af2b1b65f571a1a803a8499a",
+    digest: "6714648d287b4d0583fa904cc048475045539f580ed07aea55d48cec70f201b8",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -377,7 +377,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.8",
-    digest: "7714adca707e4305eb4baaea804b04299921b50e0b020d42c00bd2c9c1a2e6d7",
+    digest: "404ffeff208af2e85f75e81945745b79f48016fca9278750aa43f38955023400",
+    applications: ["ai-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "ai-settings": "governance:aiSettings.title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:ai-settings",
+    version: "1.0.9",
+    digest: "e623ec3f2fbd040e5d298da2c4e3bbb51be641ea24d7398e4bc51f1a517b460d",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -399,9 +411,33 @@ export const runtimeDeploymentCandidates = [
   },
   {
     dependencyVersions: [],
+    pluginId: "builtin:ai-usage",
+    version: "1.0.1",
+    digest: "24da4c081c31ba10837963656102515afe0f395912f47334b12634d6d3cdcef3",
+    applications: ["ai-usage"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "ai-usage": "ai:usage.title",
+    },
+  },
+  {
+    dependencyVersions: [],
     pluginId: "com.horizon.example",
     version: "1.0.2",
-    digest: "94cbb75115737af59f471af8d0ee18bd9acbeff7fd404e86b1f969bd85f5f99b",
+    digest: "c06db88841dd08793ff74455e6ec54466242bf080ca59a5b885b1a31b217237d",
+    applications: ["example-playground"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "example-playground": "capability:demo.title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.example",
+    version: "1.0.3",
+    digest: "3452cbe16350624673d839778f22bc34dfd739674a1d85efe97152c6d02ea192",
     applications: ["example-playground"],
     dependencies: [],
     base: true,
@@ -412,8 +448,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "system.identity",
-    version: "2.3.2",
-    digest: "e560e82cae31d5d274d952e72c77942893edfc1fb29d76f689e880d6e7960c6e",
+    version: "2.3.3",
+    digest: "1cb78a9ab259ae26702ce3a03a9e18a68ec18ad4b6ea1cfb2f1bc986ee4eb131",
     applications: ["accounts", "organizations", "permissions"],
     dependencies: [],
     base: true,
@@ -561,6 +597,22 @@ export const runtimeUIContracts = [
       '{"type":"layout","layout":{"id":"summary","kind":"grid","props":{"gridColumns":12,"gap":"12px","responsive":{"lg":{"gridColumns":24}}},"children":[{"type":"layout","layout":{"id":"summary-item","kind":"grid","props":{"columnSpan":6,"responsive":{"lg":{"columnSpan":12}}},"children":[{"type":"component","component":{"id":"summary-title","kind":"text","version":"1.0","props":{"textKey":"runtime:total"}}}]}}]}}',
   },
   {
+    name: "grid",
+    version: "1.1",
+    category: "layout",
+    description:
+      "Set page.layoutVersion to 1.1. Set gap on the container arranging sibling layouts; use 0 for flush siblings. Padding belongs to the container that owns the edge. Each responsive override inherits the base.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"gridColumns":{"enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"gridColumns":{"enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"md":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"gridColumns":{"enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"sm":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"gridColumns":{"enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"xl":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"gridColumns":{"enum":[12,24],"type":"integer"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}},"type":"object"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+    slots: [],
+    events: [],
+    binding: "",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"layout":{"id":"section","kind":"grid","props":{"gap":"16px","responsive":{"sm":{"gap":"8px"}}}},"type":"layout"}',
+  },
+  {
     name: "stack",
     version: "1.0",
     category: "layout",
@@ -574,6 +626,22 @@ export const runtimeUIContracts = [
       "Preserve presentation; Gateway rechecks every provider and action.",
     example:
       '{"type":"layout","id":"stack","layout":{"kind":"stack","version":"1.0"}}',
+  },
+  {
+    name: "stack",
+    version: "1.1",
+    category: "layout",
+    description:
+      "Set page.layoutVersion to 1.1. Set gap on the container arranging sibling layouts; use 0 for flush siblings. Padding belongs to the container that owns the edge. Each responsive override inherits the base.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"direction":{"enum":["row","column"],"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justifyContent":{"enum":["start","center","end","space-between","space-around","space-evenly"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"direction":{"enum":["row","column"],"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justifyContent":{"enum":["start","center","end","space-between","space-around","space-evenly"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"},"wrap":{"enum":["nowrap","wrap"],"type":"string"}},"type":"object"},"md":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"direction":{"enum":["row","column"],"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justifyContent":{"enum":["start","center","end","space-between","space-around","space-evenly"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"},"wrap":{"enum":["nowrap","wrap"],"type":"string"}},"type":"object"},"sm":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"direction":{"enum":["row","column"],"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justifyContent":{"enum":["start","center","end","space-between","space-around","space-evenly"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"},"wrap":{"enum":["nowrap","wrap"],"type":"string"}},"type":"object"},"xl":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"direction":{"enum":["row","column"],"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justifyContent":{"enum":["start","center","end","space-between","space-around","space-evenly"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"},"wrap":{"enum":["nowrap","wrap"],"type":"string"}},"type":"object"}},"type":"object"},"width":{"enum":["full","reading","form","auto"],"type":"string"},"wrap":{"enum":["nowrap","wrap"],"type":"string"}},"type":"object"}',
+    slots: [],
+    events: [],
+    binding: "",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"layout":{"id":"section","kind":"stack","props":{"direction":"row","gap":"16px","justifyContent":"start","responsive":{"sm":{"gap":"8px"}},"wrap":"wrap"}},"type":"layout"}',
   },
   {
     name: "sidebar",
@@ -591,6 +659,22 @@ export const runtimeUIContracts = [
       '{"type":"layout","id":"sidebar","layout":{"kind":"sidebar","version":"1.0"}}',
   },
   {
+    name: "sidebar",
+    version: "1.1",
+    category: "layout",
+    description:
+      "Set page.layoutVersion to 1.1. Set gap on the container arranging sibling layouts; use 0 for flush siblings. Padding belongs to the container that owns the edge. Each responsive override inherits the base.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"md":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"sm":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"xl":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}},"type":"object"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+    slots: [],
+    events: [],
+    binding: "",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"layout":{"id":"section","kind":"sidebar","props":{"gap":"16px","responsive":{"sm":{"gap":"8px"}}}},"type":"layout"}',
+  },
+  {
     name: "tabs",
     version: "1.0",
     category: "layout",
@@ -606,6 +690,22 @@ export const runtimeUIContracts = [
       '{"type":"layout","id":"tabs","layout":{"kind":"tabs","version":"1.0"}}',
   },
   {
+    name: "tabs",
+    version: "1.1",
+    category: "layout",
+    description:
+      "Set page.layoutVersion to 1.1. Set gap on the container arranging sibling layouts; use 0 for flush siblings. Padding belongs to the container that owns the edge. Each responsive override inherits the base.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"md":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"sm":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"xl":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}},"type":"object"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+    slots: [],
+    events: [],
+    binding: "",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"layout":{"id":"section","kind":"tabs","props":{"gap":"16px","responsive":{"sm":{"gap":"8px"}}}},"type":"layout"}',
+  },
+  {
     name: "split",
     version: "1.0",
     category: "layout",
@@ -619,6 +719,22 @@ export const runtimeUIContracts = [
       "Preserve presentation; Gateway rechecks every provider and action.",
     example:
       '{"type":"layout","id":"split","layout":{"kind":"split","version":"1.0"}}',
+  },
+  {
+    name: "split",
+    version: "1.1",
+    category: "layout",
+    description:
+      "Set page.layoutVersion to 1.1. Set gap on the container arranging sibling layouts; use 0 for flush siblings. Padding belongs to the container that owns the edge. Each responsive override inherits the base.",
+    propsSchema:
+      '{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"responsive":{"additionalProperties":false,"properties":{"lg":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"md":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"sm":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"},"xl":{"additionalProperties":false,"properties":{"align":{"enum":["start","center","end","stretch"],"type":"string"},"areas":{"maxLength":500,"type":"string"},"columnSpan":{"maximum":24,"minimum":1,"type":"integer"},"columns":{"maxLength":500,"type":"string"},"gap":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,1}$","type":"string"},"justify":{"enum":["start","center","end","stretch"],"type":"string"},"padding":{"pattern":"^(0|0px|4px|8px|12px|16px|20px|24px|32px)( +(0|0px|4px|8px|12px|16px|20px|24px|32px)){0,3}$","type":"string"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}},"type":"object"},"rows":{"maxLength":500,"type":"string"},"width":{"enum":["full","reading","form","auto"],"type":"string"}},"type":"object"}',
+    slots: [],
+    events: [],
+    binding: "",
+    readOnly:
+      "Preserve presentation; Gateway rechecks every provider and action.",
+    example:
+      '{"layout":{"id":"section","kind":"split","props":{"gap":"16px","responsive":{"sm":{"gap":"8px"}}}},"type":"layout"}',
   },
   {
     name: "page-heading",
@@ -1290,7 +1406,8 @@ export const runtimeUIContracts = [
     version: "1.0",
     category: "element",
     description: "Trusted ApplicationRuntime protocol element contract.",
-    propsSchema: '{"additionalProperties":true,"type":"object"}',
+    propsSchema:
+      '{"additionalProperties":true,"properties":{"resetParams":{"description":"Query parameters cleared when the user selects another tab.","items":{"type":"string"},"type":"array"}},"type":"object"}',
     slots: ["content"],
     events: [],
     binding: "data",
@@ -2321,6 +2438,114 @@ export const runtimeUIContracts = [
       '{"component":{"id":"typography","kind":"typography","props":{"labelKey":"runtime:components.loading"},"version":"1.0"},"type":"component"}',
   },
   {
+    name: "ai-usage-filters",
+    version: "1.0",
+    category: "element",
+    description: "Usage period, identity scope, dimensions and CSV export.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: ["change", "export"],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-filters","kind":"ai-usage-filters","version":"1.0","props":{}}}',
+  },
+  {
+    name: "ai-usage-metrics",
+    version: "1.0",
+    category: "element",
+    description:
+      "Current and previous usage totals, measurement coverage and historical usage.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-metrics","kind":"ai-usage-metrics","version":"1.0","props":{}}}',
+  },
+  {
+    name: "ai-usage-trend",
+    version: "1.0",
+    category: "element",
+    description:
+      "Time buckets with selectable measures and time-range drill-down.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-trend","kind":"ai-usage-trend","version":"1.0","props":{}}}',
+  },
+  {
+    name: "ai-usage-top-agents",
+    version: "1.0",
+    category: "element",
+    description: "Leading agents, with drill-down to their measured runs.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-top-agents","kind":"ai-usage-top-agents","version":"1.0","props":{}}}',
+  },
+  {
+    name: "ai-usage-distribution",
+    version: "1.0",
+    category: "element",
+    description: "Usage grouped by origin or model, with request drill-down.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-distribution","kind":"ai-usage-distribution","version":"1.0","props":{}}}',
+  },
+  {
+    name: "ai-usage-rankings",
+    version: "1.0",
+    category: "element",
+    description:
+      "Agent or version rankings with measured, missing and previous totals.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-rankings","kind":"ai-usage-rankings","version":"1.0","props":{}}}',
+  },
+  {
+    name: "ai-usage-runs",
+    version: "1.0",
+    category: "element",
+    description: "Paginated run breakdown and links to constituent requests.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-runs","kind":"ai-usage-runs","version":"1.0","props":{}}}',
+  },
+  {
+    name: "ai-usage-requests",
+    version: "1.0",
+    category: "element",
+    description:
+      "Cursor-based model request records and authorized request details.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "data",
+    readOnly: "Display the reporting section without issuing actions.",
+    example:
+      '{"type":"component","component":{"id":"ai-usage-requests","kind":"ai-usage-requests","version":"1.0","props":{}}}',
+  },
+  {
     name: "knowledge-search",
     version: "1.0",
     category: "element",
@@ -2464,6 +2689,246 @@ export const runtimeUIContracts = [
       '{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.0","props":{}}}',
   },
 ] as const;
+export const runtimeCurrentLayoutVersion = "1.1" as const;
+export const runtimeLayoutDirections = ["row", "column"] as const;
+export const runtimeLayoutWrapModes = ["nowrap", "wrap"] as const;
+export const runtimeLayoutJustifications = [
+  "start",
+  "center",
+  "end",
+  "space-between",
+  "space-around",
+  "space-evenly",
+] as const;
+const layoutTree: z.core.JSONSchema.JSONSchema = {
+  $defs: {
+    CurrentBindingTarget: {
+      type: ["string", "number", "boolean", "object", "array", "null"],
+      pattern: "^(?![\\s\\S]*(?:^className$))[\\s\\S]*$",
+    },
+    CurrentComponentClass: {
+      type: ["string", "number", "boolean", "object", "array", "null"],
+      pattern:
+        "^(?![\\s\\S]*(?:(^|\\s)([^\\s]+:)*!?-?m[trblxyse]?-(auto|px|[0-9]+(\\.[0-9]+)?|\\[[^\\s\\]]+\\]|\\([^\\s)]+\\))!?(\\s|$)))[\\s\\S]*$",
+    },
+    CurrentPageLayout: {
+      type: "object",
+      allOf: [
+        {
+          anyOf: [
+            {
+              type: "object",
+              properties: {
+                children: {
+                  type: "array",
+                  items: {
+                    anyOf: [
+                      {
+                        type: "object",
+                        properties: {
+                          layout: { $ref: "#/$defs/CurrentPageLayout" },
+                          type: { type: "string", enum: ["layout"] },
+                        },
+                        required: ["type", "layout"],
+                      },
+                      {
+                        type: "object",
+                        properties: {
+                          component: {
+                            type: "object",
+                            properties: {
+                              bindings: {
+                                type: "array",
+                                items: {
+                                  type: "object",
+                                  properties: {
+                                    target: {
+                                      $ref: "#/$defs/CurrentBindingTarget",
+                                    },
+                                  },
+                                },
+                              },
+                              content: { $ref: "#/$defs/CurrentPageLayout" },
+                              props: {
+                                type: "object",
+                                properties: {
+                                  className: {
+                                    $ref: "#/$defs/CurrentComponentClass",
+                                  },
+                                },
+                              },
+                            },
+                          },
+                          type: { type: "string", enum: ["component"] },
+                        },
+                        required: ["type", "component"],
+                      },
+                    ],
+                  },
+                  maxItems: 1,
+                },
+              },
+            },
+            {
+              type: "object",
+              properties: {
+                children: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      layout: { $ref: "#/$defs/CurrentPageLayout" },
+                      type: { type: "string", enum: ["layout"] },
+                    },
+                    required: ["type", "layout"],
+                  },
+                },
+                props: {
+                  type: "object",
+                  properties: { gap: { type: "string" } },
+                  required: ["gap"],
+                },
+              },
+              required: ["props"],
+            },
+          ],
+        },
+        {
+          anyOf: [
+            {
+              type: "object",
+              properties: {
+                kind: { type: "string", enum: ["grid"] },
+                props: { $ref: "#/$defs/CurrentLayoutProps_grid" },
+              },
+              required: ["kind", "props"],
+            },
+            {
+              type: "object",
+              properties: {
+                kind: { type: "string", enum: ["stack"] },
+                props: { $ref: "#/$defs/CurrentLayoutProps_stack" },
+              },
+              required: ["kind", "props"],
+            },
+            {
+              type: "object",
+              properties: {
+                kind: { type: "string", enum: ["sidebar"] },
+                props: { $ref: "#/$defs/CurrentLayoutProps_sidebar" },
+              },
+              required: ["kind", "props"],
+            },
+            {
+              type: "object",
+              properties: {
+                kind: { type: "string", enum: ["tabs"] },
+                props: { $ref: "#/$defs/CurrentLayoutProps_tabs" },
+              },
+              required: ["kind", "props"],
+            },
+            {
+              type: "object",
+              properties: {
+                kind: { type: "string", enum: ["split"] },
+                props: { $ref: "#/$defs/CurrentLayoutProps_split" },
+              },
+              required: ["kind", "props"],
+            },
+          ],
+        },
+      ],
+    },
+    LegacyLayoutFields: {
+      type: "object",
+      properties: {
+        direction: false,
+        justifyContent: false,
+        responsive: {
+          type: "object",
+          additionalProperties: { $ref: "#/$defs/LegacyLayoutFields" },
+        },
+        wrap: false,
+      },
+    },
+    LegacyPageLayout: {
+      type: "object",
+      properties: {
+        children: {
+          type: "array",
+          items: {
+            anyOf: [
+              {
+                type: "object",
+                properties: {
+                  layout: { $ref: "#/$defs/LegacyPageLayout" },
+                  type: { type: "string", enum: ["layout"] },
+                },
+                required: ["type", "layout"],
+              },
+              {
+                type: "object",
+                properties: {
+                  component: {
+                    type: "object",
+                    properties: {
+                      content: { $ref: "#/$defs/LegacyPageLayout" },
+                    },
+                  },
+                  type: { type: "string", enum: ["component"] },
+                },
+                required: ["type", "component"],
+              },
+            ],
+          },
+        },
+        props: { $ref: "#/$defs/LegacyLayoutFields" },
+      },
+    },
+  },
+  anyOf: [
+    {
+      type: "object",
+      properties: {
+        layoutVersion: { type: "string", enum: [""] },
+        root: {
+          type: "object",
+          properties: {
+            layout: { $ref: "#/$defs/LegacyPageLayout" },
+            type: { type: "string", enum: ["layout"] },
+          },
+          required: ["type", "layout"],
+        },
+      },
+      required: ["root"],
+    },
+    {
+      type: "object",
+      properties: {
+        layoutVersion: { type: "string", enum: ["1.1"] },
+        root: {
+          type: "object",
+          properties: {
+            layout: { $ref: "#/$defs/CurrentPageLayout" },
+            type: { type: "string", enum: ["layout"] },
+          },
+          required: ["type", "layout"],
+        },
+      },
+      required: ["layoutVersion", "root"],
+    },
+  ],
+};
+for (const contract of runtimeUIContracts) {
+  if (
+    contract.category === "layout" &&
+    contract.version === runtimeCurrentLayoutVersion
+  ) {
+    (layoutTree.$defs ??= {})["CurrentLayoutProps_" + contract.name] =
+      JSON.parse(contract.propsSchema);
+  }
+}
+const pageLayoutContract = z.fromJSONSchema(layoutTree);
 export const runtimeProtocolRoutes = [
   {
     applicationId: "account-security",
@@ -2820,6 +3285,7 @@ export interface RuntimeApplicationV3 {
 }
 export interface RuntimePageV3 {
   schemaVersion: string;
+  layoutVersion?: "" | typeof runtimeCurrentLayoutVersion;
   id: string;
   route: string;
   titleKey: string;
@@ -2860,6 +3326,9 @@ export interface RuntimeLayoutProps {
   areas?: string;
   justify?: string;
   align?: string;
+  direction?: (typeof runtimeLayoutDirections)[number];
+  wrap?: (typeof runtimeLayoutWrapModes)[number];
+  justifyContent?: (typeof runtimeLayoutJustifications)[number];
   padding?: string;
   width?: string;
   className?: string;
@@ -3336,6 +3805,12 @@ export interface RuntimeDefinitionMergeReport {
 export interface RuntimeDefinitionValidation {
   valid: boolean;
   code: string;
+  issue?: RuntimeValidationIssue;
+}
+export interface RuntimeValidationIssue {
+  reason: string;
+  field?: string;
+  constraint?: string;
 }
 export interface RuntimeListFilter {
   key: string;
@@ -3491,6 +3966,9 @@ export const runtimeApplicationV3Schema: z.ZodType<RuntimeApplicationV3> = z
 export const runtimePageV3Schema: z.ZodType<RuntimePageV3> = z
   .object({
     schemaVersion: z.string(),
+    layoutVersion: z
+      .union([z.literal(""), z.literal(runtimeCurrentLayoutVersion)])
+      .optional(),
     id: z.string(),
     route: z.string(),
     titleKey: z.string(),
@@ -3498,7 +3976,17 @@ export const runtimePageV3Schema: z.ZodType<RuntimePageV3> = z
     permission: z.string(),
     root: z.lazy(() => runtimeNodeSchema),
   })
-  .strict();
+  .strict()
+  .superRefine((page, ctx) => {
+    const result = pageLayoutContract.safeParse(page);
+    if (!result.success)
+      for (const issue of result.error.issues)
+        ctx.addIssue({
+          code: "custom",
+          path: issue.path,
+          message: issue.message,
+        });
+  });
 export const runtimeNodeSchema: z.ZodType<RuntimeNode> = z
   .object({
     type: z.string(),
@@ -3538,6 +4026,9 @@ export const runtimeLayoutPropsSchema: z.ZodType<RuntimeLayoutProps> = z
     areas: z.string().optional(),
     justify: z.string().optional(),
     align: z.string().optional(),
+    direction: z.enum(runtimeLayoutDirections).optional(),
+    wrap: z.enum(runtimeLayoutWrapModes).optional(),
+    justifyContent: z.enum(runtimeLayoutJustifications).optional(),
     padding: z.string().optional(),
     width: z.string().optional(),
     className: z.string().optional(),
@@ -4101,7 +4592,20 @@ export const runtimeDefinitionMergeReportSchema: z.ZodType<RuntimeDefinitionMerg
     })
     .strict();
 export const runtimeDefinitionValidationSchema: z.ZodType<RuntimeDefinitionValidation> =
-  z.object({ valid: z.boolean(), code: z.string() }).strict();
+  z
+    .object({
+      valid: z.boolean(),
+      code: z.string(),
+      issue: z.lazy(() => runtimeValidationIssueSchema).optional(),
+    })
+    .strict();
+export const runtimeValidationIssueSchema: z.ZodType<RuntimeValidationIssue> = z
+  .object({
+    reason: z.string(),
+    field: z.string().optional(),
+    constraint: z.string().optional(),
+  })
+  .strict();
 export const runtimeListFilterSchema: z.ZodType<RuntimeListFilter> = z
   .object({ key: z.string(), condition: z.string(), value: z.unknown() })
   .strict();

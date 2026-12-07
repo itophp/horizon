@@ -2,10 +2,10 @@ package applicationruntime
 
 import (
 	"encoding/json"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"horizon/foundation/kernel/capability/contracts"
 	"math"
 	"strconv"
 	"strings"
@@ -46,11 +46,11 @@ func compileTableFormula(source, output string, fields map[string]string) ([]for
 		}
 		start := lexer.Position.Offset
 		if lexer.Scan() != scanner.Ident {
-			return nil, fmt.Errorf("invalid column reference")
+			return nil, contracts.Invalid("runtime_formula_reference", "formula", "")
 		}
 		field := lexer.TokenText()
 		if lexer.Scan() != ']' {
-			return nil, fmt.Errorf("invalid column reference")
+			return nil, contracts.Invalid("runtime_formula_reference", "formula", "")
 		}
 		expression.WriteString(source[offset:start])
 		expression.WriteString("__field(" + strconv.Quote(field) + ")")
@@ -59,7 +59,7 @@ func compileTableFormula(source, output string, fields map[string]string) ([]for
 	expression.WriteString(source[offset:])
 	node, err := parser.ParseExpr(expression.String())
 	if err != nil || lexer.ErrorCount > 0 {
-		return nil, fmt.Errorf("invalid formula syntax")
+		return nil, contracts.Invalid("runtime_formula_syntax", "formula", "")
 	}
 	program := []formulaStep{}
 	kind, err := compileFormulaNode(node, fields, &program, 0)
@@ -67,14 +67,14 @@ func compileTableFormula(source, output string, fields map[string]string) ([]for
 		return nil, err
 	}
 	if kind != output && kind != "null" {
-		return nil, fmt.Errorf("formula result is %s, expected %s", kind, output)
+		return nil, contracts.Invalid("type", "formula.result", output)
 	}
 	return program, nil
 }
 
 func compileFormulaNode(node ast.Expr, fields map[string]string, program *[]formulaStep, depth int) (string, error) {
 	if depth > 12 || len(*program) >= 80 {
-		return "", fmt.Errorf("formula is too complex")
+		return "", contracts.Invalid("runtime_formula_complex", "formula", "")
 	}
 	leaf := func(op, kind string, value any) (string, error) {
 		encoded, err := json.Marshal(value)
@@ -116,17 +116,17 @@ func compileFormulaNode(node ast.Expr, fields map[string]string, program *[]form
 	case *ast.CallExpr:
 		fn, ok := n.Fun.(*ast.Ident)
 		if !ok || n.Ellipsis.IsValid() {
-			return "", fmt.Errorf("invalid formula function")
+			return "", contracts.Invalid("runtime_formula_function", "formula", "")
 		}
 		if fn.Name == "__field" && len(n.Args) == 1 {
 			literal, ok := n.Args[0].(*ast.BasicLit)
 			if !ok || literal.Kind != token.STRING {
-				return "", fmt.Errorf("invalid column reference")
+				return "", contracts.Invalid("runtime_formula_reference", "formula", "")
 			}
 			field, _ := strconv.Unquote(literal.Value)
 			kind := fields[field]
 			if kind == "" {
-				return "", fmt.Errorf("unknown formula field")
+				return "", contracts.Invalid("runtime_formula_field", "formula", "")
 			}
 			if kind == "integer" {
 				kind = "number"
@@ -136,7 +136,7 @@ func compileFormulaNode(node ast.Expr, fields map[string]string, program *[]form
 		op, args = strings.ToUpper(fn.Name), n.Args
 	}
 	if op == "" || len(args) == 0 || len(args) > 12 {
-		return "", fmt.Errorf("invalid formula expression")
+		return "", contracts.Invalid("runtime_formula_expression", "formula", "")
 	}
 	kinds := make([]string, len(args))
 	for i, arg := range args {
@@ -148,7 +148,7 @@ func compileFormulaNode(node ast.Expr, fields map[string]string, program *[]form
 	}
 	kind := formulaResultKind(op, kinds)
 	if kind == "" || len(*program) >= 80 {
-		return "", fmt.Errorf("invalid arguments or unsupported formula operation")
+		return "", contracts.Invalid("runtime_formula_operation", "formula", "")
 	}
 	*program = append(*program, formulaStep{Op: op, Arity: len(args)})
 	return kind, nil

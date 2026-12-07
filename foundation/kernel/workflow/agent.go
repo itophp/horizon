@@ -62,7 +62,7 @@ func (e *Engine) agent(ctx context.Context, s Step, args contracts.Input, onInte
 		toolName, version, _ := strings.Cut(name, "@")
 		entry, ok := e.registry.Resolve(toolName, version)
 		if !ok || entry.Definition.Layer != contracts.LayerAtomic {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("atomicTool", "tools", "")
 		}
 		if !p.MayInvoke(entry.Definition) {
 			continue
@@ -183,7 +183,7 @@ func shape(output *contracts.Schema) string {
 func structured(output *contracts.Schema, answer string) (map[string]any, error) {
 	value, ok := decodeObject(answer)
 	if !ok {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("type", "result", "JSON object")
 	}
 	// Explanations around the verdict are expected; only declared fields carry
 	// meaning, so extras are dropped rather than failing the run.
@@ -193,8 +193,8 @@ func structured(output *contracts.Schema, answer string) (map[string]any, error)
 			declared[name] = v
 		}
 	}
-	if output.Validate(contracts.Input(declared)) != nil {
-		return nil, contracts.Problem("invalid")
+	if err := output.ValidateValue(declared); err != nil {
+		return nil, err
 	}
 	return declared, nil
 }
@@ -264,7 +264,7 @@ func (t *agentTool) Info(context.Context) (*schema.ToolInfo, error) {
 func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Option) (string, error) {
 	var args map[string]any
 	if json.Unmarshal([]byte(raw), &args) != nil {
-		return "", contracts.Problem("invalid")
+		return "", contracts.Invalid("type", "arguments", "JSON object")
 	}
 	if t.definition.Input.NeedsConfidentialInput(args) || t.definition.Output.HasConfidentialFields() {
 		return "", contracts.Problem("secure_exchange_required")
@@ -280,7 +280,7 @@ func (t *agentTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Opti
 	}
 	callID := compose.GetToolCallID(ctx)
 	if callID == "" {
-		return "", contracts.Problem("invalid")
+		return "", contracts.Invalid("required", "toolCallId", "")
 	}
 	step := Step{ID: t.step + "_tool_" + contracts.Digest(contracts.Input{"callId": callID}), Capability: t.definition.Name, Version: t.definition.Version, Constants: args}
 	if state, err := current(ctx); err == nil && state.Manifest.PlanResult != "" {

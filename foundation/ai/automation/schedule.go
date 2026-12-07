@@ -1,6 +1,8 @@
 package automation
 
 import (
+	"strconv"
+	"strings"
 	"time"
 
 	"horizon/foundation/kernel/capability/contracts"
@@ -50,26 +52,29 @@ type ScheduleSpec struct {
 // intended day-of-month for monthly series (0 for every other kind).
 func BuildAnchor(spec ScheduleSpec, now time.Time) (time.Time, int, error) {
 	if spec.Timezone == nil {
-		return time.Time{}, 0, contracts.Problem("invalid")
+		return time.Time{}, 0, contracts.Invalid("required", "timezone", "")
 	}
 	switch spec.Kind {
 	case ScheduleOnce:
 		if spec.RunAt == "" {
-			return time.Time{}, 0, contracts.Problem("invalid")
+			return time.Time{}, 0, contracts.Invalid("required", "runAt", "")
 		}
 		anchor, err := ParseRunAt(spec.RunAt, spec.Timezone)
-		if err != nil || !anchor.After(now) {
-			return time.Time{}, 0, contracts.Problem("invalid")
+		if err != nil {
+			return time.Time{}, 0, err
+		}
+		if !anchor.After(now) {
+			return time.Time{}, 0, contracts.Invalid("schedule_future", "runAt", "")
 		}
 		return anchor, 0, nil
 	case ScheduleHourly:
-		minute, err := component(spec.Minute, 0, 59)
+		minute, err := component("minute", spec.Minute, 0, 59)
 		if err != nil {
 			return time.Time{}, 0, err
 		}
 		second := 0
 		if spec.Second != nil {
-			second, err = component(spec.Second, 0, 59)
+			second, err = component("second", spec.Second, 0, 59)
 			if err != nil {
 				return time.Time{}, 0, err
 			}
@@ -92,7 +97,7 @@ func BuildAnchor(spec ScheduleSpec, now time.Time) (time.Time, int, error) {
 		}
 		return candidate.UTC(), 0, nil
 	case ScheduleWeekly:
-		weekday, err := component(spec.Weekday, 1, 7)
+		weekday, err := component("weekday", spec.Weekday, 1, 7)
 		if err != nil {
 			return time.Time{}, 0, err
 		}
@@ -108,7 +113,7 @@ func BuildAnchor(spec ScheduleSpec, now time.Time) (time.Time, int, error) {
 		}
 		return candidate.UTC(), 0, nil
 	case ScheduleMonthly:
-		day, err := component(spec.DayOfMonth, 1, 31)
+		day, err := component("dayOfMonth", spec.DayOfMonth, 1, 31)
 		if err != nil {
 			return time.Time{}, 0, err
 		}
@@ -129,24 +134,30 @@ func BuildAnchor(spec ScheduleSpec, now time.Time) (time.Time, int, error) {
 				return candidate.UTC(), day, nil
 			}
 		}
-		return time.Time{}, 0, contracts.Problem("invalid")
+		return time.Time{}, 0, contracts.Invalid("schedule_occurrence", "dayOfMonth", "")
 	}
-	return time.Time{}, 0, contracts.Problem("invalid")
+	return time.Time{}, 0, contracts.Invalid("enum", "scheduleKind", strings.Join(ScheduleKinds, ", "))
 }
 
-func component(value *int, low, high int) (int, error) {
-	if value == nil || *value < low || *value > high {
-		return 0, contracts.Problem("invalid")
+func component(field string, value *int, low, high int) (int, error) {
+	if value == nil {
+		return 0, contracts.Invalid("required", field, "")
+	}
+	if *value < low {
+		return 0, contracts.Invalid("minimum", field, strconv.Itoa(low))
+	}
+	if *value > high {
+		return 0, contracts.Invalid("maximum", field, strconv.Itoa(high))
 	}
 	return *value, nil
 }
 
 func clock(spec ScheduleSpec) (int, int, error) {
-	hour, err := component(spec.Hour, 0, 23)
+	hour, err := component("hour", spec.Hour, 0, 23)
 	if err != nil {
 		return 0, 0, err
 	}
-	minute, err := component(spec.Minute, 0, 59)
+	minute, err := component("minute", spec.Minute, 0, 59)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -233,7 +244,7 @@ func ParseRunAt(value string, loc *time.Location) (time.Time, error) {
 			return parsed.UTC(), nil
 		}
 	}
-	return time.Time{}, contracts.Problem("invalid")
+	return time.Time{}, contracts.Invalid("schedule_time_format", "runAt", "")
 }
 
 // FormatRunAt renders an instant in the task timezone for the datetime-local

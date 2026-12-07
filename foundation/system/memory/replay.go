@@ -39,7 +39,7 @@ func (m *Module) replayRange(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	}
 	first, last, limit := valueInt(in["firstSourceId"]), valueInt(in["lastSourceId"]), valueInt(in["limit"])
 	if first < 1 || last < first || limit < 1 || limit > 100 {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("sourceInterval", "", "")
 	}
 	ids, err := dbgen.New(tx).MemoryReplayRange(ctx, dbgen.MemoryReplayRangeParams{TenantID: p.TenantID, FirstID: first, LastID: last, MaxRows: int32(limit)})
 	if err != nil {

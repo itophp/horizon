@@ -22,6 +22,67 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+func TestAIRunPersistsPublicFailureIssue(t *testing.T) {
+	handler, pool, owner := iamFixture(t)
+	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	store := harness.NewStore(pool)
+	ctx := t.Context()
+	const session = "failed-run-issue"
+	run, err := store.Start(ctx, harness.Run{TenantID: "tenant-a", AccountID: owner.ID, SessionID: session, Question: "Test failure history", TraceID: session, CorrelationID: session, Origin: "human-ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := contracts.ValidationIssue{Reason: "minLength", Field: "input.name", Constraint: "2"}
+	if err := store.Finish(ctx, "tenant-a", run.ID, harness.Result{Status: harness.StatusFailed, ErrorCode: "invalid", Issue: &issue}); err != nil {
+		t.Fatal(err)
+	}
+	// A late completion must not replace the cause of the first terminal transition.
+	if err := store.Finish(ctx, "tenant-a", run.ID, harness.Result{Status: harness.StatusCancelled, ErrorCode: "unavailable", Issue: &contracts.ValidationIssue{Reason: "modelUnavailable"}}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(got *contracts.ValidationIssue) {
+		t.Helper()
+		if got == nil || *got != issue {
+			t.Fatalf("unexpected saved failure: %+v", got)
+		}
+	}
+	history, err := store.List(ctx, "tenant-a", owner.ID, 10)
+	if err != nil || len(history) != 1 {
+		t.Fatalf("run list: %v %v", history, err)
+	}
+	check(history[0].Issue)
+	turns, err := store.ListSession(ctx, "tenant-a", owner.ID, session, 0, 10)
+	if err != nil || len(turns) != 1 {
+		t.Fatalf("session history: %v %v", turns, err)
+	}
+	check(turns[0].Issue)
+	if _, err = store.Get(ctx, "tenant-a", owner.ID+1, run.ID); contracts.Code(err) != "not_found" {
+		t.Fatalf("foreign account read: %v", err)
+	}
+	if _, err = store.Get(ctx, "other-tenant", owner.ID, run.ID); contracts.Code(err) != "not_found" {
+		t.Fatalf("foreign tenant read: %v", err)
+	}
+	response := client.request(t, "GET", fmt.Sprintf("/api/ai/runs/%d", run.ID), nil, false)
+	checkStatus(t, response, 200)
+	api := decodeBody[genai.AIRun](t, response)
+	if api.Issue == nil || api.Issue.Reason != issue.Reason || api.Issue.Field == nil || *api.Issue.Field != issue.Field || api.Issue.Constraint == nil || *api.Issue.Constraint != issue.Constraint {
+		t.Fatalf("run detail lost failure: %+v", api.Issue)
+	}
+
+	// Older terminal events contain the error code alone.
+	legacy, err := store.Start(ctx, harness.Run{TenantID: "tenant-a", AccountID: owner.ID, SessionID: session, Question: "Test legacy history", TraceID: "legacy-failure", Origin: "human-ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Finish(ctx, "tenant-a", legacy.ID, harness.Result{Status: harness.StatusFailed, ErrorCode: "unavailable"}); err != nil {
+		t.Fatal(err)
+	}
+	old, err := store.Get(ctx, "tenant-a", owner.ID, legacy.ID)
+	if err != nil || old.ErrorCode != "unavailable" || old.Issue != nil {
+		t.Fatalf("unexpected legacy run: %+v, %v", old, err)
+	}
+}
+
 // seedRun records one task so a conversation exists. The workbench derives its
 // list from the runs, so the storage of a title only matters once a run is
 // there.

@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { ErrorBanner, Loading } from "@/features/identity/shared";
 import { PageHeading } from "@/components/shared/page-heading";
 import { capabilityDecide } from "@/api/generated/baseline";
+import { runtimeCurrentLayoutVersion } from "@/api/generated/runtime";
 import { evaluate, pathValue, validateInput } from "../expression";
 import { ApiError } from "@/api/client/request";
 import { useConfiguration } from "@/features/governance/runtime";
@@ -45,6 +46,7 @@ import {
   type ProtocolEventHandler,
 } from "./layout-renderer";
 import { createAdminRegistry } from "./admin-components";
+import { observeLayoutPresence } from "./layout-presence";
 import { coerceProviderInput } from "./data-resolver";
 import {
   ResultDisclosureDialog,
@@ -369,7 +371,7 @@ export function ProtocolPage({
                   if (!auth.when?.kind || evaluate(auth.when, eventScope)) {
                     const password = pathValue(payload, "values.password");
                     if (typeof password !== "string" || !password)
-                      throw new ApiError("invalid", 400);
+                      throw new ApiError("reauth_password_required", 400);
                     const proofResult = await runtimeExecute(
                       auth.capability.name,
                       auth.capability.version,
@@ -384,13 +386,10 @@ export function ProtocolPage({
                       invocation,
                     );
                     if (proofResult.status !== "succeeded")
-                      throw new ApiError(
-                        proofResult.errorCode || "internal",
-                        400,
-                      );
+                      throw ApiError.fromResult(proofResult);
                     const proof = payloadObject(proofResult.data).proof;
                     if (typeof proof !== "string" || !proof)
-                      throw new ApiError("invalid", 400);
+                      throw new ApiError("reauth_proof_missing", 400);
                     input.proof = proof;
                   }
                 }
@@ -411,12 +410,14 @@ export function ProtocolPage({
                           : crypto.randomUUID()
                         : correlationId,
                       invocation,
+                      ...(options?.signal ? [options.signal] : []),
                     );
               } finally {
                 inFlightActions.current.delete(flightKey);
               }
             };
             const result = await execute();
+            if (options?.signal?.aborted) return false;
             const reference =
               "invocationId" in result &&
               typeof result.invocationId === "string"
@@ -431,7 +432,7 @@ export function ProtocolPage({
               result.status !== "awaiting_approval" &&
               !(binding.action === "system" && result.status === "cancelled")
             )
-              throw new ApiError(result.errorCode || "internal", 400);
+              throw ApiError.fromResult(result);
             if (result.status === "awaiting_approval" && options?.ephemeral) {
               setAwaitingApproval(true);
               return false;
@@ -468,7 +469,7 @@ export function ProtocolPage({
                   ? name
                   : download.filename;
               if (typeof content !== "string")
-                throw new ApiError("invalid", 400);
+                throw new ApiError("download_content_missing", 400);
               downloadContent(
                 filename,
                 content,
@@ -519,8 +520,12 @@ export function ProtocolPage({
         return true;
       } catch (cause) {
         options?.onOutcome?.("failed");
+        if (options?.signal?.aborted) return false;
         if (options?.onError)
-          options.onError(cause instanceof ApiError ? cause.code : "unknown");
+          options.onError(
+            cause instanceof ApiError ? cause.code : "unknown",
+            cause instanceof ApiError ? cause : undefined,
+          );
         else setEventError(cause);
         if (
           bindings.length === 1 &&
@@ -567,7 +572,15 @@ export function ProtocolPage({
       runtimePageParents(application, page, pathname, session.permissions, t),
   };
   return (
-    <div className="protocol-page">
+    <div
+      className="protocol-page"
+      data-layout-version={page.layoutVersion}
+      ref={
+        page.layoutVersion === runtimeCurrentLayoutVersion
+          ? observeLayoutPresence
+          : undefined
+      }
+    >
       {awaitingApproval && <p role="status">{t("approvalPrefix")}</p>}
       {!readOnly && disclosure?.scope === disclosureScope && (
         <ResultDisclosureDialog
@@ -635,10 +648,10 @@ async function executeSystemAction(
   input: Record<string, unknown>,
 ) {
   if (binding.target !== "capability.approval.decide" || !binding.inputSchema)
-    throw new ApiError("invalid", 400);
+    throw new ApiError("system_action_invalid", 400);
   validateInput(input, binding.inputSchema);
   if (typeof input.id !== "number" || typeof input.approve !== "boolean")
-    throw new ApiError("invalid", 400);
+    throw new ApiError("approval_input_invalid", 400);
   const result = await capabilityDecide(input.id, { approve: input.approve });
   if (result.status !== 200) throw new ApiError("unavailable", result.status);
   return result.data;

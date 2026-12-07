@@ -1,3 +1,4 @@
+import { errorText } from "@/features/identity/shared";
 import { Alert } from "@/components/ui/alert";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -62,7 +63,7 @@ function MessageDetail({
   const [translation, setTranslation] = useState<MailMessageTranslateOutput>();
   const [showTranslation, setShowTranslation] = useState(false);
   const [translating, setTranslating] = useState(false);
-  const [translationFailed, setTranslationFailed] = useState(false);
+  const [translationFailed, setTranslationFailed] = useState<true | ApiError>();
   const translationHint = useId();
   const displayedTranslation = showTranslation ? translation : undefined;
   const canTranslate =
@@ -80,7 +81,7 @@ function MessageDetail({
       return;
     }
     setTranslating(true);
-    setTranslationFailed(false);
+    setTranslationFailed(undefined);
     try {
       let response: MailMessageTranslateOutput | undefined;
       const succeeded = await emit(
@@ -91,17 +92,18 @@ function MessageDetail({
           onResult: (data) => {
             response = data as MailMessageTranslateOutput;
           },
-          onError: () => setTranslationFailed(true),
+          onError: (code, cause) =>
+            setTranslationFailed(cause ?? new ApiError(code, 400)),
         },
       );
       if (!succeeded || !response) {
-        setTranslationFailed(true);
+        setTranslationFailed((previous) => previous ?? true);
         return;
       }
       setTranslation(response);
       setShowTranslation(true);
-    } catch {
-      setTranslationFailed(true);
+    } catch (cause) {
+      setTranslationFailed(cause instanceof ApiError ? cause : true);
     } finally {
       setTranslating(false);
     }
@@ -116,7 +118,7 @@ function MessageDetail({
         { id: record.id },
         {
           ephemeral: true,
-          onError: (code) => setError(new ApiError(code, 400)),
+          onError: (code, cause) => setError(cause ?? new ApiError(code, 400)),
         },
       );
     }
@@ -240,7 +242,9 @@ function MessageDetail({
             )}
             {translationFailed && (
               <Alert variant="destructive" className="text-sm text-destructive">
-                {t("translation.failed")}
+                {translationFailed instanceof ApiError
+                  ? errorText(translationFailed, t)
+                  : t("translation.failed")}
               </Alert>
             )}
             {displayedTranslation?.truncated && (

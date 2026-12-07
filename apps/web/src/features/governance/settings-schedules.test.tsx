@@ -83,6 +83,11 @@ it("schedules a sensitive draft with an operation-bound proof and UTC time", asy
     screen.getByRole("button", { name: "Schedule publication" }),
   );
   const dialog = screen.getByRole("dialog", { name: "Schedule publication" });
+  await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "Current password is required.",
+  );
+  expect(mocks.reauth).not.toHaveBeenCalled();
   const local = (
     within(dialog).getByLabelText("Publish at") as HTMLInputElement
   ).value;

@@ -14,6 +14,9 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 	const route = "/ai-settings"
 	title, subtitle := "governance:aiSettings.title", "governance:aiSettings.hint"
 	editAllowed := permits(configuration.UpdatePermission)
+	if version == "1.0.9" {
+		editAllowed = permits("ai.config.save")
+	}
 	save := ar.EventBinding{
 		Event: "submit", Action: "invoke", Target: "ai.config.save@1.0.0", When: &editAllowed,
 		Payload: objectValue(
@@ -21,7 +24,7 @@ func activeAISettingsApplication(version string) ar.ApplicationV2 {
 			mapping("changes", fieldPath("event.changes")),
 		),
 	}
-	separateBindings := version == "1.0.8"
+	separateBindings := version == "1.0.8" || version == "1.0.9"
 	withAgents := version == "1.0.7" || separateBindings
 	var tabs []viewProps
 	var panels []ar.Node

@@ -3,7 +3,6 @@ package identity
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,7 +19,7 @@ func (s *Service) roleReviewEntries() []registry.Entry {
 	}
 	preview := readDefinition("identity.role.preview", "Preview role changes", "Compare role grants and count principals, sessions and enabled schedules potentially affected.",
 		"role", "roles:update", contracts.Object(map[string]*contracts.Schema{
-			"added": contracts.Array(grantSchema(), 0, 100), "removed": contracts.Array(grantSchema(), 0, 100),
+			"added": {Type: "array", Items: grantSchema()}, "removed": {Type: "array", Items: grantSchema()},
 			"statusBefore": contracts.Enum("active", "inactive"), "statusAfter": contracts.Enum("active", "inactive"),
 			"revision": contracts.Str(64, 64), "impact": contracts.Object(impact, "principals", "sessions", "tasks"),
 		}, "added", "removed", "statusBefore", "statusAfter", "revision", "impact"))
@@ -53,9 +52,23 @@ func roleRevision(old *genidentity.RoleRecord, proposed *RoleInput) string {
 }
 
 func grantDifference(source, target []*genidentity.PermissionGrant) []*genidentity.PermissionGrant {
+	type grantKey struct {
+		grant   genidentity.PermissionGrant
+		present bool
+	}
+	key := func(grant *genidentity.PermissionGrant) grantKey {
+		if grant == nil {
+			return grantKey{}
+		}
+		return grantKey{grant: *grant, present: true}
+	}
+	existing := make(map[grantKey]struct{}, len(target))
+	for _, grant := range target {
+		existing[key(grant)] = struct{}{}
+	}
 	result := make([]*genidentity.PermissionGrant, 0)
 	for _, grant := range source {
-		if !slices.ContainsFunc(target, func(other *genidentity.PermissionGrant) bool { return sameJSON(grant, other) }) {
+		if _, found := existing[key(grant)]; !found {
 			result = append(result, grant)
 		}
 	}
@@ -68,8 +81,8 @@ func (s *Service) previewRole(ctx context.Context, input contracts.Input) (contr
 		return contracts.Output{}, err
 	}
 	var proposed RoleInput
-	if contracts.Bind(input, &proposed) != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &proposed); err != nil {
+		return contracts.Output{}, err
 	}
 	if err = s.validateTenantGrants(proposed.Grants); err != nil {
 		return contracts.Output{}, err
@@ -98,8 +111,8 @@ func (s *Service) copyRole(ctx context.Context, input contracts.Input) (contract
 		SourceID   int64
 		Name, Code string
 	}
-	if contracts.Bind(input, &request) != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
 	}
 	actor, err := s.roleAuthority(ctx, "identity.role.create")
 	if err != nil {
@@ -125,7 +138,7 @@ func (s *Service) previewContextRevocation(ctx context.Context, input contracts.
 	}
 	var id pgtype.UUID
 	if id.Scan(input["id"]) != nil || !id.Valid {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	impact, err := s.repo.q.IAMContextRoleImpact(ctx, dbgen.IAMContextRoleImpactParams{TenantID: actor.TenantID, GrantID: id})
 	if errors.Is(err, pgx.ErrNoRows) {

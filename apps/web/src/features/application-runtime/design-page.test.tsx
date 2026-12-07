@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -10,6 +11,8 @@ import type {
   RuntimeDefinitionView,
 } from "@/api/generated/runtime";
 import { ApplicationDesignPage } from "./design-page";
+import { DesignContracts } from "./design-contracts";
+import { runtimeUIContracts } from "@/api/generated/runtime";
 
 const api = vi.hoisted(() => ({ read: vi.fn(), execute: vi.fn() }));
 vi.mock("@/lib/capabilities", async (original) => ({
@@ -49,6 +52,46 @@ const applications = JSON.parse(
 beforeEach(async () => {
   vi.resetAllMocks();
   await changeLanguage("en", false);
+});
+
+it("discovers a versioned layout and clears its detail when switching to components", async () => {
+  const user = userEvent.setup();
+  api.read.mockImplementation(async (_name, input) => {
+    const contracts = runtimeUIContracts.filter(
+      (item) => item.category === input.kind,
+    );
+    if (input.name) {
+      return {
+        contract: contracts.find(
+          (item) => item.name + "@" + item.version === input.name,
+        ),
+      };
+    }
+    return {
+      names: contracts
+        .slice(0, 50)
+        .map((item) => item.name + "@" + item.version),
+      hasMore: false,
+      nextOffset: 0,
+    };
+  });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <DesignContracts identity="test" />
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  const kind = screen.getByRole("combobox", { name: "Contract type" });
+  await user.selectOptions(kind, "layout");
+  await user.click(await screen.findByRole("button", { name: "stack@1.1" }));
+  expect(
+    await screen.findByRole("heading", { name: "stack@1.1" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Properties" }));
+  expect(screen.getByText(/"space-evenly"/)).toBeVisible();
+  await user.selectOptions(kind, "element");
+  expect(screen.queryByRole("heading", { name: "stack@1.1" })).toBeNull();
 });
 
 it("opens design for the application selected from its row", async () => {
@@ -123,8 +166,11 @@ it("opens design for the application selected from its row", async () => {
   expect(
     screen.getByRole("tab", { name: "Candidate & publish" }),
   ).toBeVisible();
+  const generate = screen.getByRole("button", { name: "Generate proposal" });
+  expect(generate).toBeVisible();
+  await userEvent.click(generate);
   expect(
-    screen.getByRole("button", { name: "Generate proposal" }),
+    await screen.findByText("Describe the change is required."),
   ).toBeVisible();
   expect(
     await screen.findByRole("button", { name: "Publish candidate" }),

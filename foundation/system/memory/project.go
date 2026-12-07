@@ -124,7 +124,7 @@ func (m *Module) projectFlow(ctx context.Context, name string, in contracts.Inpu
 		if result.ErrorCode == "" {
 			return contracts.Output{}, contracts.Problem("unavailable")
 		}
-		return contracts.Output{}, contracts.Problem(result.ErrorCode)
+		return contracts.Output{}, result.Problem()
 	}
 	if read {
 		// A membership revoked while the data was fetched must not be returned.

@@ -6,6 +6,17 @@ import {
   orderApprovalContinuations,
 } from "./approval-results";
 
+export function runAnswer(run: AIRun, emptyAnswer: string) {
+  if (run.answer) return run.answer;
+  if (
+    run.status === "failed" ||
+    run.status === "cancelled" ||
+    approvalParentId(run)
+  )
+    return "";
+  return emptyAnswer;
+}
+
 export function useRunMessages(
   history: AIRun[] | undefined,
   turns: Turn[],
@@ -30,7 +41,7 @@ export function useRunMessages(
       restored.push({
         id: `a-${run.id}`,
         role: "assistant",
-        content: run.answer || (continuation ? "" : emptyAnswer),
+        content: runAnswer(run, emptyAnswer),
         run,
       });
     }

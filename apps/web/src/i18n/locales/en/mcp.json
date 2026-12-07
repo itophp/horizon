@@ -57,7 +57,6 @@
   "failure": {
     "forbidden": "The password is wrong, or the current identity cannot issue tokens.",
     "unauthenticated": "Your session expired. Sign in again and retry.",
-    "invalid": "The server rejected this request. Check the token name and expiry.",
     "unavailable": "The service is unavailable. Confirm the API is running and migrations are applied.",
     "rate_limited": "Too many attempts. Wait and try again.",
     "internal": "The server failed to process the request. Check the API logs.",
@@ -169,7 +168,6 @@
     "error": {
       "forbidden": "Your current identity or remote credential does not have access.",
       "conflict": "The connection or its tools changed. Refresh and review it again.",
-      "invalid": "Check the connection settings and selected tools.",
       "not_found": "The connection or revision is unavailable.",
       "unavailable": "Could not complete the MCP request.",
       "unknown": "The operation failed."

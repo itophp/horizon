@@ -1,10 +1,11 @@
 import { getAiRunEventsUrl } from "@/api/generated/baseline";
 import type { AIRunEvent } from "@/api/generated/models";
+import { ApiError } from "./request";
 // A companion to the generated SSE contract. No business mutation is exposed here.
 export function subscribeTaskEvents(
   runId: number,
   onEvent: (event: AIRunEvent) => void,
-  onError: () => void,
+  onError: (error: ApiError) => void,
   after = 0,
 ) {
   const source = new EventSource(getAiRunEventsUrl(runId, { after }));
@@ -21,7 +22,7 @@ export function subscribeTaskEvents(
         !("eventId" in value) ||
         typeof value.eventId !== "string"
       )
-        throw new Error("invalid");
+        throw new ApiError("task_event_invalid", 502);
       onEvent(value as AIRunEvent);
       const snapshot = "snapshot" in value ? value.snapshot : undefined;
       const terminalStatus =
@@ -33,12 +34,12 @@ export function subscribeTaskEvents(
         source.close();
     } catch {
       source.close();
-      onError();
+      onError(new ApiError("task_event_invalid", 502));
     }
   };
   source.onerror = () => {
     source.close();
-    onError();
+    onError(new ApiError("task_event_unavailable", 503));
   };
   return () => source.close();
 }

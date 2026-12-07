@@ -91,7 +91,7 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, input contracts.Input) 
 		return contracts.Output{}, err
 	}
 	if request.Content != nil && request.Replacement != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("document_update_mode", "replacement", "")
 	}
 	q := dbgen.New(tx)
 	row, err := q.KBLockDocument(ctx, dbgen.KBLockDocumentParams{TenantID: p.TenantID, ID: request.ID})
@@ -118,8 +118,14 @@ func (s *Service) update(ctx context.Context, tx pgx.Tx, input contracts.Input) 
 		}
 		content = content[:start] + change.Text + content[start+len(change.Find):]
 	}
-	if title == "" || strings.TrimSpace(content) == "" || utf8.RuneCountInString(content) > 100000 {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if title == "" {
+		return contracts.Output{}, contracts.Invalid("required", "title", "")
+	}
+	if strings.TrimSpace(content) == "" {
+		return contracts.Output{}, contracts.Invalid("required", "content", "")
+	}
+	if utf8.RuneCountInString(content) > 100000 {
+		return contracts.Output{}, contracts.Invalid("maxLength", "content", "100000")
 	}
 	if row.Title == title && row.Content == content {
 		return contracts.Output{}, contracts.Problem("no_changes")

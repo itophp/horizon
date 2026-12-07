@@ -27,19 +27,22 @@ type LogoResponseBody struct {
 // GetInternalResponseBody is the type of the "branding" service "get" endpoint
 // HTTP response body for the "internal" error.
 type GetInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LogoNotFoundResponseBody is the type of the "branding" service "logo"
 // endpoint HTTP response body for the "not_found" error.
 type LogoNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // LogoInternalResponseBody is the type of the "branding" service "logo"
 // endpoint HTTP response body for the "internal" error.
 type LogoInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ConfigEntryResponseBody is used to define fields on response body types.
@@ -49,6 +52,13 @@ type ConfigEntryResponseBody struct {
 	Source     string `form:"source" json:"source" xml:"source"`
 	Overridden bool   `form:"overridden" json:"overridden" xml:"overridden"`
 	Configured bool   `form:"configured" json:"configured" xml:"configured"`
+}
+
+// ValidationIssueResponseBody is used to define fields on response body types.
+type ValidationIssueResponseBody struct {
+	Reason     string  `form:"reason" json:"reason" xml:"reason"`
+	Field      *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	Constraint *string `form:"constraint,omitempty" json:"constraint,omitempty" xml:"constraint,omitempty"`
 }
 
 // NewGetResponseBody builds the HTTP response body from the result of the
@@ -89,6 +99,9 @@ func NewGetInternalResponseBody(res *branding.IAMProblem) *GetInternalResponseBo
 	body := &GetInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalBrandingValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -98,6 +111,9 @@ func NewLogoNotFoundResponseBody(res *branding.IAMProblem) *LogoNotFoundResponse
 	body := &LogoNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalBrandingValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -106,6 +122,9 @@ func NewLogoNotFoundResponseBody(res *branding.IAMProblem) *LogoNotFoundResponse
 func NewLogoInternalResponseBody(res *branding.IAMProblem) *LogoInternalResponseBody {
 	body := &LogoInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalBrandingValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }

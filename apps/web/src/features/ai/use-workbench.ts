@@ -1,6 +1,6 @@
 import { readFileBase64 } from "@/components/shared/read-file";
 import { invalidAIAttachment } from "@/components/shared/ai-composer";
-import { useRunMessages } from "./run-messages";
+import { runAnswer, useRunMessages } from "./run-messages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -79,6 +79,7 @@ export function useWorkbench({
     },
     [],
   );
+  const [agentRef, setAgentRef] = useState("");
   const statusKey = useAiKey("status");
   const approvalsKey = useAiKey("approvals");
   const runsKey = useAiKey("runs");
@@ -86,16 +87,17 @@ export function useWorkbench({
 
   const status = useQuery({
     queryKey: statusKey,
-    queryFn: () => aiStatus(),
+    queryFn: ({ signal }) => aiStatus({ signal }),
     retry: false,
     staleTime: 60000,
   });
   const snapshot = status.data?.status === 200 ? status.data.data : undefined;
-  // The agent only runs when the workspace enabled it and the model is usable.
-  // Block only once the status is known: while it loads, typing stays possible.
-  const blocked = Boolean(
-    snapshot && !(snapshot.enabled && snapshot.configured),
-  );
+  const agents = snapshot?.agents;
+  const selectedAgent = agentRef
+    ? agents?.find((agent) => agent.ref === agentRef)
+    : agents?.[0];
+  const agentSelectionChanged = Boolean(agentRef && !selectedAgent);
+  const blocked = snapshot?.enabled === false;
   const approvals = useQuery({
     queryKey: approvalsKey,
     queryFn: () => capabilityApprovals(),
@@ -165,6 +167,7 @@ export function useWorkbench({
       busy ||
       controller.current ||
       blocked ||
+      !selectedAgent ||
       invalidAIAttachment(file)
     )
       return;
@@ -208,6 +211,7 @@ export function useWorkbench({
           question: displayedQuestion,
           ...(attachment && { attachment }),
           sessionId: thread.current,
+          agentRef: selectedAgent.ref,
           page: { route: location.pathname },
         },
         {
@@ -245,14 +249,13 @@ export function useWorkbench({
           turn.id === replyId
             ? {
                 ...turn,
-                content: result.answer || t("workbench.emptyAnswer"),
+                content: runAnswer(result, t("workbench.emptyAnswer")),
                 run: result,
               }
             : turn,
         ),
       );
       if (result.status === "failed" || result.status === "cancelled") {
-        setError(new ApiError(result.errorCode || "unavailable", 502));
         restoreDraft();
       }
       // The run only carries business invocations; a pending confirmation is a
@@ -366,6 +369,10 @@ export function useWorkbench({
     pending,
     history,
     status,
+    agents,
+    agentRef: selectedAgent?.ref ?? null,
+    agentSelectionChanged,
+    setAgentRef,
     approvals,
     messages,
     draft,

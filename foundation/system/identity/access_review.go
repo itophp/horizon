@@ -82,8 +82,8 @@ func (s *Service) configureAccessReview(ctx context.Context, tx pgx.Tx, input co
 		return contracts.Output{}, err
 	}
 	var request struct{ IntervalDays int32 }
-	if err = contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
 	}
 	next, err := q.IAMReviewConfigure(ctx, dbgen.IAMReviewConfigureParams{TenantID: actor.TenantID, IntervalDays: request.IntervalDays})
 	if err != nil {
@@ -117,7 +117,7 @@ func (s *Service) snapshotAccessReview(scheduled bool) contracts.TxExecutor {
 		}
 		due, err := auditTime(request.ExpectedDueAt)
 		if err != nil {
-			return contracts.Output{}, problem("invalid")
+			return contracts.Output{}, invalid("format", "expectedDueAt", "RFC 3339")
 		}
 		created, err := q.IAMReviewSnapshot(ctx, dbgen.IAMReviewSnapshotParams{TenantID: actor.TenantID, ExpectedDueAt: due})
 		if err != nil {
@@ -147,8 +147,8 @@ func (s *Service) listAccessReviews(ctx context.Context, input contracts.Input) 
 		After  int64
 		Status string
 	}
-	if err = contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
 	}
 	rows, err := s.repo.q.IAMReviewList(ctx, dbgen.IAMReviewListParams{TenantID: actor.TenantID, AfterID: request.After, Status: request.Status})
 	if err != nil {
@@ -191,8 +191,11 @@ func (s *Service) decideAccessReview(ctx context.Context, tx pgx.Tx, input contr
 		ID               int64
 		Decision, Reason string
 	}
-	if err = contracts.Bind(input, &request); err != nil || len(strings.TrimSpace(request.Reason)) < 5 {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if len(strings.TrimSpace(request.Reason)) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
 	}
 	row, err := q.IAMReviewLock(ctx, dbgen.IAMReviewLockParams{TenantID: actor.TenantID, ID: request.ID, ReviewerPrincipal: principalID})
 	if errors.Is(err, pgx.ErrNoRows) {

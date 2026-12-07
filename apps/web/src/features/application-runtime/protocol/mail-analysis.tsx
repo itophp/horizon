@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { Alert } from "@/components/ui/alert";
 import { useId, useState, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
@@ -12,7 +14,9 @@ import { Spinner } from "@/components/ui/spinner";
 import type { ComponentRendererProps } from "./component-registry";
 
 type AnalysisState =
-  { status: "idle" | "pending" | "error" } | { status: "ready"; data: unknown };
+  | { status: "idle" | "pending" }
+  | { status: "error"; error?: ApiError }
+  | { status: "ready"; data: unknown };
 
 export function MailAnalysis({
   event,
@@ -31,6 +35,7 @@ export function MailAnalysis({
   async function analyze() {
     setState({ status: "pending" });
     const locale = i18n.resolvedLanguage?.startsWith("zh") ? "zh-CN" : "en";
+    let error: ApiError | undefined;
     try {
       const succeeded = await emit(
         event,
@@ -38,12 +43,17 @@ export function MailAnalysis({
         {
           ephemeral: true,
           onResult: (data) => setState({ status: "ready", data }),
-          onError: () => setState({ status: "error" }),
+          onError: (code, cause) => {
+            error = cause ?? new ApiError(code, 400);
+          },
         },
       );
-      if (!succeeded) setState({ status: "error" });
-    } catch {
-      setState({ status: "error" });
+      if (!succeeded) setState({ status: "error", error });
+    } catch (cause) {
+      setState({
+        status: "error",
+        error: cause instanceof ApiError ? cause : undefined,
+      });
     }
   }
 
@@ -78,7 +88,7 @@ export function MailAnalysis({
       )}
       {state.status === "error" && (
         <Alert variant="destructive" className="text-destructive">
-          {t("analysis.error")}
+          {state.error ? errorText(state.error, t) : t("analysis.error")}
         </Alert>
       )}
       {state.status === "ready" && (

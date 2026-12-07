@@ -57,7 +57,16 @@ type FileContent struct {
 }
 
 type IAMProblem struct {
-	Code string
+	Code  string
+	Issue *ValidationIssue
+}
+
+// Public validation reason. Field paths and constraints describe the contract
+// and never contain submitted values.
+type ValidationIssue struct {
+	Reason     string
+	Field      *string
+	Constraint *string
 }
 
 // Error returns an error description.

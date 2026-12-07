@@ -55,16 +55,19 @@ func (m *Module) uploadChunk(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	}
 	digest, err := hex.DecodeString(input.SHA256)
 	if err != nil || len(digest) != sha256.Size {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("format", "sha256", "SHA-256 (hex)")
 	}
 	content, err := base64.StdEncoding.Strict().DecodeString(input.Content)
-	if err != nil || int64(len(content)) > files.CloudDriveChunkLimit {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if err != nil {
+		return contracts.Output{}, contracts.Invalid("format", "content", "Base64")
+	}
+	if int64(len(content)) > files.CloudDriveChunkLimit {
+		return contracts.Output{}, contracts.Invalid("maxBytes", "content", fmt.Sprint(files.CloudDriveChunkLimit))
 	}
 	var expected [sha256.Size]byte
 	copy(expected[:], digest)
 	if err = files.VerifyChunk(io.Discard, bytes.NewReader(content), int64(len(content)), expected); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("digestMismatch", "sha256", "")
 	}
 	q := dbgen.New(tx)
 	if err = lockWriteSpace(ctx, q, p, input.SpaceID); err != nil {
@@ -76,7 +79,7 @@ func (m *Module) uploadChunk(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		return contracts.Output{}, memberProblem(err)
 	}
 	if int64(len(content)) != row.ExpectedSize {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("exactBytes", "content", fmt.Sprint(row.ExpectedSize))
 	}
 	canonicalHash := hex.EncodeToString(expected[:])
 	if row.Sha256.Valid && row.Sha256.String != canonicalHash {

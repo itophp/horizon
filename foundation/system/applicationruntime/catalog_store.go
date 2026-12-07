@@ -47,7 +47,7 @@ func (m *Module) publishedCatalogWith(ctx context.Context, q *dbgen.Queries, ten
 		}
 		var app ar.ApplicationV2
 		if err = json.Unmarshal(row.Definition, &app); err != nil {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("runtime_definition_json", "definition", "")
 		}
 		// A published snapshot can outlive the deployment that provided it.
 		// Keep its history, but exclude it from the current Runtime catalog.
@@ -462,7 +462,7 @@ func (m *Module) Reconcile(ctx context.Context, g *gateway.Gateway) error {
 			return e
 		}
 		if result.Status != contracts.StatusSucceeded {
-			return fmt.Errorf("runtime reconcile: %s", result.ErrorCode)
+			return fmt.Errorf("runtime reconcile: %w", result.Problem())
 		}
 	}
 	return nil

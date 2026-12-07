@@ -1,6 +1,6 @@
 ---
 name: baseline-application-runtime
-description: "选择并开发 Application Runtime 配置、业务贡献或可信组件，处理菜单、页面、Provider、Action、版本及生命周期。涉及业务界面先判断适配；不适用于无 UI 的纯后端任务，也不强制迁移专用页面。"
+description: "新增或改造业务页面时定位真实路由并用 Application Runtime Schema 组合页面。用于菜单、页面布局、Provider、Action、局部可信组件及配置生命周期。"
 ---
 
 # Application Runtime 开发
@@ -9,8 +9,8 @@ description: "选择并开发 Application Runtime 配置、业务贡献或可信
 
 先读 [Runtime 开发规范](../../../docs/application-runtime-development.md)、[数据库版本实施记录](../../../docs/application-runtime-database.md)及目标目录 AGENTS。业务贡献在 [applications](../../../applications/AGENTS.md)，底座协议、授权投影和装配见 [foundation](../../../foundation/AGENTS.md)，渲染和可信组件见 [apps/web](../../../apps/web/AGENTS.md)。通过 baseline-feature-development 路由其余涉及层。
 
-1. 检查已有能力、实体、应用贡献及授权环境中的当前已发布定义。明确选择配置、代码或混合路径及缺口；无数据库访问时区分离线定义与实际租户版本。
-2. 已有能力和可信组件足够时，贡献或修改声明，不复制列表/详情/表单，不在通用引擎加入业务常量。缺少表结构、能力或组件实现时回到正常代码开发及部署。
+1. 检查已有能力、实体、应用贡献及授权环境中的当前已发布定义。按[页面组合规则](../../../docs/application-feature-standards.md#页面布局与组件)核对目标路由、Schema 与受影响区域，选择修改声明、补充能力或注册局部组件。无数据库访问时区分离线定义与实际租户版本。
+2. 新建页面或更改空间布局时，从 CLI 或设计器查看对应版本的 Grid/Stack 契约，按[容器布局协议](../../../docs/application-runtime-development.md#容器布局-11)声明父容器间距和断点。已有能力和可信组件足够时，贡献或修改声明；缺少能力或组件时回到所属模块开发。
 3. 部署贡献以原模块手写源为准，Go 契约生成 TS/Zod 和示例；租户定制以数据库已发布不可变版本为准。禁止直接写版本表、手改生成产物或把定制自动反写部署基线。
 4. Provider 和 Action 引用固定能力版本，执行经 Gateway。创建/编辑独立绑定，字段类型、授权投影、引用 Provider、输入映射及资源预算按实际契约核对；定义不能扩权。
 5. 配置修改形成候选，绑定父版本与修订，校验后展示精确差异和只读预览。第四级版本由服务端分配；Agent 不自行发布，人工发布绑定版本/摘要/修订。业务应用的部署升级不得覆盖定制，先做兼容检查与三方合并；平台托管的基本应用（见 `foundation/runtime/app/base_applications.go`）不可由租户安装、停用、卸载、升级或定制，reconcile 自动对齐部署基线。

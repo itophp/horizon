@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { FieldError } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceSelect } from "@/components/shared/choice-select";
@@ -65,6 +67,25 @@ export type ActionField = {
   defaultValue?: string | number | boolean;
 };
 
+type FieldIssue = { reason: string; constraint?: string };
+
+function nativeFieldIssue(input: HTMLInputElement): FieldIssue {
+  const { validity } = input;
+  if (validity.valueMissing) return { reason: "required" };
+  if (validity.rangeUnderflow)
+    return { reason: "minimum", constraint: input.min };
+  if (validity.rangeOverflow)
+    return { reason: "maximum", constraint: input.max };
+  if (validity.tooShort)
+    return { reason: "minLength", constraint: String(input.minLength) };
+  if (validity.tooLong)
+    return { reason: "maxLength", constraint: String(input.maxLength) };
+  if (validity.patternMismatch)
+    return { reason: "format", constraint: input.pattern };
+  if (input.type === "number") return { reason: "type", constraint: "integer" };
+  return { reason: "invalid_format" };
+}
+
 export function ActionForm(input: ComponentRendererProps) {
   if (input.readOnly && input.props.showInPreview !== true) return null;
   return (
@@ -96,13 +117,14 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
   const defaults = useContext(BrowserFormContext);
   const formElement = useRef<HTMLFormElement>(null);
   const touched = useRef(new Set<string>());
-  const [errorCode, setErrorCode] = useState<string>();
+  const [error, setError] = useState<ApiError>();
+  const errorCode = error?.code;
   const errorPrefix =
     typeof props.errorPrefix === "string" ? props.errorPrefix : undefined;
   const [prefilled, setPrefilled] = useState(false);
-  const [invalidFields, setInvalidFields] = useState<Record<string, string>>(
-    {},
-  );
+  const [invalidFields, setInvalidFields] = useState<
+    Record<string, FieldIssue>
+  >({});
   const preset =
     typeof props.browserDefaults === "string"
       ? props.browserDefaults
@@ -153,7 +175,7 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
       if (field.required && !value) {
         setInvalidFields((previous) => ({
           ...previous,
-          [field.name]: field.invalidKey ?? "runtime:invalid",
+          [field.name]: { reason: "required" },
         }));
         return;
       }
@@ -166,7 +188,7 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
         if (!instant) {
           setInvalidFields((previous) => ({
             ...previous,
-            [field.name]: field.invalidKey ?? "runtime:invalid",
+            [field.name]: { reason: "scheduleWindow" },
           }));
           return;
         }
@@ -179,7 +201,7 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
       }
     }
     setSaved(false);
-    setErrorCode(undefined);
+    setError(undefined);
     submitting.current = true;
     setBusy(true);
     operationKey.current ??= crypto.randomUUID();
@@ -190,7 +212,12 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
           values: Object.fromEntries(fieldsWithValues),
           operationKey: operationKey.current,
         },
-        { ephemeral: true, onError: errorPrefix ? setErrorCode : undefined },
+        {
+          ephemeral: true,
+          onError: errorPrefix
+            ? (code, cause) => setError(cause ?? new ApiError(code, 400))
+            : undefined,
+        },
       );
       if (done === true) {
         form.reset();
@@ -238,7 +265,7 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
           event.preventDefault();
           setInvalidFields((previous) => ({
             ...previous,
-            [field.name]: field.invalidKey ?? "runtime:invalid",
+            [field.name]: nativeFieldIssue(input),
           }));
         }
       }}
@@ -336,7 +363,18 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
 
                   className="field-error"
                 >
-                  {t(invalidFields[field.name])}
+                  {field.invalidKey &&
+                  field.invalidKey !== "governance:invalid" &&
+                  field.invalidKey !== "runtime:invalid" &&
+                  i18n.exists(field.invalidKey)
+                    ? t(field.invalidKey)
+                    : errorText(
+                        new ApiError("invalid", 400, {
+                          ...invalidFields[field.name],
+                          field: t(field.labelKey),
+                        }),
+                        t,
+                      )}
                 </FieldError>
               )}
             </div>
@@ -351,7 +389,9 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
       )}
       {errorKey && (
         <FieldError className="field-error">
-          {t(i18n.exists(errorKey) ? errorKey : errorPrefix + ".unknown")}
+          {error?.issue || !i18n.exists(errorKey)
+            ? errorText(error, t)
+            : t(errorKey)}
         </FieldError>
       )}
       <div className="form-actions">

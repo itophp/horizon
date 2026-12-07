@@ -22,7 +22,7 @@ export function RuntimeTabs({
 }) {
   return (
     <Tabs
-      className="protocol-layout-tabs"
+      className="protocol-layout-tabs gap-4"
       value={value}
       onValueChange={onValueChange}
     >
@@ -32,7 +32,11 @@ export function RuntimeTabs({
           aria-label={label}
         >
           {tabs.map((tab) => (
-            <TabsTrigger key={tab.id} value={tab.id}>
+            <TabsTrigger
+              key={tab.id}
+              value={tab.id}
+              className={wrap ? "h-auto" : undefined}
+            >
               {tab.label}
             </TabsTrigger>
           ))}

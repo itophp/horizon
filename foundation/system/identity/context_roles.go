@@ -151,11 +151,11 @@ func (s *Service) assignContextRole(ctx context.Context, input contracts.Input) 
 	}
 	reason := strings.TrimSpace(request.Reason)
 	if utf8.RuneCountInString(reason) < 5 {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("minLength", "reason", "5")
 	}
 	var bindingID pgtype.UUID
 	if request.BindingID != "" && (bindingID.Scan(request.BindingID) != nil || !bindingID.Valid) {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("format", "bindingId", "UUID")
 	}
 	if bindingID.Valid {
 		subject, err := s.repo.q.IAMActiveAccountSubject(ctx, dbgen.IAMActiveAccountSubjectParams{TenantID: actor.TenantID, AccountID: request.AccountID})
@@ -194,7 +194,7 @@ func (s *Service) revokeContextRole(ctx context.Context, input contracts.Input) 
 	}
 	var id pgtype.UUID
 	if id.Scan(input["id"]) != nil || !id.Valid {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	if _, err := s.repo.q.IAMRevokeContextRoleGrant(ctx, dbgen.IAMRevokeContextRoleGrantParams{TenantID: actor.TenantID, ID: id}); err != nil {
 		return contracts.Output{}, safe(err)

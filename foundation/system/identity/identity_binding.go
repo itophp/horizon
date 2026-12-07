@@ -111,7 +111,7 @@ func (s *Service) verifyIdentityBinding(ctx context.Context, input contracts.Inp
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
 	if result.Status != contracts.StatusSucceeded {
-		return contracts.Output{}, contracts.Problem(result.ErrorCode)
+		return contracts.Output{}, result.Problem()
 	}
 	binding, ok := result.Data.(map[string]any)
 	if !ok {
@@ -170,7 +170,7 @@ func (s *Service) revokeIdentityBinding(ctx context.Context, tx pgx.Tx, input co
 	}
 	var bindingID pgtype.UUID
 	if err = bindingID.Scan(input["id"]); err != nil || !bindingID.Valid {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	id, err := dbgen.New(tx).IAMRevokeOwnIdentityBinding(ctx, dbgen.IAMRevokeOwnIdentityBindingParams{
 		TenantID: present.TenantID, PrincipalID: subjectID, ID: bindingID,

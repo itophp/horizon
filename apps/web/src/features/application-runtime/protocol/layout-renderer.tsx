@@ -120,7 +120,7 @@ function LayoutNode({
     if (bindings[key]) states[dataSpec.id] = bindings[key];
   });
 
-  const style = useLayoutStyle(spec.props);
+  const style = useLayoutStyle(spec);
   const permissions = useContext(PresentationPermissions);
   const context = useContext(PresentationContext);
   if (
@@ -220,21 +220,14 @@ function ComponentNode({
   const renderer = registry.resolve(spec.kind, spec.version);
   if (!renderer)
     return <MissingComponent kind={spec.kind} version={spec.version} />;
-  const filterControls = state?.listFilter && props.listFilters !== false && (
-    <ListFilters state={state.listFilter} readOnly={readOnly} />
-  );
-  if (state?.pending)
-    return (
-      <>
-        {filterControls}
-        <Loading />
-      </>
-    );
+  const listFilter =
+    props.listFilters !== false ? state?.listFilter : undefined;
   const content = (
     <ComponentDataRef.Provider value={spec.data?.slice(1)}>
       {createElement(renderer, {
         props,
         componentId: spec.id,
+        listFilter,
         dataRefreshing: state?.placeholder,
         events: spec.events?.map((event) => event.event),
         data,
@@ -265,17 +258,23 @@ function ComponentNode({
       })}
     </ComponentDataRef.Provider>
   );
-  return state?.error ? (
+  const body = state?.pending ? (
+    <Loading />
+  ) : state?.error ? (
     <>
-      {filterControls}
       <ErrorBanner error={state.error} onRetry={state.refetch} />
       {data != null && content}
     </>
   ) : (
-    <>
-      {filterControls}
-      {content}
-    </>
+    content
+  );
+  const embedded = spec.kind === "table-panel";
+  if (!listFilter || (embedded && !(state?.error && data == null))) return body;
+  return (
+    <div className="grid min-w-0 content-start gap-3">
+      <ListFilters state={listFilter} readOnly={readOnly} />
+      {body}
+    </div>
   );
 }
 
@@ -323,7 +322,7 @@ function useMediaQuery(query: string): boolean {
   );
 }
 
-function useLayoutStyle(props: LayoutProps): CSSProperties {
+function useLayoutStyle({ kind, props }: LayoutSpec): CSSProperties {
   const wide = useMediaQuery(breakpoints[0][1]);
   const large = useMediaQuery(breakpoints[1][1]);
   const medium = useMediaQuery(breakpoints[2][1]);
@@ -336,11 +335,19 @@ function useLayoutStyle(props: LayoutProps): CSSProperties {
     effective = { ...props, ...props.responsive.md };
   else if (!medium && props.responsive?.sm)
     effective = { ...props, ...props.responsive.sm };
-  return layoutToStyle(effective);
+  return layoutToStyle(kind, effective);
 }
 
-function layoutToStyle(props: LayoutProps): CSSProperties {
+function layoutToStyle(
+  kind: LayoutSpec["kind"],
+  props: LayoutProps,
+): CSSProperties {
   const style: CSSProperties = {};
+  if (kind === "stack") {
+    style.flexDirection = props.direction;
+    style.flexWrap = props.wrap;
+    style.justifyContent = props.justifyContent;
+  }
   if (props.gridColumns !== undefined) {
     style.gridTemplateColumns = `repeat(${props.gridColumns}, minmax(0, 1fr))`;
   } else if (props.columns) {

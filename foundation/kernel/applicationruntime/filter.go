@@ -2,7 +2,7 @@ package applicationruntime
 
 import (
 	"encoding/json"
-	"fmt"
+
 	"horizon/foundation/kernel/capability/contracts"
 )
 
@@ -21,15 +21,18 @@ func CompileFilter(filter FilterExpression, provider Provider) (contracts.Input,
 	var validate func(FilterExpression, int) error
 	validate = func(f FilterExpression, depth int) error {
 		count++
-		if count > 20 || depth > 2 {
-			return fmt.Errorf("invalid")
+		if count > 20 {
+			return contracts.Invalid("maxItems", "filter.conditions", "20")
+		}
+		if depth > 2 {
+			return contracts.Invalid("maximum", "filter.depth", "2")
 		}
 		if f.Kind == "and" || f.Kind == "or" {
 			if len(f.Children) == 0 {
-				return fmt.Errorf("invalid")
+				return contracts.Invalid("minItems", "filter.children", "1")
 			}
 			if f.Kind == "or" && provider.FilterTarget == "" {
-				return fmt.Errorf("invalid")
+				return contracts.Invalid("runtime_filter_or", "filter.kind", "")
 			}
 			for _, child := range f.Children {
 				if err := validate(child, depth+1); err != nil {
@@ -39,7 +42,7 @@ func CompileFilter(filter FilterExpression, provider Provider) (contracts.Input,
 			return nil
 		}
 		if f.Kind != "condition" {
-			return fmt.Errorf("invalid")
+			return contracts.Invalid("enum", "filter.kind", "condition, and, or")
 		}
 		found := false
 		for _, binding := range provider.QueryBindings {
@@ -47,8 +50,11 @@ func CompileFilter(filter FilterExpression, provider Provider) (contracts.Input,
 				found = true
 			}
 		}
-		if !found || !json.Valid([]byte(f.Value)) {
-			return fmt.Errorf("invalid")
+		if !found {
+			return contracts.Invalid("runtime_filter_binding", "filter.operator", "")
+		}
+		if !json.Valid([]byte(f.Value)) {
+			return contracts.Invalid("format", "filter.value", "JSON")
 		}
 		return nil
 	}
@@ -80,7 +86,7 @@ func CompileFilter(filter FilterExpression, provider Provider) (contracts.Input,
 		for _, binding := range provider.QueryBindings {
 			if binding.Field == f.Field && binding.Operator == f.Operator {
 				if _, ok := out[binding.Target]; ok {
-					return fmt.Errorf("invalid")
+					return contracts.Invalid("duplicate", "filter.target", "")
 				}
 				var value any
 				if err := json.Unmarshal([]byte(f.Value), &value); err != nil {
@@ -90,7 +96,7 @@ func CompileFilter(filter FilterExpression, provider Provider) (contracts.Input,
 				return nil
 			}
 		}
-		return fmt.Errorf("invalid")
+		return contracts.Invalid("runtime_filter_binding", "filter.operator", "")
 	}
 	if err := flatten(filter); err != nil {
 		return nil, err

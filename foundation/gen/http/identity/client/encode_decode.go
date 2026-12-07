@@ -3443,6 +3443,19 @@ func DecodeSnapshotResponse(decoder func(*http.Response) goahttp.Decoder, restor
 	}
 }
 
+// unmarshalValidationIssueResponseBodyToIdentityValidationIssue builds a value
+// of type *identity.ValidationIssue from a value of type
+// *ValidationIssueResponseBody.
+func unmarshalValidationIssueResponseBodyToIdentityValidationIssue(v *ValidationIssueResponseBody) *identity.ValidationIssue {
+	res := &identity.ValidationIssue{
+		Reason:     *v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}
+
 // unmarshalSessionProfileResponseBodyToIdentitySessionProfile builds a value
 // of type *identity.SessionProfile from a value of type
 // *SessionProfileResponseBody.

@@ -346,7 +346,7 @@ func roleSchema(requireID bool) *contracts.Schema {
 	properties := map[string]*contracts.Schema{
 		"name": contracts.Str(1, 100), "code": contracts.Str(2, 40),
 		"description": contracts.Str(0, 500), "status": contracts.Enum("active", "inactive"),
-		"grants": contracts.Array(grantSchema(), 0, 100),
+		"grants": {Type: "array", Items: grantSchema()},
 	}
 	required := []string{"name", "code", "description", "status", "grants"}
 	if requireID {
@@ -364,6 +364,8 @@ func accountCreateDefinition() contracts.Definition {
 	definition := identityWrite("identity.account.create", "Create account", "Create a login account and tenant membership. Assign authorization separately.",
 		"account", "accounts:create", []string{"identity.account.created"}, accountSchema(false), "username", "fullName")
 	definition.Entities = []string{"account", "security_principal", "login_account", "password_credential", "tenant_membership"}
+	definition.Tags = append(definition.Tags, contracts.TagWorkbenchWrite)
+	definition.SecureInputFields = []string{"password"}
 	return definition
 }
 

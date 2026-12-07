@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/navigation"
+	"horizon/internal/layoutschema"
 	"os"
 	"reflect"
 	"strings"
@@ -32,11 +34,14 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		var extra []ar.ApplicationV2
-		if err = json.Unmarshal(raw, &extra); err != nil {
+		extra, err := decodeContributions(raw)
+		if err != nil {
 			panic(err)
 		}
 		sources = append(sources, extra...)
+		if err = deployment.ValidatePageLayouts(sources); err != nil {
+			panic(err)
+		}
 	}
 	applications, versions, err := ar.AssembleDeployment(sources, app.EntitiesWithRegistration(registration), defs)
 	if err != nil {
@@ -102,6 +107,29 @@ func main() {
 		panic(err)
 	}
 	out += "export const runtimeUIContracts = " + string(uiContracts) + " as const;\n"
+	pageLayout, err := layoutschema.Page(layoutschema.Zod)
+	if err != nil {
+		panic(err)
+	}
+	layoutTree, err := json.Marshal(pageLayout)
+	if err != nil {
+		panic(err)
+	}
+	out += fmt.Sprintf("export const runtimeCurrentLayoutVersion = %q as const;\n", ar.CurrentLayoutVersion)
+	for _, field := range layoutEnumFields {
+		values, err := json.Marshal(field.values())
+		if err != nil {
+			panic(err)
+		}
+		out += "export const " + field.name + " = " + string(values) + " as const;\n"
+	}
+	out += "const layoutTree: z.core.JSONSchema.JSONSchema = " + string(layoutTree) + ";\n"
+	out += `for (const contract of runtimeUIContracts) {
+  if (contract.category === "layout" && contract.version === runtimeCurrentLayoutVersion) {
+    (layoutTree.$defs ??= {})["CurrentLayoutProps_" + contract.name] = JSON.parse(contract.propsSchema);
+  }
+}
+const pageLayoutContract = z.fromJSONSchema(layoutTree);` + "\n"
 	protocolRoutes, _ := json.Marshal(ar.ProtocolRoutes(applications))
 	out += "export const runtimeProtocolRoutes = " + string(protocolRoutes) + " as const;\n"
 	platformMenus, err := json.Marshal(navigation.PlatformMenus())
@@ -118,7 +146,8 @@ func main() {
 			if len(tag) > 1 {
 				optional = "?"
 			}
-			out += fmt.Sprintf("%s%s: %s;\n", tag[0], optional, ts(f.Type))
+			fieldType, _ := fieldContract(t, f)
+			out += fmt.Sprintf("%s%s: %s;\n", tag[0], optional, fieldType)
 		}
 		out += "}\n"
 	}
@@ -127,17 +156,70 @@ func main() {
 		for i := 0; i < t.NumField(); i++ {
 			f := t.Field(i)
 			tag := strings.Split(f.Tag.Get("json"), ",")
-			out += tag[0] + ":" + zs(f.Type)
+			_, schema := fieldContract(t, f)
+			out += tag[0] + ":" + schema
 			if len(tag) > 1 {
 				out += ".optional()"
 			}
 			out += ","
 		}
-		out += "}).strict();\n"
+		out += "}).strict()"
+		if t == reflect.TypeFor[ar.PageV3]() {
+			out += `.superRefine((page, ctx) => {
+  const result = pageLayoutContract.safeParse(page);
+  if (!result.success) for (const issue of result.error.issues) ctx.addIssue({code: "custom", path: issue.path, message: issue.message});
+})`
+		}
+		out += ";\n"
 	}
 	if err := os.WriteFile("../apps/web/src/api/generated/runtime.ts", []byte(out), 0644); err != nil {
 		panic(err)
 	}
+}
+
+func decodeContributions(raw []byte) ([]ar.ApplicationV2, error) {
+	var values []json.RawMessage
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return nil, err
+	}
+	if values == nil {
+		return nil, fmt.Errorf("expected an array of runtime contributions")
+	}
+	extra := make([]ar.ApplicationV2, len(values))
+	for i, value := range values {
+		if err := layoutschema.ValidateApplication(value); err != nil {
+			return nil, fmt.Errorf("contribution %d: %w", i, err)
+		}
+		decoder := json.NewDecoder(bytes.NewReader(value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&extra[i]); err != nil {
+			return nil, fmt.Errorf("contribution %d: %w", i, err)
+		}
+	}
+	return extra, nil
+}
+
+var layoutEnumFields = []struct {
+	field, name string
+	values      func() []string
+}{
+	{"Direction", "runtimeLayoutDirections", ar.LayoutDirections},
+	{"Wrap", "runtimeLayoutWrapModes", ar.LayoutWrapModes},
+	{"JustifyContent", "runtimeLayoutJustifications", ar.LayoutJustifications},
+}
+
+func fieldContract(owner reflect.Type, f reflect.StructField) (string, string) {
+	if owner == reflect.TypeFor[ar.LayoutProps]() {
+		for _, field := range layoutEnumFields {
+			if f.Name == field.field {
+				return "(typeof " + field.name + ")[number]", "z.enum(" + field.name + ")"
+			}
+		}
+	}
+	if owner == reflect.TypeFor[ar.PageV3]() && f.Name == "LayoutVersion" {
+		return `"" | typeof runtimeCurrentLayoutVersion`, `z.union([z.literal(""), z.literal(runtimeCurrentLayoutVersion)])`
+	}
+	return ts(f.Type), zs(f.Type)
 }
 func ts(t reflect.Type) string {
 	switch t.Kind() {

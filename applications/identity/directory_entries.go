@@ -48,11 +48,11 @@ func departmentsReadDefinition() contracts.Definition {
 				"id": {Type: "integer"}, "name": {Type: "string"}, "kind": {Type: "string"},
 			}, "id", "name", "kind")},
 			"accounts": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
-				"id": {Type: "integer"},
+				"id": {Type: "integer"}, "username": {Type: "string"}, "fullName": {Type: "string"},
 				"memberships": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 					"departmentId": {Type: "integer"},
 				}, "departmentId")},
-			}, "id", "memberships")},
+			}, "id", "username", "fullName", "memberships")},
 			"total": {Type: "integer"},
 		}, "items", "organizations", "total"))
 }
@@ -110,7 +110,7 @@ func projectAccounts(items []any) []any {
 }
 
 func (p Plugin) accountsAdminRead(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
-	snapshot, err := p.IAM.Snapshot(ctx, &genidentity.SnapshotPayload{})
+	snapshot, err := p.directoryWithMemberships(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -175,7 +175,7 @@ func (p Plugin) organizationsRead(ctx context.Context, _ contracts.Input) (contr
 }
 
 func (p Plugin) departmentsRead(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
-	snapshot, err := p.IAM.Snapshot(ctx, &genidentity.SnapshotPayload{})
+	snapshot, err := p.directoryWithMemberships(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -185,7 +185,7 @@ func (p Plugin) departmentsRead(ctx context.Context, _ contracts.Input) (contrac
 	accounts := []any{}
 	if p, err := iam.Current(ctx); err == nil && p.Can("identity.accounts.read") {
 		if raw, ok := data["accounts"].([]any); ok {
-			for _, item := range projectList(raw, []string{"id", "memberships"}) {
+			for _, item := range projectList(raw, []string{"id", "username", "fullName", "memberships"}) {
 				account, ok := item.(map[string]any)
 				if !ok {
 					continue

@@ -134,8 +134,8 @@ func (s *Service) createPolicyDraft(rollback bool) contracts.TxExecutor {
 			Reason      string              `json:"reason"`
 			Rules       []authorizationRule `json:"rules"`
 		}
-		if err = contracts.Bind(input, &request); err != nil {
-			return contracts.Output{}, contracts.Problem("invalid")
+		if err := contracts.Bind(input, &request); err != nil {
+			return contracts.Output{}, err
 		}
 		if err = queries.IAMPolicyLock(ctx, actor.TenantID); err != nil {
 			return contracts.Output{}, err
@@ -180,8 +180,11 @@ func policyIDFrom(input contracts.Input) (int64, error) {
 	var request struct {
 		ID int64 `json:"id"`
 	}
-	if err := contracts.Bind(input, &request); err != nil || request.ID <= 0 {
-		return 0, contracts.Problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return 0, err
+	}
+	if request.ID <= 0 {
+		return 0, invalid("minimum", "id", "1")
 	}
 	return request.ID, nil
 }
@@ -215,8 +218,11 @@ func (s *Service) publishPolicy(ctx context.Context, tx pgx.Tx, input contracts.
 		return contracts.Output{}, safe(err)
 	}
 	var rules []authorizationRule
-	if json.Unmarshal(candidate.Rules, &rules) != nil || validateAuthorizationRules(rules) != nil {
-		return contracts.Output{}, problem("invalid")
+	if json.Unmarshal(candidate.Rules, &rules) != nil {
+		return contracts.Output{}, invalid("format", "rules", "JSON")
+	}
+	if err := validateAuthorizationRules(rules); err != nil {
+		return contracts.Output{}, err
 	}
 	if _, err = queries.IAMPolicyPublish(ctx, dbgen.IAMPolicyPublishParams{ID: id, TenantID: actor.TenantID, ReviewerID: actor.Account.ID, ReviewerPrincipalID: reviewer, BaseVersion: current}); errors.Is(err, pgx.ErrNoRows) {
 		return contracts.Output{}, contracts.Problem("conflict")
@@ -304,8 +310,11 @@ func (s *Service) searchPolicyContexts(ctx context.Context, input contracts.Inpu
 		return contracts.Output{}, err
 	}
 	var request struct{ Keyword string }
-	if err = contracts.Bind(input, &request); err != nil || strings.TrimSpace(request.Keyword) == "" {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if strings.TrimSpace(request.Keyword) == "" {
+		return contracts.Output{}, invalid("required", "keyword", "")
 	}
 	rows, err := s.repo.q.IAMPolicySearchContexts(ctx, dbgen.IAMPolicySearchContextsParams{TenantID: actor.TenantID, Keyword: strings.TrimSpace(request.Keyword)})
 	if err != nil {
@@ -341,15 +350,15 @@ func (s *Service) simulatePolicy(ctx context.Context, input contracts.Input) (co
 		ResourceID        int64  `json:"resourceId"`
 		CapabilityVersion string `json:"capabilityVersion"`
 	}
-	if err = contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
 	}
 	entry, ok := s.authorizationCatalog.Resolve(request.Action, request.CapabilityVersion)
 	definition := entry.Definition
 	if !ok || definition.Entity != request.Resource ||
 		(request.Permission != "" && request.Permission != definition.Authority()) ||
 		(request.ResourceID != 0 && definition.ResourceAttributeID == "" && definition.DelegationResourceID == "") {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("policyTarget", "action", "")
 	}
 	subject, err := s.WithReadQueries(queries).PrincipalForBoundTask(ctx, actor.TenantID, request.AccountID, request.BindingID)
 	if err != nil {

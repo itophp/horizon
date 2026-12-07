@@ -2,8 +2,10 @@ package orchestration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5/pgtype"
+	"horizon/foundation/system/governance"
 	"slices"
 	"strings"
 
@@ -25,13 +27,13 @@ func (e *Engine) ValidatePlanWithQueries(ctx context.Context, q *dbgen.Queries, 
 		return "", contracts.Problem("unavailable")
 	}
 	if err := d.ValidateWithGraphs(e.registry, e.graphs); err != nil {
-		return "", contracts.Problem("invalid")
+		return "", contracts.Invalid("workflowDefinition", "", "")
 	}
 	if target.TransientResult || target.Layer != contracts.LayerAtomic || !target.AllowsOrigin(contracts.OriginWorkflow) {
-		return "", contracts.Problem("invalid")
+		return "", contracts.Invalid("workflowTarget", "", "")
 	}
 	if contracts.Digest(contracts.Input{"schema": d.Input}) != contracts.Digest(contracts.Input{"schema": target.Input}) {
-		return "", contracts.Problem("invalid")
+		return "", contracts.Invalid("planInputSchema", "", "")
 	}
 	p, err := identity.Current(ctx)
 	if err != nil {
@@ -60,19 +62,19 @@ func (e *Engine) ValidatePlanWithQueries(ctx context.Context, q *dbgen.Queries, 
 			return "", contracts.Problem("forbidden")
 		}
 		if target.ReadOnly && !entry.Definition.ReadOnly {
-			return "", contracts.Problem("invalid")
+			return "", contracts.Invalid("readOnlyPlan", "", "")
 		}
 		if s.CallMode == "invoke_native" {
 			if entry.Definition.Key() != target.Key() || s.Poll != nil || s.MaxAttempts > 1 {
-				return "", contracts.Problem("invalid")
+				return "", contracts.Invalid("nativeStep", "", "")
 			}
 			result = append(result, s.ID)
 		} else if entry.Definition.Key() == target.Key() {
-			return "", contracts.Problem("invalid")
+			return "", contracts.Invalid("recursiveTarget", "", "")
 		}
 	}
 	if len(result) == 0 {
-		return "", contracts.Problem("invalid")
+		return "", contracts.Invalid("nativeStepMissing", "", "")
 	}
 	// Result must follow every node; deterministic specs already validate edges.
 	deps := map[string][]string{}
@@ -101,12 +103,12 @@ func (e *Engine) ValidatePlanWithQueries(ctx context.Context, q *dbgen.Queries, 
 		for _, s := range d.Steps {
 			if slices.Contains(result, s.ID) {
 				if s.When == nil {
-					return "", contracts.Problem("invalid")
+					return "", contracts.Invalid("resultCondition", "", "")
 				}
 				if group == nil {
 					group = s.When
 				} else if group.From != s.When.From || group.Field != s.When.Field {
-					return "", contracts.Problem("invalid")
+					return "", contracts.Invalid("resultConditionSource", "", "")
 				}
 			}
 		}
@@ -122,7 +124,7 @@ func (e *Engine) ValidatePlanWithQueries(ctx context.Context, q *dbgen.Queries, 
 			}
 		}
 		if !covered {
-			return "", contracts.Problem("invalid")
+			return "", contracts.Invalid("stepDisconnected", "", "")
 		}
 	}
 	if err = e.planDependencies(ctx, q, p.TenantID, target.Key(), ref, map[string]bool{}); err != nil {
@@ -176,7 +178,7 @@ func (e *Engine) StartPlanTx(ctx context.Context, tx pgx.Tx, b contracts.Executi
 		return 0, err
 	}
 	if hash != b.Plan.WorkflowHash {
-		return 0, contracts.Problem("invalid")
+		return 0, contracts.Invalid("planHash", "", "")
 	}
 	result := []string{}
 	for _, s := range d.Steps {
@@ -198,29 +200,53 @@ func (e *Engine) StartPlanTx(ctx context.Context, tx pgx.Tx, b contracts.Executi
 	}
 	id, ok := out.Data.(map[string]any)["runId"].(int64)
 	if !ok {
-		return 0, contracts.Problem("invalid")
+		return 0, contracts.Invalid("type", "runId", "integer")
 	}
 	return id, nil
 }
-func (e *Engine) failPlan(ctx context.Context, row dbgen.OrchCandidatesRow, code string) error {
-	q := dbgen.New(e.Core.Pool)
-	parent, err := q.ExecutionRootForRun(ctx, dbgen.ExecutionRootForRunParams{TenantID: row.TenantID, AccountID: row.AccountID, RunID: pgtype.Int8{Int64: row.ID, Valid: true}})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+
+// workflowFailure is the public projection shared by workflow detail and the
+// parent capability's idempotent replay.
+type workflowFailure struct {
+	Issue *contracts.ValidationIssue `json:"issue,omitempty"`
+}
+
+func (e *Engine) failRun(ctx context.Context, row dbgen.OrchCandidatesRow, cause error) error {
+	code := governance.Code(cause)
+	issue := governance.PublicIssue(cause)
+	return e.Core.Transaction(ctx, func(q *dbgen.Queries) error {
+		// Cancellation uses the same run-first lock order. A competing terminal
+		// transition keeps its checkpoint and parent invocation unchanged.
+		n, err := q.OrchSetStatus(ctx, dbgen.OrchSetStatusParams{TenantID: row.TenantID, AccountID: row.AccountID, ID: row.ID, Status: "failed", ErrorCode: code})
+		if err != nil || n == 0 {
+			return err
+		}
+		var failure []byte
+		if issue != nil {
+			failure, err = json.Marshal(workflowFailure{Issue: issue})
+			if err != nil {
+				return err
+			}
+			store := checkpointStore{core: e.Core, q: q}
+			if err = store.Set(ctx, "failure", failure); err != nil {
+				return err
+			}
+		}
+		parent, err := q.ExecutionRootForRun(ctx, dbgen.ExecutionRootForRunParams{TenantID: row.TenantID, AccountID: row.AccountID, RunID: pgtype.Int8{Int64: row.ID, Valid: true}})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		_, err = q.ExecutionFinishWorkflow(ctx, dbgen.ExecutionFinishWorkflowParams{TenantID: row.TenantID, AccountID: row.AccountID, InvocationID: parent, Status: string(contracts.StatusFailed), ErrorCode: code, Result: failure})
 		return err
-	}
-	if code == "" {
-		code = "workflow_failed"
-	}
-	_, err = q.ExecutionFinishWorkflow(ctx, dbgen.ExecutionFinishWorkflowParams{TenantID: row.TenantID, AccountID: row.AccountID, InvocationID: parent, Status: string(contracts.StatusFailed), ErrorCode: code})
-	return err
+	})
 }
 
 func (e *Engine) planDependencies(ctx context.Context, q *dbgen.Queries, tenant, owner, ref string, path map[string]bool) error {
 	if path[owner] || len(path) >= gateway.MaxDepth {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("planDependencyDepth", "", "")
 	}
 	path[owner] = true
 	defer delete(path, owner)
@@ -239,7 +265,7 @@ func (e *Engine) planDependencies(ctx context.Context, q *dbgen.Queries, tenant,
 			version = s.PlanVersion
 		} else {
 			if path[s.Capability+"@"+s.Version] {
-				return contracts.Problem("invalid")
+				return contracts.Invalid("planCycle", "", "")
 			}
 			b, err := q.ExecutionGetBinding(ctx, dbgen.ExecutionGetBindingParams{TenantID: tenant, Capability: s.Capability, CapabilityVersion: s.Version})
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -254,7 +280,7 @@ func (e *Engine) planDependencies(ctx context.Context, q *dbgen.Queries, tenant,
 		planTenant := tenant
 		entry, ok := e.registry.Resolve(s.Capability, s.Version)
 		if !ok {
-			return contracts.Problem("invalid")
+			return contracts.Invalid("unknownCapability", "", "")
 		}
 		if id == contracts.DefaultExecutionBinding(entry.Definition).Plan.PlanID {
 			planTenant = ""
@@ -264,12 +290,12 @@ func (e *Engine) planDependencies(ctx context.Context, q *dbgen.Queries, tenant,
 			return err
 		}
 		if plan.Status != "published" || plan.Capability != s.Capability || plan.CapabilityVersion != s.Version {
-			return contracts.Problem("invalid")
+			return contracts.Invalid("planIncompatible", "", "")
 		}
 		if plan.Mode == "workflow" {
 			definition, ok := e.definitions[plan.ImplementationRef]
 			if !ok || definition.Hash() != plan.WorkflowHash {
-				return contracts.Problem("invalid")
+				return contracts.Invalid("planHash", "", "")
 			}
 			if err = e.planDependencies(ctx, q, tenant, entry.Definition.Key(), plan.ImplementationRef, path); err != nil {
 				return err

@@ -64,8 +64,11 @@ func (s *Service) listLoginMerges(ctx context.Context, input contracts.Input) (c
 		Before   string
 	}
 	var before pgtype.UUID
-	if contracts.Bind(input, &request) != nil || request.Before != "" && (before.Scan(request.Before) != nil || !before.Valid) {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if request.Before != "" && (before.Scan(request.Before) != nil || !before.Valid) {
+		return contracts.Output{}, invalid("format", "before", "UUID")
 	}
 	actor, err := Current(ctx)
 	if err != nil || actor.IdentityBindingID != "" {
@@ -110,8 +113,8 @@ type loginMergeInput struct {
 func (s *Service) changeLoginMerge(action string) contracts.TxExecutor {
 	return func(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 		var request loginMergeInput
-		if contracts.Bind(input, &request) != nil {
-			return contracts.Output{}, problem("invalid")
+		if err := contracts.Bind(input, &request); err != nil {
+			return contracts.Output{}, err
 		}
 		request.Reason = strings.TrimSpace(request.Reason)
 		q := dbgen.New(tx)
@@ -128,7 +131,7 @@ func (s *Service) changeLoginMerge(action string) contracts.TxExecutor {
 		}
 		var id pgtype.UUID
 		if id.Scan(request.ID) != nil || !id.Valid {
-			return contracts.Output{}, problem("invalid")
+			return contracts.Output{}, invalid("format", "id", "UUID")
 		}
 		review, err := q.IAMMergeReviewLock(ctx, dbgen.IAMMergeReviewLockParams{ID: id, TenantID: actor.TenantID})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -155,7 +158,7 @@ func (s *Service) changeLoginMerge(action string) contracts.TxExecutor {
 			return contracts.Output{}, problem("forbidden")
 		}
 		if len(request.Reason) < 5 {
-			return contracts.Output{}, problem("invalid")
+			return contracts.Output{}, invalid("minBytes", "reason", "5")
 		}
 		return s.decideLoginMerge(ctx, q, actor, review, request)
 	}
@@ -173,8 +176,14 @@ func mergeProofDevice(ctx context.Context, q *dbgen.Queries, actor *Principal, l
 
 func (s *Service) requestLoginMerge(ctx context.Context, q *dbgen.Queries, actor *Principal, login, subject pgtype.UUID, request loginMergeInput) (contracts.Output, error) {
 	username, realm := strings.ToLower(strings.TrimSpace(request.Username)), authenticationRealm(request.Realm)
-	if !invitationUsername.MatchString(username) || !loginRealmPattern.MatchString(realm) || len(request.Reason) < 5 {
-		return contracts.Output{}, problem("invalid")
+	if !invitationUsername.MatchString(username) {
+		return contracts.Output{}, invalid("usernameFormat", "username", "")
+	}
+	if !loginRealmPattern.MatchString(realm) {
+		return contracts.Output{}, invalid("realmFormat", "realm", "")
+	}
+	if len(request.Reason) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
 	}
 	other, err := q.IAMMergeLookupLogin(ctx, dbgen.IAMMergeLookupLoginParams{TenantID: actor.TenantID, Username: username, Realm: realm})
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && (other.PrincipalID == subject || s.platformOperators[subject.String()] ||

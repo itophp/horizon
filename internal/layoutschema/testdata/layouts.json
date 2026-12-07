@@ -1,0 +1,463 @@
+[
+  {
+    "name": "historical panel spacing",
+    "valid": true,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {
+        "gap": "10px",
+        "padding": "14px"
+      }
+    }
+  },
+  {
+    "name": "new stack fields require a version even at a breakpoint",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {
+        "responsive": {
+          "md": {
+            "direction": "row"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "row stack with shorthand and mobile overrides",
+    "version": "1.1",
+    "valid": true,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {
+        "direction": "row",
+        "wrap": "wrap",
+        "justifyContent": "space-between",
+        "align": "center",
+        "gap": "0 8px",
+        "padding": "4px 8px 12px 16px",
+        "responsive": {
+          "sm": {
+            "direction": "column",
+            "wrap": "nowrap",
+            "gap": "4px",
+            "padding": "0px"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "non-standard spacing at a breakpoint",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "grid",
+      "props": {
+        "responsive": {
+          "lg": {
+            "padding": "14px"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "horizontal stack options on a grid",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "grid",
+      "props": {
+        "wrap": "wrap"
+      }
+    }
+  },
+  {
+    "name": "nested responsive overrides",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {
+        "responsive": {
+          "sm": {
+            "responsive": {
+              "lg": {
+                "gap": "8px"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "siblings can intentionally touch",
+    "version": "1.1",
+    "valid": true,
+    "layout": {
+      "id": "box",
+      "kind": "grid",
+      "props": {
+        "gap": "0"
+      },
+      "children": [
+        {
+          "type": "layout",
+          "layout": {
+            "id": "first",
+            "kind": "stack",
+            "props": {}
+          }
+        },
+        {
+          "type": "layout",
+          "layout": {
+            "id": "second",
+            "kind": "stack",
+            "props": {}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "two siblings inside component content need a base gap",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "outer",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "container",
+            "kind": "card",
+            "version": "1.0",
+            "props": {},
+            "content": {
+              "id": "inner",
+              "kind": "stack",
+              "props": {
+                "responsive": {
+                  "sm": {
+                    "gap": "8px"
+                  }
+                }
+              },
+              "children": [
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "first",
+                    "kind": "stack",
+                    "props": {}
+                  }
+                },
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "second",
+                    "kind": "stack",
+                    "props": {}
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "component and layout siblings cannot share a container",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {
+        "gap": "8px"
+      },
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {}
+          }
+        },
+        {
+          "type": "layout",
+          "layout": {
+            "id": "other",
+            "kind": "stack",
+            "props": {}
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "historical component margin remains readable",
+    "valid": true,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {
+              "className": "mb-4"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "current component cannot create external spacing",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {
+              "className": "mb-4"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "negative margin is an external spacing override",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {
+              "className": "rounded -mt-2"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "responsive margin is an external spacing override",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {
+              "className": "rounded sm:mb-4"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "named classes and scroll margin remain readable",
+    "version": "1.1",
+    "valid": true,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {
+              "className": "rounded scroll-mt-4"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "explicit null gap cannot disappear during typed decoding",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {
+        "gap": null
+      }
+    }
+  },
+  {
+    "name": "empty override is not an omitted direction",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {
+        "responsive": {
+          "sm": {
+            "direction": ""
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "legacy component class binding retains its existing behavior",
+    "valid": true,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {},
+            "bindings": [
+              {
+                "target": "className",
+                "value": {
+                  "kind": "literal",
+                  "literal": "\"mb-4\"",
+                  "path": "",
+                  "items": [],
+                  "fields": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "current component class must be static",
+    "version": "1.1",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {},
+            "bindings": [
+              {
+                "target": "className",
+                "value": {
+                  "kind": "literal",
+                  "literal": "\"mb-4\"",
+                  "path": "",
+                  "items": [],
+                  "fields": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "non-style component binding remains available",
+    "version": "1.1",
+    "valid": true,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {},
+      "children": [
+        {
+          "type": "component",
+          "component": {
+            "id": "card",
+            "kind": "card",
+            "version": "1.0",
+            "props": {},
+            "bindings": [
+              {
+                "target": "title",
+                "value": {
+                  "kind": "literal",
+                  "literal": "\"mb-4\"",
+                  "path": "",
+                  "items": [],
+                  "fields": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "unrecognized layout version",
+    "version": "1.2",
+    "valid": false,
+    "layout": {
+      "id": "box",
+      "kind": "stack",
+      "props": {}
+    }
+  }
+]

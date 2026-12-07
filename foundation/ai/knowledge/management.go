@@ -142,7 +142,7 @@ func (s *Service) create(ctx context.Context, in contracts.Input) (contracts.Out
 func (s *Service) remove(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 	value, ok := in["id"].(float64)
 	if !ok || value < 1 {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("positive_id", "id", "")
 	}
 	id := int64(value)
 	if err := s.Delete(ctx, id); err != nil {

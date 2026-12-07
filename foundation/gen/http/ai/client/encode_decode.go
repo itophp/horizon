@@ -1861,6 +1861,30 @@ func DecodeUpdateConversationResponse(decoder func(*http.Response) goahttp.Decod
 	}
 }
 
+// unmarshalAIWorkbenchAgentResponseBodyToAiAIWorkbenchAgent builds a value of
+// type *ai.AIWorkbenchAgent from a value of type *AIWorkbenchAgentResponseBody.
+func unmarshalAIWorkbenchAgentResponseBodyToAiAIWorkbenchAgent(v *AIWorkbenchAgentResponseBody) *ai.AIWorkbenchAgent {
+	res := &ai.AIWorkbenchAgent{
+		Ref:     *v.Ref,
+		Name:    *v.Name,
+		Version: *v.Version,
+	}
+
+	return res
+}
+
+// unmarshalValidationIssueToAiValidationIssue builds a value of type
+// *ai.ValidationIssue from a value of type *ValidationIssue.
+func unmarshalValidationIssueToAiValidationIssue(v *ValidationIssue) *ai.ValidationIssue {
+	res := &ai.ValidationIssue{
+		Reason:     *v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}
+
 // marshalAiAIAttachmentToAIAttachmentRequestBody builds a value of type
 // *AIAttachmentRequestBody from a value of type *ai.AIAttachment.
 func marshalAiAIAttachmentToAIAttachmentRequestBody(v *ai.AIAttachment) *AIAttachmentRequestBody {
@@ -1977,6 +2001,9 @@ func unmarshalAIRunToAiAIRun(v *AIRun) *ai.AIRun {
 		CreatedAt:          *v.CreatedAt,
 		FinishedAt:         *v.FinishedAt,
 		HasAttachment:      v.HasAttachment,
+	}
+	if v.Issue != nil {
+		res.Issue = unmarshalValidationIssueToAiValidationIssue(v.Issue)
 	}
 	res.Invocations = make([]*ai.CapabilityInvocation, len(v.Invocations))
 	for i, val := range v.Invocations {

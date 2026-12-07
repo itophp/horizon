@@ -23,7 +23,7 @@ import {
 } from "@/lib/capabilities";
 import { ApiError } from "@/api/client/request";
 import { useAuth } from "@/features/identity/auth";
-import { EditorDialog } from "@/features/identity/shared";
+import { EditorDialog, errorText } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -65,13 +65,14 @@ function failureText(error: unknown, t: TFunction) {
   const known = [
     "forbidden",
     "unauthenticated",
-    "invalid",
     "unavailable",
     "rate_limited",
     "internal",
     "conflict",
   ];
   const code = error instanceof ApiError ? error.code : "";
+  if (error instanceof ApiError && (error.issue || !known.includes(code)))
+    return errorText(error, t);
   return t(`failure.${known.includes(code) ? code : "unknown"}`);
 }
 

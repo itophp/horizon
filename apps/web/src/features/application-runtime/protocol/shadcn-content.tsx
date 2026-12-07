@@ -80,6 +80,7 @@ import {
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ComponentRenderer } from "./component-registry";
 import { useBoundValue, useUI } from "./shadcn-props";
+import { FilterableHeading } from "./list-filters";
 import { useRuntimeTableColumns } from "./table-columns";
 
 export const contentRenderers = {
@@ -502,7 +503,14 @@ export const contentRenderers = {
           <TableHeader>
             <TableRow>
               {visible.map(({ value, label }) => (
-                <TableHead key={value}>{label}</TableHead>
+                <TableHead key={value}>
+                  <FilterableHeading
+                    state={p.readOnly ? undefined : p.listFilter}
+                    name={value}
+                  >
+                    {label}
+                  </FilterableHeading>
+                </TableHead>
               ))}
               {derived.map((column) => (
                 <TableHead key={column.id}>{column.header}</TableHead>

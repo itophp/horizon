@@ -134,7 +134,7 @@ func (s *Service) StartFederation(ctx context.Context, payload *genidentity.Star
 	}
 	provider := s.oidcProviders[payload.ProviderID]
 	if provider == nil {
-		return nil, problem("invalid")
+		return nil, invalid("providerUnavailable", "providerId", "")
 	}
 	if s.repo == nil || s.mfaSecrets == nil {
 		return nil, problem("unavailable")

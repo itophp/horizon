@@ -39,20 +39,20 @@ func listFilters(in contracts.Input) (string, pgtype.Timestamptz, pgtype.Timesta
 		status = "active"
 	}
 	if status != "active" && status != "archived" {
-		return "", pgtype.Timestamptz{}, pgtype.Timestamptz{}, contracts.Problem("invalid")
+		return "", pgtype.Timestamptz{}, pgtype.Timestamptz{}, contracts.Invalid("enum", "status", "active, archived")
 	}
 	var from, before pgtype.Timestamptz
 	for key, target := range map[string]*pgtype.Timestamptz{"createdFrom": &from, "createdBefore": &before} {
 		if raw, ok := in[key].(string); ok {
 			parsed, err := time.Parse(time.RFC3339Nano, raw)
 			if err != nil {
-				return "", from, before, contracts.Problem("invalid")
+				return "", from, before, contracts.Invalid("format", key, "RFC 3339")
 			}
 			*target = pgtype.Timestamptz{Time: parsed.UTC(), Valid: true}
 		}
 	}
 	if from.Valid && before.Valid && !from.Time.Before(before.Time) {
-		return "", from, before, contracts.Problem("invalid")
+		return "", from, before, contracts.Invalid("dateWindow", "createdBefore", "")
 	}
 	return status, from, before, nil
 }
@@ -63,13 +63,13 @@ func validity(in contracts.Input) (pgtype.Timestamptz, pgtype.Timestamptz, error
 		if raw, ok := in[key].(string); ok {
 			value, err := time.Parse(time.RFC3339Nano, raw)
 			if err != nil {
-				return from, to, contracts.Problem("invalid")
+				return from, to, contracts.Invalid("format", key, "RFC 3339")
 			}
 			*target = pgtype.Timestamptz{Time: value.UTC(), Valid: true}
 		}
 	}
 	if to.Valid && ((!from.Valid && !to.Time.After(time.Now())) || (from.Valid && !to.Time.After(from.Time))) {
-		return from, to, contracts.Problem("invalid")
+		return from, to, contracts.Invalid("validityEnd", "validTo", "")
 	}
 	return from, to, nil
 }
@@ -180,13 +180,13 @@ func (m *Module) read(ctx context.Context, name string, in contracts.Input) (con
 			if raw, ok := in[key].(string); ok {
 				parsed, parseErr := time.Parse(time.RFC3339Nano, raw)
 				if parseErr != nil {
-					return contracts.Output{}, contracts.Problem("invalid")
+					return contracts.Output{}, contracts.Invalid("format", key, "RFC 3339")
 				}
 				*target = pgtype.Timestamptz{Time: parsed.UTC(), Valid: true}
 			}
 		}
 		if from.Valid && before.Valid && !from.Time.Before(before.Time) {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("dateWindow", "occurredBefore", "")
 		}
 		rows, err := q.MemoryListOwnEvents(ctx, dbgen.MemoryListOwnEventsParams{TenantID: p.TenantID, ActorID: scope, AccountID: p.Account.ID, EventType: eventType, EventID: eventID, ResourceType: resourceType, ResourceID: resourceID, CorrelationID: correlation, OccurredFrom: from, OccurredBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit)})
 		if err != nil {

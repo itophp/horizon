@@ -102,8 +102,14 @@ func (m *Module) startUpload(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		return contracts.Output{}, err
 	}
 	input.Name = strings.TrimSpace(input.Name)
-	if input.Name == "" || input.Size < 0 || input.Size > maxUploadSize {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if input.Name == "" {
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
+	}
+	if input.Size < 0 {
+		return contracts.Output{}, contracts.Invalid("minimum", "size", "0")
+	}
+	if input.Size > maxUploadSize {
+		return contracts.Output{}, contracts.Invalid("maximum", "size", fmt.Sprint(maxUploadSize))
 	}
 	q := dbgen.New(tx)
 	if err = lockWriteSpace(ctx, q, p, input.SpaceID); err != nil {
@@ -155,8 +161,11 @@ func (m *Module) checkUploadSettings(ctx context.Context, tx pgx.Tx, p *identity
 	if err != nil {
 		return err
 	}
-	if size < 0 || size > maxUploadSize || size > limit {
-		return contracts.Problem("invalid")
+	if size < 0 {
+		return contracts.Invalid("minimum", "size", "0")
+	}
+	if size > min(maxUploadSize, limit) {
+		return contracts.Invalid("maximum", "size", fmt.Sprint(min(maxUploadSize, limit)))
 	}
 	raw, err = m.files.SettingInTx(ctx, tx, p, "drive.blockedExtensions")
 	if err != nil {
@@ -169,7 +178,7 @@ func (m *Module) checkUploadSettings(ctx context.Context, tx pgx.Tx, p *identity
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")
 	for _, item := range strings.FieldsFunc(blocked, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' }) {
 		if value := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(item)), "."); value != "" && value == ext {
-			return contracts.Problem("invalid")
+			return contracts.Invalid("blockedExtension", "name", "")
 		}
 	}
 	return nil

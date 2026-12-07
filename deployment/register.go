@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"horizon/applications/aiusage"
 	"horizon/applications/documents"
 	"horizon/applications/example"
 	identityapp "horizon/applications/identity"
@@ -42,7 +43,7 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 		plugins = BuiltinPlugins(core)
 	}
 	signIns, defaultSignIn := applicationSignIns(plugins)
-	return app.Registration{
+	registration := app.Registration{
 		Plugins:            plugins,
 		Applications:       []ar.ApplicationV2{app.CapabilityRuntimeApplication()},
 		SignInApplications: signIns,
@@ -68,6 +69,10 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 			Resource: "example_record", Permission: "example.record.get", AggregateType: "example_record", Authority: "example.record.get@1.0.0",
 		}},
 	}
+	if err := ValidatePageLayouts(app.RuntimeContributions(registration)); err != nil {
+		panic(err)
+	}
+	return registration
 }
 
 // BuiltinPlugins constructs and registers every builtin application plugin.
@@ -82,8 +87,9 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	core.Identity.ConfigureApplicationDirectoryReader(identityapp.ReadDirectoryStructure)
 	core.Identity.ConfigureAccountProfileWriter(identityapp.StoreAccountProfile)
 	manager := plugin.New(
+		aiusage.Plugin{},
 		documents.Plugin{Core: core},
-		identityapp.Plugin{IAM: core.Identity},
+		identityapp.Plugin{IAM: core.Identity, DB: core.Pool},
 		knowledge.Plugin{},
 		projects.Plugin{Module: projects.New(core.Pool)},
 		mail.Plugin{Module: mail.New(core, mailOptions)},

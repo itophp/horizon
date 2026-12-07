@@ -14,6 +14,40 @@ const routes = [
   },
   { prefix: "apps/web/src/features/governance/", specs: ["governance"] },
   { prefix: "apps/web/src/features/capabilities/", specs: ["capabilities"] },
+  {
+    prefix: "apps/web/src/features/application-runtime/protocol/mail-",
+    specs: ["mail"],
+  },
+  {
+    prefix:
+      "apps/web/src/features/application-runtime/protocol/layout-renderer.tsx",
+    specs: ["foundation", "mail", "runtime-layout"],
+  },
+  {
+    prefix:
+      "apps/web/src/features/application-runtime/protocol/layout-presence",
+    specs: ["runtime-layout"],
+  },
+  {
+    prefix:
+      "apps/web/src/features/application-runtime/protocol/protocol-page.tsx",
+    specs: ["foundation", "runtime-layout"],
+  },
+  {
+    prefix: "apps/web/src/features/application-runtime/protocol/list-filter",
+    specs: ["mail"],
+  },
+  { prefix: "apps/web/src/components/shared/list-query/", specs: ["mail"] },
+  { prefix: "apps/web/src/features/ai/usage/", specs: ["ai-usage"] },
+  {
+    prefix:
+      "apps/web/src/features/application-runtime/protocol/runtime-tabs.tsx",
+    specs: ["ai-usage"],
+  },
+  {
+    prefix: "apps/web/src/features/application-runtime/protocol/protocol.css",
+    specs: ["ai-usage", "mail", "runtime-layout"],
+  },
   { prefix: "apps/web/src/features/ai/", specs: ["ai"] },
   {
     prefix: "apps/web/src/lib/capabilities.ts",
@@ -41,14 +75,25 @@ const routes = [
   },
   { prefix: "foundation/integrations/mcp/", specs: ["mcp"] },
   { prefix: "foundation/system/orchestration/", specs: ["capabilities"] },
+  {
+    prefix: "applications/example/playground.go",
+    specs: ["capabilities", "runtime-layout"],
+  },
   { prefix: "applications/example/", specs: ["capabilities"] },
   { prefix: "foundation/kernel/workflow/", specs: ["ai"] },
+  {
+    prefix: "foundation/kernel/applicationruntime/layout_contract",
+    specs: ["runtime-layout"],
+  },
+  { prefix: "internal/layoutschema", specs: ["runtime-layout"] },
   {
     prefix: "foundation/kernel/",
     specs: ["capabilities"],
   },
   { prefix: "foundation/ai/", specs: ["ai"] },
   { prefix: "applications/identity/", specs: ["identity"] },
+  { prefix: "applications/mail/", specs: ["mail"] },
+  { prefix: "applications/aiusage/", specs: ["ai-usage"] },
   { prefix: "applications/", specs: ["capabilities"] },
   { prefix: "foundation/db/query/capability.sql", specs: ["capabilities"] },
   {

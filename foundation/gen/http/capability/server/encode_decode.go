@@ -1558,6 +1558,19 @@ func marshalCapabilityCapabilityContractToCapabilityContractResponse(v *capabili
 	return res
 }
 
+// marshalCapabilityValidationIssueToValidationIssueResponseBody builds a value
+// of type *ValidationIssueResponseBody from a value of type
+// *capability.ValidationIssue.
+func marshalCapabilityValidationIssueToValidationIssueResponseBody(v *capability.ValidationIssue) *ValidationIssueResponseBody {
+	res := &ValidationIssueResponseBody{
+		Reason:     v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}
+
 // unmarshalRuntimeInvocationReferenceRequestBodyToCapabilityRuntimeInvocationReference
 // builds a value of type *capability.RuntimeInvocationReference from a value
 // of type *RuntimeInvocationReferenceRequestBody.

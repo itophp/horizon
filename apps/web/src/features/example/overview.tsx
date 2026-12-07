@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { tableFeatures, useTable, type ColumnDef } from "@tanstack/react-table";
 import { Activity, ArrowRight, CheckCircle2, Globe2 } from "lucide-react";
-import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { useSystemEcho, useSystemHealth } from "@/api/generated/baseline";
 import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/shared/page-heading";
@@ -109,8 +109,6 @@ function Echo() {
     { name },
     { query: { enabled: !!name, retry: false } },
   );
-  const errorCode =
-    result.error instanceof ApiError ? result.error.code : "internal";
   return (
     <Card>
       <CardHeader>
@@ -148,7 +146,7 @@ function Echo() {
         <div aria-live="polite">
           {result.isError && (
             <Alert variant="destructive" className="error">
-              {t(`validation:errors.${errorCode}`)}
+              {errorText(result.error, t)}
             </Alert>
           )}
           {result.data && (

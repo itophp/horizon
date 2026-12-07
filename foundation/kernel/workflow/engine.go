@@ -57,13 +57,13 @@ func NewWithGraphs(core *governance.Core, definitions []Definition, graphs []spe
 	seen := map[string]bool{}
 	for _, g := range e.graphs {
 		if seen[g.Key()] {
-			e.err = contracts.Problem("invalid")
+			e.err = contracts.Invalid("duplicateGraph", "", "")
 		}
 		seen[g.Key()] = true
 	}
 	for _, g := range e.graphs {
 		if g.Input == nil || g.Output == nil {
-			e.err = contracts.Problem("invalid")
+			e.err = contracts.Invalid("graphSchema", "", "")
 			return e
 		}
 		d := spec.GraphWorkflow(g)
@@ -73,7 +73,7 @@ func NewWithGraphs(core *governance.Core, definitions []Definition, graphs []spe
 	for _, d := range definitions {
 		key := d.Name + "@" + d.Version
 		if _, exists := e.definitions[key]; exists {
-			e.err = contracts.Problem("invalid")
+			e.err = contracts.Invalid("duplicateWorkflow", "", "")
 			continue
 		}
 		raw, err := json.Marshal(d)
@@ -143,18 +143,18 @@ func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, pla
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
 	if planResult == "" && (planOnly(d) || e.graphWrappers[d.Name+"@"+d.Version]) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("planEntry", "", "")
 	}
 	args, ok := in["input"].(map[string]any)
 	if !ok {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("type", "input", "object")
 	}
 	if err = d.Input.Validate(contracts.Input(args)); err != nil {
 		return contracts.Output{}, err
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
 	if !ok {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "invocation", "")
 	}
 	q := dbgen.New(tx)
 	startKey := "start:" + gateway.ChildKey(ctx, "workflow")
@@ -257,7 +257,27 @@ func (e *Engine) Query(ctx context.Context, in contracts.Input) (contracts.Outpu
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	return contracts.Output{Data: map[string]any{"runId": row.ID, "flow": row.Question, "hash": row.InstructionVersion, "status": row.Status, "errorCode": row.ErrorCode, "correlationId": row.CorrelationID}}, nil
+	data := map[string]any{"runId": row.ID, "flow": row.Question, "hash": row.InstructionVersion, "status": row.Status, "errorCode": row.ErrorCode, "correlationId": row.CorrelationID}
+	if row.Status == "failed" {
+		runCtx := context.WithValue(ctx, executionKey{}, execution{ID: row.ID, Tenant: p.TenantID, Account: p.Account.ID})
+		store := checkpointStore{core: e.Core, q: e.Core.Q}
+		raw, ok, err := store.Get(runCtx, "failure")
+		if err != nil {
+			return contracts.Output{}, err
+		}
+		if ok {
+			var failure struct {
+				Issue map[string]any `json:"issue"`
+			}
+			if err = json.Unmarshal(raw, &failure); err != nil {
+				return contracts.Output{}, err
+			}
+			if failure.Issue != nil {
+				data["issue"] = failure.Issue
+			}
+		}
+	}
+	return contracts.Output{Data: data}, nil
 }
 func (e *Engine) CancelTx(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	p, err := identity.Current(ctx)
@@ -293,7 +313,7 @@ func runID(in contracts.Input) (int64, error) {
 	}
 	var id int64
 	if json.Unmarshal(b, &id) != nil || id < 1 {
-		return 0, contracts.Problem("invalid")
+		return 0, contracts.Invalid("format", "runId", "positive integer")
 	}
 	return id, nil
 }
@@ -353,15 +373,12 @@ func (e *Engine) Tick(ctx context.Context) error {
 }
 func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error {
 	q := dbgen.New(e.Core.Pool)
-	status := func(value, code string) error {
-		if value == "failed" {
-			if err := e.failPlan(ctx, row, code); err != nil {
-				return err
-			}
-		}
-
-		_, err := q.OrchSetStatus(ctx, dbgen.OrchSetStatusParams{TenantID: row.TenantID, AccountID: row.AccountID, ID: row.ID, Status: value, ErrorCode: code})
+	status := func(value string) error {
+		_, err := q.OrchSetStatus(ctx, dbgen.OrchSetStatusParams{TenantID: row.TenantID, AccountID: row.AccountID, ID: row.ID, Status: value})
 		return err
+	}
+	fail := func(cause error) error {
+		return e.failRun(ctx, row, cause)
 	}
 	state := execution{ID: row.ID, Tenant: row.TenantID, Account: row.AccountID}
 	ctx = context.WithValue(ctx, executionKey{}, state)
@@ -371,23 +388,23 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 		return err
 	}
 	if !ok {
-		return status("failed", "unavailable")
+		return fail(contracts.Problem("unavailable"))
 	}
 	var m manifest
 	if json.Unmarshal(raw, &m) != nil || m.Format != 1 || m.Hash != m.Definition.Hash() {
-		return status("failed", "invalid")
+		return fail(contracts.Invalid("workflow_manifest_invalid", "", ""))
 	}
 	p, err := e.workflowPrincipal(ctx, row.TenantID, row.AccountID, row.IdentityBindingID, m)
 	if err != nil {
-		return status("failed", "forbidden")
+		return fail(contracts.Problem("forbidden"))
 	}
 	ctx = identity.WithPrincipal(ctx, p)
 	currentDef, ok := e.definitions[m.Definition.Name+"@"+m.Definition.Version]
 	if !ok || currentDef.Hash() != m.Hash {
-		return status("failed", "version_mismatch")
+		return fail(contracts.Problem("version_mismatch"))
 	}
 	if m.PlanResult == "" && !p.Can("orchestration.workflow.run") {
-		return status("failed", "forbidden")
+		return fail(contracts.Problem("forbidden"))
 	}
 	if m.PlanResult != "" {
 		ctx = gateway.WithTaskReference(ctx, gateway.TaskReference{RunID: state.ID, TenantID: state.Tenant, AccountID: state.Account, IdentityBindingID: row.IdentityBindingID})
@@ -398,14 +415,17 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 			return e
 		}
 		if stamp != m.AuthorityStamp {
-			return status("failed", "context_changed")
+			return fail(contracts.Problem("context_changed"))
 		}
 	}
 	state.Manifest = m
 	ctx = context.WithValue(ctx, executionKey{}, state)
 	r, err := e.compile(ctx, m.Definition)
 	if err != nil {
-		return status("failed", "invalid")
+		if governance.PublicIssue(err) != nil {
+			return fail(err)
+		}
+		return fail(contracts.Invalid("workflowDefinition", "", ""))
 	}
 	values, err := r.Invoke(ctx, map[string]any{"input": m.Input}, compose.WithCheckPointID("workflow"))
 	if _, interrupted := compose.ExtractInterruptInfo(err); interrupted {
@@ -414,9 +434,9 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 			return err
 		}
 		if pending > 0 {
-			return status("awaiting_approval", "")
+			return status("awaiting_approval")
 		}
-		return status("running", "")
+		return status("running")
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -424,27 +444,27 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 		} // lease expiry retries from durable receipts
 		waiting, uncompensated, compensationErr := e.compensate(ctx, m.Definition)
 		if waiting {
-			return status("awaiting_approval", "")
+			return status("awaiting_approval")
 		}
 		// Only a compensation that actually ran and failed makes the original
 		// error unactionable on its own. Steps that simply declare no undo are
 		// reported, so the operator still sees what the node really said.
 		if compensationErr != nil {
-			return status("failed", "manual_recovery_required")
+			return fail(contracts.Problem("manual_recovery_required"))
 		}
 		if len(uncompensated) > 0 {
 			slog.Warn("orchestration committed steps have no compensation", "run", row.ID, "steps", uncompensated, "cause", contracts.Code(err))
 		}
-		return status("failed", contracts.Code(err))
+		return fail(err)
 	}
 
 	if m.PlanResult == "graph:result" {
 		data, ok := values["result"].(map[string]any)
 		if !ok {
-			return status("failed", "invalid")
+			return fail(contracts.Invalid("workflow_graph_result", "", ""))
 		}
 		if err = e.gateway.CompleteGraphPlan(ctx, m.Parent, data); err != nil {
-			return status("failed", contracts.Code(err))
+			return fail(err)
 		}
 	} else if m.PlanResult != "" {
 		selected := ""
@@ -456,21 +476,21 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 			}
 		}
 		if count != 1 {
-			return status("failed", "invalid")
+			return fail(contracts.Invalid("workflow_native_result_count", "", ""))
 		}
 		raw, exists, err := store.Get(ctx, "node:"+selected+":0")
 		if err != nil {
 			return err
 		}
 		if !exists {
-			return status("failed", "invalid")
+			return fail(contracts.Invalid("workflow_native_receipt_missing", "", ""))
 		}
 		var native receipt
 		if json.Unmarshal(raw, &native) != nil || native.Status != "succeeded" {
-			return status("failed", "invalid")
+			return fail(contracts.Invalid("workflow_native_receipt_invalid", "", ""))
 		}
 		if err = e.gateway.CompleteWorkflowPlan(ctx, m.Parent, native.Invocation); err != nil {
-			return status("failed", contracts.Code(err))
+			return fail(err)
 		}
 	}
 
@@ -481,22 +501,22 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 			return e
 		}
 		if !exists {
-			return status("failed", "invalid")
+			return fail(contracts.Invalid("workflow_agent_result_missing", "", ""))
 		}
 		var answer struct {
 			Answer string `json:"answer"`
 		}
 		if json.Unmarshal(raw, &answer) != nil || answer.Answer == "" {
-			return status("failed", "invalid")
+			return fail(contracts.Invalid("workflow_agent_answer_missing", "", ""))
 		}
 		if len([]rune(answer.Answer)) > 8000 {
-			return status("failed", "invalid")
+			return fail(contracts.Invalid("maxLength", "answer", "8000"))
 		}
 		if err = q.OrchSetAnswer(ctx, dbgen.OrchSetAnswerParams{TenantID: row.TenantID, AccountID: row.AccountID, ID: row.ID, Answer: answer.Answer}); err != nil {
 			return err
 		}
 	}
-	return status("completed", "")
+	return status("completed")
 }
 
 func (e *Engine) workflowPrincipal(ctx context.Context, tenant string, accountID int64, binding string, m manifest) (*identity.Principal, error) {
@@ -524,7 +544,7 @@ func (e *Engine) ActivationSources(in contracts.Input) ([]contracts.Activation, 
 			name, version, _ := strings.Cut(key, "@")
 			entry, ok := e.registry.Resolve(name, version)
 			if !ok {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("unknownCapability", "", "")
 			}
 			if entry.Definition.Installation != "" {
 				out = append(out, contracts.Activation{Installation: entry.Definition.Installation, Application: entry.Definition.Application})

@@ -13,24 +13,29 @@ import type {
   CapabilityInvocation,
   CapabilityResult,
 } from "@/api/generated/models";
-import { ApiError } from "@/api/client/request";
+import { ApiError, readIssue } from "@/api/client/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner, errorText } from "@/features/identity/shared";
 import { capabilityLabel } from "@/lib/capability";
 import { useAiKey } from "./shared";
 
-type ApprovalResult = Pick<CapabilityResult, "status" | "data" | "errorCode">;
+type ApprovalResult = Pick<
+  CapabilityResult,
+  "status" | "data" | "errorCode" | "issue"
+>;
 export type ApprovalResultReference = Pick<
   CapabilityInvocation,
   "invocationId" | "capability"
 > & { input?: unknown; arguments?: unknown };
 
 function fromInvocation(invocation: CapabilityInvocation): ApprovalResult {
-  const result = invocation.result as { data?: unknown } | null | undefined;
+  const result = invocation.result as
+    { data?: unknown; issue?: unknown } | null | undefined;
   return {
     status: invocation.status,
     data: result?.data,
     errorCode: invocation.errorCode,
+    issue: readIssue(result?.issue),
   };
 }
 
@@ -113,6 +118,7 @@ export function useRecordApprovalResult() {
       status: result.status,
       data: result.data,
       errorCode: result.errorCode,
+      issue: result.issue,
     });
   };
 }
@@ -162,11 +168,21 @@ function ApprovalReceipt({
           : t("ai:approval.resultSucceeded", variables);
   } else if (outcome.status === "failed") {
     Icon = CircleX;
-    const reason = outcome.errorCode
-      ? t(`ai:code.${outcome.errorCode}`, {
-          defaultValue: t("ai:code.internal"),
-        })
-      : undefined;
+    const reason =
+      outcome.issue ||
+      (outcome.errorCode && !i18n.exists(`ai:code.${outcome.errorCode}`))
+        ? errorText(
+            ApiError.fromResult({
+              ...outcome,
+              invocationId: reference.invocationId,
+            }),
+            t,
+          )
+        : outcome.errorCode
+          ? t(`ai:code.${outcome.errorCode}`, {
+              defaultValue: t("ai:code.internal"),
+            })
+          : undefined;
     text = reason
       ? t("ai:approval.resultFailedWithReason", { capability, reason })
       : t("ai:approval.resultFailed", variables);

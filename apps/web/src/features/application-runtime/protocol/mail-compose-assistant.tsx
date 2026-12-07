@@ -61,7 +61,7 @@ export function MailComposeAssistant({
       }}
       request={async () => {
         let result: AIGeneration | undefined;
-        let errorCode = "unavailable";
+        let error = new ApiError("unavailable", 503);
         const succeeded = await emit(
           assistant.action,
           {
@@ -76,12 +76,12 @@ export function MailComposeAssistant({
             onResult: (data, reference) => {
               result = { data, ...reference };
             },
-            onError: (code) => {
-              errorCode = code;
+            onError: (code, cause) => {
+              error = cause ?? new ApiError(code, 400);
             },
           },
         );
-        if (!succeeded) throw new ApiError(errorCode, 400);
+        if (!succeeded) throw error;
         return result;
       }}
       current={(field) => {

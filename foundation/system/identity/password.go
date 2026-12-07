@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
-	"errors"
 	"golang.org/x/crypto/argon2"
 	"strings"
 	"unicode/utf8"
@@ -13,8 +12,10 @@ import (
 const passwordPrefix = "$argon2id$v=19$m=32768,t=2,p=1$"
 
 func HashPassword(password string) (string, error) {
-	if utf8.RuneCountInString(password) < 12 || utf8.RuneCountInString(password) > 128 {
-		return "", errors.New("password must contain 12 to 128 characters")
+	if n := utf8.RuneCountInString(password); n < 12 {
+		return "", invalid("minLength", "password", "12")
+	} else if n > 128 {
+		return "", invalid("maxLength", "password", "128")
 	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {

@@ -69,3 +69,29 @@ it("rejects incomplete streams and pre-stream authorization errors", async () =>
   ).rejects.toMatchObject({ code: "forbidden", status: 403 });
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it("retains the public cause of an error after SSE has started", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        response([
+          'data: {"sequence":1,"kind":"planning","delta":"","capability":"","status":"","errorCode":""}\n\n',
+          'data: {"sequence":2,"kind":"failed","delta":"","capability":"","status":"","errorCode":"invalid","issue":{"reason":"required","field":"input.title","value":"private"}}\n\n',
+        ]),
+      ),
+  );
+  await expect(
+    streamAIRun(
+      { question: "question" },
+      {
+        signal: new AbortController().signal,
+        onEvent: vi.fn(),
+      },
+    ),
+  ).rejects.toMatchObject({
+    code: "invalid",
+    issue: { reason: "required", field: "input.title" },
+  });
+});

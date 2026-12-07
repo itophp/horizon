@@ -92,7 +92,7 @@ type applicationIdentityEndpoints struct {
 
 func mountIdentity(mux goahttp.Muxer, service *identity.Service, authentication app.ApplicationAuthentication, onError func(context.Context, http.ResponseWriter, error)) func(http.ResponseWriter, *http.Request) (*http.Request, bool) {
 	adapter := applicationIdentityEndpoints{Service: service, ApplicationAuthentication: authentication}
-	identityhttp.Mount(mux, identityhttp.New(genidentity.NewEndpoints(adapter), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, nil))
+	identityhttp.Mount(mux, identityhttp.New(genidentity.NewEndpoints(adapter), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
 	limiter := &loginLimiter{buckets: map[string]loginBucket{}}
 	return func(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 		if !guardedPath(r.URL.Path) {
@@ -135,7 +135,7 @@ func mountIdentity(mux goahttp.Muxer, service *identity.Service, authentication 
 			// the body here, before the shared request-size limit is installed.
 			query, err := url.ParseQuery(r.URL.RawQuery)
 			if err != nil || query.Has("SAMLResponse") || query.Has("RelayState") {
-				deny(w, 400, "invalid")
+				writeProblem(w, responseProblem{Code: "invalid", Issue: &responseIssue{Reason: "samlForm"}, status: 400})
 				return r, false
 			}
 			return r, true

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
@@ -26,15 +27,24 @@ func (m *Module) createPlan(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if planType == "" {
 		planType = "phase"
 	}
-	if projectID < 1 || ownerID < 1 || title == "" || !allowed(planType, planTypes...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if projectID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "projectId", "1")
+	}
+	if ownerID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "ownerId", "1")
+	}
+	if title == "" {
+		return contracts.Output{}, contracts.Invalid("required", "title", "")
+	}
+	if !allowed(planType, planTypes...) {
+		return contracts.Output{}, contracts.Invalid("enum", "planType", strings.Join(planTypes, ", "))
 	}
 	priority := text(in, "priority")
 	if priority == "" {
 		priority = "normal"
 	}
 	if !allowed(priority, priorities...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
 	}
 	due, err := dateValue(in, "dueDate")
 	if err != nil {
@@ -52,7 +62,7 @@ func (m *Module) createPlan(ctx context.Context, q *dbgen.Queries, p *identity.P
 		return contracts.Output{}, err
 	}
 	if !member {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("projectMember", "ownerId", "")
 	}
 	id, err := q.ProjectPlanCreate(ctx, dbgen.ProjectPlanCreateParams{
 		TenantID: p.TenantID, ProjectID: projectID, PlanType: planType, Title: title,
@@ -122,8 +132,14 @@ func (m *Module) listPlans(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 func (m *Module) updatePlan(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, ownerID := integer(in, "id"), integer(in, "ownerId")
 	title := text(in, "title")
-	if id < 1 || ownerID < 1 || title == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
+	}
+	if ownerID < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "ownerId", "1")
+	}
+	if title == "" {
+		return contracts.Output{}, contracts.Invalid("required", "title", "")
 	}
 	planType := text(in, "planType")
 	if planType == "" {
@@ -133,8 +149,11 @@ func (m *Module) updatePlan(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if priority == "" {
 		priority = "normal"
 	}
-	if !allowed(planType, planTypes...) || !allowed(priority, priorities...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if !allowed(planType, planTypes...) {
+		return contracts.Output{}, contracts.Invalid("enum", "planType", strings.Join(planTypes, ", "))
+	}
+	if !allowed(priority, priorities...) {
+		return contracts.Output{}, contracts.Invalid("enum", "priority", strings.Join(priorities, ", "))
 	}
 	due, err := dateValue(in, "dueDate")
 	if err != nil {
@@ -151,7 +170,7 @@ func (m *Module) updatePlan(ctx context.Context, q *dbgen.Queries, p *identity.P
 		return contracts.Output{}, err
 	}
 	if !member {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("projectMember", "ownerId", "")
 	}
 	rows, err := q.ProjectPlanUpdate(ctx, dbgen.ProjectPlanUpdateParams{
 		PlanType: planType, Title: title, Content: text(in, "content"), Priority: priority,
@@ -174,11 +193,17 @@ func (m *Module) updatePlan(ctx context.Context, q *dbgen.Queries, p *identity.P
 
 func (m *Module) changePlanStatus(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, from, to := integer(in, "id"), text(in, "from"), text(in, "status")
-	if id < 1 || !allowed(from, planStates...) || !allowed(to, planStates...) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
+	}
+	if !allowed(from, planStates...) {
+		return contracts.Output{}, contracts.Invalid("enum", "from", strings.Join(planStates, ", "))
+	}
+	if !allowed(to, planStates...) {
+		return contracts.Output{}, contracts.Invalid("enum", "status", strings.Join(planStates, ", "))
 	}
 	if !reachable(planTransitions, from, to) {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("transition", "status", from+" → "+to)
 	}
 	rows, err := q.ProjectPlanStatusChange(ctx, dbgen.ProjectPlanStatusChangeParams{
 		ToStatus: to, TenantID: p.TenantID, ID: id, FromStatus: from, ActorID: p.Account.ID,

@@ -360,10 +360,7 @@ export function InstallationsPage() {
                       crypto.randomUUID(),
                     );
                     if (result.status !== "succeeded")
-                      throw new ApiError(
-                        result.errorCode || "unavailable",
-                        400,
-                      );
+                      throw ApiError.fromResult(result);
                     await client.invalidateQueries({
                       predicate: (query) =>
                         typeof query.queryKey[0] === "string" &&

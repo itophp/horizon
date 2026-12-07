@@ -76,7 +76,7 @@ export function permissionApplicationPart(
   };
 }
 
-function permissionModulePart(
+export function permissionModulePart(
   application: string,
   module: string,
 ): PermissionLabelPart {
@@ -202,6 +202,8 @@ export function buildPermissionTree(
   isSelected: (definition: PermissionDefinition) => boolean,
   t: TFunction,
   language: string,
+  labelOf = (definition: PermissionDefinition) =>
+    permissionLabel(definition, t),
 ): PermissionApplicationGroup[] {
   const collator = new Intl.Collator(language, {
     numeric: true,
@@ -219,9 +221,7 @@ export function buildPermissionTree(
   const byCapabilityLabel = (
     a: PermissionDefinition,
     b: PermissionDefinition,
-  ) =>
-    collator.compare(permissionLabel(a, t), permissionLabel(b, t)) ||
-    byCode(a, b);
+  ) => collator.compare(labelOf(a), labelOf(b)) || byCode(a, b);
   const applications = new Map<
     string,
     {

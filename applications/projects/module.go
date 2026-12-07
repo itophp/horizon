@@ -558,7 +558,7 @@ func problem(err error) error {
 		case "23505", "23503":
 			return contracts.Problem("conflict")
 		case "23514":
-			return contracts.Problem("invalid")
+			return projectCheckError(pg.ConstraintName)
 		}
 	}
 	if errors.Is(err, pgx.ErrNoRows) {

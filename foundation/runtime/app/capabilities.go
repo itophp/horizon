@@ -178,6 +178,7 @@ func RuntimeContributions(registration Registration) []ar.ApplicationV2 {
 		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"),
 		aiUsageApplication(), legacyAISettingsApplication(), activeAISettingsApplication("1.0.1"), activeAISettingsApplication("1.0.2"), activeAISettingsApplication("1.0.3"),
 		activeAISettingsApplication("1.0.4"), activeAISettingsApplication("1.0.5"), activeAISettingsApplication("1.0.6"), activeAISettingsApplication("1.0.7"), activeAISettingsApplication("1.0.8"),
+		activeAISettingsApplication("1.0.9"),
 	}
 	contributions = append(contributions, registration.Applications...)
 	if plugins := registration.Plugins; plugins != nil {

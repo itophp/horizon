@@ -53,7 +53,7 @@ func (s *Service) readRegistrationPolicy(ctx context.Context, _ contracts.Input)
 func (s *Service) configureRegistration(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
 	var request struct{ Channel string }
 	if err := contracts.Bind(input, &request); err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, err
 	}
 	if request.Channel != "invite" && (s.contactDelivery[request.Channel] == nil || s.mfaSecrets == nil) {
 		return contracts.Output{}, problem("unavailable")
@@ -84,8 +84,14 @@ func (s *Service) BeginApplicationRegistration(ctx context.Context, payload *gen
 	}
 	tenant := InteractiveTenant(ctx)
 	name := strings.TrimSpace(payload.DisplayName)
-	if name == "" || !tenantIdentifier.MatchString(tenant) || !invitationUsername.MatchString(payload.Username) {
-		return problem("invalid")
+	if name == "" {
+		return invalid("required", "displayName", "")
+	}
+	if !tenantIdentifier.MatchString(tenant) {
+		return invalid("registrationTenant", "", "")
+	}
+	if !invitationUsername.MatchString(payload.Username) {
+		return invalid("usernameFormat", "username", "")
 	}
 	policy, err := s.policy(ctx, tenant)
 	if err != nil {
@@ -96,7 +102,7 @@ func (s *Service) BeginApplicationRegistration(ctx context.Context, payload *gen
 	}
 	hash, err := HashPassword(payload.Password)
 	if err != nil {
-		return problem("invalid")
+		return safe(err)
 	}
 	tx, err := s.repo.pool.Begin(ctx)
 	if err != nil {
@@ -117,7 +123,7 @@ func (s *Service) BeginApplicationRegistration(ctx context.Context, payload *gen
 	}
 	destination, valid := normalizeContact(config, payload.Destination)
 	if !valid {
-		return problem("invalid")
+		return invalid("contactFormat", "destination", "")
 	}
 	login, err := q.IAMCreateRegistrationLogin(ctx, dbgen.IAMCreateRegistrationLoginParams{
 		TenantID: tenant, Status: "pending", DisplayName: name, Username: strings.ToLower(payload.Username),

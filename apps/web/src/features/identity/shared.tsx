@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { tableFeatures, useTable, type ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { i18n } from "@/i18n";
 import {
   Search,
   Inbox,
@@ -91,8 +92,69 @@ export function useRefreshAdmin() {
     ]);
   };
 }
+export function firstFormError(errors: object, path = ""): string | undefined {
+  if ("message" in errors && typeof errors.message === "string")
+    return path ? `${path} · ${errors.message}` : errors.message;
+  if ("type" in errors && typeof errors.type === "string") return;
+  for (const [key, value] of Object.entries(errors)) {
+    if (value && typeof value === "object") {
+      const message = firstFormError(
+        value,
+        key === "root" ? "" : path ? `${path}.${key}` : key,
+      );
+      if (message) return message;
+    }
+  }
+}
+
+export function importRowErrorText(
+  message: string,
+  labelKey: string,
+  reasonPrefix: string,
+  t: TFunction,
+) {
+  const [row, field, reason, ...constraint] = message.split(":");
+  const reasonKey = reasonPrefix + reason;
+  return t(labelKey, {
+    row,
+    field,
+    reason:
+      reasonPrefix && i18n.exists(reasonKey)
+        ? t(reasonKey)
+        : errorText(
+            new ApiError("invalid", 400, {
+              reason,
+              field,
+              constraint: constraint.join(":"),
+            }),
+            t,
+          ),
+  });
+}
+
 export function errorText(error: unknown, t: TFunction) {
   const code = error instanceof ApiError ? error.code : "internal";
+  if (error instanceof ApiError && error.issue) {
+    const { reason, field, constraint } = error.issue;
+    for (const group of ["issue", "business"]) {
+      const key = `admin:errors.${group}.${reason}`;
+      if (i18n.exists(key)) {
+        return t(key, {
+          field: field || t("admin:errors.requestInput"),
+          constraint: constraint ?? "",
+        });
+      }
+    }
+    if (/^[a-z][a-z0-9_.-]*$/i.test(reason)) {
+      const reported = t("admin:errors.reportedCode", { code: reason });
+      return error.reference
+        ? t("admin:errors.withReference", {
+            message: reported,
+            reference: error.reference,
+          })
+        : reported;
+    }
+  }
   const modelIssue =
     /^(ai_model_incomplete|ai_model_type_unsupported)\.(deepseek|glm|bailian|legacy-embedding|custom(?:-[a-z0-9-]+)?)\.(models|default|workspace|assistant|knowledge|workflow|runtimeDesign|projectImport|eventTrigger|automation)$/.exec(
       code,
@@ -129,7 +191,6 @@ export function errorText(error: unknown, t: TFunction) {
       "governance:aiSettings.errors.ai_model_image_unsupported",
     ),
     ai_model_type_unsupported: t("governance:aiSettings.errors.wrongType"),
-    invalid: t("admin:errors.invalid"),
     unauthenticated: t("admin:errors.unauthenticated"),
     forbidden: t("admin:errors.forbidden"),
     not_found: t("admin:errors.not_found"),
@@ -138,7 +199,34 @@ export function errorText(error: unknown, t: TFunction) {
     rate_limited: t("admin:errors.rate_limited"),
     internal: t("admin:errors.internal"),
   };
-  return messages[code] ?? messages.internal;
+  const specific = `admin:errors.local.${code}`;
+  if (i18n.exists(specific)) return t(specific);
+  const business = `admin:errors.business.${code}`;
+  if (i18n.exists(business))
+    return t(business, {
+      field: t("admin:errors.requestInput"),
+      constraint: "",
+    });
+  if (code === "invalid") {
+    const incomplete = t("admin:errors.missingReason");
+    return error instanceof ApiError && error.reference
+      ? t("admin:errors.withReference", {
+          message: incomplete,
+          reference: error.reference,
+        })
+      : incomplete;
+  }
+  if (Object.hasOwn(messages, code)) {
+    if (code === "internal" && error instanceof ApiError && error.reference)
+      return t("admin:errors.withReference", {
+        message: messages.internal,
+        reference: error.reference,
+      });
+    return messages[code];
+  }
+  return /^[a-z][a-z0-9_.-]*$/i.test(code)
+    ? t("admin:errors.reportedCode", { code })
+    : messages.internal;
 }
 export function validationText(code: string | undefined, t: TFunction) {
   if (!code) return undefined;
@@ -153,7 +241,12 @@ export function validationText(code: string | undefined, t: TFunction) {
     password: t("admin:validation.password"),
     departments: t("admin:validation.departments"),
   };
-  return messages[code] ?? messages.required;
+  if (messages[code]) return messages[code];
+  if (/^[a-z][a-z0-9_.-]*$/i.test(code)) {
+    const key = `admin:validation.${code}`;
+    return i18n.exists(key) ? t(key) : t("admin:errors.reportedCode", { code });
+  }
+  return code;
 }
 export function initials(value: string) {
   return value

@@ -46,8 +46,14 @@ func (s *Service) principalDetail(ctx context.Context, input contracts.Input) (c
 		TargetTenantID, PrincipalID, Reason string
 	}
 	var id pgtype.UUID
-	if contracts.Bind(input, &request) != nil || id.Scan(request.PrincipalID) != nil || !id.Valid || len(strings.TrimSpace(request.Reason)) < 5 {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if id.Scan(request.PrincipalID) != nil || !id.Valid {
+		return contracts.Output{}, invalid("format", "principalId", "UUID")
+	}
+	if len(strings.TrimSpace(request.Reason)) < 5 {
+		return contracts.Output{}, invalid("minBytes", "reason", "5")
 	}
 	tx, err := s.repo.pool.Begin(ctx)
 	if err != nil {

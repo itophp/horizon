@@ -52,7 +52,7 @@ func (i *Indexer) Store(ctx context.Context, docs []*schema.Document, _ ...index
 			title = doc.ID
 		}
 		if title == "" {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("required", "title", "")
 		}
 		id, err := i.Inner.Index(ctx, p, title, "manual", doc.Content)
 		if err != nil {

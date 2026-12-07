@@ -105,181 +105,218 @@ type IngestResponseBody struct {
 // StatusUnauthenticatedResponseBody is the type of the "assistant" service
 // "status" endpoint HTTP response body for the "unauthenticated" error.
 type StatusUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusForbiddenResponseBody is the type of the "assistant" service "status"
 // endpoint HTTP response body for the "forbidden" error.
 type StatusForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusInvalidResponseBody is the type of the "assistant" service "status"
 // endpoint HTTP response body for the "invalid" error.
 type StatusInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusUnavailableResponseBody is the type of the "assistant" service
 // "status" endpoint HTTP response body for the "unavailable" error.
 type StatusUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // StatusInternalResponseBody is the type of the "assistant" service "status"
 // endpoint HTTP response body for the "internal" error.
 type StatusInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatUnauthenticatedResponseBody is the type of the "assistant" service
 // "chat" endpoint HTTP response body for the "unauthenticated" error.
 type ChatUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatForbiddenResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "forbidden" error.
 type ChatForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatInvalidResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "invalid" error.
 type ChatInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatUnavailableResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "unavailable" error.
 type ChatUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ChatInternalResponseBody is the type of the "assistant" service "chat"
 // endpoint HTTP response body for the "internal" error.
 type ChatInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentUnauthenticatedResponseBody is the type of the "assistant" service
 // "agent" endpoint HTTP response body for the "unauthenticated" error.
 type AgentUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentForbiddenResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "forbidden" error.
 type AgentForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentInvalidResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "invalid" error.
 type AgentInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentUnavailableResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "unavailable" error.
 type AgentUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // AgentInternalResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "internal" error.
 type AgentInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowUnauthenticatedResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "unauthenticated" error.
 type WorkflowUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowForbiddenResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "forbidden" error.
 type WorkflowForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowInvalidResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "invalid" error.
 type WorkflowInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowUnavailableResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "unavailable" error.
 type WorkflowUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // WorkflowInternalResponseBody is the type of the "assistant" service
 // "workflow" endpoint HTTP response body for the "internal" error.
 type WorkflowInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeUnauthenticatedResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "unauthenticated" error.
 type KnowledgeUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeForbiddenResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "forbidden" error.
 type KnowledgeForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeInvalidResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "invalid" error.
 type KnowledgeInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeUnavailableResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "unavailable" error.
 type KnowledgeUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // KnowledgeInternalResponseBody is the type of the "assistant" service
 // "knowledge" endpoint HTTP response body for the "internal" error.
 type KnowledgeInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestUnauthenticatedResponseBody is the type of the "assistant" service
 // "ingest" endpoint HTTP response body for the "unauthenticated" error.
 type IngestUnauthenticatedResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestForbiddenResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "forbidden" error.
 type IngestForbiddenResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestInvalidResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "invalid" error.
 type IngestInvalidResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestUnavailableResponseBody is the type of the "assistant" service
 // "ingest" endpoint HTTP response body for the "unavailable" error.
 type IngestUnavailableResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // IngestInternalResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "internal" error.
 type IngestInternalResponseBody struct {
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// ValidationIssueResponseBody is used to define fields on response body types.
+type ValidationIssueResponseBody struct {
+	Reason     *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	Field      *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	Constraint *string `form:"constraint,omitempty" json:"constraint,omitempty" xml:"constraint,omitempty"`
 }
 
 // AssistantToolCallResponseBody is used to define fields on response body
@@ -426,6 +463,9 @@ func NewStatusUnauthenticated(body *StatusUnauthenticatedResponseBody) *assistan
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -436,6 +476,9 @@ func NewStatusForbidden(body *StatusForbiddenResponseBody) *assistant.IAMProblem
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -444,6 +487,9 @@ func NewStatusForbidden(body *StatusForbiddenResponseBody) *assistant.IAMProblem
 func NewStatusInvalid(body *StatusInvalidResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -455,6 +501,9 @@ func NewStatusUnavailable(body *StatusUnavailableResponseBody) *assistant.IAMPro
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -463,6 +512,9 @@ func NewStatusUnavailable(body *StatusUnavailableResponseBody) *assistant.IAMPro
 func NewStatusInternal(body *StatusInternalResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -493,6 +545,9 @@ func NewChatUnauthenticated(body *ChatUnauthenticatedResponseBody) *assistant.IA
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -502,6 +557,9 @@ func NewChatForbidden(body *ChatForbiddenResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -510,6 +568,9 @@ func NewChatForbidden(body *ChatForbiddenResponseBody) *assistant.IAMProblem {
 func NewChatInvalid(body *ChatInvalidResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -521,6 +582,9 @@ func NewChatUnavailable(body *ChatUnavailableResponseBody) *assistant.IAMProblem
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -529,6 +593,9 @@ func NewChatUnavailable(body *ChatUnavailableResponseBody) *assistant.IAMProblem
 func NewChatInternal(body *ChatInternalResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -567,6 +634,9 @@ func NewAgentUnauthenticated(body *AgentUnauthenticatedResponseBody) *assistant.
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -576,6 +646,9 @@ func NewAgentForbidden(body *AgentForbiddenResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -584,6 +657,9 @@ func NewAgentForbidden(body *AgentForbiddenResponseBody) *assistant.IAMProblem {
 func NewAgentInvalid(body *AgentInvalidResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -595,6 +671,9 @@ func NewAgentUnavailable(body *AgentUnavailableResponseBody) *assistant.IAMProbl
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -603,6 +682,9 @@ func NewAgentUnavailable(body *AgentUnavailableResponseBody) *assistant.IAMProbl
 func NewAgentInternal(body *AgentInternalResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -641,6 +723,9 @@ func NewWorkflowUnauthenticated(body *WorkflowUnauthenticatedResponseBody) *assi
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -650,6 +735,9 @@ func NewWorkflowUnauthenticated(body *WorkflowUnauthenticatedResponseBody) *assi
 func NewWorkflowForbidden(body *WorkflowForbiddenResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -661,6 +749,9 @@ func NewWorkflowInvalid(body *WorkflowInvalidResponseBody) *assistant.IAMProblem
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -671,6 +762,9 @@ func NewWorkflowUnavailable(body *WorkflowUnavailableResponseBody) *assistant.IA
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -680,6 +774,9 @@ func NewWorkflowUnavailable(body *WorkflowUnavailableResponseBody) *assistant.IA
 func NewWorkflowInternal(body *WorkflowInternalResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -706,6 +803,9 @@ func NewKnowledgeUnauthenticated(body *KnowledgeUnauthenticatedResponseBody) *as
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -715,6 +815,9 @@ func NewKnowledgeUnauthenticated(body *KnowledgeUnauthenticatedResponseBody) *as
 func NewKnowledgeForbidden(body *KnowledgeForbiddenResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -726,6 +829,9 @@ func NewKnowledgeInvalid(body *KnowledgeInvalidResponseBody) *assistant.IAMProbl
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -736,6 +842,9 @@ func NewKnowledgeUnavailable(body *KnowledgeUnavailableResponseBody) *assistant.
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -745,6 +854,9 @@ func NewKnowledgeUnavailable(body *KnowledgeUnavailableResponseBody) *assistant.
 func NewKnowledgeInternal(body *KnowledgeInternalResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -766,6 +878,9 @@ func NewIngestUnauthenticated(body *IngestUnauthenticatedResponseBody) *assistan
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -776,6 +891,9 @@ func NewIngestForbidden(body *IngestForbiddenResponseBody) *assistant.IAMProblem
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -784,6 +902,9 @@ func NewIngestForbidden(body *IngestForbiddenResponseBody) *assistant.IAMProblem
 func NewIngestInvalid(body *IngestInvalidResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -795,6 +916,9 @@ func NewIngestUnavailable(body *IngestUnavailableResponseBody) *assistant.IAMPro
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
 
 	return v
 }
@@ -803,6 +927,9 @@ func NewIngestUnavailable(body *IngestUnavailableResponseBody) *assistant.IAMPro
 func NewIngestInternal(body *IngestInternalResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -915,6 +1042,11 @@ func ValidateStatusUnauthenticatedResponseBody(body *StatusUnauthenticatedRespon
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -923,6 +1055,11 @@ func ValidateStatusUnauthenticatedResponseBody(body *StatusUnauthenticatedRespon
 func ValidateStatusForbiddenResponseBody(body *StatusForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -933,6 +1070,11 @@ func ValidateStatusInvalidResponseBody(body *StatusInvalidResponseBody) (err err
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -941,6 +1083,11 @@ func ValidateStatusInvalidResponseBody(body *StatusInvalidResponseBody) (err err
 func ValidateStatusUnavailableResponseBody(body *StatusUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -951,6 +1098,11 @@ func ValidateStatusInternalResponseBody(body *StatusInternalResponseBody) (err e
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -959,6 +1111,11 @@ func ValidateStatusInternalResponseBody(body *StatusInternalResponseBody) (err e
 func ValidateChatUnauthenticatedResponseBody(body *ChatUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -969,6 +1126,11 @@ func ValidateChatForbiddenResponseBody(body *ChatForbiddenResponseBody) (err err
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -977,6 +1139,11 @@ func ValidateChatForbiddenResponseBody(body *ChatForbiddenResponseBody) (err err
 func ValidateChatInvalidResponseBody(body *ChatInvalidResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -987,6 +1154,11 @@ func ValidateChatUnavailableResponseBody(body *ChatUnavailableResponseBody) (err
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -995,6 +1167,11 @@ func ValidateChatUnavailableResponseBody(body *ChatUnavailableResponseBody) (err
 func ValidateChatInternalResponseBody(body *ChatInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1005,6 +1182,11 @@ func ValidateAgentUnauthenticatedResponseBody(body *AgentUnauthenticatedResponse
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1013,6 +1195,11 @@ func ValidateAgentUnauthenticatedResponseBody(body *AgentUnauthenticatedResponse
 func ValidateAgentForbiddenResponseBody(body *AgentForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1023,6 +1210,11 @@ func ValidateAgentInvalidResponseBody(body *AgentInvalidResponseBody) (err error
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1031,6 +1223,11 @@ func ValidateAgentInvalidResponseBody(body *AgentInvalidResponseBody) (err error
 func ValidateAgentUnavailableResponseBody(body *AgentUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1041,6 +1238,11 @@ func ValidateAgentInternalResponseBody(body *AgentInternalResponseBody) (err err
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1049,6 +1251,11 @@ func ValidateAgentInternalResponseBody(body *AgentInternalResponseBody) (err err
 func ValidateWorkflowUnauthenticatedResponseBody(body *WorkflowUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1059,6 +1266,11 @@ func ValidateWorkflowForbiddenResponseBody(body *WorkflowForbiddenResponseBody) 
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1067,6 +1279,11 @@ func ValidateWorkflowForbiddenResponseBody(body *WorkflowForbiddenResponseBody) 
 func ValidateWorkflowInvalidResponseBody(body *WorkflowInvalidResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1077,6 +1294,11 @@ func ValidateWorkflowUnavailableResponseBody(body *WorkflowUnavailableResponseBo
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1085,6 +1307,11 @@ func ValidateWorkflowUnavailableResponseBody(body *WorkflowUnavailableResponseBo
 func ValidateWorkflowInternalResponseBody(body *WorkflowInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1095,6 +1322,11 @@ func ValidateKnowledgeUnauthenticatedResponseBody(body *KnowledgeUnauthenticated
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1103,6 +1335,11 @@ func ValidateKnowledgeUnauthenticatedResponseBody(body *KnowledgeUnauthenticated
 func ValidateKnowledgeForbiddenResponseBody(body *KnowledgeForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1113,6 +1350,11 @@ func ValidateKnowledgeInvalidResponseBody(body *KnowledgeInvalidResponseBody) (e
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1121,6 +1363,11 @@ func ValidateKnowledgeInvalidResponseBody(body *KnowledgeInvalidResponseBody) (e
 func ValidateKnowledgeUnavailableResponseBody(body *KnowledgeUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1131,6 +1378,11 @@ func ValidateKnowledgeInternalResponseBody(body *KnowledgeInternalResponseBody) 
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1139,6 +1391,11 @@ func ValidateKnowledgeInternalResponseBody(body *KnowledgeInternalResponseBody) 
 func ValidateIngestUnauthenticatedResponseBody(body *IngestUnauthenticatedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1149,6 +1406,11 @@ func ValidateIngestForbiddenResponseBody(body *IngestForbiddenResponseBody) (err
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1157,6 +1419,11 @@ func ValidateIngestForbiddenResponseBody(body *IngestForbiddenResponseBody) (err
 func ValidateIngestInvalidResponseBody(body *IngestInvalidResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }
@@ -1167,6 +1434,11 @@ func ValidateIngestUnavailableResponseBody(body *IngestUnavailableResponseBody) 
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -1175,6 +1447,29 @@ func ValidateIngestUnavailableResponseBody(body *IngestUnavailableResponseBody) 
 func ValidateIngestInternalResponseBody(body *IngestInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateValidationIssueResponseBody runs the validations defined on
+// ValidationIssue
+func ValidateValidationIssueResponseBody(body *ValidationIssueResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	return
+}
+
+// validateValidationIssueResponseBody checks ValidationIssue and reports
+// errors using the path supplied by its caller
+func validateValidationIssueResponseBody(body *ValidationIssueResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}
 	return
 }

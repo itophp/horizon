@@ -74,7 +74,7 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 					for _, raw := range reviews {
 						review, ok := raw.(map[string]any)
 						if !ok {
-							return contracts.Problem("invalid")
+							return contracts.Invalid("type", "definitions[]", "object")
 						}
 						if review["applicationId"] == id {
 							selected, _ = review["version"].(string)
@@ -97,6 +97,11 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 					}
 					if reviewed.Digest != selectedDigest || replacement.PluginVersion != candidate.Version {
 						return contracts.Problem("conflict")
+					}
+					if action == "upgrade" {
+						if e := ar.RequireCurrentPageLayouts(app.Protocol, replacement.Protocol); e != nil {
+							return e
+						}
 					}
 					if _, e = m.validateCandidate(ctx, q, p, replacement); e != nil {
 						return e

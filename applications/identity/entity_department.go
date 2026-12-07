@@ -8,7 +8,7 @@ func departmentEntity() contracts.Entity {
 		Name:        "department",
 		Domain:      "identity",
 		Table:       "identity_departments",
-		Description: "A node of a company's department tree; accounts are placed in one.",
+		Description: "An organizational unit with account memberships in its tenant.",
 		Key:         "id",
 		Attributes: []contracts.Attribute{
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
@@ -22,6 +22,7 @@ func departmentEntity() contracts.Entity {
 			{Name: "description", Kind: contracts.AttributeBusiness, Type: contracts.TypeString, Required: true},
 		},
 		Relations: []contracts.Relation{
+			{Name: "members", Target: "account", Kind: "many", Via: "identity_department_memberships"},
 			{Name: "organization", Target: "organization", Kind: "one", Via: "organization_id", Required: true},
 			{Name: "parent", Target: "department", Kind: "one", Via: "parent_id", Required: false},
 		},

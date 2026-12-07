@@ -186,7 +186,7 @@ func (m *Module) loadAnalysisMail(ctx context.Context, name string, in contracts
 	}
 	if result.Status != contracts.StatusSucceeded {
 		if result.ErrorCode != "" {
-			return nil, contracts.Problem(result.ErrorCode)
+			return nil, result.Problem()
 		}
 		return nil, contracts.Problem("unavailable")
 	}

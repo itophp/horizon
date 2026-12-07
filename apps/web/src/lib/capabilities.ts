@@ -1013,7 +1013,7 @@ async function invoke<T>(
     throw new ApiError("approval_required", 409);
   }
   if (result.status !== "succeeded") {
-    throw new ApiError(result.errorCode ?? "internal", 400);
+    throw ApiError.fromResult(result, response.headers);
   }
   return {
     status: 200,
@@ -1450,7 +1450,7 @@ export async function invokeCapability(
     throw new ApiError("unavailable", response.status);
   const result = response.data;
   if (result.status !== "succeeded" && result.status !== "awaiting_approval")
-    throw new ApiError(result.errorCode || "internal", 400);
+    throw ApiError.fromResult(result, response.headers);
   return result;
 }
 
@@ -1674,7 +1674,7 @@ export const runtimeRead = (
     if (response.status !== 200)
       throw new ApiError("unavailable", response.status);
     if (response.data.status !== "succeeded")
-      throw new ApiError(response.data.errorCode || "internal", 400);
+      throw ApiError.fromResult(response.data, response.headers);
     return response.data.data as unknown;
   });
 export const runtimeSave = (
@@ -1876,14 +1876,19 @@ export const runtimeExecute = (
   idempotencyKey: string,
   correlationId: string,
   runtime?: import("@/api/generated/models").RuntimeInvocationReference,
+  signal?: AbortSignal,
 ) =>
-  capabilityInvoke(name, {
-    version,
-    input,
-    idempotencyKey,
-    correlationId,
-    runtime,
-  }).then((response) => {
+  capabilityInvoke(
+    name,
+    {
+      version,
+      input,
+      idempotencyKey,
+      correlationId,
+      runtime,
+    },
+    ...(signal ? [{ signal }] : []),
+  ).then((response) => {
     if (response.status !== 200)
       throw new ApiError("unavailable", response.status);
     return response.data;
@@ -2037,7 +2042,7 @@ export async function requestAuditExport(
   if (response.status !== 200)
     throw new ApiError("unavailable", response.status);
   if (response.data.status !== "awaiting_approval")
-    throw new ApiError(response.data.errorCode || "internal", 400);
+    throw ApiError.fromResult(response.data, response.headers);
   return response.data;
 }
 

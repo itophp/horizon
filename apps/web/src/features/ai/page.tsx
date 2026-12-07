@@ -63,10 +63,11 @@ export function AiPage() {
   const observing = canObserve && params.get("view") === "components";
   const status = useQuery({
     queryKey: useAiKey("status"),
-    queryFn: () => aiStatus(),
+    queryFn: ({ signal }) => aiStatus({ signal }),
     retry: false,
     enabled: allowed && !observing,
     staleTime: 60000,
+    refetchOnMount: "always",
   });
   const conversationsKey = useAiKey("conversations");
   const runsKey = useAiKey("runs");

@@ -1,3 +1,4 @@
+import type { ApiError } from "@/api/client/request";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Save as SaveIcon } from "lucide-react";
@@ -88,7 +89,7 @@ export type Model = ReturnType<typeof modelsFrom>[number];
 type Option = { id: string; label: string };
 export type Save = (
   changes: AIConfigChange[],
-  onError?: (code: string) => void,
+  onError?: (code: string, error?: ApiError) => void,
 ) => Promise<boolean>;
 
 export function choiceOptions(

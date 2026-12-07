@@ -14,7 +14,7 @@ SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NU
 WHERE $4::text = '' OR EXISTS (SELECT 1 FROM conversation)
 RETURNING id, created_at;
 
--- name: AIFinishRun :exec
+-- name: AIFinishRun :execrows
 UPDATE ai_runs
 SET status = sqlc.arg(status), answer = sqlc.arg(answer), error_code = sqlc.arg(error_code),
     tool_calls = sqlc.arg(tool_calls), prompt_tokens = sqlc.arg(prompt_tokens),
@@ -22,12 +22,25 @@ SET status = sqlc.arg(status), answer = sqlc.arg(answer), error_code = sqlc.arg(
     finished_at = now()
 WHERE tenant_id = $1 AND id = $2 AND status IN ('running', 'awaiting_approval');
 
+-- A status transition creates the terminal event in a database trigger. Record
+-- its public issue in the same transaction, before any reader can see the run.
+-- name: AISetRunFailureIssue :execrows
+UPDATE ai_run_events AS terminal SET payload = jsonb_set(terminal.payload, '{issue}', sqlc.arg(issue)::jsonb)
+WHERE terminal.tenant_id = sqlc.arg(tenant_id) AND terminal.run_id = sqlc.arg(run_id) AND terminal.sequence = (
+    SELECT e.sequence FROM ai_run_events e WHERE e.tenant_id = terminal.tenant_id AND e.run_id = terminal.run_id AND e.event_type = 'RUN_ERROR'
+    ORDER BY e.sequence DESC LIMIT 1
+);
+
 -- name: AISetRunStatus :exec
 UPDATE ai_runs SET status = sqlc.arg(status) WHERE tenant_id = $1 AND id = $2 AND status IN ('running', 'awaiting_approval');
 
 -- name: AIGetRun :one
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
+       COALESCE((SELECT e.payload -> 'issue' FROM ai_run_events e
+                 WHERE ai_runs.status IN ('failed', 'cancelled') AND e.tenant_id = ai_runs.tenant_id
+                 AND e.run_id = ai_runs.id AND e.event_type = 'RUN_ERROR'
+                 ORDER BY e.sequence DESC LIMIT 1), 'null'::jsonb)::jsonb AS issue,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id
 FROM ai_runs
@@ -47,6 +60,10 @@ ORDER BY id LIMIT 1;
 -- name: AIListRuns :many
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
+       COALESCE((SELECT e.payload -> 'issue' FROM ai_run_events e
+                 WHERE ai_runs.status IN ('failed', 'cancelled') AND e.tenant_id = ai_runs.tenant_id
+                 AND e.run_id = ai_runs.id AND e.event_type = 'RUN_ERROR'
+                 ORDER BY e.sequence DESC LIMIT 1), 'null'::jsonb)::jsonb AS issue,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at
 FROM ai_runs
@@ -143,6 +160,10 @@ WHERE c.tenant_id = $1 AND c.account_id = $2 AND c.id = $3
 -- name: AIListSessionRuns :many
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
+       COALESCE((SELECT e.payload -> 'issue' FROM ai_run_events e
+                 WHERE ai_runs.status IN ('failed', 'cancelled') AND e.tenant_id = ai_runs.tenant_id
+                 AND e.run_id = ai_runs.id AND e.event_type = 'RUN_ERROR'
+                 ORDER BY e.sequence DESC LIMIT 1), 'null'::jsonb)::jsonb AS issue,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id,
        EXISTS (SELECT 1 FROM orch_checkpoints c WHERE c.tenant_id = ai_runs.tenant_id

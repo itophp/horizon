@@ -2,12 +2,15 @@ package identityapp
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/capability/contracts"
 	iam "horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type structureService struct {
@@ -64,21 +67,33 @@ func (s *structureService) UpdateOrganization(ctx context.Context, payload *orga
 	if err != nil {
 		return nil, iam.MapStorageError(err)
 	}
-	if old.Kind != payload.Kind || old.ParentID != payload.ParentID || old.Status != payload.Status {
-		return nil, contracts.Problem("invalid")
+	if old.Kind != payload.Kind {
+		return nil, contracts.Invalid("immutable", "kind", "")
+	}
+	if old.ParentID != payload.ParentID {
+		return nil, contracts.Invalid("immutable", "parentId", "")
+	}
+	if old.Status != payload.Status {
+		return nil, contracts.Invalid("immutable", "status", "")
 	}
 	record, err := s.repo.updateOrganization(ctx, scope, payload.ID, payload)
 	return record, iam.MapStorageError(err)
 }
 func (s *structureService) validateDepartment(ctx context.Context, p *iam.Principal, id, org, parent int64, status string) error {
 	company, err := s.repo.organization(ctx, iam.Scope{TenantID: p.TenantID, All: true}, org)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return iam.MapStorageError(err)
+	}
 	if err != nil || company.Kind != "company" || company.Status != "active" {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("activeCompany", "organizationId", "")
 	}
 	if parent > 0 {
 		record, err := s.repo.department(ctx, iam.Scope{TenantID: p.TenantID, All: true}, parent)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return iam.MapStorageError(err)
+		}
 		if err != nil || record.OrganizationID != org || record.Status != "active" {
-			return contracts.Problem("invalid")
+			return contracts.Invalid("activeParent", "parentId", "")
 		}
 		if id > 0 {
 			tree, err := s.repo.departmentTree(ctx, p.TenantID, id)
@@ -86,7 +101,7 @@ func (s *structureService) validateDepartment(ctx context.Context, p *iam.Princi
 				return iam.MapStorageError(err)
 			}
 			if slices.Contains(tree, parent) {
-				return contracts.Problem("invalid")
+				return contracts.Invalid("departmentCycle", "parentId", "")
 			}
 		}
 	}
@@ -112,8 +127,11 @@ func (s *structureService) CreateDepartment(ctx context.Context, payload *depart
 	if err != nil {
 		return nil, iam.MapStorageError(err)
 	}
-	if len(organizations) != 1 || (payload.OrganizationID != 0 && payload.OrganizationID != organizations[0].ID) {
-		return nil, contracts.Problem("invalid")
+	if len(organizations) != 1 {
+		return nil, contracts.Invalid("tenantOrganizationCount", "organizationId", "")
+	}
+	if payload.OrganizationID != 0 && payload.OrganizationID != organizations[0].ID {
+		return nil, contracts.Invalid("tenantOrganization", "organizationId", "")
 	}
 	payload.OrganizationID = organizations[0].ID
 	if !scope.All && !slices.Contains(scope.OrgIDs, payload.OrganizationID) && !slices.Contains(scope.DeptIDs, payload.ParentID) {
@@ -140,7 +158,7 @@ func (s *structureService) UpdateDepartment(ctx context.Context, payload *depart
 		}
 	}
 	if old.OrganizationID != payload.OrganizationID {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("immutable", "organizationId", "")
 	}
 	if old.ParentID != payload.ParentID && !scope.All && !slices.Contains(scope.OrgIDs, payload.OrganizationID) && !slices.Contains(scope.DeptIDs, payload.ParentID) {
 		return nil, contracts.Problem("forbidden")

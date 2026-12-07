@@ -7,6 +7,8 @@ import (
 	"horizon/foundation/ai/harness"
 	"horizon/foundation/ai/knowledge"
 	genassistant "horizon/foundation/gen/assistant"
+	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/system/governance"
 )
 
 // assistantAdapter exposes the in-page chat gateway, the capability driven agent
@@ -25,7 +27,7 @@ func problem(err error) error {
 	if err == nil {
 		return nil
 	}
-	return &genassistant.IAMProblem{Code: aiErrorCode(err)}
+	return &genassistant.IAMProblem{Code: aiErrorCode(err), Issue: (*genassistant.ValidationIssue)(issueProjection(governance.PublicIssue(err)))}
 }
 
 func (a *assistantAdapter) Agent(ctx context.Context, payload *genassistant.AgentPayload) (*genassistant.AssistantAgentReply, error) {
@@ -53,11 +55,11 @@ func (a *assistantAdapter) Agent(ctx context.Context, payload *genassistant.Agen
 		}
 		for _, t := range payload.Tools {
 			if t == nil {
-				return nil, &genassistant.IAMProblem{Code: "invalid"}
+				return nil, problem(contracts.Invalid("type", "tools[]", "object"))
 			}
 			parameters, err := json.Marshal(t.Parameters)
 			if err != nil {
-				return nil, &genassistant.IAMProblem{Code: "invalid"}
+				return nil, problem(contracts.Invalid("format", "tools[].parameters", "JSON"))
 			}
 			in.Tools = append(in.Tools, harness.BrowserTool{Name: t.Name, Description: t.Description, Parameters: parameters})
 		}

@@ -17,16 +17,17 @@ import (
 	"horizon/internal/repository/dbgen/maildb"
 )
 
-func bindAddresses(list []Address) ([]mail.Address, error) {
+func bindAddresses(field string, list []Address) ([]mail.Address, error) {
 	out := make([]mail.Address, 0, len(list))
-	for _, item := range list {
-		address, err := safeAddress(item.Address)
+	for i, item := range list {
+		path := fmt.Sprintf("%s[%d]", field, i)
+		address, err := safeAddress(item.Address, path+".address")
 		if err != nil {
 			return nil, err
 		}
 		name := strings.TrimSpace(item.DisplayName)
 		if strings.ContainsAny(name, "\r\n") {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("mailHeader", path+".displayName", "")
 		}
 		out = append(out, mail.Address{Address: address, Name: name})
 	}
@@ -160,7 +161,7 @@ func (m *Module) updateMessageFlag(ctx context.Context, tx pgx.Tx, in contracts.
 		return contracts.Output{}, err
 	}
 	if !payload.Read {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("enum", "read", "true")
 	}
 	rows, err := dbgen.New(tx).MailMessageMarkRead(ctx, dbgen.MailMessageMarkReadParams{TenantID: p.TenantID, ID: payload.ID, OwnerAccountID: p.Account.ID})
 	if err != nil {
@@ -192,7 +193,7 @@ func managedFile(row dbgen.MailAttachmentFileRow) dbgen.GovFileRow {
 
 func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tenant string, owner int64, messageID int64, ids []int64) ([]outboundAttachment, []dbgen.MailMessageAttachmentAddParams, error) {
 	if len(ids) > m.options.MaxAttachments {
-		return nil, nil, contracts.Problem("invalid")
+		return nil, nil, contracts.Invalid("maxItems", "fileIds", fmt.Sprint(m.options.MaxAttachments))
 	}
 	seen := map[int64]bool{}
 	totalBytes := 0
@@ -204,7 +205,7 @@ func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tena
 	bindings := make([]dbgen.MailMessageAttachmentAddParams, 0, len(ids))
 	for _, id := range ids {
 		if seen[id] {
-			return nil, nil, contracts.Problem("invalid")
+			return nil, nil, contracts.Invalid("duplicate", "fileIds", "")
 		}
 		seen[id] = true
 		file, err := q.MailAttachmentFile(ctx, dbgen.MailAttachmentFileParams{TenantID: tenant, ID: id, OwnerID: owner})
@@ -212,11 +213,11 @@ func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tena
 			return nil, nil, problem(err)
 		}
 		if file.Size > int64(m.options.MaxAttachmentBytes) {
-			return nil, nil, contracts.Problem("invalid")
+			return nil, nil, contracts.Invalid("maxBytes", "fileIds", fmt.Sprint(m.options.MaxAttachmentBytes))
 		}
 		totalBytes += int(file.Size)
 		if totalBytes > m.options.MaxMessageBytes {
-			return nil, nil, contracts.Problem("invalid")
+			return nil, nil, contracts.Invalid("maxBytes", "attachments", fmt.Sprint(m.options.MaxMessageBytes))
 		}
 		data, err := service.ReadBound(ctx, tenant, managedFile(file))
 		if err != nil {
@@ -240,33 +241,39 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
-	if payload.ClientKey == "" || !headerSafe(payload.Subject, payload.ClientKey) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if payload.ClientKey == "" {
+		return contracts.Output{}, contracts.Invalid("required", "clientKey", "")
 	}
-	to, err := bindAddresses(payload.To)
+	if !headerSafe(payload.Subject) {
+		return contracts.Output{}, contracts.Invalid("mailHeader", "subject", "")
+	}
+	if !headerSafe(payload.ClientKey) {
+		return contracts.Output{}, contracts.Invalid("mailHeader", "clientKey", "")
+	}
+	to, err := bindAddresses("to", payload.To)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	cc, err := bindAddresses(payload.CC)
+	cc, err := bindAddresses("cc", payload.CC)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	bcc, err := bindAddresses(payload.BCC)
+	bcc, err := bindAddresses("bcc", payload.BCC)
 	if err != nil {
 		return contracts.Output{}, err
 	}
 	if len(to)+len(cc)+len(bcc) > m.options.SendMaxRecipients {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("maxItems", "recipients", fmt.Sprint(m.options.SendMaxRecipients))
 	}
 	textBody, htmlBody, err := renderOutboundBody(payload.Markdown, payload.HTML, m.options.MaxMessageBytes)
 	if err != nil {
 		return contracts.Output{}, err
 	}
 	if len(textBody)+len(htmlBody) > m.options.MaxMessageBytes {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("maxBytes", "body", fmt.Sprint(m.options.MaxMessageBytes))
 	}
 	if payload.ReplyTo != "" {
-		if _, err = safeAddress(payload.ReplyTo); err != nil {
+		if _, err = safeAddress(payload.ReplyTo, "replyTo"); err != nil {
 			return contracts.Output{}, err
 		}
 	}
@@ -321,7 +328,7 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		attachmentBytes += int(binding.Size)
 	}
 	if len(textBody)+len(htmlBody)+attachmentBytes > m.options.MaxMessageBytes {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("maxBytes", "message", fmt.Sprint(m.options.MaxMessageBytes))
 	}
 	for _, binding := range bindings {
 		if _, err = q.MailMessageAttachmentAdd(ctx, binding); err != nil {

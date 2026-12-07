@@ -8,6 +8,7 @@ import (
 
 	"github.com/emersion/go-message"
 	"github.com/knadh/go-pop3"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/internal/repository/dbgen/maildb"
 )
@@ -33,7 +34,7 @@ func pop3Connect(ctx context.Context, host string, port int, username, password 
 		if err = connection.Auth("", password); err == nil {
 			return fail(errors.New("pop3_username_required"))
 		}
-		return fail(governance.Problem("invalid"))
+		return fail(contracts.Invalid("required", "pop3Username", ""))
 	}
 	if _, _, err = connection.Stat(); err != nil {
 		return fail(err)

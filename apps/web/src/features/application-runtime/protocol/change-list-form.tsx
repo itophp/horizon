@@ -68,9 +68,12 @@ export function ChangeListForm({
     groups.find((item) => item.id === selectedGroup)?.id ?? groups[0]?.id;
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<
-    "noChangesKey" | "successKey" | "invalidKey"
-  >();
+  const [notice, setNotice] = useState<{
+    key: string;
+    fieldKey?: string;
+    constraint?: string;
+    saved?: boolean;
+  }>();
   const [reason, setReason] = useState("");
   const entryFor = (key: string) => entries.find((entry) => entry.key === key);
   const writable = !readOnly && props.disabled !== true;
@@ -127,7 +130,11 @@ export function ChangeListForm({
         try {
           JSON.parse(change.value);
         } catch {
-          setNotice("invalidKey");
+          setNotice({
+            key: "admin:errors.issue.format",
+            fieldKey: field.labelKey,
+            constraint: "JSON",
+          });
           return;
         }
         value = change.value;
@@ -141,7 +148,10 @@ export function ChangeListForm({
         const scalar =
           field.type === "integer" ? Number(change.value) : change.value;
         if (typeof scalar === "number" && !Number.isSafeInteger(scalar)) {
-          setNotice("invalidKey");
+          setNotice({
+            key: "admin:errors.issue.safeInteger",
+            fieldKey: field.labelKey,
+          });
           return;
         }
         value = JSON.stringify(scalar);
@@ -150,11 +160,15 @@ export function ChangeListForm({
         changes.push({ key: field.key, operation: "set", value });
     }
     if (props.reasonKey && reason.trim().length < 5) {
-      setNotice("invalidKey");
+      setNotice({
+        key: "admin:errors.issue.minLength",
+        fieldKey: String(props.reasonKey),
+        constraint: "5",
+      });
       return;
     }
     if (!changes.length) {
-      setNotice("noChangesKey");
+      setNotice({ key: String(props.noChangesKey ?? "governance:noChanges") });
       return;
     }
     setPending(true);
@@ -169,7 +183,10 @@ export function ChangeListForm({
       ) {
         setEdits({});
         setReason("");
-        setNotice("successKey");
+        setNotice({
+          key: String(props.successKey ?? "runtime:saved"),
+          saved: true,
+        });
       }
     } finally {
       setPending(false);
@@ -340,7 +357,10 @@ export function ChangeListForm({
                 maxLength={500}
                 value={reason}
                 disabled={pending}
-                onChange={(event) => setReason(event.target.value)}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  setNotice(undefined);
+                }}
               />
             </label>
           )}
@@ -350,8 +370,11 @@ export function ChangeListForm({
         </div>
       )}
       {notice && (
-        <p role={notice === "successKey" ? "status" : "alert"}>
-          {t(String(props[notice] ?? "runtime:invalid"))}
+        <p role={notice.saved ? "status" : "alert"}>
+          {t(notice.key, {
+            field: notice.fieldKey && t(notice.fieldKey),
+            constraint: notice.constraint,
+          })}
         </p>
       )}
     </form>

@@ -3,6 +3,7 @@ package files
 import (
 	"context"
 	"errors"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"io"
 	"os"
@@ -65,8 +66,11 @@ func (r *Registry) Register(code string, d Driver) error {
 	}
 	seen := map[string]bool{}
 	for _, field := range d.Descriptor().Fields {
-		if !strings.HasPrefix(field.Key, "storage."+code+".") || r.Core.Definition(field.Key) != nil || seen[field.Key] {
-			return governance.Problem("invalid")
+		if !strings.HasPrefix(field.Key, "storage."+code+".") {
+			return contracts.Invalid("storageFieldPrefix", "driver.fields", "")
+		}
+		if r.Core.Definition(field.Key) != nil || seen[field.Key] {
+			return contracts.Invalid("duplicate", "driver.fields", "")
 		}
 		seen[field.Key] = true
 	}
@@ -84,7 +88,7 @@ func (r *Registry) Get(code string) (Driver, error) {
 	defer r.mu.RUnlock()
 	d := r.drivers[code]
 	if d == nil {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("unknownDriver", "storage.driver", "")
 	}
 	return d, nil
 }
@@ -98,8 +102,11 @@ func (l Local) Validate(_ context.Context, p Profile) error {
 	if l.Root == "" || !filepath.IsAbs(l.Root) {
 		return governance.Problem("unavailable")
 	}
-	if !filepath.IsLocal(p.Directory) || strings.ContainsAny(p.Directory, "\\\x00") || p.Driver != "local" {
-		return governance.Problem("invalid")
+	if !filepath.IsLocal(p.Directory) || strings.ContainsAny(p.Directory, "\\\x00") {
+		return contracts.Invalid("storageDirectory", "storage.directory", "")
+	}
+	if p.Driver != "local" {
+		return contracts.Invalid("enum", "storage.driver", "local")
 	}
 	return nil
 }
@@ -122,7 +129,7 @@ func (l Local) open(ctx context.Context, p Profile) (*os.Root, error) {
 }
 func (l Local) Write(ctx context.Context, p Profile, key string, reader io.Reader) error {
 	if !filepath.IsLocal(key) || strings.ContainsAny(key, "/\\") {
-		return governance.Problem("invalid")
+		return contracts.Invalid("storageKey", "key", "")
 	}
 	root, err := l.open(ctx, p)
 	if err != nil {
@@ -162,7 +169,7 @@ func (l Local) Write(ctx context.Context, p Profile, key string, reader io.Reade
 }
 func (l Local) Read(ctx context.Context, p Profile, key string) (io.ReadCloser, error) {
 	if !filepath.IsLocal(key) || strings.ContainsAny(key, "/\\") {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("storageKey", "key", "")
 	}
 	root, err := l.open(ctx, p)
 	if err != nil {
@@ -173,8 +180,14 @@ func (l Local) Read(ctx context.Context, p Profile, key string) (io.ReadCloser, 
 }
 
 func (l Local) ReadRange(ctx context.Context, p Profile, key string, offset, length int64) (io.ReadCloser, error) {
-	if offset < 0 || length < 0 || !filepath.IsLocal(key) || strings.ContainsAny(key, "/\\") {
-		return nil, governance.Problem("invalid")
+	if offset < 0 {
+		return nil, contracts.Invalid("minimum", "offset", "0")
+	}
+	if length < 0 {
+		return nil, contracts.Invalid("minimum", "length", "0")
+	}
+	if !filepath.IsLocal(key) || strings.ContainsAny(key, "/\\") {
+		return nil, contracts.Invalid("storageKey", "key", "")
 	}
 	root, err := l.open(ctx, p)
 	if err != nil {
@@ -196,7 +209,7 @@ func (l Local) ReadRange(ctx context.Context, p Profile, key string, offset, len
 
 func (l Local) ClearTemporary(ctx context.Context, p Profile, key string) error {
 	if !filepath.IsLocal(key) || strings.ContainsAny(key, "/\\") {
-		return governance.Problem("invalid")
+		return contracts.Invalid("storageKey", "key", "")
 	}
 	root, err := l.open(ctx, p)
 	if err != nil {
@@ -211,7 +224,7 @@ func (l Local) ClearTemporary(ctx context.Context, p Profile, key string) error 
 }
 func (l Local) Delete(ctx context.Context, p Profile, key string) error {
 	if !filepath.IsLocal(key) || strings.ContainsAny(key, "/\\") {
-		return governance.Problem("invalid")
+		return contracts.Invalid("storageKey", "key", "")
 	}
 	root, err := l.open(ctx, p)
 	if err != nil {

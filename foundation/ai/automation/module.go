@@ -332,7 +332,7 @@ func location(name string) (*time.Location, error) {
 	}
 	loc, err := time.LoadLocation(name)
 	if err != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("format", "timezone", "IANA time zone")
 	}
 	return loc, nil
 }
@@ -527,7 +527,7 @@ func (m *Module) setEnabled(ctx context.Context, tx pgx.Tx, in contracts.Input) 
 	if enabled {
 		loc, err := time.LoadLocation(current.Timezone)
 		if err != nil {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("format", "timezone", "IANA time zone")
 		}
 		next, ok := NextOccurrence(current.ScheduleKind, current.RunAt.Time, loc, time.Now().UTC(), scheduleDayInt(current.ScheduleDay))
 		if !ok {
@@ -685,7 +685,7 @@ func scheduleSpec(in contracts.Input, loc *time.Location) (ScheduleSpec, error) 
 		}
 		spec.Minute = minute
 		if raw, ok := in["second"].(string); ok && raw != "" {
-			second, err := intInRange(raw, 0, 59)
+			second, err := intInRange("second", raw, 0, 59)
 			if err != nil {
 				return spec, err
 			}
@@ -718,13 +718,13 @@ func scheduleSpec(in contracts.Input, loc *time.Location) (ScheduleSpec, error) 
 func parseClock(value string) (int, int, error) {
 	parts := strings.Split(value, ":")
 	if len(parts) != 2 {
-		return 0, 0, contracts.Problem("invalid")
+		return 0, 0, contracts.Invalid("format", "time", "HH:MM")
 	}
-	hour, err := intInRange(parts[0], 0, 23)
+	hour, err := intInRange("time.hour", parts[0], 0, 23)
 	if err != nil {
 		return 0, 0, err
 	}
-	minute, err := intInRange(parts[1], 0, 59)
+	minute, err := intInRange("time.minute", parts[1], 0, 59)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -734,19 +734,25 @@ func parseClock(value string) (int, int, error) {
 func enumInt(in contracts.Input, key string, low, high int) (*int, error) {
 	value, ok := in[key].(string)
 	if !ok || value == "" {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("required", key, "")
 	}
-	number, err := intInRange(value, low, high)
+	number, err := intInRange(key, value, low, high)
 	if err != nil {
 		return nil, err
 	}
 	return &number, nil
 }
 
-func intInRange(value string, low, high int) (int, error) {
+func intInRange(field, value string, low, high int) (int, error) {
 	number, err := strconv.Atoi(value)
-	if err != nil || number < low || number > high {
-		return 0, contracts.Problem("invalid")
+	if err != nil {
+		return 0, contracts.Invalid("type", field, "integer")
+	}
+	if number < low {
+		return 0, contracts.Invalid("minimum", field, strconv.Itoa(low))
+	}
+	if number > high {
+		return 0, contracts.Invalid("maximum", field, strconv.Itoa(high))
 	}
 	return number, nil
 }

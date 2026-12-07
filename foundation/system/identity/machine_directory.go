@@ -49,8 +49,11 @@ func (s *Service) listMachineCredentials(ctx context.Context, input contracts.In
 		After     string
 	}
 	var after pgtype.UUID
-	if err = contracts.Bind(input, &request); err != nil || request.After != "" && after.Scan(request.After) != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if request.After != "" && after.Scan(request.After) != nil {
+		return contracts.Output{}, invalid("format", "after", "UUID")
 	}
 	rows, err := s.repo.q.IAMListMachineCredentials(ctx, dbgen.IAMListMachineCredentialsParams{TenantID: actor.TenantID, AccountID: request.AccountID, AfterID: after})
 	if err != nil {
@@ -86,9 +89,14 @@ func (s *Service) listAgentDelegations(ctx context.Context, input contracts.Inpu
 	}
 	var request struct{ After string }
 	var after, binding pgtype.UUID
-	if err = contracts.Bind(input, &request); err != nil || request.After != "" && after.Scan(request.After) != nil ||
-		actor.IdentityBindingID != "" && binding.Scan(actor.IdentityBindingID) != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if request.After != "" && after.Scan(request.After) != nil {
+		return contracts.Output{}, invalid("format", "after", "UUID")
+	}
+	if actor.IdentityBindingID != "" && binding.Scan(actor.IdentityBindingID) != nil {
+		return contracts.Output{}, invalid("format", "bindingId", "UUID")
 	}
 	rows, err := s.repo.q.IAMListOwnAgentDelegations(ctx, dbgen.IAMListOwnAgentDelegationsParams{
 		TenantID: actor.TenantID, AccountID: actor.Account.ID, BindingID: binding, AfterID: after,

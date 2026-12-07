@@ -135,6 +135,22 @@ body {
   margin-left: auto;
   color: var(--app-muted);
 }
+.console-workspaces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px;
+  margin-bottom: 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+}
+.console-workspaces button {
+  height: 32px;
+  padding-inline: 4px;
+  font-size: 11px;
+  line-height: 1.15;
+  white-space: normal;
+}
 .console-nav {
   display: flex;
   flex-direction: column;
@@ -144,15 +160,12 @@ body {
   overflow-y: auto;
   scrollbar-width: none;
 }
-.nav-section-label {
-  font-size: 10px;
+.console-nav-empty {
+  margin: 0;
+  padding: 8px 4px;
   color: var(--app-muted);
-  font-weight: 450;
-  padding: 4px 10px 8px;
-  letter-spacing: 0.2px;
-}
-.second-label {
-  margin-top: 22px;
+  text-align: center;
+  font-size: 11px;
 }
 .console-nav a {
   display: flex;
@@ -446,6 +459,10 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
+}
+/* Older workspace routes render the heading and body as block siblings. */
+.workspace-tab > .admin-page-heading:has(~ :not([hidden])),
+.sc-content > .admin-page-heading:has(~ :not([hidden])) {
   margin-block-end: 8px;
 }
 .admin-page-heading h1 {
@@ -1451,6 +1468,9 @@ body {
 .permission-detail > .entity-form {
   padding: 20px 24px 0;
 }
+.permission-detail > .entity-form:not(:has(> .editor-footer)) {
+  padding-bottom: 20px;
+}
 .permission-detail .editor-footer {
   margin: 24px -24px 0;
   padding: 17px 24px;
@@ -1981,10 +2001,11 @@ body {
 .navigation-collapsed .sidebar-profile > svg {
   display: none;
 }
-.navigation-collapsed .nav-section-label {
-  font-size: 0;
-  height: 15px;
-  padding: 0;
+.navigation-collapsed .console-workspaces {
+  grid-template-columns: 1fr;
+}
+.navigation-collapsed .console-workspaces span {
+  display: none;
 }
 .navigation-collapsed .console-nav a {
   justify-content: center;
@@ -2582,10 +2603,11 @@ body {
   .sidebar-profile > svg {
     display: none;
   }
-  .nav-section-label {
-    font-size: 0;
-    height: 15px;
-    padding: 0;
+  .console-workspaces {
+    grid-template-columns: 1fr;
+  }
+  .console-workspaces span {
+    display: none;
   }
   .console-nav a {
     justify-content: center;
@@ -2919,15 +2941,23 @@ body {
     display: none;
   }
 }
+.permission-matrix-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
 .permission-matrix-hint,
 .permission-matrix-status {
   margin: 0;
-  padding: 10px 15px;
   font-size: 10px;
   line-height: 1.7;
   color: var(--app-muted);
 }
 .permission-matrix-status {
+  padding: 10px 15px;
   border-top: 1px solid var(--app-line);
   background: var(--app-subtle);
   color: var(--app-ink);
@@ -2974,6 +3004,19 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+}
+.permission-group-label
+  [data-slot="checkbox-indicator"][data-indeterminate]
+  > svg {
+  display: none;
+}
+.permission-group-label
+  [data-slot="checkbox-indicator"][data-indeterminate]::before {
+  content: "";
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 .permission-selection-count {
   flex: 0 0 100%;

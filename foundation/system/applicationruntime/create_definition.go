@@ -11,6 +11,7 @@ import (
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/identity"
+	"horizon/internal/layoutschema"
 	"horizon/internal/repository/dbgen"
 	"regexp"
 	"strings"
@@ -32,11 +33,15 @@ func (m *Module) createDefinitionEntry() registry.Entry {
 		}
 		slug := in["slug"].(string)
 		if !slugPattern.MatchString(slug) {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_slug", "slug", "")
 		}
-		app, err := decodeDefinition([]byte(in["definition"].(string)))
+		definition := []byte(in["definition"].(string))
+		app, err := decodeDefinition(definition)
 		if err != nil {
 			return contracts.Output{}, err
+		}
+		if err := layoutschema.ValidateApplication(definition); err != nil {
+			return contracts.Output{}, contracts.Invalid("page_layout_schema", "definition.protocol.pages", "")
 		}
 		id := make([]byte, 16)
 		if _, err = rand.Read(id); err != nil {
@@ -56,6 +61,9 @@ func (m *Module) createDefinitionEntry() registry.Entry {
 		if app.Protocol == nil {
 			return contracts.Output{}, contracts.Problem("schema_version_unsupported")
 		}
+		if err := ar.RequireCurrentPageLayouts(nil, app.Protocol); err != nil {
+			return contracts.Output{}, err
+		}
 		app.Protocol.SchemaVersion = "3.0"
 		app.Protocol.RuntimeCompatibility = "3.0"
 		app.Protocol.ID = app.ID
@@ -70,7 +78,7 @@ func (m *Module) createDefinitionEntry() registry.Entry {
 		}
 		for _, page := range app.Protocol.Pages {
 			if page.Route != app.Route && !strings.HasPrefix(page.Route, app.Route+"/") {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("runtime_route_root", "page.route", "")
 			}
 		}
 		rootPage := ""
@@ -82,7 +90,7 @@ func (m *Module) createDefinitionEntry() registry.Entry {
 			}
 		}
 		if rootPage == "" {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("runtime_root_page", "pages", "")
 		}
 		if len(app.Navigation) == 0 {
 			app.Navigation = []ar.Navigation{{PageID: rootPage, LabelKey: app.LabelKey, Icon: "boxes"}}

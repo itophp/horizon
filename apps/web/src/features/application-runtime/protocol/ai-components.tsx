@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Collapsible,
@@ -25,6 +27,7 @@ export const quotaExhausted = "ai_quota_exhausted";
 export const modelImageUnsupported = "ai_model_image_unsupported";
 export const attachmentInvalid = "ai_attachment_invalid";
 type AnalysisResult = RuntimeAIResult & {
+  error?: ApiError;
   quotaExhausted?: boolean;
   invocationId?: string;
 };
@@ -49,23 +52,17 @@ export async function requestAI(
   input: RecordData,
 ) {
   let result: AIGeneration | undefined;
-  let errorCode: string | undefined;
+  let error: ApiError | undefined;
   const succeeded = await emit(event, input, {
     ephemeral: true,
-    onError: (code) => {
-      errorCode = code;
+    onError: (code, cause) => {
+      error = cause ?? new ApiError(code, 400);
     },
     onAIResult: (data, reference) => {
       result = { data, ...reference };
     },
   });
-  if (
-    errorCode === quotaExhausted ||
-    errorCode === attachmentInvalid ||
-    errorCode === modelImageUnsupported ||
-    errorCode === "ai_pdf_unavailable"
-  )
-    throw new Error(errorCode);
+  if (error) throw error;
   return succeeded ? result : undefined;
 }
 
@@ -103,7 +100,9 @@ export function AIResult({
     return (
       <span className="inline-flex items-center gap-2">
         <span role="status">
-          {t(value.quotaExhausted ? "ai.quotaExhausted" : "ai.failed")}
+          {value.error && !value.quotaExhausted
+            ? errorText(value.error, t)
+            : t(value.quotaExhausted ? "ai.quotaExhausted" : "ai.failed")}
         </span>
         {retry && !value.quotaExhausted && (
           <Button type="button" variant="outline" size="sm" onClick={retry}>
@@ -228,6 +227,7 @@ export function useAIAnalysis(emit: AIEmitter, componentId?: string) {
     } catch (error) {
       result = {
         status: "failed",
+        error: error instanceof ApiError ? error : undefined,
         quotaExhausted:
           error instanceof Error && error.message === quotaExhausted,
       };

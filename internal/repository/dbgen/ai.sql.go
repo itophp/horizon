@@ -220,7 +220,7 @@ func (q *Queries) AIFindApprovalContinuation(ctx context.Context, arg AIFindAppr
 	return id, err
 }
 
-const aIFinishRun = `-- name: AIFinishRun :exec
+const aIFinishRun = `-- name: AIFinishRun :execrows
 UPDATE ai_runs
 SET status = $3, answer = $4, error_code = $5,
     tool_calls = $6, prompt_tokens = $7,
@@ -241,8 +241,8 @@ type AIFinishRunParams struct {
 	DurationMs       int32
 }
 
-func (q *Queries) AIFinishRun(ctx context.Context, arg AIFinishRunParams) error {
-	_, err := q.db.Exec(ctx, aIFinishRun,
+func (q *Queries) AIFinishRun(ctx context.Context, arg AIFinishRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aIFinishRun,
 		arg.TenantID,
 		arg.ID,
 		arg.Status,
@@ -253,7 +253,10 @@ func (q *Queries) AIFinishRun(ctx context.Context, arg AIFinishRunParams) error 
 		arg.CompletionTokens,
 		arg.DurationMs,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const aIGetConversation = `-- name: AIGetConversation :one
@@ -306,6 +309,10 @@ func (q *Queries) AIGetConversation(ctx context.Context, arg AIGetConversationPa
 const aIGetRun = `-- name: AIGetRun :one
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
+       COALESCE((SELECT e.payload -> 'issue' FROM ai_run_events e
+                 WHERE ai_runs.status IN ('failed', 'cancelled') AND e.tenant_id = ai_runs.tenant_id
+                 AND e.run_id = ai_runs.id AND e.event_type = 'RUN_ERROR'
+                 ORDER BY e.sequence DESC LIMIT 1), 'null'::jsonb)::jsonb AS issue,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id
 FROM ai_runs
@@ -336,6 +343,7 @@ type AIGetRunRow struct {
 	PromptTokens       int32
 	CompletionTokens   int32
 	DurationMs         int32
+	Issue              []byte
 	TraceID            string
 	Context            []byte
 	Origin             string
@@ -368,6 +376,7 @@ func (q *Queries) AIGetRun(ctx context.Context, arg AIGetRunParams) (AIGetRunRow
 		&i.PromptTokens,
 		&i.CompletionTokens,
 		&i.DurationMs,
+		&i.Issue,
 		&i.TraceID,
 		&i.Context,
 		&i.Origin,
@@ -483,6 +492,10 @@ func (q *Queries) AIListConversations(ctx context.Context, arg AIListConversatio
 const aIListRuns = `-- name: AIListRuns :many
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
+       COALESCE((SELECT e.payload -> 'issue' FROM ai_run_events e
+                 WHERE ai_runs.status IN ('failed', 'cancelled') AND e.tenant_id = ai_runs.tenant_id
+                 AND e.run_id = ai_runs.id AND e.event_type = 'RUN_ERROR'
+                 ORDER BY e.sequence DESC LIMIT 1), 'null'::jsonb)::jsonb AS issue,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at
 FROM ai_runs
@@ -515,6 +528,7 @@ type AIListRunsRow struct {
 	PromptTokens       int32
 	CompletionTokens   int32
 	DurationMs         int32
+	Issue              []byte
 	TraceID            string
 	Context            []byte
 	Origin             string
@@ -552,6 +566,7 @@ func (q *Queries) AIListRuns(ctx context.Context, arg AIListRunsParams) ([]AILis
 			&i.PromptTokens,
 			&i.CompletionTokens,
 			&i.DurationMs,
+			&i.Issue,
 			&i.TraceID,
 			&i.Context,
 			&i.Origin,
@@ -576,6 +591,10 @@ func (q *Queries) AIListRuns(ctx context.Context, arg AIListRunsParams) ([]AILis
 const aIListSessionRuns = `-- name: AIListSessionRuns :many
 SELECT id, account_id, department_id, session_id, agent, model, instruction_version, question,
        answer, status, error_code, tool_calls, prompt_tokens, completion_tokens, duration_ms,
+       COALESCE((SELECT e.payload -> 'issue' FROM ai_run_events e
+                 WHERE ai_runs.status IN ('failed', 'cancelled') AND e.tenant_id = ai_runs.tenant_id
+                 AND e.run_id = ai_runs.id AND e.event_type = 'RUN_ERROR'
+                 ORDER BY e.sequence DESC LIMIT 1), 'null'::jsonb)::jsonb AS issue,
        trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id,
        created_at, finished_at, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id,
        EXISTS (SELECT 1 FROM orch_checkpoints c WHERE c.tenant_id = ai_runs.tenant_id
@@ -613,6 +632,7 @@ type AIListSessionRunsRow struct {
 	PromptTokens       int32
 	CompletionTokens   int32
 	DurationMs         int32
+	Issue              []byte
 	TraceID            string
 	Context            []byte
 	Origin             string
@@ -658,6 +678,7 @@ func (q *Queries) AIListSessionRuns(ctx context.Context, arg AIListSessionRunsPa
 			&i.PromptTokens,
 			&i.CompletionTokens,
 			&i.DurationMs,
+			&i.Issue,
 			&i.TraceID,
 			&i.Context,
 			&i.Origin,
@@ -764,6 +785,30 @@ func (q *Queries) AISetConversationArchived(ctx context.Context, arg AISetConver
 		arg.Archived,
 	)
 	return err
+}
+
+const aISetRunFailureIssue = `-- name: AISetRunFailureIssue :execrows
+UPDATE ai_run_events AS terminal SET payload = jsonb_set(terminal.payload, '{issue}', $1::jsonb)
+WHERE terminal.tenant_id = $2 AND terminal.run_id = $3 AND terminal.sequence = (
+    SELECT e.sequence FROM ai_run_events e WHERE e.tenant_id = terminal.tenant_id AND e.run_id = terminal.run_id AND e.event_type = 'RUN_ERROR'
+    ORDER BY e.sequence DESC LIMIT 1
+)
+`
+
+type AISetRunFailureIssueParams struct {
+	Issue    []byte
+	TenantID string
+	RunID    int64
+}
+
+// A status transition creates the terminal event in a database trigger. Record
+// its public issue in the same transaction, before any reader can see the run.
+func (q *Queries) AISetRunFailureIssue(ctx context.Context, arg AISetRunFailureIssueParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aISetRunFailureIssue, arg.Issue, arg.TenantID, arg.RunID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const aISetRunStatus = `-- name: AISetRunStatus :exec

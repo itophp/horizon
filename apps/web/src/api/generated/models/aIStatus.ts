@@ -5,11 +5,13 @@
  * Application infrastructure and technical demonstrations
  * OpenAPI spec version: 0.0.1
  */
+import type { AIWorkbenchAgent } from "./aIWorkbenchAgent";
 
 /**
  * Runtime availability and quality snapshot. Credentials and endpoints are never returned.
  */
 export interface AIStatus {
+  agents?: AIWorkbenchAgent[];
   averageDurationMs: number;
   capabilityCount: number;
   completionRate: number;

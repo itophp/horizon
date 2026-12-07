@@ -38,6 +38,8 @@ import {
   useAdminData,
   EditorDialog,
   ErrorBanner,
+  importRowErrorText,
+  firstFormError,
   Loading,
 } from "@/features/identity/shared";
 import { Input } from "@/components/ui/input";
@@ -283,6 +285,7 @@ const dictionarySchema = z.object({
   items: z.array(itemSchema).max(10000),
   reason: z.string().trim().min(5),
 });
+
 function DictionaryForm({
   target,
   detail,
@@ -292,7 +295,7 @@ function DictionaryForm({
   detail?: DictionaryDetail;
   onSaved?: (id: number) => void;
 }) {
-  const { t } = useTranslation("governance");
+  const { t, i18n } = useTranslation("governance");
   const session = useSession();
   const { data: admin } = useAdminData();
   const task = useGovTask();
@@ -301,7 +304,12 @@ function DictionaryForm({
   // Creating and editing both save a draft of the dictionary definition.
   const writable = session.permissions.includes("dictionary.draft.create");
   const form = useForm({
-    resolver: zodResolver(dictionarySchema),
+    resolver: zodResolver(dictionarySchema, {
+      error:
+        i18n.resolvedLanguage === "zh-CN"
+          ? z.locales.zhCN().localeError
+          : z.locales.en().localeError,
+    }),
     defaultValues: {
       code: d?.code ?? "",
       nameEn: d?.nameEn ?? "",
@@ -582,9 +590,9 @@ function DictionaryForm({
           </Button>
         </div>
       )}
-      {Object.keys(form.formState.errors).length > 0 && (
-        <FieldError className="field-error">{t("invalid")}</FieldError>
-      )}
+      <FieldError className="field-error">
+        {firstFormError(form.formState.errors)}
+      </FieldError>
       {task.error && <ErrorBanner error={task.error} />}{" "}
       {task.isSuccess && <p role="status">{t("saved")}</p>}
     </form>
@@ -724,20 +732,16 @@ function ImportDialog({
             </p>
             {preview.errors.length > 0 ? (
               <FieldError render={<ul />} className="field-error">
-                {preview.errors.map((message, i) => {
-                  const [row, field, reason] = message.split(":");
-                  return (
-                    <li key={i}>
-                      {t("importError", {
-                        row,
-                        field,
-                        reason: t(`importErrors.${reason}`, {
-                          defaultValue: t("invalid"),
-                        }),
-                      })}
-                    </li>
-                  );
-                })}
+                {preview.errors.map((message, i) => (
+                  <li key={i}>
+                    {importRowErrorText(
+                      message,
+                      "governance:importError",
+                      "governance:importErrors.",
+                      t,
+                    )}
+                  </li>
+                ))}
               </FieldError>
             ) : (
               <div className="gov-import-preview">
@@ -758,7 +762,12 @@ function ImportDialog({
         </label>
         {Object.keys(form.formState.errors).length > 0 && (
           <Alert variant="destructive">
-            {t(form.formState.errors.root?.message ?? "invalid")}
+            {form.formState.errors.root?.message
+              ? t(form.formState.errors.root.message)
+              : t("admin:errors.issue.minLength", {
+                  field: t("reason"),
+                  constraint: "5",
+                })}
           </Alert>
         )}
         {task.error && <ErrorBanner error={task.error} />}

@@ -193,7 +193,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 	var version int64
 	if action == "create" {
 		if !planID.MatchString(id) {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("planIdFormat", "planId", "")
 		}
 		if err = q.ExecutionPlanLock(ctx, p.TenantID+":"+id); err != nil {
 			return contracts.Output{}, err
@@ -210,7 +210,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 			mode = "graph"
 			ref, _ = in["graphRef"].(string)
 			if _, conflict := in["workflowRef"]; conflict {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("planModeReference", "workflowRef", "")
 			}
 			if m.ValidateGraph == nil {
 				return contracts.Output{}, contracts.Problem("unavailable")
@@ -221,7 +221,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 			}
 		} else if in["mode"] == "workflow" {
 			if _, conflict := in["graphRef"]; conflict {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("planModeReference", "graphRef", "")
 			}
 			mode = "workflow"
 			ref, _ = in["workflowRef"].(string)
@@ -234,10 +234,10 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 			}
 		} else {
 			if _, provided := in["workflowRef"]; provided {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("planModeReference", "workflowRef", "")
 			}
 			if _, provided := in["graphRef"]; provided {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("planModeReference", "graphRef", "")
 			}
 		}
 		version, err = q.ExecutionCreateDraft(ctx, dbgen.ExecutionCreateDraftParams{TenantID: p.TenantID, PlanID: id, Capability: d.Name, CapabilityVersion: d.Version, Name: fmt.Sprint(in["name"]), Mode: mode, WorkflowHash: hash, ImplementationRef: ref, ContractHash: executionplan.ContractHash(d), CreatedBy: p.Account.ID})
@@ -255,7 +255,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 			return contracts.Output{}, e
 		}
 		if plan.Capability != d.Name || plan.CapabilityVersion != d.Version || !executionplan.Executable(plan, d) || plan.ContractHash != executionplan.ContractHash(d) {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("planIncompatible", "", "")
 		}
 		if action == "bind" || action == "rollback" {
 			if err = q.ExecutionPlanLock(ctx, p.TenantID+":execution-bindings"); err != nil {
@@ -271,7 +271,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 				return contracts.Output{}, e
 			}
 			if hash != plan.WorkflowHash {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("planHash", "", "")
 			}
 		}
 		if plan.Mode == "graph" {
@@ -283,7 +283,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 				return contracts.Output{}, e
 			}
 			if hash != plan.WorkflowHash {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("planHash", "", "")
 			}
 		}
 		var changed int64
@@ -333,14 +333,14 @@ func integer(value any) (int64, error) {
 		n = v
 	case float64:
 		if v < 0 || v > 9007199254740991 || float64(int64(v)) != v {
-			return 0, contracts.Problem("invalid")
+			return 0, contracts.Invalid("revisionInteger", "", "")
 		}
 		n = int64(v)
 	default:
-		return 0, contracts.Problem("invalid")
+		return 0, contracts.Invalid("type", "revision", "integer")
 	}
 	if n < 0 {
-		return 0, contracts.Problem("invalid")
+		return 0, contracts.Invalid("minimum", "revision", "0")
 	}
 	return n, nil
 }

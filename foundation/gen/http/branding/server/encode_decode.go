@@ -125,3 +125,16 @@ func marshalBrandingConfigEntryToConfigEntryResponseBody(v *branding.ConfigEntry
 
 	return res
 }
+
+// marshalBrandingValidationIssueToValidationIssueResponseBody builds a value
+// of type *ValidationIssueResponseBody from a value of type
+// *branding.ValidationIssue.
+func marshalBrandingValidationIssueToValidationIssueResponseBody(v *branding.ValidationIssue) *ValidationIssueResponseBody {
+	res := &ValidationIssueResponseBody{
+		Reason:     v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}

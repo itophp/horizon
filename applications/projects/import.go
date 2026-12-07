@@ -110,7 +110,7 @@ func (m *Module) extractImport(ctx context.Context, in contracts.Input) (contrac
 		return contracts.Output{}, err
 	}
 	if parsed.Status != contracts.StatusSucceeded {
-		return contracts.Output{}, contracts.Problem(parsed.ErrorCode)
+		return contracts.Output{}, parsed.Problem()
 	}
 	sheet, ok := parsed.Data.(workbook.Result)
 	if !ok {

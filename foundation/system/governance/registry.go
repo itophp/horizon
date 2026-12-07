@@ -1,6 +1,9 @@
 package governance
 
 import (
+	"horizon/foundation/kernel/capability/contracts"
+	"strconv"
+
 	"encoding/json"
 	"net/mail"
 	"net/url"
@@ -172,116 +175,135 @@ func Has(values []string, value string) bool {
 var placeholder = regexp.MustCompile(`\{\{([^{}]+)\}\}`)
 
 func (d Definition) Validate(raw string) error {
+	field := d.Key
+	if _, name, custom := customModelField(d.Key); custom {
+		field = "aiModels.custom." + name
+	}
+	invalid := func(reason, constraint string) error { return contracts.Invalid(reason, field, constraint) }
+
 	if !json.Valid([]byte(raw)) || strings.TrimSpace(raw) == "null" {
-		return Problem("invalid")
+		return invalid("setting_json_required", "")
 	}
 	switch d.Kind {
 	case "string", "enum", "secret":
 		var v string
 		if err := json.Unmarshal([]byte(raw), &v); err != nil {
-			return Problem("invalid")
+			return invalid("type", "string")
 		}
-		if len([]rune(v)) < int(d.Min) || len([]rune(v)) > int(d.Max) && d.Max > 0 {
-			return Problem("invalid")
+		if len([]rune(v)) < int(d.Min) {
+			return invalid("minLength", strconv.FormatInt(d.Min, 10))
+		}
+		if len([]rune(v)) > int(d.Max) && d.Max > 0 {
+			return invalid("maxLength", strconv.FormatInt(d.Max, 10))
 		}
 		modelSelection := d.Key == "aiModels.default" || strings.HasPrefix(d.Key, "aiModels.route.") || d.Key == KnowledgeEmbeddingProfileKey
 		modelProtocol := strings.HasPrefix(d.Key, "aiModels.") && strings.HasSuffix(d.Key, ".protocol")
 		if d.Kind == "enum" && !Has(d.Choices, v) &&
 			!(modelSelection && isModelProfile(v)) && !(modelProtocol && Has(modelProtocols, v)) {
-			return Problem("invalid")
+			return invalid("invalid_enum_value", "")
 		}
 		if strings.HasPrefix(d.Key, "smtp.") && strings.ContainsAny(v, "\r\n\x00") {
-			return Problem("invalid")
+			return invalid("setting_control_character", "")
 		}
 		if d.Key == "smtp.from" && v != "" {
 			if _, err := mail.ParseAddress(v); err != nil {
-				return Problem("invalid")
+				return invalid("format", "email")
 			}
 		}
 		if d.Key == "display.timezone" {
 			if _, err := time.LoadLocation(v); err != nil {
-				return Problem("invalid")
+				return invalid("format", "IANA time zone")
 			}
 		}
 		if d.Key == "storage.directory" && (filepath.IsAbs(v) || !filepath.IsLocal(v) || strings.ContainsAny(v, "\\\x00")) {
-			return Problem("invalid")
+			return invalid("storage_relative_directory", "")
 		}
 		if d.Key == "storage.baseUrl" && v != "" {
 			u, err := url.Parse(v)
 			if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") {
-				return Problem("invalid")
+				return invalid("setting_url", "")
 			}
 		}
 		managedModel := strings.HasPrefix(d.Key, "aiModels.")
 		if managedModel && strings.HasSuffix(d.Key, ".providerId") && !modelProviderID.MatchString(v) {
-			return Problem("invalid")
+			return invalid("model_provider_id", "")
 		}
 		if managedModel && (strings.TrimSpace(v) != v || strings.ContainsAny(v, "\r\n\x00")) {
-			return Problem("invalid")
+			return invalid("model_whitespace", "")
 		}
 		modelEndpoint := managedModel && (strings.HasSuffix(d.Key, ".baseUrl") || strings.HasSuffix(d.Key, ".responsesBaseUrl"))
 		if (modelEndpoint || d.Key == "assistant.baseUrl") && v != "" || d.Key == "agent.baseUrl" || d.Key == "knowledge.embedding.baseUrl" {
 			u, err := url.Parse(v)
 			if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || strings.ContainsAny(v, "\r\n\x00\t ") {
-				return Problem("invalid")
+				return invalid("setting_url", "")
 			}
 			// The server calls this endpoint with its own credential, so only TLS
 			// endpoints are reachable; plain HTTP stays limited to loopback testing.
 			loopback := u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"
 			if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
-				return Problem("invalid")
+				return invalid("https_required", "")
 			}
 		}
 		if strings.HasPrefix(d.Key, "templates.") {
 			for _, m := range placeholder.FindAllStringSubmatch(v, -1) {
 				if !Has([]string{"applicant", "department", "requestId", "status", "link"}, m[1]) {
-					return Problem("invalid")
+					return invalid("setting_placeholder", "")
 				}
 			}
 			if strings.HasSuffix(d.Key, ".subject") && strings.ContainsAny(v, "\r\n") {
-				return Problem("invalid")
+				return invalid("setting_single_line", "")
 			}
 		}
 	case "integer":
 		var v int64
-		if err := json.Unmarshal([]byte(raw), &v); err != nil || v < d.Min || v > d.Max {
-			return Problem("invalid")
+		if err := json.Unmarshal([]byte(raw), &v); err != nil {
+			return invalid("type", "integer")
+		}
+		if v < d.Min {
+			return invalid("minimum", strconv.FormatInt(d.Min, 10))
+		}
+		if v > d.Max {
+			return invalid("maximum", strconv.FormatInt(d.Max, 10))
 		}
 	case "boolean":
 		var v bool
 		if err := json.Unmarshal([]byte(raw), &v); err != nil {
-			return Problem("invalid")
+			return invalid("type", "boolean")
 		}
 	case "set":
 		var v []string
 		if err := json.Unmarshal([]byte(raw), &v); err != nil || v == nil || len(v) == 0 {
-			return Problem("invalid")
+			return invalid("setting_string_list", "")
 		}
 		seen := map[string]bool{}
 		for _, a := range v {
-			if seen[a] || !Has(d.Choices, a) {
-				return Problem("invalid")
+			if seen[a] {
+				return invalid("setting_duplicate_item", "")
+			}
+			if !Has(d.Choices, a) {
+				return invalid("enum", strings.Join(d.Choices, ", "))
 			}
 			seen[a] = true
 		}
 	case "minutes":
 		var v []int
 		if err := json.Unmarshal([]byte(raw), &v); err != nil || v == nil || len(v) == 0 {
-			return Problem("invalid")
+			return invalid("setting_minutes_list", "")
 		}
 		seen := map[int]bool{}
 		for _, a := range v {
-			if seen[a] || !ValidMinutes(a) {
-				return Problem("invalid")
+			if seen[a] {
+				return invalid("setting_duplicate_item", "")
+			}
+			if !ValidMinutes(a) {
+				return invalid("enum", "30, 60, 120, 240, 480, 1440, 4320, 10080")
 			}
 			seen[a] = true
 		}
 	default:
-		return Problem("invalid")
+		return invalid("unsupportedSchema", "")
 	}
-	if raw == "null" {
-		return Problem("invalid")
-	}
+
 	return nil
 }
 func ValidMinutes(v int) bool {

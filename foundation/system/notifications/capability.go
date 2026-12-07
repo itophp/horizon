@@ -110,7 +110,7 @@ func (s *Service) sendDefinition() contracts.Definition {
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{SentEvent}, Executor: "go:notification.send",
-		Tags: []string{"notification", "write", "agent"},
+		Tags: []string{"notification", "write", "agent", contracts.TagWorkbenchWrite},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"targets": targetsSchema(),
 			"title":   contracts.Str(1, 200),

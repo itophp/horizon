@@ -17,16 +17,35 @@ import (
 func validateMailboxInput(in *OnboardInput) error {
 	address, err := mail.ParseAddress(in.EmailAddress)
 	if err != nil || address.Address == "" || strings.ContainsAny(in.EmailAddress, "\r\n") {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("format", "emailAddress", "email")
 	}
 	in.EmailAddress = strings.ToLower(address.Address)
-	if in.Password == "" || in.SMTPHost == "" ||
-		in.SMTPPort < 1 || in.SMTPPort > 65535 ||
-		(in.SMTPTLS != "starttls" && in.SMTPTLS != "tls") {
-		return contracts.Problem("invalid")
+	if in.Password == "" {
+		return contracts.Invalid("required", "password", "")
 	}
-	if !headerSafe(in.Name, in.EmailAddress, in.SMTPHost, in.SMTPUsername) {
-		return contracts.Problem("invalid")
+	if in.SMTPHost == "" {
+		return contracts.Invalid("required", "smtpHost", "")
+	}
+	if in.SMTPPort < 1 {
+		return contracts.Invalid("minimum", "smtpPort", "1")
+	}
+	if in.SMTPPort > 65535 {
+		return contracts.Invalid("maximum", "smtpPort", "65535")
+	}
+	if in.SMTPTLS != "starttls" && in.SMTPTLS != "tls" {
+		return contracts.Invalid("enum", "smtpTls", "tls, starttls")
+	}
+	if !headerSafe(in.Name) {
+		return contracts.Invalid("mailHeader", "name", "")
+	}
+	if !headerSafe(in.EmailAddress) {
+		return contracts.Invalid("mailHeader", "emailAddress", "")
+	}
+	if !headerSafe(in.SMTPHost) {
+		return contracts.Invalid("mailHeader", "smtpHost", "")
+	}
+	if !headerSafe(in.SMTPUsername) {
+		return contracts.Invalid("mailHeader", "smtpUsername", "")
 	}
 	if in.SMTPUsername == "" {
 		in.SMTPUsername = in.EmailAddress
@@ -232,16 +251,22 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 		return contracts.Output{}, err
 	}
 	address, err := mail.ParseAddress(payload.EmailAddress)
-	if err != nil || address.Address == "" || strings.ContainsAny(payload.Name+payload.EmailAddress, "\r\n") {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if err != nil || address.Address == "" || strings.ContainsAny(payload.EmailAddress, "\r\n") {
+		return contracts.Output{}, contracts.Invalid("format", "emailAddress", "email")
+	}
+	if strings.ContainsAny(payload.Name, "\r\n") {
+		return contracts.Output{}, contracts.Invalid("mailHeader", "name", "")
 	}
 	payload.EmailAddress = strings.ToLower(address.Address)
 	legacyReceive := payload.Protocol == ""
 	if err = payload.ReceiveInput.normalize(payload.EmailAddress); err != nil {
 		return contracts.Output{}, err
 	}
-	if !headerSafe(payload.SMTPHost, payload.SMTPUsername) {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if !headerSafe(payload.SMTPHost) {
+		return contracts.Output{}, contracts.Invalid("mailHeader", "smtpHost", "")
+	}
+	if !headerSafe(payload.SMTPUsername) {
+		return contracts.Output{}, contracts.Invalid("mailHeader", "smtpUsername", "")
 	}
 	q := dbgen.New(tx)
 	if payload.DefaultSend {
@@ -281,7 +306,7 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 	for _, channel := range channels {
 		if channel.Direction == "receive" {
 			if legacyReceive && channel.Protocol != "pop3" {
-				return contracts.Output{}, contracts.Problem("invalid")
+				return contracts.Output{}, contracts.Invalid("legacyPop3", "receiveProtocol", "")
 			}
 			if err = maildb.New(tx).ReceiveSettingsUpdate(ctx, maildb.ReceiveSettingsUpdateParams{
 				TenantID: p.TenantID, MailboxID: payload.ID, OwnerAccountID: p.Account.ID, Protocol: payload.Protocol,
@@ -313,8 +338,11 @@ func (m *Module) replaceCredential(ctx context.Context, tx pgx.Tx, in contracts.
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
-	if payload.Password == "" || (payload.Purpose != "smtp" && payload.Purpose != "pop3" && payload.Purpose != "imap") {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if payload.Password == "" {
+		return contracts.Output{}, contracts.Invalid("required", "password", "")
+	}
+	if payload.Purpose != "smtp" && payload.Purpose != "pop3" && payload.Purpose != "imap" {
+		return contracts.Output{}, contracts.Invalid("enum", "purpose", "smtp, pop3, imap")
 	}
 	q := dbgen.New(tx)
 	channels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{TenantID: p.TenantID, MailboxID: payload.MailboxID, OwnerAccountID: p.Account.ID})

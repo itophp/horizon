@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/internal/repository/dbgen"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -85,8 +86,14 @@ func (s *Service) validateTemporary(ctx context.Context, p *Principal, grants []
 	for _, v := range policy.AllowedMinutes {
 		allowed = allowed || v == minutes
 	}
-	if !allowed || minutes > policy.MaximumMinutes || !validTemporaryMinutes(minutes) || len(grants) == 0 || len(grants) > 30 {
-		return problem("invalid")
+	if !allowed || minutes > policy.MaximumMinutes || !validTemporaryMinutes(minutes) {
+		return invalid("temporaryDuration", "minutes", "")
+	}
+	if len(grants) == 0 {
+		return invalid("minItems", "grants", "1")
+	}
+	if len(grants) > 30 {
+		return invalid("maxItems", "grants", "30")
 	}
 	if err := s.validateTenantGrants(grants); err != nil {
 		return err
@@ -94,7 +101,7 @@ func (s *Service) validateTemporary(ctx context.Context, p *Principal, grants []
 	for _, grant := range grants {
 		definition := s.permissionDefinition(grant.Permission)
 		if definition == nil || !definition.TemporaryEligible || (!definition.ScopeConfigurable && grant.Scope != "ALL") {
-			return problem("invalid")
+			return invalid("temporaryGrant", "grants", "")
 		}
 	}
 	return nil
@@ -109,8 +116,10 @@ func (s *Service) RequestTemporaryAccess(ctx context.Context, payload *genidenti
 	if err != nil {
 		return nil, safe(err)
 	}
-	if utf8.RuneCountInString(reason) < policy.ReasonMin || utf8.RuneCountInString(reason) > 500 {
-		return nil, problem("invalid")
+	if n := utf8.RuneCountInString(reason); n < policy.ReasonMin {
+		return nil, invalid("minLength", "reason", strconv.Itoa(policy.ReasonMin))
+	} else if n > 500 {
+		return nil, invalid("maxLength", "reason", "500")
 	}
 	if err = s.validateTemporary(ctx, p, payload.Grants, payload.Minutes); err != nil {
 		return nil, err
@@ -227,10 +236,10 @@ func (s *Service) ReviewTemporaryAccess(ctx context.Context, payload *genidentit
 		minutes = payload.Minutes
 		status = "approved"
 	} else if payload.Decision != "reject" {
-		return nil, problem("invalid")
+		return nil, invalid("enum", "decision", "approve, reject")
 	}
 	if len(payload.Note) > 2000 {
-		return nil, problem("invalid")
+		return nil, invalid("maxBytes", "note", "2000")
 	}
 	grantJSON, err := encodeTenantGrants(approved)
 	if err != nil {

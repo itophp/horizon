@@ -64,7 +64,7 @@ func (s *Service) listLoginAssociations(ctx context.Context, input contracts.Inp
 	}
 	var after pgtype.UUID
 	if raw, ok := input["after"].(string); ok && (after.Scan(raw) != nil || !after.Valid) {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, invalid("format", "after", "UUID")
 	}
 	rows, err := s.repo.q.IAMOwnLoginAssociations(ctx, dbgen.IAMOwnLoginAssociationsParams{LoginID: login, PrincipalID: subject, AfterID: after})
 	if err != nil {
@@ -133,11 +133,14 @@ func (s *Service) linkLoginAccount(ctx context.Context, tx pgx.Tx, input contrac
 		Realm, Factor, SecondaryFactor        *string
 	}
 	if err := contracts.Bind(input, &payload); err != nil {
-		return contracts.Output{}, problem("invalid")
+		return contracts.Output{}, err
 	}
 	username, realm := strings.ToLower(strings.TrimSpace(payload.Username)), authenticationRealm(payload.Realm)
-	if !invitationUsername.MatchString(username) || !loginRealmPattern.MatchString(realm) {
-		return contracts.Output{}, problem("invalid")
+	if !invitationUsername.MatchString(username) {
+		return contracts.Output{}, invalid("usernameFormat", "username", "")
+	}
+	if !loginRealmPattern.MatchString(realm) {
+		return contracts.Output{}, invalid("realmFormat", "realm", "")
 	}
 	q := dbgen.New(tx)
 	actor, login, subject, err := s.associationOwner(ctx, q, payload.Password, payload.Factor)
@@ -204,8 +207,11 @@ func (s *Service) unlinkLoginAccount(ctx context.Context, tx pgx.Tx, input contr
 		Factor       *string
 	}
 	var id pgtype.UUID
-	if err := contracts.Bind(input, &payload); err != nil || id.Scan(payload.ID) != nil || !id.Valid {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &payload); err != nil {
+		return contracts.Output{}, err
+	}
+	if id.Scan(payload.ID) != nil || !id.Valid {
+		return contracts.Output{}, invalid("format", "id", "UUID")
 	}
 	q := dbgen.New(tx)
 	_, login, subject, err := s.associationOwner(ctx, q, payload.Password, payload.Factor)

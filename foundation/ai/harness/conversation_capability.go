@@ -47,7 +47,7 @@ func deleteConversation(ctx context.Context, tx pgx.Tx, in contracts.Input) (con
 	}
 	sessionID := strings.TrimSpace(payload.SessionID)
 	if sessionID == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "sessionId", "")
 	}
 	q := dbgen.New(tx)
 	id, err := q.AILockConversationForDeletion(ctx, dbgen.AILockConversationForDeletionParams{

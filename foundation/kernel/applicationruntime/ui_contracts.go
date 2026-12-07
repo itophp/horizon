@@ -91,6 +91,15 @@ func builtinUIContracts() []UIContract {
 		if name == "grid" {
 			result[len(result)-1].Example = `{"type":"layout","layout":{"id":"summary","kind":"grid","props":{"gridColumns":12,"gap":"12px","responsive":{"lg":{"gridColumns":24}}},"children":[{"type":"layout","layout":{"id":"summary-item","kind":"grid","props":{"columnSpan":6,"responsive":{"lg":{"columnSpan":12}}},"children":[{"type":"component","component":{"id":"summary-title","kind":"text","version":"1.0","props":{"textKey":"runtime:total"}}}]}}]}}`
 		}
+		add(name, "layout", "", nil, marshal(LayoutPropsSchema(name)))
+		current := &result[len(result)-1]
+		current.Version = CurrentLayoutVersion
+		current.Description = "Set page.layoutVersion to " + CurrentLayoutVersion + ". Set gap on the container arranging sibling layouts; use 0 for flush siblings. Padding belongs to the container that owns the edge. Each responsive override inherits the base."
+		props := map[string]any{"gap": "16px", "responsive": map[string]any{"sm": map[string]any{"gap": "8px"}}}
+		if name == "stack" {
+			props["direction"], props["wrap"], props["justifyContent"] = "row", "wrap", "start"
+		}
+		current.Example = marshal(map[string]any{"type": "layout", "layout": map[string]any{"id": "section", "kind": name, "props": props}})
 	}
 	for _, item := range []struct {
 		name   string
@@ -263,7 +272,13 @@ func builtinUIContracts() []UIContract {
 	result[len(result)-1].Slots = []string{"content"}
 	result[len(result)-1].Description = "Externally controlled dialog. A user dismissal emits close and openChange with false."
 	for _, name := range []string{"layout-tabs", "layout-tab-panel"} {
-		add(name, "element", "data", nil, marshal(objectProps))
+		schema := objectProps
+		if name == "layout-tabs" {
+			schema = map[string]any{"type": "object", "additionalProperties": true, "properties": map[string]any{
+				"resetParams": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Query parameters cleared when the user selects another tab."},
+			}}
+		}
+		add(name, "element", "data", nil, marshal(schema))
 		result[len(result)-1].Slots = []string{"content"}
 	}
 	return appendShadcnUIContracts(result)

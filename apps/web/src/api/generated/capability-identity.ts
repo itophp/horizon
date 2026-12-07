@@ -356,11 +356,31 @@ export type IdentityDepartmentUpdateInput = {
 };
 export type IdentityDepartmentUpdateOutput = { id?: number };
 
+export type IdentityDepartmentMembershipAddInput = {
+  accountId: number;
+  departmentId: number;
+};
+export type IdentityDepartmentMembershipAddOutput = {
+  accountId: number;
+  departmentId: number;
+};
+
+export type IdentityDepartmentMembershipRemoveInput = {
+  accountId: number;
+  departmentId: number;
+};
+export type IdentityDepartmentMembershipRemoveOutput = {
+  accountId: number;
+  departmentId: number;
+};
+
 export type IdentityDepartmentsReadInput = {};
 export type IdentityDepartmentsReadOutput = {
   accounts?: Array<{
+    fullName: string;
     id: number;
     memberships: Array<{ departmentId: number }>;
+    username: string;
   }>;
   items: Array<{
     code: string;
@@ -762,7 +782,11 @@ export type IdentityPolicyCheckInput = {
   }>;
 };
 export type IdentityPolicyCheckOutput = {
-  issues: Array<{ code: string; rule: number }>;
+  issues: Array<{
+    code: string;
+    issue?: { constraint?: string; field?: string; reason: string };
+    rule: number;
+  }>;
 };
 
 export type IdentityPolicyDraftInput = {
@@ -817,7 +841,11 @@ export type IdentityPolicyPreviewOutput = {
   baseVersion: number;
   createdAt?: string;
   currentVersion: number;
-  issues?: Array<{ code: string; rule: number }>;
+  issues?: Array<{
+    code: string;
+    issue?: { constraint?: string; field?: string; reason: string };
+    rule: number;
+  }>;
   proposedRules: Array<{
     action: string;
     attribute?: string;

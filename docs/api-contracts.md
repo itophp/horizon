@@ -9,7 +9,7 @@
 
 GET /api/health 返回存活状态。GET /api/echo?name=… 要求 1–80 个字符，返回同一 name 和 RFC3339 UTC 时间点。演示记录 API 为租户/所有者隔离的持久化示例。
 
-前端 request 统一 fetch、同源 credentials、10s 超时和 AbortSignal。查询至多重试 1 次，echo 为显式不重试；写操作不自动重试。响应保留 data / status / headers，与 Orval fetch 输出匹配。HTTP 错误映射为 invalid/unauthenticated/forbidden/not_found/conflict/rate_limited/unavailable/internal，由资源文件本地化，不显示服务端内部详情。
+前端 request 统一 fetch、同源 credentials、超时和 AbortSignal。查询至多重试 1 次，echo 为显式不重试；写操作不自动重试。响应保留 data / status / headers，与 Orval fetch 输出匹配。错误响应中的公开错误码和结构化原因传至调用方。HTTP 状态码仅在缺少有效错误信息时用于判定类别。能力执行结果中的失败也要保留原因。前端从中英文资源渲染公开字段、原因及约束。[错误契约与验收](development-rules.md#错误契约与验收)
 
 正式后台契约位于 design/identity.go：公开 POST /api/auth/login，受保护 GET /api/auth/me、POST /api/auth/logout、GET /api/admin/snapshot，以及 accounts / organizations / departments / roles 的创建、更新、删除。Cookie 在生成安全契约中声明，Set-Cookie 由生成响应传输映射，登录 JSON 不包含会话令牌。Snapshot 按每类 read 权限和 SQL 范围返回可见数据，没有列表权限时返回对应空数组。
 

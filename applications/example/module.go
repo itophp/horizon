@@ -151,7 +151,7 @@ func (m *Module) create(ctx context.Context, tx pgx.Tx, in contracts.Input) (con
 	}
 	title, _ := in["title"].(string)
 	if title == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "title", "")
 	}
 	row, err := dbgen.New(tx).ExampleRecordCreate(ctx, dbgen.ExampleRecordCreateParams{TenantID: p.TenantID, Title: title, CreatedBy: p.Account.ID})
 	if err != nil {
@@ -180,8 +180,11 @@ func (m *Module) archive(ctx context.Context, tx pgx.Tx, in contracts.Input) (co
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	id, ok := number(in["id"])
-	if !ok || id < 1 {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if !ok {
+		return contracts.Output{}, contracts.Invalid("type", "id", "integer")
+	}
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
 	}
 	row, err := dbgen.New(tx).ExampleRecordArchive(ctx, dbgen.ExampleRecordArchiveParams{TenantID: p.TenantID, ID: int64(id)})
 	if err != nil {
@@ -222,8 +225,11 @@ func (m *Module) get(ctx context.Context, in contracts.Input) (contracts.Output,
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	id, ok := number(in["id"])
-	if !ok || id < 1 {
-		return contracts.Output{}, contracts.Problem("invalid")
+	if !ok {
+		return contracts.Output{}, contracts.Invalid("type", "id", "integer")
+	}
+	if id < 1 {
+		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
 	}
 	row, err := dbgen.New(m.pool).ExampleRecordGet(ctx, dbgen.ExampleRecordGetParams{TenantID: p.TenantID, ID: int64(id), CreatedBy: p.Account.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -250,11 +256,10 @@ func (m *Module) assess(ctx context.Context, in contracts.Input) (contracts.Outp
 		return contracts.Output{}, err
 	}
 	if result.Status != contracts.StatusSucceeded {
-		code := result.ErrorCode
-		if code == "" {
-			code = "unavailable"
+		if result.ErrorCode == "" {
+			return contracts.Output{}, contracts.Problem("unavailable")
 		}
-		return contracts.Output{}, contracts.Problem(code)
+		return contracts.Output{}, result.Problem()
 	}
 	return contracts.Output{Data: map[string]any{"decision": "review"}}, nil
 }

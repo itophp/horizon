@@ -809,6 +809,19 @@ func EncodeIngestError(encoder func(context.Context, http.ResponseWriter) goahtt
 	}
 }
 
+// marshalAssistantValidationIssueToValidationIssueResponseBody builds a value
+// of type *ValidationIssueResponseBody from a value of type
+// *assistant.ValidationIssue.
+func marshalAssistantValidationIssueToValidationIssueResponseBody(v *assistant.ValidationIssue) *ValidationIssueResponseBody {
+	res := &ValidationIssueResponseBody{
+		Reason:     v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}
+
 // unmarshalAssistantMessageRequestBodyToAssistantAssistantMessage builds a
 // value of type *assistant.AssistantMessage from a value of type
 // *AssistantMessageRequestBody.

@@ -82,7 +82,7 @@ func (m *Module) groupScope(ctx context.Context, tx pgx.Tx, p *identity.Principa
 	if kind == "organization" {
 		resource = "organizations"
 	} else if kind != "department" {
-		return groupScope{}, contracts.Problem("invalid")
+		return groupScope{}, contracts.Invalid("enum", "scopeType", "organization, department, business_entity")
 	}
 	resolve := func(permission string) (identity.Scope, error) {
 		if tx != nil {
@@ -285,7 +285,7 @@ func lockGroupResource(ctx context.Context, q *dbgen.Queries, p *identity.Princi
 	case "business_entity":
 		_, err = q.MemoryLockGroupEntity(ctx, dbgen.MemoryLockGroupEntityParams(base))
 	default:
-		return contracts.Problem("invalid")
+		return contracts.Invalid("groupEntity", "", "")
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return contracts.Problem("not_found")

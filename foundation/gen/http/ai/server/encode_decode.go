@@ -1555,6 +1555,30 @@ func EncodeUpdateConversationError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// marshalAiAIWorkbenchAgentToAIWorkbenchAgentResponseBody builds a value of
+// type *AIWorkbenchAgentResponseBody from a value of type *ai.AIWorkbenchAgent.
+func marshalAiAIWorkbenchAgentToAIWorkbenchAgentResponseBody(v *ai.AIWorkbenchAgent) *AIWorkbenchAgentResponseBody {
+	res := &AIWorkbenchAgentResponseBody{
+		Ref:     v.Ref,
+		Name:    v.Name,
+		Version: v.Version,
+	}
+
+	return res
+}
+
+// marshalAiValidationIssueToValidationIssue builds a value of type
+// *ValidationIssue from a value of type *ai.ValidationIssue.
+func marshalAiValidationIssueToValidationIssue(v *ai.ValidationIssue) *ValidationIssue {
+	res := &ValidationIssue{
+		Reason:     v.Reason,
+		Field:      v.Field,
+		Constraint: v.Constraint,
+	}
+
+	return res
+}
+
 // unmarshalAIAttachmentRequestBodyToAiAIAttachment builds a value of type
 // *ai.AIAttachment from a value of type *AIAttachmentRequestBody.
 func unmarshalAIAttachmentRequestBodyToAiAIAttachment(v *AIAttachmentRequestBody) *ai.AIAttachment {
@@ -1639,6 +1663,9 @@ func marshalAiAIRunToAIRun(v *ai.AIRun) *AIRun {
 		CreatedAt:          v.CreatedAt,
 		FinishedAt:         v.FinishedAt,
 		HasAttachment:      v.HasAttachment,
+	}
+	if v.Issue != nil {
+		res.Issue = marshalAiValidationIssueToValidationIssue(v.Issue)
 	}
 	if v.Invocations != nil {
 		res.Invocations = make([]*CapabilityInvocation, len(v.Invocations))

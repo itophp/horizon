@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"horizon/foundation/system/governance"
+	"horizon/foundation/kernel/capability/contracts"
 
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
@@ -84,18 +84,21 @@ func inboundHTMLPolicy() *bluemonday.Policy {
 
 func sanitizeHTML(policy *bluemonday.Policy, value string, limit int) (string, error) {
 	if len(value) > limit {
-		return "", governance.Problem("invalid")
+		return "", contracts.Invalid("maxBytes", "html", fmt.Sprint(limit))
 	}
 	out := policy.Sanitize(strings.ToValidUTF8(value, ""))
 	if len(out) > limit {
-		return "", governance.Problem("invalid")
+		return "", contracts.Invalid("maxBytes", "html", fmt.Sprint(limit))
 	}
 	return out, nil
 }
 
 func RenderMarkdown(markdown string) (string, string, error) {
-	if strings.TrimSpace(markdown) == "" || !utf8.ValidString(markdown) {
-		return "", "", governance.Problem("invalid")
+	if strings.TrimSpace(markdown) == "" {
+		return "", "", contracts.Invalid("required", "markdown", "")
+	}
+	if !utf8.ValidString(markdown) {
+		return "", "", contracts.Invalid("format", "markdown", "UTF-8")
 	}
 	var rendered bytes.Buffer
 	md := goldmark.New(
@@ -118,7 +121,7 @@ func renderOutboundBody(markdown, html string, limit int) (string, string, error
 		return RenderMarkdown(markdown)
 	}
 	if markdown != "" {
-		return "", "", governance.Problem("invalid")
+		return "", "", contracts.Invalid("exclusiveBody", "markdown", "")
 	}
 	safe, err := SanitizeHTML(html, limit)
 	if err != nil {
@@ -126,7 +129,7 @@ func renderOutboundBody(markdown, html string, limit int) (string, string, error
 	}
 	text := strings.TrimSpace(HTMLToText(safe))
 	if text == "" {
-		return "", "", governance.Problem("invalid")
+		return "", "", contracts.Invalid("visibleBody", "html", "")
 	}
 	return text, safe, nil
 }

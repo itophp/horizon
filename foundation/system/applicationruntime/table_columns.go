@@ -188,7 +188,7 @@ func (m *Module) tableColumnTarget(ctx context.Context, q *dbgen.Queries, p *ide
 					sources[source.ID] = source
 				}
 				if err := ar.ValidateBoundTableColumnPolicy(table, bindings, sources, m.Definitions); err != nil {
-					return tableColumnTarget{}, contracts.Problem("invalid")
+					return tableColumnTarget{}, contracts.Invalid("runtime_column_policy", "table.columns", "")
 				}
 			}
 			var definition contracts.Definition
@@ -358,7 +358,7 @@ func (m *Module) saveTableColumns(ctx context.Context, q *dbgen.Queries, in cont
 	var config tableColumnConfig
 	raw, err := json.Marshal(in)
 	if err != nil || json.Unmarshal(raw, &config) != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("runtime_column_config", "columns", "")
 	}
 	var globalColumns []dynamicTableColumn
 	owner := p.Account.ID
@@ -373,7 +373,7 @@ func (m *Module) saveTableColumns(ctx context.Context, q *dbgen.Queries, in cont
 		globalColumns = current.Config.Columns
 	}
 	if err := validateTableColumnConfig(config, target.policy, scope, globalColumns); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	raw, err = json.Marshal(config)
 	if err != nil {
@@ -408,7 +408,7 @@ func validateTableColumnConfig(config tableColumnConfig, policy ar.TableColumnPo
 	seen := map[string]bool{}
 	for _, column := range config.Columns {
 		if seen[column.ID] {
-			return fmt.Errorf("duplicate column ID")
+			return contracts.Invalid("duplicate", "columns.id", "")
 		}
 		seen[column.ID] = true
 		if _, err := checkedTableColumn(column, policy); err != nil {
@@ -418,7 +418,7 @@ func validateTableColumnConfig(config tableColumnConfig, policy ar.TableColumnPo
 	}
 	for _, name := range config.Hidden {
 		if !hideable[name] {
-			return fmt.Errorf("invalid hidden column")
+			return contracts.Invalid("runtime_hidden_column", "hidden", "")
 		}
 		delete(hideable, name)
 	}
@@ -427,7 +427,7 @@ func validateTableColumnConfig(config tableColumnConfig, policy ar.TableColumnPo
 
 func checkedTableColumn(column dynamicTableColumn, policy ar.TableColumnPolicy) ([]formulaStep, error) {
 	if !tableColumnID.MatchString(column.ID) || strings.TrimSpace(column.Name) == "" {
-		return nil, fmt.Errorf("invalid column identity")
+		return nil, contracts.Invalid("runtime_column_identity", "columns", "")
 	}
 	switch column.Kind {
 	case "formula":
@@ -436,34 +436,34 @@ func checkedTableColumn(column dynamicTableColumn, policy ar.TableColumnPolicy) 
 			kind = "string"
 		}
 		if (kind != "string" && kind != "number" && kind != "boolean") || column.Prompt != "" || len(column.Fields) != 0 || len(column.Labels) != 0 {
-			return nil, fmt.Errorf("invalid formula column")
+			return nil, contracts.Invalid("runtime_formula_config", "columns", "")
 		}
 		return compileTableFormula(column.Formula, kind, policy.Formula)
 	case "ai":
 		if policy.AI == nil || column.Formula != "" || strings.TrimSpace(column.Prompt) == "" || len(column.Fields) == 0 ||
 			(column.Output != "text" && column.Output != "label") {
-			return nil, fmt.Errorf("invalid AI column")
+			return nil, contracts.Invalid("runtime_ai_column", "columns", "")
 		}
 		fields := map[string]bool{}
 		for _, field := range column.Fields {
 			if fields[field] || !slices.Contains(policy.AI.Fields, field) {
-				return nil, fmt.Errorf("invalid AI field")
+				return nil, contracts.Invalid("runtime_ai_fields", "columns.fields", "")
 			}
 			fields[field] = true
 		}
 		if column.Output == "text" && len(column.Labels) != 0 || column.Output == "label" && len(column.Labels) < 2 {
-			return nil, fmt.Errorf("invalid AI labels")
+			return nil, contracts.Invalid("runtime_ai_labels", "columns.labels", "")
 		}
 		labels := map[string]bool{}
 		for _, label := range column.Labels {
 			if strings.TrimSpace(label) != label || label == "" || labels[label] {
-				return nil, fmt.Errorf("invalid AI label")
+				return nil, contracts.Invalid("runtime_label_values", "columns.labels", "")
 			}
 			labels[label] = true
 		}
 		return nil, nil
 	default:
-		return nil, fmt.Errorf("invalid column kind")
+		return nil, contracts.Invalid("enum", "columns.kind", "ai, formula")
 	}
 }
 
@@ -485,7 +485,7 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 	}
 	scope, id, ok := strings.Cut(in["columnId"].(string), "/")
 	if !ok || (scope != "global" && scope != "personal") {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("runtime_column_scope", "columnId", "")
 	}
 	owner := p.Account.ID
 	if scope == "global" {
@@ -507,7 +507,7 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
 	if _, err := checkedTableColumn(column, target.policy); err != nil {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, err
 	}
 	gateway.ObserveAIComponent(ctx, gateway.AIComponent{
 		ApplicationID: target.app.ID, PageID: target.key.PageID, ComponentID: in["componentId"].(string),
@@ -528,7 +528,7 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 
 	data := aiFields(row, column.Fields)
 	if len(data) == 0 {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("runtime_ai_source", "fields", "")
 	}
 	value := contracts.Str(1, 1200)
 	if column.Output == "label" {
@@ -540,7 +540,7 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 		return contracts.Output{}, err
 	}
 	if strings.TrimSpace(result["value"].(string)) == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "result.value", "")
 	}
 	return contracts.Output{Data: result}, nil
 }
@@ -568,18 +568,18 @@ func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarge
 	raw, err := json.Marshal(result)
 	var value any
 	if err != nil || json.Unmarshal(raw, &value) != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("runtime_encoding", "provider.result", "")
 	}
 	if target.listPath != "" {
 		data, _ := value.(map[string]any)
 		value, err = ar.Evaluate(ar.Path(target.listPath), data)
 		if err != nil {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("runtime_result_path", "provider.resultPath", "")
 		}
 	}
 	rows, ok := value.([]any)
 	if !ok {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("type", "provider.result", "array")
 	}
 	key := target.providerKey(provider)
 	var matching map[string]any
@@ -587,7 +587,7 @@ func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarge
 		row, _ := item.(map[string]any)
 		if aiInteger(row, key) == recordID {
 			if matching != nil {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("duplicate", "recordId", "")
 			}
 			matching = row
 		}
@@ -607,7 +607,7 @@ func tableAIProviderInput(mappings []ar.Mapping, pageSize int, supplied map[stri
 		if mapping.Value.Kind == "literal" {
 			value, err := ar.Evaluate(mapping.Value, nil)
 			if err != nil {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("runtime_literal", "provider.input", "")
 			}
 			input[mapping.Target] = value
 		} else if value, ok := supplied[mapping.Target]; ok {
@@ -616,7 +616,7 @@ func tableAIProviderInput(mappings []ar.Mapping, pageSize int, supplied map[stri
 	}
 	for _, key := range []string{"pageSize", "limit"} {
 		if inputInt(input[key]) > 100 {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("maximum", key, "100")
 		}
 	}
 	return input, nil
@@ -625,7 +625,7 @@ func tableAIProviderInput(mappings []ar.Mapping, pageSize int, supplied map[stri
 func (m *Module) readTableAIRelatedRow(ctx context.Context, target tableColumnTarget, parent, recordID int64) (map[string]any, error) {
 	ai := target.policy.AI
 	if parent <= 0 {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("minimum", "parentId", "1")
 	}
 	parentBinding := target.bindings[ai.Parent]
 	parentRow, err := m.readAIProviderRoute(ctx, target.app, parentBinding, ai.ParentRoute, parent, false)

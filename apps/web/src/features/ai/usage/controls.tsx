@@ -1,35 +1,101 @@
 import { useId, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { ChoiceSelect } from "@/components/shared/choice-select";
+import { CardComponent } from "@/features/application-runtime/protocol/content-components";
+import type { ProtocolRecord } from "@/features/application-runtime/protocol/types";
+import { PageControls } from "@/components/shared/page-controls";
+import { EmptyDescription } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
+
+export const usageLabel = (key: string) => `ai:usage.${key}`;
+
+export function UsageCard({
+  titleKey,
+  children,
+}: {
+  titleKey?: string;
+  children: ReactNode;
+}) {
+  return (
+    <CardComponent
+      props={{ titleKey, className: "min-w-0" }}
+      readOnly={false}
+      emit={() => undefined}
+    >
+      <div className="grid min-w-0 gap-3 p-4">{children}</div>
+    </CardComponent>
+  );
+}
+
+export function usageTableProps<T>({
+  rows,
+  columns,
+  openField,
+  onOpenRow,
+}: {
+  rows: readonly T[];
+  columns: { field: string; cell: (row: T) => string; prefixKey?: string }[];
+  openField?: string;
+  onOpenRow?: (row: T) => void;
+}) {
+  return {
+    props: {
+      className: "overflow-hidden",
+      search: false,
+      cursorPagination: true,
+      columns: columns.map(({ field, prefixKey }) => ({
+        name: field,
+        labelKey: usageLabel(field),
+        display:
+          field === openField && onOpenRow
+            ? "entity-link"
+            : prefixKey
+              ? "enumBadge"
+              : undefined,
+        prefixKey,
+      })),
+    },
+    data: rows.map((row, index) => ({
+      ...Object.fromEntries(
+        columns.map(({ field, cell }) => [field, cell(row)]),
+      ),
+      id: index,
+    })),
+    readOnly: false,
+    emit: () => undefined,
+    onOpenRow:
+      onOpenRow &&
+      ((record: ProtocolRecord) => onOpenRow(rows[Number(record.id)])),
+  };
+}
 
 export function SelectField({
   label,
   value,
-  children,
+  options,
   onChange,
 }: {
   label: string;
   value: string;
-  children: ReactNode;
+  options: { value: string; label: string }[];
   onChange: (value: string) => void;
 }) {
   const id = useId();
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <NativeSelect
+    <Field className="w-auto min-w-0">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <ChoiceSelect
         id={id}
-        className="w-full"
+        aria-label={label}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {children}
-      </NativeSelect>
-    </div>
+        options={options}
+        onChange={onChange}
+      />
+    </Field>
   );
 }
 
@@ -48,6 +114,7 @@ export function QueryState({
   if (loading)
     return (
       <p role="status" className="py-4 text-sm text-muted-foreground">
+        <Spinner aria-hidden className="mr-2 inline-block" />
         {t("usage.loading")}
       </p>
     );
@@ -64,7 +131,7 @@ export function QueryState({
       </Alert>
     );
   return empty ? (
-    <p className="py-4 text-sm text-muted-foreground">{t("usage.empty")}</p>
+    <EmptyDescription className="py-4">{t("usage.empty")}</EmptyDescription>
   ) : null;
 }
 
@@ -79,28 +146,20 @@ export function Pager({
 }) {
   const { t } = useTranslation("ai");
   return (
-    <div className="flex items-center justify-end gap-2 py-3">
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={page === 0}
-        onClick={() => onPage(page - 1)}
-      >
-        <ArrowLeft aria-hidden />
-        {t("usage.previous")}
-      </Button>
-      <span className="text-sm text-muted-foreground">
-        {t("usage.page", { page: page + 1 })}
-      </span>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={!next}
-        onClick={() => onPage(page + 1)}
-      >
-        {t("usage.next")}
-        <ArrowRight aria-hidden />
-      </Button>
-    </div>
+    <PageControls
+      className="table-pagination"
+      compact
+      current={t("usage.page", { page: page + 1 })}
+      previous={{
+        label: t("usage.previous"),
+        disabled: page === 0,
+        onClick: () => onPage(page - 1),
+      }}
+      next={{
+        label: t("usage.next"),
+        disabled: !next,
+        onClick: () => onPage(page + 1),
+      }}
+    />
   );
 }

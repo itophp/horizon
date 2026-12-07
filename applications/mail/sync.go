@@ -2,7 +2,9 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"net/mail"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,7 +90,7 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 	fetched, imported, duplicates := 0, 0, 0
 	for _, item := range batch.items {
 		if item.uid == "" || len(item.uid) > 255 || strings.ContainsAny(item.uid, "\r\n ") {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("providerUid", "uid", "")
 		}
 		fetched++
 		exists, err := q.MailMessageUIDExists(ctx, dbgen.MailMessageUIDExistsParams{
@@ -109,11 +111,17 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 			continue
 		}
 		parsed, err := ParseMIME(entity, m.options.MaxMessageBytes)
+		if errors.Is(err, ErrMimeTooLarge) {
+			return contracts.Output{}, contracts.Invalid("maxBytes", "message", strconv.Itoa(m.options.MaxMessageBytes))
+		}
 		if err != nil {
-			return contracts.Output{}, contracts.Problem("invalid")
+			if contracts.IssueOf(err) != nil {
+				return contracts.Output{}, err
+			}
+			return contracts.Output{}, contracts.Invalid("mimeMessage", "message", "")
 		}
 		if len(parsed.Attachments) > m.options.MaxAttachments {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("maxItems", "attachments", strconv.Itoa(m.options.MaxAttachments))
 		}
 		message, err := q.MailMessageCreate(ctx, dbgen.MailMessageCreateParams{
 			TenantID: channel.TenantID, MailboxID: channel.MailboxID, OwnerAccountID: channel.OwnerAccountID,
@@ -154,8 +162,14 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 				return contracts.Output{}, problem(err)
 			}
 			for _, attachment := range parsed.Attachments {
-				if attachment.Filename == "" || attachment.MIME == "" || len(attachment.Data) > m.options.MaxAttachmentBytes {
-					return contracts.Output{}, contracts.Problem("invalid")
+				if attachment.Filename == "" {
+					return contracts.Output{}, contracts.Invalid("required", "attachments.filename", "")
+				}
+				if attachment.MIME == "" {
+					return contracts.Output{}, contracts.Invalid("required", "attachments.mime", "")
+				}
+				if len(attachment.Data) > m.options.MaxAttachmentBytes {
+					return contracts.Output{}, contracts.Invalid("maxBytes", "attachment", strconv.Itoa(m.options.MaxAttachmentBytes))
 				}
 				file, cleanup, err := service.CreateBoundInTx(ctx, tx, owner, clip(attachment.Filename, 255), attachment.MIME, "mail_attachment", attachment.Data)
 				if err != nil {

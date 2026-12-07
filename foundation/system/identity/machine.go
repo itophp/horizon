@@ -150,8 +150,11 @@ func (s *Service) createMachine(ctx context.Context, tx pgx.Tx, input contracts.
 		Grants   []*genidentity.PermissionGrant `json:"grants"`
 		Password string                         `json:"password"`
 	}
-	if err := contracts.Bind(input, &request); err != nil || strings.TrimSpace(request.Name) == "" {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if strings.TrimSpace(request.Name) == "" {
+		return contracts.Output{}, invalid("required", "name", "")
 	}
 	queries := dbgen.New(tx)
 	bound := s.WithReadQueries(queries)
@@ -194,7 +197,7 @@ func (s *Service) changeMachineCredential(rotate bool) contracts.TxExecutor {
 			Password     string   `json:"password"`
 		}
 		if err := contracts.Bind(input, &request); err != nil {
-			return contracts.Output{}, problem("invalid")
+			return contracts.Output{}, err
 		}
 		queries := dbgen.New(tx)
 		actor, err := s.machineAdministrator(ctx, queries, request.Password)
@@ -214,8 +217,11 @@ func (s *Service) changeMachineCredential(rotate bool) contracts.TxExecutor {
 		if !rotate {
 			return machineResult(machineRevoked, "security_principal", subject.PrincipalID.String(), request.AccountID, map[string]any{"id": request.AccountID}), nil
 		}
-		if (subject.Kind == "agent") != (request.Audience == AgentAudience) || !validMachineCapabilities(request.Capabilities) {
-			return contracts.Output{}, problem("invalid")
+		if (subject.Kind == "agent") != (request.Audience == AgentAudience) {
+			return contracts.Output{}, invalid("credentialAudience", "audience", "")
+		}
+		if !validMachineCapabilities(request.Capabilities) {
+			return contracts.Output{}, invalid("machineCapabilities", "capabilities", "")
 		}
 		capabilities, err := json.Marshal(request.Capabilities)
 		if err != nil {

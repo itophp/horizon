@@ -2,6 +2,17 @@ package identityapp
 
 import ar "horizon/foundation/kernel/applicationruntime"
 
+func departmentMembershipEvents() []ar.EventBinding {
+	key := ar.Path("event.requestId")
+	payload := ar.Expression{Kind: "object", Fields: []ar.Mapping{
+		ar.Bind("accountId", "event.accountId"), ar.Bind("departmentId", "event.departmentId"),
+	}}
+	return []ar.EventBinding{
+		{Event: "addMembership", Action: "invoke", Target: "identity.departmentMembership.add@1.0.0", Payload: payload, IdempotencyKey: &key},
+		{Event: "removeMembership", Action: "invoke", Target: "identity.departmentMembership.remove@1.0.0", Payload: payload, IdempotencyKey: &key},
+	}
+}
+
 func protocolField(name, labelKey, typ string) ar.FieldV2 {
 	return ar.FieldV2{Name: name, LabelKey: labelKey, Type: typ, Component: typ, ComponentVersion: "2.0"}
 }

@@ -1,4 +1,6 @@
+import { ApiError } from "@/api/client/request";
 import {
+  hashKey,
   keepPreviousData,
   useQueries,
   useQueryClient,
@@ -31,6 +33,7 @@ export type BindingState = {
   pending: boolean;
   placeholder?: boolean;
   providerInput?: Record<string, unknown>;
+  matchesLocalData?: (data: DataMap) => boolean;
   listFilter?: ListFilterState;
   error: unknown;
   refetch: () => void;
@@ -281,7 +284,8 @@ export function useProtocolData(options: {
             Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope))),
         queryFn: async ({ signal }: { signal: AbortSignal }) => {
           if (!provider) throw new Error("provider_not_found");
-          if (listFilter?.invalid) throw new Error("invalid");
+          if (listFilter?.invalid)
+            throw listFilter.error ?? new ApiError("list_filter_invalid", 400);
           return readOccurrence(occurrence, provider, input, scope, signal);
         },
         staleTime:
@@ -323,6 +327,24 @@ export function useProtocolData(options: {
         occurrence.spec.nonBlocking === true || Boolean(listFilter);
       bindings[occurrence.key] = {
         listFilter,
+        matchesLocalData: (data) => {
+          const { provider, input } = resolved[index];
+          if (!provider || !query.isSuccess || query.isPlaceholderData)
+            return false;
+          const latestScope = { ...scope, data };
+          if (
+            occurrence.spec.enabledWhen?.kind &&
+            !evaluateExpression(occurrence.spec.enabledWhen, latestScope)
+          )
+            return false;
+          const expected = occurrenceInput(
+            occurrence,
+            provider,
+            latestScope,
+            listFilter && { ...listFilter, resetParams: [] },
+          );
+          return hashKey([input]) === hashKey([expected]);
+        },
         providerInput:
           query.isSuccess && !query.isPlaceholderData
             ? resolved[index]?.input

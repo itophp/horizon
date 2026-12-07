@@ -3,6 +3,7 @@ package knowledge
 import (
 	"context"
 	"fmt"
+	"horizon/foundation/kernel/capability/contracts"
 	"strconv"
 	"strings"
 	"unicode"
@@ -144,7 +145,7 @@ func redisClient(url string) (*redis.Client, error) {
 func hashesFor(doc *schema.Document) (*redisindexer.Hashes, error) {
 	tenant, _ := doc.MetaData["tenant"].(string)
 	if tenant == "" {
-		return nil, governance.Problem("invalid")
+		return nil, contracts.Invalid("document_scope_missing", "tenant", "")
 	}
 	documentID, _ := doc.MetaData["documentId"].(int64)
 	title, _ := doc.MetaData["title"].(string)

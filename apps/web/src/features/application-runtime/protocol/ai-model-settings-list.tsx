@@ -38,7 +38,7 @@ export function ModelList({
   const { t } = useTranslation("governance");
   const [params, setParams] = useSearchParams();
   const [editor, setEditor] = useState<{ profile: string; model?: Model }>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | ApiError>("");
   function openEditor(model?: Model) {
     setError("");
     setEditor({
@@ -143,7 +143,10 @@ export function ModelList({
           <Alert variant="destructive" className="text-sm text-destructive">
             {error === "no_changes"
               ? t("noChanges")
-              : errorText(new ApiError(error, 400), t)}
+              : errorText(
+                  typeof error === "string" ? new ApiError(error, 400) : error,
+                  t,
+                )}
           </Alert>
         )}
         {editor && (
@@ -154,7 +157,9 @@ export function ModelList({
             entries={entries}
             save={async (changes) => {
               setError("");
-              const success = await save(changes, setError);
+              const success = await save(changes, (code, cause) =>
+                setError(cause ?? code),
+              );
               if (success) {
                 setEditor(undefined);
               }

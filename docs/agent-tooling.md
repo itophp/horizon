@@ -6,7 +6,7 @@
 
 业务功能必须在 `applications/<module>/` 开发，已有业务在所属模块内扩展。先执行 [能力发现与复用](agent-workflow.md#能力复用优先先发现再复用最后新增)，记录需求动作对应的现有能力，优先直接复用、组合或兼容扩展，再决定是否新增；能力存在不代表当前用户、Agent 或 MCP 客户端已获准执行。
 
-业务界面按 [Runtime 开发规范](application-runtime-development.md) 选择配置、代码或混合路径，使用 baseline-application-runtime；它负责应用定义、组件和配置发布。
+业务页面统一从 [Runtime 页面组合](application-feature-standards.md#页面布局与组件) 进入。新增或改造页面用 baseline-application-runtime 定位路由、Schema 和组件，布局设计及实景检查用 baseline-ui-design。涉及 React 实现时，再按下表选 Web 工具。
 
 Memory 是独立基础服务。只有明确的采集、记忆检索、来源、作用域、生命周期或 Agent 记忆需求时，按 [Memory 开发规范](memory-center-development.md) 加载 baseline-memory-integration。普通页面开发不附带 Memory 评估或接入要求。
 
@@ -25,7 +25,7 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 | 应用标准功能、Runtime 页面和配置生命周期 | Schema 组合、注册组件、现有能力、绑定与已发布版本 | baseline-application-runtime、baseline-ui-design；按层加载 web/security/i18n 等 | [应用标准功能](application-feature-standards.md)、[Runtime 规范](application-runtime-development.md)、目标目录规则 | 对照各功能的行为用例；配置校验/差异/预览/生效验证，徽标跑 `check-badge-providers`，代码按阶段 fast 与相关专项 |
 | Memory 采集、来源、作用域、经验及 Agent 上下文 | 复用现有采集；区分事件、长期记忆、工程经验和业务事实，核对模型可见材料 | baseline-memory-integration；按层加载 composition/security/database | [Memory 规范](memory-center-development.md)、[当前边界](memory-center-ai-handoff.md)、security | 接入代码验证最小投影、去重、来源授权、跨租户/撤权/纠正/过期；仅规范跑 rules |
 | 业务配置、字典选项、附件上传/读取/下载、消息通知 | 复用共享治理服务、注册表、生成 SDK 和受控存储 | baseline-shared-capabilities，再按层加载 web/security/database/Goa | docs/shared-capabilities.md、目标目录规则 | 消费者生效、来源越权、历史引用和文件授权；跨层 ci-fast 加相关集成/安全 |
-| 页面、路由、共享布局 | React + React Router；复用 shadcn + Tailwind tokens | baseline-web-development | apps/web | ESLint、TS、相关组件测试、build；跨层交互在授权范围内跑映射命中的单个 spec |
+| 页面、路由、共享布局 | 业务页面按[容器布局协议](application-runtime-development.md#容器布局-11)组合，React 实现公共布局和注册组件 | baseline-application-runtime、baseline-ui-design；React 代码加 baseline-web-development | 应用所属目录、apps/web | 使用同一布局样例核对 CLI、设计器和真实路由，按根规则验证几何边界和换行 |
 | 表单、校验、提交 | React Hook Form + Zod；服务端 Goa 校验；TanStack Query mutation/失效 | baseline-web-development；有新文案加 internationalization | apps/web、涉及 API 时 foundation/design | 无效/有效输入、pending/error/success、相关 HTTP 测试 |
 | 列表、表格、筛选 | TanStack Table 9 管表格；Router 管可分享筛选；Query 管远程数据 | baseline-web-development | apps/web | 相关交互、排序/筛选/分页语义；服务端范围测试 |
 | 请求、缓存、API 消费 | Orval SDK + TanStack Query，统一 client；不裸 fetch，不重复 DTO | baseline-web-development；契约变更再用 Goa | apps/web、foundation/design | 两端类型/构建、HTTP、check-generated |

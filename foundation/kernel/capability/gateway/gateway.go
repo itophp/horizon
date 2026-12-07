@@ -136,7 +136,7 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		return nil, contracts.Problem("forbidden")
 	}
 	if p.IsAnonymous() && request.Version == "" {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("required", "version", "")
 	}
 	if g.identity != nil && p.Account.ID > 0 {
 		var refreshed *identity.Principal
@@ -178,14 +178,14 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 			request.IdempotencyKey = ""
 		} else {
 			if !anonymousKeyPattern.MatchString(request.IdempotencyKey) {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("format", "idempotencyKey", "UUID v4")
 			}
 			request.IdempotencyKey = anonymousKeyPrefix + contracts.Digest(contracts.Input{"version": definition.Version, "key": request.IdempotencyKey})
 		}
 		direct := contracts.DefaultExecutionBinding(definition)
 		selection = &direct
 	} else if strings.HasPrefix(request.IdempotencyKey, anonymousKeyPrefix) {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("reservedPrefix", "idempotencyKey", "")
 	}
 	if request.Origin == contracts.OriginAutomation {
 		if p.MachineCredentialID() == "" || !serviceAutomationTarget(entry) {
@@ -249,13 +249,13 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		inputSchema = inputSchema.ModelInput()
 	}
 	if err = inputSchema.Validate(request.Input); err != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, err
 	}
 	if err = g.checkEntry(ctx, dbgen.New(g.pool), p, entry, request, false); err != nil {
 		return nil, err
 	}
 	if definition.Idempotency.Required && strings.TrimSpace(request.IdempotencyKey) == "" {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("required", "idempotencyKey", "")
 	}
 	if request.Runtime != nil {
 		if g.runtimeCheck == nil {
@@ -345,25 +345,31 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 }
 
 func (g *Gateway) validateRequest(request *Request) error {
-	if request.Name == "" || request.TriggerDepth < 0 || request.TriggerDepth > MaxDepth {
-		return contracts.Problem("invalid")
+	if request.Name == "" {
+		return contracts.Invalid("required", "name", "")
+	}
+	if request.TriggerDepth < 0 {
+		return contracts.Invalid("minimum", "triggerDepth", "0")
+	}
+	if request.TriggerDepth > MaxDepth {
+		return contracts.Invalid("maximum", "triggerDepth", strconv.Itoa(MaxDepth))
 	}
 	if request.Input == nil {
 		request.Input = contracts.Input{}
 	}
 	if request.Origin == "" {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("required", "origin", "")
 	}
 	switch request.Origin {
 	case contracts.OriginCapability, contracts.OriginHumanUI, contracts.OriginAgent, contracts.OriginWorkflow, contracts.OriginAPI, contracts.OriginEvent, contracts.OriginApproval, contracts.OriginAutomation, contracts.OriginAnonymous:
 	default:
-		return contracts.Problem("invalid")
+		return contracts.Invalid("enum", "origin", "capability, human-ui, agent, workflow, api, event, approval, automation, anonymous")
 	}
 	if request.CorrelationID != "" && (len(request.CorrelationID) > 120 || strings.ContainsAny(request.CorrelationID, "\r\n")) {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("requestIdentifier", "correlationId", "120")
 	}
 	if request.CausationID != "" && (len(request.CausationID) > 120 || strings.ContainsAny(request.CausationID, "\r\n")) {
-		return contracts.Problem("invalid")
+		return contracts.Invalid("requestIdentifier", "causationId", "120")
 	}
 	return nil
 }
@@ -403,6 +409,13 @@ func (g *Gateway) replay(ctx context.Context, p *identity.Principal, definition 
 		result.EventIDs = stored.EventIDs
 	case contracts.StatusFailed:
 		result.ErrorCode = row.ErrorCode
+		if len(row.Result) > 0 {
+			var stored storedResult
+			if err := json.Unmarshal(row.Result, &stored); err != nil {
+				return nil, true, err
+			}
+			result.Issue = stored.Issue
+		}
 	case contracts.StatusAwaitingApproval:
 		result.ApprovalID = row.ApprovalID
 	case contracts.StatusExecuting, contracts.StatusRequested:
@@ -607,10 +620,15 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 	if input == nil {
 		input, err = g.openApprovalArguments(card, entry.Definition)
 	}
-	if err != nil || entry.Definition.Input.Validate(input) != nil {
+	if err == nil {
+		err = entry.Definition.Input.Validate(input)
+	}
+	if err != nil {
 		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "invalid")
-		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "invalid", 0)
-		return nil, contracts.Problem("invalid")
+		if finishErr := g.finishFailure(ctx, p.TenantID, card.InvocationID, err, 0); finishErr != nil {
+			return nil, finishErr
+		}
+		return nil, err
 	}
 	var requester *identity.Principal
 	if secureInput != nil {
@@ -631,7 +649,9 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 	}
 	if err = g.checkEntry(ctx, dbgen.New(g.pool), requester, entry, resumed, false); err != nil {
 		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, contracts.Code(err))
-		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, contracts.Code(err), 0)
+		if finishErr := g.finishFailure(ctx, p.TenantID, card.InvocationID, err, 0); finishErr != nil {
+			return nil, finishErr
+		}
 		return nil, err
 	}
 	if err = checkInputAccess(requester, entry.Definition, input); err != nil {

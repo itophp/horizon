@@ -4,11 +4,13 @@ import (
 	"context"
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/schema"
+	"horizon/foundation/kernel/capability/contracts"
 	"io"
 )
 
 // Progress contains public stages, never hidden reasoning or raw tool data.
 type Progress struct {
+	Issue                                      *contracts.ValidationIssue
 	Kind, Delta, Capability, Status, ErrorCode string
 	Run                                        *Run
 }

@@ -60,8 +60,11 @@ func (s *Service) mfaManagementProof(ctx context.Context, input contracts.Input)
 		Code         *string `json:"code"`
 		RecoveryCode *string `json:"recoveryCode"`
 	}
-	if err = contracts.Bind(input, &request); err != nil || request.Code != nil && request.RecoveryCode != nil {
-		return contracts.Output{}, problem("invalid")
+	if err := contracts.Bind(input, &request); err != nil {
+		return contracts.Output{}, err
+	}
+	if request.Code != nil && request.RecoveryCode != nil {
+		return contracts.Output{}, invalid("oneVerificationCode", "code", "")
 	}
 	if err = s.VerifyCurrentPassword(ctx, actor, request.Password); err != nil {
 		return contracts.Output{}, err
@@ -140,7 +143,7 @@ func (s *Service) manageMFA(operation string) contracts.TxExecutor {
 			Proof string `json:"proof"`
 		}
 		if err := contracts.Bind(input, &request); err != nil {
-			return contracts.Output{}, problem("invalid")
+			return contracts.Output{}, err
 		}
 		actor, err := Current(ctx)
 		if err != nil {

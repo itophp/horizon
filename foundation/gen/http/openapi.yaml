@@ -3046,6 +3046,10 @@ definitions:
                       traceId: Eum aut.
                       triggerDepth: 3328960312055392617
                       version: Asperiores voluptatum blanditiis.
+                issue:
+                    constraint: Fugiat deleniti.
+                    field: Voluptatem placeat quo.
+                    reason: Et eum rem amet.
                 model: Aut aut ullam animi recusandae vel nihil.
                 origin: api
                 promptTokens: 1254517976634839703
@@ -3285,6 +3289,8 @@ definitions:
                       traceId: Eum aut.
                       triggerDepth: 3328960312055392617
                       version: Asperiores voluptatum blanditiis.
+            issue:
+                $ref: '#/definitions/ValidationIssue'
             model:
                 type: string
                 example: Error sapiente.
@@ -3413,6 +3419,10 @@ definitions:
                   traceId: Eum aut.
                   triggerDepth: 3328960312055392617
                   version: Asperiores voluptatum blanditiis.
+            issue:
+                constraint: Fugiat deleniti.
+                field: Voluptatem placeat quo.
+                reason: Et eum rem amet.
             model: Error sapiente.
             origin: automation
             promptTokens: 8757904503096358304
@@ -3510,6 +3520,23 @@ definitions:
         title: AIStatus
         type: object
         properties:
+            agents:
+                type: array
+                items:
+                    $ref: '#/definitions/AIWorkbenchAgent'
+                example:
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
+                    - name: Sit earum doloremque est quas ratione.
+                      ref: 6c3
+                      version: 6928536924589438539
             averageDurationMs:
                 type: integer
                 example: 5753823574465384931
@@ -3556,6 +3583,19 @@ definitions:
                 format: int64
         description: Runtime availability and quality snapshot. Credentials and endpoints are never returned.
         example:
+            agents:
+                - name: Sit earum doloremque est quas ratione.
+                  ref: 6c3
+                  version: 6928536924589438539
+                - name: Sit earum doloremque est quas ratione.
+                  ref: 6c3
+                  version: 6928536924589438539
+                - name: Sit earum doloremque est quas ratione.
+                  ref: 6c3
+                  version: 6928536924589438539
+                - name: Sit earum doloremque est quas ratione.
+                  ref: 6c3
+                  version: 6928536924589438539
             averageDurationMs: 5753823574465384931
             capabilityCount: 4183568923083258572
             completionRate: 0.9014654202879648
@@ -3594,6 +3634,8 @@ definitions:
             errorCode:
                 type: string
                 example: Ipsam inventore adipisci.
+            issue:
+                $ref: '#/definitions/ValidationIssue'
             kind:
                 type: string
                 example: completed
@@ -3619,6 +3661,10 @@ definitions:
             capability: Quidem dicta amet sunt illum.
             delta: Vitae incidunt ipsam quia.
             errorCode: Ipsam inventore adipisci.
+            issue:
+                constraint: Fugiat deleniti.
+                field: Voluptatem placeat quo.
+                reason: Et eum rem amet.
             kind: completed
             run:
                 agent: Vero molestiae culpa dignissimos.
@@ -3669,6 +3715,10 @@ definitions:
                       traceId: Eum aut.
                       triggerDepth: 3328960312055392617
                       version: Asperiores voluptatum blanditiis.
+                issue:
+                    constraint: Fugiat deleniti.
+                    field: Voluptatem placeat quo.
+                    reason: Et eum rem amet.
                 model: Aut aut ullam animi recusandae vel nihil.
                 origin: api
                 promptTokens: 1254517976634839703
@@ -3687,6 +3737,31 @@ definitions:
             - capability
             - status
             - errorCode
+    AIWorkbenchAgent:
+        title: AIWorkbenchAgent
+        type: object
+        properties:
+            name:
+                type: string
+                example: Sit earum doloremque est quas ratione.
+            ref:
+                type: string
+                example: 6c3
+                maxLength: 75
+            version:
+                type: integer
+                example: 6928536924589438539
+                format: int64
+                minimum: 1
+        description: Latest published version of a workbench Agent in the caller's tenant.
+        example:
+            name: Sit earum doloremque est quas ratione.
+            ref: 6c3
+            version: 6928536924589438539
+        required:
+            - ref
+            - name
+            - version
     AccountRecord:
         title: AccountRecord
         type: object
@@ -4492,6 +4567,12 @@ definitions:
         title: AiRunRequestBody
         type: object
         properties:
+            agentRef:
+                type: string
+                description: Published tenant Agent version. Omit to use the workspace Agent.
+                example: 90n
+                minLength: 1
+                maxLength: 75
             attachment:
                 $ref: '#/definitions/AIAttachment'
             page:
@@ -4505,6 +4586,7 @@ definitions:
                 example: 2vr
                 maxLength: 80
         example:
+            agentRef: 90n
             attachment:
                 content: p6s
                 name: 2u
@@ -4527,6 +4609,12 @@ definitions:
         title: AiRunStreamRequestBody
         type: object
         properties:
+            agentRef:
+                type: string
+                description: Published tenant Agent version. Omit to use the workspace Agent.
+                example: "2"
+                minLength: 1
+                maxLength: 75
             attachment:
                 $ref: '#/definitions/AIAttachment'
             page:
@@ -4540,6 +4628,7 @@ definitions:
                 example: i6d
                 maxLength: 80
         example:
+            agentRef: "2"
             attachment:
                 content: p6s
                 name: 2u
@@ -5645,6 +5734,8 @@ definitions:
             invocationId:
                 type: string
                 example: Quia autem quis.
+            issue:
+                $ref: '#/definitions/ValidationIssue'
             replayed:
                 type: boolean
                 example: false
@@ -5672,6 +5763,10 @@ definitions:
                 - Non labore enim aut quos.
                 - Nemo sunt.
             invocationId: Quia autem quis.
+            issue:
+                constraint: Fugiat deleniti.
+                field: Voluptatem placeat quo.
+                reason: Et eum rem amet.
             replayed: false
             status: executing
             traceId: Occaecati sint consequatur adipisci voluptate ex.
@@ -5956,8 +6051,14 @@ definitions:
             code:
                 type: string
                 example: Ut delectus eaque earum.
+            issue:
+                $ref: '#/definitions/ValidationIssue'
         example:
             code: Ut delectus eaque earum.
+            issue:
+                constraint: Fugiat deleniti.
+                field: Voluptatem placeat quo.
+                reason: Et eum rem amet.
         required:
             - code
     IdentityCompleteFederationRequestBody:
@@ -7182,6 +7283,26 @@ definitions:
             - catalog
             - effectiveGrants
             - canReview
+    ValidationIssue:
+        title: ValidationIssue
+        type: object
+        properties:
+            constraint:
+                type: string
+                example: Fugiat deleniti.
+            field:
+                type: string
+                example: Voluptatem placeat quo.
+            reason:
+                type: string
+                example: Et eum rem amet.
+        description: Public validation reason. Field paths and constraints describe the contract and never contain submitted values.
+        example:
+            constraint: Fugiat deleniti.
+            field: Voluptatem placeat quo.
+            reason: Et eum rem amet.
+        required:
+            - reason
 securityDefinitions:
     browser_session_header_Cookie:
         type: apiKey

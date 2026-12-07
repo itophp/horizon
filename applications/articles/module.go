@@ -247,8 +247,11 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, a str
 	body, _ := in["body"].(string)
 	code, _ := in["code"].(string)
 	if a == "create" || a == "update" {
-		if strings.TrimSpace(title) == "" || strings.TrimSpace(body) == "" {
-			return contracts.Output{}, contracts.Problem("invalid")
+		if strings.TrimSpace(title) == "" {
+			return contracts.Output{}, contracts.Invalid("required", "title", "")
+		}
+		if strings.TrimSpace(body) == "" {
+			return contracts.Output{}, contracts.Invalid("required", "body", "")
 		}
 	}
 	meta, _ := gateway.CurrentInvocation(ctx)
@@ -274,7 +277,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, a str
 		n, e = q.ArticleSubmit(ctx, dbgen.ArticleSubmitParams{TenantID: p.TenantID, ID: id, CreatedBy: p.Account.ID, Revision: rev})
 	case "record-review":
 		if !reviewCode(code) {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("enum", "code", "safe, blocked, suspected")
 		}
 		if e = m.checkPolicy(ctx, q, p, id, rev, code); e != nil {
 			return contracts.Output{}, e

@@ -56,40 +56,43 @@ type DefinitionsResponseBody []*CapabilityContractResponse
 // InvokeResponseBody is the type of the "capability" service "invoke" endpoint
 // HTTP response body.
 type InvokeResponseBody struct {
-	InvocationID string   `form:"invocationId" json:"invocationId" xml:"invocationId"`
-	Status       string   `form:"status" json:"status" xml:"status"`
-	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
-	EventIds     []string `form:"eventIds" json:"eventIds" xml:"eventIds"`
-	ApprovalID   *int64   `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
-	ErrorCode    string   `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	TraceID      string   `form:"traceId" json:"traceId" xml:"traceId"`
-	Replayed     bool     `form:"replayed" json:"replayed" xml:"replayed"`
+	InvocationID string                       `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	Status       string                       `form:"status" json:"status" xml:"status"`
+	Data         any                          `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
+	EventIds     []string                     `form:"eventIds" json:"eventIds" xml:"eventIds"`
+	ApprovalID   *int64                       `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ErrorCode    string                       `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Issue        *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	TraceID      string                       `form:"traceId" json:"traceId" xml:"traceId"`
+	Replayed     bool                         `form:"replayed" json:"replayed" xml:"replayed"`
 }
 
 // InvokeAnonymousResponseBody is the type of the "capability" service
 // "invoke_anonymous" endpoint HTTP response body.
 type InvokeAnonymousResponseBody struct {
-	InvocationID string   `form:"invocationId" json:"invocationId" xml:"invocationId"`
-	Status       string   `form:"status" json:"status" xml:"status"`
-	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
-	EventIds     []string `form:"eventIds" json:"eventIds" xml:"eventIds"`
-	ApprovalID   *int64   `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
-	ErrorCode    string   `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	TraceID      string   `form:"traceId" json:"traceId" xml:"traceId"`
-	Replayed     bool     `form:"replayed" json:"replayed" xml:"replayed"`
+	InvocationID string                       `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	Status       string                       `form:"status" json:"status" xml:"status"`
+	Data         any                          `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
+	EventIds     []string                     `form:"eventIds" json:"eventIds" xml:"eventIds"`
+	ApprovalID   *int64                       `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ErrorCode    string                       `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Issue        *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	TraceID      string                       `form:"traceId" json:"traceId" xml:"traceId"`
+	Replayed     bool                         `form:"replayed" json:"replayed" xml:"replayed"`
 }
 
 // InvokeMachineResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body.
 type InvokeMachineResponseBody struct {
-	InvocationID string   `form:"invocationId" json:"invocationId" xml:"invocationId"`
-	Status       string   `form:"status" json:"status" xml:"status"`
-	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
-	EventIds     []string `form:"eventIds" json:"eventIds" xml:"eventIds"`
-	ApprovalID   *int64   `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
-	ErrorCode    string   `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	TraceID      string   `form:"traceId" json:"traceId" xml:"traceId"`
-	Replayed     bool     `form:"replayed" json:"replayed" xml:"replayed"`
+	InvocationID string                       `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	Status       string                       `form:"status" json:"status" xml:"status"`
+	Data         any                          `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
+	EventIds     []string                     `form:"eventIds" json:"eventIds" xml:"eventIds"`
+	ApprovalID   *int64                       `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ErrorCode    string                       `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Issue        *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	TraceID      string                       `form:"traceId" json:"traceId" xml:"traceId"`
+	Replayed     bool                         `form:"replayed" json:"replayed" xml:"replayed"`
 }
 
 // InvocationsResponseBody is the type of the "capability" service
@@ -125,14 +128,15 @@ type ApprovalsResponseBody []*CapabilityApprovalResponse
 // DecideResponseBody is the type of the "capability" service "decide" endpoint
 // HTTP response body.
 type DecideResponseBody struct {
-	InvocationID string   `form:"invocationId" json:"invocationId" xml:"invocationId"`
-	Status       string   `form:"status" json:"status" xml:"status"`
-	Data         any      `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
-	EventIds     []string `form:"eventIds" json:"eventIds" xml:"eventIds"`
-	ApprovalID   *int64   `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
-	ErrorCode    string   `form:"errorCode" json:"errorCode" xml:"errorCode"`
-	TraceID      string   `form:"traceId" json:"traceId" xml:"traceId"`
-	Replayed     bool     `form:"replayed" json:"replayed" xml:"replayed"`
+	InvocationID string                       `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	Status       string                       `form:"status" json:"status" xml:"status"`
+	Data         any                          `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
+	EventIds     []string                     `form:"eventIds" json:"eventIds" xml:"eventIds"`
+	ApprovalID   *int64                       `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ErrorCode    string                       `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Issue        *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	TraceID      string                       `form:"traceId" json:"traceId" xml:"traceId"`
+	Replayed     bool                         `form:"replayed" json:"replayed" xml:"replayed"`
 }
 
 // EventsResponseBody is the type of the "capability" service "events" endpoint
@@ -143,384 +147,447 @@ type EventsResponseBody []*CapabilityEventResponse
 // service "definitions" endpoint HTTP response body for the "unauthenticated"
 // error.
 type DefinitionsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DefinitionsForbiddenResponseBody is the type of the "capability" service
 // "definitions" endpoint HTTP response body for the "forbidden" error.
 type DefinitionsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DefinitionsInvalidResponseBody is the type of the "capability" service
 // "definitions" endpoint HTTP response body for the "invalid" error.
 type DefinitionsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DefinitionsNotFoundResponseBody is the type of the "capability" service
 // "definitions" endpoint HTTP response body for the "not_found" error.
 type DefinitionsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DefinitionsConflictResponseBody is the type of the "capability" service
 // "definitions" endpoint HTTP response body for the "conflict" error.
 type DefinitionsConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DefinitionsUnavailableResponseBody is the type of the "capability" service
 // "definitions" endpoint HTTP response body for the "unavailable" error.
 type DefinitionsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DefinitionsInternalResponseBody is the type of the "capability" service
 // "definitions" endpoint HTTP response body for the "internal" error.
 type DefinitionsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeUnauthenticatedResponseBody is the type of the "capability" service
 // "invoke" endpoint HTTP response body for the "unauthenticated" error.
 type InvokeUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeForbiddenResponseBody is the type of the "capability" service "invoke"
 // endpoint HTTP response body for the "forbidden" error.
 type InvokeForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeInvalidResponseBody is the type of the "capability" service "invoke"
 // endpoint HTTP response body for the "invalid" error.
 type InvokeInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeNotFoundResponseBody is the type of the "capability" service "invoke"
 // endpoint HTTP response body for the "not_found" error.
 type InvokeNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeConflictResponseBody is the type of the "capability" service "invoke"
 // endpoint HTTP response body for the "conflict" error.
 type InvokeConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeUnavailableResponseBody is the type of the "capability" service
 // "invoke" endpoint HTTP response body for the "unavailable" error.
 type InvokeUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeInternalResponseBody is the type of the "capability" service "invoke"
 // endpoint HTTP response body for the "internal" error.
 type InvokeInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeAnonymousUnauthenticatedResponseBody is the type of the "capability"
 // service "invoke_anonymous" endpoint HTTP response body for the
 // "unauthenticated" error.
 type InvokeAnonymousUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeAnonymousForbiddenResponseBody is the type of the "capability" service
 // "invoke_anonymous" endpoint HTTP response body for the "forbidden" error.
 type InvokeAnonymousForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeAnonymousInvalidResponseBody is the type of the "capability" service
 // "invoke_anonymous" endpoint HTTP response body for the "invalid" error.
 type InvokeAnonymousInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeAnonymousNotFoundResponseBody is the type of the "capability" service
 // "invoke_anonymous" endpoint HTTP response body for the "not_found" error.
 type InvokeAnonymousNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeAnonymousConflictResponseBody is the type of the "capability" service
 // "invoke_anonymous" endpoint HTTP response body for the "conflict" error.
 type InvokeAnonymousConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeAnonymousUnavailableResponseBody is the type of the "capability"
 // service "invoke_anonymous" endpoint HTTP response body for the "unavailable"
 // error.
 type InvokeAnonymousUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeAnonymousInternalResponseBody is the type of the "capability" service
 // "invoke_anonymous" endpoint HTTP response body for the "internal" error.
 type InvokeAnonymousInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeMachineUnauthenticatedResponseBody is the type of the "capability"
 // service "invoke_machine" endpoint HTTP response body for the
 // "unauthenticated" error.
 type InvokeMachineUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeMachineForbiddenResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body for the "forbidden" error.
 type InvokeMachineForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeMachineInvalidResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body for the "invalid" error.
 type InvokeMachineInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeMachineNotFoundResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body for the "not_found" error.
 type InvokeMachineNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeMachineConflictResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body for the "conflict" error.
 type InvokeMachineConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeMachineUnavailableResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body for the "unavailable" error.
 type InvokeMachineUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvokeMachineInternalResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body for the "internal" error.
 type InvokeMachineInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationsUnauthenticatedResponseBody is the type of the "capability"
 // service "invocations" endpoint HTTP response body for the "unauthenticated"
 // error.
 type InvocationsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationsForbiddenResponseBody is the type of the "capability" service
 // "invocations" endpoint HTTP response body for the "forbidden" error.
 type InvocationsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationsInvalidResponseBody is the type of the "capability" service
 // "invocations" endpoint HTTP response body for the "invalid" error.
 type InvocationsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationsNotFoundResponseBody is the type of the "capability" service
 // "invocations" endpoint HTTP response body for the "not_found" error.
 type InvocationsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationsConflictResponseBody is the type of the "capability" service
 // "invocations" endpoint HTTP response body for the "conflict" error.
 type InvocationsConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationsUnavailableResponseBody is the type of the "capability" service
 // "invocations" endpoint HTTP response body for the "unavailable" error.
 type InvocationsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationsInternalResponseBody is the type of the "capability" service
 // "invocations" endpoint HTTP response body for the "internal" error.
 type InvocationsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationUnauthenticatedResponseBody is the type of the "capability"
 // service "invocation" endpoint HTTP response body for the "unauthenticated"
 // error.
 type InvocationUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationForbiddenResponseBody is the type of the "capability" service
 // "invocation" endpoint HTTP response body for the "forbidden" error.
 type InvocationForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationInvalidResponseBody is the type of the "capability" service
 // "invocation" endpoint HTTP response body for the "invalid" error.
 type InvocationInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationNotFoundResponseBody is the type of the "capability" service
 // "invocation" endpoint HTTP response body for the "not_found" error.
 type InvocationNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationConflictResponseBody is the type of the "capability" service
 // "invocation" endpoint HTTP response body for the "conflict" error.
 type InvocationConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationUnavailableResponseBody is the type of the "capability" service
 // "invocation" endpoint HTTP response body for the "unavailable" error.
 type InvocationUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // InvocationInternalResponseBody is the type of the "capability" service
 // "invocation" endpoint HTTP response body for the "internal" error.
 type InvocationInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ApprovalsUnauthenticatedResponseBody is the type of the "capability" service
 // "approvals" endpoint HTTP response body for the "unauthenticated" error.
 type ApprovalsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ApprovalsForbiddenResponseBody is the type of the "capability" service
 // "approvals" endpoint HTTP response body for the "forbidden" error.
 type ApprovalsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ApprovalsInvalidResponseBody is the type of the "capability" service
 // "approvals" endpoint HTTP response body for the "invalid" error.
 type ApprovalsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ApprovalsNotFoundResponseBody is the type of the "capability" service
 // "approvals" endpoint HTTP response body for the "not_found" error.
 type ApprovalsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ApprovalsConflictResponseBody is the type of the "capability" service
 // "approvals" endpoint HTTP response body for the "conflict" error.
 type ApprovalsConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ApprovalsUnavailableResponseBody is the type of the "capability" service
 // "approvals" endpoint HTTP response body for the "unavailable" error.
 type ApprovalsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // ApprovalsInternalResponseBody is the type of the "capability" service
 // "approvals" endpoint HTTP response body for the "internal" error.
 type ApprovalsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DecideUnauthenticatedResponseBody is the type of the "capability" service
 // "decide" endpoint HTTP response body for the "unauthenticated" error.
 type DecideUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DecideForbiddenResponseBody is the type of the "capability" service "decide"
 // endpoint HTTP response body for the "forbidden" error.
 type DecideForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DecideInvalidResponseBody is the type of the "capability" service "decide"
 // endpoint HTTP response body for the "invalid" error.
 type DecideInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DecideNotFoundResponseBody is the type of the "capability" service "decide"
 // endpoint HTTP response body for the "not_found" error.
 type DecideNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DecideConflictResponseBody is the type of the "capability" service "decide"
 // endpoint HTTP response body for the "conflict" error.
 type DecideConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DecideUnavailableResponseBody is the type of the "capability" service
 // "decide" endpoint HTTP response body for the "unavailable" error.
 type DecideUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // DecideInternalResponseBody is the type of the "capability" service "decide"
 // endpoint HTTP response body for the "internal" error.
 type DecideInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // EventsUnauthenticatedResponseBody is the type of the "capability" service
 // "events" endpoint HTTP response body for the "unauthenticated" error.
 type EventsUnauthenticatedResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // EventsForbiddenResponseBody is the type of the "capability" service "events"
 // endpoint HTTP response body for the "forbidden" error.
 type EventsForbiddenResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // EventsInvalidResponseBody is the type of the "capability" service "events"
 // endpoint HTTP response body for the "invalid" error.
 type EventsInvalidResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // EventsNotFoundResponseBody is the type of the "capability" service "events"
 // endpoint HTTP response body for the "not_found" error.
 type EventsNotFoundResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // EventsConflictResponseBody is the type of the "capability" service "events"
 // endpoint HTTP response body for the "conflict" error.
 type EventsConflictResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // EventsUnavailableResponseBody is the type of the "capability" service
 // "events" endpoint HTTP response body for the "unavailable" error.
 type EventsUnavailableResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // EventsInternalResponseBody is the type of the "capability" service "events"
 // endpoint HTTP response body for the "internal" error.
 type EventsInternalResponseBody struct {
-	Code string `form:"code" json:"code" xml:"code"`
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
 // CapabilityContractResponse is used to define fields on response body types.
@@ -549,6 +616,13 @@ type CapabilityContractResponse struct {
 	SuccessEvents     []string `form:"successEvents" json:"successEvents" xml:"successEvents"`
 	InputSchema       any      `form:"inputSchema" json:"inputSchema" xml:"inputSchema"`
 	OutputSchema      any      `form:"outputSchema" json:"outputSchema" xml:"outputSchema"`
+}
+
+// ValidationIssueResponseBody is used to define fields on response body types.
+type ValidationIssueResponseBody struct {
+	Reason     string  `form:"reason" json:"reason" xml:"reason"`
+	Field      *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	Constraint *string `form:"constraint,omitempty" json:"constraint,omitempty" xml:"constraint,omitempty"`
 }
 
 // CapabilityInvocationResponse is used to define fields on response body types.
@@ -655,6 +729,9 @@ func NewInvokeResponseBody(res *capability.CapabilityResult) *InvokeResponseBody
 	} else {
 		body.EventIds = []string{}
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -678,6 +755,9 @@ func NewInvokeAnonymousResponseBody(res *capability.CapabilityResult) *InvokeAno
 	} else {
 		body.EventIds = []string{}
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -700,6 +780,9 @@ func NewInvokeMachineResponseBody(res *capability.CapabilityResult) *InvokeMachi
 		}
 	} else {
 		body.EventIds = []string{}
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -777,6 +860,9 @@ func NewDecideResponseBody(res *capability.CapabilityResult) *DecideResponseBody
 	} else {
 		body.EventIds = []string{}
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -800,6 +886,9 @@ func NewDefinitionsUnauthenticatedResponseBody(res *capability.IAMProblem) *Defi
 	body := &DefinitionsUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -808,6 +897,9 @@ func NewDefinitionsUnauthenticatedResponseBody(res *capability.IAMProblem) *Defi
 func NewDefinitionsForbiddenResponseBody(res *capability.IAMProblem) *DefinitionsForbiddenResponseBody {
 	body := &DefinitionsForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -818,6 +910,9 @@ func NewDefinitionsInvalidResponseBody(res *capability.IAMProblem) *DefinitionsI
 	body := &DefinitionsInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -826,6 +921,9 @@ func NewDefinitionsInvalidResponseBody(res *capability.IAMProblem) *DefinitionsI
 func NewDefinitionsNotFoundResponseBody(res *capability.IAMProblem) *DefinitionsNotFoundResponseBody {
 	body := &DefinitionsNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -836,6 +934,9 @@ func NewDefinitionsConflictResponseBody(res *capability.IAMProblem) *Definitions
 	body := &DefinitionsConflictResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -844,6 +945,9 @@ func NewDefinitionsConflictResponseBody(res *capability.IAMProblem) *Definitions
 func NewDefinitionsUnavailableResponseBody(res *capability.IAMProblem) *DefinitionsUnavailableResponseBody {
 	body := &DefinitionsUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -854,6 +958,9 @@ func NewDefinitionsInternalResponseBody(res *capability.IAMProblem) *Definitions
 	body := &DefinitionsInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -862,6 +969,9 @@ func NewDefinitionsInternalResponseBody(res *capability.IAMProblem) *Definitions
 func NewInvokeUnauthenticatedResponseBody(res *capability.IAMProblem) *InvokeUnauthenticatedResponseBody {
 	body := &InvokeUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -872,6 +982,9 @@ func NewInvokeForbiddenResponseBody(res *capability.IAMProblem) *InvokeForbidden
 	body := &InvokeForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -880,6 +993,9 @@ func NewInvokeForbiddenResponseBody(res *capability.IAMProblem) *InvokeForbidden
 func NewInvokeInvalidResponseBody(res *capability.IAMProblem) *InvokeInvalidResponseBody {
 	body := &InvokeInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -890,6 +1006,9 @@ func NewInvokeNotFoundResponseBody(res *capability.IAMProblem) *InvokeNotFoundRe
 	body := &InvokeNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -898,6 +1017,9 @@ func NewInvokeNotFoundResponseBody(res *capability.IAMProblem) *InvokeNotFoundRe
 func NewInvokeConflictResponseBody(res *capability.IAMProblem) *InvokeConflictResponseBody {
 	body := &InvokeConflictResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -908,6 +1030,9 @@ func NewInvokeUnavailableResponseBody(res *capability.IAMProblem) *InvokeUnavail
 	body := &InvokeUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -916,6 +1041,9 @@ func NewInvokeUnavailableResponseBody(res *capability.IAMProblem) *InvokeUnavail
 func NewInvokeInternalResponseBody(res *capability.IAMProblem) *InvokeInternalResponseBody {
 	body := &InvokeInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -927,6 +1055,9 @@ func NewInvokeAnonymousUnauthenticatedResponseBody(res *capability.IAMProblem) *
 	body := &InvokeAnonymousUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -935,6 +1066,9 @@ func NewInvokeAnonymousUnauthenticatedResponseBody(res *capability.IAMProblem) *
 func NewInvokeAnonymousForbiddenResponseBody(res *capability.IAMProblem) *InvokeAnonymousForbiddenResponseBody {
 	body := &InvokeAnonymousForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -945,6 +1079,9 @@ func NewInvokeAnonymousInvalidResponseBody(res *capability.IAMProblem) *InvokeAn
 	body := &InvokeAnonymousInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -953,6 +1090,9 @@ func NewInvokeAnonymousInvalidResponseBody(res *capability.IAMProblem) *InvokeAn
 func NewInvokeAnonymousNotFoundResponseBody(res *capability.IAMProblem) *InvokeAnonymousNotFoundResponseBody {
 	body := &InvokeAnonymousNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -963,6 +1103,9 @@ func NewInvokeAnonymousConflictResponseBody(res *capability.IAMProblem) *InvokeA
 	body := &InvokeAnonymousConflictResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -971,6 +1114,9 @@ func NewInvokeAnonymousConflictResponseBody(res *capability.IAMProblem) *InvokeA
 func NewInvokeAnonymousUnavailableResponseBody(res *capability.IAMProblem) *InvokeAnonymousUnavailableResponseBody {
 	body := &InvokeAnonymousUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -981,6 +1127,9 @@ func NewInvokeAnonymousInternalResponseBody(res *capability.IAMProblem) *InvokeA
 	body := &InvokeAnonymousInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -989,6 +1138,9 @@ func NewInvokeAnonymousInternalResponseBody(res *capability.IAMProblem) *InvokeA
 func NewInvokeMachineUnauthenticatedResponseBody(res *capability.IAMProblem) *InvokeMachineUnauthenticatedResponseBody {
 	body := &InvokeMachineUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -999,6 +1151,9 @@ func NewInvokeMachineForbiddenResponseBody(res *capability.IAMProblem) *InvokeMa
 	body := &InvokeMachineForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1007,6 +1162,9 @@ func NewInvokeMachineForbiddenResponseBody(res *capability.IAMProblem) *InvokeMa
 func NewInvokeMachineInvalidResponseBody(res *capability.IAMProblem) *InvokeMachineInvalidResponseBody {
 	body := &InvokeMachineInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1017,6 +1175,9 @@ func NewInvokeMachineNotFoundResponseBody(res *capability.IAMProblem) *InvokeMac
 	body := &InvokeMachineNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1025,6 +1186,9 @@ func NewInvokeMachineNotFoundResponseBody(res *capability.IAMProblem) *InvokeMac
 func NewInvokeMachineConflictResponseBody(res *capability.IAMProblem) *InvokeMachineConflictResponseBody {
 	body := &InvokeMachineConflictResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1035,6 +1199,9 @@ func NewInvokeMachineUnavailableResponseBody(res *capability.IAMProblem) *Invoke
 	body := &InvokeMachineUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1043,6 +1210,9 @@ func NewInvokeMachineUnavailableResponseBody(res *capability.IAMProblem) *Invoke
 func NewInvokeMachineInternalResponseBody(res *capability.IAMProblem) *InvokeMachineInternalResponseBody {
 	body := &InvokeMachineInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1053,6 +1223,9 @@ func NewInvocationsUnauthenticatedResponseBody(res *capability.IAMProblem) *Invo
 	body := &InvocationsUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1061,6 +1234,9 @@ func NewInvocationsUnauthenticatedResponseBody(res *capability.IAMProblem) *Invo
 func NewInvocationsForbiddenResponseBody(res *capability.IAMProblem) *InvocationsForbiddenResponseBody {
 	body := &InvocationsForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1071,6 +1247,9 @@ func NewInvocationsInvalidResponseBody(res *capability.IAMProblem) *InvocationsI
 	body := &InvocationsInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1079,6 +1258,9 @@ func NewInvocationsInvalidResponseBody(res *capability.IAMProblem) *InvocationsI
 func NewInvocationsNotFoundResponseBody(res *capability.IAMProblem) *InvocationsNotFoundResponseBody {
 	body := &InvocationsNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1089,6 +1271,9 @@ func NewInvocationsConflictResponseBody(res *capability.IAMProblem) *Invocations
 	body := &InvocationsConflictResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1097,6 +1282,9 @@ func NewInvocationsConflictResponseBody(res *capability.IAMProblem) *Invocations
 func NewInvocationsUnavailableResponseBody(res *capability.IAMProblem) *InvocationsUnavailableResponseBody {
 	body := &InvocationsUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1107,6 +1295,9 @@ func NewInvocationsInternalResponseBody(res *capability.IAMProblem) *Invocations
 	body := &InvocationsInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1115,6 +1306,9 @@ func NewInvocationsInternalResponseBody(res *capability.IAMProblem) *Invocations
 func NewInvocationUnauthenticatedResponseBody(res *capability.IAMProblem) *InvocationUnauthenticatedResponseBody {
 	body := &InvocationUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1125,6 +1319,9 @@ func NewInvocationForbiddenResponseBody(res *capability.IAMProblem) *InvocationF
 	body := &InvocationForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1133,6 +1330,9 @@ func NewInvocationForbiddenResponseBody(res *capability.IAMProblem) *InvocationF
 func NewInvocationInvalidResponseBody(res *capability.IAMProblem) *InvocationInvalidResponseBody {
 	body := &InvocationInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1143,6 +1343,9 @@ func NewInvocationNotFoundResponseBody(res *capability.IAMProblem) *InvocationNo
 	body := &InvocationNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1151,6 +1354,9 @@ func NewInvocationNotFoundResponseBody(res *capability.IAMProblem) *InvocationNo
 func NewInvocationConflictResponseBody(res *capability.IAMProblem) *InvocationConflictResponseBody {
 	body := &InvocationConflictResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1161,6 +1367,9 @@ func NewInvocationUnavailableResponseBody(res *capability.IAMProblem) *Invocatio
 	body := &InvocationUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1169,6 +1378,9 @@ func NewInvocationUnavailableResponseBody(res *capability.IAMProblem) *Invocatio
 func NewInvocationInternalResponseBody(res *capability.IAMProblem) *InvocationInternalResponseBody {
 	body := &InvocationInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1179,6 +1391,9 @@ func NewApprovalsUnauthenticatedResponseBody(res *capability.IAMProblem) *Approv
 	body := &ApprovalsUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1187,6 +1402,9 @@ func NewApprovalsUnauthenticatedResponseBody(res *capability.IAMProblem) *Approv
 func NewApprovalsForbiddenResponseBody(res *capability.IAMProblem) *ApprovalsForbiddenResponseBody {
 	body := &ApprovalsForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1197,6 +1415,9 @@ func NewApprovalsInvalidResponseBody(res *capability.IAMProblem) *ApprovalsInval
 	body := &ApprovalsInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1205,6 +1426,9 @@ func NewApprovalsInvalidResponseBody(res *capability.IAMProblem) *ApprovalsInval
 func NewApprovalsNotFoundResponseBody(res *capability.IAMProblem) *ApprovalsNotFoundResponseBody {
 	body := &ApprovalsNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1215,6 +1439,9 @@ func NewApprovalsConflictResponseBody(res *capability.IAMProblem) *ApprovalsConf
 	body := &ApprovalsConflictResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1223,6 +1450,9 @@ func NewApprovalsConflictResponseBody(res *capability.IAMProblem) *ApprovalsConf
 func NewApprovalsUnavailableResponseBody(res *capability.IAMProblem) *ApprovalsUnavailableResponseBody {
 	body := &ApprovalsUnavailableResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1233,6 +1463,9 @@ func NewApprovalsInternalResponseBody(res *capability.IAMProblem) *ApprovalsInte
 	body := &ApprovalsInternalResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1241,6 +1474,9 @@ func NewApprovalsInternalResponseBody(res *capability.IAMProblem) *ApprovalsInte
 func NewDecideUnauthenticatedResponseBody(res *capability.IAMProblem) *DecideUnauthenticatedResponseBody {
 	body := &DecideUnauthenticatedResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1251,6 +1487,9 @@ func NewDecideForbiddenResponseBody(res *capability.IAMProblem) *DecideForbidden
 	body := &DecideForbiddenResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1259,6 +1498,9 @@ func NewDecideForbiddenResponseBody(res *capability.IAMProblem) *DecideForbidden
 func NewDecideInvalidResponseBody(res *capability.IAMProblem) *DecideInvalidResponseBody {
 	body := &DecideInvalidResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1269,6 +1511,9 @@ func NewDecideNotFoundResponseBody(res *capability.IAMProblem) *DecideNotFoundRe
 	body := &DecideNotFoundResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1277,6 +1522,9 @@ func NewDecideNotFoundResponseBody(res *capability.IAMProblem) *DecideNotFoundRe
 func NewDecideConflictResponseBody(res *capability.IAMProblem) *DecideConflictResponseBody {
 	body := &DecideConflictResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1287,6 +1535,9 @@ func NewDecideUnavailableResponseBody(res *capability.IAMProblem) *DecideUnavail
 	body := &DecideUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1295,6 +1546,9 @@ func NewDecideUnavailableResponseBody(res *capability.IAMProblem) *DecideUnavail
 func NewDecideInternalResponseBody(res *capability.IAMProblem) *DecideInternalResponseBody {
 	body := &DecideInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1305,6 +1559,9 @@ func NewEventsUnauthenticatedResponseBody(res *capability.IAMProblem) *EventsUna
 	body := &EventsUnauthenticatedResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1313,6 +1570,9 @@ func NewEventsUnauthenticatedResponseBody(res *capability.IAMProblem) *EventsUna
 func NewEventsForbiddenResponseBody(res *capability.IAMProblem) *EventsForbiddenResponseBody {
 	body := &EventsForbiddenResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1323,6 +1583,9 @@ func NewEventsInvalidResponseBody(res *capability.IAMProblem) *EventsInvalidResp
 	body := &EventsInvalidResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1331,6 +1594,9 @@ func NewEventsInvalidResponseBody(res *capability.IAMProblem) *EventsInvalidResp
 func NewEventsNotFoundResponseBody(res *capability.IAMProblem) *EventsNotFoundResponseBody {
 	body := &EventsNotFoundResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }
@@ -1341,6 +1607,9 @@ func NewEventsConflictResponseBody(res *capability.IAMProblem) *EventsConflictRe
 	body := &EventsConflictResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1350,6 +1619,9 @@ func NewEventsUnavailableResponseBody(res *capability.IAMProblem) *EventsUnavail
 	body := &EventsUnavailableResponseBody{
 		Code: res.Code,
 	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
 	return body
 }
 
@@ -1358,6 +1630,9 @@ func NewEventsUnavailableResponseBody(res *capability.IAMProblem) *EventsUnavail
 func NewEventsInternalResponseBody(res *capability.IAMProblem) *EventsInternalResponseBody {
 	body := &EventsInternalResponseBody{
 		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalCapabilityValidationIssueToValidationIssueResponseBody(res.Issue)
 	}
 	return body
 }

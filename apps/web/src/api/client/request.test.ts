@@ -1,5 +1,82 @@
 import { it, expect, vi } from "vitest";
 import { request, requestTimeout, ApiError, setCSRFToken } from "./request";
+
+it("distinguishes transport failure, timeout and caller cancellation", async () => {
+  const aborted = new DOMException("User cancelled", "AbortError");
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("private network detail"))
+    .mockRejectedValueOnce(new DOMException("deadline", "TimeoutError"))
+    .mockRejectedValueOnce(aborted);
+  vi.stubGlobal("fetch", fetch);
+  try {
+    await expect(request("/api/echo")).rejects.toMatchObject({
+      code: "request_network_failure",
+      status: 0,
+    });
+    await expect(request("/api/echo")).rejects.toMatchObject({
+      code: "request_timeout",
+      status: 0,
+    });
+    await expect(
+      request("/api/echo", { signal: AbortSignal.abort(aborted) }),
+    ).rejects.toBe(aborted);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("retains the public HTTP problem and its request reference, without internal details", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json(
+        {
+          code: "invalid",
+          issue: {
+            reason: "required",
+            field: "input.rows[1].name",
+            value: "private input",
+          },
+          message: "private stack",
+        },
+        { status: 400, headers: { "X-Request-ID": "req-12" } },
+      ),
+    ),
+  );
+  try {
+    const error = await request("/api/echo").catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      code: "invalid",
+      status: 400,
+      issue: { reason: "required", field: "input.rows[1].name" },
+      reference: "req-12",
+    });
+    expect(JSON.stringify(error)).not.toContain("private");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps a domain-specific code even when two responses share a status", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ code: "ai_embedding_model_required" }, { status: 400 }),
+      ),
+  );
+  try {
+    await expect(request("/api/echo")).rejects.toMatchObject({
+      code: "ai_embedding_model_required",
+      status: 400,
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 it("maps internal server errors to stable codes", async () => {
   vi.stubGlobal(
     "fetch",

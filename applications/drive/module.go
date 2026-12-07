@@ -123,7 +123,7 @@ func (m *Module) createShared(ctx context.Context, tx pgx.Tx, in contracts.Input
 	name, _ := in["name"].(string)
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
 	}
 	q := dbgen.New(tx)
 	id, err := q.DriveSharedCreate(ctx, dbgen.DriveSharedCreateParams{TenantID: p.TenantID, Name: name, OwnerID: p.Account.ID})

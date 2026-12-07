@@ -45,5 +45,5 @@ func timestamp(value interface{}) string {
 }
 
 func problem(err error) error {
-	return governance.Problem(governance.Code(err))
+	return governance.PublicError(err)
 }

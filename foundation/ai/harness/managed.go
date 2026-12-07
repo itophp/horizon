@@ -51,7 +51,7 @@ func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuratio
 	gateway.ObserveAIModel(ctx, cfg.Name, modelConfiguration(cfg))
 	shared := ""
 	if slices.Contains(profile.ContextSources, "workspace") {
-		block := aicontext.Context{AccountName: p.Account.FullName, Username: p.Account.Username, DepartmentID: p.Account.DepartmentID, Admin: p.Account.IsAdmin}
+		block := aicontext.Context{AccountName: p.Account.FullName, Username: p.Account.Username, DepartmentID: p.Account.DepartmentID, Admin: p.Account.IsAdmin, OmitPermissions: true}
 		shared = "\n\n" + block.Prompt()
 	}
 	runner, err := adk.NewChatModelAgent(ctx, &adk.ChatModelAgentConfig{
@@ -103,11 +103,12 @@ func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuratio
 	return answer, nil
 }
 
-// Background agents opt into workspace identity and metadata for the entities
+// Published agents opt into workspace identity and metadata for the entities
 // their versioned tools can reach. The event/task envelope stays separate.
-func (s *Service) managedContext(ctx context.Context, block aicontext.Context, profile configuration.Agent) (aicontext.Context, error) {
+func (s *Service) managedContext(ctx context.Context, block aicontext.Context, profile configuration.Agent, origin contracts.Origin) (aicontext.Context, error) {
 	block.OmitWorkspace = !slices.Contains(profile.ContextSources, "workspace")
 	block.Permissions = nil
+	block.OmitPermissions = true
 	block.Page, block.Semantic = aicontext.Page{}, nil
 	if !slices.Contains(profile.ContextSources, "entities") || s.gateway == nil {
 		block.Entities = nil
@@ -125,7 +126,7 @@ func (s *Service) managedContext(ctx context.Context, block aicontext.Context, p
 		return block, err
 	}
 	for _, definition := range definitions {
-		if s.managedToolAllowed(definition) {
+		if s.managedToolAllowed(definition, origin == contracts.OriginHumanUI) {
 			for _, entity := range definition.EntityNames() {
 				allowed[entity] = true
 			}
@@ -137,10 +138,16 @@ func (s *Service) managedContext(ctx context.Context, block aicontext.Context, p
 	return block, nil
 }
 
-func (s *Service) managedToolAllowed(definition contracts.Definition) bool {
+func (s *Service) managedToolAllowed(definition contracts.Definition, allowWorkbenchWrites bool) bool {
 	if s.registry == nil {
 		return false
 	}
 	entry, ok := s.registry.Resolve(definition.Name, definition.Version)
-	return ok && configuration.ManagedToolAllowed(entry.Definition)
+	if !ok {
+		return false
+	}
+	if allowWorkbenchWrites {
+		return configuration.WorkbenchToolAllowed(entry.Definition)
+	}
+	return configuration.ManagedToolAllowed(entry.Definition)
 }

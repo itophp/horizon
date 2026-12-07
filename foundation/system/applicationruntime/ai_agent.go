@@ -45,13 +45,13 @@ func relatedAIFields(record map[string]any, fields []string) ([]map[string]any, 
 	items, ok := record["items"].([]any)
 	total, valid := record["total"].(float64)
 	if !ok || !valid || len(items) > 20 || total < float64(len(items)) {
-		return nil, nil, contracts.Problem("invalid")
+		return nil, nil, contracts.Invalid("runtime_related_page", "items", "")
 	}
 	rows := make([]map[string]any, 0, len(items))
 	for _, item := range items {
 		row, ok := item.(map[string]any)
 		if !ok {
-			return nil, nil, contracts.Problem("invalid")
+			return nil, nil, contracts.Invalid("type", "items[]", "object")
 		}
 		rows = append(rows, aiFields(row, fields))
 	}
@@ -80,12 +80,15 @@ func (m *Module) componentReadTool(app ar.ApplicationV2, binding ar.DataSpec, id
 				return "", err
 			}
 			raw, err := json.Marshal(map[string]any{"items": rows, "coverage": count})
-			if err != nil || len(raw) > 12*1024 {
-				return "", contracts.Problem("invalid")
+			if err != nil {
+				return "", contracts.Invalid("runtime_encoding", "relatedRecords", "")
+			}
+			if len(raw) > 12*1024 {
+				return "", contracts.Invalid("maxBytes", "relatedRecords", "12288")
 			}
 			*coverage = count
 			return string(raw), nil
 		})
 	}
-	return nil, contracts.Problem("invalid")
+	return nil, contracts.Invalid("runtime_provider_missing", "provider", "")
 }

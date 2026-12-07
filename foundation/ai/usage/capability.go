@@ -23,12 +23,15 @@ import (
 const maxExport = 5000
 
 func Entries(core *governance.Core) []registry.Entry {
+	zero, one := 0.0, 1.0
 	bucket := contracts.Object(map[string]*contracts.Schema{
 		"bucket": contracts.Text(), "dimension": contracts.Text(), "version": contracts.Text(),
 		"runs": contracts.Int(0, 1<<53), "requests": contracts.Int(0, 1<<53),
 		"measured": contracts.Int(0, 1<<53), "inputMeasured": contracts.Int(0, 1<<53), "outputMeasured": contracts.Int(0, 1<<53), "reported": contracts.Int(0, 1<<53), "failures": contracts.Int(0, 1<<53),
 		"inputTokens": contracts.Int(0, 1<<53), "outputTokens": contracts.Int(0, 1<<53),
 		"totalTokens": contracts.Int(0, 1<<53), "failedTokens": contracts.Int(0, 1<<53),
+		"cachedTokens": contracts.Int(0, 1<<53), "uncachedTokens": contracts.Int(0, 1<<53),
+		"cacheMeasuredRequests": contracts.Int(0, 1<<53), "cacheRate": {Type: "number", Minimum: &zero, Maximum: &one},
 		"averageRunTokens": {Type: "number"}, "p95RunTokens": {Type: "number"},
 		"measuredRuns": contracts.Int(0, 1<<53), "lastAt": contracts.Text(), "bucketEnd": contracts.Text(), "bucketStart": contracts.Text(),
 		"firstAt": contracts.Text(), "finishedAt": contracts.Text(), "runAgent": contracts.Text(), "runVersion": contracts.Text(),
@@ -130,15 +133,21 @@ func query(ctx context.Context, core *governance.Core, permission, action string
 	}
 	zone, err := time.LoadLocation(str(in, "zone"))
 	if err != nil || zone.String() == "Local" {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("usage_timezone", "zone", "")
 	}
 	from, err := parseTime(str(in, "from"), zone)
 	if err != nil {
-		return nil, contracts.Problem("invalid")
+		return nil, contracts.Invalid("format", "from", "YYYY-MM-DD / RFC 3339")
 	}
 	to, err := parseTime(str(in, "to"), zone)
-	if err != nil || !to.After(from) || to.Sub(from) > 732*24*time.Hour {
-		return nil, contracts.Problem("invalid")
+	if err != nil {
+		return nil, contracts.Invalid("format", "to", "YYYY-MM-DD / RFC 3339")
+	}
+	if !to.After(from) {
+		return nil, contracts.Invalid("time_range_order", "to", "")
+	}
+	if to.Sub(from) > 732*24*time.Hour {
+		return nil, contracts.Invalid("time_range_days", "to", "732")
 	}
 	var numeric struct {
 		AccountID      int64 `json:"accountId"`
@@ -264,7 +273,7 @@ func query(ctx context.Context, core *governance.Core, permission, action string
 	case "options":
 		field := str(in, "field")
 		if field == "" {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("required", "field", "")
 		}
 		items, err := core.Q.AIModelUsageOptions(ctx, dbgen.AIModelUsageOptionsParams{
 			FieldName: field, Keyword: str(in, "keyword"), SelectedValue: str(in, "selected"), Tenant: q.Tenant, TenantWide: q.TenantWide, Account: q.Account,
@@ -309,7 +318,7 @@ func timeBuckets(from, to time.Time, zone *time.Location, grain string) ([]time.
 	for x := start; x.Before(to); x = step(x) {
 		result = append(result, x)
 		if len(result) > 500 {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("usage_bucket_limit", "grain", "500")
 		}
 	}
 	return result, nil
@@ -331,6 +340,14 @@ func bucketOutput(row dbgen.AIModelUsageBucketsRow) map[string]any {
 		"runs": row.Runs, "requests": row.Requests, "measured": row.Measured, "inputMeasured": row.InputMeasured, "outputMeasured": row.OutputMeasured, "reported": row.Reported, "failures": row.Failures,
 		"inputTokens": row.InputTokens, "outputTokens": row.OutputTokens, "totalTokens": row.TotalTokens, "failedTokens": row.FailedTokens,
 		"averageRunTokens": row.AverageRunTokens, "p95RunTokens": row.P95RunTokens, "measuredRuns": row.MeasuredRuns}
+	out["cacheMeasuredRequests"] = row.CacheMeasuredRequests
+	if row.CacheMeasuredRequests > 0 {
+		out["cachedTokens"] = row.CachedTokens
+		out["uncachedTokens"] = row.CacheInputTokens - row.CachedTokens
+		if row.CacheInputTokens > 0 {
+			out["cacheRate"] = float64(row.CachedTokens) / float64(row.CacheInputTokens)
+		}
+	}
 	if row.Dimension != "" && row.FirstAt.Valid {
 		out["firstAt"] = row.FirstAt.Time.UTC().Format(time.RFC3339Nano)
 		out["runAgent"], out["runVersion"], out["runOrigin"], out["runScene"], out["runModel"], out["outcomes"] = row.RunAgent, row.RunVersion, row.RunOrigin, row.RunScene, row.RunModel, row.Outcomes
@@ -364,7 +381,7 @@ func rowsQuery(ctx context.Context, q *dbgen.Queries, filter dbgen.AIModelUsageB
 	switch action {
 	case "get":
 		if err := p.RequestFilter.Scan(str(in, "id")); err != nil || !p.RequestFilter.Valid {
-			return nil, contracts.Problem("invalid")
+			return nil, contracts.Invalid("format", "id", "UUID")
 		}
 		p.MaxRows = 1
 	case "export":
@@ -375,7 +392,7 @@ func rowsQuery(ctx context.Context, q *dbgen.Queries, filter dbgen.AIModelUsageB
 			raw, err := base64.RawURLEncoding.DecodeString(encoded)
 			var cursor rowCursor
 			if err != nil || json.Unmarshal(raw, &cursor) != nil || p.CursorID.Scan(cursor.ID) != nil || !p.CursorID.Valid || cursor.At.IsZero() {
-				return nil, contracts.Problem("invalid")
+				return nil, contracts.Invalid("invalid_format", "cursor", "")
 			}
 			p.CursorAt, p.CursorTokens = timestamp(cursor.At), cursor.Tokens
 		}

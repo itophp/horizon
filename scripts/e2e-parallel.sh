@@ -10,6 +10,9 @@ mkdir -p "$logs" || exit 1
 
 default_specs=(
   e2e/identity.spec.ts
+  e2e/mail.spec.ts
+  e2e/ai-usage.spec.ts
+  e2e/runtime-layout.spec.ts
   e2e/foundation.spec.ts
   e2e/mcp.spec.ts
   e2e/webmcp.spec.ts

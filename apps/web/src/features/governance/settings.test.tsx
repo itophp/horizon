@@ -238,6 +238,47 @@ it("submits a settings draft from the Runtime route", async () => {
   expect(screen.getByRole("status")).toHaveTextContent("Changes saved");
 });
 
+it("distinguishes invalid setting JSON from a short change reason", async () => {
+  mocks.workspace.mockResolvedValue({
+    ...workspace,
+    definitions: [{ key: "temporary.allowedMinutes" }],
+    entries: [
+      {
+        key: "temporary.allowedMinutes",
+        value: "[30,60]",
+        overridden: true,
+        configured: true,
+      },
+    ],
+  });
+  show();
+  const user = userEvent.setup();
+  const durations = await screen.findByRole("textbox", {
+    name: "Allowed durations (minutes)",
+  });
+  const reason = screen.getByRole("textbox", { name: "Change reason" });
+  const save = screen.getByRole("button", { name: "Save draft" });
+  await user.clear(durations);
+  await user.type(durations, "private-value");
+  await user.type(reason, "Update durations");
+  await user.click(save);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Allowed durations (minutes) must use the JSON format.",
+  );
+  expect(screen.getByRole("alert")).not.toHaveTextContent("private-value");
+  expect(mocks.execute).not.toHaveBeenCalled();
+
+  await user.clear(durations);
+  await user.type(durations, "[[45]");
+  await user.clear(reason);
+  await user.type(reason, "  ok  ");
+  await user.click(save);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Change reason must contain at least 5 characters.",
+  );
+  expect(mocks.execute).not.toHaveBeenCalled();
+});
+
 it("opens the only authorized tab and binds the dictionary list through Runtime", async () => {
   mocks.permissions = ["dictionary.list.read"];
   show("/settings?tab=config");

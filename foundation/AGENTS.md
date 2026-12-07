@@ -90,6 +90,7 @@ Capability-Centric 平台按 [ADR 015](../docs/decisions/015-capability-centric-
 - 模块构造早于 `gateway.New`，编排能力用 `AttachGateway` 在 `gateway.New` 之后回填；`gateway` 为 nil 时返回 `unavailable`，不得静默降级为直连数据。
 - 新模块的原子写能力使用 `TxExecutor`，业务数据与 `cap_outbox` 同事务。同步组合用非事务 Executor；编排受理可用仅写运行状态的事务，事务内不执行节点。既有 settings/dictionaries/files/notifications/mcp 由领域服务自持事务，提交后写 Outbox，保持可追踪并按 best effort 边界说明。
 - Policy 在服务端确定性执行权限、风险、审批和深度规则。人类点击可执行 high，Agent/Workflow/Event/API 的 high 必须人工确认；critical 对自动化关闭，人类调用需第二人审批。模型输出、Tool Schema 和页面注册均不能替代授权。
+- 工作台 Agent 写工具须按能力声明开放、经 Gateway 确认。凭证表单绑定原会话，续跑保留原版本。见[安全规则](../docs/security.md#agent-版本与运行上下文)。
 - 审批执行必须用 `PrincipalForTask` 重建申请人身份；决策条件更新，重复/过期/跨租户冲突。
 - `cap_invocations.input` 只落 `Loggable` 白名单；审批 API 只返回脱敏投影。凭证、正文、个人信息不进日志、错误、导出或 trace；不得对外回传 SQL 或上游响应。
 - 每个能力必须声明 `Entity`（主对象）；一个调用改多张表时用 `Entities` 列出全部，且主实体必须在内。判据是“这个调用改了什么”，不是“它产出了什么”。

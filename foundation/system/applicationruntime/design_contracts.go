@@ -75,8 +75,11 @@ func (m *Module) designContracts(p *identity.Principal, in contracts.Input) (con
 			return contracts.Output{}, contracts.Problem("not_found")
 		}
 		raw, err := json.Marshal(item)
-		if err != nil || len(raw) > 20000 {
-			return contracts.Output{}, contracts.Problem("invalid")
+		if err != nil {
+			return contracts.Output{}, contracts.Invalid("runtime_encoding", "contract", "")
+		}
+		if len(raw) > 20000 {
+			return contracts.Output{}, contracts.Invalid("maxBytes", "contract", "20000")
 		}
 		return contracts.Output{Data: map[string]any{"contract": item}}, nil
 	}

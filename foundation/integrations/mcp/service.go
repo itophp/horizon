@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"goa.design/goa/v3/security"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -82,7 +83,7 @@ func (s *Service) issue(ctx context.Context, in *CreatePayload, rotateID int64, 
 		return nil, err
 	}
 	if rotateID == 0 && count >= 20 {
-		return nil, problem("invalid")
+		return nil, contracts.Invalid("tokenCount", "", "")
 	}
 	var expiry pgtype.Timestamptz
 	if rotateID != 0 {
@@ -98,7 +99,7 @@ func (s *Service) issue(ctx context.Context, in *CreatePayload, rotateID int64, 
 		}
 	}
 	if strings.TrimSpace(in.Name) == "" || in.Days < 1 || in.Days > 90 {
-		return nil, problem("invalid")
+		return nil, contracts.Invalid("tokenLifetime", "", "")
 	}
 
 	var raw [32]byte

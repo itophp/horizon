@@ -1,3 +1,5 @@
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/features/identity/shared";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
@@ -91,6 +93,7 @@ export function AIFormAssistant({
     | "succeeded"
     | "applied"
   >("idle");
+  const [error, setError] = useState<ApiError>();
   const [items, setItems] = useState<RuntimeAIFieldSuggestion[]>([]);
   const [resultId, setResultId] = useState<string>();
   const running = state === "running";
@@ -127,6 +130,7 @@ export function AIFormAssistant({
       spec.targetFields.map((name) => [name, currentValue(name)]),
     );
     setState("running");
+    setError(undefined);
     setItems([]);
     try {
       const source: Record<string, unknown> = {};
@@ -168,6 +172,7 @@ export function AIFormAssistant({
       }
     } catch (error) {
       if (!mounted.current) return;
+      setError(error instanceof ApiError ? error : undefined);
       const code = error instanceof Error ? error.message : "";
       setState(
         code === quotaExhausted
@@ -235,7 +240,9 @@ export function AIFormAssistant({
         />
       </div>
       {state === "running" && <p role="status">{t("ai.running")}</p>}
-      {state === "failed" && <p role="status">{t("ai.failed")}</p>}
+      {state === "failed" && (
+        <p role="status">{error ? errorText(error, t) : t("ai.failed")}</p>
+      )}
       {state === "attachmentInvalid" && (
         <p role="status">{t("ai.attachmentInvalid")}</p>
       )}

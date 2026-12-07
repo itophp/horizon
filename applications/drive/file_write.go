@@ -85,7 +85,7 @@ func (m *Module) changeFile(ctx context.Context, tx pgx.Tx, in contracts.Input, 
 	if action == "rename" {
 		input.Name = strings.TrimSpace(input.Name)
 		if input.Name == "" {
-			return contracts.Output{}, contracts.Problem("invalid")
+			return contracts.Output{}, contracts.Invalid("required", "name", "")
 		}
 		count, err = q.DriveFileRename(ctx, dbgen.DriveFileRenameParams{TenantID: p.TenantID, SpaceID: input.SpaceID,
 			FileID: input.FileID, Name: input.Name, ActorID: p.Account.ID})
@@ -141,7 +141,7 @@ func (m *Module) restoreFile(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" {
-		return contracts.Output{}, contracts.Problem("invalid")
+		return contracts.Output{}, contracts.Invalid("required", "name", "")
 	}
 	q := dbgen.New(tx)
 	if err = lockWriteSpace(ctx, q, p, input.SpaceID); err != nil {

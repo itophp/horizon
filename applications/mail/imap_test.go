@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/emersion/go-imap/v2/imapclient"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 )
 
@@ -71,7 +72,7 @@ func TestIMAPRequiresAllowedTLSConnection(t *testing.T) {
 		t.Fatalf("expected exact endpoint allowlist denial, got %v", err)
 	}
 	config.TLSMode = ""
-	if _, err := imapConnect(t.Context(), config, "app-password", []string{"imap.example.test:993"}); governance.Code(err) != "invalid" {
+	if _, err := imapConnect(t.Context(), config, "app-password", []string{"imap.example.test:993"}); contracts.Code(err) != "invalid" || contracts.IssueOf(err).Field != "receiveTls" {
 		t.Fatalf("expected missing TLS mode denial, got %v", err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -52,9 +53,20 @@ func (s *Service) Profile(ctx context.Context, tenant string, id int64) (Profile
 // remains responsible for the business binding and capability audit.
 func (s *Service) CreateBoundInTx(ctx context.Context, tx pgx.Tx, p *identity.Principal, filename, mime, purpose string, data []byte) (dbgen.GovFileRow, func(context.Context) error, error) {
 	filename = strings.TrimSpace(path.Base(strings.ReplaceAll(filename, "\\", "/")))
-	if tx == nil || filename == "" || filename == "." || filename == ".." ||
-		strings.ContainsAny(filename, "\r\n\x00") || mime == "" || len(data) == 0 || !s.HasPurpose(purpose) {
-		return dbgen.GovFileRow{}, nil, governance.Problem("invalid")
+	if tx == nil {
+		return dbgen.GovFileRow{}, nil, contracts.Invalid("fileTransaction", "", "")
+	}
+	if filename == "" || filename == "." || filename == ".." || strings.ContainsAny(filename, "\r\n\x00") {
+		return dbgen.GovFileRow{}, nil, contracts.Invalid("fileName", "name", "")
+	}
+	if mime == "" {
+		return dbgen.GovFileRow{}, nil, contracts.Invalid("required", "mime", "")
+	}
+	if len(data) == 0 {
+		return dbgen.GovFileRow{}, nil, contracts.Invalid("required", "content", "")
+	}
+	if !s.HasPurpose(purpose) {
+		return dbgen.GovFileRow{}, nil, contracts.Invalid("unknownPurpose", "purpose", "")
 	}
 	service := s.withTx(tx)
 	profile, version, err := service.prepareProfile(ctx, p)
