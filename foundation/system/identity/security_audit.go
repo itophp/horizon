@@ -27,7 +27,7 @@ func (s *Service) securityAuditEntries() []registry.Entry {
 		"resourceType": {Type: "string"}, "resourceId": {Type: "string"}, "at": {Type: "string"},
 		"principalId": {Type: "string"}, "loginAccountId": {Type: "string"}, "bindingId": {Type: "string"},
 		"origin": {Type: "string"}, "capabilityVersion": {Type: "string"},
-		"machineCredentialId": {Type: "string"}, "delegationId": {Type: "string"},
+		"machineCredentialId": {Type: "string"}, "delegationId": {Type: "string"}, "subaccountKeyId": {Type: "string"},
 	}, "id", "action", "outcome", "reason", "accountId", "correlationId", "resourceType", "resourceId", "at")
 	page := contracts.Object(map[string]*contracts.Schema{
 		"items": {Type: "array", Items: item},
@@ -147,7 +147,7 @@ func (s *Service) securityAuditList(ctx context.Context, input contracts.Input) 
 			"resourceType": row.ResourceType, "resourceId": row.ResourceID, "at": nowString(row.CreatedAt.Time),
 			"principalId": row.PrincipalID, "loginAccountId": row.LoginAccountID, "bindingId": row.ActualBindingID,
 			"origin": row.Origin, "capabilityVersion": row.CapabilityVersion, "machineCredentialId": row.MachineCredentialID,
-			"delegationId": row.DelegationID,
+			"delegationId": row.DelegationID, "subaccountKeyId": row.SubaccountKeyID,
 		})
 	}
 	return contracts.Output{Data: map[string]any{"items": items}}, nil

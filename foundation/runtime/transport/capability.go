@@ -32,7 +32,8 @@ func newCapability(g *gateway.Gateway, r *registry.Registry) *capabilityAdapter 
 
 func (a *capabilityAdapter) APIKeyAuth(ctx context.Context, _ string, scheme *security.APIKeyScheme) (context.Context, error) {
 	principal, err := identity.Current(ctx)
-	if err != nil || (principal.MachineCredentialID() != "") != (scheme.Name == "machine_credential") {
+	if err != nil || (principal.MachineCredentialID() != "") != (scheme.Name == "machine_credential") ||
+		(principal.SubaccountID() != "") != (scheme.Name == "subaccount_signature") {
 		return ctx, capabilityProblem(contracts.Problem("unauthenticated"))
 	}
 	return ctx, nil
@@ -193,6 +194,26 @@ func (a *capabilityAdapter) InvokeMachine(ctx context.Context, payload *gen.Invo
 	result, err := a.gateway.Invoke(ctx, gateway.Request{
 		Name: payload.Name, Version: payload.Version, Input: input, IdempotencyKey: key,
 		Origin: origin, CorrelationID: correlation,
+	})
+	if err != nil {
+		return nil, capabilityProblem(err)
+	}
+	return resultProjection(result), nil
+}
+
+func (a *capabilityAdapter) InvokeSigned(ctx context.Context, payload *gen.InvokeSignedPayload) (*gen.CapabilityResult, error) {
+	input, ok := payload.Input.(map[string]any)
+	if !ok {
+		return nil, capabilityProblem(contracts.Invalid("type", "input", "object"))
+	}
+	key := ""
+	if payload.IdempotencyKey != nil {
+		key = *payload.IdempotencyKey
+	}
+	correlation, _ := ctx.Value(requestCorrelationKey{}).(string)
+	result, err := a.gateway.Invoke(ctx, gateway.Request{
+		Name: payload.Name, Version: payload.Version, Input: input, IdempotencyKey: key,
+		Origin: contracts.OriginAPI, CorrelationID: correlation,
 	})
 	if err != nil {
 		return nil, capabilityProblem(err)

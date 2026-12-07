@@ -494,3 +494,23 @@ export interface MCPAudit {
   tokenId: number;
   tool: string;
 }
+export type IAMSubaccount = {
+  id: string;
+  name: string;
+  mode: "inherit" | "selected";
+  capabilities: string[];
+  status: "active" | "disabled";
+  createdAt: string;
+  lastUsedAt?: string;
+  activeKeys: number;
+};
+
+export type IAMSubaccountKey = {
+  id: string;
+  source: string;
+  fingerprint: string;
+  createdAt: string;
+  expiresAt?: string;
+  revokedAt?: string;
+  status: "active" | "expired" | "revoked";
+};

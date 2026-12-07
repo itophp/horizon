@@ -1,4 +1,10 @@
 {
+  "iam_subaccount": {
+    "label": "IAM subaccount",
+    "states": { "active": "Active", "disabled": "Disabled" }
+  },
+  "iam_subaccount_key": { "label": "IAM subaccount public key" },
+  "iam_subaccount_nonce": { "label": "IAM subaccount signature nonce" },
   "ai_conversation": {
     "label": "AI conversation"
   },

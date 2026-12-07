@@ -68,6 +68,7 @@ func (s *Service) Entries() []registry.Entry {
 	entries = append(entries, s.externalReviewEntries()...)
 	entries = append(entries, s.loginAssociationEntries()...)
 	entries = append(entries, s.loginMergeEntries()...)
+	entries = append(entries, s.subaccountEntries()...)
 	return append(entries, s.machineEntries()...)
 }
 

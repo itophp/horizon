@@ -140,7 +140,12 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	}
 	if g.identity != nil && p.Account.ID > 0 {
 		var refreshed *identity.Principal
-		if p.MachineCredentialID() != "" {
+		if p.SubaccountID() != "" {
+			refreshed, err = g.identity.RefreshSubaccount(ctx, p)
+			if err != nil {
+				return nil, err
+			}
+		} else if p.MachineCredentialID() != "" {
 			refreshed, err = g.identity.RefreshMachine(ctx, p, false)
 			if err != nil {
 				return nil, err
@@ -200,6 +205,17 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		return nil, contracts.Problem("forbidden")
 	}
 	task, insideWorkflow := CurrentTaskReference(ctx)
+	if subaccountID := p.SubaccountID(); subaccountID != "" {
+		if hasParent || insideWorkflow || request.Origin != contracts.OriginAPI || request.Version == "" || request.Runtime != nil || !p.SubaccountAllows(entry) {
+			g.observeDenied(ctx, p, request, definition.Name, "subaccount_scope")
+			return nil, contracts.Problem("forbidden")
+		}
+		if strings.TrimSpace(request.IdempotencyKey) != "" {
+			request.IdempotencyKey = "subaccount:" + contracts.Digest(contracts.Input{"id": subaccountID, "key": request.IdempotencyKey})
+		}
+	} else if strings.HasPrefix(request.IdempotencyKey, "subaccount:") {
+		return nil, contracts.Invalid("reservedPrefix", "idempotencyKey", "")
+	}
 	if credential := p.MachineCredentialID(); credential != "" {
 		if g.identity == nil || hasParent || request.Version == "" || request.Runtime != nil ||
 			!p.MachineAllows(definition, request.Input, request.Origin) || !MachineDirectEntry(entry) {
@@ -312,6 +328,9 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		return nil, contracts.Problem("secure_exchange_required")
 	}
 	if len(definition.RowFilterAttributes) > 0 && request.executionBinding.Plan.Mode != "direct" {
+		return nil, contracts.Problem("forbidden")
+	}
+	if p.SubaccountID() != "" && request.executionBinding.Plan.Mode != "direct" {
 		return nil, contracts.Problem("forbidden")
 	}
 	if p.MachineCredentialID() != "" && request.executionBinding.Plan.Mode != "direct" &&

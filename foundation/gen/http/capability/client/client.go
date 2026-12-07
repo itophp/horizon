@@ -32,6 +32,10 @@ type Client struct {
 	// invoke_machine endpoint.
 	InvokeMachineDoer goahttp.Doer
 
+	// InvokeSigned Doer is the HTTP client used to make requests to the
+	// invoke_signed endpoint.
+	InvokeSignedDoer goahttp.Doer
+
 	// Invocations Doer is the HTTP client used to make requests to the invocations
 	// endpoint.
 	InvocationsDoer goahttp.Doer
@@ -74,6 +78,7 @@ func NewClient(
 		InvokeDoer:          doer,
 		InvokeAnonymousDoer: doer,
 		InvokeMachineDoer:   doer,
+		InvokeSignedDoer:    doer,
 		InvocationsDoer:     doer,
 		InvocationDoer:      doer,
 		ApprovalsDoer:       doer,
@@ -178,6 +183,30 @@ func (c *Client) InvokeMachine() goa.Endpoint {
 		resp, err := c.InvokeMachineDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("capability", "invoke_machine", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// InvokeSigned returns an endpoint that makes HTTP requests to the capability
+// service invoke_signed server.
+func (c *Client) InvokeSigned() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeInvokeSignedRequest(c.encoder)
+		decodeResponse = DecodeInvokeSignedResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildInvokeSignedRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.InvokeSignedDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("capability", "invoke_signed", err)
 		}
 		return decodeResponse(resp)
 	}

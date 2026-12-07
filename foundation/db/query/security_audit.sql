@@ -31,6 +31,7 @@ SELECT id, account_id, action, outcome, reason, correlation_id, resource_type, r
     coalesce(authority->>'origin', '')::text AS origin,
     coalesce(authority->>'capabilityVersion', '')::text AS capability_version,
     coalesce(authority->>'machineCredentialId', '')::text AS machine_credential_id,
+    coalesce(authority->>'keyId', '')::text AS subaccount_key_id,
     coalesce(authority->>'delegationId', '')::text AS delegation_id
 FROM iam_security_event_history WHERE tenant_id = sqlc.arg(tenant_id)
 AND (sqlc.arg(all_events)::boolean OR (account_id = sqlc.arg(account_id)

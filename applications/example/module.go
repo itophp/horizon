@@ -86,7 +86,7 @@ func createDefinition() contracts.Definition {
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
 		MachineCallable: true,
 		Idempotency:     contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
-		SuccessEvents:   []string{CreatedEvent}, Executor: "go:example.create", Tags: []string{"example", "write"},
+		SuccessEvents:   []string{CreatedEvent}, Executor: "go:example.create", Tags: []string{"example", "write", "signed-subaccount"},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"title": text(1, 200),
 		}, "title"),

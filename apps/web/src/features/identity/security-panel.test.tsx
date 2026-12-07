@@ -24,6 +24,74 @@ vi.mock("@/features/governance/runtime", () => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
+it("preserves subaccount and public-key UUIDs when opening key management", async () => {
+  await changeLanguage("zh-CN");
+  const subaccountId = "80af5ad0-19c1-4f52-b844-8ece3d7d0124";
+  const keyId = "2ca23199-8144-4c57-bef1-e99bb84767a6";
+  const listCalls: { name: string; input: Record<string, unknown> }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const name = decodeURIComponent(url.split("/")[3]);
+      const { input } = JSON.parse(String(init?.body));
+      listCalls.push({ name, input });
+      let items: unknown[] = [];
+      if (name === "identity.subaccount.list") {
+        items = [
+          {
+            id: subaccountId,
+            name: "AI-CAM",
+            mode: "inherit",
+            capabilities: [],
+            status: "active",
+            activeKeys: 1,
+          },
+        ];
+      }
+      if (name === "identity.subaccount.key.list") {
+        items = [
+          {
+            id: keyId,
+            source: "ERP",
+            fingerprint: "SHA256:fixture",
+            status: "active",
+          },
+        ];
+      }
+      return Response.json({ status: "succeeded", data: { items } });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/account-security"]}>
+          <SecurityPanel props={{}} readOnly={false} emit={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "IAM 子账号" }));
+  expect(
+    await screen.findByRole("button", { name: "创建子账号" }),
+  ).toBeDefined();
+  expect(
+    listCalls.some(({ name }) => name === "identity.subaccount.list"),
+  ).toBe(true);
+  await user.click(await screen.findByRole("button", { name: "管理公钥" }));
+  expect(await screen.findByText(keyId)).toBeDefined();
+  expect(
+    listCalls.find(({ name }) => name === "identity.subaccount.key.list")
+      ?.input,
+  ).toEqual({ id: subaccountId });
+  await user.click(screen.getByRole("button", { name: "登记公钥" }));
+  expect(screen.getByRole("button", { name: "生成密钥对" })).toBeDefined();
+  client.clear();
+});
+
 it.each(["devices", "external"])(
   "keeps the original UUID when submitting %s table actions",
   async (tab) => {

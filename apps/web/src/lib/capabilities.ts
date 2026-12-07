@@ -1360,6 +1360,98 @@ export const mcpManagementCapabilities = () =>
 
 // ---------------------------------------------------------------- identity
 
+export const iamSubaccountList = (after?: string, signal?: AbortSignal) =>
+  invoke<{ items: import("@/api/types").IAMSubaccount[]; after?: string }>(
+    "identity.subaccount.list",
+    after ? { after } : {},
+    undefined,
+    signal,
+  );
+
+export const iamSubaccountEligible = (signal?: AbortSignal) =>
+  invoke<{ items: { ref: string; title: string }[] }>(
+    "identity.subaccount.eligible",
+    {},
+    undefined,
+    signal,
+  );
+
+export const iamSubaccountKeyList = (
+  id: string,
+  after?: string,
+  signal?: AbortSignal,
+) =>
+  invoke<{ items: import("@/api/types").IAMSubaccountKey[]; after?: string }>(
+    "identity.subaccount.key.list",
+    { id, ...(after ? { after } : {}) },
+    undefined,
+    signal,
+  );
+
+export function iamSubaccountSave(
+  value: {
+    id?: string;
+    name: string;
+    mode: "inherit" | "selected";
+    capabilities: string[];
+    password?: string;
+  },
+  key: string,
+  signal: AbortSignal,
+) {
+  return invoke<{ id: string }>(
+    value.id ? "identity.subaccount.update" : "identity.subaccount.create",
+    value,
+    key,
+    signal,
+  );
+}
+
+export const iamSubaccountSetStatus = (
+  id: string,
+  status: "active" | "disabled",
+  key: string,
+  signal: AbortSignal,
+) =>
+  invoke<{ id: string }>(
+    "identity.subaccount.setStatus",
+    { id, status },
+    key,
+    signal,
+  );
+
+export const iamSubaccountKeyRegister = (
+  value: {
+    id: string;
+    source: string;
+    publicKey: string;
+    expiresAt?: string;
+    neverExpires: boolean;
+    password?: string;
+  },
+  key: string,
+  signal: AbortSignal,
+) =>
+  invoke<import("@/api/types").IAMSubaccountKey>(
+    "identity.subaccount.key.register",
+    value,
+    key,
+    signal,
+  );
+
+export const iamSubaccountKeyRevoke = (
+  id: string,
+  keyId: string,
+  key: string,
+  signal: AbortSignal,
+) =>
+  invoke<{ id: string }>(
+    "identity.subaccount.key.revoke",
+    { id, keyId },
+    key,
+    signal,
+  );
+
 export const identityCreateAccount = (value: unknown) =>
   invoke<Record<string, unknown>>("identity.account.create", body(value));
 

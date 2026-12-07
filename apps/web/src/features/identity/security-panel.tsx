@@ -24,6 +24,7 @@ import { SecurityMemberships } from "./security-memberships";
 import { SecurityWorkspaceMembers } from "./security-workspace-members";
 import { AgentDelegations } from "./agent-delegations";
 import { LoginAssociations } from "./login-associations";
+import { SecuritySubaccounts } from "./security-subaccounts";
 
 export function SecurityPanel(renderer: ComponentRendererProps) {
   const { t } = useTranslation();
@@ -53,6 +54,7 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
     },
     { id: "audit", icon: History, label: "admin:security.audit.title" },
     { id: "delegations", icon: Bot, label: "admin:delegations.title" },
+    { id: "subaccounts", icon: KeyRound, label: "admin:subaccounts.title" },
     {
       id: "memberships",
       icon: Users,
@@ -65,7 +67,9 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
     },
   ]
     .filter(
-      ({ id }) => id !== "associated-logins" || !session.identityBindingId,
+      ({ id }) =>
+        !["associated-logins", "subaccounts"].includes(id) ||
+        !session.identityBindingId,
     )
     .filter(({ id }) => id !== "workspace-members" || manageMembers);
   const requestedTab = params.get("tab");
@@ -99,6 +103,7 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
           updated.delete("page");
           updated.delete("before");
           updated.delete("auditScope");
+          updated.delete("subaccountAudit");
           updated.delete("memberAfter");
           return updated;
         })
@@ -137,6 +142,17 @@ function PersonalSecurity(renderer: ComponentRendererProps) {
           <AgentDelegations key={JSON.stringify(key)} queryKey={key} />
         )}
       </TabsContent>
+      {!session.identityBindingId && (
+        <TabsContent value="subaccounts">
+          {tab === "subaccounts" && (
+            <SecuritySubaccounts
+              key={JSON.stringify(key)}
+              renderer={renderer}
+              queryKey={key}
+            />
+          )}
+        </TabsContent>
+      )}
       <TabsContent value="memberships">
         {tab === "memberships" && <SecurityMemberships queryKey={key} />}
       </TabsContent>

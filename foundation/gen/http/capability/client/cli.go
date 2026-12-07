@@ -255,6 +255,87 @@ func BuildInvokeMachinePayload(capabilityInvokeMachineBody *string, capabilityIn
 	return v, nil
 }
 
+// BuildInvokeSignedPayload builds the payload for the capability invoke_signed
+// endpoint from CLI flags.
+func BuildInvokeSignedPayload(capabilityInvokeSignedBody *string, capabilityInvokeSignedName *string, capabilityInvokeSignedSignatureInput *string, capabilityInvokeSignedSignature *string, capabilityInvokeSignedContentDigest *string) (*capability.InvokeSignedPayload, error) {
+	var err error
+	var body InvokeSignedRequestBody
+	{
+		if capabilityInvokeSignedBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*capabilityInvokeSignedBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"idempotencyKey\": \"whj\",\n      \"input\": \"Excepturi eveniet sed sequi aut amet.\",\n      \"version\": \"ou\"\n   }'")
+		}
+		if body.Input == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("input", "body"))
+		}
+		if utf8.RuneCountInString(body.Version) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.version", body.Version, utf8.RuneCountInString(body.Version), 1, true))
+		}
+		if utf8.RuneCountInString(body.Version) > 16 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.version", body.Version, utf8.RuneCountInString(body.Version), 16, false))
+		}
+		if body.IdempotencyKey != nil {
+			if utf8.RuneCountInString(*body.IdempotencyKey) > 120 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.idempotencyKey", *body.IdempotencyKey, utf8.RuneCountInString(*body.IdempotencyKey), 120, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var name string
+	{
+		if capabilityInvokeSignedName == nil {
+			return nil, fmt.Errorf("missing required flag --name")
+		}
+		name = *capabilityInvokeSignedName
+		if utf8.RuneCountInString(name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("name", name, utf8.RuneCountInString(name), 1, true))
+		}
+		if utf8.RuneCountInString(name) > 80 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("name", name, utf8.RuneCountInString(name), 80, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var signatureInput string
+	{
+		if capabilityInvokeSignedSignatureInput == nil {
+			return nil, fmt.Errorf("missing required flag --signature-input")
+		}
+		signatureInput = *capabilityInvokeSignedSignatureInput
+	}
+	var signature string
+	{
+		if capabilityInvokeSignedSignature == nil {
+			return nil, fmt.Errorf("missing required flag --signature")
+		}
+		signature = *capabilityInvokeSignedSignature
+	}
+	var contentDigest string
+	{
+		if capabilityInvokeSignedContentDigest == nil {
+			return nil, fmt.Errorf("missing required flag --content-digest")
+		}
+		contentDigest = *capabilityInvokeSignedContentDigest
+	}
+	v := &capability.InvokeSignedPayload{
+		Version:        body.Version,
+		Input:          body.Input,
+		IdempotencyKey: body.IdempotencyKey,
+	}
+	v.Name = name
+	v.SignatureInput = signatureInput
+	v.Signature = signature
+	v.ContentDigest = contentDigest
+
+	return v, nil
+}
+
 // BuildInvocationsPayload builds the payload for the capability invocations
 // endpoint from CLI flags.
 func BuildInvocationsPayload(capabilityInvocationsLimit string, capabilityInvocationsCookie *string) (*capability.InvocationsPayload, error) {
