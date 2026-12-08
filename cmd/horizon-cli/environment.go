@@ -21,7 +21,7 @@ import (
 
 type localEnvironment struct {
 	path   string
-	lines  []string
+	config releaseConfig
 	values map[string]string
 }
 
@@ -36,100 +36,63 @@ func envAssignment(line string) (string, string, bool) {
 }
 
 func loadEnvironment(root string) (*localEnvironment, error) {
-	e := &localEnvironment{path: filepath.Join(root, ".env"), values: map[string]string{}}
-	raw, err := os.ReadFile(e.path)
+	path := filepath.Join(root, "config.yaml")
+	config, err := decodeConfig(path, developmentConfig())
 	if errors.Is(err, os.ErrNotExist) {
-		return e, nil
+		return &localEnvironment{path: path, config: developmentConfig()}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	e.lines = strings.Split(strings.ReplaceAll(strings.TrimPrefix(string(raw), "\uFEFF"), "\r\n", "\n"), "\n")
-	for i, line := range e.lines {
-		key, value, ok := envAssignment(line)
-		if !ok {
-			if line = strings.TrimSpace(line); line == "" || strings.HasPrefix(line, "#") {
-				continue
-			}
-			return nil, fmt.Errorf(".env line %d: expected KEY=value", i+1)
-		}
-		switch {
-		case strings.HasPrefix(value, "\""):
-			value, err = strconv.Unquote(value)
-			if err != nil {
-				return nil, fmt.Errorf(".env line %d: invalid quoted value", i+1)
-			}
-		case strings.HasPrefix(value, "'"):
-			if len(value) < 2 || !strings.HasSuffix(value, "'") {
-				return nil, fmt.Errorf(".env line %d: invalid quoted value", i+1)
-			}
-			value = value[1 : len(value)-1]
-		default:
-			if cut := strings.IndexAny(value, " \t"); cut >= 0 && strings.HasPrefix(strings.TrimSpace(value[cut:]), "#") {
-				value = value[:cut]
-			}
-		}
-		e.values[key] = value
+	values, err := config.childValues(path)
+	if err != nil {
+		return nil, err
 	}
-	return e, nil
+	return &localEnvironment{path: path, config: config, values: values}, nil
+}
+
+func developmentConfig() releaseConfig {
+	var config releaseConfig
+	config.API.Address = "127.0.0.1:8080"
+	config.API.PublicURL = "http://127.0.0.1:5173"
+	return config
 }
 
 func (e *localEnvironment) get(key string) string {
-	if value, ok := os.LookupEnv(key); ok {
+	if value, ok := e.values[key]; ok {
 		return value
 	}
-	return e.values[key]
+	return os.Getenv(key)
 }
 
 func (e *localEnvironment) childEnv() []string {
-	env := []string{}
+	env := os.Environ()
 	for key, value := range e.values {
-		if _, present := os.LookupEnv(key); !present {
-			env = append(env, key+"="+value)
-		}
+		env = append(env, key+"="+value)
 	}
-	return append(env, os.Environ()...)
+	return env
 }
 
 func (e *localEnvironment) save(updates map[string]string) error {
-	lines := slices.Clone(e.lines)
-	for _, key := range []string{"DATABASE_URL", "REDIS_URL"} {
-		value, ok := updates[key]
-		if !ok {
-			continue
-		}
-		// Save literal URLs so existing .env consumers also read these values.
-		line := key + "=" + value
-		found := false
-		for i, old := range lines {
-			k, _, assignment := envAssignment(old)
-			if assignment && key == k {
-				lines[i], found = line, true
-			}
-		}
-		if !found {
-			if len(lines) > 0 && lines[len(lines)-1] == "" {
-				lines = lines[:len(lines)-1]
-			}
-			lines = append(lines, line, "")
-		}
+	config := e.config
+	if value, ok := updates["DATABASE_URL"]; ok {
+		config.Database.URL = value
 	}
-	file, err := os.CreateTemp(filepath.Dir(e.path), ".env.horizon-*")
+	if value, ok := updates["REDIS_URL"]; ok {
+		config.Redis.URL = value
+	}
+	return e.saveConfig(config)
+}
+
+func (e *localEnvironment) saveConfig(config releaseConfig) error {
+	values, err := config.childValues(e.path)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
-	_, writeErr := file.WriteString(strings.Join(lines, "\n"))
-	if err = errors.Join(writeErr, file.Close()); err != nil {
+	if err := writeConfig(e.path, config, true); err != nil {
 		return err
 	}
-	if err = replaceFile(file.Name(), e.path); err != nil {
-		return err
-	}
-	e.lines = lines
-	for key, value := range updates {
-		e.values[key] = value
-	}
+	e.config, e.values = config, values
 	return nil
 }
 
@@ -157,7 +120,7 @@ func checkURL(key, value string) error {
 
 func (e *localEnvironment) configure() error {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		return fmt.Errorf("configuration needs an interactive terminal; set DATABASE_URL and optional REDIS_URL in .env or in the process environment")
+		return fmt.Errorf("configuration needs an interactive terminal; set database.url and optional redis.url in config.yaml")
 	}
 	updates := map[string]string{}
 	for _, key := range []string{"DATABASE_URL", "REDIS_URL"} {
@@ -182,9 +145,6 @@ func (e *localEnvironment) configure() error {
 				fmt.Fprintln(os.Stderr, err)
 				continue
 			}
-			if _, overridden := os.LookupEnv(key); overridden {
-				fmt.Fprintf(os.Stderr, "The process environment still takes precedence for %s.\n", key)
-			}
 			updates[key] = value
 			break
 		}
@@ -203,21 +163,29 @@ type envCheck struct {
 }
 
 func environmentCommand(args []string) error {
-	if len(args) == 0 || args[0] != "check" && args[0] != "configure" {
-		return fmt.Errorf("expected env check [all|frontend|backend] or env configure")
-	}
-	if args[0] == "configure" && len(args) != 1 {
-		return fmt.Errorf("env configure takes no arguments")
-	}
-	selected, err := selectServices(args[1:])
-	if err != nil {
-		return err
+	if len(args) == 0 || slices.Contains([]string{"-h", "--help", "help"}, args[0]) {
+		fmt.Println("Usage: horizon-cli config check [all|frontend|backend] | configure | migrate | exec -- <command> [args...]")
+		return nil
 	}
 	root, err := repositoryRoot()
 	if err != nil {
 		return err
 	}
-	if args[0] == "configure" {
+	switch args[0] {
+	case "migrate":
+		if len(args) != 1 {
+			return fmt.Errorf("config migrate takes no arguments")
+		}
+		return migrateLocalConfig(root)
+	case "exec":
+		if len(args) < 3 || args[1] != "--" {
+			return fmt.Errorf("usage: horizon-cli config %s -- <command> [args...]", args[0])
+		}
+		return runWithConfig(root, args[2:])
+	case "configure":
+		if len(args) != 1 {
+			return fmt.Errorf("config configure takes no arguments")
+		}
 		unlock, err := developmentLock(root)
 		if err != nil {
 			return err
@@ -231,13 +199,20 @@ func environmentCommand(args []string) error {
 			return err
 		}
 		return printJSON(map[string]string{"configFile": e.path, "database": configured(e.get("DATABASE_URL")), "redis": configured(e.get("REDIS_URL"))})
+	case "check":
+		selected, err := selectServices(args[1:])
+		if err != nil {
+			return err
+		}
+		e, err := loadEnvironment(root)
+		if err != nil {
+			return err
+		}
+		_, checks := e.inspect(root, selected, "web")
+		return errors.Join(printJSON(checks), requiredChecks(checks))
+	default:
+		return fmt.Errorf("unknown config operation %q; see horizon-cli config --help", args[0])
 	}
-	e, err := loadEnvironment(root)
-	if err != nil {
-		return err
-	}
-	_, checks := e.inspect(root, selected)
-	return errors.Join(printJSON(checks), requiredChecks(checks))
 }
 
 func configured(value string) string {
@@ -257,7 +232,7 @@ func requiredChecks(checks []envCheck) error {
 	return errors.Join(problems...)
 }
 
-func (e *localEnvironment) inspect(root string, selected []string) (map[string]*exec.Cmd, []envCheck) {
+func (e *localEnvironment) inspect(root string, selected []string, frontend string) (map[string]*exec.Cmd, []envCheck) {
 	commands := map[string]*exec.Cmd{}
 	checks := []envCheck{}
 	record := func(name string, ok, required bool, hint string) {
@@ -301,7 +276,7 @@ func (e *localEnvironment) inspect(root string, selected []string) (map[string]*
 	if slices.Contains(selected, "frontend") {
 		node, err := exec.LookPath("node")
 		record("node", err == nil, true, "install Node.js as specified in apps/web/package.json")
-		web := filepath.Join(root, "apps", "web")
+		web := filepath.Join(root, "apps", frontend)
 		vite := filepath.Join(web, "node_modules", "vite", "bin", "vite.js")
 		_, viteErr := os.Stat(vite)
 		record("web_dependencies", viteErr == nil, true, "run pnpm install --frozen-lockfile in the checkout")
@@ -324,20 +299,20 @@ func (e *localEnvironment) inspect(root string, selected []string) (map[string]*
 }
 
 func probeDatabase(value string) envCheck {
-	check := envCheck{"postgresql", "unconfigured", true, "run horizon-cli env configure or set DATABASE_URL"}
+	check := envCheck{"postgresql", "unconfigured", true, "set database.url in config.yaml or run horizon-cli config configure"}
 	if value == "" {
 		return check
 	}
 	check.Status = "unavailable"
 	if checkURL("DATABASE_URL", value) != nil {
-		check.Hint = "DATABASE_URL is invalid; run horizon-cli env configure"
+		check.Hint = "database.url is invalid; run horizon-cli config configure"
 		return check
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	conn, err := pgx.Connect(ctx, value)
 	if err != nil {
-		check.Hint = "connection failed; verify PostgreSQL is running and check DATABASE_URL"
+		check.Hint = "connection failed; verify PostgreSQL is running and check database.url in config.yaml"
 		return check
 	}
 	conn.Close(ctx)
@@ -346,14 +321,14 @@ func probeDatabase(value string) envCheck {
 }
 
 func probeRedis(value string) envCheck {
-	check := envCheck{"redis", "unconfigured", false, "set REDIS_URL for an explicit Redis check and knowledge vector store override"}
+	check := envCheck{"redis", "unconfigured", false, "set redis.url in config.yaml for an explicit Redis check and knowledge vector store override"}
 	if value == "" {
 		return check
 	}
 	check.Status = "unavailable"
 	options, err := redis.ParseURL(value)
 	if err != nil || checkURL("REDIS_URL", value) != nil {
-		check.Hint = "REDIS_URL is invalid; run horizon-cli env configure"
+		check.Hint = "redis.url is invalid; run horizon-cli config configure"
 		return check
 	}
 	options.MaxRetries = -1
@@ -375,12 +350,12 @@ func prepareServices(root string, selected []string) (map[string]*exec.Cmd, erro
 		return nil, err
 	}
 	if slices.Contains(selected, "backend") && e.get("DATABASE_URL") == "" {
-		fmt.Fprintln(os.Stderr, "DATABASE_URL is required to start the backend.")
+		fmt.Fprintln(os.Stderr, "database.url in config.yaml is required to start the backend.")
 		if err = e.configure(); err != nil {
 			return nil, err
 		}
 	}
-	commands, checks := e.inspect(root, selected)
+	commands, checks := e.inspect(root, selected, "web")
 	for _, check := range checks {
 		if !check.Required && check.Status == "unavailable" {
 			fmt.Fprintf(os.Stderr, "%s: %s\n", check.Name, check.Hint)

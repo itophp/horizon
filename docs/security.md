@@ -15,7 +15,7 @@ AI 工作台 SSE 与 JSON 任务入口共用 `assistant:use`、可信 Principal 
 | 数据范围 | dataaccess + repository + 参数化 SQL | 所有访问入口一致，租户条件永远保留，单记录写入原子约束 | 隔离 PostgreSQL 的五类 scope 与越权 ID |
 | 字段保护 | Goa Result/Payload + SQL 投影 | 读写白名单、敏感新增字段、导出与日志；不能只靠 UI 隐藏 | 响应投影和敏感字段负向用例 |
 | 输入和资源限制 | Goa 验证、应用不变量、DB 约束、HTTP 超时/体积 | 公开接口理由、未知字段/文件/路径等新外部输入、事务边界 | 无效输入、约束与配置测试；新增入口补特定用例 |
-| 凭证与错误/日志 | config、.env.example、统一 client/transport | 不提交真密钥，不把 token 放 URL/持久化浏览器存储，不返回 SQL/堆栈，不记敏感正文 | 配置负向测试、diff/日志审查 |
+| 凭证与错误/日志 | config.yaml、config.example.yaml、统一 client/transport | 不提交真密钥，不把 token 放 URL/持久化浏览器存储，不返回 SQL/堆栈，不记敏感正文 | 配置负向测试、diff/日志审查 |
 | 浏览器安全 | 同源代理、统一 request | CORS/cookie/CSRF 按认证设计决定，避免通配来源或未经评估的 cookie 组合 | 与选定认证方案匹配的请求/浏览器测试 |
 | 依赖和生成链 | 锁文件、DSL/SQL/生成器 | 核对官方版本、兼容性、许可证与维护性；不靠生成代码补丁绕过边界 | 类型/静态/生成一致性及变更审查 |
 

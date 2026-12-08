@@ -7,10 +7,22 @@ import (
 	"testing"
 )
 
-func TestEnvironmentKeepsOtherSettingsAndPrefersProcessEnvironment(t *testing.T) {
+func TestEnvironmentUsesProcessSettingsWithoutConfig(t *testing.T) {
+	const databaseURL = "postgres://user:process@localhost/db"
+	t.Setenv("DATABASE_URL", databaseURL)
+	env, err := loadEnvironment(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env.get("DATABASE_URL") != databaseURL {
+		t.Fatal("expected to use the process database URL without config.yaml")
+	}
+}
+
+func TestEnvironmentKeepsOtherSettingsAndPrefersYAML(t *testing.T) {
 	root := t.TempDir()
-	path := filepath.Join(root, ".env")
-	if err := os.WriteFile(path, []byte("# local\r\nDATABASE_URL='postgres://user:old@localhost/db'\r\nCOOKIE_SECURE=false\r\n"), 0600); err != nil {
+	path := filepath.Join(root, "config.yaml")
+	if err := os.WriteFile(path, []byte("database:\n  url: postgres://user:old@localhost/db\napi:\n  secure_cookies: false\nenvironment:\n  WEBMCP_PORT: '19001'\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	env, err := loadEnvironment(root)
@@ -18,20 +30,20 @@ func TestEnvironmentKeepsOtherSettingsAndPrefersProcessEnvironment(t *testing.T)
 		t.Fatal(err)
 	}
 	t.Setenv("DATABASE_URL", "postgres://user:override@localhost/db")
-	if got := env.get("DATABASE_URL"); !strings.Contains(got, ":override@") {
-		t.Fatal("expected process override")
+	if got := env.get("DATABASE_URL"); !strings.Contains(got, ":old@") {
+		t.Fatal("expected YAML override")
 	}
 	const saved = "postgres://user:p%23ss@localhost/db"
 	if err = env.save(map[string]string{"DATABASE_URL": saved, "REDIS_URL": "redis://localhost:63790"}); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(path)
+	updated, err := loadEnvironment(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{"# local\n", "DATABASE_URL=" + saved + "\n", "COOKIE_SECURE=false\n", "REDIS_URL=redis://localhost:63790\n"} {
-		if !strings.Contains(string(raw), line) {
-			t.Errorf("missing expected configuration line")
+	for key, value := range map[string]string{"DATABASE_URL": saved, "COOKIE_SECURE": "false", "REDIS_URL": "redis://localhost:63790", "WEBMCP_PORT": "19001"} {
+		if updated.get(key) != value {
+			t.Errorf("missing expected configuration for %s", key)
 		}
 	}
 }

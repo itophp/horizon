@@ -4,7 +4,7 @@
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@10.14.0",
   "scripts": {
-    "dev": "pnpm --filter @baseline/web dev",
+    "dev": "node scripts/with-config.mjs dev",
     "lint": "pnpm --filter @baseline/web lint",
     "typecheck": "pnpm --filter @baseline/web typecheck",
     "test": "pnpm --filter @baseline/web test && pnpm webmcp:test && pnpm mcp:test",
@@ -14,10 +14,10 @@
     "test:e2e": "pnpm --filter @baseline/web test:e2e",
     "i18n:check": "pnpm --filter @baseline/web i18n:check",
     "rules:check": "node scripts/check-agent-rules.mjs && node --test scripts/check-change-scope.test.mjs scripts/e2e-changed.test.mjs && pnpm --filter @baseline/web lint:rules",
-    "webmcp": "node --env-file-if-exists=.env scripts/webmcp-server.mjs",
-    "webmcp:setup": "node scripts/webmcp-install.mjs",
+    "webmcp": "node scripts/with-config.mjs config exec -- node scripts/webmcp-server.mjs",
+    "webmcp:setup": "node scripts/with-config.mjs config exec -- node scripts/webmcp-install.mjs",
     "webmcp:test": "node --test scripts/webmcp*.test.mjs",
-    "mcp:helper": "node --env-file-if-exists=.env scripts/mcp-business-helper.mjs",
+    "mcp:helper": "node scripts/with-config.mjs config exec -- node scripts/mcp-business-helper.mjs",
     "mcp:test": "node --test scripts/mcp-business*.test.mjs"
   },
   "dependencies": {
