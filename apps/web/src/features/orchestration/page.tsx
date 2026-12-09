@@ -33,6 +33,7 @@ import {
   SuccessNotice,
 } from "@/features/identity/shared";
 import { useSession } from "@/features/identity/auth";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { ApprovalCard, RunStatusBadge } from "@/features/ai/shared";
 import { invokeCapability } from "@/lib/capabilities";
 import { useCapabilityKey } from "@/features/capabilities/shared";
@@ -278,6 +279,7 @@ function WorkflowDetail({
 }) {
   const { t, i18n } = useTranslation(["orchestration", "ai", "capability"]);
   const session = useSession();
+  const pageActive = useWorkspaceActive();
   const client = useQueryClient();
   const scope = useCapabilityKey();
   const [input, setInput] = useState(() => sampleInput(diagram));
@@ -293,7 +295,7 @@ function WorkflowDetail({
   const run = useQuery({
     queryKey: [...scope, "run", runId],
     queryFn: () => invokeCapability(GET, { runId }),
-    enabled: runId !== undefined,
+    enabled: pageActive && runId !== undefined,
     retry: false,
     refetchInterval: (query) =>
       active(textOf(record(query.state.data?.data).status)) ? 2000 : false,
@@ -309,7 +311,7 @@ function WorkflowDetail({
   const invocations = useQuery({
     queryKey: [...scope, "trace", traceId],
     queryFn: () => capabilityInvocations({ limit: 100 }),
-    enabled: !!traceId,
+    enabled: pageActive && !!traceId,
     refetchInterval: running ? 2000 : false,
     retry: false,
   });
@@ -324,7 +326,7 @@ function WorkflowDetail({
   const approvals = useQuery({
     queryKey: [...scope, "approvals", traceId],
     queryFn: () => capabilityApprovals(),
-    enabled: !!traceId && running,
+    enabled: pageActive && !!traceId && running,
     refetchInterval: running ? 2000 : false,
     retry: false,
   });

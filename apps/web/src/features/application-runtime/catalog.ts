@@ -1,11 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { runtimeRead } from "@/lib/capabilities";
 import { runtimeApplicationV2Schema } from "@/api/generated/runtime";
-import { useSession } from "@/features/identity/auth";
+import type { AuthenticatedProfile } from "@/features/identity/auth";
 import { z } from "zod";
-export function useApplicationCatalog() {
-  const session = useSession();
-  return useQuery({
+import { useWorkspaceActive } from "./workspace";
+export function applicationCatalogOptions(session: AuthenticatedProfile) {
+  return queryOptions({
     queryKey: [
       "runtime-catalog",
       session.tenantId,
@@ -24,6 +24,16 @@ export function useApplicationCatalog() {
       ),
     }),
     retry: false,
-    refetchInterval: 15000,
+  });
+}
+
+export function useApplicationCatalog(
+  session: AuthenticatedProfile,
+  { poll = false } = {},
+) {
+  return useQuery({
+    ...applicationCatalogOptions(session),
+    enabled: useWorkspaceActive(),
+    refetchInterval: poll ? 15000 : false,
   });
 }

@@ -24,8 +24,12 @@ import type {
   SessionProfile,
 } from "@/api/generated/models";
 import { ApiError, setCSRFToken } from "@/api/client/request";
+import { applicationCatalogOptions } from "@/features/application-runtime/catalog";
 import { applicationLogin } from "./application-authentication";
-type AuthenticatedProfile = SessionProfile & {
+import { clearConsoleMenus, consoleMenuScope } from "./console-menu-cache";
+import { menuOrderOptions } from "./menu-order";
+
+export type AuthenticatedProfile = SessionProfile & {
   account: NonNullable<SessionProfile["account"]>;
 };
 
@@ -66,6 +70,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
           previous.data.authorizationVersion !==
             response.data.authorizationVersion
         ) {
+          clearConsoleMenus(consoleMenuScope(previous.data));
           await client.cancelQueries({
             predicate: (item) =>
               item.queryKey[0] !== getIdentityMeQueryKey()[0],
@@ -127,10 +132,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
       status: 200,
       headers,
     });
+    if (next.account) {
+      const verified = { ...next, account: next.account };
+      void client.prefetchQuery(applicationCatalogOptions(verified));
+      if (verified.permissions.includes("navigation.menu.read"))
+        void client.prefetchQuery(menuOrderOptions(verified));
+    }
   };
   const signOut = async () => {
     window.dispatchEvent(new Event("baseline:webmcp-revoke"));
     await identityLogout();
+    if (profile) clearConsoleMenus(consoleMenuScope(profile));
     clearPrivateQueries();
     setCSRFToken("");
     client.setQueryData<identityMeResponse>(getIdentityMeQueryKey(), {

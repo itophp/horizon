@@ -12,6 +12,7 @@ import {
 } from "./definition-validation";
 import { ProtocolPage } from "./protocol";
 import type { RuntimePageHeading } from "./protocol/protocol-page";
+import { useWorkspaceActive } from "./workspace";
 import "./runtime.css";
 
 export function ApplicationPage({
@@ -59,6 +60,7 @@ function ApplicationLoader({
 }) {
   const query = useQuery({
     queryKey: ["runtime-definition", identity, applicationId],
+    enabled: useWorkspaceActive(),
     queryFn: async ({ signal }) =>
       validateDefinition(await runtimeApplication(applicationId, signal)),
     retry: false,

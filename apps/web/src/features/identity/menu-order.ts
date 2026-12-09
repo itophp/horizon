@@ -1,12 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { runtimeRead } from "@/lib/capabilities";
-import { useSession } from "./auth";
+import type { AuthenticatedProfile } from "./auth";
 
 export const menuOrderQueryKey = ["menu-order"] as const;
 
-export function useMenuOrder() {
-  const session = useSession();
-  return useQuery({
+export function menuOrderOptions(session: AuthenticatedProfile) {
+  return queryOptions({
     queryKey: [
       ...menuOrderQueryKey,
       session.tenantId,
@@ -28,6 +27,10 @@ export function useMenuOrder() {
     retry: false,
     staleTime: 60_000,
   });
+}
+
+export function useMenuOrder(session: AuthenticatedProfile) {
+  return useQuery(menuOrderOptions(session));
 }
 
 // Saved positions come first. New menus retain their default relative order.

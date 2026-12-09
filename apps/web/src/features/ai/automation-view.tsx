@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/identity/auth";
 import { ApplicationPage } from "@/features/application-runtime/page";
 import { RuntimeRouteParams } from "@/features/application-runtime/route-params";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { runtimeRead } from "@/lib/capabilities";
 import { useAiKey } from "./shared";
 
@@ -53,13 +54,14 @@ export function AutomationView() {
 function AutomationContent() {
   const { t } = useTranslation(["ai", "automation"]);
   const { permissions } = useSession();
+  const pageActive = useWorkspaceActive();
   const { id: taskId = "", runId = "" } = useParams();
   const runKey = useAiKey("automation-run", runId);
   const id = Number(runId);
   const run = useQuery({
     queryKey: runKey,
     queryFn: ({ signal }) => runtimeRead("automation.run.get", { id }, signal),
-    enabled: Number.isSafeInteger(id) && id > 0,
+    enabled: pageActive && Number.isSafeInteger(id) && id > 0,
     retry: false,
     refetchInterval: 15000,
   });

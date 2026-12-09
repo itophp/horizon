@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { executionPlans } from "@/lib/capabilities";
 import { formatMoment } from "@/lib/capability";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import {
   DataTable,
   EditorDialog,
@@ -23,6 +24,7 @@ export function PlanActivity({
   kind: "history" | "records";
 }) {
   const { t, i18n } = useTranslation("capability");
+  const pageActive = useWorkspaceActive();
   const scope = usePlanScope(target);
   const [trace, setTrace] = useState<string>();
   const history = useQuery({
@@ -34,7 +36,7 @@ export function PlanActivity({
   const records = useQuery({
     queryKey: [...scope, "records"],
     queryFn: ({ signal }) => executionPlans.records(target, signal),
-    enabled: kind === "records",
+    enabled: pageActive && kind === "records",
     retry: false,
     refetchInterval: kind === "records" ? 5000 : false,
   });

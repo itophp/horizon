@@ -16,6 +16,7 @@ import type { AIConversation } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
 import { aiDeleteConversation } from "@/lib/capabilities";
 
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import {
   ComponentObservations,
@@ -32,6 +33,7 @@ import "./ai.css";
 export function AiPage() {
   const { t } = useTranslation(["ai", "admin", "runtime"]);
   const session = useSession();
+  const pageActive = useWorkspaceActive();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [firstSession] = useState(
@@ -75,7 +77,7 @@ export function AiPage() {
     queryKey: conversationsKey,
     queryFn: () => aiConversations({ limit: 100 }),
     retry: false,
-    enabled: allowed && !observing,
+    enabled: pageActive && allowed && !observing,
     refetchInterval: 15000,
   });
   const snapshot = status.data?.status === 200 ? status.data.data : undefined;

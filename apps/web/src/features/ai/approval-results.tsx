@@ -15,6 +15,7 @@ import type {
 } from "@/api/generated/models";
 import { ApiError, readIssue } from "@/api/client/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { ErrorBanner, errorText } from "@/features/identity/shared";
 import { capabilityLabel } from "@/lib/capability";
 import { useAiKey } from "./shared";
@@ -129,7 +130,11 @@ export function ApprovalResultMessage({
   reference: ApprovalResultReference;
 }) {
   const scope = useAiKey("approval-result");
-  const result = useQuery(resultQuery(scope, reference));
+  const pageActive = useWorkspaceActive();
+  const result = useQuery({
+    ...resultQuery(scope, reference),
+    enabled: pageActive,
+  });
   return <ApprovalReceipt reference={reference} outcome={result.data} />;
 }
 

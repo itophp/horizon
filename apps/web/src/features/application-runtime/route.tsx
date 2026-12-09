@@ -6,9 +6,10 @@ import { ApplicationPage } from "./page";
 import "./display-adapters";
 import { Loading, ErrorBanner } from "@/features/identity/shared";
 import { useTranslation } from "react-i18next";
+import { useSession } from "@/features/identity/auth";
 export function DynamicApplicationRoute() {
   const location = useLocation();
-  const catalog = useApplicationCatalog();
+  const catalog = useApplicationCatalog(useSession());
   const { t } = useTranslation("runtime");
   if (catalog.isPending) return <Loading />;
   if (catalog.isError) return <ErrorBanner error={catalog.error} />;

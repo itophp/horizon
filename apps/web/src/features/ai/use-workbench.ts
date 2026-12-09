@@ -19,6 +19,7 @@ import type {
   CapabilityApproval,
 } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import { useCapabilityKey } from "@/features/capabilities/shared";
 import { useAiKey } from "./shared";
@@ -53,6 +54,7 @@ export function useWorkbench({
 }) {
   const { t } = useTranslation("ai");
   const session = useSession();
+  const pageActive = useWorkspaceActive();
   const location = useLocation();
   const client = useQueryClient();
   const recordApprovalResult = useRecordApprovalResult();
@@ -111,7 +113,7 @@ export function useWorkbench({
   const history = useQuery({
     queryKey: historyKey,
     queryFn: () => aiRuns({ sessionId: sessionId ?? undefined, limit: 100 }),
-    enabled: Boolean(sessionId),
+    enabled: pageActive && Boolean(sessionId),
     retry: false,
     refetchInterval: (query) => {
       const data = query.state.data;

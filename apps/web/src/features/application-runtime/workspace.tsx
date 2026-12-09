@@ -1,13 +1,11 @@
 import {
   createContext,
-  useEffect,
-  useRef,
+  memo,
   useContext,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   UNSAFE_LocationContext,
   useLocation,
@@ -23,6 +21,9 @@ export type WorkspaceInstance = {
 const WorkspaceContext = createContext<WorkspaceInstance | null>(null);
 export function useWorkspaceInstance() {
   return useContext(WorkspaceContext);
+}
+export function useWorkspaceActive() {
+  return useWorkspaceInstance()?.active ?? true;
 }
 type Tab = { id: string; location: Location; outlet: ReactNode };
 export function WorkspaceHost() {
@@ -64,7 +65,7 @@ export function WorkspaceHost() {
     </>
   );
 }
-function WorkspaceTab({
+const WorkspaceTab = memo(function WorkspaceTab({
   tab,
   active,
   guards,
@@ -73,14 +74,6 @@ function WorkspaceTab({
   active: boolean;
   guards: Map<string, () => boolean>;
 }) {
-  const queryClient = useQueryClient();
-  const wasActive = useRef(active);
-  useEffect(() => {
-    if (active && !wasActive.current) {
-      void queryClient.invalidateQueries({ refetchType: "active" });
-    }
-    wasActive.current = active;
-  }, [active, queryClient]);
   const value = useMemo<WorkspaceInstance>(
     () => ({
       id: tab.id,
@@ -105,4 +98,4 @@ function WorkspaceTab({
       </UNSAFE_LocationContext.Provider>
     </div>
   );
-}
+});

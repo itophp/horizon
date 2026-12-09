@@ -8,6 +8,7 @@ import {
 import { readSystemData } from "./system-data";
 import { runtimeRead } from "@/lib/capabilities";
 import { evaluate, validateInput, pathValue } from "../expression";
+import { useWorkspaceActive } from "../workspace";
 import { resolveListFilters, type ListFilterState } from "./list-filter-state";
 import type {
   ApplicationV3,
@@ -241,6 +242,7 @@ export function useProtocolData(options: {
     (occurrence) => occurrence.spec.provider,
   );
   const client = useQueryClient();
+  const active = useWorkspaceActive();
   const resolved = queryOccurrences.map((occurrence) => {
     const provider = occurrence.spec.provider
       ? providers.get(occurrence.spec.provider)
@@ -256,11 +258,16 @@ export function useProtocolData(options: {
     const input = provider
       ? occurrenceInput(occurrence, provider, scope, listFilter)
       : {};
+    const enabled =
+      Boolean(provider) &&
+      (!occurrence.spec.enabledWhen?.kind ||
+        Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope)));
     return {
       occurrence,
       provider,
       input,
       listFilter,
+      enabled,
       queryKey: [
         "protocol-v3",
         identity,
@@ -275,13 +282,11 @@ export function useProtocolData(options: {
     };
   });
   const queryOptions = resolved.map(
-    ({ occurrence, provider, input, listFilter, queryKey }) => {
+    ({ occurrence, provider, input, listFilter, queryKey, enabled }) => {
       return {
         queryKey,
-        enabled:
-          Boolean(provider) &&
-          (!occurrence.spec.enabledWhen?.kind ||
-            Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope))),
+        // Hidden pages still need their cached bindings to keep the UI mounted.
+        enabled: active && enabled,
         queryFn: async ({ signal }: { signal: AbortSignal }) => {
           if (!provider) throw new Error("provider_not_found");
           if (listFilter?.invalid)
@@ -294,20 +299,21 @@ export function useProtocolData(options: {
           provider?.pollInterval ??
           15000,
         refetchInterval: (query: { state: { data: unknown } }) =>
-          !occurrence.spec.pollWhen?.kind ||
-          evaluateExpression(occurrence.spec.pollWhen, {
-            ...scope,
-            data: {
-              ...(scope.data as Record<string, unknown>),
-              ...Object.fromEntries(
-                resolved.map(({ occurrence, queryKey }) => [
-                  occurrence.spec.id,
-                  client.getQueryData(queryKey),
-                ]),
-              ),
-            },
-            record: query.state.data,
-          })
+          active &&
+          (!occurrence.spec.pollWhen?.kind ||
+            evaluateExpression(occurrence.spec.pollWhen, {
+              ...scope,
+              data: {
+                ...(scope.data as Record<string, unknown>),
+                ...Object.fromEntries(
+                  resolved.map(({ occurrence, queryKey }) => [
+                    occurrence.spec.id,
+                    client.getQueryData(queryKey),
+                  ]),
+                ),
+              },
+              record: query.state.data,
+            }))
             ? (occurrence.spec.pollMs ?? provider?.pollInterval ?? false)
             : false,
         retry: false,
@@ -321,7 +327,7 @@ export function useProtocolData(options: {
   const values: Record<string, unknown> = {};
   queryOccurrences.forEach((occurrence, index) => {
     const query = queries[index];
-    if (queryOptions[index]?.enabled) {
+    if (resolved[index]?.enabled) {
       const listFilter = resolved[index]?.listFilter;
       const nonBlocking =
         occurrence.spec.nonBlocking === true || Boolean(listFilter);
@@ -358,14 +364,14 @@ export function useProtocolData(options: {
       };
     }
     values[occurrence.key] =
-      (queryOptions[index]?.enabled ? queries[index]?.data : undefined) ??
+      (resolved[index]?.enabled ? queries[index]?.data : undefined) ??
       occurrence.spec.initial ??
       null;
   });
 
   const blocking = queries.filter(
     (_, index) =>
-      queryOptions[index]?.enabled &&
+      resolved[index]?.enabled &&
       !resolved[index]?.listFilter &&
       !queryOccurrences[index]?.spec.nonBlocking,
   );
@@ -379,7 +385,7 @@ export function useProtocolData(options: {
     refetch: async () => {
       await Promise.all(
         queries.flatMap((query, index) =>
-          queryOptions[index]?.enabled ? [query.refetch()] : [],
+          resolved[index]?.enabled ? [query.refetch()] : [],
         ),
       );
     },

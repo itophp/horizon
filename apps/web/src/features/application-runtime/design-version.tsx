@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { z } from "zod";
 import { DesignValidation } from "./design-validation";
 import { DesignPreview } from "./design-preview";
+import { useWorkspaceActive } from "./workspace";
 
 export function DesignVersion({
   applicationId,
@@ -32,6 +33,7 @@ export function DesignVersion({
   const { t } = useTranslation("runtime");
   const client = useQueryClient();
   const session = useSession();
+  const active = useWorkspaceActive();
   const [preview, setPreview] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [publicationKey, setPublicationKey] = useState(() =>
@@ -44,6 +46,7 @@ export function DesignVersion({
   const [error, setError] = useState<unknown>();
   const query = useQuery({
     queryKey: ["runtime-design-version", identity, applicationId],
+    enabled: active,
     queryFn: async ({ signal }) =>
       runtimeDefinitionViewSchema.parse(
         await runtimeRead(
@@ -61,7 +64,7 @@ export function DesignVersion({
       identity,
       query.data?.application.source,
     ],
-    enabled: !!query.data,
+    enabled: active && !!query.data,
     retry: false,
     queryFn: async ({ signal }) =>
       z

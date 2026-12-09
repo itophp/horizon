@@ -13,6 +13,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import {
   EditorDialog,
@@ -92,6 +93,7 @@ export function ChangeHistory({
 }) {
   const { t } = useTranslation("governance");
   const session = useSession();
+  const pageActive = useWorkspaceActive();
   const task = useGovTask();
   const [action, setAction] = useState<{
     record: ChangeRecord;
@@ -103,6 +105,7 @@ export function ChangeHistory({
     queryKey: useGovKey("settings-schedules"),
     queryFn: () => settingsSchedules(),
     enabled:
+      pageActive &&
       domain === "settings" &&
       session.permissions.includes("settings.schedule.list"),
     refetchInterval: 5000,

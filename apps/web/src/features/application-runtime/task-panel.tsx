@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { ErrorBanner } from "@/features/identity/shared";
 import { RunFailure } from "@/features/ai/shared";
 import { useSession } from "@/features/identity/auth";
+import { useWorkspaceActive } from "./workspace";
 export function TaskPanel({ runId }: { runId: number }) {
   const { t } = useTranslation("runtime");
   const session = useSession();
@@ -26,6 +27,7 @@ export function TaskPanel({ runId }: { runId: number }) {
   const key = ["runtime-task", identity, runId];
   const query = useQuery({
     queryKey: key,
+    enabled: useWorkspaceActive(),
     queryFn: ({ signal }) => aiRunDetail(runId, { signal }),
     retry: false,
     refetchInterval: (query) =>

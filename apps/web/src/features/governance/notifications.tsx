@@ -32,11 +32,14 @@ import {
 import type { DeliveryRecord } from "@/api/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useGovKey, useGovTask } from "./shared";
 function useInbox() {
+  const pageActive = useWorkspaceActive();
   return useQuery({
     queryKey: useGovKey("inbox"),
     queryFn: () => notificationsInbox(),
+    enabled: pageActive,
     refetchInterval: 15000,
     retry: false,
   });
@@ -296,13 +299,14 @@ export function NotificationDetailPage() {
 export function DeliveryPanel() {
   const { t } = useTranslation("governance");
   const session = useSession();
+  const pageActive = useWorkspaceActive();
   const canRead = session.permissions.includes("notification.delivery.read");
   const canTest = session.permissions.includes("notification.smtp.test");
   const task = useGovTask();
   const q = useQuery({
     queryKey: useGovKey("deliveries"),
     queryFn: () => notificationsDeliveries(),
-    enabled: canRead,
+    enabled: pageActive && canRead,
     retry: false,
     refetchInterval: 15000,
   });

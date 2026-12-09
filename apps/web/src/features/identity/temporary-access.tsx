@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/collapsible";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { FormChoiceSelect } from "@/components/shared/form-choice-select";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useConfiguration } from "@/features/governance/runtime";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -329,10 +330,12 @@ function RequestTime({ value }: { value: string }) {
 export function TemporaryAccessPage() {
   const { t } = useTranslation();
   const session = useSession();
+  const pageActive = useWorkspaceActive();
   const client = useQueryClient();
   const refresh = useRefreshAdmin();
   const query = useIdentityTemporaryAccess({
     query: {
+      enabled: pageActive,
       retry: false,
       refetchInterval: 15000,
       queryKey: [

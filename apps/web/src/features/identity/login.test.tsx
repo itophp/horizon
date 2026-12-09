@@ -9,10 +9,17 @@ import { ThemeProvider } from "@/app/providers/theme";
 import type { SessionProfile } from "@/api/generated/models";
 import { AuthBoundary, RequireSession } from "./layout";
 import { LoginPage } from "./login";
+
+const runtimeRead = vi.hoisted(() => vi.fn().mockResolvedValue({ items: [] }));
+vi.mock("@/lib/capabilities", async (original) => ({
+  ...(await original<typeof import("@/lib/capabilities")>()),
+  runtimeRead,
+}));
+
 const profile: SessionProfile = {
   tenantId: "t",
   csrfToken: "server-csrf",
-  permissions: ["identity.accounts.admin.read"],
+  permissions: ["identity.accounts.admin.read", "navigation.menu.read"],
 
   account: {
     id: 1,
@@ -21,7 +28,10 @@ const profile: SessionProfile = {
     isAdmin: true,
   },
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  runtimeRead.mockClear();
+});
 
 function renderLogin(path: string) {
   const client = new QueryClient({
@@ -102,6 +112,16 @@ it.each([
     expect(
       await screen.findByRole("heading", { name: "Verified account" }),
     ).toBeVisible();
+    expect(runtimeRead).toHaveBeenCalledWith(
+      "application.runtime.list",
+      {},
+      expect.any(AbortSignal),
+    );
+    expect(runtimeRead).toHaveBeenCalledWith(
+      "navigation.menu.read",
+      {},
+      expect.any(AbortSignal),
+    );
     const login = mock.mock.calls.find(([url]) => url === endpoint);
     expect(mock.mock.calls.map(([url]) => url)).not.toContain(
       "/api/auth/identities",
