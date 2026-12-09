@@ -29,6 +29,11 @@ func InvokeMachineCapabilityPath(name string) string {
 	return fmt.Sprintf("/api/capabilities/machine/%v", name)
 }
 
+// InvokeSignedCapabilityPath returns the URL path to the capability service invoke_signed HTTP endpoint.
+func InvokeSignedCapabilityPath(name string) string {
+	return fmt.Sprintf("/api/capabilities/signed/%v", name)
+}
+
 // InvocationsCapabilityPath returns the URL path to the capability service invocations HTTP endpoint.
 func InvocationsCapabilityPath() string {
 	return "/api/capabilities/history"

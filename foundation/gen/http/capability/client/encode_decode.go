@@ -828,6 +828,217 @@ func DecodeInvokeMachineResponse(decoder func(*http.Response) goahttp.Decoder, r
 	}
 }
 
+// BuildInvokeSignedRequest instantiates a HTTP request object with method and
+// path set to call the "capability" service "invoke_signed" endpoint
+func (c *Client) BuildInvokeSignedRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		name string
+	)
+	{
+		p, ok := v.(*capability.InvokeSignedPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("capability", "invoke_signed", "*capability.InvokeSignedPayload", v)
+		}
+		name = p.Name
+	}
+
+	rawPath := fmt.Sprintf("/api/capabilities/signed/%v", url.PathEscape(fmt.Sprint(name)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: InvokeSignedCapabilityPath(name), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("capability", "invoke_signed", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeInvokeSignedRequest returns an encoder for requests sent to the
+// capability invoke_signed server.
+func EncodeInvokeSignedRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*capability.InvokeSignedPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("capability", "invoke_signed", "*capability.InvokeSignedPayload", v)
+		}
+		{
+			head := p.SignatureInput
+			req.Header.Set("Signature-Input", head)
+		}
+		{
+			head := p.Signature
+			req.Header.Set("Signature", head)
+		}
+		{
+			head := p.ContentDigest
+			req.Header.Set("Content-Digest", head)
+		}
+		body := NewInvokeSignedRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("capability", "invoke_signed", err)
+		}
+		return nil
+	}
+}
+
+// DecodeInvokeSignedResponse returns a decoder for responses returned by the
+// capability invoke_signed endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeInvokeSignedResponse may return the following errors:
+//   - "unauthenticated" (type *capability.IAMProblem): http.StatusUnauthorized
+//   - "forbidden" (type *capability.IAMProblem): http.StatusForbidden
+//   - "invalid" (type *capability.IAMProblem): http.StatusBadRequest
+//   - "not_found" (type *capability.IAMProblem): http.StatusNotFound
+//   - "conflict" (type *capability.IAMProblem): http.StatusConflict
+//   - "unavailable" (type *capability.IAMProblem): http.StatusServiceUnavailable
+//   - "internal" (type *capability.IAMProblem): http.StatusInternalServerError
+//   - error: internal error
+func DecodeInvokeSignedResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("capability", "invoke_signed", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body InvokeSignedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			res := NewInvokeSignedCapabilityResultOK(&body)
+			return res, nil
+		case http.StatusUnauthorized:
+			var (
+				body InvokeSignedUnauthenticatedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedUnauthenticatedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			return nil, NewInvokeSignedUnauthenticated(&body)
+		case http.StatusForbidden:
+			var (
+				body InvokeSignedForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			return nil, NewInvokeSignedForbidden(&body)
+		case http.StatusBadRequest:
+			var (
+				body InvokeSignedInvalidResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedInvalidResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			return nil, NewInvokeSignedInvalid(&body)
+		case http.StatusNotFound:
+			var (
+				body InvokeSignedNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			return nil, NewInvokeSignedNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body InvokeSignedConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			return nil, NewInvokeSignedConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body InvokeSignedUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			return nil, NewInvokeSignedUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body InvokeSignedInternalResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			err = ValidateInvokeSignedInternalResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("capability", "invoke_signed", err)
+			}
+			return nil, NewInvokeSignedInternal(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("capability", "invoke_signed", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("capability", "invoke_signed", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildInvocationsRequest instantiates a HTTP request object with method and
 // path set to call the "capability" service "invocations" endpoint
 func (c *Client) BuildInvocationsRequest(ctx context.Context, v any) (*http.Request, error) {

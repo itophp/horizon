@@ -124,6 +124,10 @@ var MachineAuthorization = APIKeySecurity("machine_credential", func() {
 	Description("Authorization header with a Bearer credential scoped to one machine and audience.")
 })
 
+var SubaccountSignature = APIKeySecurity("subaccount_signature", func() {
+	Description("HTTP Message Signatures profile using Signature-Input, Signature, and Content-Digest with a registered IAM subaccount key.")
+})
+
 var _ = Service("capability", func() {
 	Description("Capability catalog, invocation gateway, audit trail, business events and human approvals.")
 	Security(SessionCookie)
@@ -205,6 +209,28 @@ var _ = Service("capability", func() {
 			POST("/api/capabilities/machine/{name}")
 			Header("authorization:Authorization")
 			Header("delegationId:X-Horizon-Delegation")
+			Response(StatusOK)
+		})
+	})
+	Method("invoke_signed", func() {
+		Description("Invoke a pinned capability with an IAM subaccount request signature.")
+		Security(SubaccountSignature)
+		Payload(func() {
+			APIKey("subaccount_signature", "signatureInput", String)
+			Attribute("signature", String)
+			Attribute("contentDigest", String)
+			Attribute("name", String, func() { MinLength(1); MaxLength(80) })
+			Attribute("version", String, func() { MinLength(1); MaxLength(16) })
+			Attribute("input", Any)
+			Attribute("idempotencyKey", String, func() { MaxLength(120) })
+			Required("signatureInput", "signature", "contentDigest", "name", "version", "input")
+		})
+		Result(CapabilityResult)
+		HTTP(func() {
+			POST("/api/capabilities/signed/{name}")
+			Header("signatureInput:Signature-Input")
+			Header("signature:Signature")
+			Header("contentDigest:Content-Digest")
 			Response(StatusOK)
 		})
 	})

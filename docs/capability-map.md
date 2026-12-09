@@ -66,8 +66,9 @@ xxh-baseline/
 | `pnpm-workspace.yaml` | 前端包组织（`apps/*`）。 |
 | `pnpm-lock.yaml` | 依赖锁文件；版本升级需在 `docs/versions.md` 记录依据。 |
 | `.npmrc` | npm registry、`save-exact`、`strict-peer-dependencies=true`。 |
-| `.env` | 本地实际配置，不入库；由 Horizon CLI 读取，进程环境变量优先。 |
-| `.env.example` | 全部环境变量样例与语义注释：`DATABASE_URL`、`COOKIE_SECURE`、`BOOTSTRAP_*`、`DEMO_AUTH_TOKEN`、`SETTINGS_ENCRYPTION_KEY`、`FILE_STORAGE_ROOT`、`PUBLIC_TENANT_ID`、`PUBLIC_APP_URL`、`SMTP_ALLOWED_HOSTS`、`WEBMCP_*`、`MCP_BUSINESS_URL`。 |
+| `config.yaml` | 本地实际配置，由 Horizon CLI 读取，文件不入库。 |
+| `config.example.yaml` | 本地配置模板，覆盖 API、PostgreSQL、Redis、前端代理、存储和安全配置。辅助工具设置通过 `environment` 提供。 |
+| `.env.example` | 环境变量参考，可用于直接运行进程或核对旧配置。 |
 | `.gitignore` / `.prettierignore` | 忽略产物目录（`dist`、`.local`、`test-results`、`playwright-report`、`.tools`）与格式化范围。 |
 | `skills-lock.json` | 上游 `goa-service-designer` 等 Skill 的来源与 hash，防止手改上游指南夹带项目约定。 |
 | `.github/workflows/ci.yml` | CI：pnpm/node 22.23.2 + Go + PostgreSQL service → `./horizon-cli ci-fast` → `test-integration` → WebMCP 真实客户端 → 全量 E2E，失败上传报告。 |

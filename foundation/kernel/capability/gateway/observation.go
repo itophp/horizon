@@ -17,12 +17,20 @@ import (
 // error text or a fabricated invocation ID. It never affects the decision.
 func (g *Gateway) observeDenied(ctx context.Context, p *identity.Principal, request Request, capability, reason string) {
 	if g.pool != nil {
-		authority, _ := json.Marshal(map[string]string{
+		claims := map[string]string{
 			"origin": string(request.Origin), "machineCredentialId": p.MachineCredentialID(), "delegationId": p.AgentDelegationID(),
-		})
+		}
+		resourceType := ""
+		if p.SubaccountID() != "" {
+			resourceType = "iam_subaccount"
+			claims["keyId"] = p.SubaccountKeyID()
+			claims["capabilityVersion"] = request.Version
+		}
+		authority, _ := json.Marshal(claims)
 		if err := dbgen.New(g.pool).SecurityAuditAppend(ctx, dbgen.SecurityAuditAppendParams{
 			TenantID: p.TenantID, AccountID: p.Account.ID, Binding: p.IdentityBindingID,
 			Action: capability, Outcome: "denied", Reason: reason, CorrelationID: request.CorrelationID, Authority: authority,
+			ResourceType: resourceType, ResourceID: p.SubaccountID(),
 		}); err != nil {
 			slog.Error("security audit append failed", "action", capability)
 		}

@@ -19,6 +19,7 @@ type Client struct {
 	InvokeEndpoint          goa.Endpoint
 	InvokeAnonymousEndpoint goa.Endpoint
 	InvokeMachineEndpoint   goa.Endpoint
+	InvokeSignedEndpoint    goa.Endpoint
 	InvocationsEndpoint     goa.Endpoint
 	InvocationEndpoint      goa.Endpoint
 	ApprovalsEndpoint       goa.Endpoint
@@ -27,12 +28,13 @@ type Client struct {
 }
 
 // NewClient initializes a "capability" service client given the endpoints.
-func NewClient(definitions, invoke, invokeAnonymous, invokeMachine, invocations, invocation, approvals, decide, events goa.Endpoint) *Client {
+func NewClient(definitions, invoke, invokeAnonymous, invokeMachine, invokeSigned, invocations, invocation, approvals, decide, events goa.Endpoint) *Client {
 	return &Client{
 		DefinitionsEndpoint:     definitions,
 		InvokeEndpoint:          invoke,
 		InvokeAnonymousEndpoint: invokeAnonymous,
 		InvokeMachineEndpoint:   invokeMachine,
+		InvokeSignedEndpoint:    invokeSigned,
 		InvocationsEndpoint:     invocations,
 		InvocationEndpoint:      invocation,
 		ApprovalsEndpoint:       approvals,
@@ -113,6 +115,25 @@ func (c *Client) InvokeAnonymous(ctx context.Context, p *InvokeAnonymousPayload)
 func (c *Client) InvokeMachine(ctx context.Context, p *InvokeMachinePayload) (res *CapabilityResult, err error) {
 	var ires any
 	ires, err = c.InvokeMachineEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CapabilityResult), nil
+}
+
+// InvokeSigned calls the "invoke_signed" endpoint of the "capability" service.
+// InvokeSigned may return the following errors:
+//   - "unauthenticated" (type *IAMProblem)
+//   - "forbidden" (type *IAMProblem)
+//   - "invalid" (type *IAMProblem)
+//   - "not_found" (type *IAMProblem)
+//   - "conflict" (type *IAMProblem)
+//   - "unavailable" (type *IAMProblem)
+//   - "internal" (type *IAMProblem)
+//   - error: internal error
+func (c *Client) InvokeSigned(ctx context.Context, p *InvokeSignedPayload) (res *CapabilityResult, err error) {
+	var ires any
+	ires, err = c.InvokeSignedEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

@@ -1098,6 +1098,37 @@ type IamSession struct {
 	RefreshedAt        pgtype.Timestamptz
 }
 
+type IamSubaccount struct {
+	ID           pgtype.UUID
+	TenantID     string
+	AccountID    int64
+	PrincipalID  pgtype.UUID
+	MembershipID pgtype.UUID
+	Name         string
+	Mode         string
+	Capabilities []string
+	Status       string
+	CreatedAt    pgtype.Timestamptz
+}
+
+type IamSubaccountKey struct {
+	ID           pgtype.UUID
+	TenantID     string
+	SubaccountID pgtype.UUID
+	Source       string
+	PublicKey    []byte
+	Fingerprint  string
+	CreatedAt    pgtype.Timestamptz
+	ExpiresAt    pgtype.Timestamptz
+	RevokedAt    pgtype.Timestamptz
+}
+
+type IamSubaccountNonce struct {
+	KeyID     pgtype.UUID
+	Nonce     string
+	ExpiresAt pgtype.Timestamptz
+}
+
 type IamTemporaryRequest struct {
 	ID               int64
 	TenantID         string

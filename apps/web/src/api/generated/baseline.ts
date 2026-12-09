@@ -8369,6 +8369,193 @@ export const useCapabilityInvokeMachine = <
   );
 };
 
+export type capabilityInvokeSignedResponse200 = {
+  data: CapabilityResult;
+  status: 200;
+};
+
+export type capabilityInvokeSignedResponse400 = {
+  data: IAMProblem;
+  status: 400;
+};
+
+export type capabilityInvokeSignedResponse401 = {
+  data: IAMProblem;
+  status: 401;
+};
+
+export type capabilityInvokeSignedResponse403 = {
+  data: IAMProblem;
+  status: 403;
+};
+
+export type capabilityInvokeSignedResponse404 = {
+  data: IAMProblem;
+  status: 404;
+};
+
+export type capabilityInvokeSignedResponse409 = {
+  data: IAMProblem;
+  status: 409;
+};
+
+export type capabilityInvokeSignedResponse500 = {
+  data: IAMProblem;
+  status: 500;
+};
+
+export type capabilityInvokeSignedResponse503 = {
+  data: IAMProblem;
+  status: 503;
+};
+
+export type capabilityInvokeSignedResponseSuccess =
+  capabilityInvokeSignedResponse200 & {
+    headers: Headers;
+  };
+export type capabilityInvokeSignedResponseError = (
+  | capabilityInvokeSignedResponse400
+  | capabilityInvokeSignedResponse401
+  | capabilityInvokeSignedResponse403
+  | capabilityInvokeSignedResponse404
+  | capabilityInvokeSignedResponse409
+  | capabilityInvokeSignedResponse500
+  | capabilityInvokeSignedResponse503
+) & {
+  headers: Headers;
+};
+
+export type capabilityInvokeSignedResponse =
+  capabilityInvokeSignedResponseSuccess | capabilityInvokeSignedResponseError;
+
+export const getCapabilityInvokeSignedUrl = (name: string) => {
+  return `/api/capabilities/signed/${name}`;
+};
+
+/**
+ * Invoke a pinned capability with an IAM subaccount request signature.
+ * @summary invoke_signed capability
+ */
+export const capabilityInvokeSigned = async (
+  name: string,
+  invokeMachineRequestBody: InvokeMachineRequestBody,
+  options?: Parameters<typeof request>[1],
+): Promise<capabilityInvokeSignedResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return request<capabilityInvokeSignedResponse>(
+    getCapabilityInvokeSignedUrl(name),
+    {
+      ...options,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(invokeMachineRequestBody),
+    },
+  );
+};
+
+export const getCapabilityInvokeSignedMutationKey = () =>
+  ["capabilityInvokeSigned"] as const;
+
+export const getCapabilityInvokeSignedMutationOptions = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof capabilityInvokeSigned>>,
+    TError,
+    CapabilityInvokeSignedMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof request>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof capabilityInvokeSigned>>,
+  TError,
+  CapabilityInvokeSignedMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCapabilityInvokeSignedMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof capabilityInvokeSigned>>,
+    CapabilityInvokeSignedMutationVariables
+  > = (props) => {
+    const { name, data } = props ?? {};
+
+    return capabilityInvokeSigned(name, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CapabilityInvokeSignedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof capabilityInvokeSigned>>
+>;
+export type CapabilityInvokeSignedMutationBody = InvokeMachineRequestBody;
+export type CapabilityInvokeSignedMutationError = IAMProblem;
+export type CapabilityInvokeSignedMutationVariables = {
+  name: string;
+  data: InvokeMachineRequestBody;
+};
+
+/**
+ * @summary invoke_signed capability
+ */
+export const useCapabilityInvokeSigned = <
+  TError = IAMProblem,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof capabilityInvokeSigned>>,
+      TError,
+      CapabilityInvokeSignedMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof request>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof capabilityInvokeSigned>>,
+  TError,
+  CapabilityInvokeSignedMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getCapabilityInvokeSignedMutationOptions(options),
+    queryClient,
+  );
+};
+
 export type capabilityInvokeResponse200 = {
   data: CapabilityResult;
   status: 200;

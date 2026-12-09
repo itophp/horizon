@@ -20,6 +20,7 @@ type Endpoints struct {
 	Invoke          goa.Endpoint
 	InvokeAnonymous goa.Endpoint
 	InvokeMachine   goa.Endpoint
+	InvokeSigned    goa.Endpoint
 	Invocations     goa.Endpoint
 	Invocation      goa.Endpoint
 	Approvals       goa.Endpoint
@@ -36,6 +37,7 @@ func NewEndpoints(s Service) *Endpoints {
 		Invoke:          NewInvokeEndpoint(s, a.APIKeyAuth),
 		InvokeAnonymous: NewInvokeAnonymousEndpoint(s),
 		InvokeMachine:   NewInvokeMachineEndpoint(s, a.APIKeyAuth),
+		InvokeSigned:    NewInvokeSignedEndpoint(s, a.APIKeyAuth),
 		Invocations:     NewInvocationsEndpoint(s, a.APIKeyAuth),
 		Invocation:      NewInvocationEndpoint(s, a.APIKeyAuth),
 		Approvals:       NewApprovalsEndpoint(s, a.APIKeyAuth),
@@ -50,6 +52,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.Invoke = m(e.Invoke)
 	e.InvokeAnonymous = m(e.InvokeAnonymous)
 	e.InvokeMachine = m(e.InvokeMachine)
+	e.InvokeSigned = m(e.InvokeSigned)
 	e.Invocations = m(e.Invocations)
 	e.Invocation = m(e.Invocation)
 	e.Approvals = m(e.Approvals)
@@ -120,6 +123,25 @@ func NewInvokeMachineEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) g
 			return nil, err
 		}
 		return s.InvokeMachine(ctx, p)
+	}
+}
+
+// NewInvokeSignedEndpoint returns an endpoint function that calls the method
+// "invoke_signed" of service "capability".
+func NewInvokeSignedEndpoint(s Service, authAPIKeyFn security.AuthAPIKeyFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*InvokeSignedPayload)
+		var err error
+		sc := security.APIKeyScheme{
+			Name:           "subaccount_signature",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		ctx, err = authAPIKeyFn(ctx, string(p.SignatureInput), &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.InvokeSigned(ctx, p)
 	}
 }
 

@@ -160,6 +160,19 @@ func (g *Gateway) execute(ctx context.Context, p *identity.Principal, entry regi
 			return contracts.Output{}, nil, err
 		}
 		defer tx.Rollback(ctx)
+		if p.SubaccountID() != "" {
+			p, err = g.identity.WithReadQueries(dbgen.New(tx)).RefreshSubaccount(ctx, p)
+			if err != nil {
+				return contracts.Output{}, nil, err
+			}
+			if !p.SubaccountAllows(entry) {
+				return contracts.Output{}, nil, contracts.Problem("forbidden")
+			}
+			if err = checkInputAccess(p, entry.Definition, request.Input); err != nil {
+				return contracts.Output{}, nil, err
+			}
+			ctx = identity.WithPrincipal(ctx, p)
+		}
 		if p.MachineCredentialID() != "" {
 			p, err = g.identity.WithReadQueries(dbgen.New(tx)).RefreshMachine(ctx, p, true)
 			if err != nil {
@@ -197,7 +210,7 @@ func (g *Gateway) execute(ctx context.Context, p *identity.Principal, entry regi
 		if err != nil {
 			return contracts.Output{}, nil, err
 		}
-		if p.IsAnonymous() || p.MachineCredentialID() != "" || len(authorization.MaskedOutput) > 0 {
+		if p.IsAnonymous() || p.MachineCredentialID() != "" || p.SubaccountID() != "" || len(authorization.MaskedOutput) > 0 {
 			output.Data, err = projectOutput(p, entry.Definition, output.Data, authorization.MaskedOutput...)
 			if err != nil {
 				return contracts.Output{}, nil, err
@@ -207,6 +220,9 @@ func (g *Gateway) execute(ctx context.Context, p *identity.Principal, entry regi
 			if err = g.identity.AuditMachineExecution(ctx, dbgen.New(tx), p, entry.Definition.Name, traceID); err != nil {
 				return contracts.Output{}, nil, err
 			}
+		}
+		if err = identity.AuditSubaccountInvocation(ctx, dbgen.New(tx), p, entry.Definition.Name, entry.Definition.Version, traceID, "allowed"); err != nil {
+			return contracts.Output{}, nil, err
 		}
 		eventIDs, eventErr := appendEvents(ctx, dbgen.New(tx), entry.Definition, output.Events, p.TenantID, meta)
 		if eventErr != nil {

@@ -23,6 +23,7 @@ type Server struct {
 	Invoke          http.Handler
 	InvokeAnonymous http.Handler
 	InvokeMachine   http.Handler
+	InvokeSigned    http.Handler
 	Invocations     http.Handler
 	Invocation      http.Handler
 	Approvals       http.Handler
@@ -61,6 +62,7 @@ func New(
 			{"Invoke", "POST", "/api/capabilities/{name}"},
 			{"InvokeAnonymous", "POST", "/api/public/capabilities/{name}"},
 			{"InvokeMachine", "POST", "/api/capabilities/machine/{name}"},
+			{"InvokeSigned", "POST", "/api/capabilities/signed/{name}"},
 			{"Invocations", "GET", "/api/capabilities/history"},
 			{"Invocation", "GET", "/api/capabilities/history/{invocationId}"},
 			{"Approvals", "GET", "/api/capabilities/approvals"},
@@ -71,6 +73,7 @@ func New(
 		Invoke:          NewInvokeHandler(e.Invoke, mux, decoder, encoder, errhandler, formatter),
 		InvokeAnonymous: NewInvokeAnonymousHandler(e.InvokeAnonymous, mux, decoder, encoder, errhandler, formatter),
 		InvokeMachine:   NewInvokeMachineHandler(e.InvokeMachine, mux, decoder, encoder, errhandler, formatter),
+		InvokeSigned:    NewInvokeSignedHandler(e.InvokeSigned, mux, decoder, encoder, errhandler, formatter),
 		Invocations:     NewInvocationsHandler(e.Invocations, mux, decoder, encoder, errhandler, formatter),
 		Invocation:      NewInvocationHandler(e.Invocation, mux, decoder, encoder, errhandler, formatter),
 		Approvals:       NewApprovalsHandler(e.Approvals, mux, decoder, encoder, errhandler, formatter),
@@ -88,6 +91,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.Invoke = m(s.Invoke)
 	s.InvokeAnonymous = m(s.InvokeAnonymous)
 	s.InvokeMachine = m(s.InvokeMachine)
+	s.InvokeSigned = m(s.InvokeSigned)
 	s.Invocations = m(s.Invocations)
 	s.Invocation = m(s.Invocation)
 	s.Approvals = m(s.Approvals)
@@ -104,6 +108,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountInvokeHandler(mux, h.Invoke)
 	MountInvokeAnonymousHandler(mux, h.InvokeAnonymous)
 	MountInvokeMachineHandler(mux, h.InvokeMachine)
+	MountInvokeSignedHandler(mux, h.InvokeSigned)
 	MountInvocationsHandler(mux, h.Invocations)
 	MountInvocationHandler(mux, h.Invocation)
 	MountApprovalsHandler(mux, h.Approvals)
@@ -305,6 +310,59 @@ func NewInvokeMachineHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "invoke_machine")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "capability")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountInvokeSignedHandler configures the mux to serve the "capability"
+// service "invoke_signed" endpoint.
+func MountInvokeSignedHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/capabilities/signed/{name}", f)
+}
+
+// NewInvokeSignedHandler creates a HTTP handler which loads the HTTP request
+// and calls the "capability" service "invoke_signed" endpoint.
+func NewInvokeSignedHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeInvokeSignedRequest(mux, decoder)
+		encodeResponse = EncodeInvokeSignedResponse(encoder)
+		encodeError    = EncodeInvokeSignedError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "invoke_signed")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "capability")
 		payload, err := decodeRequest(r)
 		if err != nil {

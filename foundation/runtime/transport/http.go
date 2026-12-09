@@ -100,7 +100,12 @@ func handlerWithCore(systemService system.Service, options governance.Options, c
 				return
 			}
 			r = bound.WithContext(identity.WithInteractiveTenant(bound.Context(), options.PublicWorkspace))
-			next, ok := identityGuard(w, r)
+			var next *http.Request
+			if isCapabilityPost(r, signedCapabilityPrefix) {
+				next, ok = authenticateSignedCapability(w, r, identities[0], options.PublicURL)
+			} else {
+				next, ok = identityGuard(w, r)
+			}
 			if !ok {
 				return
 			}

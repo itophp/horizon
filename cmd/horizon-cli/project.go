@@ -27,7 +27,7 @@ var projectTasks = map[string]projectTask{
 	"tools":     fixed(project.installTools),
 	"build-cli": fixed(project.buildCLI),
 	"bootstrap": fixed(goTool("run", "../cmd/bootstrap")),
-	"dev":       fixed(rootTool("pnpm", "dev")),
+	"dev":       {run: project.devFrontend, acceptArgs: true},
 	"dev-api":   fixed(goTool("run", "../cmd/api")),
 	"db-up":     fixed(rootTool("docker", "compose", "up", "-d", "--wait")),
 	"db-down":   fixed(rootTool("docker", "compose", "stop")),
@@ -61,7 +61,8 @@ var projectTasks = map[string]projectTask{
 		goTool("test", "./...", "../applications/...", "../cmd/...", "../deployment/..."),
 		rootTool("pnpm", "i18n:check"),
 	),
-	"build":                fixed(rootTool("pnpm", "build"), goTool("build", "./...", "../applications/...", "../cmd/...", "../deployment/...")),
+	"build":                withoutLocalEnv(project.buildRelease),
+	"run":                  withoutLocalEnv(project.runRelease),
 	"test-integration":     fixed(goTool("test", "-tags=integration", "-count=1", "-timeout=60m", "-v", "../tests/integration/...")),
 	"test-e2e":             {run: project.testE2E, acceptArgs: true},
 	"test-e2e-changed":     {run: project.testChangedE2E, acceptArgs: true},
@@ -97,6 +98,8 @@ func runProjectTask(task projectTask, name string, args []string) error {
 	if slices.Equal(args, []string{"--help"}) || slices.Equal(args, []string{"-h"}) {
 		suffix := ""
 		switch name {
+		case "dev":
+			suffix = " [frontend-directory]"
 		case "test-e2e", "ci":
 			suffix = " [Playwright arguments...]"
 		case "test-e2e-changed":
@@ -291,7 +294,10 @@ func (p project) testChangedE2E(args []string) error {
 }
 
 func (p project) fastCI() error {
-	return p.runTasks("check-rules", "format-check", "lint", "typecheck", "test", "check-generated", "check-entities", "check-workflows", "build")
+	if err := p.runTasks("check-rules", "format-check", "lint", "typecheck", "test", "check-generated", "check-entities", "check-workflows"); err != nil {
+		return err
+	}
+	return fixed(rootTool("pnpm", "build"), goTool("build", "./...", "../applications/...", "../cmd/...", "../deployment/...")).run(p, nil)
 }
 
 func (p project) testSecurity() error {

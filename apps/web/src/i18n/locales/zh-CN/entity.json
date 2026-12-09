@@ -1,4 +1,10 @@
 {
+  "iam_subaccount": {
+    "label": "IAM 子账号",
+    "states": { "active": "启用", "disabled": "停用" }
+  },
+  "iam_subaccount_key": { "label": "IAM 子账号公钥" },
+  "iam_subaccount_nonce": { "label": "IAM 子账号签名随机值" },
   "ai_conversation": {
     "label": "AI 会话"
   },

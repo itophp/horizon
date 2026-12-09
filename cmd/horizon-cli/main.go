@@ -25,8 +25,11 @@ const usage = `horizon-cli
   capability|workflow|graph|application|page get <id> [--json]
   refs capability:<name[@version]> [--json]
   validate workflow <file> [--json]
-  env check [all|frontend|backend]
-  env configure
+  config check [all|frontend|backend]
+  config configure | config migrate
+  config exec -- <command> [args...]
+  build                           Build the Linux release and all frontends
+  run                             Run the packaged API using release/config.yaml
   start|stop|restart|status [all|frontend|backend] [--json]
   commands [--json]
   check-change-scope [--staged | --base <ref>] [--allow-foundation]
@@ -48,7 +51,13 @@ func main() {
 }
 
 func run(args []string) error {
+	if root := productionRoot(); root != "" {
+		return productionCommand(root, args)
+	}
 	if len(args) != 0 {
+		if args[0] == "config" {
+			return environmentCommand(args[1:])
+		}
 		if args[0] == "init" {
 			return initProject(args[1:])
 		}

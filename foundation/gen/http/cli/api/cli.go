@@ -31,7 +31,7 @@ func UsageCommands() []string {
 		"system (health|echo)",
 		"ai (status|run|run-stream|runs|conversations|run-events|run-detail|run-attachment|continue-after-approvals|update-conversation)",
 		"assistant (status|chat|agent|workflow|knowledge|ingest)",
-		"capability (definitions|invoke|invoke-anonymous|invoke-machine|invocations|invocation|approvals|decide|events)",
+		"capability (definitions|invoke|invoke-anonymous|invoke-machine|invoke-signed|invocations|invocation|approvals|decide|events)",
 		"branding (get|logo)",
 		"identity (saml-callback|complete-saml|federation-providers|start-federation|complete-federation|temporary-access|request-temporary-access|review-temporary-access|cancel-temporary-access|revoke-temporary-access|list-sign-in-identities|select-sign-in-identity|redeem-sign-in-invitation|login|request-registration|complete-registration|request-password-reset|complete-password-reset|me|logout|refresh-session|snapshot)",
 	}
@@ -172,6 +172,13 @@ func ParseEndpoint(
 		capabilityInvokeMachineNameFlag          = new(cliStringFlag)
 		capabilityInvokeMachineAuthorizationFlag = new(cliStringFlag)
 		capabilityInvokeMachineDelegationIDFlag  = new(cliStringFlag)
+
+		capabilityInvokeSignedFlags              = flag.NewFlagSet("invoke-signed", flag.ExitOnError)
+		capabilityInvokeSignedBodyFlag           = new(cliStringFlag)
+		capabilityInvokeSignedNameFlag           = new(cliStringFlag)
+		capabilityInvokeSignedSignatureInputFlag = new(cliStringFlag)
+		capabilityInvokeSignedSignatureFlag      = new(cliStringFlag)
+		capabilityInvokeSignedContentDigestFlag  = new(cliStringFlag)
 
 		capabilityInvocationsFlags      = flag.NewFlagSet("invocations", flag.ExitOnError)
 		capabilityInvocationsLimitFlag  = capabilityInvocationsFlags.String("limit", "30", "")
@@ -320,6 +327,11 @@ func ParseEndpoint(
 	capabilityInvokeMachineFlags.Var(capabilityInvokeMachineNameFlag, "name", "")
 	capabilityInvokeMachineFlags.Var(capabilityInvokeMachineAuthorizationFlag, "authorization", "")
 	capabilityInvokeMachineFlags.Var(capabilityInvokeMachineDelegationIDFlag, "delegation-id", "")
+	capabilityInvokeSignedFlags.Var(capabilityInvokeSignedBodyFlag, "body", "")
+	capabilityInvokeSignedFlags.Var(capabilityInvokeSignedNameFlag, "name", "")
+	capabilityInvokeSignedFlags.Var(capabilityInvokeSignedSignatureInputFlag, "signature-input", "")
+	capabilityInvokeSignedFlags.Var(capabilityInvokeSignedSignatureFlag, "signature", "")
+	capabilityInvokeSignedFlags.Var(capabilityInvokeSignedContentDigestFlag, "content-digest", "")
 	capabilityInvocationsFlags.Var(capabilityInvocationsCookieFlag, "cookie", "")
 	capabilityInvocationFlags.Var(capabilityInvocationInvocationIDFlag, "invocation-id", "")
 	capabilityInvocationFlags.Var(capabilityInvocationCookieFlag, "cookie", "")
@@ -391,6 +403,7 @@ func ParseEndpoint(
 	capabilityInvokeFlags.Usage = capabilityInvokeUsage
 	capabilityInvokeAnonymousFlags.Usage = capabilityInvokeAnonymousUsage
 	capabilityInvokeMachineFlags.Usage = capabilityInvokeMachineUsage
+	capabilityInvokeSignedFlags.Usage = capabilityInvokeSignedUsage
 	capabilityInvocationsFlags.Usage = capabilityInvocationsUsage
 	capabilityInvocationFlags.Usage = capabilityInvocationUsage
 	capabilityApprovalsFlags.Usage = capabilityApprovalsUsage
@@ -546,6 +559,9 @@ func ParseEndpoint(
 
 			case "invoke-machine":
 				epf = capabilityInvokeMachineFlags
+
+			case "invoke-signed":
+				epf = capabilityInvokeSignedFlags
 
 			case "invocations":
 				epf = capabilityInvocationsFlags
@@ -744,6 +760,9 @@ func ParseEndpoint(
 			case "invoke-machine":
 				endpoint = c.InvokeMachine()
 				data, err = capabilityc.BuildInvokeMachinePayload(capabilityInvokeMachineBodyFlag.value, capabilityInvokeMachineNameFlag.value, capabilityInvokeMachineAuthorizationFlag.value, capabilityInvokeMachineDelegationIDFlag.value)
+			case "invoke-signed":
+				endpoint = c.InvokeSigned()
+				data, err = capabilityc.BuildInvokeSignedPayload(capabilityInvokeSignedBodyFlag.value, capabilityInvokeSignedNameFlag.value, capabilityInvokeSignedSignatureInputFlag.value, capabilityInvokeSignedSignatureFlag.value, capabilityInvokeSignedContentDigestFlag.value)
 			case "invocations":
 				endpoint = c.Invocations()
 				data, err = capabilityc.BuildInvocationsPayload(*capabilityInvocationsLimitFlag, capabilityInvocationsCookieFlag.value)
@@ -1258,6 +1277,7 @@ func capabilityUsage() {
 	fmt.Fprintln(os.Stderr, `    invoke: Invoke one capability through the full gateway pipeline.`)
 	fmt.Fprintln(os.Stderr, `    invoke-anonymous: Invoke an explicitly public capability version in the deployment's public workspace.`)
 	fmt.Fprintln(os.Stderr, `    invoke-machine: Invoke a pinned capability using an audience-bound machine credential.`)
+	fmt.Fprintln(os.Stderr, `    invoke-signed: Invoke a pinned capability with an IAM subaccount request signature.`)
 	fmt.Fprintln(os.Stderr, `    invocations: List the caller's own capability invocations, newest first.`)
 	fmt.Fprintln(os.Stderr, `    invocation: Read one invocation owned by the caller.`)
 	fmt.Fprintln(os.Stderr, `    approvals: List pending confirmations for the caller, or every pending card for a reviewer.`)
@@ -1351,6 +1371,32 @@ func capabilityInvokeMachineUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "capability invoke-machine --body '{\n      \"idempotencyKey\": \"94f\",\n      \"input\": \"Commodi voluptatum vel ut rerum.\",\n      \"version\": \"kwf\"\n   }' --name \"5p\" --authorization \"Autem totam cum quia et minima nemo.\" --delegation-id \"CC03326f80175BA8-DeDCF4BF42d8b56A9a0\"")
+}
+
+func capabilityInvokeSignedUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] capability invoke-signed", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -name STRING")
+	fmt.Fprint(os.Stderr, " -signature-input STRING")
+	fmt.Fprint(os.Stderr, " -signature STRING")
+	fmt.Fprint(os.Stderr, " -content-digest STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Invoke a pinned capability with an IAM subaccount request signature.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -name STRING: `)
+	fmt.Fprintln(os.Stderr, `    -signature-input STRING: `)
+	fmt.Fprintln(os.Stderr, `    -signature STRING: `)
+	fmt.Fprintln(os.Stderr, `    -content-digest STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "capability invoke-signed --body '{\n      \"idempotencyKey\": \"whj\",\n      \"input\": \"Excepturi eveniet sed sequi aut amet.\",\n      \"version\": \"ou\"\n   }' --name \"cx\" --signature-input \"Velit cupiditate corrupti.\" --signature \"Ut alias sed maxime voluptatem.\" --content-digest \"Dolorem in culpa.\"")
 }
 
 func capabilityInvocationsUsage() {

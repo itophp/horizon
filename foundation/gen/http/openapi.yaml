@@ -2812,6 +2812,94 @@ paths:
                 - http
             security:
                 - machine_credential_header_Authorization: []
+    /api/capabilities/signed/{name}:
+        post:
+            tags:
+                - capability
+            summary: invoke_signed capability
+            description: Invoke a pinned capability with an IAM subaccount request signature.
+            operationId: capability#invoke_signed
+            parameters:
+                - name: name
+                  in: path
+                  required: true
+                  type: string
+                  maxLength: 80
+                  minLength: 1
+                - name: Signature
+                  in: header
+                  required: true
+                  type: string
+                - name: Content-Digest
+                  in: header
+                  required: true
+                  type: string
+                - name: invoke_signed_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/CapabilityInvokeSignedRequestBody'
+                    required:
+                        - version
+                        - input
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/CapabilityResult'
+                        required:
+                            - invocationId
+                            - status
+                            - eventIds
+                            - errorCode
+                            - traceId
+                            - replayed
+                "400":
+                    description: 'invalid: Bad Request response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "401":
+                    description: 'unauthenticated: Unauthorized response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "403":
+                    description: 'forbidden: Forbidden response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "404":
+                    description: 'not_found: Not Found response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "409":
+                    description: 'conflict: Conflict response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "500":
+                    description: 'internal: Internal Server Error response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "503":
+                    description: 'unavailable: Service Unavailable response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+            schemes:
+                - http
+            security:
+                - subaccount_signature_header_Signature-Input: []
     /api/echo:
         get:
             tags:
@@ -5708,6 +5796,28 @@ definitions:
             version: a58
         required:
             - input
+    CapabilityInvokeSignedRequestBody:
+        title: CapabilityInvokeSignedRequestBody
+        type: object
+        properties:
+            idempotencyKey:
+                type: string
+                example: whj
+                maxLength: 120
+            input:
+                example: Excepturi eveniet sed sequi aut amet.
+            version:
+                type: string
+                example: ou
+                minLength: 1
+                maxLength: 16
+        example:
+            idempotencyKey: whj
+            input: Excepturi eveniet sed sequi aut amet.
+            version: ou
+        required:
+            - version
+            - input
     CapabilityResult:
         title: CapabilityResult
         type: object
@@ -7313,4 +7423,9 @@ securityDefinitions:
         type: apiKey
         description: Authorization header with a Bearer credential scoped to one machine and audience.
         name: Authorization
+        in: header
+    subaccount_signature_header_Signature-Input:
+        type: apiKey
+        description: HTTP Message Signatures profile using Signature-Input, Signature, and Content-Digest with a registered IAM subaccount key.
+        name: Signature-Input
         in: header

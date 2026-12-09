@@ -208,6 +208,7 @@ SELECT id, account_id, action, outcome, reason, correlation_id, resource_type, r
     coalesce(authority->>'origin', '')::text AS origin,
     coalesce(authority->>'capabilityVersion', '')::text AS capability_version,
     coalesce(authority->>'machineCredentialId', '')::text AS machine_credential_id,
+    coalesce(authority->>'keyId', '')::text AS subaccount_key_id,
     coalesce(authority->>'delegationId', '')::text AS delegation_id
 FROM iam_security_event_history WHERE tenant_id = $1
 AND ($2::boolean OR (account_id = $3
@@ -268,6 +269,7 @@ type SecurityAuditListRow struct {
 	Origin              string
 	CapabilityVersion   string
 	MachineCredentialID string
+	SubaccountKeyID     string
 	DelegationID        string
 }
 
@@ -317,6 +319,7 @@ func (q *Queries) SecurityAuditList(ctx context.Context, arg SecurityAuditListPa
 			&i.Origin,
 			&i.CapabilityVersion,
 			&i.MachineCredentialID,
+			&i.SubaccountKeyID,
 			&i.DelegationID,
 		); err != nil {
 			return nil, err

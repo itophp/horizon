@@ -66,8 +66,12 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
     : undefined;
   const beforeId =
     cursor !== undefined && Number.isSafeInteger(cursor) ? cursor : undefined;
+  const subaccount = params.get("subaccountAudit");
   const input: IdentityAuditListInput = {
     ...filters,
+    ...(subaccount
+      ? { resourceType: "iam_subaccount", resourceId: subaccount }
+      : {}),
     beforeId,
     limit: pageSize,
     workspace,
@@ -141,6 +145,15 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
       header: t("admin:security.audit.reason"),
       cell: (event) => event.reason,
     },
+    ...(subaccount
+      ? [
+          {
+            id: "subaccountKeyId",
+            header: t("admin:subaccounts.keyId"),
+            cell: (event: AuditEvent) => event.subaccountKeyId,
+          },
+        ]
+      : []),
     {
       id: "resourceType",
       header: t("admin:security.audit.resource"),

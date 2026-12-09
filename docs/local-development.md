@@ -5,7 +5,7 @@
 需要 Node.js ≥22.23.2、pnpm 10.14.0、Go 1.27.3 和可运行 Compose 的 Docker。Go 可安装在系统；`scripts/go.sh` 会优先使用项目内 `.tools/go`，不会修改系统 Go。精确版本和官方链接见 [版本记录](versions.md)。
 
 ```sh
-cp .env.example .env
+cp config.example.yaml config.yaml
 ./scripts/go.sh run ../cmd/horizon-cli build-cli
 ./horizon-cli install
 ./horizon-cli tools
@@ -22,7 +22,7 @@ cp .env.example .env
 
 技术验收示例保留在 `/foundation`，架构说明在 `/architecture`。登录与后台的生成 SDK、Query、表单、表格均沿用项目框架。
 
-数据库并非运行公共 health/echo 的必要条件：不设置 DATABASE_URL 时 API 仍可启动；受保护的持久化接口不会假装成功。health 是进程存活检查，不表示数据库 readiness。
+CLI 从 `config.yaml` 读取 PostgreSQL 连接。`/api/health` 用于检查 HTTP 服务是否已监听。直接启动 API 时，公共 health 和 echo 可在无数据库配置的环境下运行。
 
 ## Horizon CLI
 
@@ -82,8 +82,8 @@ horizon-cli init --repo git@github.com:itophp/horizon.git my-project
 Windows、macOS 和 Linux 上可用 CLI 在后台管理开发进程。省略目标时管理前后端，也可显式指定 `all`、`frontend` 或 `backend`。
 
 ```sh
-./horizon-cli env check
-./horizon-cli env configure
+./horizon-cli config check
+./horizon-cli config configure
 ./horizon-cli start
 ./horizon-cli status
 ./horizon-cli restart backend
@@ -92,9 +92,13 @@ Windows、macOS 和 Linux 上可用 CLI 在后台管理开发进程。省略目�
 
 CLI 直接启动 Go API 和本地 Vite。第一次启动前运行 `pnpm install --frozen-lockfile`，并准备已迁移的 PostgreSQL。Docker Compose 仅用于需要它来运行本地依赖的环境，例如 `docker compose up -d --wait postgres`。
 
-`env check` 检查 Go、Node.js、前端依赖、端口配置和数据库连通性，输出 JSON，可用 `env check backend` 或 `env check frontend` 只检查一端。启动后端发现 `DATABASE_URL` 缺失时，交互终端会提示输入，并将配置保存在根目录 `.env`。自动化调用可以通过进程环境或 `.env` 提供配置。进程环境优先，连接字符串输入时隐藏，检测结果只显示状态。
+`config check` 检查 Go、Node.js、前端依赖、端口和数据库连通性。用 `config check backend` 或 `config check frontend` 只检查一端。启动后端时若 `database.url` 缺失，交互终端提示输入并将配置保存到根目录的 `config.yaml`。连接字符串输入时隐藏，检测结果只显示状态。
 
-`REDIS_URL` 可选。配置后，CLI 会检查 Redis 连通性，API 知识库向量检索会使用该地址。留空时 API 使用系统设置的 `knowledge.vector.url`，基础前后端可以启动。前端默认监听 `127.0.0.1:5173`，可通过 `WEB_PORT` 调整。代理默认使用 `API_ADDR`，也可显式配置 `API_PROXY_TARGET`。
+`redis.url` 可选。配置后，CLI 会检查 Redis 连通性，API 知识库向量检索会使用该地址。留空时 API 使用系统设置的 `knowledge.vector.url`。前端默认监听 `127.0.0.1:5173`，端口由 `frontend.port` 配置。默认代理到 `api.address`，可通过 `frontend.api_proxy_url` 指定其他地址。`./horizon-cli dev` 默认启动 `apps/web`，可传入 `apps/` 下的其他前端目录名。
+
+开发和正式部署使用同一套 YAML 字段。开发读取仓库根目录的 `config.yaml`，正式 API 读取发布目录的 `config.yaml`。配置中的值优先传入子进程。开发目录缺少 YAML 时，CLI 使用进程环境。以 `./horizon-cli config exec -- <命令>` 执行其他需要开发配置的工具。
+
+已有根目录 `.env` 时，先运行 `./horizon-cli config migrate`。CLI 将原值写入并核对 YAML，再把旧配置移到 `.local/config-migration-*/`。
 
 日志和进程记录位于 `.local/horizon-cli/`。服务命令只管理 CLI 启动的进程。停止 Windows 服务会终止整个服务进程树。
 
@@ -114,7 +118,7 @@ pnpm build
 pnpm i18n:check
 ./horizon-cli lint               # 前端 ESLint + Go vet
 ./horizon-cli test               # 前端 + Go 单元/HTTP + 翻译 key
-./horizon-cli build              # 前端 + Go 构建
+./horizon-cli build              # 打包 Linux API、CLI 和 apps 下的前端
 ./horizon-cli test-integration   # 独立 PostgreSQL schema，缺少测试 URL 则失败
 pnpm --filter @baseline/web exec playwright install chromium
 ./horizon-cli test-e2e e2e/foundation.spec.ts  # 仅运行所选 spec
@@ -132,7 +136,26 @@ Go 模块位于仓库根目录，平台代码在 `foundation/`，网盘、项目
 
 按提交范围检查时，使用 `check-change-scope --staged` 或 `check-change-scope --base <ref>`。独立脚本和授权参数见 [开发与验收规则](development-rules.md#执行检查)。
 
-Horizon CLI 读取仓库根的 `.env` 并传给子进程，终端环境变量优先。CI 显式配置测试环境变量。`./horizon-cli db-down` 只停止容器；开发数据卷不会被删除。
+CI 可以为独立测试传入临时连接。`./horizon-cli db-down` 只停止容器，开发数据卷会保留。
+
+## 正式打包与运行
+
+在源码目录执行 `./horizon-cli build`。Go 生成 Linux x86_64 API 和 CLI，pnpm 使用工作区锁文件，为 `apps/` 下每个带有 `build` 脚本的项目分别执行构建。
+
+```text
+release/
+  horizon-cli
+  config.yaml
+  .horizon-production
+  backend/bin/horizon-api
+  frontend/web/
+```
+
+正式服务器保留上述目录结构。填写发布根目录的 `config.yaml`，然后在发布目录执行 `./horizon-cli run`。API 在前台运行，日志输出到终端，按 Ctrl+C 停止。将对应的 `frontend/<项目名>/` 交给外部静态站点部署，独立配置同域反向代理。默认 API 地址为 `127.0.0.1:18080`。
+
+在 `config.yaml` 中填写 `database.url`、`redis.url` 和 `api.public_url`。相对的 `storage.root` 以配置文件目录为基准。首次构建生成 `security.settings_encryption_key`，重复构建保留已有配置。旧包的 `backend/.env` 可用 `./horizon-cli config migrate` 迁入尚未设置连接的 YAML，原数据库地址、域名、存储路径和密钥一并保留。其他 Horizon 运行选项可在 YAML 的 `environment` 中填写字符串。
+
+`config.yaml` 存放连接凭证和密钥，请限制其读取权限。公开站点的根目录指向选定的前端项目目录。
 
 ## 账号与权限
 
@@ -144,7 +167,7 @@ IAM 根据部署租户中的有效成员关系和角色授权建立会话。业�
 
 ## 独立技术权限示例
 
-仅为本地验证，可在 `.env` 设置任意非空 `DEMO_AUTH_TOKEN` 后启动 API。身份固定由后端解析为 `demo-user / demo-tenant`，不能通过请求头选择租户。此模式限制为数字形式的 loopback 监听地址。默认 token 为空，受保护接口全部拒绝。
+仅为本地验证，可在 `config.yaml` 的 `environment` 中设置非空 `DEMO_AUTH_TOKEN` 后启动 API。身份固定由后端解析为 `demo-user / demo-tenant`，不能通过请求头选择租户。此模式仅允许数字形式的 loopback 监听地址。默认 token 为空，受保护接口全部拒绝。
 
 ```sh
 # TOKEN 为自己本地配置的演示凭证，不要提交它

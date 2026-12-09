@@ -40,6 +40,14 @@ type InvokeMachineRequestBody struct {
 	IdempotencyKey *string `form:"idempotencyKey,omitempty" json:"idempotencyKey,omitempty" xml:"idempotencyKey,omitempty"`
 }
 
+// InvokeSignedRequestBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP request body.
+type InvokeSignedRequestBody struct {
+	Version        string  `form:"version" json:"version" xml:"version"`
+	Input          any     `form:"input" json:"input" xml:"input"`
+	IdempotencyKey *string `form:"idempotencyKey,omitempty" json:"idempotencyKey,omitempty" xml:"idempotencyKey,omitempty"`
+}
+
 // DecideRequestBody is the type of the "capability" service "decide" endpoint
 // HTTP request body.
 type DecideRequestBody struct {
@@ -80,6 +88,20 @@ type InvokeAnonymousResponseBody struct {
 // InvokeMachineResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body.
 type InvokeMachineResponseBody struct {
+	InvocationID *string                      `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
+	Status       *string                      `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	Data         any                          `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
+	EventIds     []string                     `form:"eventIds,omitempty" json:"eventIds,omitempty" xml:"eventIds,omitempty"`
+	ApprovalID   *int64                       `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ErrorCode    *string                      `form:"errorCode,omitempty" json:"errorCode,omitempty" xml:"errorCode,omitempty"`
+	Issue        *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+	TraceID      *string                      `form:"traceId,omitempty" json:"traceId,omitempty" xml:"traceId,omitempty"`
+	Replayed     *bool                        `form:"replayed,omitempty" json:"replayed,omitempty" xml:"replayed,omitempty"`
+}
+
+// InvokeSignedResponseBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP response body.
+type InvokeSignedResponseBody struct {
 	InvocationID *string                      `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
 	Status       *string                      `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	Data         any                          `form:"data,omitempty" json:"data,omitempty" xml:"data,omitempty"`
@@ -323,6 +345,56 @@ type InvokeMachineUnavailableResponseBody struct {
 // InvokeMachineInternalResponseBody is the type of the "capability" service
 // "invoke_machine" endpoint HTTP response body for the "internal" error.
 type InvokeMachineInternalResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// InvokeSignedUnauthenticatedResponseBody is the type of the "capability"
+// service "invoke_signed" endpoint HTTP response body for the
+// "unauthenticated" error.
+type InvokeSignedUnauthenticatedResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// InvokeSignedForbiddenResponseBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP response body for the "forbidden" error.
+type InvokeSignedForbiddenResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// InvokeSignedInvalidResponseBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP response body for the "invalid" error.
+type InvokeSignedInvalidResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// InvokeSignedNotFoundResponseBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP response body for the "not_found" error.
+type InvokeSignedNotFoundResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// InvokeSignedConflictResponseBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP response body for the "conflict" error.
+type InvokeSignedConflictResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// InvokeSignedUnavailableResponseBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP response body for the "unavailable" error.
+type InvokeSignedUnavailableResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// InvokeSignedInternalResponseBody is the type of the "capability" service
+// "invoke_signed" endpoint HTTP response body for the "internal" error.
+type InvokeSignedInternalResponseBody struct {
 	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -709,6 +781,17 @@ func NewInvokeAnonymousRequestBody(p *capability.InvokeAnonymousPayload) *Invoke
 // the "invoke_machine" endpoint of the "capability" service.
 func NewInvokeMachineRequestBody(p *capability.InvokeMachinePayload) *InvokeMachineRequestBody {
 	body := &InvokeMachineRequestBody{
+		Version:        p.Version,
+		Input:          p.Input,
+		IdempotencyKey: p.IdempotencyKey,
+	}
+	return body
+}
+
+// NewInvokeSignedRequestBody builds the HTTP request body from the payload of
+// the "invoke_signed" endpoint of the "capability" service.
+func NewInvokeSignedRequestBody(p *capability.InvokeSignedPayload) *InvokeSignedRequestBody {
+	body := &InvokeSignedRequestBody{
 		Version:        p.Version,
 		Input:          p.Input,
 		IdempotencyKey: p.IdempotencyKey,
@@ -1169,6 +1252,120 @@ func NewInvokeMachineUnavailable(body *InvokeMachineUnavailableResponseBody) *ca
 // NewInvokeMachineInternal builds a capability service invoke_machine endpoint
 // internal error.
 func NewInvokeMachineInternal(body *InvokeMachineInternalResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedCapabilityResultOK builds a "capability" service
+// "invoke_signed" endpoint result from a HTTP "OK" response.
+func NewInvokeSignedCapabilityResultOK(body *InvokeSignedResponseBody) *capability.CapabilityResult {
+	v := &capability.CapabilityResult{
+		InvocationID: *body.InvocationID,
+		Status:       *body.Status,
+		Data:         body.Data,
+		ApprovalID:   body.ApprovalID,
+		ErrorCode:    *body.ErrorCode,
+		TraceID:      *body.TraceID,
+		Replayed:     *body.Replayed,
+	}
+	v.EventIds = make([]string, len(body.EventIds))
+	for i, val := range body.EventIds {
+		v.EventIds[i] = val
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedUnauthenticated builds a capability service invoke_signed
+// endpoint unauthenticated error.
+func NewInvokeSignedUnauthenticated(body *InvokeSignedUnauthenticatedResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedForbidden builds a capability service invoke_signed endpoint
+// forbidden error.
+func NewInvokeSignedForbidden(body *InvokeSignedForbiddenResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedInvalid builds a capability service invoke_signed endpoint
+// invalid error.
+func NewInvokeSignedInvalid(body *InvokeSignedInvalidResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedNotFound builds a capability service invoke_signed endpoint
+// not_found error.
+func NewInvokeSignedNotFound(body *InvokeSignedNotFoundResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedConflict builds a capability service invoke_signed endpoint
+// conflict error.
+func NewInvokeSignedConflict(body *InvokeSignedConflictResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedUnavailable builds a capability service invoke_signed
+// endpoint unavailable error.
+func NewInvokeSignedUnavailable(body *InvokeSignedUnavailableResponseBody) *capability.IAMProblem {
+	v := &capability.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToCapabilityValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewInvokeSignedInternal builds a capability service invoke_signed endpoint
+// internal error.
+func NewInvokeSignedInternal(body *InvokeSignedInternalResponseBody) *capability.IAMProblem {
 	v := &capability.IAMProblem{
 		Code: *body.Code,
 	}
@@ -1823,6 +2020,40 @@ func ValidateInvokeMachineResponseBody(body *InvokeMachineResponseBody) (err err
 	return
 }
 
+// ValidateInvokeSignedResponseBody runs the validations defined on
+// InvokeSignedResponseBody
+func ValidateInvokeSignedResponseBody(body *InvokeSignedResponseBody) (err error) {
+	if body.InvocationID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("invocationId", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.EventIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("eventIds", "body"))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", "body"))
+	}
+	if body.TraceID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("traceId", "body"))
+	}
+	if body.Replayed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replayed", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "requested" || *body.Status == "awaiting_approval" || *body.Status == "executing" || *body.Status == "succeeded" || *body.Status == "failed" || *body.Status == "cancelled") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"requested", "awaiting_approval", "executing", "succeeded", "failed", "cancelled"}))
+		}
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateInvocationResponseBody runs the validations defined on
 // InvocationResponseBody
 func ValidateInvocationResponseBody(body *InvocationResponseBody) (err error) {
@@ -2301,6 +2532,104 @@ func ValidateInvokeMachineUnavailableResponseBody(body *InvokeMachineUnavailable
 // ValidateInvokeMachineInternalResponseBody runs the validations defined on
 // InvokeMachineInternalResponseBody
 func ValidateInvokeMachineInternalResponseBody(body *InvokeMachineInternalResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateInvokeSignedUnauthenticatedResponseBody runs the validations defined
+// on InvokeSignedUnauthenticatedResponseBody
+func ValidateInvokeSignedUnauthenticatedResponseBody(body *InvokeSignedUnauthenticatedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateInvokeSignedForbiddenResponseBody runs the validations defined on
+// InvokeSignedForbiddenResponseBody
+func ValidateInvokeSignedForbiddenResponseBody(body *InvokeSignedForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateInvokeSignedInvalidResponseBody runs the validations defined on
+// InvokeSignedInvalidResponseBody
+func ValidateInvokeSignedInvalidResponseBody(body *InvokeSignedInvalidResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateInvokeSignedNotFoundResponseBody runs the validations defined on
+// InvokeSignedNotFoundResponseBody
+func ValidateInvokeSignedNotFoundResponseBody(body *InvokeSignedNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateInvokeSignedConflictResponseBody runs the validations defined on
+// InvokeSignedConflictResponseBody
+func ValidateInvokeSignedConflictResponseBody(body *InvokeSignedConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateInvokeSignedUnavailableResponseBody runs the validations defined on
+// InvokeSignedUnavailableResponseBody
+func ValidateInvokeSignedUnavailableResponseBody(body *InvokeSignedUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateInvokeSignedInternalResponseBody runs the validations defined on
+// InvokeSignedInternalResponseBody
+func ValidateInvokeSignedInternalResponseBody(body *InvokeSignedInternalResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

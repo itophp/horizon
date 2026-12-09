@@ -62,6 +62,7 @@ function webmcpConnection(): Plugin {
   };
 }
 export default defineConfig({
+  envDir: false,
   plugins: [react(), tailwindcss(), webmcpConnection()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {

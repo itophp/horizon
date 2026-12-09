@@ -42,6 +42,7 @@ type Principal struct {
 	PolicyVersion             int64
 	ResourceRevision          int64
 	machine                   *machineContext
+	subaccount                *subaccountContext
 	Grants                    []*genidentity.PermissionGrant
 	PermanentGrants           []*genidentity.PermissionGrant
 	delegableGrants           []*genidentity.PermissionGrant

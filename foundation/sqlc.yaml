@@ -12,6 +12,7 @@ sql:
       - ../deployment/database/workbench_conversation_deletion.sql
       - ../deployment/database/ai_model_usage.sql
       - ../deployment/database/notification_sender_scope.sql
+      - ../deployment/database/iam_subaccounts.sql
     gen:
       go:
         package: dbgen

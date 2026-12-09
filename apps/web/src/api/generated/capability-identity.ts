@@ -187,6 +187,7 @@ export type IdentityAuditExportOutput = {
     reason: string;
     resourceId: string;
     resourceType: string;
+    subaccountKeyId?: string;
   }>;
 };
 
@@ -240,6 +241,7 @@ export type IdentityAuditListOutput = {
     reason: string;
     resourceId: string;
     resourceType: string;
+    subaccountKeyId?: string;
   }>;
 };
 
@@ -1259,6 +1261,83 @@ export type IdentitySessionReauthenticateOutput = { proof: string };
 
 export type IdentitySessionRevokeInput = { id: string; proof: string };
 export type IdentitySessionRevokeOutput = { id: string };
+
+export type IdentitySubaccountCreateInput = {
+  capabilities?: Array<string>;
+  mode: "inherit" | "selected";
+  name: string;
+};
+export type IdentitySubaccountCreateOutput = { id: string };
+
+export type IdentitySubaccountEligibleInput = {};
+export type IdentitySubaccountEligibleOutput = {
+  items: Array<{ ref: string; title: string }>;
+};
+
+export type IdentitySubaccountKeyListInput = { after?: string; id: string };
+export type IdentitySubaccountKeyListOutput = {
+  after?: string;
+  items: Array<{
+    createdAt: string;
+    expiresAt?: string;
+    fingerprint: string;
+    id: string;
+    revokedAt?: string;
+    source: string;
+    status: string;
+  }>;
+};
+
+export type IdentitySubaccountKeyRegisterInput = {
+  expiresAt?: string;
+  id: string;
+  neverExpires?: boolean;
+  password?: string;
+  publicKey: string;
+  source: string;
+};
+export type IdentitySubaccountKeyRegisterOutput = {
+  createdAt: string;
+  expiresAt?: string;
+  fingerprint: string;
+  id: string;
+  revokedAt?: string;
+  source: string;
+  status: string;
+};
+
+export type IdentitySubaccountKeyRevokeInput = { id: string; keyId: string };
+export type IdentitySubaccountKeyRevokeOutput = { id: string };
+
+export type IdentitySubaccountListInput = { after?: string };
+export type IdentitySubaccountListOutput = {
+  after?: string;
+  items: Array<{
+    activeKeys: number;
+    capabilities: Array<string>;
+    createdAt: string;
+    id: string;
+    lastUsedAt?: string;
+    mode: "inherit" | "selected";
+    name: string;
+    status: string;
+  }>;
+};
+
+export type IdentitySubaccountSetStatusInput = {
+  id: string;
+  status: "active" | "disabled";
+};
+export type IdentitySubaccountSetStatusOutput = { id: string };
+
+export type IdentitySubaccountUpdateInput = {
+  capabilities?: Array<string>;
+  id: string;
+  mode: "inherit" | "selected";
+  name: string;
+  password?: string;
+};
+export type IdentitySubaccountUpdateOutput = { id: string };
 
 export type IdentityTenantCreateInput = {
   initialPassword: string;
