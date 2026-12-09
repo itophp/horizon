@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { WorkspaceHost } from "@/features/application-runtime/workspace";
 import { canShowMenu } from "@/app/plugins/registry";
+import { RouteDocumentTitle } from "@/app/router/document-title";
 import { WebMcpProvider } from "@/features/webmcp/provider";
 import { AssistantProvider } from "@/features/assistant/provider";
 import { AssistantLauncher } from "@/features/assistant/widget";
@@ -129,9 +130,11 @@ export function AdminLayout() {
   const [logoutError, setLogoutError] = useState<unknown>(null);
   const {
     links: sidebarLinks,
+    applications,
     catalogReady,
     hasRuntimePage,
   } = useConsoleMenus(session);
+  const productName = String(config.value("branding.name", t("admin:brand")));
   const advancedLinks = [
     {
       to: "/capabilities",
@@ -199,6 +202,10 @@ export function AdminLayout() {
     : [];
   return (
     <div className={`admin-app ${collapsed ? "navigation-collapsed" : ""}`}>
+      <RouteDocumentTitle
+        productName={productName}
+        applications={applications}
+      />
       <a href="#admin-content" className="skip-link">
         {t("navigation:skip")}
       </a>
@@ -212,9 +219,7 @@ export function AdminLayout() {
             <PublishedLogo />
             <BrandMark />
             <div>
-              <strong>
-                {String(config.value("branding.name", t("admin:brand")))}
-              </strong>
+              <strong>{productName}</strong>
               <span>{brand.text("branding.tagline", t("admin:subtitle"))}</span>
             </div>
           </Link>

@@ -206,6 +206,7 @@ export function useConsoleMenus(session: AuthenticatedProfile) {
   );
   return {
     links,
+    applications: catalog.isError ? undefined : applications,
     catalogReady: !!applications || (!!snapshot && !catalogDenied),
     hasRuntimePage: (route: string) =>
       applications?.some((app) =>

@@ -25,14 +25,21 @@ import {
 import { LoginPage } from "@/features/identity/login";
 import { FederationCallbackPage } from "@/features/identity/federation-callback";
 import { useSession } from "@/features/identity/auth";
+import { useBranding } from "@/features/governance/branding";
 import { sessionLandingPath } from "@/features/identity/session-navigation";
-import { createBrowserRouter, Navigate, useSearchParams } from "react-router";
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  useSearchParams,
+} from "react-router";
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Loading } from "@/features/identity/shared";
 import { Shell } from "../layouts/shell";
 import { Overview } from "@/features/example/overview";
 import { PageHeading } from "@/components/shared/page-heading";
+import { RouteDocumentTitle } from "./document-title";
 // The graph canvas pulls in React Flow and dagre, so the orchestration page is
 // split out instead of inflating the first screen bundle.
 const CapabilityPlansPage = lazy(() =>
@@ -114,16 +121,47 @@ function WorkbenchRoute() {
   );
 }
 
+function PublicAuthLayout() {
+  const { t } = useTranslation();
+  const brand = useBranding();
+  return (
+    <>
+      <RouteDocumentTitle
+        productName={brand.text("branding.name", t("admin:brand"))}
+      />
+      <Outlet />
+    </>
+  );
+}
+
 export const router = createBrowserRouter([
   {
     element: <AuthBoundary />,
     children: [
-      { path: "/login", element: <LoginPage /> },
-      { path: "/sign-in/:application", element: <LoginPage /> },
-      { path: "/login/oidc", element: <FederationCallbackPage /> },
       {
-        path: "/login/saml",
-        element: <FederationCallbackPage protocol="saml" />,
+        element: <PublicAuthLayout />,
+        children: [
+          {
+            path: "/login",
+            element: <LoginPage />,
+            handle: { titleKey: "admin:login.signIn" },
+          },
+          {
+            path: "/sign-in/:application",
+            element: <LoginPage />,
+            handle: { titleKey: "admin:login.signIn" },
+          },
+          {
+            path: "/login/oidc",
+            element: <FederationCallbackPage />,
+            handle: { titleKey: "admin:federation.title" },
+          },
+          {
+            path: "/login/saml",
+            element: <FederationCallbackPage protocol="saml" />,
+            handle: { titleKey: "admin:federation.title" },
+          },
+        ],
       },
       {
         element: <RequireSession />,
@@ -132,7 +170,11 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { path: "/", element: <DefaultLanding /> },
-              { path: "/applications", element: <InstallationsPage /> },
+              {
+                path: "/applications",
+                element: <InstallationsPage />,
+                handle: { titleKey: "runtime:applications" },
+              },
               {
                 path: "/applications/design",
                 element: <LegacyDesignRedirect />,
@@ -140,12 +182,22 @@ export const router = createBrowserRouter([
               {
                 path: "/applications/design/:applicationId",
                 element: <ApplicationDesignPage />,
+                handle: { titleKey: "runtime:design.heading" },
               },
-              { path: "*", element: <DynamicApplicationRoute /> },
+              {
+                path: "*",
+                element: <DynamicApplicationRoute />,
+                handle: { runtimePage: true },
+              },
               { path: "/analytics", element: <DefaultLanding /> },
-              { path: "/capabilities", element: <DynamicApplicationRoute /> },
+              {
+                path: "/capabilities",
+                element: <DynamicApplicationRoute />,
+                handle: { runtimePage: true },
+              },
               {
                 path: "/capabilities/:name",
+                handle: { titleKey: "capability:title" },
                 element: (
                   <Suspense fallback={<Loading />}>
                     <CapabilityPlansPage />
@@ -154,18 +206,32 @@ export const router = createBrowserRouter([
               },
               {
                 path: "/orchestration",
+                handle: { titleKey: "orchestration:title" },
                 element: (
                   <Suspense fallback={<Loading />}>
                     <OrchestrationPage />
                   </Suspense>
                 ),
               },
-              { path: "/ai", element: <WorkbenchRoute /> },
-              { path: "/ai/automation", element: <AutomationView /> },
-              { path: "/ai/automation/:id", element: <AutomationView /> },
+              {
+                path: "/ai",
+                element: <WorkbenchRoute />,
+                handle: { titleKey: "ai:title" },
+              },
+              {
+                path: "/ai/automation",
+                element: <AutomationView />,
+                handle: { titleKey: "automation:heading" },
+              },
+              {
+                path: "/ai/automation/:id",
+                element: <AutomationView />,
+                handle: { titleKey: "automation:details" },
+              },
               {
                 path: "/ai/automation/runs/:runId",
                 element: <AutomationView />,
+                handle: { titleKey: "automation:runDetails" },
               },
               { path: "/automation", element: <LegacyAutomationRedirect /> },
               {
@@ -187,8 +253,16 @@ export const router = createBrowserRouter([
                 path: "/roles",
                 element: <Navigate to="/permissions?type=roles" replace />,
               },
-              { path: "/settings", element: <DynamicApplicationRoute /> },
-              { path: "/mcp", element: <McpCollaborationRoute /> },
+              {
+                path: "/settings",
+                element: <DynamicApplicationRoute />,
+                handle: { runtimePage: true },
+              },
+              {
+                path: "/mcp",
+                element: <McpCollaborationRoute />,
+                handle: { runtimePage: true },
+              },
               {
                 path: "/mcp-settings",
                 element: <Navigate to="/mcp?tab=remote" replace />,
@@ -197,27 +271,50 @@ export const router = createBrowserRouter([
                 path: "/webmcp",
                 element: <Navigate to="/mcp?tab=page" replace />,
               },
-              { path: "/preferences", element: <DynamicApplicationRoute /> },
+              {
+                path: "/preferences",
+                element: <DynamicApplicationRoute />,
+                handle: { runtimePage: true },
+              },
               {
                 path: "/dictionaries",
                 element: <Navigate to="/settings?tab=fields" replace />,
               },
-              { path: "/attachments", element: <FilesPage /> },
-              { path: "/files/:id", element: <FileDownloadPage /> },
+              {
+                path: "/attachments",
+                element: <FilesPage />,
+                handle: { titleKey: "governance:files" },
+              },
+              {
+                path: "/files/:id",
+                element: <FileDownloadPage />,
+                handle: { titleKey: "governance:attachment" },
+              },
               {
                 path: "/documents/download/:id",
                 element: <DocumentDownloadPage />,
+                handle: { titleKey: "governance:download" },
               },
-              { path: "/notifications", element: <NotificationsPage /> },
+              {
+                path: "/notifications",
+                element: <NotificationsPage />,
+                handle: { titleKey: "governance:notificationCenter" },
+              },
               {
                 path: "/notifications/compose",
                 element: <NotificationComposePage />,
+                handle: { titleKey: "governance:composeNotification" },
               },
               {
                 path: "/notifications/:id",
                 element: <NotificationDetailPage />,
+                handle: { titleKey: "governance:systemNotification" },
               },
-              { path: "/temporary-access", element: <TemporaryAccessPage /> },
+              {
+                path: "/temporary-access",
+                element: <TemporaryAccessPage />,
+                handle: { titleKey: "admin:temporary.title" },
+              },
             ],
           },
         ],
@@ -225,10 +322,23 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    element: <Shell />,
+    element: (
+      <>
+        <RouteDocumentTitle />
+        <Shell />
+      </>
+    ),
     children: [
-      { path: "/foundation", element: <Overview /> },
-      { path: "/architecture", element: <Architecture /> },
+      {
+        path: "/foundation",
+        element: <Overview />,
+        handle: { titleKey: "navigation:overview" },
+      },
+      {
+        path: "/architecture",
+        element: <Architecture />,
+        handle: { titleKey: "common:about.title" },
+      },
       { path: "*", element: <NotFound /> },
     ],
   },

@@ -16,9 +16,9 @@ await i18n.use(initReactI18next).init({
 });
 function syncLanguage(language: string) {
   document.documentElement.lang = language;
-  document.title = i18n.t("appName");
 }
 syncLanguage(i18n.language);
+if (!document.title) document.title = i18n.t("admin:brand");
 i18n.on("languageChanged", syncLanguage);
 export async function changeLanguage(language: string, persist = true) {
   if (language !== "en" && language !== "zh-CN")
