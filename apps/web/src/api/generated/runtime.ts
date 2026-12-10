@@ -448,8 +448,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "system.identity",
-    version: "2.3.3",
-    digest: "1cb78a9ab259ae26702ce3a03a9e18a68ec18ad4b6ea1cfb2f1bc986ee4eb131",
+    version: "2.3.5",
+    digest: "dcd4a0bf1f7218cfea078b8f67691f91946108d462f4529a1b58acb8c9ac7d25",
     applications: ["accounts", "organizations", "permissions"],
     dependencies: [],
     base: true,
@@ -572,6 +572,18 @@ export const runtimeDeploymentCandidates = [
     pluginId: "com.horizon.projects",
     version: "2.0.6",
     digest: "0b2d443998701ef5d8cd91deadc54cd2922ddbed78eef704cbf3c08f0d3cf4c4",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.7",
+    digest: "b378bdb4a875ef40aa6d974f299a460dd21c0dba549f311eba2b6b6c3b44e72c",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -3159,6 +3171,7 @@ export const platformMenus = [
     requiresRuntimePage: true,
   },
 ] as const;
+export const runtimeNavigationVersion = "2.0.0" as const;
 export interface RuntimeUIContract {
   name: string;
   version: string;
@@ -3816,6 +3829,45 @@ export interface RuntimeListFilter {
   key: string;
   condition: string;
   value: unknown;
+}
+export interface RuntimeBootstrap {
+  items: RuntimeMenuItem[];
+  routes: RuntimeRoute[];
+}
+export interface RuntimeMenuItem {
+  key: string;
+  applicationId: string;
+  applicationLabelKey: string;
+  labelKey: string;
+  icon: string;
+  route: string;
+  sort: number;
+  label?: RuntimeLocaleMessage;
+  badgeSource?: RuntimeBadgeSource;
+}
+export interface RuntimeBadgeSource {
+  metadataVersion: string;
+  badge: RuntimeNavigationBadge;
+  provider: RuntimeBadgeProvider;
+  label?: RuntimeLocaleMessage;
+}
+export interface RuntimeBadgeProvider {
+  id: string;
+  capability: RuntimeCapabilityRef;
+  permission: string;
+  input: RuntimeBadgeInput[];
+  resultPath: string;
+}
+export interface RuntimeBadgeInput {
+  target: string;
+  literal: string;
+}
+export interface RuntimeRoute {
+  applicationId: string;
+  pageId: string;
+  route: string;
+  titleKey: string;
+  title?: RuntimeLocaleMessage;
 }
 export const runtimeUIContractSchema: z.ZodType<RuntimeUIContract> = z
   .object({
@@ -4608,4 +4660,52 @@ export const runtimeValidationIssueSchema: z.ZodType<RuntimeValidationIssue> = z
   .strict();
 export const runtimeListFilterSchema: z.ZodType<RuntimeListFilter> = z
   .object({ key: z.string(), condition: z.string(), value: z.unknown() })
+  .strict();
+export const runtimeBootstrapSchema: z.ZodType<RuntimeBootstrap> = z
+  .object({
+    items: z.array(z.lazy(() => runtimeMenuItemSchema)),
+    routes: z.array(z.lazy(() => runtimeRouteSchema)),
+  })
+  .strict();
+export const runtimeMenuItemSchema: z.ZodType<RuntimeMenuItem> = z
+  .object({
+    key: z.string(),
+    applicationId: z.string(),
+    applicationLabelKey: z.string(),
+    labelKey: z.string(),
+    icon: z.string(),
+    route: z.string(),
+    sort: z.number().int(),
+    label: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+    badgeSource: z.lazy(() => runtimeBadgeSourceSchema).optional(),
+  })
+  .strict();
+export const runtimeBadgeSourceSchema: z.ZodType<RuntimeBadgeSource> = z
+  .object({
+    metadataVersion: z.string(),
+    badge: z.lazy(() => runtimeNavigationBadgeSchema),
+    provider: z.lazy(() => runtimeBadgeProviderSchema),
+    label: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+  })
+  .strict();
+export const runtimeBadgeProviderSchema: z.ZodType<RuntimeBadgeProvider> = z
+  .object({
+    id: z.string(),
+    capability: z.lazy(() => runtimeCapabilityRefSchema),
+    permission: z.string(),
+    input: z.array(z.lazy(() => runtimeBadgeInputSchema)),
+    resultPath: z.string(),
+  })
+  .strict();
+export const runtimeBadgeInputSchema: z.ZodType<RuntimeBadgeInput> = z
+  .object({ target: z.string(), literal: z.string() })
+  .strict();
+export const runtimeRouteSchema: z.ZodType<RuntimeRoute> = z
+  .object({
+    applicationId: z.string(),
+    pageId: z.string(),
+    route: z.string(),
+    titleKey: z.string(),
+    title: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+  })
   .strict();

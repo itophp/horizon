@@ -106,6 +106,10 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	if m.Navigation == nil {
 		m.Navigation = navigation.New(m.Core.Pool)
 	}
+	if m.Runtime == nil {
+		m.Runtime = &armodule.Module{}
+	}
+	m.Navigation.AttachRuntimeNavigation(m.Runtime.NavigationCatalog)
 	entries = append(entries, m.Navigation.Entries()...)
 	entries = append(entries, m.MCP.Entries()...)
 	if m.OutboundMCP == nil {
@@ -118,9 +122,6 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	entries = append(entries, m.Memory.Entries()...)
 	entries = append(entries, m.Documents.Entries()...)
 	entries = append(entries, m.Knowledge.Entries()...)
-	if m.Runtime == nil {
-		m.Runtime = &armodule.Module{}
-	}
 	entries = append(entries, m.Runtime.AIEntries()...)
 	entries = append(entries, harness.ExcelParseEntry())
 	definitions := []contracts.Definition{}
@@ -157,6 +158,9 @@ func (m CapabilityModules) Entries() []registry.Entry {
 		m.Runtime.Definitions[entry.Definition.Key()] = entry.Definition
 	}
 	entries = append(entries, m.Runtime.Entries()...)
+	if err = resolveWorkflowExecutors(entries, m.Registration, m.Orchestration); err != nil {
+		panic(err)
+	}
 	m.ExecutionPlans.Definitions = map[string]contracts.Definition{}
 	for _, entry := range entries {
 		m.ExecutionPlans.Definitions[entry.Definition.Key()] = entry.Definition

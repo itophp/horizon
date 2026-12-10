@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { chooseOption } from "@/test/choose-option";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -136,7 +137,8 @@ beforeEach(async () => {
   });
   localStorage.clear();
   mocks.read.mockImplementation(async (name: string) => {
-    if (name === "application.runtime.list") return { items: applications };
+    if (name === "navigation.menu.read")
+      return runtimeNavigationFixture(applications);
     if (name === "settings.effective.read") return effective();
     if (name === "settings.workspace.read") return mocks.workspace();
     if (name === "settings.schedule.list") return [];

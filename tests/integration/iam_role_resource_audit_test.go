@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,6 +59,89 @@ func TestIAMRoleCopyAndPreviewRevision(t *testing.T) {
 	preview = checkIAMInvocation(t, admin.invoke(t, "identity.role.preview", role, true))
 	role["revision"] = preview["revision"]
 	checkIAMInvocation(t, admin.invoke(t, "identity.role.update", role, true))
+}
+
+func TestIAMAccountRoleDirectoryAndLiveRoleEdits(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	memberID := createIAMGovernanceUser(t, admin, "multi-role-member")
+	createRole := func(code, permission string) map[string]any {
+		t.Helper()
+		role := map[string]any{
+			"name": code, "code": code, "description": "", "status": "active",
+			"grants": []any{map[string]any{"permission": permission, "effect": "allow", "scope": "ALL"}},
+		}
+		role["id"] = checkIAMInvocation(t, admin.invoke(t, "identity.role.create", role, true))["id"]
+		return role
+	}
+	bind := func(role map[string]any) any {
+		t.Helper()
+		return checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", map[string]any{
+			"accountId": memberID, "roleId": role["id"], "minutes": 30, "reason": "Verify live role membership",
+		}, true))["id"]
+	}
+	checkRoles := func(want ...int64) {
+		t.Helper()
+		res := admin.invoke(t, "identity.accounts.admin.read", map[string]any{}, true)
+		dir := decodeData[struct{ Items []genidentity.AccountRecord }](t, res)
+		for _, account := range dir.Items {
+			if account.ID == memberID {
+				if !slices.Equal(account.RoleIds, want) {
+					t.Fatalf("account roles = %v, want %v", account.RoleIds, want)
+				}
+				return
+			}
+		}
+		t.Fatal("missing member in account directory")
+	}
+	roles := createRole("browse-roles", "identity.roles.read")
+	accounts := createRole("browse-accounts", "identity.accounts.read")
+	roleID, accountsID := int64(roles["id"].(float64)), int64(accounts["id"].(float64))
+	checkRoles()
+	original := bind(roles)
+	duplicate := bind(roles)
+	bind(accounts)
+	expiry := func() string {
+		t.Helper()
+		var expires string
+		if err := pool.QueryRow(t.Context(), `SELECT expires_at::text FROM iam_context_role_grants
+			WHERE id=$1::uuid AND revoked_at IS NULL`, original).Scan(&expires); err != nil {
+			t.Fatal(err)
+		}
+		return expires
+	}
+	originalExpiry := expiry()
+	checkRoles(roleID, accountsID)
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.revoke", map[string]any{"id": duplicate}, true))
+	checkRoles(roleID, accountsID)
+
+	member := loginTenantIAM(t, handler, "multi-role-member", "tenant-a")
+	checkIAMInvocation(t, member.invoke(t, "identity.roles.read", map[string]any{}, true))
+	grants := roles["grants"]
+	roles["grants"] = []any{}
+	checkIAMInvocation(t, admin.invoke(t, "identity.role.update", roles, true))
+	checkStatus(t, member.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
+	checkRoles(roleID, accountsID)
+	checkIAMInvocation(t, member.invoke(t, "identity.accounts.read", map[string]any{}, true))
+	snapshot := member.request(t, "GET", "/api/admin/snapshot", nil, false)
+	checkStatus(t, snapshot, 200)
+	for _, account := range decodeBody[genidentity.AdminSnapshot](t, snapshot).Accounts {
+		if len(account.RoleIds) > 0 {
+			t.Fatal("reader without role access received account role IDs")
+		}
+	}
+	roles["grants"] = grants
+	checkIAMInvocation(t, admin.invoke(t, "identity.role.update", roles, true))
+	checkIAMInvocation(t, member.invoke(t, "identity.roles.read", map[string]any{}, true))
+	if got := expiry(); got != originalExpiry {
+		t.Fatalf("role edit moved the original grant expiry from %s to %s", originalExpiry, got)
+	}
+	roles["status"] = "inactive"
+	checkIAMInvocation(t, admin.invoke(t, "identity.role.update", roles, true))
+	roles["status"] = "active"
+	checkIAMInvocation(t, admin.invoke(t, "identity.role.update", roles, true))
+	checkRoles(accountsID)
+	checkStatus(t, member.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
 }
 
 func TestIAMRoleKeepsFullPermissionCatalog(t *testing.T) {

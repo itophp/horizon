@@ -95,7 +95,12 @@ func schemaFor(kind string) (schemaGuide, error) {
 	case "capability":
 		g.Title = "Capability definition"
 		g.Description = "The versioned Gateway contract for a single action, including request and result schemas, access policy and declared side effects."
-		g.Rules = []string{"Use Name and Version together when referencing an action.", "Input and Output describe business data. Authorization, data scope, risk and approval are enforced by Gateway at execution time.", "InputAccess and OutputAccess can restrict fields even when the contract declares them."}
+		g.Rules = []string{
+			"Use Name and Version together when referencing an action.",
+			"Input and Output describe business data. Authorization, data scope, risk and approval are enforced by Gateway at execution time.",
+			"InputAccess and OutputAccess can restrict fields even when the contract declares them.",
+			"Executor may name an owned workflow using workflow:<name>@<version>. The workflow provides the result and is the capability's default plan.",
+		}
 		g.Schema, err = inferSchema(reflect.TypeFor[contracts.Definition](), map[string]reflect.Type{
 			"CapabilitySchema": reflect.TypeFor[contracts.Schema](),
 			"FieldAccess":      reflect.TypeFor[contracts.FieldAccess](),
@@ -133,7 +138,7 @@ func schemaFor(kind string) (schemaGuide, error) {
 			"Reads":                      "Declared entity reads.",
 			"Writes":                     "Declared entity writes.",
 			"Effect":                     "Declared side-effect category.",
-			"Executor":                   "Implementation reference.",
+			"Executor":                   "Implementation reference. workflow:<name>@<version> selects a registered workflow version without a Go handler.",
 			"Tags":                       "Discovery and execution policy markers.",
 			"Installation":               "Deployment-owned installation reference.",
 			"Application":                "Deployment-owned application reference.",
@@ -143,15 +148,22 @@ func schemaFor(kind string) (schemaGuide, error) {
 	case "workflow":
 		g.Title = "Workflow definition"
 		g.Description = "A versioned executable workflow contract with an input schema, ordered dependencies, and nodes that reference registered capabilities, Graphs or Agent tools."
-		g.Rules = []string{"Map inputs and dependencies explicitly. Capability and Graph references must pin their versions.", "Use validate workflow on a candidate file to check registry references and workflow semantics."}
+		g.Rules = []string{
+			"Map inputs and dependencies explicitly. Capability and Graph references must pin their versions.",
+			"An owned workflow maps completed step outputs to its capability's Output contract.",
+			"Use validate workflow on a candidate file to check registry references and workflow semantics.",
+		}
 		g.Schema, err = spec.SpecificationSchema()
 		fields = map[string]string{
-			"name":         "Stable registered workflow identifier.",
-			"version":      "Version referenced by callers and execution plans.",
-			"input":        "Workflow input payload schema.",
-			"steps":        "Nodes and their declared dependencies and bindings.",
-			"resultStep":   "Node selected as the workflow result, when declared.",
-			"freshContext": "Request a fresh context for workflow execution.",
+			"name":               "Stable registered workflow identifier.",
+			"version":            "Version referenced by callers and execution plans.",
+			"input":              "Workflow input payload schema.",
+			"steps":              "Nodes and their declared dependencies and bindings.",
+			"resultStep":         "Agent result node, when declared.",
+			"result":             "Mappings from guaranteed step outputs to capability output fields.",
+			"resultAlternatives": "Output mappings that cover every arm of a guaranteed branch.",
+			"successEvents":      "Explicit success event mappings for the owning capability.",
+			"freshContext":       "Request a fresh context for workflow execution.",
 		}
 		if err == nil {
 			describeFields(g.Schema.Defs["Step"], map[string]string{

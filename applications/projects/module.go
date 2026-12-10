@@ -58,6 +58,7 @@ func New(pool *pgxpool.Pool) *Module { return &Module{Pool: pool} }
 // Entries is the capability catalog contributed by the module.
 func (m *Module) Entries() []registry.Entry {
 	entries := append([]registry.Entry{m.batchEntry()}, m.importEntries()...)
+	entries = append(entries, m.createWorkflowEntries()...)
 	for _, definition := range definitions() {
 		name := definition.Name
 		d := definition

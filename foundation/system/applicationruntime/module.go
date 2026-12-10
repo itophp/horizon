@@ -83,6 +83,9 @@ func (m *Module) Entries() []registry.Entry {
 				return contracts.Output{}, err
 			}
 			for _, source := range sources {
+				if name != "application.runtime.list" && source.ID != in["applicationId"] {
+					continue
+				}
 				if !canOpenRuntime(p, source.Permission) {
 					continue
 				}
@@ -120,9 +123,6 @@ func (m *Module) Entries() []registry.Entry {
 				app = ar.Canonical(ar.WithPageGrid(app))
 				if name == "application.runtime.list" {
 					apps = append(apps, app)
-					continue
-				}
-				if app.ID != in["applicationId"] {
 					continue
 				}
 				var value any = app

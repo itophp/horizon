@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"horizon/applications/projects"
+	gencapability "horizon/foundation/gen/capability"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
@@ -24,6 +25,8 @@ import (
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/eventhub"
+	"horizon/foundation/kernel/workflow"
+	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -37,6 +40,7 @@ type projectHarness struct {
 	pool        *pgxpool.Pool
 	gw          *gateway.Gateway
 	iam         *identity.Service
+	engine      *orchestration.Engine
 	root        projectActor
 	rootAccount *genidentity.AccountRecord
 	seq         int
@@ -52,20 +56,25 @@ func newProjectHarness(t *testing.T) *projectHarness {
 	t.Helper()
 	_, pool, rootAccount := iamFixture(t)
 	iam := identity.New(pool, false)
-	plugins := deployment.BuiltinPlugins(governance.New(pool, iam, governance.Options{}))
+	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
+	plugins := deployment.BuiltinPlugins(core)
 	if err := iam.ConfigurePluginPermissions(plugins.Catalog); err != nil {
 		t.Fatal(err)
 	}
-	entries := append(plugins.Catalog.Entries, iam.Entries()...)
-	catalog := registry.New(entries)
-	iam.BindAuthorizationCatalog(catalog)
+	registration := deployment.WithPlugins(core, plugins)
+	engine := orchestration.NewWithGraphs(core, registration.WorkflowDefinitions(), registration.Graphs)
+	catalog := registry.New((app.CapabilityModules{Core: core, Registration: registration, Orchestration: engine}).Entries())
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
+	iam.BindAuthorizationCatalog(catalog)
 	g := gateway.New(gateway.Options{
 		Registry: catalog, Identity: iam, Pool: pool,
 		Approvals: approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
 	})
+	if err := engine.Attach(g, catalog); err != nil {
+		t.Fatal(err)
+	}
 	plugins.AttachCapabilities(func(ctx context.Context, name, version string, input contracts.Input, key string) (*contracts.Result, error) {
 		return g.Invoke(ctx, gateway.Request{Name: name, Version: version, Input: input, IdempotencyKey: key})
 	})
@@ -74,10 +83,23 @@ func newProjectHarness(t *testing.T) *projectHarness {
 		t.Fatal(err)
 	}
 	return &projectHarness{
-		pool: pool, gw: g, iam: iam,
+		pool: pool, gw: g, iam: iam, engine: engine,
 		root:        projectActor{name: "root", id: rootAccount.ID, ctx: identity.WithPrincipal(context.Background(), root)},
 		rootAccount: rootAccount,
 	}
+}
+
+// createProjectFixture uses the retained synchronous version to set up input
+// data for tests of other features. The project workflow test drives v2 itself.
+func createProjectFixture(t *testing.T, client iamClient, input map[string]any, key string) gencapability.CapabilityResult {
+	t.Helper()
+	result := invokeCapability(t, client, "project.create", map[string]any{
+		"version": "1.0.0", "input": input, "idempotencyKey": key,
+	})
+	if result.Status != "succeeded" {
+		t.Fatalf("create project fixture: %+v", result)
+	}
+	return result
 }
 
 func (h *projectHarness) call(t *testing.T, actor projectActor, name string, in map[string]any) (*contracts.Result, error) {
@@ -572,7 +594,6 @@ func TestProjectImportIsAtomicAndIdempotent(t *testing.T) {
 func TestProjectImportRuntimeParsesSelectedWorkbookAndCommitsDraft(t *testing.T) {
 	handler, pool, _ := iamFixture(t)
 	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
-	const plugin = "com.horizon.projects"
 	invoke := func(name string, input map[string]any) map[string]any {
 		t.Helper()
 		result := invokeCapability(t, client, name, map[string]any{
@@ -582,12 +603,6 @@ func TestProjectImportRuntimeParsesSelectedWorkbookAndCommitsDraft(t *testing.T)
 			t.Fatal(result)
 		}
 		return result.Data.(map[string]any)
-	}
-	current := invoke("application.runtime.installation.get", map[string]any{"pluginId": plugin})["installation"].(map[string]any)
-	if current["version"] != "2.0.4" {
-		invoke("application.runtime.installation.upgrade", map[string]any{
-			"pluginId": plugin, "version": "2.0.4", "revision": current["revision"],
-		})
 	}
 	resolved := invoke("application.runtime.resolve", map[string]any{"applicationId": "projects"})
 	ref := map[string]any{

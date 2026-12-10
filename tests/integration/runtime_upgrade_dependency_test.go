@@ -28,7 +28,7 @@ func TestRuntimeUpgradeIgnoresUnrelatedLegacyDefinition(t *testing.T) {
 		}
 		return false
 	}
-	checkSucceeded(t, client.invoke(t, "project.create", map[string]any{"code": "MENU-UPGRADE", "name": "Project before upgrade"}, true))
+	createProjectFixture(t, client, map[string]any{"code": "MENU-UPGRADE", "name": "Project before upgrade"}, "menu-upgrade-project")
 	tag, err := pool.Exec(t.Context(), "UPDATE runtime_application_heads SET compatibility='incompatible' WHERE tenant_id='tenant-a' AND application_id='projects' AND published_version='2.0.3.0'")
 	if err != nil || tag.RowsAffected() != 1 {
 		t.Fatalf("fixture definition: %v %v", tag, err)

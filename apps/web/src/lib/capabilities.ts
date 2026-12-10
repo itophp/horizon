@@ -3,6 +3,7 @@
 // result, so a page button and an agent tool run the same code path.
 import { capabilityInvoke } from "@/api/generated/baseline";
 import { ApiError } from "@/api/client/request";
+import { waitForRuntimeResult } from "@/lib/runtime-result";
 import type {
   IdentityAuditListInput,
   IdentityAuditListOutput,
@@ -1891,7 +1892,7 @@ export const runtimeExecute = (
   ).then((response) => {
     if (response.status !== 200)
       throw new ApiError("unavailable", response.status);
-    return response.data;
+    return waitForRuntimeResult(response.data, signal);
   });
 
 // Execution-plan DTOs are generated from module Definition schemas.

@@ -5,6 +5,7 @@ import { PageControls } from "@/components/shared/page-controls";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RoleChangePreview } from "@/features/identity/role-change-preview";
+import { useOperationKey } from "@/features/execution-plans/state";
 import { DepartmentMembershipDialog } from "./department-membership-dialog";
 import type { IdentityRolePreviewOutput } from "@/api/generated/capability-identity";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
@@ -52,6 +53,7 @@ import {
   DataTable,
   EditorDialog,
   ErrorBanner,
+  errorText,
   ListSearch,
   RowActions,
   ShortDate,
@@ -231,7 +233,9 @@ function RuntimeFormDialog({
         if (!open) close();
       }}
       title={t(titleKey)}
-      description={t(descriptionKey)}
+      description={t(descriptionKey, {
+        name: record?.fullName ?? record?.name,
+      })}
       wide={wide}
     >
       <ProtocolRecordForm
@@ -725,6 +729,14 @@ export function TablePanelComponent({
     dialog && ["create", "edit", "access", "view"].includes(dialog)
       ? dialog
       : undefined;
+  const accessAllowed =
+    dialogMode !== "access" ||
+    (selected &&
+      actionConfig.some(
+        (action) =>
+          action.mode === "access" &&
+          workbenchActionVisible(action, selected, session),
+      ));
   const activeDefinition =
     dialogMode && dialogMode !== "create" ? forms[dialogMode] : forms.create;
   const formMeta = (props.dialogTitles ?? {}) as Record<
@@ -1058,24 +1070,28 @@ export function TablePanelComponent({
       ) : (
         listContent
       )}
-      {!readOnly && dialogMode && activeDefinition && formMeta[dialogMode] && (
-        <RuntimeFormDialog
-          aiContext={{ componentId, events, emit }}
-          definition={
-            dialogMode === "access" && forms.access
-              ? forms.access
-              : activeDefinition
-          }
-          mode={dialogMode}
-          record={dialogMode === "create" ? undefined : selected}
-          optionsData={optionsData}
-          titleKey={formMeta[dialogMode].titleKey}
-          descriptionKey={formMeta[dialogMode].descriptionKey}
-          wide={formMeta[dialogMode].wide}
-          presentation={formMeta[dialogMode]}
-          onClose={closeDialog}
-        />
-      )}
+      {!readOnly &&
+        accessAllowed &&
+        dialogMode &&
+        activeDefinition &&
+        formMeta[dialogMode] && (
+          <RuntimeFormDialog
+            aiContext={{ componentId, events, emit }}
+            definition={
+              dialogMode === "access" && forms.access
+                ? forms.access
+                : activeDefinition
+            }
+            mode={dialogMode}
+            record={dialogMode === "create" ? undefined : selected}
+            optionsData={optionsData}
+            titleKey={formMeta[dialogMode].titleKey}
+            descriptionKey={formMeta[dialogMode].descriptionKey}
+            wide={formMeta[dialogMode].wide}
+            presentation={formMeta[dialogMode]}
+            onClose={closeDialog}
+          />
+        )}
       {!readOnly &&
         membershipAction?.owner &&
         membershipAction.reference &&
@@ -1886,7 +1902,19 @@ function renderWorkbenchCell(
       );
     }
     case "badges": {
-      const values = records(row[column.itemsField ?? column.name]);
+      const items = row[column.itemsField ?? column.name];
+      const referenceIds =
+        column.reference &&
+        Array.isArray(items) &&
+        items.every((id) => typeof id === "number" || typeof id === "string")
+          ? new Set<unknown>(items)
+          : undefined;
+      const values =
+        referenceIds && column.reference
+          ? (references[column.reference] ?? []).filter((option) =>
+              referenceIds.has(option.id),
+            )
+          : records(items);
       if (!values.length)
         return (
           <span className="muted-text">
@@ -1897,25 +1925,27 @@ function renderWorkbenchCell(
         <div className="cell-tags">
           {values.map((item, index) => (
             <Badge variant="outline" className="neutral-badge" key={index}>
-              {column.reference
-                ? label(
-                    t,
-                    item,
-                    { fallbackField: column.itemFallbackField },
-                    references,
-                    column.reference,
-                  )
-                : column.templateKey
-                  ? t(column.templateKey, {
-                      value: text(item[column.itemTextField ?? ""]),
-                    })
-                  : text(
-                      item[
-                        column.itemTextField ??
-                          column.itemFallbackField ??
-                          "name"
-                      ],
-                    )}
+              {referenceIds
+                ? text(item.name ?? item.code ?? item.id)
+                : column.reference
+                  ? label(
+                      t,
+                      item,
+                      { fallbackField: column.itemFallbackField },
+                      references,
+                      column.reference,
+                    )
+                  : column.templateKey
+                    ? t(column.templateKey, {
+                        value: text(item[column.itemTextField ?? ""]),
+                      })
+                    : text(
+                        item[
+                          column.itemTextField ??
+                            column.itemFallbackField ??
+                            "name"
+                        ],
+                      )}
             </Badge>
           ))}
         </div>
@@ -2727,6 +2757,9 @@ function ProtocolRecordForm({
     (field) => field.component === "permission-matrix",
   );
   const roleUpdate = command.capability.name === "identity.role.update";
+  const roleAssignment =
+    command.capability.name === "identity.roleGrant.create";
+  const submissionKey = useOperationKey();
   const editRolePermissions =
     roleUpdate && Boolean(permissionField) && mode === "edit";
   const rolePermissionsReadOnly =
@@ -2996,10 +3029,12 @@ function ProtocolRecordForm({
         command.capability.name,
         command.capability.version,
         submission,
-        crypto.randomUUID(),
+        submissionKey.get([command.capability, submission]),
         runtime.correlationId,
         runtime.invocation,
       );
+      if (!roleAssignment || result.status === "succeeded")
+        submissionKey.clear();
       if (result.status === "awaiting_approval") {
         setNotice(t("runtime:approvalPrefix"));
         return;
@@ -3011,6 +3046,17 @@ function ProtocolRecordForm({
       onClose?.();
     } catch (cause) {
       setRolePreview(undefined);
+      const invalidField = cause instanceof ApiError && cause.issue?.field;
+      if (
+        invalidField &&
+        command.fields.some(({ name }) => name === invalidField)
+      ) {
+        form.setError(invalidField, {
+          type: "server",
+          message: errorText(cause, t),
+        });
+        return;
+      }
       setError(cause);
       if (
         presentation?.reloadOnConflict &&
@@ -3025,6 +3071,7 @@ function ProtocolRecordForm({
 
   const submitButton = (
     <Button type="submit" disabled={busy || !canSubmit}>
+      {roleAssignment && <KeyRound aria-hidden />}
       {editRolePermissions &&
         (rolePreview ? <ShieldCheck aria-hidden /> : <Save aria-hidden />)}
       {busy
@@ -3231,6 +3278,8 @@ function ProtocolRecordForm({
                       onChange={(value) => {
                         controlled.onChange(value);
                         if (controlled.value === value) return;
+                        if (fieldError?.type === "server")
+                          form.clearErrors(field.name);
                         for (const [name, filters] of Object.entries(
                           referenceFilters,
                         )) {

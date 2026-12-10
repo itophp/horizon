@@ -4,6 +4,7 @@ package contracts
 // CapabilityVersion is deliberately separate from the execution plan version.
 // Direct plans cannot redirect to another capability's native handler.
 type ExecutionPlan struct {
+	OwnedWorkflow     bool   `json:"ownedWorkflow,omitempty"`
 	GraphHash         string `json:"graphHash,omitempty"`
 	WorkflowHash      string `json:"workflowHash,omitempty"`
 	PlanID            string `json:"planId"`
@@ -29,10 +30,17 @@ type ExecutionBinding struct {
 // capability version so deploying a new contract never mutates an old plan.
 func DefaultExecutionBinding(d Definition) ExecutionBinding {
 	id := d.Key() + ".default"
-	return ExecutionBinding{
+	binding := ExecutionBinding{
 		BindingID: id + ".platform", ScopeType: "platform",
 		Plan: ExecutionPlan{PlanID: id, CapabilityID: d.Name,
 			CapabilityVersion: d.Version, Version: 1, Mode: "direct",
 			ImplementationRef: d.Key(), Status: "published"},
 	}
+	if ref, owned := d.WorkflowExecutorRef(); owned {
+		binding.Plan.Mode = "workflow"
+		binding.Plan.ImplementationRef = ref
+		binding.Plan.WorkflowHash = d.WorkflowHash
+		binding.Plan.OwnedWorkflow = true
+	}
+	return binding
 }

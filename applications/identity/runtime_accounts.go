@@ -20,6 +20,7 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 		ResultPath: "items", KeyField: "id", LabelField: "name", Pagination: "none", Tags: []string{"identity"},
 	}
 	form := accountRuntimeForm()
+	accessForm := accountAccessRuntimeForm()
 	protocol := &ar.ApplicationV3{
 		SchemaVersion: "3.0", ID: "accounts", Version: runtimeVersion, Source: installation,
 		RuntimeCompatibility: "3.0", LabelKey: "admin:accounts.title", Permission: "identity.accounts.admin.read", Route: "/accounts",
@@ -59,20 +60,26 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 									{"name": "fullName", "labelKey": "admin:fields.fullName", "display": "account", "titleField": "fullName", "subtitleField": "email", "fallbackField": "username", "flagField": "isAdmin"},
 									{"name": "username", "labelKey": "admin:fields.username", "display": "mono"},
 									{"name": "memberships", "labelKey": "admin:departmentAssignments.departments", "display": "badges", "itemTextField": "departmentName", "emptyKey": "admin:fields.unassigned", "permission": "identity.departments.read"},
+									{"name": "roleIds", "labelKey": "admin:accounts.roles", "display": "badges", "reference": "roles", "emptyKey": "admin:accounts.noRoles", "permission": "identity.roles.read"},
 									{"name": "status", "labelKey": "admin:fields.status", "display": "status"},
 									{"name": "createdAt", "labelKey": "admin:fields.createdAt", "display": "date"},
 								},
 								"rowActions": []map[string]any{
 									{"labelKey": "admin:actions.details", "icon": "eye", "mode": "view"},
+									{
+										"labelKey": "admin:accounts.bindRole", "icon": "key", "mode": "access",
+										"permission": "identity.roleGrant.create", "requirePermissions": []string{"access:manage", "identity.roles.read"},
+									},
 									{"labelKey": "admin:departmentAssignments.departments", "icon": "network", "mode": "membership", "owner": "account", "reference": "departments", "permission": "identity.departments.read"},
 									{"labelKey": "admin:actions.edit", "icon": "pencil", "mode": "edit", "permission": "identity.account.update"},
 									{"labelKey": "admin:actions.delete", "icon": "trash", "mode": "delete", "permission": "identity.account.delete", "notFlagField": "isAdmin", "notSelf": true},
 								},
 								"createInHeading": true,
-								"forms":           map[string]any{"create": form, "edit": form, "view": form},
+								"forms":           map[string]any{"create": form, "edit": form, "view": form, "access": accessForm},
 								"dialogTitles": map[string]any{
 									"create": map[string]any{"titleKey": "admin:accounts.create", "descriptionKey": "admin:accounts.description", "wide": true},
 									"edit":   map[string]any{"titleKey": "admin:accounts.edit", "descriptionKey": "admin:accounts.description", "wide": true},
+									"access": map[string]any{"titleKey": "admin:accounts.bindRole", "descriptionKey": "admin:accounts.bindRoleDescription", "submitKey": "admin:accounts.bindRole"},
 									"view":   map[string]any{"titleKey": "admin:accounts.details", "descriptionKey": "admin:accounts.description", "wide": true},
 								},
 								"delete":           map[string]any{"capability": "identity.account.delete", "version": "1.0.0", "idField": "id"},

@@ -30,11 +30,19 @@ func TestPermissionsProtocolPageExposesFormCapabilities(t *testing.T) {
 	}
 	for _, name := range []string{
 		"identity.role.update@1.0.0",
-		"identity.roleGrant.create@1.0.0",
+		"identity.role.create@1.0.0",
 		"identity.role.delete@1.0.0",
 	} {
 		if !capabilities[name] {
 			t.Fatal(name, capabilities)
+		}
+	}
+	if capabilities["identity.roleGrant.create@1.0.0"] {
+		t.Fatal("permission management exposed an account role assignment")
+	}
+	for _, provider := range app.Protocol.Providers {
+		if provider.Capability.Name == "identity.accounts.admin.read" {
+			t.Fatal("permission management reads the account directory")
 		}
 	}
 }

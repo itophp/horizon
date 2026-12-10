@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
@@ -17,8 +18,28 @@ func ContractHash(d contracts.Definition) string {
 }
 
 func Seed(ctx context.Context, q *dbgen.Queries, d contracts.Definition) error {
-	b := contracts.DefaultExecutionBinding(d)
-	return q.ExecutionSeedDirect(ctx, dbgen.ExecutionSeedDirectParams{PlanID: b.Plan.PlanID, Capability: d.Name, CapabilityVersion: d.Version, Name: d.Title, ImplementationRef: d.Key(), ContractHash: ContractHash(d)})
+	plan := contracts.DefaultExecutionBinding(d).Plan
+	if plan.OwnedWorkflow && !d.HasResolvedWorkflow() {
+		return contracts.Problem("unavailable")
+	}
+	contractHash := ContractHash(d)
+	inserted, err := q.ExecutionSeedDefault(ctx, dbgen.ExecutionSeedDefaultParams{
+		PlanID: plan.PlanID, Capability: d.Name, CapabilityVersion: d.Version, Name: d.Title,
+		Mode: plan.Mode, ImplementationRef: plan.ImplementationRef, ContractHash: contractHash, WorkflowHash: plan.WorkflowHash,
+	})
+	if err != nil || inserted != 0 {
+		return err
+	}
+	// A separate read sees a conflicting row even when another transaction
+	// committed the original insert while this statement was waiting.
+	stored, err := q.ExecutionGetPlan(ctx, dbgen.ExecutionGetPlanParams{PlanID: plan.PlanID, Version: int64(plan.Version)})
+	if err != nil {
+		return err
+	}
+	if Plan(stored) != plan || (plan.OwnedWorkflow && stored.ContractHash != contractHash) {
+		return fmt.Errorf("capability %s: %w", d.Key(), contracts.Invalid("planIncompatible", "executor", "an unchanged published default execution plan"))
+	}
+	return nil
 }
 
 // Resolve returns an immutable value, never a mutable registry entry. Database
@@ -51,6 +72,9 @@ func Resolve(ctx context.Context, q *dbgen.Queries, tenant string, d contracts.D
 }
 func Plan(p dbgen.CapExecutionPlan) contracts.ExecutionPlan {
 	result := contracts.ExecutionPlan{PlanID: p.PlanID, CapabilityID: p.Capability, CapabilityVersion: p.CapabilityVersion, Version: int(p.Version), Mode: p.Mode, ImplementationRef: p.ImplementationRef, Status: p.Status}
+	// Platform plans are seeded only from declarations. Tenant Workflow plans
+	// implement an alternative and keep the legacy native-result behavior.
+	result.OwnedWorkflow = p.TenantID == "" && p.Mode == "workflow" && p.PlanID == p.Capability+"@"+p.CapabilityVersion+".default"
 	// The existing workflow_hash column stores the pinned Eino implementation digest.
 	if p.Mode == "graph" {
 		result.GraphHash = p.WorkflowHash
@@ -68,10 +92,20 @@ func Decode(raw []byte, d contracts.Definition) (contracts.ExecutionBinding, err
 	if (b.Plan.Mode != "direct" && b.Plan.Mode != "workflow" && b.Plan.Mode != "graph") || b.Plan.CapabilityID != d.Name || b.Plan.CapabilityVersion != d.Version || (b.Plan.Mode == "direct" && b.Plan.ImplementationRef != d.Key()) || (b.Plan.Mode == "workflow" && b.Plan.WorkflowHash == "") || (b.Plan.Mode == "graph" && b.Plan.GraphHash == "") || b.Plan.Status != "published" || b.Plan.Version < 1 {
 		return b, contracts.Problem("unavailable")
 	}
+	expected := contracts.DefaultExecutionBinding(d).Plan
+	if b.Plan.OwnedWorkflow != expected.OwnedWorkflow || (expected.OwnedWorkflow && (!d.HasResolvedWorkflow() || b.Plan != expected)) {
+		return b, contracts.Problem("unavailable")
+	}
 	return b, nil
 }
 
 func Executable(p dbgen.CapExecutionPlan, d contracts.Definition) bool {
+	if expected := contracts.DefaultExecutionBinding(d).Plan; expected.OwnedWorkflow {
+		return d.HasResolvedWorkflow() && Plan(p) == expected
+	}
+	if Plan(p).OwnedWorkflow {
+		return false
+	}
 	return p.Mode == "direct" && p.ImplementationRef == d.Key() ||
 		!d.TransientResult && (p.Mode == "workflow" || p.Mode == "graph") && p.WorkflowHash != ""
 }

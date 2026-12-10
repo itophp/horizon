@@ -45,7 +45,7 @@ func menuReadDefinition() contracts.Definition {
 		Name: "navigation.menu.read", Version: version, Title: "Read managed menus",
 		Description: "Return the sidebar menus the signed-in account can see, in their effective order. Only the persisted ordering is tenant data.",
 		Domain:      "settings", Entity: "runtime_menu_order", Permission: "settings:read",
-		Layer: contracts.LayerOrchestration, Reads: []string{"runtime_menu_order"},
+		Layer: contracts.LayerOrchestration, Entities: []string{"runtime_menu_order"}, Reads: []string{"runtime_menu_order"},
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		TransientResult: true, Executor: "go:navigation.menu.read",
 		Tags:   []string{"navigation", "read", "agent"},
@@ -59,7 +59,7 @@ func menuOrderDefinition() contracts.Definition {
 		Name: "navigation.menu.order", Version: version, Title: "Save the menu order",
 		Description: "Persist one display position per menu identifier. Menu items that have no stored position keep the catalog default order; no menu content is stored.",
 		Domain:      "settings", Entity: "runtime_menu_order", Permission: "settings:read",
-		Layer: contracts.LayerAtomic, Writes: []string{"runtime_menu_order"},
+		Layer: contracts.LayerAtomic, Entities: []string{"runtime_menu_order"}, Writes: []string{"runtime_menu_order"},
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{OrderedEvent},
@@ -134,17 +134,25 @@ func (m *Module) readMenus(ctx context.Context, _ contracts.Input) (contracts.Ou
 	if err := json.Unmarshal(raw, &catalog); err != nil {
 		return contracts.Output{}, contracts.Problem("internal")
 	}
+	orders, err := m.readMenuOrder(ctx, p.TenantID)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	return contracts.Output{Data: map[string]any{"items": mergeMenuItems(catalog.Items, orders, p.Can)}}, nil
+}
+
+func (m *Module) readMenuOrder(ctx context.Context, tenantID string) (map[string]int, error) {
 	orders := map[string]int{}
 	if m.Pool != nil {
-		rows, err := dbgen.New(m.Pool).MenuOrderList(ctx, p.TenantID)
+		rows, err := dbgen.New(m.Pool).MenuOrderList(ctx, tenantID)
 		if err != nil {
-			return contracts.Output{}, err
+			return nil, err
 		}
 		for _, row := range rows {
 			orders[row.MenuID] = int(row.SortValue)
 		}
 	}
-	return contracts.Output{Data: map[string]any{"items": mergeMenuItems(catalog.Items, orders, p.Can)}}, nil
+	return orders, nil
 }
 
 // catalogEnvelope is the projected application.runtime.list payload.

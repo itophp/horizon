@@ -189,7 +189,7 @@ func (s *Service) UpdateRole(ctx context.Context, payload *RoleInput) (*genident
 	if payload.Revision != "" && payload.Revision != roleRevision(old, payload) {
 		return nil, problem("conflict")
 	}
-	if old.Status != payload.Status || !sameJSON(old.Grants, payload.Grants) {
+	if old.Status == "active" && payload.Status == "inactive" {
 		if err := s.repo.q.IAMRevokeChangedContextRoles(ctx, dbgen.IAMRevokeChangedContextRolesParams{TenantID: p.TenantID, RoleID: payload.ID}); err != nil {
 			return nil, safe(err)
 		}

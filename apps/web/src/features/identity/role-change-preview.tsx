@@ -13,6 +13,15 @@ export function RoleChangePreview({
       aria-label={t("admin:roleReview.preview")}
     >
       <p>{t("admin:roleReview.impact", result.impact)}</p>
+      {result.statusBefore === "active" &&
+        result.statusAfter === "inactive" && (
+          <p>{t("admin:roleReview.revokeOnDisable")}</p>
+        )}
+      {result.statusBefore === "active" &&
+        result.statusAfter === "active" &&
+        (result.added.length > 0 || result.removed.length > 0) && (
+          <p>{t("admin:roleReview.inheritChanges")}</p>
+        )}
       {result.statusBefore !== result.statusAfter && (
         <p>
           {t("admin:roleReview.statusChange", {

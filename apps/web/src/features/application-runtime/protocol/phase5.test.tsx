@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { chooseOption } from "@/test/choose-option";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
 import { changeLanguage, i18n } from "@/i18n";
 import { DynamicApplicationRoute } from "../route";
-import type { ApplicationV3 } from "./types";
+import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 
 const api = vi.hoisted(() => ({
   application: vi.fn(),
@@ -30,7 +31,6 @@ vi.mock("@/features/identity/auth", () => ({
     // Permission points are capabilities: a project manager holds the reads
     // and the write capabilities the project pages gate.
     permissions: [
-      "orchestration.workflow.run",
       "project.list",
       "project.get",
       "project.create",
@@ -61,14 +61,9 @@ vi.mock("@/features/governance/runtime", () => ({
   }),
 }));
 
-type DeploymentApplication = {
-  id: string;
-  protocol?: ApplicationV3;
-};
-
 const applications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
-) as DeploymentApplication[];
+) as RuntimeApplicationV2[];
 const projectApp = applications.find((item) => item.id === "projects")!;
 
 function mount(path: string) {
@@ -95,7 +90,8 @@ beforeEach(async () => {
     applications.find((item) => item.id === id),
   );
   api.read.mockImplementation(async (name: string) => {
-    if (name === "application.runtime.list") return { items: [projectApp] };
+    if (name === "navigation.menu.read")
+      return runtimeNavigationFixture([projectApp]);
     if (name === "project.get")
       return {
         id: 3,
@@ -370,13 +366,49 @@ it("creates a project through the schema-declared V3 form command", async () => 
   await waitFor(() => expect(api.execute).toHaveBeenCalled());
   expect(api.execute).toHaveBeenCalledWith(
     "project.create",
-    "1.0.0",
+    "2.0.0",
     expect.objectContaining({
       code: "HR",
       name: "Human resources",
       priority: "high",
       dueDate: "",
     }),
+    expect.any(String),
+    expect.any(String),
+    expect.anything(),
+  );
+});
+
+it("keeps the new project draft and shows the Workflow error on its code field", async () => {
+  api.execute.mockResolvedValueOnce({
+    status: "failed",
+    errorCode: "invalid",
+    issue: { reason: "projectCodeContainsHan", field: "code" },
+  });
+  const user = userEvent.setup();
+  mount("/projects");
+  await user.click(
+    (await screen.findAllByRole("button", { name: /New project/i })).at(-1)!,
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  const code = dialog.getByLabelText("Code");
+  await user.type(code, "项目-1");
+  await user.type(dialog.getByLabelText("Name"), "Human resources");
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
+  expect(
+    await dialog.findByText(
+      "The project code cannot contain Chinese characters.",
+    ),
+  ).toBeVisible();
+  expect(dialog.getByLabelText("Name")).toHaveValue("Human resources");
+  await user.clear(code);
+  await user.type(code, "HR-1");
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.execute).toHaveBeenLastCalledWith(
+    "project.create",
+    "2.0.0",
+    expect.objectContaining({ code: "HR-1", name: "Human resources" }),
     expect.any(String),
     expect.any(String),
     expect.anything(),

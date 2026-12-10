@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Check, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isConsoleMenuRoute } from "@/features/identity/console-menu-visibility";
 import { Loading } from "@/features/identity/shared";
-import { menuOrderQueryKey } from "@/features/identity/menu-order";
+import { runtimeNavigationQueryKey } from "../catalog";
 import type { ComponentRendererProps } from "./component-registry";
 
 type MenuRow = {
@@ -61,7 +61,9 @@ export function MenuOrderPanel({
         setSaved(true);
         await Promise.all([
           emit("saved"),
-          queryClient.invalidateQueries({ queryKey: menuOrderQueryKey }),
+          queryClient.invalidateQueries({
+            queryKey: runtimeNavigationQueryKey,
+          }),
         ]);
         setDraft(null);
       }

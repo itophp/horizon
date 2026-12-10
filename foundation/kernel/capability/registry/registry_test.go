@@ -46,6 +46,45 @@ func TestNewRejectsInvalidCatalogs(t *testing.T) {
 	}
 }
 
+func TestWorkflowExecutorRequiresAPinnedDefinitionAndNoGoHandler(t *testing.T) {
+	d := definition("example.composition.list", "1.0.0")
+	d.Layer = contracts.LayerOrchestration
+	d.Permission = "example:read"
+	d.Output = contracts.Object(nil)
+	d.Executor = "workflow:list-records@2.0.0"
+	d.WorkflowHash = strings.Repeat("b", 64)
+	child := definition("example.data.list", "1.0.0")
+	child.Tags = []string{"internal-only", "parent:" + d.Key()}
+	r := New([]Entry{{Definition: d}, {Definition: child, Handler: handler()}})
+	if r.Err() != nil {
+		t.Fatal(r.Err())
+	}
+	_, b, ok := r.ResolveExecution(d.Name, d.Version)
+	if !ok || !b.Plan.OwnedWorkflow || b.Plan.Mode != "workflow" || b.Plan.ImplementationRef != "list-records@2.0.0" || b.Plan.WorkflowHash != d.WorkflowHash {
+		t.Fatalf("unexpected workflow binding: %+v", b)
+	}
+	discovered := r.Discover(contracts.Caller{Grants: []string{d.Name}})
+	if len(discovered) != 1 || discovered[0].Key() != d.Key() {
+		t.Fatalf("manual discovery exposed a private workflow step: %+v", discovered)
+	}
+
+	for name, change := range map[string]func(*Entry){
+		"also has Go handler": func(e *Entry) { e.Handler = handler() },
+		"unresolved digest":   func(e *Entry) { e.Definition.WorkflowHash = "" },
+		"unpinned reference":  func(e *Entry) { e.Definition.Executor = "workflow:list-records" },
+		"machine callable":    func(e *Entry) { e.Definition.MachineCallable = true },
+		"transient result":    func(e *Entry) { e.Definition.TransientResult = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			entry := Entry{Definition: d}
+			change(&entry)
+			if err := New([]Entry{entry}).Err(); err == nil || !strings.Contains(err.Error(), d.Key()) {
+				t.Fatalf("expected diagnostic for %s, got %v", d.Key(), err)
+			}
+		})
+	}
+}
+
 func TestAnonymousCapabilityRequiresAnExplicitPublicContract(t *testing.T) {
 	public := definition("example.visitor.list", "1.0.0")
 	if public.AllowsOrigin(contracts.OriginAnonymous) {

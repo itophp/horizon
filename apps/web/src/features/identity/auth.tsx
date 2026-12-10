@@ -24,10 +24,12 @@ import type {
   SessionProfile,
 } from "@/api/generated/models";
 import { ApiError, setCSRFToken } from "@/api/client/request";
-import { applicationCatalogOptions } from "@/features/application-runtime/catalog";
+import {
+  runtimeNavigationOptions,
+  runtimeNavigationQueryKey,
+} from "@/features/application-runtime/catalog";
 import { applicationLogin } from "./application-authentication";
 import { clearConsoleMenus, consoleMenuScope } from "./console-menu-cache";
-import { menuOrderOptions } from "./menu-order";
 
 export type AuthenticatedProfile = SessionProfile & {
   account: NonNullable<SessionProfile["account"]>;
@@ -101,7 +103,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     setCSRFToken(session?.csrfToken ?? "");
     void client.invalidateQueries({
-      predicate: (item) => item.queryKey[0] !== getIdentityMeQueryKey()[0],
+      predicate: (item) =>
+        item.queryKey[0] !== getIdentityMeQueryKey()[0] &&
+        item.queryKey[0] !== runtimeNavigationQueryKey[0],
     });
   }, [session?.csrfToken, session?.authorizationVersion, client]);
   useEffect(() => {
@@ -134,9 +138,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     });
     if (next.account) {
       const verified = { ...next, account: next.account };
-      void client.prefetchQuery(applicationCatalogOptions(verified));
-      if (verified.permissions.includes("navigation.menu.read"))
-        void client.prefetchQuery(menuOrderOptions(verified));
+      void client.prefetchQuery(runtimeNavigationOptions(verified));
     }
   };
   const signOut = async () => {

@@ -31,6 +31,7 @@ import {
   createBrowserRouter,
   Navigate,
   Outlet,
+  replace,
   useSearchParams,
 } from "react-router";
 import { lazy, Suspense } from "react";
@@ -248,6 +249,15 @@ export const router = createBrowserRouter([
                 element: (
                   <Navigate to="/organizations?tab=departments" replace />
                 ),
+              },
+              {
+                path: "/permissions",
+                loader: ({ request }) =>
+                  new URL(request.url).searchParams.get("type") === "account"
+                    ? replace("/accounts")
+                    : null,
+                element: <DynamicApplicationRoute />,
+                handle: { runtimePage: true },
               },
               {
                 path: "/roles",

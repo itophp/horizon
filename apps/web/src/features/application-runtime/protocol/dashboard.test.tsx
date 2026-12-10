@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
@@ -99,7 +100,9 @@ beforeEach(async () => {
   if (!dashboard) throw new Error("Missing analytics deployment definition");
   api.application.mockResolvedValue(dashboard);
   api.read.mockImplementation(async (name: string) =>
-    name === "application.runtime.list" ? { items: [dashboard] } : data,
+    name === "navigation.menu.read"
+      ? runtimeNavigationFixture([dashboard])
+      : data,
   );
 });
 
@@ -154,7 +157,8 @@ it("lets a signed-in user retry the provider and see an empty activity view", as
   api.permissions = [];
   let fails = true;
   api.read.mockImplementation(async (name: string) => {
-    if (name === "application.runtime.list") return { items: [dashboard] };
+    if (name === "navigation.menu.read")
+      return runtimeNavigationFixture([dashboard]);
     if (fails) {
       fails = false;
       throw new Error("Provider unavailable");
@@ -179,8 +183,8 @@ it("shows the department count, footer link, pie, icon navigation and access mod
     "identity.roles.read",
   ];
   api.read.mockImplementation(async (name: string) =>
-    name === "application.runtime.list"
-      ? { items: [dashboard] }
+    name === "navigation.menu.read"
+      ? runtimeNavigationFixture([dashboard])
       : {
           ...data,
           departments: 6,

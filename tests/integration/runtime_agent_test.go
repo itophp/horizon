@@ -4,6 +4,7 @@ package tests
 
 import (
 	"horizon/applications/example"
+	"horizon/applications/projects"
 
 	"context"
 	"encoding/json"
@@ -59,10 +60,9 @@ func (*runtimeAnalysisModel) Stream(context.Context, []*schema.Message, ...model
 func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 	handler, pool, root := iamFixture(t)
 	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
-	created := invokeCapability(t, client, "project.create", map[string]any{"input": map[string]any{"code": "AGENT", "name": "Evidence"}, "idempotencyKey": "analysis-project"})
-	if created.Status != "succeeded" {
-		t.Fatal(created)
-	}
+	projectRelease := projects.RuntimeApplication().Version
+	baselineVersion, proposalVersion := projectRelease+".0", projectRelease+".1"
+	created := createProjectFixture(t, client, map[string]any{"code": "AGENT", "name": "Evidence"}, "analysis-project")
 	id := int64(created.Data.(map[string]any)["id"].(float64))
 	task := invokeCapability(t, client, "project.task.create", map[string]any{"input": map[string]any{"projectId": id, "title": "Actual task evidence", "description": "private task text"}, "idempotencyKey": "analysis-task"})
 	if task.Status != "succeeded" {
@@ -151,15 +151,15 @@ func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 		}
 	}
 	var published, proposal string
-	if e = pool.QueryRow(ctx, `SELECT published_version,proposal_version FROM runtime_application_heads WHERE tenant_id='tenant-a' AND application_id='projects'`).Scan(&published, &proposal); e != nil || published != "2.0.4.0" || proposal != "2.0.4.1" {
+	if e = pool.QueryRow(ctx, `SELECT published_version,proposal_version FROM runtime_application_heads WHERE tenant_id='tenant-a' AND application_id='projects'`).Scan(&published, &proposal); e != nil || published != baselineVersion || proposal != proposalVersion {
 		t.Fatal(published, proposal, e)
 	}
 
 	var authorRun int64
-	if e = pool.QueryRow(ctx, `SELECT agent_run_id FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='projects' AND version='2.0.4.1'`).Scan(&authorRun); e != nil || authorRun <= 0 {
+	if e = pool.QueryRow(ctx, `SELECT agent_run_id FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='projects' AND version=$1`, proposalVersion).Scan(&authorRun); e != nil || authorRun <= 0 {
 		t.Fatal(authorRun, e)
 	}
-	publication, e := g.Invoke(ctx, gateway.Request{Name: "application.runtime.definition.publish", Version: "1.0.0", Origin: contracts.OriginAgent, Input: contracts.Input{"applicationId": "projects", "version": "2.0.4.1", "digest": "not-authority", "revision": 2}, IdempotencyKey: "agent-publish"})
+	publication, e := g.Invoke(ctx, gateway.Request{Name: "application.runtime.definition.publish", Version: "1.0.0", Origin: contracts.OriginAgent, Input: contracts.Input{"applicationId": "projects", "version": proposalVersion, "digest": "not-authority", "revision": 2}, IdempotencyKey: "agent-publish"})
 	if e != nil || publication.Status != contracts.StatusAwaitingApproval {
 		t.Fatal(publication, e)
 	}
@@ -167,7 +167,7 @@ func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 	// available. Tenant proposals survive reconciliation and require explicit review.
 	nextSources := ar.Canonical(module.Versions)
 	for _, source := range module.Versions {
-		if source.ID == "projects" && source.Version == "2.0.4" {
+		if source.ID == "projects" && source.Version == projectRelease {
 			next := ar.Canonical(source)
 			next.PluginVersion = "2.1.0"
 			next.Version = "2.1.0"

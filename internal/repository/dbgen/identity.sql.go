@@ -1044,6 +1044,56 @@ func (q *Queries) IAMListDeviceSessions(ctx context.Context, arg IAMListDeviceSe
 	return items, nil
 }
 
+const iAMListDirectoryAccountRoles = `-- name: IAMListDirectoryAccountRoles :many
+WITH visible AS (
+    SELECT subject.tenant_id, subject.account_id, subject.principal_id FROM iam_active_account_subjects subject
+    WHERE subject.tenant_id = $1 AND subject.account_id = ANY($2::bigint[])
+)
+SELECT member.account_id, assignment.role_id
+FROM visible member
+JOIN iam_context_role_grants assignment USING (tenant_id, principal_id)
+JOIN iam_roles role ON role.tenant_id = member.tenant_id AND role.id = assignment.role_id
+WHERE assignment.identity_binding_id IS NULL AND assignment.revoked_at IS NULL
+    AND assignment.expires_at > now() AND role.status = 'active' AND role.template_key = 'custom'
+UNION
+SELECT member.account_id, assignment.role_id
+FROM visible member
+JOIN iam_account_roles assignment USING (tenant_id, account_id)
+JOIN iam_roles role ON role.tenant_id = member.tenant_id AND role.id = assignment.role_id
+WHERE role.status = 'active' AND role.template_key = 'tenant-admin'
+ORDER BY account_id, role_id
+`
+
+type IAMListDirectoryAccountRolesParams struct {
+	TenantID   string
+	AccountIds []int64
+}
+
+type IAMListDirectoryAccountRolesRow struct {
+	AccountID int64
+	RoleID    int64
+}
+
+func (q *Queries) IAMListDirectoryAccountRoles(ctx context.Context, arg IAMListDirectoryAccountRolesParams) ([]IAMListDirectoryAccountRolesRow, error) {
+	rows, err := q.db.Query(ctx, iAMListDirectoryAccountRoles, arg.TenantID, arg.AccountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IAMListDirectoryAccountRolesRow{}
+	for rows.Next() {
+		var i IAMListDirectoryAccountRolesRow
+		if err := rows.Scan(&i.AccountID, &i.RoleID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const iAMListIdentityBindings = `-- name: IAMListIdentityBindings :many
 SELECT id, tenant_id, identity_type, identity_version FROM iam_active_identity_bindings
 WHERE principal_id = $1 ORDER BY tenant_id, identity_type, id

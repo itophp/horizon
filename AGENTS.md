@@ -8,7 +8,7 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 用户最新明确指令优先。
 
-按 [开发与验收规则](docs/development-rules.md) 路由任务、选取证据，按各目录 AGENTS.md 与专项 Skill 实施。
+按 [开发与验收规则](docs/development-rules.md)、目录 AGENTS.md 和专项 Skill 实施。
 
 ## 开始任务与规则发现
 
@@ -16,8 +16,9 @@ Business Capability → Business Event → AI Behavior → Business Capability
 2. 功能开发先用 [baseline-feature-development](.agents/skills/baseline-feature-development/SKILL.md)，按 [任务矩阵](docs/agent-tooling.md) 选 Skill。README 见 docs/AGENTS.md。
 3. 使用锁定版本。增改依赖先核对官方 API、兼容性与许可证，记录于 docs/versions.md / docs/decisions。
 4. MCP 暴露按能力契约和安全规则核对读写与授权范围。
-5. 分析能力、流程、Graph、应用或页面前，用 `./horizon-cli capability|workflow|graph|application|page` 和 `./horizon-cli <类型> schema [标识@版本]` 核对契约。二进制不可用时用 `go run ./cmd/horizon-cli`。[CLI 用法](docs/local-development.md#horizon-cli)
-6. 参数校验、数量上限、流程校验、状态转移等业务规则须有明确需求依据。增改或移除前须说明理由与影响，经需求方明确确认后实施。
+5. 分析能力、流程、Graph、应用或页面前，用 `./horizon-cli <类型>` 和 `./horizon-cli <类型> schema [标识@版本]` 核对契约。无二进制时用 `go run ./cmd/horizon-cli`。[类型与用法](docs/local-development.md#horizon-cli)
+6. 增改或移除业务规则前，说明需求依据、理由与影响，经需求方明确确认后实施。
+7. 限制和校验规则须由开发者主动提出。需求未明确时不得擅自添加。确有必要时，须先说明理由与影响，询问开发者并取得明确授权后再实施。
 
 ## 身份应用与 IAM
 
@@ -37,7 +38,7 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 ## 目录与任务入口
 
-**业务功能归属 `applications/<module>/`。** 在所属应用新增或扩展业务逻辑、实体、能力和 Runtime 贡献。
+业务逻辑、实体、能力及 Runtime 贡献归属 `applications/<module>/`。
 
 | 目录 | 职责与规则 |
 |---|---|
@@ -57,7 +58,7 @@ Business Capability → Business Event → AI Behavior → Business Capability
 - 用 `./horizon-cli check-change-scope` 核对交付范围。仅当所选改动已获用户明确授权才传 `--allow-foundation`。[范围选项与规则检查](docs/development-rules.md#执行检查)
 - 代码生成与浏览器验收串行，避免生成产物干扰 Vite。不要把缺少数据库/浏览器导致的跳过报告为通过。
 - 同一根因连续三轮无解时停止盲改，报告证据与选项。
-- 汇报：行为与文件变化、使用的框架/Skill、实际命令与结果、生成影响、i18n/安全影响、未执行检查与剩余风险。本地通过与远程 CI 分开报告。
+- 汇报行为和文件变化、框架/Skill、命令和结果、生成与 i18n/安全影响、未执行检查和剩余风险。区分本地与远程 CI。
 
 ## Code Review 重点
 

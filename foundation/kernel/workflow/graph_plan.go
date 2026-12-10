@@ -44,7 +44,7 @@ func (e *Engine) startGraphPlanTx(ctx context.Context, tx pgx.Tx, b contracts.Ex
 	for _, g := range e.graphs {
 		if g.Key() == b.Plan.ImplementationRef {
 			d := spec.GraphWorkflow(g)
-			out, err := e.startTx(ctx, tx, contracts.Input{"flow": d.Name, "version": d.Version, "input": map[string]any(input)}, "graph:result")
+			out, err := e.startTx(ctx, tx, contracts.Input{"flow": d.Name, "version": d.Version, "input": map[string]any(input)}, runReplacement, "graph:result")
 			if err != nil {
 				return 0, err
 			}

@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -88,8 +89,8 @@ beforeEach(async () => {
   api.application.mockReset().mockResolvedValue(application);
   api.read.mockReset().mockImplementation((name, input, ...rest) => {
     switch (name) {
-      case "application.runtime.list":
-        return Promise.resolve({ items: [application] });
+      case "navigation.menu.read":
+        return Promise.resolve(runtimeNavigationFixture([application]));
       case "knowledge.query":
         return api.query(input, ...rest);
       case "knowledge.read":

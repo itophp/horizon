@@ -84,5 +84,9 @@ func PlatformWorkers(core *governance.Core) []Worker {
 }
 
 func (r Registration) WorkflowDefinitions() []workflow.Definition {
-	return append(append([]workflow.Definition(nil), r.Workflows...), WorkflowDefinitions()...)
+	definitions := append([]workflow.Definition(nil), r.Workflows...)
+	if r.Plugins != nil {
+		definitions = append(definitions, r.Plugins.Catalog.Workflows...)
+	}
+	return append(definitions, WorkflowDefinitions()...)
 }

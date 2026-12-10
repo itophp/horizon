@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -46,9 +47,20 @@ func roleRevision(old *genidentity.RoleRecord, proposed *RoleInput) string {
 	// Include the whole proposed change so changing the confirmed input also
 	// requires a fresh preview.
 	return contracts.Digest(contracts.Input{
-		"current":  []any{old.ID, old.Name, old.Code, old.Description, old.Status, old.Grants},
-		"proposed": []any{proposed.ID, proposed.Name, proposed.Code, proposed.Description, proposed.Status, proposed.Grants},
+		"current":  []any{old.ID, old.Name, old.Code, old.Description, old.Status, grantSet(old.Grants)},
+		"proposed": []any{proposed.ID, proposed.Name, proposed.Code, proposed.Description, proposed.Status, grantSet(proposed.Grants)},
 	})
+}
+
+func grantSet(grants []*genidentity.PermissionGrant) [][3]string {
+	keys := make([][3]string, len(grants))
+	for i, grant := range grants {
+		if grant != nil {
+			keys[i] = [3]string{grant.Permission, grant.Effect, grant.Scope}
+		}
+	}
+	slices.SortFunc(keys, func(a, b [3]string) int { return slices.Compare(a[:], b[:]) })
+	return slices.Compact(keys)
 }
 
 func grantDifference(source, target []*genidentity.PermissionGrant) []*genidentity.PermissionGrant {

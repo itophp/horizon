@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 import type {
   RuntimeNavigationBadge,
-  RuntimeProvider,
+  RuntimeBadgeProvider,
 } from "@/api/generated/runtime";
 import { recordNavigation } from "@/lib/activity";
 import { runtimeRead } from "@/lib/capabilities";
@@ -17,7 +17,7 @@ type MenuBadgeSource = {
   applicationId: string;
   metadataVersion: string;
   badge: RuntimeNavigationBadge;
-  provider: RuntimeProvider;
+  provider: RuntimeBadgeProvider;
   localizedLabel?: string;
 };
 
@@ -65,9 +65,9 @@ function useMenuBadge(menuKey: string, source?: MenuBadgeSource) {
         ? async ({ signal }) => {
             const { badge, provider } = source;
             const input: Record<string, unknown> = Object.fromEntries(
-              provider.input.map(({ target, value }) => [
+              provider.input.map(({ target, literal }) => [
                 target,
-                JSON.parse(value.literal),
+                JSON.parse(literal),
               ]),
             );
             const data = await runtimeRead(

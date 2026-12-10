@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { defaultLandingPath, router } from "./router";
 import { sessionLandingPath } from "@/features/identity/session-navigation";
-import { matchRoutes } from "react-router";
+import { createMemoryRouter, matchRoutes } from "react-router";
 
 it("lands on the AI workbench when the account holds the agent grant", () => {
   expect(
@@ -22,6 +22,22 @@ it("uses the default landing route for old analytics links", () => {
   expect(home?.path).toBe("/");
   expect(legacy?.path).toBe("/analytics");
   expect(legacy?.element).toEqual(home?.element);
+});
+
+it("opens account management for the retired account permission tab", async () => {
+  const testRouter = createMemoryRouter(router.routes, {
+    initialEntries: ["/accounts"],
+  });
+  try {
+    await testRouter.navigate("/permissions?type=account&id=4");
+    expect(testRouter.state.location.pathname).toBe("/accounts");
+    expect(testRouter.state.location.search).toBe("");
+    await testRouter.navigate("/permissions?type=role&id=4");
+    expect(testRouter.state.location.pathname).toBe("/permissions");
+    expect(testRouter.state.location.search).toBe("?type=role&id=4");
+  } finally {
+    testRouter.dispose();
+  }
 });
 
 it("opens account security for sessions with the retired supplier portal", () => {

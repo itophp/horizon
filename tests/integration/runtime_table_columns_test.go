@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"horizon/applications/projects"
 	"horizon/deployment"
 	"horizon/deployment/database"
 	gencapability "horizon/foundation/gen/capability"
@@ -40,10 +41,8 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 	target := func(client iamClient) map[string]any {
 		t.Helper()
 		current := call(client, "application.runtime.installation.get", map[string]any{"pluginId": "com.horizon.projects"}, "")["installation"].(map[string]any)
-		if current["version"] != "2.0.4" {
-			call(client, "application.runtime.installation.upgrade", map[string]any{
-				"pluginId": "com.horizon.projects", "version": "2.0.4", "revision": current["revision"],
-			}, "projects-table-column-upgrade")
+		if current["version"] != projects.RuntimeApplication().Version {
+			t.Fatalf("unexpected default project release: %v", current["version"])
 		}
 		app := call(client, "application.runtime.resolve", map[string]any{"applicationId": "projects"}, "")
 		return map[string]any{"applicationId": "projects", "pageId": "project.detail", "componentId": "project-tasks", "metadataVersion": app["metadataVersion"]}
@@ -120,8 +119,8 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 		t.Fatal(otherView)
 	}
 
-	first := call(root, "project.create", map[string]any{"code": "COLUMNS-1", "name": "First project"}, "columns-first")
-	second := call(root, "project.create", map[string]any{"code": "COLUMNS-2", "name": "Second project"}, "columns-second")
+	first := createProjectFixture(t, root, map[string]any{"code": "COLUMNS-1", "name": "First project"}, "columns-first").Data.(map[string]any)
+	second := createProjectFixture(t, root, map[string]any{"code": "COLUMNS-2", "name": "Second project"}, "columns-second").Data.(map[string]any)
 	task := call(root, "project.task.create", map[string]any{
 		"projectId": second["id"], "title": "Task from another parent", "description": "Unselected task description",
 	}, "columns-task")
@@ -237,7 +236,7 @@ func TestRuntimeTableColumnsUpgradeInitializedSchema(t *testing.T) {
 	var available bool
 	var version string
 	if err := conn.QueryRow(ctx, `SELECT to_regclass('runtime_table_column_revisions') IS NOT NULL, version
-		FROM runtime_installation_templates WHERE plugin_id='com.horizon.projects'`).Scan(&available, &version); err != nil || !available || version != "2.0.4" {
+		FROM runtime_installation_templates WHERE plugin_id='com.horizon.projects'`).Scan(&available, &version); err != nil || !available || version != "2.0.7" {
 		t.Fatal(available, version, err)
 	}
 }
@@ -370,7 +369,7 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	column["fields"] = []string{"name"}
 	call(prefix+"savePersonal", save, "role-column-save")
 
-	project := call("project.create", map[string]any{"code": "DEFAULT-AI", "name": "Default AI project"}, "default-ai-project")
+	project := createProjectFixture(t, root, map[string]any{"code": "DEFAULT-AI", "name": "Default AI project"}, "default-ai-project").Data.(map[string]any)
 	projectApp := call("application.runtime.resolve", map[string]any{"applicationId": "projects"}, "")
 	projectTarget := map[string]any{
 		"applicationId": "projects", "pageId": "project.list", "componentId": "project-list",

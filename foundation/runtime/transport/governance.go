@@ -108,7 +108,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 
 	for _, definition := range catalog.All() {
 		if err := executionplan.Seed(context.Background(), dbgen.New(core.Pool), definition); err != nil {
-			panic("execution plan initialization failed")
+			panic(fmt.Errorf("initialize execution plan for %s: %w", definition.Key(), err))
 		}
 	}
 	dispatcher = gateway.New(gateway.Options{

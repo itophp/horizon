@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -306,8 +307,8 @@ beforeEach(async () => {
   );
   api.application.mockResolvedValue(fixture);
   api.read.mockImplementation(async (name: string) =>
-    name === "application.runtime.list"
-      ? { items: [fixture] }
+    name === "navigation.menu.read"
+      ? runtimeNavigationFixture([fixture])
       : name === "identity.accounts.read"
         ? { items: [{ id: 1, username: "alice", status: "active" }], total: 1 }
         : { items: [{ id: 1, name: "Alice" }] },

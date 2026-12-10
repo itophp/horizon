@@ -32,14 +32,7 @@ func TestRuntimeAIComponentFeedbackScopesAndAdoption(t *testing.T) {
 		}
 		return result.Data.(map[string]any)
 	}
-	const plugin = "com.horizon.projects"
-	installation := call("application.runtime.installation.get", map[string]any{"pluginId": plugin}, "")["installation"].(map[string]any)
-	if installation["version"] != "2.0.4" {
-		call("application.runtime.installation.upgrade", map[string]any{
-			"pluginId": plugin, "version": "2.0.4", "revision": installation["revision"],
-		}, "ai-component-observation-upgrade")
-	}
-	project := call("project.create", map[string]any{"code": "AI-OBS", "name": "Observation fixture"}, "ai-observation-project")
+	project := createProjectFixture(t, root, map[string]any{"code": "AI-OBS", "name": "Observation fixture"}, "ai-observation-project").Data.(map[string]any)
 	published := call("application.runtime.resolve", map[string]any{"applicationId": "projects"}, "")
 	ref := &contracts.RuntimeReference{
 		ApplicationID: "projects", PageID: "project.detail",

@@ -45,6 +45,9 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 		if err != nil {
 			return nil, err
 		}
+		if err := checkOwnedWorkflowStepBinding(ctx, request.executionBinding); err != nil {
+			return nil, err
+		}
 		if entry.Definition.TransientResult && request.executionBinding.Plan.Mode != "direct" ||
 			p.MachineCredentialID() != "" && request.executionBinding.Plan.Mode != "direct" &&
 				(request.executionBinding.Plan.Mode != "workflow" || request.authorizationOrigin == contracts.OriginWorkflow) {

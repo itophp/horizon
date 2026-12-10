@@ -49,13 +49,8 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 		SignInApplications: signIns,
 		DefaultSignIn:      defaultSignIn,
 		Authentication:     identityapp.Authentication{IAM: core.Identity},
-		// Platform workflow definitions, compiled graphs and plugin gateway
-		// hooks stay deployment composition: plugins contribute permissions,
-		// entries, entities and applications through the catalog, while these
-		// cross-cutting assets attach through the registration.
-		// The Registration accessor appends the platform runtime designer, so
-		// the field itself carries only plugin-contributed workflows.
-		Workflows:     PluginWorkflows(plugins),
+		// Registration assembles workflow definitions from the plugin catalog.
+		// Graphs and Gateway hooks are supplied by deployment.
 		Graphs:        PluginGraphs(plugins),
 		AttachGateway: PluginGatewayHooks(plugins),
 		Workers:       PluginWorkers(plugins),
@@ -166,16 +161,9 @@ func PluginGatewayHooks(manager *plugin.Manager) []func(*gateway.Gateway) {
 	return hooks
 }
 
-// PluginWorkflows aggregates workflow definitions contributed by plugins.
-// Business workflow assets travel with their application, never the kernel.
+// PluginWorkflows returns the versioned definitions staged by plugin registration.
 func PluginWorkflows(manager *plugin.Manager) []workflow.Definition {
-	var definitions []workflow.Definition
-	for _, instance := range manager.Plugins() {
-		if source, ok := instance.(interface{ Workflows() []workflow.Definition }); ok {
-			definitions = append(definitions, source.Workflows()...)
-		}
-	}
-	return definitions
+	return append([]workflow.Definition(nil), manager.Catalog.Workflows...)
 }
 
 // PluginGraphs aggregates graph contracts contributed by plugins.
@@ -194,7 +182,7 @@ func PluginGraphs(manager *plugin.Manager) []workflow.GraphDefinition {
 // WorkflowDefinitions is the shared deployment catalog for offline generators:
 // plugin workflow assets plus the platform runtime designer.
 func WorkflowDefinitions() []workflow.Definition {
-	return append(append(projects.Workflows(), example.Workflows()...), app.WorkflowDefinitions()...)
+	return Register(nil).WorkflowDefinitions()
 }
 
 // GraphDefinitions is the shared deployment graph catalog for offline tools.

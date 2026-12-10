@@ -251,6 +251,25 @@ FROM iam_context_role_grants WHERE tenant_id = $1 ORDER BY created_at DESC, id L
 -- name: IAMAccountRoles :many
 SELECT role_id FROM iam_account_roles WHERE tenant_id=$1 AND account_id=$2 ORDER BY role_id;
 
+-- name: IAMListDirectoryAccountRoles :many
+WITH visible AS (
+    SELECT subject.tenant_id, subject.account_id, subject.principal_id FROM iam_active_account_subjects subject
+    WHERE subject.tenant_id = sqlc.arg(tenant_id) AND subject.account_id = ANY(sqlc.arg(account_ids)::bigint[])
+)
+SELECT member.account_id, assignment.role_id
+FROM visible member
+JOIN iam_context_role_grants assignment USING (tenant_id, principal_id)
+JOIN iam_roles role ON role.tenant_id = member.tenant_id AND role.id = assignment.role_id
+WHERE assignment.identity_binding_id IS NULL AND assignment.revoked_at IS NULL
+    AND assignment.expires_at > now() AND role.status = 'active' AND role.template_key = 'custom'
+UNION
+SELECT member.account_id, assignment.role_id
+FROM visible member
+JOIN iam_account_roles assignment USING (tenant_id, account_id)
+JOIN iam_roles role ON role.tenant_id = member.tenant_id AND role.id = assignment.role_id
+WHERE role.status = 'active' AND role.template_key = 'tenant-admin'
+ORDER BY account_id, role_id;
+
 -- name: IAMClearAccountRoles :exec
 DELETE FROM iam_account_roles WHERE tenant_id=$1 AND account_id=$2;
 

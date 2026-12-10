@@ -26,6 +26,9 @@ func (e *Engine) ValidatePlanWithQueries(ctx context.Context, q *dbgen.Queries, 
 	if !ok || e.registry == nil {
 		return "", contracts.Problem("unavailable")
 	}
+	if e.privateWorkflow(d) {
+		return "", contracts.Problem("forbidden")
+	}
 	if err := d.ValidateWithGraphs(e.registry, e.graphs); err != nil {
 		return "", contracts.Invalid("workflowDefinition", "", "")
 	}
@@ -173,6 +176,21 @@ func (e *Engine) StartPlanTx(ctx context.Context, tx pgx.Tx, b contracts.Executi
 	if !ok {
 		return 0, contracts.Problem("unavailable")
 	}
+	if b.Plan.OwnedWorkflow {
+		if err := e.checkOwnedStart(ctx, tx, p, target.Definition, b); err != nil {
+			return 0, err
+		}
+		name, version, _ := strings.Cut(b.Plan.ImplementationRef, "@")
+		out, err := e.startTx(ctx, tx, contracts.Input{"flow": name, "version": version, "input": map[string]any(in)}, runCapabilityOwned, "")
+		if err != nil {
+			return 0, err
+		}
+		id, ok := out.Data.(map[string]any)["runId"].(int64)
+		if !ok {
+			return 0, contracts.Invalid("type", "runId", "integer")
+		}
+		return id, nil
+	}
 	hash, err := e.ValidatePlanWithQueries(ctx, dbgen.New(tx), target.Definition, b.Plan.ImplementationRef)
 	if err != nil {
 		return 0, err
@@ -194,7 +212,7 @@ func (e *Engine) StartPlanTx(ctx context.Context, tx pgx.Tx, b contracts.Executi
 		}
 	}
 	name, version, _ := strings.Cut(b.Plan.ImplementationRef, "@")
-	out, err := e.startTx(ctx, tx, contracts.Input{"flow": name, "version": version, "input": map[string]any(in)}, strings.Join(result, ","))
+	out, err := e.startTx(ctx, tx, contracts.Input{"flow": name, "version": version, "input": map[string]any(in)}, runReplacement, strings.Join(result, ","))
 	if err != nil {
 		return 0, err
 	}
@@ -260,6 +278,10 @@ func (e *Engine) planDependencies(ctx context.Context, q *dbgen.Queries, tenant,
 		}
 		var id string
 		var version int64
+		entry, ok := e.registry.Resolve(s.Capability, s.Version)
+		if !ok {
+			return contracts.Invalid("unknownCapability", "", "")
+		}
 		if s.CallMode == "invoke_pinned_plan" {
 			id = s.PlanID
 			version = s.PlanVersion
@@ -269,6 +291,11 @@ func (e *Engine) planDependencies(ctx context.Context, q *dbgen.Queries, tenant,
 			}
 			b, err := q.ExecutionGetBinding(ctx, dbgen.ExecutionGetBindingParams{TenantID: tenant, Capability: s.Capability, CapabilityVersion: s.Version})
 			if errors.Is(err, pgx.ErrNoRows) {
+				if ref, owned := entry.Definition.WorkflowExecutorRef(); owned {
+					if err = e.planDependencies(ctx, q, tenant, entry.Definition.Key(), ref, path); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			if err != nil {
@@ -278,10 +305,6 @@ func (e *Engine) planDependencies(ctx context.Context, q *dbgen.Queries, tenant,
 			version = b.PlanVersion
 		}
 		planTenant := tenant
-		entry, ok := e.registry.Resolve(s.Capability, s.Version)
-		if !ok {
-			return contracts.Invalid("unknownCapability", "", "")
-		}
 		if id == contracts.DefaultExecutionBinding(entry.Definition).Plan.PlanID {
 			planTenant = ""
 		}

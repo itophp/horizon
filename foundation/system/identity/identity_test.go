@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,6 +71,56 @@ func TestPolicyUnionsRolesAndRejectsMissingContext(t *testing.T) {
 	p.CSRF = "server-nonce"
 	if !CSRFMatches(p, "server-nonce") || CSRFMatches(p, "attacker") {
 		t.Fatal("CSRF mismatch")
+	}
+}
+
+func TestEffectiveContextRolesUseWidestAllowWithoutBypassingPolicy(t *testing.T) {
+	rows := [][]byte{
+		[]byte(`[{"permission":"wide","effect":"allow","scope":"ALL"},{"permission":"narrow","effect":"deny","scope":"ALL"}]`),
+		[]byte(`[{"permission":"wide","effect":"allow","scope":"OWN"},{"permission":"narrow","effect":"allow","scope":"OWN"}]`),
+		[]byte(`[{"permission":"wide","effect":"deny","scope":"ALL"},{"permission":"blocked","effect":"deny","scope":"ALL"}]`),
+	}
+	for range 2 {
+		grants, err := effectiveRoleGrants(rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		principal, err := newPrincipal(&genidentity.AccountRecord{ID: 7}, "tenant", "", grants, []string{"wide", "narrow", "blocked"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		service := &Service{}
+		wide, err := service.scope(t.Context(), principal, "wide")
+		if err != nil || !wide.All {
+			t.Fatalf("widest allowed scope was lost: %+v %v", wide, err)
+		}
+		narrow, err := service.scope(t.Context(), principal, "narrow")
+		if err != nil || narrow.All || narrow.OwnID != 7 || principal.Can("blocked") {
+			t.Fatalf("role union exceeded the allowed scope: %+v %v", narrow, err)
+		}
+		decision := decideWithAttributes(AuthorizationInput{Principal: principal, Action: "list", Resource: "records", Permission: "wide"},
+			1, []authorizationRule{{Action: "list", Resource: "records", Effect: "deny"}}, nil)
+		if decision.Allowed || decision.Reason != "policy_deny" {
+			t.Fatalf("role union overrode a policy denial: %+v", decision)
+		}
+		slices.Reverse(rows)
+	}
+}
+
+func TestRolePreviewRevisionUsesGrantSets(t *testing.T) {
+	read := &genidentity.PermissionGrant{Permission: "read", Effect: "allow", Scope: "OWN"}
+	create := &genidentity.PermissionGrant{Permission: "create", Effect: "allow", Scope: "ALL"}
+	current := &genidentity.RoleRecord{ID: 3, Grants: []*genidentity.PermissionGrant{read, create}}
+	proposed := &RoleInput{ID: 3, Grants: []*genidentity.PermissionGrant{create, read}}
+	revision := roleRevision(current, proposed)
+	slices.Reverse(current.Grants)
+	slices.Reverse(proposed.Grants)
+	if roleRevision(current, proposed) != revision || len(grantDifference(current.Grants, proposed.Grants)) != 0 {
+		t.Fatal("reordering grants changed the confirmed role")
+	}
+	proposed.Grants[0] = &genidentity.PermissionGrant{Permission: "read", Effect: "allow", Scope: "ALL"}
+	if roleRevision(current, proposed) == revision {
+		t.Fatal("an expanded scope matched the old preview")
 	}
 }
 

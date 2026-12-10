@@ -73,7 +73,7 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 	if !found {
 		t.Fatal("plugin permission missing from authenticated identity catalog")
 	}
-	catalog := registry.New(manager.Catalog.Entries)
+	catalog := registry.New((app.CapabilityModules{Core: core, Registration: deployment.WithPlugins(core, manager)}).Entries())
 	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)

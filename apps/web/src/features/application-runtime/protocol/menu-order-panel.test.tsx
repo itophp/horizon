@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { i18n } from "@/i18n";
-import { menuOrderQueryKey } from "@/features/identity/menu-order";
+import { runtimeNavigationQueryKey } from "../catalog";
 import { MenuOrderPanel } from "./menu-order-panel";
 import type { ComponentRendererProps } from "./component-registry";
 
@@ -102,7 +102,9 @@ it("moves a row and submits identifier and position pairs", async () => {
       { key: "gamma/home", sort: 3 },
     ],
   });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: menuOrderQueryKey });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: runtimeNavigationQueryKey,
+  });
 });
 
 it("keeps the projected order in preview mode", async () => {

@@ -1,11 +1,11 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { runtimeRead } from "@/lib/capabilities";
 import {
-  runtimeApplicationV2Schema,
-  type RuntimeApplicationV2,
+  runtimeBootstrapSchema,
+  runtimeNavigationVersion,
+  type RuntimeRoute,
 } from "@/api/generated/runtime";
 import type { AuthenticatedProfile } from "@/features/identity/auth";
-import { z } from "zod";
 import { useWorkspaceActive } from "./workspace";
 import { matchPath } from "react-router";
 
@@ -20,48 +20,54 @@ function routeScore(path: string) {
 }
 
 export function matchApplicationPage(
-  applications: readonly RuntimeApplicationV2[],
+  routes: readonly RuntimeRoute[],
   pathname: string,
 ) {
-  for (const application of applications) {
-    const pages = application.protocol?.pages ?? [];
-    for (const page of [...pages].sort(
-      (a, b) => routeScore(b.route) - routeScore(a.route),
-    )) {
-      const match = matchPath({ path: page.route, end: true }, pathname);
-      if (match) return { application, page, match };
-    }
+  for (const page of [...routes].sort(
+    (a, b) => routeScore(b.route) - routeScore(a.route),
+  )) {
+    const match = matchPath({ path: page.route, end: true }, pathname);
+    if (match) return { page, match };
   }
 }
-export function applicationCatalogOptions(session: AuthenticatedProfile) {
+
+export const runtimeNavigationQueryKey = ["runtime-navigation"] as const;
+
+export function runtimeNavigationOptions(session: AuthenticatedProfile) {
   return queryOptions({
     queryKey: [
-      "runtime-catalog",
+      ...runtimeNavigationQueryKey,
       session.tenantId,
       session.account.id,
       session.identityBindingId,
       session.authorizationVersion,
     ],
     queryFn: async ({ signal }) =>
-      z
-        .object({ items: z.array(runtimeApplicationV2Schema) })
-        .parse(await runtimeRead("application.runtime.list", {}, signal)),
+      runtimeBootstrapSchema.parse(
+        await runtimeRead(
+          "navigation.menu.read",
+          {},
+          signal,
+          runtimeNavigationVersion,
+        ),
+      ),
     // Existing deployments still publish the retired statistics application.
     select: (catalog) => ({
-      items: catalog.items.filter(
-        (application) => application.id !== "analytics",
+      items: catalog.items.filter((item) => item.applicationId !== "analytics"),
+      routes: catalog.routes.filter(
+        (route) => route.applicationId !== "analytics",
       ),
     }),
     retry: false,
   });
 }
 
-export function useApplicationCatalog(
+export function useRuntimeNavigation(
   session: AuthenticatedProfile,
   { poll = false } = {},
 ) {
   return useQuery({
-    ...applicationCatalogOptions(session),
+    ...runtimeNavigationOptions(session),
     enabled: useWorkspaceActive(),
     refetchInterval: poll ? 15000 : false,
   });

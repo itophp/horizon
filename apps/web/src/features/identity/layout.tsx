@@ -130,7 +130,7 @@ export function AdminLayout() {
   const [logoutError, setLogoutError] = useState<unknown>(null);
   const {
     links: sidebarLinks,
-    applications,
+    routes,
     catalogReady,
     hasRuntimePage,
   } = useConsoleMenus(session);
@@ -202,10 +202,7 @@ export function AdminLayout() {
     : [];
   return (
     <div className={`admin-app ${collapsed ? "navigation-collapsed" : ""}`}>
-      <RouteDocumentTitle
-        productName={productName}
-        applications={applications}
-      />
+      <RouteDocumentTitle productName={productName} routes={routes} />
       <a href="#admin-content" className="skip-link">
         {t("navigation:skip")}
       </a>

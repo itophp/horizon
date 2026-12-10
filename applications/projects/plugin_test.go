@@ -20,6 +20,9 @@ func TestPluginContractPreservesModuleDeclarations(t *testing.T) {
 		want := entry.Definition
 		want.Installation = "com.horizon.projects"
 		want.Application = "projects"
+		if want.Name == "project.create" && want.Version == projectCreateVersion {
+			want.WorkflowHash = createWorkflow().Hash()
+		}
 		got := manager.Catalog.Entries[i]
 		if !reflect.DeepEqual(got.Definition, want) || (got.Handler.Execute == nil) != (entry.Handler.Execute == nil) || (got.Handler.ExecuteTx == nil) != (entry.Handler.ExecuteTx == nil) {
 			t.Fatalf("entry %d changed", i)

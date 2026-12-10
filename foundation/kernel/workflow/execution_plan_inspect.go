@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/workflow/spec"
+	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 )
 
@@ -71,7 +72,24 @@ func (e *Engine) InspectPlanReference(ctx context.Context, q *dbgen.Queries, tar
 	result := map[string]any{}
 	switch mode {
 	case "workflow":
-		hash, err = e.ValidatePlanWithQueries(ctx, q, target, ref)
+		if owner, owned := e.owners[ref]; owned && owner.Key() == target.Key() {
+			p, principalErr := identity.Current(ctx)
+			if principalErr != nil {
+				return nil, principalErr
+			}
+			if !p.MayInvoke(owner) {
+				return nil, contracts.Problem("forbidden")
+			}
+			for _, step := range e.definitions[ref].Steps {
+				entry, ok := e.registry.Resolve(step.Capability, step.Version)
+				if !ok || !p.MayInvoke(entry.Definition) {
+					return nil, contracts.Problem("forbidden")
+				}
+			}
+			hash = owner.WorkflowHash
+		} else {
+			hash, err = e.ValidatePlanWithQueries(ctx, q, target, ref)
+		}
 	case "graph":
 		hash, err = e.ValidateGraphPlan(ctx, q, target, ref)
 		if err == nil {

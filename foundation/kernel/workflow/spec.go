@@ -10,6 +10,7 @@ import (
 type Definition = spec.Definition
 type Step = spec.Step
 type Mapping = spec.Mapping
+type SuccessEvent = spec.SuccessEvent
 type Poll = spec.Poll
 type GraphReference = spec.GraphReference
 type GraphDefinition = spec.GraphDefinition

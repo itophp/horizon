@@ -65,6 +65,9 @@ func (e *Engine) Describe(ctx context.Context, in contracts.Input) (contracts.Ou
 	}
 	name, _ := in["flow"].(string)
 	version, _ := in["version"].(string)
+	if d, ok := e.definitions[name+"@"+version]; !ok || e.privateWorkflow(d) {
+		return contracts.Output{}, contracts.Problem("not_found")
+	}
 	diagram, err := e.Diagram(ctx, name, version)
 	if err != nil {
 		return contracts.Output{}, err

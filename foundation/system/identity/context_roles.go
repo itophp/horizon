@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -49,18 +50,11 @@ func (s *Service) newWorkPrincipal(ctx context.Context, account *genidentity.Acc
 	if !account.IsAdmin && len(rows) == 0 {
 		return nil, problem("forbidden")
 	}
-	for _, raw := range rows {
-		additional, err := decodeGrants(raw)
-		if err != nil {
-			return nil, safe(err)
-		}
-		for _, grant := range additional {
-			if grant == nil || (grant.Scope != "ALL" && grant.Scope != "OWN") {
-				return nil, problem("forbidden")
-			}
-			grants = append(grants, grant)
-		}
+	roleGrants, err := effectiveRoleGrants(rows)
+	if err != nil {
+		return nil, err
 	}
+	grants = append(grants, roleGrants...)
 	principal, err := newPrincipal(account, tenant, subjectID.String(), grants, s.permissionCodes())
 	if err != nil {
 		return nil, safe(err)
@@ -73,6 +67,34 @@ func (s *Service) newWorkPrincipal(ctx context.Context, account *genidentity.Acc
 	principal.IdentityEntityID = candidate.IdentityEntityID
 	principal.ActingOrganization = candidate.ActingOrganization
 	return principal, nil
+}
+
+// Role membership grants are additive. Keep the widest allowed scope for each
+// permission, and retain a denial when no role allows that permission.
+func effectiveRoleGrants(rows [][]byte) ([]*genidentity.PermissionGrant, error) {
+	byPermission := make(map[string]*genidentity.PermissionGrant)
+	for _, row := range rows {
+		grants, err := decodeGrants(row)
+		if err != nil {
+			return nil, safe(err)
+		}
+		for _, grant := range grants {
+			if grant == nil || (grant.Scope != "ALL" && grant.Scope != "OWN") || (grant.Effect != "allow" && grant.Effect != "deny") {
+				return nil, problem("forbidden")
+			}
+			previous := byPermission[grant.Permission]
+			if previous == nil || (grant.Effect == "allow" && previous.Effect == "deny") ||
+				(grant.Effect == previous.Effect && grant.Scope == "ALL") {
+				byPermission[grant.Permission] = grant
+			}
+		}
+	}
+	result := make([]*genidentity.PermissionGrant, 0, len(byPermission))
+	for _, grant := range byPermission {
+		result = append(result, grant)
+	}
+	slices.SortFunc(result, func(a, b *genidentity.PermissionGrant) int { return strings.Compare(a.Permission, b.Permission) })
+	return result, nil
 }
 
 const (

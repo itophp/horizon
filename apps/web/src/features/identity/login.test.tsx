@@ -7,10 +7,13 @@ import { I18nextProvider } from "react-i18next";
 import { i18n, changeLanguage } from "@/i18n";
 import { ThemeProvider } from "@/app/providers/theme";
 import type { SessionProfile } from "@/api/generated/models";
+import { runtimeNavigationVersion } from "@/api/generated/runtime";
 import { AuthBoundary, RequireSession } from "./layout";
 import { LoginPage } from "./login";
 
-const runtimeRead = vi.hoisted(() => vi.fn().mockResolvedValue({ items: [] }));
+const runtimeRead = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ items: [], routes: [] }),
+);
 vi.mock("@/lib/capabilities", async (original) => ({
   ...(await original<typeof import("@/lib/capabilities")>()),
   runtimeRead,
@@ -19,7 +22,7 @@ vi.mock("@/lib/capabilities", async (original) => ({
 const profile: SessionProfile = {
   tenantId: "t",
   csrfToken: "server-csrf",
-  permissions: ["identity.accounts.admin.read", "navigation.menu.read"],
+  permissions: ["identity.accounts.admin.read"],
 
   account: {
     id: 1,
@@ -112,16 +115,20 @@ it.each([
     expect(
       await screen.findByRole("heading", { name: "Verified account" }),
     ).toBeVisible();
-    expect(runtimeRead).toHaveBeenCalledWith(
-      "application.runtime.list",
-      {},
-      expect.any(AbortSignal),
-    );
-    expect(runtimeRead).toHaveBeenCalledWith(
-      "navigation.menu.read",
-      {},
-      expect.any(AbortSignal),
-    );
+    expect(
+      runtimeRead.mock.calls.filter(
+        ([name]) =>
+          name === "application.runtime.list" ||
+          name === "navigation.menu.read",
+      ),
+    ).toEqual([
+      [
+        "navigation.menu.read",
+        {},
+        expect.any(AbortSignal),
+        runtimeNavigationVersion,
+      ],
+    ]);
     const login = mock.mock.calls.find(([url]) => url === endpoint);
     expect(mock.mock.calls.map(([url]) => url)).not.toContain(
       "/api/auth/identities",

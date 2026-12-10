@@ -1,15 +1,15 @@
 import { useEffect } from "react";
 import { useLocation, useMatches } from "react-router";
 import { useTranslation } from "react-i18next";
-import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
+import type { RuntimeRoute } from "@/api/generated/runtime";
 import { matchApplicationPage } from "@/features/application-runtime/catalog";
 
 export function RouteDocumentTitle({
   productName,
-  applications,
+  routes,
 }: {
   productName?: string;
-  applications?: readonly RuntimeApplicationV2[];
+  routes?: readonly RuntimeRoute[];
 }) {
   const { t, i18n } = useTranslation();
   const handle = useMatches().at(-1)?.handle;
@@ -20,13 +20,10 @@ export function RouteDocumentTitle({
   if (handle && typeof handle === "object") {
     if ("titleKey" in handle && typeof handle.titleKey === "string") {
       pageTitle = t(handle.titleKey);
-    } else if ("runtimePage" in handle && handle.runtimePage && applications) {
-      const route = matchApplicationPage(applications, pathname);
+    } else if ("runtimePage" in handle && handle.runtimePage && routes) {
+      const route = matchApplicationPage(routes, pathname);
       if (route) {
-        const { titleKey } = route.page;
-        const message = route.application.messages?.find(
-          (entry) => entry.key === titleKey,
-        );
+        const { titleKey, title: message } = route.page;
         const locale = i18n.language === "zh-CN" ? "zhCN" : "en";
         pageTitle =
           message?.[locale] ??

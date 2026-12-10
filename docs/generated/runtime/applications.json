@@ -99,7 +99,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "accounts",
-      "version": "2.3.3",
+      "version": "2.3.5",
       "source": "system.identity",
       "runtimeCompatibility": "3.0",
       "labelKey": "admin:accounts.title",
@@ -211,6 +211,14 @@
                                 "permission": "identity.departments.read"
                               },
                               {
+                                "display": "badges",
+                                "emptyKey": "admin:accounts.noRoles",
+                                "labelKey": "admin:accounts.roles",
+                                "name": "roleIds",
+                                "permission": "identity.roles.read",
+                                "reference": "roles"
+                              },
+                              {
                                 "display": "status",
                                 "labelKey": "admin:fields.status",
                                 "name": "status"
@@ -229,6 +237,11 @@
                             },
                             "deleteLabelField": "fullName",
                             "dialogTitles": {
+                              "access": {
+                                "descriptionKey": "admin:accounts.bindRoleDescription",
+                                "submitKey": "admin:accounts.bindRole",
+                                "titleKey": "admin:accounts.bindRole"
+                              },
                               "create": {
                                 "descriptionKey": "admin:accounts.description",
                                 "titleKey": "admin:accounts.create",
@@ -246,6 +259,248 @@
                               }
                             },
                             "forms": {
+                              "access": {
+                                "create": {
+                                  "actionType": "",
+                                  "capability": {
+                                    "name": "",
+                                    "version": ""
+                                  },
+                                  "fields": [],
+                                  "input": [],
+                                  "inputSchema": "",
+                                  "permission": "",
+                                  "when": {
+                                    "fields": [],
+                                    "items": [],
+                                    "kind": "",
+                                    "literal": "",
+                                    "path": ""
+                                  }
+                                },
+                                "edit": {
+                                  "actionType": "capability",
+                                  "capability": {
+                                    "name": "identity.roleGrant.create",
+                                    "version": "1.0.0"
+                                  },
+                                  "fields": [
+                                    {
+                                      "component": "reference",
+                                      "componentVersion": "2.0",
+                                      "compute": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "default": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "derived": false,
+                                      "disabledWhen": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "enum": [],
+                                      "fixed": false,
+                                      "hidden": false,
+                                      "labelKey": "admin:fields.role",
+                                      "linkPage": "",
+                                      "maxLength": 0,
+                                      "minLength": 0,
+                                      "name": "roleId",
+                                      "readOnly": false,
+                                      "reference": "protocol.role.options",
+                                      "required": true,
+                                      "searchParam": "keyword",
+                                      "sensitive": false,
+                                      "type": "reference",
+                                      "valueLabelPrefix": "",
+                                      "visibleWhen": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "width": 0
+                                    },
+                                    {
+                                      "component": "integer",
+                                      "componentVersion": "2.0",
+                                      "compute": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "default": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "derived": false,
+                                      "disabledWhen": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "enum": [],
+                                      "fixed": false,
+                                      "hidden": false,
+                                      "labelKey": "admin:machine.minutes",
+                                      "linkPage": "",
+                                      "maxLength": 0,
+                                      "minLength": 0,
+                                      "name": "minutes",
+                                      "readOnly": false,
+                                      "reference": "",
+                                      "required": true,
+                                      "sensitive": false,
+                                      "type": "integer",
+                                      "valueLabelPrefix": "",
+                                      "visibleWhen": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "width": 0
+                                    },
+                                    {
+                                      "component": "string",
+                                      "componentVersion": "2.0",
+                                      "compute": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "default": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "derived": false,
+                                      "disabledWhen": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "enum": [],
+                                      "fixed": false,
+                                      "hidden": false,
+                                      "labelKey": "admin:policy.reason",
+                                      "linkPage": "",
+                                      "maxLength": 0,
+                                      "minLength": 0,
+                                      "name": "reason",
+                                      "readOnly": false,
+                                      "reference": "",
+                                      "required": true,
+                                      "sensitive": false,
+                                      "type": "string",
+                                      "valueLabelPrefix": "",
+                                      "visibleWhen": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "",
+                                        "literal": "",
+                                        "path": ""
+                                      },
+                                      "width": 0
+                                    }
+                                  ],
+                                  "input": [
+                                    {
+                                      "target": "roleId",
+                                      "value": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "path",
+                                        "literal": "",
+                                        "path": "form.roleId"
+                                      }
+                                    },
+                                    {
+                                      "target": "minutes",
+                                      "value": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "path",
+                                        "literal": "",
+                                        "path": "form.minutes"
+                                      }
+                                    },
+                                    {
+                                      "target": "reason",
+                                      "value": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "path",
+                                        "literal": "",
+                                        "path": "form.reason"
+                                      }
+                                    },
+                                    {
+                                      "target": "accountId",
+                                      "value": {
+                                        "fields": [],
+                                        "items": [],
+                                        "kind": "path",
+                                        "literal": "",
+                                        "path": "record.id"
+                                      }
+                                    }
+                                  ],
+                                  "inputSchema": "{\"type\":\"object\",\"properties\":{\"accountId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"bindingId\":{\"type\":\"string\",\"minLength\":36,\"maxLength\":36,\"additionalProperties\":false},\"minutes\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":525600,\"additionalProperties\":false},\"reason\":{\"type\":\"string\",\"minLength\":5,\"maxLength\":500,\"additionalProperties\":false},\"roleId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false}},\"required\":[\"accountId\",\"minutes\",\"reason\",\"roleId\"],\"additionalProperties\":false}",
+                                  "permission": "identity.roleGrant.create",
+                                  "when": {
+                                    "fields": [],
+                                    "items": [],
+                                    "kind": "",
+                                    "literal": "",
+                                    "path": ""
+                                  }
+                                },
+                                "id": "account.access.form",
+                                "labelKey": "admin:actions.manageAccess",
+                                "provider": "",
+                                "referenceFilters": {
+                                  "roleId": [
+                                    {
+                                      "optionField": "status",
+                                      "value": "active"
+                                    }
+                                  ]
+                                },
+                                "referencePaths": {
+                                  "protocol.role.options": "roles"
+                                },
+                                "tags": [
+                                  "identity"
+                                ]
+                              },
                               "create": {
                                 "create": {
                                   "actionType": "capability",
@@ -2282,6 +2537,16 @@
                                 "mode": "view"
                               },
                               {
+                                "icon": "key",
+                                "labelKey": "admin:accounts.bindRole",
+                                "mode": "access",
+                                "permission": "identity.roleGrant.create",
+                                "requirePermissions": [
+                                  "access:manage",
+                                  "identity.roles.read"
+                                ]
+                              },
+                              {
                                 "icon": "network",
                                 "labelKey": "admin:departmentAssignments.departments",
                                 "mode": "membership",
@@ -2538,7 +2803,7 @@
         }
       ]
     },
-    "pluginVersion": "2.3.3",
+    "pluginVersion": "2.3.5",
     "navigation": [
       {
         "pageId": "accounts.console",
@@ -2548,8 +2813,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "accounts",
-    "version": "2.3.3",
-    "metadataVersion": "1b8db0da0644dddf46383dd004d45f691c1c86fa1d9aa7281b08f243fa132104",
+    "version": "2.3.5",
+    "metadataVersion": "1c68606053f4ea3c2a73b9369fb93ae8730b7692642448580f943a05635aaae0",
     "source": "system.identity",
     "runtimeCompatibility": "3.0",
     "labelKey": "admin:accounts.title",
@@ -33063,7 +33328,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "organizations",
-      "version": "2.3.3",
+      "version": "2.3.5",
       "source": "system.identity",
       "runtimeCompatibility": "3.0",
       "labelKey": "admin:organizations.title",
@@ -36214,7 +36479,7 @@
         }
       ]
     },
-    "pluginVersion": "2.3.3",
+    "pluginVersion": "2.3.5",
     "navigation": [
       {
         "pageId": "organizations.console",
@@ -36224,8 +36489,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "organizations",
-    "version": "2.3.3",
-    "metadataVersion": "fdd4fe4c009b2d02601dbd4ad7d2acd1fbef42528cbd6f4e49f744ffd83dfe07",
+    "version": "2.3.5",
+    "metadataVersion": "b5146422cbac6e1579d3a10784fff3982337e6bacfacc90ee78bb0bed349e0a6",
     "source": "system.identity",
     "runtimeCompatibility": "3.0",
     "labelKey": "admin:organizations.title",
@@ -36240,7 +36505,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "permissions",
-      "version": "2.3.3",
+      "version": "2.3.5",
       "source": "system.identity",
       "runtimeCompatibility": "3.0",
       "labelKey": "admin:permissions.title",
@@ -36268,17 +36533,6 @@
                 {
                   "id": "roles",
                   "provider": "protocol.roles",
-                  "transform": {
-                    "kind": "",
-                    "path": "",
-                    "literal": "",
-                    "items": [],
-                    "fields": []
-                  }
-                },
-                {
-                  "id": "_accounts",
-                  "provider": "protocol.permission.accounts",
                   "transform": {
                     "kind": "",
                     "path": "",
@@ -36897,255 +37151,6 @@
                                 "subtitleField": "description",
                                 "titleField": "name",
                                 "titleKey": "admin:permissions.selectRole",
-                                "type": "master-detail"
-                              },
-                              {
-                                "form": {
-                                  "create": {
-                                    "actionType": "",
-                                    "capability": {
-                                      "name": "",
-                                      "version": ""
-                                    },
-                                    "fields": [],
-                                    "input": [],
-                                    "inputSchema": "",
-                                    "permission": "",
-                                    "when": {
-                                      "fields": [],
-                                      "items": [],
-                                      "kind": "",
-                                      "literal": "",
-                                      "path": ""
-                                    }
-                                  },
-                                  "edit": {
-                                    "actionType": "capability",
-                                    "capability": {
-                                      "name": "identity.roleGrant.create",
-                                      "version": "1.0.0"
-                                    },
-                                    "fields": [
-                                      {
-                                        "component": "reference",
-                                        "componentVersion": "2.0",
-                                        "compute": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "default": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "derived": false,
-                                        "disabledWhen": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "enum": [],
-                                        "fixed": false,
-                                        "hidden": false,
-                                        "labelKey": "admin:fields.role",
-                                        "linkPage": "",
-                                        "maxLength": 0,
-                                        "minLength": 0,
-                                        "name": "roleId",
-                                        "readOnly": false,
-                                        "reference": "protocol.role.options",
-                                        "required": true,
-                                        "searchParam": "keyword",
-                                        "sensitive": false,
-                                        "type": "reference",
-                                        "valueLabelPrefix": "",
-                                        "visibleWhen": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "width": 0
-                                      },
-                                      {
-                                        "component": "integer",
-                                        "componentVersion": "2.0",
-                                        "compute": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "default": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "derived": false,
-                                        "disabledWhen": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "enum": [],
-                                        "fixed": false,
-                                        "hidden": false,
-                                        "labelKey": "admin:machine.minutes",
-                                        "linkPage": "",
-                                        "maxLength": 0,
-                                        "minLength": 0,
-                                        "name": "minutes",
-                                        "readOnly": false,
-                                        "reference": "",
-                                        "required": true,
-                                        "sensitive": false,
-                                        "type": "integer",
-                                        "valueLabelPrefix": "",
-                                        "visibleWhen": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "width": 0
-                                      },
-                                      {
-                                        "component": "string",
-                                        "componentVersion": "2.0",
-                                        "compute": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "default": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "derived": false,
-                                        "disabledWhen": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "enum": [],
-                                        "fixed": false,
-                                        "hidden": false,
-                                        "labelKey": "admin:policy.reason",
-                                        "linkPage": "",
-                                        "maxLength": 0,
-                                        "minLength": 0,
-                                        "name": "reason",
-                                        "readOnly": false,
-                                        "reference": "",
-                                        "required": true,
-                                        "sensitive": false,
-                                        "type": "string",
-                                        "valueLabelPrefix": "",
-                                        "visibleWhen": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "",
-                                          "literal": "",
-                                          "path": ""
-                                        },
-                                        "width": 0
-                                      }
-                                    ],
-                                    "input": [
-                                      {
-                                        "target": "roleId",
-                                        "value": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "path",
-                                          "literal": "",
-                                          "path": "form.roleId"
-                                        }
-                                      },
-                                      {
-                                        "target": "minutes",
-                                        "value": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "path",
-                                          "literal": "",
-                                          "path": "form.minutes"
-                                        }
-                                      },
-                                      {
-                                        "target": "reason",
-                                        "value": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "path",
-                                          "literal": "",
-                                          "path": "form.reason"
-                                        }
-                                      },
-                                      {
-                                        "target": "accountId",
-                                        "value": {
-                                          "fields": [],
-                                          "items": [],
-                                          "kind": "path",
-                                          "literal": "",
-                                          "path": "record.id"
-                                        }
-                                      }
-                                    ],
-                                    "inputSchema": "",
-                                    "permission": "",
-                                    "when": {
-                                      "fields": [],
-                                      "items": [],
-                                      "kind": "",
-                                      "literal": "",
-                                      "path": ""
-                                    }
-                                  },
-                                  "id": "account.access.form",
-                                  "labelKey": "admin:actions.manageAccess",
-                                  "provider": "",
-                                  "referencePaths": {
-                                    "protocol.role.options": "_accounts.roles"
-                                  },
-                                  "tags": [
-                                    "identity"
-                                  ]
-                                },
-                                "icon": "users",
-                                "id": "account",
-                                "itemIcon": "users",
-                                "keyField": "id",
-                                "labelKey": "admin:permissions.accountTab",
-                                "mode": "edit",
-                                "permission": "identity.accounts.admin.read",
-                                "rowsPath": "_accounts.items",
-                                "selectedParam": "id",
-                                "subtitleField": "username",
-                                "titleField": "fullName",
-                                "titleKey": "admin:permissions.selectAccount",
                                 "type": "master-detail"
                               },
                               {
@@ -40488,75 +40493,12 @@
         },
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"catalog\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":true},\"additionalProperties\":false},\"departments\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"name\",\"organizationId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"email\":{\"type\":\"string\",\"additionalProperties\":false},\"fullName\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"isAdmin\":{\"type\":\"boolean\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"departmentName\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"overrides\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":true},\"additionalProperties\":false},\"roleIds\":{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false},\"additionalProperties\":false}},\"required\":[\"departmentId\",\"organizationId\",\"overrides\",\"roleIds\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"overrides\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":true},\"additionalProperties\":false},\"roleIds\":{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":1099511627776,\"additionalProperties\":false},\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"fullName\",\"id\",\"memberships\",\"status\",\"username\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"roles\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"grants\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":true},\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"grants\",\"id\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departments\",\"items\",\"organizations\",\"roles\",\"total\"],\"additionalProperties\":false}",
-          "permission": "identity.accounts.admin.read",
-          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
-          "id": "protocol.permission.accounts",
-          "capability": {
-            "name": "identity.accounts.admin.read",
-            "version": "1.0.0"
-          },
-          "input": [],
-          "resultPath": "",
-          "keyField": "id",
-          "labelField": "fullName",
-          "pagination": "none",
-          "pageSize": 0,
-          "pollInterval": 0,
-          "tags": [
-            "identity"
-          ]
-        },
-        {
-          "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"kind\",\"name\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"total\"],\"additionalProperties\":false}",
-          "permission": "identity.organizations.read",
-          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
-          "id": "protocol.organization.options",
-          "capability": {
-            "name": "identity.organizations.read",
-            "version": "1.0.0"
-          },
-          "input": [],
-          "resultPath": "items",
-          "keyField": "id",
-          "labelField": "name",
-          "pagination": "none",
-          "pageSize": 0,
-          "pollInterval": 0,
-          "tags": [
-            "identity"
-          ]
-        },
-        {
-          "adapter": "capability",
           "outputSchema": "{\"type\":\"object\",\"properties\":{\"accounts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"fullName\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberships\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"departmentId\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"departmentId\"],\"additionalProperties\":false},\"additionalProperties\":false},\"username\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"fullName\",\"id\",\"memberships\",\"username\"],\"additionalProperties\":false},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"manager\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"organizationId\":{\"type\":\"integer\",\"additionalProperties\":false},\"parentId\":{\"type\":\"integer\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"id\",\"name\",\"organizationId\",\"parentId\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"organizations\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"kind\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"id\",\"kind\",\"name\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"items\",\"organizations\",\"total\"],\"additionalProperties\":false}",
           "permission": "identity.departments.read",
           "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
           "id": "protocol.department.options",
           "capability": {
             "name": "identity.departments.read",
-            "version": "1.0.0"
-          },
-          "input": [],
-          "resultPath": "items",
-          "keyField": "id",
-          "labelField": "name",
-          "pagination": "none",
-          "pageSize": 0,
-          "pollInterval": 0,
-          "tags": [
-            "identity"
-          ]
-        },
-        {
-          "adapter": "capability",
-          "outputSchema": "{\"type\":\"object\",\"properties\":{\"catalog\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":true},\"additionalProperties\":false},\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"code\":{\"type\":\"string\",\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"description\":{\"type\":\"string\",\"additionalProperties\":false},\"grants\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":true},\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"memberCount\":{\"type\":\"integer\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"status\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"code\",\"grants\",\"id\",\"name\",\"status\"],\"additionalProperties\":false},\"additionalProperties\":false},\"total\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"catalog\",\"items\",\"total\"],\"additionalProperties\":false}",
-          "permission": "identity.roles.read",
-          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
-          "id": "protocol.role.options",
-          "capability": {
-            "name": "identity.roles.read",
             "version": "1.0.0"
           },
           "input": [],
@@ -40579,7 +40521,7 @@
         }
       ]
     },
-    "pluginVersion": "2.3.3",
+    "pluginVersion": "2.3.5",
     "navigation": [
       {
         "pageId": "permissions.console",
@@ -40589,8 +40531,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "permissions",
-    "version": "2.3.3",
-    "metadataVersion": "3b492afb5c818f061637bcd46cca453eecb51679fa9c9bef68a7eca7d4b89743",
+    "version": "2.3.5",
+    "metadataVersion": "7eed11bbf07b0b99aa8222193a1ec5ca4ac06427f5c4aa8ccc6bd68746a899d5",
     "source": "system.identity",
     "runtimeCompatibility": "3.0",
     "labelKey": "admin:permissions.title",
@@ -40909,7 +40851,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "projects",
-      "version": "2.0.6",
+      "version": "2.0.7",
       "source": "com.horizon.projects",
       "runtimeCompatibility": "3.0",
       "labelKey": "projects:heading",
@@ -41096,7 +41038,7 @@
                                   "actionType": "capability",
                                   "capability": {
                                     "name": "project.create",
-                                    "version": "1.0.0"
+                                    "version": "2.0.0"
                                   },
                                   "fields": [
                                     {
@@ -41570,7 +41512,7 @@
                                   "actionType": "capability",
                                   "capability": {
                                     "name": "project.create",
-                                    "version": "1.0.0"
+                                    "version": "2.0.0"
                                   },
                                   "fields": [
                                     {
@@ -42044,7 +41986,7 @@
                                   "actionType": "capability",
                                   "capability": {
                                     "name": "project.create",
-                                    "version": "1.0.0"
+                                    "version": "2.0.0"
                                   },
                                   "fields": [
                                     {
@@ -43062,7 +43004,7 @@
                                                               "actionType": "capability",
                                                               "capability": {
                                                                 "name": "project.create",
-                                                                "version": "1.0.0"
+                                                                "version": "2.0.0"
                                                               },
                                                               "fields": [
                                                                 {
@@ -55443,7 +55385,7 @@
         }
       ]
     },
-    "pluginVersion": "2.0.6",
+    "pluginVersion": "2.0.7",
     "navigation": [
       {
         "pageId": "project.list",
@@ -55453,8 +55395,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "projects",
-    "version": "2.0.6",
-    "metadataVersion": "5407dd40b09a653c5e6e576f0bdbf50162bbe255db9412b68479b348a55ec519",
+    "version": "2.0.7",
+    "metadataVersion": "ce0de4ade977430cb908417466ceedf9dfef8d39c6948782db57ccff80625d92",
     "source": "com.horizon.projects",
     "runtimeCompatibility": "3.0",
     "labelKey": "projects:heading",

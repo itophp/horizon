@@ -25,14 +25,46 @@ API 工作流：design → Goa/OpenAPI → 非生成服务/传输 → Orval → 
 |---|---|
 | 分析业务 | 列触发入口、角色、对象/状态、成功与失败、人工等待和恢复，识别可独立执行的动作。 |
 | 发现与拆分能力 | 检查实际 Entries/Definition、实体、权限和测试，记录复用/组合/兼容扩展/新增的理由；先定能力与事务边界，再定流程。 |
-| 实现能力契约 | 在所属模块 Entries 声明能力及编排元数据，实现原生 Handler，补齐实体、正式权限、事件和 SDK。装配沿共享 CapabilityModules；节点和适配器不复制业务逻辑。 |
-| 选择执行方案 | 原子动作或同步 Go 组合使用默认 Direct V1；需要受控替换原子动作执行过程时评估 Workflow Plan；同输入输出契约的兼容只读分析可用 Graph Plan。Layer 与模式独立，ADK 仍为 Workflow 的受限决策节点。 |
-| 注册编排实现 | 替代方案先实现并注册版本化 Go Workflow/Graph 定义，明确字段映射、依赖、分支、结果来源及预算；再通过管理能力创建固定引用和摘要的草稿。默认 Direct 由平台派生/持久化，不手工重复创建。 |
+| 实现能力契约 | 在所属模块 Entries 声明能力及编排元数据，提供 Go Handler 或通过 Executor 引用固定版本的 Workflow，补齐实体、正式权限、事件和 SDK。装配复用 CapabilityModules。 |
+| 选择执行方案 | 原子动作和同步 Go 组合使用默认 Direct V1。由持久化流程实现的具名业务动作使用默认 Workflow V1。需要受控替换原子动作时评估 Workflow Plan，同输入输出契约的兼容只读分析可用 Graph Plan。 |
+| 注册编排实现 | 默认方案由平台从注册声明派生并持久化。替代方案先注册版本化 Go Workflow/Graph 定义，再通过管理能力创建固定引用和摘要的草稿。 |
 | 校验与发布 | create → validate → publish，检查当前管理/目标/节点权限、契约、引用和摘要；业务行为用隔离数据库及真实引擎验证。结构预检不执行节点/模型，不能充当业务模拟或发布证明。 |
 | 绑定与回滚 | 仅在任务要求且授权的运行范围中读取当前绑定，使用 expectedRevision 执行 bind/rollback；冲突重新核对，不自动覆盖。回滚目标为兼容已发布方案（包括平台 Direct V1）。代码交付和发布不会自动切换绑定。 |
 | 验证与交付 | 从原 Capability 入口核对方案身份、原生结果、事件、失败/审批/幂等及权限隔离；绑定切换只影响新调用，进行中的运行/审批仍固定原方案。报告 Capability/Plan 版本、Binding revision、验证环境及未完成项。 |
 
 不是所有业务 Workflow 都能成为某个 Capability 的替代方案。当前 Workflow Plan 要求同输入契约与成功 Native 结果，受原子目标、来源、敏感结果、Agent/补偿等模板限制；独立 Graph Plan 要求只读及完全一致的输入输出契约。复杂业务审核可继续采用已有显式 Workflow 入口，缺少人工信号适配时单独补齐，不通过放宽 Plan 校验实现。Native/Pinned 调用均经过 Gateway；业务能力事务内不调度节点。
+
+### 用 Workflow 实现具名能力
+
+在所属插件的能力条目声明 `Executor: "workflow:<name>@<version>"`，由同一安装包的 `Workflows()` 提供该精确版本。条目的 `Handler` 使用零值。Gateway 按能力名鉴权和受理，调用方取得 `executing` 和 `invocationId`，通过能力调用记录查询终态。默认方案随注册声明派生，通过发布新能力版本更新固定流程。
+
+下例使用插件已有的原子读取能力。该步骤的输入和输出均将映射字段声明为必填，主实体为 `demo_record`，允许来自 Workflow 的调用。
+
+```go
+input := contracts.Object(map[string]*contracts.Schema{
+    "recordId": {Type: "integer"},
+}, "recordId")
+
+entry := registry.Entry{Definition: contracts.Definition{
+    Name: "demo.record.summarize", Version: "1.0.0", Title: "Summarize a record",
+    Domain: "demo", Entity: "demo_record", Layer: contracts.LayerOrchestration,
+    Permission: "demo:read", Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
+    ReadOnly: true, Executor: "workflow:record-summary@1.0.0", Input: input,
+    Output: contracts.Object(map[string]*contracts.Schema{"label": contracts.Text()}, "label"),
+}}
+flow := spec.Definition{
+    Name: "record-summary", Version: "1.0.0", Input: input,
+    Steps: []spec.Step{{
+        ID: "read", Capability: "demo.record.read", Version: "1.0.0",
+        Input: map[string]spec.Mapping{"recordId": {From: "input", Field: "recordId"}},
+    }},
+    Result: map[string]spec.Mapping{"label": {From: "read", Field: "label"}},
+}
+```
+
+独立节点仍检查自身权限和审批。私有节点使用 `internal-only` 和 `parent:<能力名>@<版本>` 标记固定父能力，并保持安装包、应用、实体及资源标识一致。以步骤结果声明 `Result`，分支结果用 `ResultAlternatives` 覆盖各分支。写能力用 Workflow 的 `SuccessEvents` 显式映射事件聚合标识及可公开字段。
+
+可用 `horizon-cli capability schema demo.record.summarize@1.0.0` 与 `horizon-cli workflow schema record-summary@1.0.0` 核对已注册能力和流程。上述示例注册后，这两个查询使用同一部署目录。
 
 Capability Orchestration Center（能力编排中心）承载上述方案管理闭环，入口为能力目录的“执行方案”；管理动作由 Gateway 按调用权限和风险策略处理。工作台复用既有 Registry、Gateway、Workflow、Graph，不提供任意代码或完整 DSL 上传。画布编辑只为本地草图；在线 DSL 保存、业务模拟/单步调试、灰度和更多 Binding 作用域仍待增强。实际能力与限制见 [实施记录](capability-flexible-orchestration-implementation.md)。
 

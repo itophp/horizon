@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/kernel/workflow/spec"
 )
 
 const APIVersion = "1.0"
@@ -167,6 +169,9 @@ type Catalog struct {
 	Permissions   []Permission
 	IdentityTypes []IdentityType
 	Extensions    []Extension
+	Workflows     []spec.Definition
+	// WorkflowInstallations records the trusted contributor of each workflow version.
+	WorkflowInstallations map[string]string
 	// FilePurposes lists plugin-declared file purposes merged at startup.
 	FilePurposes []string
 	// Managed lists installation keys of deployment-baseline-managed packages.
@@ -331,7 +336,7 @@ func (m *Manager) Register(ctx context.Context) error {
 				return fmt.Errorf("plugin %s capability %s@%s: %w", r.manifest.ID, entry.Definition.Name, entry.Definition.Version, err)
 			}
 			if !entry.Handler.Matches(entry.Definition) {
-				return fmt.Errorf("plugin %s capability %s must have exactly one executor", r.manifest.ID, entry.Definition.Name)
+				return fmt.Errorf("plugin %s capability %s executor: declare one Go handler or one workflow", r.manifest.ID, entry.Definition.Key())
 			}
 		}
 		for _, entity := range r.entities {
@@ -342,7 +347,12 @@ func (m *Manager) Register(ctx context.Context) error {
 		// Permission and event references must exactly reflect the capability source.
 		needed, declared := map[string]bool{}, map[string]bool{}
 		for _, entry := range r.entries {
-			needed["permission:"+entry.Definition.Permission] = true
+			d := entry.Definition
+			// An internal step is admitted by its fixed parent and the Gateway.
+			// Its parent tag is validated against the assembled catalog.
+			if d.Permission != "" || !slices.Contains(d.Tags, "internal-only") {
+				needed["permission:"+d.Permission] = true
+			}
 			for _, event := range entry.Definition.SuccessEvents {
 				needed["event:"+event] = true
 			}
@@ -384,6 +394,9 @@ func (m *Manager) Register(ctx context.Context) error {
 					}
 				}
 			}
+		}
+		if err := staged.registerWorkflows(p, installKey, r.entries); err != nil {
+			return err
 		}
 		staged.Entries = append(staged.Entries, r.entries...)
 		staged.Entities = append(staged.Entities, r.entities...)

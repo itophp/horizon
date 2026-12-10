@@ -34,7 +34,7 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 	if !installed["builtin:articles"] || !installed["com.horizon.projects"] {
 		t.Fatal(catalog)
 	}
-	project := invoke("project.create", map[string]any{"code": "LIFE", "name": "Lifecycle"})
+	project := createProjectFixture(t, root, map[string]any{"code": "LIFE", "name": "Lifecycle"}, "lifecycle-project").Data.(map[string]any)
 	id := project["id"]
 	invoke("application.runtime.installation.disable", map[string]any{"pluginId": "com.horizon.projects", "revision": 1})
 	checkStatus(t, root.invoke(t, "project.get", map[string]any{"id": id}, true), 503)

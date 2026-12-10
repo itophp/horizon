@@ -1,0 +1,100 @@
+{
+  "result": {
+    "id": {
+      "from": "create_project",
+      "field": "id"
+    }
+  },
+  "successEvents": [
+    {
+      "type": "project.creation.completed",
+      "aggregateType": "project",
+      "aggregateId": {
+        "from": "create_project",
+        "field": "id"
+      },
+      "payload": {
+        "projectId": {
+          "from": "create_project",
+          "field": "id"
+        }
+      }
+    }
+  ],
+  "name": "project-create",
+  "version": "1.0.0",
+  "input": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32,
+        "additionalProperties": false
+      },
+      "dueDate": {
+        "type": "string",
+        "minLength": 0,
+        "maxLength": 10,
+        "additionalProperties": false
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "additionalProperties": false
+      },
+      "priority": {
+        "type": "string",
+        "enum": [
+          "low",
+          "normal",
+          "high",
+          "urgent"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "code",
+      "name"
+    ],
+    "additionalProperties": false
+  },
+  "steps": [
+    {
+      "id": "validate_code",
+      "capability": "project.create.validateCode",
+      "version": "1.0.0",
+      "input": {
+        "code": {
+          "from": "input",
+          "field": "code"
+        }
+      }
+    },
+    {
+      "id": "create_project",
+      "capability": "project.create.persist",
+      "version": "1.0.0",
+      "input": {
+        "code": {
+          "from": "validate_code",
+          "field": "code"
+        },
+        "dueDate": {
+          "from": "input",
+          "field": "dueDate"
+        },
+        "name": {
+          "from": "input",
+          "field": "name"
+        },
+        "priority": {
+          "from": "input",
+          "field": "priority"
+        }
+      }
+    }
+  ]
+}

@@ -7,20 +7,8 @@ func PermissionsRuntimeApplication() ar.ApplicationV2 {
 		ID: "protocol.roles", Capability: ar.Ref("identity.roles.read"),
 		KeyField: "id", LabelField: "name", Pagination: "none", Tags: []string{"identity"},
 	}
-	accounts := ar.Provider{
-		ID: "protocol.permission.accounts", Capability: ar.Ref("identity.accounts.admin.read"),
-		KeyField: "id", LabelField: "fullName", Pagination: "none", Tags: []string{"identity"},
-	}
-	organizations := ar.Provider{
-		ID: "protocol.organization.options", Capability: ar.Ref("identity.organizations.read"),
-		ResultPath: "items", KeyField: "id", LabelField: "name", Pagination: "none", Tags: []string{"identity"},
-	}
 	departments := ar.Provider{
 		ID: "protocol.department.options", Capability: ar.Ref("identity.departments.read"),
-		ResultPath: "items", KeyField: "id", LabelField: "name", Pagination: "none", Tags: []string{"identity"},
-	}
-	roleOptions := ar.Provider{
-		ID: "protocol.role.options", Capability: ar.Ref("identity.roles.read"),
 		ResultPath: "items", KeyField: "id", LabelField: "name", Pagination: "none", Tags: []string{"identity"},
 	}
 	roleForm := roleRuntimeForm()
@@ -33,16 +21,10 @@ func PermissionsRuntimeApplication() ar.ApplicationV2 {
 		},
 	})
 	roleAccessForm := roleAccessRuntimeForm()
-	accountForm := accountAccessRuntimeForm()
 	rolePanel := map[string]any{
 		"id": "role", "labelKey": "admin:permissions.roleTab", "icon": "shield", "permission": "identity.roles.read",
 		"type": "master-detail", "rowsPath": "roles.items", "keyField": "id", "selectedParam": "id", "titleKey": "admin:permissions.selectRole", "itemIcon": "shield",
 		"titleField": "name", "subtitleField": "description", "form": roleAccessForm, "mode": "edit",
-	}
-	accountPanel := map[string]any{
-		"id": "account", "labelKey": "admin:permissions.accountTab", "icon": "users", "permission": "identity.accounts.admin.read",
-		"type": "master-detail", "rowsPath": "_accounts.items", "keyField": "id", "selectedParam": "id", "titleKey": "admin:permissions.selectAccount", "itemIcon": "users",
-		"titleField": "fullName", "subtitleField": "username", "form": accountForm, "mode": "edit",
 	}
 	rolesPanel := map[string]any{
 		"id": "roles", "labelKey": "admin:permissions.rolesTab", "icon": "key", "permission": "identity.roles.read",
@@ -84,20 +66,20 @@ func PermissionsRuntimeApplication() ar.ApplicationV2 {
 			SubtitleKey: "admin:permissions.subtitle", Permission: "identity.roles.read",
 			Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
 				ID: "permissions-root", Kind: "stack", Props: ar.LayoutProps{Gap: "20px", Width: "full"},
-				Data: []ar.DataSpec{{ID: "roles", Provider: roles.ID}, {ID: "_accounts", Provider: accounts.ID}},
+				Data: []ar.DataSpec{{ID: "roles", Provider: roles.ID}},
 				Children: []ar.Node{
 					{Type: "layout", Layout: &ar.LayoutSpec{ID: "heading", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"}, Children: []ar.Node{
 						{Type: "component", Component: &ar.ComponentSpec{ID: "heading", Kind: "page-heading", Version: "1.0", Props: map[string]any{"titleKey": "admin:permissions.title", "subtitleKey": "admin:permissions.subtitle"}}},
 					}}},
 					{Type: "layout", Layout: &ar.LayoutSpec{ID: "tabs", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"}, Children: []ar.Node{
 						{Type: "component", Component: &ar.ComponentSpec{ID: "views", Kind: "page-tabs", Version: "1.0", Props: map[string]any{
-							"param": "type", "panels": []map[string]any{rolePanel, accountPanel, rolesPanel},
+							"param": "type", "panels": []map[string]any{rolePanel, rolesPanel},
 						}}},
 					}}},
 				},
 			}},
 		}},
-		Providers:  []ar.Provider{roles, accounts, organizations, departments, roleOptions},
+		Providers:  []ar.Provider{roles, departments},
 		Navigation: []ar.Navigation{{PageID: "permissions.console", LabelKey: "admin:nav.permissions", Icon: "shield"}},
 	}
 	return ar.ApplicationV2{

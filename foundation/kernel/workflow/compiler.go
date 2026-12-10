@@ -163,6 +163,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 		return nil, contracts.Problem("forbidden")
 	}
 	ctx = identity.WithPrincipal(ctx, principal)
+	owned := state.Manifest.kind() == runCapabilityOwned
 	store := checkpointStore{core: e.Core, q: dbgen.New(e.Core.Pool)}
 	argsKey := "args:" + s.ID + ":" + strconv.Itoa(iteration)
 	args := contracts.Input{}
@@ -171,7 +172,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 		return nil, err
 	}
 	if hasArgs {
-		if json.Unmarshal(storedArgs, &args) != nil {
+		if decodeCheckpoint(storedArgs, &args, owned) != nil {
 			return nil, contracts.Invalid("format", "arguments", "JSON")
 		}
 	} else {
@@ -185,6 +186,11 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 			}
 			v, ok := source[m.Field]
 			if !ok {
+				if owned {
+					// Registration requires every mapping feeding a required node
+					// input to use a required source field.
+					continue
+				}
 				return nil, contracts.Invalid("mappingSource", "", "")
 			}
 			args[k] = v
@@ -211,7 +217,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 	}
 	if ok {
 		var saved receipt
-		if json.Unmarshal(raw, &saved) != nil {
+		if decodeCheckpoint(raw, &saved, owned) != nil {
 			return nil, contracts.Invalid("receiptDecode", "", "")
 		}
 		if saved.Status == "succeeded" {
@@ -226,7 +232,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 			var result struct {
 				Data map[string]any `json:"data"`
 			}
-			if json.Unmarshal(inv.Result, &result) != nil {
+			if decodeCheckpoint(inv.Result, &result, owned) != nil {
 				return nil, contracts.Invalid("format", "result", "JSON")
 			}
 			return e.saveReceipt(ctx, key, receipt{Invocation: saved.Invocation, Status: "succeeded", Data: result.Data})
@@ -259,13 +265,17 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 	ctx = gateway.WithTaskReference(ctx, gateway.TaskReference{RunID: state.ID, TenantID: state.Tenant, AccountID: state.Account, IdentityBindingID: row.IdentityBindingID})
 	request := gateway.Request{Name: s.Capability, Version: s.Version, Input: args, Origin: origin, CorrelationID: state.Manifest.Correlation, CausationID: state.Manifest.Parent, TriggerDepth: state.Manifest.Depth + 1, IdempotencyKey: fmt.Sprintf("orch:%d:%s:%d", state.ID, s.ID, iteration)}
 	var result *contracts.Result
-	switch s.CallMode {
-	case "invoke_native":
-		result, err = e.gateway.InvokeNative(ctx, request, state.Manifest.Parent)
-	case "invoke_pinned_plan":
-		result, err = e.gateway.InvokePinned(ctx, request, s.PlanID, s.PlanVersion)
-	default:
-		result, err = e.gateway.Invoke(ctx, request)
+	if owned {
+		result, err = e.gateway.InvokeOwnedWorkflowStep(ctx, state.Manifest.Parent, state.Manifest.Input, request)
+	} else {
+		switch s.CallMode {
+		case "invoke_native":
+			result, err = e.gateway.InvokeNative(ctx, request, state.Manifest.Parent)
+		case "invoke_pinned_plan":
+			result, err = e.gateway.InvokePinned(ctx, request, s.PlanID, s.PlanVersion)
+		default:
+			result, err = e.gateway.Invoke(ctx, request)
+		}
 	}
 
 	if err != nil {
@@ -273,7 +283,7 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 	}
 	saved := receipt{Invocation: result.InvocationID, Status: string(result.Status)}
 	if result.Status == contracts.StatusSucceeded {
-		data, err := object(result.Data)
+		data, err := object(result.Data, owned)
 		if err != nil {
 			return nil, err
 		}
@@ -303,13 +313,13 @@ func (e *Engine) saveReceipt(ctx context.Context, key string, r receipt) (map[st
 	err = (checkpointStore{core: e.Core, q: dbgen.New(e.Core.Pool)}).Set(ctx, key, b)
 	return r.Data, err
 }
-func object(v any) (map[string]any, error) {
+func object(v any, exactNumbers bool) (map[string]any, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return nil, err
 	}
 	var out map[string]any
-	if json.Unmarshal(raw, &out) != nil || out == nil {
+	if decodeCheckpoint(raw, &out, exactNumbers) != nil || out == nil {
 		return nil, contracts.Invalid("type", "result", "JSON object")
 	}
 	return out, nil

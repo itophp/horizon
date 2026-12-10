@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -7,7 +8,7 @@ import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
 import { i18n, changeLanguage } from "@/i18n";
 import { DynamicApplicationRoute } from "../route";
-import type { ApplicationV3 } from "./types";
+import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 
 const api = vi.hoisted(() => ({
   application: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock("@/features/identity/auth", () => ({
       "identity.roles.read",
       "identity.role.create",
       "identity.role.preview",
+      "identity.roleGrant.create",
       "identity.role.update",
       "access:manage",
     ].filter((permission) => !api.missingPermissions.has(permission)),
@@ -56,16 +58,9 @@ vi.mock("@/features/governance/runtime", () => ({
   }),
 }));
 
-type DeploymentApplication = {
-  id: string;
-  schemaVersion: string;
-  metadataVersion: string;
-  protocol?: ApplicationV3;
-};
-
 const applications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
-) as DeploymentApplication[];
+) as RuntimeApplicationV2[];
 
 const organization = {
   id: 8,
@@ -199,8 +194,8 @@ beforeEach(async () => {
   api.execute.mockResolvedValue({ status: "succeeded" });
   api.read.mockImplementation(
     async (name: string, input: Record<string, unknown>) => {
-      if (name === "application.runtime.list")
-        return { items: applications.filter((item) => item.protocol) };
+      if (name === "navigation.menu.read")
+        return runtimeNavigationFixture(applications);
       if (name === "identity.accounts.admin.read")
         return {
           items: [account],
@@ -306,6 +301,93 @@ it("renders the account console from the deployed V3 definition", async () => {
   ).toBeInTheDocument();
   expect(
     screen.queryByText("Platform · Administrator"),
+  ).not.toBeInTheDocument();
+});
+
+it("opens role assignment from the signed-in account's row menu", async () => {
+  const user = userEvent.setup();
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "accounts"),
+  );
+  mount("/accounts");
+  const table = within(await screen.findByRole("table"));
+  await user.click(table.getByRole("button", { name: "Actions" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Assign role" }),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Assign role" }),
+  ).toBeVisible();
+});
+
+it("assigns a second role from the account row and refreshes the role column", async () => {
+  const user = userEvent.setup();
+  const member = { ...account, id: 8, roleIds: [4] };
+  const extra = { ...adminRole, id: 5, name: "Reviewer" };
+  const read = api.read.getMockImplementation()!;
+  api.read.mockImplementation((name, input) =>
+    name === "identity.accounts.admin.read"
+      ? Promise.resolve({
+          items: [member],
+          roles: [adminRole, extra],
+          departments: [],
+          organizations: [],
+          total: 1,
+        })
+      : read(name, input),
+  );
+  api.execute.mockImplementationOnce(async () => {
+    member.roleIds = [4, 5];
+    return { status: "succeeded" };
+  });
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "accounts"),
+  );
+  mount("/accounts");
+  const table = within(await screen.findByRole("table"));
+  expect(await table.findByText(adminRole.name)).toBeVisible();
+  await user.click(table.getByRole("button", { name: "Actions" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Assign role" }),
+  );
+  const dialog = within(
+    await screen.findByRole("dialog", { name: "Assign role" }),
+  );
+  await user.click(dialog.getByRole("combobox"));
+  await user.click(await screen.findByRole("option", { name: "Reviewer" }));
+  const duration = dialog.getByLabelText("Validity in minutes");
+  await user.clear(duration);
+  await user.type(duration, "30");
+  await user.type(
+    dialog.getByLabelText("Change reason"),
+    "Review project access",
+  );
+  await user.click(dialog.getByRole("button", { name: "Assign role" }));
+  await waitFor(() =>
+    expect(api.execute).toHaveBeenCalledWith(
+      "identity.roleGrant.create",
+      "1.0.0",
+      { accountId: 8, roleId: 5, minutes: 30, reason: "Review project access" },
+      expect.any(String),
+      expect.any(String),
+      expect.anything(),
+    ),
+  );
+  expect(await table.findByText(extra.name)).toBeVisible();
+  expect(table.getByText(adminRole.name)).toBeVisible();
+});
+
+it("hides the role assignment control when the operator lacks its permission", async () => {
+  const user = userEvent.setup();
+  api.missingPermissions.add("identity.roleGrant.create");
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "accounts"),
+  );
+  mount("/accounts");
+  const table = within(await screen.findByRole("table"));
+  await user.click(table.getByRole("button", { name: "Actions" }));
+  expect(
+    screen.queryByRole("menuitem", { name: "Assign role" }),
   ).not.toBeInTheDocument();
 });
 
@@ -775,17 +857,19 @@ it("switches permission subjects and loads each role's own grants", async () => 
   expect(permission()).toHaveAttribute("aria-checked", "false");
 });
 
-it("shows the current account in the account overrides navigation", async () => {
+it("shows the role tabs without loading account records", async () => {
   api.application.mockResolvedValue(
     applications.find((item) => item.id === "permissions"),
   );
-  mount("/permissions?type=account&id=1");
-
-  const navigation = within(
-    await screen.findByRole("navigation", { name: "Select an account" }),
-  );
+  mount("/permissions");
   expect(
-    navigation.getByRole("link", { name: /Alice Chen alice/ }),
-  ).toHaveAttribute("aria-current", "true");
-  expect(screen.getByRole("heading", { name: "Alice Chen" })).toBeVisible();
+    await screen.findByRole("navigation", { name: "Select a role" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Roles" })).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Account overrides" }),
+  ).toBeNull();
+  expect(api.read.mock.calls.map(([name]) => name)).not.toContain(
+    "identity.accounts.admin.read",
+  );
 });

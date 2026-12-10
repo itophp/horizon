@@ -520,8 +520,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "system.identity",
-    "version": "2.3.3",
-    "digest": "1cb78a9ab259ae26702ce3a03a9e18a68ec18ad4b6ea1cfb2f1bc986ee4eb131",
+    "version": "2.3.5",
+    "digest": "dcd4a0bf1f7218cfea078b8f67691f91946108d462f4529a1b58acb8c9ac7d25",
     "applications": [
       "accounts",
       "organizations",
@@ -666,6 +666,20 @@
     "pluginId": "com.horizon.projects",
     "version": "2.0.6",
     "digest": "0b2d443998701ef5d8cd91deadc54cd2922ddbed78eef704cbf3c08f0d3cf4c4",
+    "applications": [
+      "projects"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "projects": "projects:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "com.horizon.projects",
+    "version": "2.0.7",
+    "digest": "b378bdb4a875ef40aa6d974f299a460dd21c0dba549f311eba2b6b6c3b44e72c",
     "applications": [
       "projects"
     ],

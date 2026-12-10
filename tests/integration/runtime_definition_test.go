@@ -11,6 +11,7 @@ import (
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	handler, pool, _ := iamFixture(t)
 	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	const publishedVersion, proposalVersion, rollbackVersion = "2.0.7.0", "2.0.7.1", "2.0.7.2"
 	call := func(name string, input map[string]any) map[string]any {
 		t.Helper()
 		r := invokeCapability(t, client, name, map[string]any{"input": input, "idempotencyKey": fmt.Sprintf("definition-%s-%d", name, time.Now().UnixNano())})
@@ -28,7 +30,7 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 		return r.Data.(map[string]any)
 	}
 	base := call("application.runtime.definition.get", map[string]any{"applicationId": "projects"})
-	if base["version"] != "2.0.4.0" {
+	if base["version"] != publishedVersion {
 		t.Fatal(base)
 	}
 	navigation := map[string]any{"pageId": "project.list", "labelKey": "projects:heading", "icon": "boxes"}
@@ -38,18 +40,18 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	}
 	input := map[string]any{"applicationId": "projects", "baseVersion": base["version"], "revision": base["revision"], "changes": []any{map[string]any{"section": "navigation", "id": "project.list", "operation": "upsert", "value": string(raw)}}}
 	candidate := call("application.runtime.definition.propose", input)
-	if candidate["version"] != "2.0.4.1" {
+	if candidate["version"] != proposalVersion {
 		t.Fatal(candidate)
 	}
 	// Saving a candidate must leave the published application unchanged.
 	active := call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
-	if active["applicationVersion"] != "2.0.4.0" {
+	if active["applicationVersion"] != publishedVersion {
 		t.Fatal(active)
 	}
 	proposal := call("application.runtime.definition.get", map[string]any{"applicationId": "projects"})
 	call("application.runtime.definition.publish", map[string]any{"applicationId": "projects", "version": proposal["version"], "digest": proposal["digest"], "revision": proposal["revision"]})
 	active = call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
-	if active["applicationVersion"] != "2.0.4.1" {
+	if active["applicationVersion"] != proposalVersion {
 		t.Fatal(active)
 	}
 	var count int
@@ -64,7 +66,7 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	}), iam)
 	again := loginTenantIAM(t, restarted, "root-admin", "tenant-a")
 	restored := invokeCapability(t, again, "application.runtime.resolve", map[string]any{"input": map[string]any{"applicationId": "projects"}})
-	if restored.Status != "succeeded" || restored.Data.(map[string]any)["applicationVersion"] != "2.0.4.1" {
+	if restored.Status != "succeeded" || restored.Data.(map[string]any)["applicationVersion"] != proposalVersion {
 		t.Fatal(restored)
 	}
 	if err = pool.QueryRow(t.Context(), `SELECT count(*) FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='projects'`).Scan(&count); err != nil || count != 2 {
@@ -75,18 +77,26 @@ func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	if _, err = identity.Bootstrap(t.Context(), pool, "tenant-runtime-new", "runtime-new-admin", "TestOnly!2026Secure"); err != nil {
 		t.Fatal(err)
 	}
-	if err = pool.QueryRow(t.Context(), `SELECT count(*) FROM runtime_application_heads WHERE tenant_id='tenant-runtime-new' AND application_id='projects' AND published_version='2.0.4.0'`).Scan(&count); err != nil || count != 1 {
+	if err = pool.QueryRow(t.Context(), `SELECT count(*) FROM runtime_application_heads
+		WHERE tenant_id='tenant-runtime-new' AND application_id='projects' AND published_version=$1`, publishedVersion).Scan(&count); err != nil || count != 1 {
 		t.Fatal(count, err)
 	}
+	newTenant := loginTenantIAM(t, handler, "runtime-new-admin", "tenant-runtime-new")
+	resolved := invokeCapability(t, newTenant, "application.runtime.resolve", map[string]any{"input": map[string]any{"applicationId": "projects"}})
+	newApplication := decodePayload[ar.ApplicationV2](t, resolved.Data)
+	if resolved.Status != "succeeded" || newApplication.ApplicationVersion != publishedVersion || newApplication.Protocol == nil ||
+		!slices.Contains(ar.ProtocolCapabilityRefs(*newApplication.Protocol), ar.CapabilityRef{Name: "project.create", Version: "2.0.0"}) {
+		t.Fatalf("fresh tenant did not resolve the workflow-backed project form: %s %s", resolved.Status, newApplication.ApplicationVersion)
+	}
 	// Even SQL cannot point this new tenant at a version owned only by tenant-a.
-	if _, err = pool.Exec(t.Context(), `UPDATE runtime_application_heads SET published_version='2.0.4.1' WHERE tenant_id='tenant-runtime-new' AND application_id='projects'`); err == nil {
+	if _, err = pool.Exec(t.Context(), `UPDATE runtime_application_heads SET published_version=$1 WHERE tenant_id='tenant-runtime-new' AND application_id='projects'`, proposalVersion); err == nil {
 		t.Fatal("cross tenant version pointer accepted")
 	}
-	old := call("application.runtime.definition.get", map[string]any{"applicationId": "projects", "version": "2.0.4.0"})
+	old := call("application.runtime.definition.get", map[string]any{"applicationId": "projects", "version": publishedVersion})
 	current := call("application.runtime.definition.get", map[string]any{"applicationId": "projects"})
 	call("application.runtime.definition.rollback", map[string]any{"applicationId": "projects", "version": old["version"], "digest": old["digest"], "revision": current["revision"]})
 	rolled := call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
-	if rolled["applicationVersion"] != "2.0.4.2" {
+	if rolled["applicationVersion"] != rollbackVersion {
 		t.Fatal(rolled)
 	}
 	// A different operation with the stale revision cannot overwrite the newer candidate.

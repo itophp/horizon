@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -316,7 +315,7 @@ func (s *Service) Snapshot(ctx context.Context, _ *genidentity.SnapshotPayload) 
 		if err != nil {
 			return nil, err
 		}
-		out.Accounts, err = s.repo.accounts(ctx, scope)
+		out.Accounts, err = s.repo.accounts(ctx, scope, p.Can("identity.roles.read"))
 		if err != nil {
 			return nil, safe(err)
 		}
@@ -357,17 +356,6 @@ func (s *Service) validateTenantGrants(grants []*genidentity.PermissionGrant) er
 		seen[grant.Permission] = true
 	}
 	return nil
-}
-func sameJSON(left, right any) bool {
-	a, err := json.Marshal(left)
-	if err != nil {
-		return false
-	}
-	b, err := json.Marshal(right)
-	if err != nil {
-		return false
-	}
-	return string(a) == string(b)
 }
 func (s *Service) authorized(ctx context.Context, permission string) (*Principal, Scope, error) {
 	p, err := Current(ctx)

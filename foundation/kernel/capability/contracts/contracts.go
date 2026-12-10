@@ -135,7 +135,9 @@ type Definition struct {
 	SuccessEvents []string
 	Tags          []string
 	Executor      string
-	ReadOnly      bool
+	// WorkflowHash is assigned by deployment assembly from the resolved workflow.
+	WorkflowHash string `json:"-"`
+	ReadOnly     bool
 	// TransientResult omits result data from persistence and replay. Writes
 	// still use idempotency keys to prevent duplicate side effects.
 	TransientResult bool
@@ -259,6 +261,9 @@ func (h Handler) Matches(definition Definition) bool {
 			executors++
 		}
 	}
+	if _, owned := definition.WorkflowExecutorRef(); owned {
+		return executors == 0
+	}
 	return executors == 1 && (len(definition.RowFilterAttributes) > 0) == (h.ExecuteScopedTx != nil)
 }
 
@@ -342,6 +347,7 @@ func (d Definition) Validate() error {
 func (d Definition) Problems() []string {
 	var out []string
 	out = append(out, d.taxonomyProblems()...)
+	out = append(out, d.workflowExecutorProblems()...)
 	if len(d.SecureInputFields) > 0 && !d.validSecureInput() {
 		out = append(out, "secure input requires an idempotent atomic write with required confidential string fields and a public result")
 	}

@@ -41,7 +41,7 @@ func (g *Gateway) InvokeNative(ctx context.Context, r Request, parent string) (*
 		return nil, contracts.Problem("not_found")
 	}
 	b, err := executionplan.Decode(raw, entry.Definition)
-	if err != nil || b.Plan.Mode != "workflow" {
+	if err != nil || b.Plan.Mode != "workflow" || b.Plan.OwnedWorkflow {
 		return nil, contracts.Problem("forbidden")
 	}
 	native := contracts.DefaultExecutionBinding(entry.Definition)
@@ -96,6 +96,9 @@ func (g *Gateway) CompleteWorkflowPlan(ctx context.Context, parent, nativeInvoca
 	var b contracts.ExecutionBinding
 	if err = json.Unmarshal(raw, &b); err != nil {
 		return err
+	}
+	if b.Plan.OwnedWorkflow {
+		return contracts.Problem("forbidden")
 	}
 	entry, ok := g.registry.Resolve(b.Plan.CapabilityID, b.Plan.CapabilityVersion)
 	if !ok {

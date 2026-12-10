@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { chooseOption } from "@/test/choose-option";
 import { readFileSync } from "node:fs";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
@@ -142,8 +143,8 @@ beforeEach(() => {
   api.execute.mockReset();
   api.read.mockImplementation(
     async (name: string, input: { page?: number; pageSize?: number }) => {
-      if (name === "application.runtime.list")
-        return { items: [mailDefinition] };
+      if (name === "navigation.menu.read")
+        return runtimeNavigationFixture([mailDefinition]);
       if (name === "mail.mailbox.list") return { items: [mailbox] };
       if (name === "mail.delivery.list") return { items: [delivery] };
       if (name === "mail.message.unread.count") {

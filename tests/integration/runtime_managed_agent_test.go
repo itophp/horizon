@@ -75,8 +75,8 @@ func TestRuntimeManagedAgentProjectSceneUsesPublishedBinding(t *testing.T) {
 	call("application.runtime.installation.upgrade", map[string]any{
 		"pluginId": "com.horizon.projects", "version": "2.0.5", "revision": installation["revision"],
 	})
-	project := call("project.create", map[string]any{"code": "MANAGED-AI", "name": "Managed Agent scene"})["id"]
-	otherProject = call("project.create", map[string]any{"code": "OTHER-AI", "name": "Other project"})["id"].(float64)
+	project := createProjectFixture(t, root, map[string]any{"code": "MANAGED-AI", "name": "Managed Agent scene"}, "managed-ai-project").Data.(map[string]any)["id"]
+	otherProject = createProjectFixture(t, root, map[string]any{"code": "OTHER-AI", "name": "Other project"}, "other-ai-project").Data.(map[string]any)["id"].(float64)
 	call("project.task.create", map[string]any{"projectId": project, "title": inScope, "description": private})
 	call("project.task.create", map[string]any{"projectId": otherProject, "title": outOfScope})
 	saveAIConfig(t, root, 0, map[string]any{

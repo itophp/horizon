@@ -61,12 +61,24 @@ type Agent struct {
 	Output *contracts.Schema `json:"output,omitempty"`
 }
 type Definition struct {
-	FreshContext bool              `json:"freshContext,omitempty"`
-	ResultStep   string            `json:"resultStep,omitempty"`
-	Name         string            `json:"name"`
-	Version      string            `json:"version"`
-	Input        *contracts.Schema `json:"input"`
-	Steps        []Step            `json:"steps"`
+	FreshContext       bool                 `json:"freshContext,omitempty"`
+	ResultStep         string               `json:"resultStep,omitempty"`
+	Result             map[string]Mapping   `json:"result,omitempty"`
+	ResultAlternatives map[string][]Mapping `json:"resultAlternatives,omitempty"`
+	SuccessEvents      []SuccessEvent       `json:"successEvents,omitempty"`
+	Name               string               `json:"name"`
+	Version            string               `json:"version"`
+	Input              *contracts.Schema    `json:"input"`
+	Steps              []Step               `json:"steps"`
+}
+
+// SuccessEvent explicitly selects the non-sensitive step outputs included in a
+// capability's success event. Payload fields never default to the full result.
+type SuccessEvent struct {
+	Type          string             `json:"type"`
+	AggregateType string             `json:"aggregateType"`
+	AggregateID   Mapping            `json:"aggregateId"`
+	Payload       map[string]Mapping `json:"payload,omitempty"`
 }
 
 const (

@@ -1,6 +1,6 @@
--- name: ExecutionSeedDirect :exec
-INSERT INTO cap_execution_plans(tenant_id,plan_id,version,capability,capability_version,name,mode,implementation_ref,contract_hash,status,created_by,published_by,published_at)
-VALUES('', $1,1,$2,$3,$4,'direct',$5,$6,'published',0,0,now()) ON CONFLICT DO NOTHING;
+-- name: ExecutionSeedDefault :execrows
+INSERT INTO cap_execution_plans(tenant_id,plan_id,version,capability,capability_version,name,mode,implementation_ref,contract_hash,status,created_by,published_by,published_at,workflow_hash)
+VALUES('', $1,1,$2,$3,$4,$5,$6,$7,'published',0,0,now(),$8) ON CONFLICT DO NOTHING;
 
 -- name: ExecutionGetPlan :one
 SELECT tenant_id,plan_id,version,capability,capability_version,name,mode,implementation_ref,contract_hash,status,created_by,created_at,published_by,published_at,workflow_hash
@@ -69,6 +69,32 @@ UPDATE cap_execution_records SET run_id=$4 WHERE tenant_id=$1 AND account_id=$2 
 
 -- name: ExecutionCheckRun :one
 SELECT binding FROM cap_execution_records WHERE tenant_id=$1 AND account_id=$2 AND invocation_id=$3 AND run_id=$4;
+
+-- name: ExecutionOwnedWorkflow :one
+SELECT plan.binding, plan.actor_context, call.capability, call.capability_version,
+       call.origin, call.input_digest, call.correlation_id, call.causation_id,
+       call.trigger_depth, run.status AS run_status
+FROM cap_execution_records plan
+JOIN cap_invocations call ON call.tenant_id = plan.tenant_id AND call.invocation_id = plan.invocation_id
+JOIN ai_runs run ON run.tenant_id = plan.tenant_id AND run.id = plan.run_id AND run.account_id = plan.account_id
+WHERE plan.tenant_id = sqlc.arg(tenant_id) AND plan.account_id = sqlc.arg(account_id)
+  AND plan.invocation_id = sqlc.arg(invocation_id) AND run.id = sqlc.arg(run_id)::bigint
+  AND run.agent = 'orchestration' AND call.account_id = plan.account_id AND call.status = 'executing'
+  AND call.identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
+  AND run.identity_binding_id IS NOT DISTINCT FROM call.identity_binding_id
+  AND call.machine_credential_id IS NULL AND call.agent_delegation_id IS NULL
+FOR SHARE OF run;
+
+-- name: ExecutionOwnedWorkflowForApproval :one
+SELECT run.id
+FROM cap_invocations child
+JOIN cap_execution_records plan ON plan.tenant_id = child.tenant_id AND plan.invocation_id = child.causation_id
+JOIN ai_runs run ON run.tenant_id = plan.tenant_id AND run.id = plan.run_id AND run.account_id = plan.account_id
+WHERE child.tenant_id = sqlc.arg(tenant_id) AND child.account_id = sqlc.arg(account_id)
+  AND child.invocation_id = sqlc.arg(invocation_id) AND plan.account_id = child.account_id
+  AND child.origin IN ('workflow', 'capability') AND run.agent = 'orchestration'
+  AND plan.binding #>> '{plan,ownedWorkflow}' = 'true'
+  AND child.idempotency_key LIKE ('orch:' || run.id::text || ':%');
 
 -- name: ExecutionRootForRun :one
 SELECT invocation_id FROM cap_execution_records WHERE tenant_id=$1 AND account_id=$2 AND run_id=$3;

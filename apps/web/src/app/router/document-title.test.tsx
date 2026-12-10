@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { act, render } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
@@ -19,7 +20,7 @@ it("updates the title for static routes, Runtime pages, and language changes", a
         element: (
           <RouteDocumentTitle
             productName="Example CAM"
-            applications={applications}
+            routes={runtimeNavigationFixture(applications).routes}
           />
         ),
         children: [

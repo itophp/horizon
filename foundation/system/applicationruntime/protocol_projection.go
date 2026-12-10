@@ -16,6 +16,14 @@ func canOpenRuntime(principal *identity.Principal, permission string) bool {
 		principal.Can(permission)
 }
 
+func (m *Module) protocolProviderVisible(provider ar.Provider, principal *identity.Principal) bool {
+	if principal.ActingOrganization.OrganizationID != 0 &&
+		!slices.Contains(m.Definitions[provider.Capability.Name+"@"+provider.Capability.Version].Tags, contracts.OrganizationScopedTag) {
+		return false
+	}
+	return (provider.Permission == "" && ar.PublicSystemProvider(provider.Adapter)) || canOpenRuntime(principal, provider.Permission)
+}
+
 // projectProtocol removes pages whose page or provider permission is not
 // granted. The frontend is only a presentation gate; every provider and event
 // still passes through the Gateway with the current principal.
@@ -24,11 +32,7 @@ func (m *Module) projectProtocol(source ar.ApplicationV3, principal *identity.Pr
 	providers := []ar.Provider{}
 	allowedProviders := map[string]bool{}
 	for _, provider := range protocol.Providers {
-		if principal.ActingOrganization.OrganizationID != 0 &&
-			!slices.Contains(m.Definitions[provider.Capability.Name+"@"+provider.Capability.Version].Tags, contracts.OrganizationScopedTag) {
-			continue
-		}
-		if (provider.Permission == "" && ar.PublicSystemProvider(provider.Adapter)) || canOpenRuntime(principal, provider.Permission) {
+		if m.protocolProviderVisible(provider, principal) {
 			providers = append(providers, provider)
 			allowedProviders[provider.ID] = true
 		}

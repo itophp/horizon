@@ -170,6 +170,9 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		request.IdempotencyKey = ""
 	}
 	definition := entry.Definition
+	if _, owned := definition.WorkflowExecutorRef(); owned && (g.identity == nil || p.Account.ID < 1 || p.MachineCredentialID() != "" || p.AgentDelegationID() != "") {
+		return nil, contracts.Problem("forbidden")
+	}
 	if p.IsAnonymous() {
 		if !definition.AllowsAnonymous() {
 			return nil, contracts.Problem("not_found")
@@ -314,6 +317,9 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	if len(definition.RowFilterAttributes) > 0 && request.executionBinding.Plan.Mode != "direct" {
 		return nil, contracts.Problem("forbidden")
 	}
+	if err := checkOwnedWorkflowStepBinding(ctx, request.executionBinding); err != nil {
+		return nil, err
+	}
 	if p.MachineCredentialID() != "" && request.executionBinding.Plan.Mode != "direct" &&
 		(request.executionBinding.Plan.Mode != "workflow" || insideWorkflow) {
 		return nil, contracts.Problem("forbidden")
@@ -407,7 +413,7 @@ func (g *Gateway) replay(ctx context.Context, p *identity.Principal, definition 
 			}
 		}
 		result.EventIDs = stored.EventIDs
-	case contracts.StatusFailed:
+	case contracts.StatusFailed, contracts.StatusCancelled:
 		result.ErrorCode = row.ErrorCode
 		if len(row.Result) > 0 {
 			var stored storedResult
@@ -647,7 +653,11 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 	if secureInput == nil && resumed.authorizationOrigin == contracts.OriginAgent {
 		ctx = WithModelContext(ctx)
 	}
-	if err = g.checkEntry(ctx, dbgen.New(g.pool), requester, entry, resumed, false); err != nil {
+	ctx, err = g.restoreOwnedWorkflowStep(ctx, requester, card.InvocationID, trace.CausationID)
+	if err == nil {
+		err = g.checkEntry(ctx, dbgen.New(g.pool), requester, entry, resumed, false)
+	}
+	if err != nil {
 		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, contracts.Code(err))
 		if finishErr := g.finishFailure(ctx, p.TenantID, card.InvocationID, err, 0); finishErr != nil {
 			return nil, finishErr

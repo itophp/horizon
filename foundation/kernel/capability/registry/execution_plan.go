@@ -2,7 +2,7 @@ package registry
 
 import "horizon/foundation/kernel/capability/contracts"
 
-// ResolveExecution resolves a contract and its deployment-owned Direct plan
+// ResolveExecution resolves a contract and its deployment-owned default plan
 // together. Unknown names/versions fail closed exactly like Resolve. Tenant
 // overrides live in kernel/executionplan; this catalog exposes only the
 // deployment fallback and never owns mutable runtime bindings.

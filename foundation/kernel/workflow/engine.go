@@ -27,6 +27,7 @@ type Engine struct {
 	gateway       *gateway.Gateway
 	registry      *registry.Registry
 	definitions   map[string]Definition
+	owners        map[string]contracts.Definition
 	graphs        []spec.GraphDefinition
 	graphWrappers map[string]bool
 	mu            sync.Mutex
@@ -91,11 +92,8 @@ func NewWithGraphs(core *governance.Core, definitions []Definition, graphs []spe
 	return e
 }
 func (e *Engine) Attach(g *gateway.Gateway, r *registry.Registry) error {
-	if e.err != nil {
-		return e.err
-	}
-	if g != nil {
-		g.AttachWorkflowPlans(e)
+	if err := e.ValidateOwnedCapabilities(r); err != nil {
+		return err
 	}
 	e.gateway = g
 	e.registry = r
@@ -107,12 +105,45 @@ func (e *Engine) Attach(g *gateway.Gateway, r *registry.Registry) error {
 			return fmt.Errorf("%s@%s: %w", d.Name, d.Version, err)
 		}
 	}
+	if g != nil {
+		g.AttachWorkflowPlans(e)
+	}
+	return nil
+}
+
+// ValidateOwnedCapabilities resolves and validates registered workflow owners.
+// The runtime and offline catalog tools use the same frozen definitions.
+func (e *Engine) ValidateOwnedCapabilities(r *registry.Registry) error {
+	if e.err != nil {
+		return e.err
+	}
+	if err := r.Err(); err != nil {
+		return err
+	}
+	e.owners = map[string]contracts.Definition{}
+	for _, target := range r.All() {
+		ref, owned := target.WorkflowExecutorRef()
+		if !owned {
+			continue
+		}
+		d, exists := e.definitions[ref]
+		if !exists || e.graphWrappers[ref] || d.Hash() != target.WorkflowHash {
+			return fmt.Errorf("capability %s workflow %s: fixed definition is absent or changed", target.Key(), ref)
+		}
+		if prior, exists := e.owners[ref]; exists {
+			return fmt.Errorf("workflow %s has conflicting capability owners %s and %s", ref, prior.Key(), target.Key())
+		}
+		if err := d.ValidateCapability(target, r, e.graphs); err != nil {
+			return err
+		}
+		e.owners[ref] = target
+	}
 	return nil
 }
 func (e *Engine) Definitions() []map[string]any {
 	out := []map[string]any{}
 	for _, d := range e.definitions {
-		if planOnly(d) || e.graphWrappers[d.Name+"@"+d.Version] {
+		if e.privateWorkflow(d) || planOnly(d) || e.graphWrappers[d.Name+"@"+d.Version] {
 			continue
 		}
 		out = append(out, map[string]any{"name": d.Name, "version": d.Version, "hash": d.Hash(), "inputSchema": d.Input.JSON()})
@@ -126,9 +157,9 @@ func (e *Engine) Definitions() []map[string]any {
 // StartTx only enqueues infrastructure state. It never invokes business nodes
 // in the transaction; Gateway commits the accepted event with the run header.
 func (e *Engine) StartTx(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	return e.startTx(ctx, tx, in, "")
+	return e.startTx(ctx, tx, in, runStandalone, "")
 }
-func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, planResult string) (contracts.Output, error) {
+func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, kind runKind, planResult string) (contracts.Output, error) {
 	if e.gateway == nil {
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
@@ -142,7 +173,7 @@ func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, pla
 	if !ok {
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
-	if planResult == "" && (planOnly(d) || e.graphWrappers[d.Name+"@"+d.Version]) {
+	if kind == runStandalone && (e.privateWorkflow(d) || planOnly(d) || e.graphWrappers[d.Name+"@"+d.Version]) {
 		return contracts.Output{}, contracts.Invalid("planEntry", "", "")
 	}
 	args, ok := in["input"].(map[string]any)
@@ -181,6 +212,11 @@ func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, pla
 		return contracts.Output{}, err
 	}
 	sources := map[string]bool{}
+	if kind == runCapabilityOwned {
+		if owner := e.owners[name+"@"+version]; owner.Installation != "" {
+			sources[owner.Installation] = true
+		}
+	}
 	for _, step := range d.Steps {
 		keys := e.stepCapabilities(step)
 		for _, key := range keys {
@@ -217,7 +253,7 @@ func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, pla
 		}
 	}
 	m := manifest{
-		PlanResult: planResult, AuthorityStamp: stamp, Format: 1, Definition: d, Hash: d.Hash(), Input: args,
+		RunKind: kind, PlanResult: planResult, AuthorityStamp: stamp, Format: 1, Definition: d, Hash: d.Hash(), Input: args,
 		PlanCapability: meta.Capability + "@" + meta.Version,
 		Correlation:    meta.CorrelationID, Parent: meta.InvocationID, Depth: meta.Depth + 1,
 		MachineCredentialID: p.MachineCredentialID(), AgentDelegationID: p.AgentDelegationID(),
@@ -390,9 +426,9 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 	if !ok {
 		return fail(contracts.Problem("unavailable"))
 	}
-	var m manifest
-	if json.Unmarshal(raw, &m) != nil || m.Format != 1 || m.Hash != m.Definition.Hash() {
-		return fail(contracts.Invalid("workflow_manifest_invalid", "", ""))
+	m, err := loadManifest(raw)
+	if err != nil {
+		return fail(err)
 	}
 	p, err := e.workflowPrincipal(ctx, row.TenantID, row.AccountID, row.IdentityBindingID, m)
 	if err != nil {
@@ -403,11 +439,22 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 	if !ok || currentDef.Hash() != m.Hash {
 		return fail(contracts.Problem("version_mismatch"))
 	}
-	if m.PlanResult == "" && !p.Can("orchestration.workflow.run") {
+	if m.kind() == runStandalone && (e.privateWorkflow(currentDef) || !p.Can("orchestration.workflow.run")) {
 		return fail(contracts.Problem("forbidden"))
 	}
-	if m.PlanResult != "" {
+	if m.kind() == runReplacement && e.privateWorkflow(currentDef) {
+		return fail(contracts.Problem("forbidden"))
+	}
+	if m.kind() != runStandalone {
 		ctx = gateway.WithTaskReference(ctx, gateway.TaskReference{RunID: state.ID, TenantID: state.Tenant, AccountID: state.Account, IdentityBindingID: row.IdentityBindingID})
+	}
+	if m.kind() == runCapabilityOwned {
+		if err = e.checkOwnedManifest(m); err != nil {
+			return fail(err)
+		}
+		if err = e.gateway.AuthorizeOwnedWorkflow(ctx, m.Parent, m.Input); err != nil {
+			return fail(err)
+		}
 	}
 	if m.Definition.FreshContext {
 		stamp, e := authorityStamp(ctx, q, p)
@@ -458,6 +505,20 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 		return fail(err)
 	}
 
+	if m.kind() == runCapabilityOwned {
+		data, events, err := ownedResult(m.Definition, values)
+		if err != nil {
+			return fail(err)
+		}
+		if err = e.completeOwnedRun(ctx, row, m, data, events); err != nil {
+			var rejected *contracts.Error
+			if errors.As(err, &rejected) {
+				return fail(err)
+			}
+			return err
+		}
+		return nil
+	}
 	if m.PlanResult == "graph:result" {
 		data, ok := values["result"].(map[string]any)
 		if !ok {
@@ -521,7 +582,7 @@ func (e *Engine) execute(ctx context.Context, row dbgen.OrchCandidatesRow) error
 
 func (e *Engine) workflowPrincipal(ctx context.Context, tenant string, accountID int64, binding string, m manifest) (*identity.Principal, error) {
 	if m.MachineCredentialID != "" {
-		if binding != "" || m.PlanResult == "" {
+		if binding != "" || m.kind() != runReplacement {
 			return nil, contracts.Problem("forbidden")
 		}
 		return e.Core.Identity.PrincipalForMachineInvocation(ctx, tenant, accountID, m.MachineCredentialID, m.AgentDelegationID)
@@ -534,7 +595,7 @@ func (e *Engine) ActivationSources(in contracts.Input) ([]contracts.Activation, 
 	name, _ := in["flow"].(string)
 	version, _ := in["version"].(string)
 	d, ok := e.definitions[name+"@"+version]
-	if !ok {
+	if !ok || e.privateWorkflow(d) {
 		return nil, contracts.Problem("not_found")
 	}
 	out := []contracts.Activation{}

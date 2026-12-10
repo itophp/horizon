@@ -187,7 +187,23 @@ func entrySources(entry registry.Entry, input contracts.Input) ([]contracts.Acti
 	return refs, nil
 }
 func (g *Gateway) checkEntry(ctx context.Context, q *dbgen.Queries, p *identity.Principal, entry registry.Entry, request Request, lock bool) error {
+	if step, ok := ctx.Value(ownedWorkflowStepKey{}).(ownedWorkflowStep); ok {
+		owner, err := g.authorizeOwnedWorkflow(ctx, q, p, step, lock, false, nil)
+		if err != nil {
+			return err
+		}
+		if request.CausationID == step.parent && slices.Contains(entry.Definition.Tags, "internal-only") {
+			if err := checkOwnedPrivateStep(owner.entry.Definition, step.input, entry.Definition, request.Input); err != nil {
+				return err
+			}
+		}
+	}
+	return g.checkOwnEntry(ctx, q, p, entry, request, lock)
+}
+
+func (g *Gateway) checkOwnEntry(ctx context.Context, q *dbgen.Queries, p *identity.Principal, entry registry.Entry, request Request, lock bool) error {
 	definition := entry.Definition
+	_, owned := definition.WorkflowExecutorRef()
 	if p.IsAnonymous() {
 		if _, err := q.IAMActiveAnonymousWorkspace(ctx, p.TenantID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -228,7 +244,7 @@ func (g *Gateway) checkEntry(ctx context.Context, q *dbgen.Queries, p *identity.
 			}
 		}
 	}
-	if g.identity != nil && p.Account.ID != 0 && !strings.HasPrefix(definition.Name, "identity.policy.") {
+	if g.identity != nil && p.Account.ID != 0 && (owned || !strings.HasPrefix(definition.Name, "identity.policy.")) {
 		if lock {
 			if err := q.IAMPolicyReadLock(ctx, p.TenantID); err != nil {
 				return contracts.Problem("unavailable")
@@ -264,6 +280,13 @@ func (g *Gateway) checkEntry(ctx context.Context, q *dbgen.Queries, p *identity.
 				return contracts.Problem("unavailable")
 			}
 			return contracts.Problem("forbidden")
+		}
+		if owned {
+			createsOwn := slices.Contains(definition.Tags, contracts.TagCreatesOwnedResource) &&
+				decision.Constraint.ActingOrganizationID == 0 && decision.Constraint.OwnID == p.Account.ID
+			if !createsOwn && !g.identity.AllowsWorkflowResource(ctx, q, decision.Constraint, definition.Entity, authorization.ResourceID) {
+				return contracts.Problem("forbidden")
+			}
 		}
 		if request.authorization != nil {
 			*request.authorization = decision

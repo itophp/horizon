@@ -18,6 +18,7 @@ func SpecificationSchema() (*js.Schema, error) {
 	types := map[string]reflect.Type{
 		"GraphReference": reflect.TypeFor[GraphReference](), "Mapping": reflect.TypeFor[Mapping](), "Poll": reflect.TypeFor[Poll](), "Agent": reflect.TypeFor[Agent](),
 		"Compensation": reflect.TypeFor[Compensation](), "Step": reflect.TypeFor[Step](), "When": reflect.TypeFor[When](),
+		"SuccessEvent": reflect.TypeFor[SuccessEvent](),
 	}
 	for name, t := range types {
 		refs[t] = &js.Schema{Type: "object", Ref: "#/$defs/" + name}
@@ -78,6 +79,9 @@ func SpecificationSchema() (*js.Schema, error) {
 	mapping := root.Defs["Mapping"]
 	mapping.Properties["from"].MinLength = integer(1)
 	mapping.Properties["field"].MinLength = integer(1)
+	event := root.Defs["SuccessEvent"]
+	event.Properties["type"].MinLength = integer(1)
+	event.Properties["aggregateType"].MinLength = integer(1)
 	step := root.Defs["Step"]
 	step.Properties["id"].Pattern = IdentifierPattern
 	step.Properties["id"].Not = &js.Schema{Const: constant("input")}

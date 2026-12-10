@@ -230,6 +230,14 @@ func (s *Service) evaluateAuthorization(ctx context.Context, queries *dbgen.Quer
 type ResourceAttributes struct {
 	Values     map[string]string
 	ObservedAt time.Time
+	Access     *ResourceAccess
+}
+
+// ResourceAccess is the ownership projection for a resource loaded in its tenant.
+type ResourceAccess struct {
+	OwnerAccountID int64
+	OrganizationID int64
+	DepartmentID   int64
 }
 
 type ResourceAttributeProvider func(context.Context, *dbgen.Queries, string, int64) (ResourceAttributes, error)
@@ -259,18 +267,37 @@ func (s *Service) authorizationResourceResolver(ctx context.Context, q *dbgen.Qu
 }
 
 func (s *Service) resourceAttributeValues(ctx context.Context, q *dbgen.Queries, tenant, resource string, id int64) map[string]string {
+	return s.loadResourceAttributes(ctx, q, tenant, resource, id).Values
+}
+
+// AllowsWorkflowResource checks the scope of a workflow-backed capability whose
+// parent has no repository handler to apply the scope to the selected record.
+func (s *Service) AllowsWorkflowResource(ctx context.Context, q *dbgen.Queries, scope Scope, resource string, id int64) bool {
+	if scope.All {
+		return true
+	}
+	access := s.loadResourceAttributes(ctx, q, scope.TenantID, resource, id).Access
+	if access == nil || (scope.ActingOrganizationID != 0 && scope.ActingOrganizationID != access.OrganizationID) {
+		return false
+	}
+	return (scope.OwnID != 0 && scope.OwnID == access.OwnerAccountID) ||
+		(access.OrganizationID != 0 && slices.Contains(scope.OrgIDs, access.OrganizationID)) ||
+		(access.DepartmentID != 0 && slices.Contains(scope.DeptIDs, access.DepartmentID))
+}
+
+func (s *Service) loadResourceAttributes(ctx context.Context, q *dbgen.Queries, tenant, resource string, id int64) ResourceAttributes {
 	provider := s.resourceAttributes[resource]
 	if provider == nil || id <= 0 {
-		return nil
+		return ResourceAttributes{}
 	}
 	providerCtx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
 	defer cancel()
 	result, err := provider(providerCtx, q, tenant, id)
 	elapsed := time.Since(result.ObservedAt)
 	if err != nil || providerCtx.Err() != nil || elapsed < 0 || elapsed > 30*time.Second {
-		return nil
+		return ResourceAttributes{}
 	}
-	return result.Values
+	return result
 }
 
 func validAuthorizationAttribute(attribute string) bool {

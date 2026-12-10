@@ -55,8 +55,12 @@ func loadCatalogKind(kind string) (catalog, *registry.Registry, error) {
 		}
 	}
 	var r *registry.Registry
+	var registration app.Registration
+	if kind != "graph" {
+		registration = deployment.Register(nil)
+	}
 	if kind == "" || kind == "workflow" {
-		for _, d := range deployment.WorkflowDefinitions() {
+		for _, d := range registration.WorkflowDefinitions() {
 			result.Items = append(result.Items, item{Kind: "workflow", ID: d.Name, Version: d.Version, Description: fmt.Sprintf("Workflow %s with %d steps and a declared input contract.", d.Name, len(d.Steps)), Definition: d})
 		}
 	}
@@ -66,7 +70,6 @@ func loadCatalogKind(kind string) (catalog, *registry.Registry, error) {
 		}
 	}
 	if kind != "workflow" && kind != "graph" {
-		registration := deployment.Register(nil)
 		entries := (app.CapabilityModules{Registration: registration}).Entries()
 		r = registry.New(entries)
 		if err := r.Err(); err != nil {

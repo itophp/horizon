@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
@@ -24,8 +25,8 @@ var projectTransitions = map[string][]string{
 
 func (m *Module) createProject(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	code, name := text(in, "code"), text(in, "name")
-	if code == "" {
-		return contracts.Output{}, contracts.Invalid("required", "code", "")
+	if err := validateProjectCode(code); err != nil {
+		return contracts.Output{}, err
 	}
 	if name == "" {
 		return contracts.Output{}, contracts.Invalid("required", "name", "")
@@ -62,6 +63,16 @@ func (m *Module) createProject(ctx context.Context, q *dbgen.Queries, p *identit
 			"projectId": id, "code": code, "name": name, "ownerId": p.Account.ID,
 		}),
 	}, nil
+}
+
+func validateProjectCode(code string) error {
+	if code == "" {
+		return contracts.Invalid("required", "code", "")
+	}
+	if strings.ContainsFunc(code, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		return contracts.Invalid("projectCodeContainsHan", "code", "")
+	}
+	return nil
 }
 
 func (m *Module) getProject(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {

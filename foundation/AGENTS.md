@@ -127,7 +127,7 @@ Runtime 定义存储见 [数据库版本实施记录](../docs/application-runtim
 
 ## 执行方案管理
 
-`system/executionplans` 按 docs/security.md 实施独立正式权限、目标权限、风险审批和租户/本人隔离；绑定 revision、历史及 Outbox 同事务。Workflow/Graph 仅引用固定注册版本，受理原子写调用/运行/检查点并固定方案；Native 校验原 invocation/runId，Native/Pinned 均走完整 Gateway。只投影成功 Native 结果，不重复事件；恢复不读取新绑定。事务校验复用 Queries，不借池连接或调 Gateway。模板限制见 docs/capability-flexible-orchestration-implementation.md（链接从仓库根解析）。
+`system/executionplans` 遵循 docs/security.md 的权限、审批与隔离规则。绑定、历史及 Outbox 同事务。受理时原子固定调用、运行、检查点和已注册方案，恢复沿用原方案。替代方案取经 Gateway 校验的 Native 结果。Workflow 能力按自身权限受理与复查，按流程声明映射结果与成功事件。事务复用 Queries，禁止跨连接或调用 Gateway。
 
 ## 底座评审重点
 

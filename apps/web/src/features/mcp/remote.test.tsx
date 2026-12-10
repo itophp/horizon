@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -49,7 +50,8 @@ vi.mock("@/lib/capabilities", async (original) => ({
   },
   runtimeApplication: async () => collaboration,
   runtimeRead: async (name: string) => {
-    if (name === "application.runtime.list") return { items: [collaboration] };
+    if (name === "navigation.menu.read")
+      return runtimeNavigationFixture([collaboration]);
     if (name === "mcp.token.list") return api.list();
     if (name === "mcp.audit.list") return [];
     throw new Error("Unexpected read: " + name);

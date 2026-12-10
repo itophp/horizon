@@ -4,7 +4,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client/request";
-import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
+import type {
+  RuntimeApplicationV2,
+  RuntimeBootstrap,
+  RuntimeMenuItem,
+} from "@/api/generated/runtime";
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { runtimeRead } from "@/lib/capabilities";
 import { changeLanguage } from "@/i18n";
 import type { AuthenticatedProfile } from "./auth";
@@ -23,6 +28,15 @@ const projectNavigation = projects.navigation!.find((nav) =>
   ),
 )!;
 const projectKey = `${projects.id}/${projectNavigation.pageId}`;
+const aiMenu: RuntimeMenuItem = {
+  key: "platform/ai",
+  applicationId: "platform",
+  applicationLabelKey: "admin:nav.management",
+  labelKey: "ai:nav",
+  icon: "sparkles",
+  route: "/ai",
+  sort: 1,
+};
 const session: AuthenticatedProfile = {
   tenantId: "workspace-a",
   account: { id: 1, username: "demo", status: "active", isAdmin: false },
@@ -48,11 +62,21 @@ beforeEach(async () => {
 });
 
 async function saveMenusFromServer() {
-  vi.mocked(runtimeRead).mockImplementation(async (name) =>
-    name === "application.runtime.list"
-      ? { items: [projects] }
-      : { items: [{ key: "platform/ai" }, { key: projectKey }] },
-  );
+  vi.mocked(runtimeRead).mockResolvedValue({
+    ...runtimeNavigationFixture([projects]),
+    items: [
+      aiMenu,
+      {
+        key: projectKey,
+        applicationId: projects.id,
+        applicationLabelKey: projects.labelKey,
+        labelKey: projectNavigation.labelKey,
+        icon: projectNavigation.icon,
+        route: "/projects",
+        sort: 2,
+      },
+    ],
+  });
   const first = mount();
   await waitFor(() =>
     expect(readConsoleMenus(consoleMenuScope(session))).toBeDefined(),
@@ -62,13 +86,11 @@ async function saveMenusFromServer() {
 
 it("shows the saved order while the new catalog is pending and then removes a disabled app", async () => {
   await saveMenusFromServer();
-  let resolveCatalog!: (result: { items: RuntimeApplicationV2[] }) => void;
-  const catalog = new Promise<{ items: RuntimeApplicationV2[] }>((resolve) => {
+  let resolveCatalog!: (result: RuntimeBootstrap) => void;
+  const catalog = new Promise<RuntimeBootstrap>((resolve) => {
     resolveCatalog = resolve;
   });
-  vi.mocked(runtimeRead).mockImplementation(async (name) =>
-    name === "application.runtime.list" ? catalog : { items: [] },
-  );
+  vi.mocked(runtimeRead).mockReturnValue(catalog);
   const { result } = mount();
   expect(result.current.links.map((link) => link.to).slice(0, 2)).toEqual([
     "/ai",
@@ -76,7 +98,7 @@ it("shows the saved order while the new catalog is pending and then removes a di
   ]);
   expect(result.current.hasRuntimePage("/projects")).toBe(false);
 
-  await act(async () => resolveCatalog({ items: [] }));
+  await act(async () => resolveCatalog({ items: [aiMenu], routes: [] }));
   await waitFor(() =>
     expect(result.current.links.map((link) => link.to)).toEqual(["/ai"]),
   );
@@ -103,11 +125,7 @@ it("keeps the app menu isolated by account, tenant, identity binding, and author
 
 it("drops the display snapshot when the server denies access to the catalog", async () => {
   await saveMenusFromServer();
-  vi.mocked(runtimeRead).mockImplementation(async (name) => {
-    if (name === "application.runtime.list")
-      throw new ApiError("forbidden", 403);
-    return { items: [] };
-  });
+  vi.mocked(runtimeRead).mockRejectedValue(new ApiError("forbidden", 403));
   const { result } = mount();
   expect(result.current.links.some((link) => link.to === "/projects")).toBe(
     true,

@@ -20,6 +20,7 @@ type execution struct {
 	AgentTools bool
 }
 type manifest struct {
+	RunKind             runKind        `json:"runKind,omitempty"`
 	PlanResult          string         `json:"planResult,omitempty"`
 	PlanCapability      string         `json:"planCapability,omitempty"`
 	AuthorityStamp      string         `json:"authorityStamp,omitempty"`
@@ -33,6 +34,26 @@ type manifest struct {
 	MachineCredentialID string         `json:"machineCredentialId,omitempty"`
 	AgentDelegationID   string         `json:"agentDelegationId,omitempty"`
 }
+
+type runKind string
+
+const (
+	runStandalone      runKind = "standalone"
+	runReplacement     runKind = "replacement"
+	runCapabilityOwned runKind = "capability_owned"
+)
+
+func (m manifest) kind() runKind {
+	if m.RunKind != "" {
+		return m.RunKind
+	}
+	// Manifests created before the discriminator stored only the result step.
+	if m.PlanResult != "" {
+		return runReplacement
+	}
+	return runStandalone
+}
+
 type checkpointStore struct {
 	core   *governance.Core
 	q      *dbgen.Queries

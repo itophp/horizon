@@ -192,6 +192,9 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 	id := fmt.Sprint(in["planId"])
 	var version int64
 	if action == "create" {
+		if _, owned := d.WorkflowExecutorRef(); owned {
+			return contracts.Output{}, contracts.Invalid("planIncompatible", "mode", "a capability with a Go handler")
+		}
 		if !planID.MatchString(id) {
 			return contracts.Output{}, contracts.Invalid("planIdFormat", "planId", "")
 		}
@@ -262,7 +265,7 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, in contracts.Input, actio
 				return contracts.Output{}, err
 			}
 		}
-		if plan.Mode == "workflow" {
+		if plan.Mode == "workflow" && !executionplan.Plan(plan).OwnedWorkflow {
 			if m.ValidateWorkflow == nil {
 				return contracts.Output{}, contracts.Problem("unavailable")
 			}

@@ -2,7 +2,7 @@ package projects
 
 import ar "horizon/foundation/kernel/applicationruntime"
 
-func projectRuntimeForm(codeLimit int) ar.FormV2 {
+func projectRuntimeForm(codeLimit int, createVersion string) ar.FormV2 {
 	createFields := []ar.FieldV2{
 		{Name: "code", LabelKey: "projects:code", Type: "string", Component: "string", ComponentVersion: "2.0", Required: true, MinLength: 1, MaxLength: codeLimit},
 		{Name: "name", LabelKey: "projects:name", Type: "string", Component: "string", ComponentVersion: "2.0", Required: true, MinLength: 1, MaxLength: 120},
@@ -12,7 +12,7 @@ func projectRuntimeForm(codeLimit int) ar.FormV2 {
 	editFields := createFields[1:]
 	form := ar.FormV2{
 		ID: "project.form", LabelKey: "projects:heading", Tags: []string{"projects"},
-		Create: ar.Command{ActionType: "capability", Capability: ar.Ref("project.create"), Fields: createFields},
+		Create: ar.Command{ActionType: "capability", Capability: ar.CapabilityRef{Name: "project.create", Version: createVersion}, Fields: createFields},
 		Edit:   ar.Command{ActionType: "capability", Capability: ar.Ref("project.update"), Fields: editFields},
 	}
 	for _, field := range createFields {
@@ -104,12 +104,13 @@ func protocolMergePanel(metadata, panel map[string]any) map[string]any {
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
-	return runtimeApplication("2.0.6")
+	return runtimeApplication("2.0.7")
 }
 
 func runtimeApplication(version string) ar.ApplicationV2 {
 	ai := version != "2.0.0"
-	withFilters := version == "2.0.6"
+	withCreateWorkflow := version == "2.0.7"
+	withFilters := version == "2.0.6" || withCreateWorkflow
 	withAgentBinding := version == "2.0.5" || withFilters
 	withColumnManagement := version == "2.0.4" || withAgentBinding
 	withImport := version == "2.0.3" || withColumnManagement
@@ -149,7 +150,11 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 	if withImport {
 		codeLimit = *createDefinition().Input.Properties["code"].MaxLength
 	}
-	projectForm := projectRuntimeForm(codeLimit)
+	createVersion := "1.0.0"
+	if withCreateWorkflow {
+		createVersion = projectCreateVersion
+	}
+	projectForm := projectRuntimeForm(codeLimit, createVersion)
 	planForm := planRuntimeForm(members.ID)
 	taskForm, assignForm := taskRuntimeForms(plans.ID, members.ID)
 	aiEvent := func(event, capability string) ar.EventBinding {

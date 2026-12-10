@@ -50,14 +50,13 @@ func timeValue(value pgtype.Timestamptz) string {
 	return nowString(value.Time)
 }
 
-func (r *Repository) mapAccount(ctx context.Context, tenant string, row dbgen.IAMGetAccountRow) (*genidentity.AccountRecord, error) {
+func mapAccount(row dbgen.IAMGetAccountRow, roles []int64) (*genidentity.AccountRecord, error) {
 	grants, err := decodeGrants(row.Overrides)
 	if err != nil {
 		return nil, err
 	}
-	roles, err := r.q.IAMAccountRoles(ctx, dbgen.IAMAccountRolesParams{TenantID: tenant, AccountID: row.ID})
-	if err != nil {
-		return nil, err
+	if roles == nil {
+		roles = []int64{}
 	}
 	return &genidentity.AccountRecord{Memberships: []*genidentity.DepartmentMembership{}, ID: row.ID, Username: row.Username, FullName: row.FullName, Email: row.Email, Status: row.Status, IsAdmin: row.IsAdmin, Overrides: grants, RoleIds: roles, CreatedAt: timeValue(row.CreatedAt), LastLogin: timeValue(row.LastLogin)}, nil
 }
@@ -83,17 +82,35 @@ func (r *Repository) account(ctx context.Context, scope Scope, id int64) (*genid
 	if err != nil {
 		return nil, err
 	}
-	return r.mapAccount(ctx, scope.TenantID, row)
+	roles, err := r.q.IAMAccountRoles(ctx, dbgen.IAMAccountRolesParams{TenantID: scope.TenantID, AccountID: row.ID})
+	if err != nil {
+		return nil, err
+	}
+	return mapAccount(row, roles)
 }
 
-func (r *Repository) accounts(ctx context.Context, scope Scope) ([]*genidentity.AccountRecord, error) {
+func (r *Repository) accounts(ctx context.Context, scope Scope, includeRoles bool) ([]*genidentity.AccountRecord, error) {
 	rows, err := r.q.IAMListAccounts(ctx, dbgen.IAMListAccountsParams{TenantID: scope.TenantID, AllData: scope.All, OwnID: scope.OwnID})
 	if err != nil {
 		return nil, err
 	}
+	rolesByAccount := make(map[int64][]int64)
+	if includeRoles && len(rows) > 0 {
+		ids := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+		}
+		roles, err := r.q.IAMListDirectoryAccountRoles(ctx, dbgen.IAMListDirectoryAccountRolesParams{TenantID: scope.TenantID, AccountIds: ids})
+		if err != nil {
+			return nil, err
+		}
+		for _, binding := range roles {
+			rolesByAccount[binding.AccountID] = append(rolesByAccount[binding.AccountID], binding.RoleID)
+		}
+	}
 	out := make([]*genidentity.AccountRecord, 0, len(rows))
 	for _, row := range rows {
-		item, err := r.mapAccount(ctx, scope.TenantID, dbgen.IAMGetAccountRow(row))
+		item, err := mapAccount(dbgen.IAMGetAccountRow(row), rolesByAccount[row.ID])
 		if err != nil {
 			return nil, err
 		}

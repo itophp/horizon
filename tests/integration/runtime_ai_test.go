@@ -15,24 +15,7 @@ import (
 func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
 	handler, pool, _ := iamFixture(t)
 	root := loginTenantIAM(t, handler, "root-admin", "tenant-a")
-	const plugin = "com.horizon.projects"
-	upgradeProjects := func(client iamClient) {
-		t.Helper()
-		installation := invokeCapability(t, client, "application.runtime.installation.get", map[string]any{"input": map[string]any{"pluginId": plugin}})
-		current := installation.Data.(map[string]any)["installation"].(map[string]any)
-		if current["version"] != "2.0.4" {
-			upgrade := invokeCapability(t, client, "application.runtime.installation.upgrade", map[string]any{
-				"input": map[string]any{"pluginId": plugin, "version": "2.0.4", "revision": current["revision"]}, "idempotencyKey": "runtime-ai-upgrade",
-			})
-			if upgrade.Status != "succeeded" {
-				t.Fatal(upgrade)
-			}
-		}
-	}
-	upgradeProjects(root)
-	project := invokeCapability(t, root, "project.create", map[string]any{
-		"input": map[string]any{"code": "AI-SCOPE", "name": "AI scope"}, "idempotencyKey": "runtime-ai-project",
-	})
+	project := createProjectFixture(t, root, map[string]any{"code": "AI-SCOPE", "name": "AI scope"}, "runtime-ai-project")
 	id := project.Data.(map[string]any)["id"]
 	resolve := func(client iamClient) map[string]any {
 		result := invokeCapability(t, client, "application.runtime.resolve", map[string]any{"input": map[string]any{"applicationId": "projects"}})
@@ -89,7 +72,6 @@ func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := loginTenantIAM(t, handler, "ai-other-admin", "tenant-ai-other")
-	upgradeProjects(other)
 	body["runtime"] = resolve(other)
 	failed := invokeCapability(t, other, ar.AnalyzeCapability, body)
 	if failed.Status != "failed" || failed.ErrorCode != "not_found" {

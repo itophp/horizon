@@ -101,7 +101,7 @@ V3 应用继续使用 `schemaVersion: "3.0"`。新建页面和改变空间布局
 `/capabilities` 由 `builtin:capabilities@1.0.1` 的 V3 定义提供。部署迁移 00031 为现有租户写入安装记录，并为新租户登记默认安装模板，服务启动时由 Runtime reconcile 初始化发布定义。00032 将安装模板和未初始化的安装推进到 1.0.1；当前 `builtin:capabilities` 是平台基本应用，后续版本由 reconcile 自动对齐，租户不执行手动升级。系统 Provider 只接受固定适配器，复用现有 SDK 和 Gateway 的授权投影。调用记录、审批和事件绑定只保留显示所需字段。部署内置页面可声明 `authenticated` 可见范围，页面内的 Provider 和动作继续各自鉴权。
 
 
-Phase 4 起，账号、组织和权限管理页已由 `system.identity` V3 定义提供，当前部署包为 `system.identity@2.3.0`，并通过通用 `table-panel`、`page-tabs`、`tree-table-panel`、`cards-panel`、`master-detail-panel` 与表单 Workbench 渲染。原账号/组织/权限 React 页面、custom-view 贡献和旧页面路由已移除。浏览器验收覆盖账号列表与账号表单、组织/部门两个视图、角色卡片/列表与账号独立授权，实际数据分别来自 `identity.accounts.admin.read`、`identity.organizations.read`、`identity.departments.read` 和 `identity.roles.read`。
+账号、组织和权限管理页由 `system.identity` 的 V3 定义提供，通过通用 `table-panel`、`page-tabs`、`tree-table-panel`、`cards-panel`、`master-detail-panel` 与表单 Workbench 渲染。账号角色绑定在账号管理页维护。权限管理页通过 `identity.roles.read` 加载角色列表和权限矩阵，提供角色授权与角色管理两个标签。旧的账号独立授权链接转到账号管理页。
 
 项目应用使用 V3，由 `com.horizon.projects` 提供项目、计划、任务和成员页面。前端复用通用详情、表单、关联选择和分页表格，Provider、表单命令与事件调用在装配时绑定能力 Schema，执行经 Gateway。文章管理已从部署目录移除，历史文章及发布记录保留。
 

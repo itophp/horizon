@@ -10,6 +10,7 @@ import (
 )
 
 //go:embed init.sql runtime_table_columns.sql runtime_menu_orders.sql runtime_permission_versions.sql capability_anonymous_origin.sql runtime_knowledge.sql runtime_ai_observations.sql mcp_outbound.sql runtime_mcp_settings.sql runtime_mcp_toolbar.sql storage_file_department.sql workbench_conversation_deletion.sql ai_model_usage.sql notification_sender_scope.sql runtime_ai_usage.sql
+//go:embed runtime_project_create_workflow.sql
 var Files embed.FS
 
 type Options struct {
@@ -76,7 +77,7 @@ func Initialize(ctx context.Context, url string, options Options) (bool, error) 
 }
 
 func applySchemaUpdates(ctx context.Context, tx pgx.Tx) error {
-	for _, name := range []string{"runtime_table_columns.sql", "runtime_menu_orders.sql", "runtime_permission_versions.sql", "capability_anonymous_origin.sql", "runtime_knowledge.sql", "runtime_ai_observations.sql", "mcp_outbound.sql", "runtime_mcp_settings.sql", "runtime_mcp_toolbar.sql", "storage_file_department.sql", "workbench_conversation_deletion.sql", "ai_model_usage.sql", "notification_sender_scope.sql", "runtime_ai_usage.sql"} {
+	for _, name := range []string{"runtime_table_columns.sql", "runtime_menu_orders.sql", "runtime_permission_versions.sql", "capability_anonymous_origin.sql", "runtime_knowledge.sql", "runtime_ai_observations.sql", "mcp_outbound.sql", "runtime_mcp_settings.sql", "runtime_mcp_toolbar.sql", "storage_file_department.sql", "workbench_conversation_deletion.sql", "ai_model_usage.sql", "notification_sender_scope.sql", "runtime_ai_usage.sql", "runtime_project_create_workflow.sql"} {
 		sql, err := Files.ReadFile(name)
 		if err != nil {
 			return err

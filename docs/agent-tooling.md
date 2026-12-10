@@ -108,6 +108,6 @@ Runtime 数据库版本与设计 Agent 改动同时核对 [数据库定义实施
 
 执行方案管理从 `system/executionplans` 与 `kernel/executionplan` 进入，遵循 feature-development、capability-composition、database-change、entity-model、security 与 quality-gates；管理动作仍注册在共享 CapabilityModules，不能另开业务 REST 或绕过 Gateway。当前支持 Direct、注册 Workflow 和只读 Graph 的持久化、发布及租户绑定，管理页从能力目录进入，采用 web-development、application-runtime 选型及 i18n Skill；预检只检查结构，在线 DSL 保存及灰度后续范围见 [实施记录](capability-flexible-orchestration-implementation.md)。
 
-从需求到 Capability Orchestration Center 的标准交付按 [能力与执行方案开发闭环](agent-workflow.md#能力与执行方案开发闭环)：feature-development 路由，capability-composition 决定能力边界及 Direct/Workflow/Graph 方案，quality-gates 核对解析、生效、版本固定与回滚；默认 Direct 不重复建方案，代码交付不自动切换运行环境 Binding。
+从需求到 Capability Orchestration Center 的标准交付按 [能力与执行方案开发闭环](agent-workflow.md#能力与执行方案开发闭环) 执行。feature-development 路由任务，capability-composition 决定能力边界和执行方式，quality-gates 核对方案解析、版本固定与回滚。Go Handler 派生默认 Direct，使用 `workflow:<name>@<version>` 的具名能力派生默认 Workflow。两种默认方案由部署声明生成，租户替代方案沿用单独的发布与绑定流程。具名 Workflow 能力的注册示例见 [用 Workflow 实现具名能力](agent-workflow.md#用-workflow-实现具名能力)。
 
 UI 设计与视觉评审使用 [baseline-ui-design](../.agents/skills/baseline-ui-design/SKILL.md)，执行 [生成标准](runtime-ui-generation.md)；与 Runtime 选型、前端实现和质量门禁分工。

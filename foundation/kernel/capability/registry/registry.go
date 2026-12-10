@@ -4,6 +4,7 @@
 package registry
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strconv"
@@ -25,10 +26,11 @@ type Entry struct {
 
 // Registry is an immutable catalog built at process start.
 type Registry struct {
-	byKey  map[string]Entry
-	byName map[string][]string
-	tools  map[string]string
-	err    error
+	byKey                map[string]Entry
+	byName               map[string][]string
+	tools                map[string]string
+	privateWorkflowSteps map[string]bool
+	err                  error
 
 	declared       map[string]contracts.Entity
 	entityProblems []string
@@ -37,16 +39,23 @@ type Registry struct {
 // New validates and freezes the catalog. A catalog that cannot execute every
 // declared capability is a startup error, never a request time surprise.
 func New(entries []Entry) *Registry {
-	r := &Registry{byKey: map[string]Entry{}, byName: map[string][]string{}, tools: map[string]string{}}
+	r := &Registry{
+		byKey: map[string]Entry{}, byName: map[string][]string{}, tools: map[string]string{},
+		privateWorkflowSteps: map[string]bool{},
+	}
 	for _, entry := range entries {
 		definition := entry.Definition.Normalized()
 		entry.Definition = definition
 		if err := definition.Validate(); err != nil {
-			r.err = err
+			r.err = fmt.Errorf("capability %s: %w", definition.Key(), err)
 			return r
 		}
 		if !entry.Handler.Matches(definition) {
-			r.err = contracts.Invalid("handlerMismatch", "", "")
+			r.err = fmt.Errorf("capability %s: %w", definition.Key(), contracts.Invalid("handlerMismatch", "executor", "one Go handler or one workflow"))
+			return r
+		}
+		if ref, owned := definition.WorkflowExecutorRef(); owned && !definition.HasResolvedWorkflow() {
+			r.err = fmt.Errorf("capability %s workflow %s: %w", definition.Key(), ref, contracts.Invalid("planHash", "executor", "registered workflow version and digest"))
 			return r
 		}
 		if definition.AllowsAnonymous() && !definition.ReadOnly && entry.Handler.ExecuteTx == nil {
@@ -57,7 +66,7 @@ func New(entries []Entry) *Registry {
 		entry.Definition.SecureInputFields = slices.Clone(definition.SecureInputFields)
 		entry.Definition.RowFilterAttributes = slices.Clone(definition.RowFilterAttributes)
 		if _, exists := r.byKey[definition.Key()]; exists {
-			r.err = contracts.Invalid("capabilityDuplicate", "", "")
+			r.err = fmt.Errorf("capability %s: %w", definition.Key(), contracts.Invalid("capabilityDuplicate", "", ""))
 			return r
 		}
 		// Multiple versions of one capability share a tool name; different
@@ -94,6 +103,9 @@ func New(entries []Entry) *Registry {
 			if !exists || parent.Definition.Layer != contracts.LayerOrchestration {
 				r.err = contracts.Invalid("parentOrchestration", "", "")
 				return r
+			}
+			if _, owned := parent.Definition.WorkflowExecutorRef(); owned {
+				r.privateWorkflowSteps[entry.Definition.Key()] = true
 			}
 		} else if len(parents) != 0 {
 			r.err = contracts.Invalid("unexpectedParent", "", "")
@@ -143,10 +155,14 @@ func (r *Registry) All() []contracts.Definition {
 // Discover returns the newest version of every capability the caller may use.
 // Old versions stay resolvable for running instances but are not offered again.
 func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
+	return r.discover(caller, func(d contracts.Definition) bool { return !r.privateWorkflowSteps[d.Key()] })
+}
+
+func (r *Registry) discover(caller contracts.Caller, include func(contracts.Definition) bool) []contracts.Definition {
 	out := []contracts.Definition{}
 	seen := map[string]bool{}
 	for _, definition := range r.All() {
-		if seen[definition.Name] {
+		if seen[definition.Name] || !include(definition) {
 			continue
 		}
 		seen[definition.Name] = true
@@ -160,9 +176,9 @@ func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
 // DiscoverAutomated is the shared tool catalog for automated callers. Source
 // restrictions remain enforced by the Gateway even if a caller knows a name.
 func (r *Registry) DiscoverAutomated(caller contracts.Caller) []contracts.Definition {
-	definitions := r.Discover(caller)
-	return slices.DeleteFunc(definitions, func(d contracts.Definition) bool {
-		return d.AllowsAnonymous() || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only")
+	return r.discover(caller, func(d contracts.Definition) bool {
+		return d.AllowsOrigin(contracts.OriginAgent) && !d.AllowsAnonymous() &&
+			!slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only")
 	})
 }
 

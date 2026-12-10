@@ -55,7 +55,7 @@
 
 - `/` 和旧地址 `/analytics` 共用默认入口逻辑。有 `assistant:use` 的账号进入 AI 工作台（`/ai`），其余进入账号安全（`/account-security`）。会话已指定应用入口时，优先使用该入口。
 
-- 合并页面用页内标签承载各自职责：组织管理 = 组织资料 / 部门，权限管理 = 角色授权 / 账号独立授权 / 角色管理，系统设置 = 系统配置 / 字段管理，Agent 协作 = MCP Server / WebMCP / WebSkills 三个标签。新增能力按归属追加标签，不要再起平行菜单项。
+- 合并页面用页内标签承载各自职责：组织管理 = 组织资料 / 部门，权限管理 = 角色授权 / 角色管理，系统设置 = 系统配置 / 字段管理，Agent 协作 = MCP Server / WebMCP / WebSkills 三个标签。账号角色绑定归账号管理。新增能力按归属追加标签，不要再起平行菜单项。
 - 标签可见性与默认标签由正式读取权限决定（organizations:read 或 departments:read、access:manage 或 roles:read、settings:read 或 dictionaries:read），前端隐藏只是体验，服务端授权不变。搜索等页内状态更新保留 URL 其他参数，避免切换标签丢失。
 - 旧路由 `/departments`、`/roles`、`/dictionaries`、`/webmcp`、`/mcp-settings` 只做重定向，不恢复页面组件；新增或调整入口时同步 WebMCP 路由清单与对应 E2E spec（只在授权范围内执行）。
 - 应用管理页 `/applications` 只展示可管理的业务应用。基本应用由部署提供、始终启用并随平台自动升级，不在页面列出；其安装、停用、卸载、升级和定义修改由服务端拒绝，前端过滤不能替代该约束。分类以服务端返回的 `base` 为准。业务应用使用生命周期命令；设计入口只出现在业务应用行内，按 `/applications/design/:applicationId` 打开单应用设计页，设计页用「设计需求 + 候选与发布 + 版本历史/部署基线/组件契约」结构，不提供全局应用下拉或顶部独立设计入口。

@@ -1,3 +1,4 @@
+import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -38,7 +39,8 @@ vi.mock("@/lib/capabilities", async (original) => ({
   ...(await original<typeof import("@/lib/capabilities")>()),
   runtimeApplication: async () => collaboration,
   runtimeRead: async (name: string) => {
-    if (name === "application.runtime.list") return { items: [collaboration] };
+    if (name === "navigation.menu.read")
+      return runtimeNavigationFixture([collaboration]);
     if (name === "mcp.token.list") return [];
     if (name === "mcp.connection.list") return { items: [], nextAfterId: 0 };
     if (name === "ai.config.read") return { entries: [], revision: 0 };

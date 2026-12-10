@@ -149,7 +149,8 @@ func accountAccessRuntimeForm() ar.FormV2 {
 	}
 	form := ar.FormV2{
 		ID: "account.access.form", LabelKey: "admin:actions.manageAccess", Tags: []string{"identity"},
-		ReferencePaths: map[string]string{"protocol.role.options": "_accounts.roles"},
+		ReferencePaths:   map[string]string{"protocol.role.options": "roles"},
+		ReferenceFilters: map[string][]ar.ReferenceFilter{"roleId": {{OptionField: "status", Value: "active"}}},
 	}
 	form.Edit = ar.Command{ActionType: "capability", Capability: ar.Ref("identity.roleGrant.create"), Fields: fields}
 	for _, field := range fields {
