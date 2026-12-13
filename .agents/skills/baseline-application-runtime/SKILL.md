@@ -5,7 +5,7 @@ description: "新增或改造业务页面时定位真实路由并用 Application
 
 # Application Runtime 开发
 
-分析应用或页面 Schema 时，必须先用 Horizon CLI。用 `./horizon-cli application` 或 `./horizon-cli page` 发现条目，批量读取完整定义时加 `--full`。用 `./horizon-cli application schema <app[@version]>` 或 `./horizon-cli page schema <app/page[@version]>` 读取具体协议、页面树、Provider 和动作绑定。分析动作引用时继续用 `./horizon-cli capability schema <name@version>`。二进制与工作树不一致时，从根目录用 `go run ./cmd/horizon-cli` 执行相同参数。
+分析应用或页面前，先用 [Horizon CLI](../../../docs/local-development.md#查询开发契约) 的 `application` 或 `page` 命令，加 `--search <词> --fields route,title --jsonl` 查找路由。已知标识用 `--id` 列出各版本。按选定版本用 `application get <app@版本>` 或 `page get <app/page@版本>` 核对协议、页面树、Provider 和动作绑定。按动作引用用 `capability get <名称@版本>` 核对能力。需要类型或布局属性说明时用 `<类型> schema [标识@版本]`。二进制过期时用 `go run ./cmd/horizon-cli` 加相同参数。
 
 先读 [Runtime 开发规范](../../../docs/application-runtime-development.md)、[数据库版本实施记录](../../../docs/application-runtime-database.md)及目标目录 AGENTS。业务贡献在 [applications](../../../applications/AGENTS.md)，底座协议、授权投影和装配见 [foundation](../../../foundation/AGENTS.md)，渲染和可信组件见 [apps/web](../../../apps/web/AGENTS.md)。通过 baseline-feature-development 路由其余涉及层。
 

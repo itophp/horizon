@@ -331,8 +331,10 @@
         "foundation/AGENTS.md"
       ],
       "tools": [
-        "Horizon CLI typed Schema guides and compiled catalog",
+        "Horizon CLI catalog filters, versioned definitions, field projections and typed Schema guides",
+        "Contract discovery as terminal tables, JSON documents or one JSONL record per entry or reference",
         "Cross-platform local environment checks and Go/Vite processes",
+        "Service readiness, status, redacted logs and JSON output",
         "Horizon CLI project initialization from a Git repository",
         "Horizon CLI project commands for generation, quality gates and CI"
       ],

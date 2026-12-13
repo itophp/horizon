@@ -7,7 +7,7 @@
 ## 开发顺序
 
 1. 用 `git status --short` 和目标路径的 `git diff` 确认工作区及已有修改。编辑前读取根到目标文件父目录沿途的 `AGENTS.md`。功能任务先加载 `baseline-feature-development`，再按任务矩阵加载受影响层。
-2. 确定业务对象、操作者、前后状态、失败去向和实际入口。先用 `./horizon-cli capability`、`workflow`、`graph`、`application` 或 `page` 查看对应目录，用 `<类型> schema <标识@版本>` 核对精确契约。定义变更后重建 CLI 或用 `./scripts/go.sh run ../cmd/horizon-cli` 查询当前源码。运行环境的授权、发布版本和 Binding 仍需单独核对。[CLI 契约查询](local-development.md#查询开发契约)
+2. 确定业务对象、操作者、前后状态、失败去向和实际入口。先用 `./horizon-cli <类型> --jsonl` 查询能力、流程、Graph、应用或页面，按需加 `--search`、`--id`、`--fields`。逐行解析完整对象，用 `<类型> get <标识@版本>` 核对对应定义，分析类型结构时再用 `<类型> schema [标识@版本]`。定义变更后重建 CLI 或用 `./scripts/go.sh run ../cmd/horizon-cli` 查询当前源码。运行环境的授权、发布版本和 Binding 仍需单独核对。[CLI 契约查询](local-development.md#查询开发契约)
 3. 先决定能力复用、事务边界和授权，再确定是否使用编排及 Runtime。新增业务逻辑放在所属 `applications/<module>/`，以插件声明贡献给平台。任何 `foundation/` 文件变动都须事先获得用户明确授权，生成操作也要计入影响范围。
 4. 修改契约的唯一源，按受影响层更新实体、迁移、能力、流程和应用贡献；接通消费者和真实入口。生成产物从源重建，权限、幂等、失败与状态恢复按实际调用链验证。
 5. 按下表选择验证。普通迭代累计待验项，高风险或故障先定向验证，阶段验收按批次运行 `ci-fast` 和适用专项。交付前用 `check-change-scope` 审查本批次范围，并记录仍需人工确认的规则。

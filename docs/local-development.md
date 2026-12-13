@@ -48,55 +48,118 @@ horizon-cli init --repo git@github.com:itophp/horizon.git my-project
 
 ### 查询开发契约
 
+在终端中，`capability`、`workflow`、`graph`、`application`、`page`、`catalog`、`search` 和 `refs` 默认显示表格。管道和重定向保留原 JSON 结构。格式参数可以放在命令前或末尾。自动化调用建议显式指定格式，避免运行环境是否分配终端影响输出。
+
+| 格式 | 适用场景 | 标准输出 |
+|---|---|---|
+| `--jsonl` | Agent 发现候选、逐条解析和过滤 | 每行一个完整 JSON 对象，无表头和目录外层。没有匹配时输出零行 |
+| `--json` | 脚本一次读取整个结果或核对构建信息 | 目录和搜索返回含 `schemaVersion`、`source`、可用的版本控制信息及 `items` 的对象。引用返回数组。无匹配时数组为空 |
+| `--table` | 人工浏览或保存表格 | 表头和对齐的列 |
+
+#### 让 Agent 按版本读取契约
+
+先缩小范围，再按版本取所需内容。多行 JSON 要用 JSON 解析器读取，不要把文本匹配的几行当作完整定义。JSONL 可逐行解析，进一步筛选时按对象字段判断。
+
 ```sh
-./horizon-cli capability
-./horizon-cli workflow
-./horizon-cli graph
-./horizon-cli application
-./horizon-cli page
-./horizon-cli capability --full
-./horizon-cli search project
-./horizon-cli capability get project.get@1.0.0
-./horizon-cli workflow get project-analysis
-./horizon-cli page get projects/project.detail
-./horizon-cli refs capability:orchestration.workflow.run@1.0.0
-./horizon-cli validate workflow docs/generated/workflows/project-analysis.workflow.json
+./horizon-cli capability --search project.create --fields id,version,layer,executor --jsonl
+./horizon-cli capability --id project.create --fields layer,executor --jsonl
 ```
 
-直接运行类型命令可列出该类型的所有注册条目。默认返回摘要，加 `--full` 可返回每个条目的完整定义。
+第一条按关键词搜索，也会匹配子步骤。第二条精确匹配标识，在当前目录中保留同一能力的两个版本。
 
-分析某类 Schema 时，从对应的命令开始。省略标识可读取类型说明、字段说明和结构 JSON Schema。传入标识可在同一次响应中取得完整注册定义及其声明的输入输出、流程节点或页面绑定。
+```jsonl
+{"executor":"go:projects.project.create","id":"project.create","kind":"capability","layer":"atomic","version":"1.0.0"}
+{"executor":"workflow:project-create@1.0.0","id":"project.create","kind":"capability","layer":"orchestration","version":"2.0.0"}
+```
+
+```sh
+./horizon-cli capability get project.create@2.0.0 --input --output
+./horizon-cli capability get project.create@2.0.0 --policy
+./horizon-cli workflow get project-create@1.0.0 --steps
+./horizon-cli workflow get project-create@1.0.0
+./horizon-cli refs capability:project.get@1.0.0 --jsonl
+```
+
+`get` 始终返回一个 JSON 对象。省略选项时 `definition` 包含完整定义。能力的 `--input`、`--output`、`--policy` 可组合，所选内容位于顶层同名字段。策略里的 `permission` 表示策略组，`authority` 是能力声明的授权点。策略同时列出副作用、重试安全性和已声明的资源与委托约束，不能据此判断当前账号已获授权。
+
+流程的 `--steps` 保留每步的版本、依赖、输入映射、补偿等原始声明。核对结果映射或成功事件时读完整流程。多版本对象须用 `id@version` 消除歧义，CLI 不代选版本。
+
+#### 目录筛选和输出字段
+
+```sh
+./horizon-cli capability --domain projects --layer orchestration --read-only --jsonl
+./horizon-cli capability --risk high --fields title,risk,approval --jsonl
+./horizon-cli workflow --search project --jsonl
+./horizon-cli graph --jsonl
+./horizon-cli application --id projects --fields route,title --jsonl
+./horizon-cli page --id projects/project.detail --fields route,title --jsonl
+./horizon-cli page get projects/project.detail@2.0.3
+./horizon-cli search project --jsonl
+./horizon-cli catalog --json
+./horizon-cli capability --domain projects --full --jsonl
+```
+
+- `--search` 按类型、标识、标题、描述、路由和标签做不区分大小写的子串匹配。`--id` 精确匹配标识，不带版本。`search <关键词>` 跨类型搜索。
+- `--domain`、`--layer`、`--risk` 精确匹配能力声明，`--read-only` 只选只读能力。多个条件须同时满足。在 `catalog` 或 `search` 上使用这些条件时只返回能力。
+- `--fields` 用逗号分隔，始终保留 `kind,id,version`。可选 `title,description,route,tags`，能力还可选 `domain,layer,risk,readOnly,executor,permission,approval`。条目没有的可选字段会省略。JSONL 默认展示摘要和能力的这些属性。原 `--json` 目录摘要保留原字段，指定 `--fields` 时仅投影 `items`。
+- `--full` 批量读取完整定义，默认 JSON，也可用 JSONL。它与 `--fields`、`--table` 互斥。`refs` 每条引用保留 `kind,owner,location,target`。
+
+#### 查看类型结构与校验流程
 
 ```sh
 ./horizon-cli capability schema project.get@1.0.0
-./horizon-cli workflow schema project-analysis
+./horizon-cli workflow schema project-analysis@1.0.0
 ./horizon-cli graph schema
 ./horizon-cli application schema projects@2.0.3
 ./horizon-cli page schema projects/project.detail@2.0.3
+./horizon-cli validate workflow docs/generated/workflows/project-analysis.workflow.json --json
 ```
 
-返回的 `schema` 描述类型结构，`entry.definition` 是指定对象的注册定义。Workflow 结构来自现有 Workflow 规格，其余类型从注册使用的 Go 类型推导。运行时会额外检查引用、权限和业务语义。业务字段的描述沿用源定义里的文案，源定义缺少说明时以所属模块源码为准。
+`schema` 始终返回单个 JSON 对象。`schema` 字段描述类型，传入标识时 `entry.definition` 包含对应注册定义。Workflow 结构来自现有 Workflow 规格，其余类型由注册使用的 Go 类型推导。源定义缺少字段说明时以所属模块源码为准。运行时仍会检查引用、权限和业务语义。目录反映构建时配置，租户发布版本、执行方案绑定与账号权限以运行环境为准。
 
-查询结果为 JSON。应用或页面存在多个版本时用 `id@version` 指定版本。目录描述代码中的配置，租户发布版本、执行方案绑定与账号权限以运行环境为准。
+### 管理本地服务
 
 Windows、macOS 和 Linux 上可用 CLI 在后台管理开发进程。省略目标时管理前后端，也可显式指定 `all`、`frontend` 或 `backend`。
 
 ```sh
 ./horizon-cli env check
 ./horizon-cli env configure
-./horizon-cli start
-./horizon-cli status
-./horizon-cli restart backend
+./horizon-cli start                     # 后台启动，等 HTTP 可访问后返回
+./horizon-cli status                    # 分别显示进程、HTTP、PID、运行时长及监听地址
+./horizon-cli restart backend -v        # 实时查看本次启动日志
+./horizon-cli start frontend --timeout 90s
+./horizon-cli logs backend --tail 50
+./horizon-cli logs -f                   # 跟踪前后端，Ctrl+C 仅退出查看
+./horizon-cli logs frontend --previous  # 上一次归档
 ./horizon-cli stop
 ```
 
 CLI 直接启动 Go API 和本地 Vite。第一次启动前运行 `pnpm install --frozen-lockfile`，并准备已迁移的 PostgreSQL。Docker Compose 仅用于需要它来运行本地依赖的环境，例如 `docker compose up -d --wait postgres`。
 
-`env check` 检查 Go、Node.js、前端依赖、端口配置和数据库连通性，输出 JSON，可用 `env check backend` 或 `env check frontend` 只检查一端。启动后端发现 `DATABASE_URL` 缺失时，交互终端会提示输入，并将配置保存在根目录 `.env`。自动化调用可以通过进程环境或 `.env` 提供配置。进程环境优先，连接字符串输入时隐藏，检测结果只显示状态。
+`env check` 检查 Go、Node.js、前端依赖、端口配置和数据库连通性。可用 `env check backend` 或 `env check frontend` 只检查一端。启动后端发现 `DATABASE_URL` 缺失时，交互终端会提示输入，并将配置保存在根目录 `.env`。显式 `--json` 启动或标准输入非终端时，缺少数据库配置直接报错。自动化调用可以通过进程环境或 `.env` 提供配置。进程环境优先，连接字符串输入时隐藏，检测结果只显示状态。
 
 `REDIS_URL` 可选。配置后，CLI 会检查 Redis 连通性，API 知识库向量检索会使用该地址。留空时 API 使用系统设置的 `knowledge.vector.url`，基础前后端可以启动。前端默认监听 `127.0.0.1:5173`，可通过 `WEB_PORT` 调整。代理默认使用 `API_ADDR`，也可显式配置 `API_PROXY_TARGET`。
 
-日志和进程记录位于 `.local/horizon-cli/`。服务命令只管理 CLI 启动的进程。停止 Windows 服务会终止整个服务进程树。
+### 启动与排障
+
+`start` 和 `restart` 先检查环境。重启预检失败时不会停止旧进程。CLI 启动前检查监听地址，启动后核对受管进程身份、后端 `/api/health` 的请求 ID 与本次日志，或前端首页响应与本次 Vite 公布的 URL。HTTP 可访问不代表数据库、登录或所有业务接口可用。服务命令只管理 CLI 启动的进程。停止 Windows 服务会终止整个服务进程树。
+
+每个新进程默认最多等待两分钟，可用 `--timeout 90s` 指定时长。子进程提前退出时命令返回非零，展示本次日志末尾最多 20 行和后续排查命令。超时或中断等待后，仍存活的进程保持受管，可用 `status` 检查或 `stop` 停止。部分失败时其他服务保留其实际状态。旧记录缺少启动地址和时间时，状态表显示未知，下一次启动会记录这些信息。
+
+`logs [all|frontend|backend]` 默认显示每个服务最近 100 行。`--tail N` 指定行数，`-f` 或 `--follow` 跟踪新输出及重启后的新日志，`--tail 0 -f` 只看新行。`--previous` 读取上一次归档，不能同时跟踪。当前日志保存在 `.local/horizon-cli/<service>.log`，启动新进程前按 UTC 时间轮转至 `.local/horizon-cli/logs/<service>/`，不自动删除历史。首次升级时归档可能包含旧版累计的多次启动记录。CLI 查看和故障摘要会遮蔽常见凭证、连接串和认证头，磁盘文件保留子进程原始输出，分享前请检查敏感信息。
+
+### 终端与脚本输出
+
+服务、环境和 `commands` 在终端使用可读格式，重定向、管道或显式 `--json` 时保留原 JSON 结构。契约目录支持表格、JSON 和 JSONL，详见[查询开发契约](#查询开发契约)。日志默认为文本，`logs --json` 每行一个 JSON 对象。进度和错误写入标准错误，显式 `--json` 关闭进度。脚本应检查退出码，预检失败时可能没有标准输出，进程启动失败时仍可能返回服务状态数组。
+
+`-v` 或 `--verbose` 展开启动日志和嵌套任务，`-q` 或 `--quiet` 隐藏 CLI 进度，`--no-color` 或 `NO_COLOR=1` 关闭 CLI 颜色。工程任务沿用子工具的输出和退出码，组合任务报告步骤、耗时和失败位置。向 `ci`、`test-e2e` 等透传参数的命令传入 CLI 选项时，将选项放在命令名前。
+
+```sh
+./horizon-cli status --json
+./horizon-cli env check backend --json
+./horizon-cli logs backend --tail 20 --json
+./horizon-cli --verbose build
+```
 
 ## 生成和验证
 

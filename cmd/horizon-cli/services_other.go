@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os/exec"
+	"syscall"
 )
 
 var errPlatform = fmt.Errorf("service management is available on Windows, macOS and Linux")
@@ -16,3 +17,8 @@ func backgroundCommand(*exec.Cmd) (*exec.Cmd, error) { return nil, errPlatform }
 func processStamp(int) (string, error)               { return "", errPlatform }
 func terminateProcess(processIdentity) error         { return errPlatform }
 func supervise([]string) error                       { return errPlatform }
+
+const (
+	addressInUse      = syscall.EADDRINUSE
+	connectionRefused = syscall.ECONNREFUSED
+)

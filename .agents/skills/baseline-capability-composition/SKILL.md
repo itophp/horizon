@@ -16,7 +16,7 @@ description: "决定一个功能拆成哪些能力、能力如何互调及如何
 
 ## 先发现已有能力
 
-分析能力和编排契约时，必须先用 Horizon CLI。发现条目可分别运行 `./horizon-cli capability`、`./horizon-cli workflow` 或 `./horizon-cli graph`。需要批量读取完整定义时加 `--full`，分析具体契约时用对应的 `schema <name@version>`。省略标识可读类型规范。二进制与工作树不一致时用 `go run ./cmd/horizon-cli` 执行相同参数，再用源定义与候选校验确认业务语义。
+分析能力和编排契约前，先用 [Horizon CLI](../../../docs/local-development.md#查询开发契约) 按 `capability`、`workflow` 或 `graph` 查询。用 `--search <词> --jsonl` 发现候选，已知名称用 `--id <名称>`。例如 `./horizon-cli capability --id project.create --fields layer,executor --jsonl` 逐行保留版本和执行器。按明确版本用 `capability get <名称@版本>` 核对定义，可选 `--input`、`--output`、`--policy`。按执行器引用用 `workflow get <名称@版本> --steps` 查步骤，核对结果映射、事件时读完整定义。类型结构用 `schema [名称@版本]`。二进制过期时用 `go run ./cmd/horizon-cli` 加相同参数，再用源定义与候选校验确认业务语义。
 
 先按 [能力复用优先](../../../docs/agent-workflow.md#能力复用优先先发现再复用最后新增) 搜索现有动作、对象、Definition/Schema 与测试，检查权限范围及事务/事件语义。已有完整动作直接复用；已有原子能力可满足时经 Gateway 组合；差异可兼容时在原模块扩展并维护消费者；存在独立语义缺口才新增。记录已有候选及不适用原因，不仅凭名称判断重复或可用。
 

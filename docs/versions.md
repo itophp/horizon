@@ -1,5 +1,9 @@
 # 版本及官方依据
 
+## 2026-12-13 Horizon CLI 与 Go 1.27
+
+将 Eino 等组件间接引入的 `github.com/bytedance/sonic` 从 v1.15.0 升至 v1.15.5，并按该版本的 [go.mod](https://github.com/bytedance/sonic/blob/v1.15.5/go.mod) 将 `github.com/bytedance/sonic/loader` 从 v0.5.0 升至 v0.5.3。两者均为 Apache-2.0 许可。已核对 [Sonic 的 Go 版本和编解码 API](https://pkg.go.dev/github.com/bytedance/sonic@v1.15.5)、[loader 的加载接口](https://github.com/bytedance/sonic/tree/loader/v0.5.3/loader) 和 [Go 1.27 适配记录](https://github.com/bytedance/sonic/issues/981)。在仓库 Go 1.27.3 的 amd64 和 arm64 构建中，Sonic 使用支持该版本的实现，避免在 CLI 进入主函数前触发旧版兼容性警告。
+
 ## 2026-12-02 验证器二维码
 
 将锁文件中的 `qrcode` 1.5.4（MIT）提升为 Web 直接依赖。使用其浏览器入口的 `toString` SVG 渲染接口，兼容当前 Vite 工程，二维码由浏览器本地生成。[官方版本与许可](https://github.com/soldair/node-qrcode/tree/v1.5.4) · [浏览器入口源码](https://github.com/soldair/node-qrcode/blob/v1.5.4/lib/browser.js)

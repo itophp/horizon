@@ -122,73 +122,66 @@ func runtimeItems(kind string, versions []ar.ApplicationV2) []item {
 	return items
 }
 
-func inspect(args []string) error {
-	if handled, err := inspectSchema(args); handled {
+func discoveryCommand(name string) bool {
+	return slices.Contains(schemaKinds, name) || name == "catalog" || name == "search" || name == "refs"
+}
+
+func inspect(name string, args []string, out output) error {
+	if !discoveryCommand(name) && name != "validate" {
+		return fmt.Errorf("unknown command %q, see horizon-cli --help", name)
+	}
+	typed := slices.Contains(schemaKinds, name)
+	if typed && len(args) > 0 && args[0] == "schema" {
+		return inspectSchema(name, args[1:], out)
+	}
+	if slices.Contains(args, "--help") || slices.Contains(args, "-h") {
+		_, err := fmt.Fprintln(out.stdout, contractUsage)
 		return err
 	}
-	kind := ""
-	if slices.Contains(schemaKinds, args[0]) {
-		kind = args[0]
+	if typed && len(args) > 0 && args[0] == "get" {
+		return inspectEntry(name, args[1:], out)
 	}
-	list := (args[0] == "catalog" || kind != "") && (len(args) == 1 || len(args) == 2 && args[1] == "--full")
-	switch {
-	case list:
-	case len(args) == 2 && (args[0] == "search" || args[0] == "refs"):
-	case len(args) == 3 && args[0] == "validate" && args[1] == "workflow":
-	case len(args) == 3 && args[1] == "get" && slices.Contains(schemaKinds, args[0]):
-	default:
-		return fmt.Errorf("invalid command, see horizon-cli --help")
+	if name == "validate" {
+		if len(args) != 2 || args[0] != "workflow" {
+			return fmt.Errorf("usage: horizon-cli validate workflow <file> [--json]")
+		}
+		return validateWorkflow(args[1], out)
 	}
-	c, r, err := loadCatalogKind(kind)
+	q, err := parseQuery(name, args, out)
 	if err != nil {
 		return err
 	}
-	if list {
-		if len(args) == 1 {
-			for i := range c.Items {
-				c.Items[i].Definition = nil
-			}
-		}
-		return printJSON(c)
+	c, _, err := loadCatalogKind(q.kind)
+	if err != nil {
+		return err
 	}
-	switch args[0] {
-	case "search":
-		matches := []item{}
-		for _, entry := range c.Items {
-			haystack := strings.ToLower(strings.Join([]string{entry.Kind, entry.ID, entry.Title, entry.Description, entry.Route, strings.Join(entry.Tags, " ")}, " "))
-			if strings.Contains(haystack, strings.ToLower(args[1])) {
-				entry.Definition = nil
-				matches = append(matches, entry)
-			}
-		}
-		c.Items = matches
-		return printJSON(c)
-	case "refs":
-		key, ok := strings.CutPrefix(args[1], "capability:")
-		if !ok || key == "" {
-			return fmt.Errorf("expected capability:<name[@version]>")
-		}
-		return printJSON(references(c.Items, key))
-	case "validate":
-		file, err := os.ReadFile(args[2])
-		if err != nil {
-			return err
-		}
-		def, err := spec.DecodeDefinition(file)
-		if err != nil {
-			return err
-		}
-		if err = def.ValidateWithGraphs(r, app.GraphDefinitions()); err != nil {
-			return err
-		}
-		return printJSON(map[string]any{"valid": true, "name": def.Name, "version": def.Version})
-	default:
-		entry, err := findItem(c.Items, args[0], args[2])
-		if err != nil {
-			return err
-		}
-		return printJSON(entry)
+	if name == "refs" {
+		return q.writeReferences(out, references(c.Items, q.target))
 	}
+	return q.writeCatalog(out, c)
+}
+
+func validateWorkflow(path string, out output) error {
+	file, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	def, err := spec.DecodeDefinition(file)
+	if err != nil {
+		return err
+	}
+	_, r, err := loadCatalog()
+	if err != nil {
+		return err
+	}
+	if err = def.ValidateWithGraphs(r, app.GraphDefinitions()); err != nil {
+		return err
+	}
+	if out.json || out.piped {
+		return out.writeJSON(map[string]any{"valid": true, "name": def.Name, "version": def.Version})
+	}
+	_, err = fmt.Fprintf(out.stdout, "Valid workflow %s@%s\n", def.Name, def.Version)
+	return err
 }
 
 func findItem(items []item, kind, ref string) (item, error) {

@@ -31,7 +31,7 @@ Business Capability → Business Event → AI Behavior → Business Capability
 2. 功能开发先用 [baseline-feature-development](.agents/skills/baseline-feature-development/SKILL.md)，按 [任务矩阵](docs/agent-tooling.md) 选 Skill。README 见 docs/AGENTS.md。
 3. 使用锁定版本。增改依赖先核对官方 API、兼容性与许可证，记录于 docs/versions.md / docs/decisions。
 4. MCP 暴露按能力契约和安全规则核对读写与授权范围。
-5. 分析能力、流程、Graph、应用或页面前，用 `./horizon-cli <类型>` 和 `./horizon-cli <类型> schema [标识@版本]` 核对契约。无二进制时用 `go run ./cmd/horizon-cli`。[类型与用法](docs/local-development.md#horizon-cli)
+5. 分析能力、流程、Graph、应用或页面前，用 `./horizon-cli <类型> --jsonl` 配合 `--search` 或 `--id` 筛选，用 `get <标识@版本>` 核对定义，`schema` 查类型。勿截取 JSON 片段充当契约。无二进制用 `go run ./cmd/horizon-cli`。[用法](docs/local-development.md#horizon-cli)
 6. 增改或移除业务规则前，说明需求依据、理由与影响，经需求方明确确认后实施。
 7. 限制和校验规则须由开发者主动提出。需求未明确时不得擅自添加。确有必要时，须先说明理由与影响，询问开发者并取得明确授权后再实施。
 
@@ -43,9 +43,9 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 ## 跨目录契约
 
-- 可独立触发的业务动作由所属模块在 `Entries()` 注册一次；页面、API、Agent、Workflow 和事件共用 Gateway。能力之间也只经 Gateway 调用，事务执行器内禁止互调。判据见 [能力拆分与组合](docs/capability-composition.md)。
+- 可独立触发的业务动作由所属模块在 `Entries()` 注册一次。能力间只经 Gateway 调用，事务执行器内禁止互调。见 [能力拆分与组合](docs/capability-composition.md)。
 - 业务入口共用权限和数据范围。工作台与 AI 助手共享能力及外部 MCP 目录。调用来源用于审计、审批和可信协议校验。
-- 业务模块维护实体、关系和状态转移。新增表、字段、能力或修改状态须同步声明并运行 `./horizon-cli check-entities`。原子写入与 Outbox 同事务。既有提交后写事件须说明一致性边界。[实体模型](docs/entity-model.md) · [底座规则](foundation/AGENTS.md)
+- 业务模块维护实体、关系和状态转移。新增表、字段、能力或修改状态须同步声明并运行 `./horizon-cli check-entities`。原子写入与 Outbox 同事务。既有提交后写事件须说明一致性边界。[实体模型](docs/entity-model.md)
 - 服务端以可信身份执行授权和租户、账号范围检查。各入口的审批、幂等与敏感数据保护遵循同一契约。调用、事件和 AI 任务通过关联标识追踪。
 - 校验失败须返回具体原因与相关字段或业务条件，所有入口保留原因。[错误契约](docs/development-rules.md#错误契约与验收)
 - 改动契约或生成输入后运行 `./horizon-cli generate` 与 `./horizon-cli check-generated`。禁止手改生成物、关闭检查、吞异常、删断言或伪造结果。
@@ -53,18 +53,9 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 ## 目录与任务入口
 
-业务逻辑、实体、能力及 Runtime 贡献归属 `applications/<module>/`。
+Go 模块 `horizon`。业务逻辑、实体、能力及 Runtime 贡献归 [`applications/<module>/`](applications/AGENTS.md)。共享 sqlc 产物 `internal/repository/dbgen/` 见 [SQL 规则](foundation/db/AGENTS.md)。
 
-| 目录 | 职责与规则 |
-|---|---|
-| [foundation/](foundation/AGENTS.md) | Go 底座、运行时装配、身份、能力网关、编排、SQL 与 API 契约 |
-| [applications/](applications/AGENTS.md) | 网盘、项目、文章和示例应用 |
-| [apps/web/](apps/web/AGENTS.md) | React 前端、Runtime 渲染、SDK 消费与国际化 |
-| `internal/repository/dbgen/` | 底座与应用共享的 sqlc 生成代码，输入和验证见 [SQL 规则](foundation/db/AGENTS.md) |
-| [scripts/](scripts/AGENTS.md) · [docs/](docs/AGENTS.md) | 工程门禁、自动化脚本和规范文档 |
-| [.agents/skills/](.agents/skills/AGENTS.md) | 项目工程 Skills 和维护约定 |
-
-根目录 `go.mod` 的 Go 模块名为 `horizon`。
+[底座](foundation/AGENTS.md) · [Web](apps/web/AGENTS.md) · [脚本](scripts/AGENTS.md) · [文档](docs/AGENTS.md) · [Skills](.agents/skills/AGENTS.md)
 
 ## 验证与交付
 
@@ -77,4 +68,4 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 ## Code Review 重点
 
-优先报告跨层契约或权限边界被绕过、生成物与源不一致、缺失负向用例，以及未执行却报告通过的检查。底座实现和数据安全的专项检查见 [底座规则](foundation/AGENTS.md)，前端与国际化见 [Web 规则](apps/web/AGENTS.md)。
+优先报告跨层契约或权限绕过、生成物漂移、缺失负例及未执行却报通过的检查。数据安全见底座规则，国际化见 Web 规则。

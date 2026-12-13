@@ -131,3 +131,8 @@ func terminateProcess(p processIdentity) error {
 	}
 	return err
 }
+
+const (
+	addressInUse      = windows.WSAEADDRINUSE
+	connectionRefused = windows.WSAECONNREFUSED
+)

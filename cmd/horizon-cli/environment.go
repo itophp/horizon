@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/redis/go-redis/v9"
 	"golang.org/x/term"
 )
@@ -196,13 +198,14 @@ func (e *localEnvironment) configure() error {
 }
 
 type envCheck struct {
+	detail   string
 	Name     string `json:"name"`
 	Status   string `json:"status"`
 	Required bool   `json:"required"`
 	Hint     string `json:"hint,omitempty"`
 }
 
-func environmentCommand(args []string) error {
+func environmentCommand(args []string, out output) error {
 	if len(args) == 0 || args[0] != "check" && args[0] != "configure" {
 		return fmt.Errorf("expected env check [all|frontend|backend] or env configure")
 	}
@@ -230,14 +233,43 @@ func environmentCommand(args []string) error {
 		if err = e.configure(); err != nil {
 			return err
 		}
-		return printJSON(map[string]string{"configFile": e.path, "database": configured(e.get("DATABASE_URL")), "redis": configured(e.get("REDIS_URL"))})
+		db, cache := configured(e.get("DATABASE_URL")), configured(e.get("REDIS_URL"))
+		if out.json || out.piped {
+			return out.writeJSON(map[string]string{"configFile": e.path, "database": db, "redis": cache})
+		}
+		_, err = fmt.Fprintf(out.stdout, "Configuration  %s\nPostgreSQL     %s\nRedis          %s\n", e.path, db, cache)
+		return err
 	}
 	e, err := loadEnvironment(root)
 	if err != nil {
 		return err
 	}
-	_, checks := e.inspect(root, selected)
-	return errors.Join(printJSON(checks), requiredChecks(checks))
+	out.progress("Checking development environment…")
+	_, checks := e.inspect(root, selected, out)
+	if out.json || out.piped {
+		return errors.Join(out.writeJSON(checks), requiredChecks(checks))
+	}
+	for _, group := range []struct {
+		title string
+		names []string
+	}{
+		{"Toolchain", []string{"go", "node", "web_dependencies"}},
+		{"Configuration", []string{"api_address", "web_port"}},
+		{"Connections", []string{"postgresql", "redis"}},
+	} {
+		heading := true
+		for _, check := range checks {
+			if !slices.Contains(group.names, check.Name) {
+				continue
+			}
+			if heading {
+				fmt.Fprintln(out.stdout, out.style("1", group.title))
+				heading = false
+			}
+			fmt.Fprintln(out.stdout, " ", out.checkLine(check))
+		}
+	}
+	return requiredChecks(checks)
 }
 
 func configured(value string) string {
@@ -257,17 +289,43 @@ func requiredChecks(checks []envCheck) error {
 	return errors.Join(problems...)
 }
 
-func (e *localEnvironment) inspect(root string, selected []string) (map[string]*exec.Cmd, []envCheck) {
-	commands := map[string]*exec.Cmd{}
+type serviceCommand struct {
+	cmd     *exec.Cmd
+	address string
+}
+
+func toolVersion(path, flag string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, flag)
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local")
+	version, err := cmd.Output()
+	return strings.TrimPrefix(strings.TrimSpace(redact(string(version))), "go version "), err
+}
+
+func (e *localEnvironment) inspect(root string, selected []string, out output) (map[string]serviceCommand, []envCheck) {
+	commands := map[string]serviceCommand{}
 	checks := []envCheck{}
-	record := func(name string, ok, required bool, hint string) {
+	record := func(name string, ok bool, detail, hint string) {
 		status := "ok"
 		if !ok {
 			status = "unavailable"
 		} else {
 			hint = ""
 		}
-		checks = append(checks, envCheck{name, status, required, hint})
+		checks = append(checks, envCheck{Name: name, Status: status, Required: true, detail: detail, Hint: hint})
+	}
+	tool := func(name, path, flag, hint string) {
+		detail := "Available"
+		if path != "" && !out.json && !out.quiet {
+			version, err := toolVersion(path, flag)
+			if err != nil {
+				detail = fmt.Sprintf("found, version check failed (%s)", err)
+			} else {
+				detail = version
+			}
+		}
+		record(name, path != "", detail, hint)
 	}
 	addr := e.get("API_ADDR")
 	if addr == "" {
@@ -281,11 +339,16 @@ func (e *localEnvironment) inspect(root string, selected []string) (map[string]*
 		if _, err := os.Stat(goPath); err != nil {
 			goPath, _ = exec.LookPath("go")
 		}
-		record("go", goPath != "", true, "install the Go toolchain from go.mod")
+		tool("go", goPath, "version", "install the Go toolchain from go.mod")
 		host, port, err := net.SplitHostPort(addr)
 		portNumber, portErr := strconv.Atoi(port)
-		record("api_address", err == nil && portErr == nil && portNumber > 0 && portNumber <= 65535 && net.ParseIP(host) != nil, true, "set API_ADDR to an IP address and port, e.g. 127.0.0.1:8080")
-		checks = append(checks, probeDatabase(e.get("DATABASE_URL")), probeRedis(e.get("REDIS_URL")))
+		record("api_address", err == nil && portErr == nil && portNumber > 0 && portNumber <= 65535 && net.ParseIP(host) != nil, addr, "set API_ADDR to an IP address and port, e.g. 127.0.0.1:8080")
+		out.progress("  Checking PostgreSQL…")
+		checks = append(checks, probeDatabase(e.get("DATABASE_URL")))
+		if e.get("REDIS_URL") != "" {
+			out.progress("  Checking Redis…")
+		}
+		checks = append(checks, probeRedis(e.get("REDIS_URL")))
 		if goPath != "" {
 			cmd := exec.Command(goPath, "run", "../cmd/api")
 			cmd.Dir = filepath.Join(root, "foundation")
@@ -295,36 +358,39 @@ func (e *localEnvironment) inspect(root string, selected []string) (map[string]*
 					cmd.Env = append(cmd.Env, setting.key+"="+filepath.Join(root, ".tools", setting.dir))
 				}
 			}
-			commands["backend"] = cmd
+			commands["backend"] = serviceCommand{cmd, addr}
 		}
 	}
 	if slices.Contains(selected, "frontend") {
 		node, err := exec.LookPath("node")
-		record("node", err == nil, true, "install Node.js as specified in apps/web/package.json")
+		if err != nil {
+			node = ""
+		}
+		tool("node", node, "--version", "install Node.js as specified in apps/web/package.json")
 		web := filepath.Join(root, "apps", "web")
 		vite := filepath.Join(web, "node_modules", "vite", "bin", "vite.js")
 		_, viteErr := os.Stat(vite)
-		record("web_dependencies", viteErr == nil, true, "run pnpm install --frozen-lockfile in the checkout")
+		record("web_dependencies", viteErr == nil, "Installed", "run pnpm install --frozen-lockfile in the checkout")
 		port := e.get("WEB_PORT")
 		if port == "" {
 			port = "5173"
 		}
 		p, err := strconv.Atoi(port)
-		record("web_port", err == nil && p > 0 && p <= 65535, true, "set WEB_PORT to a TCP port")
+		record("web_port", err == nil && p > 0 && p <= 65535, port, "set WEB_PORT to a TCP port")
 		if node != "" && viteErr == nil {
 			cmd := exec.Command(node, vite, "--host", "127.0.0.1", "--port", port, "--strictPort")
 			cmd.Dir, cmd.Env = web, e.childEnv()
 			if e.get("API_PROXY_TARGET") == "" {
 				cmd.Env = append(cmd.Env, "API_PROXY_TARGET=http://"+addr)
 			}
-			commands["frontend"] = cmd
+			commands["frontend"] = serviceCommand{cmd, net.JoinHostPort("127.0.0.1", port)}
 		}
 	}
 	return commands, checks
 }
 
 func probeDatabase(value string) envCheck {
-	check := envCheck{"postgresql", "unconfigured", true, "run horizon-cli env configure or set DATABASE_URL"}
+	check := envCheck{Name: "postgresql", Status: "unconfigured", Required: true, Hint: "run horizon-cli env configure or set DATABASE_URL", detail: "Connected"}
 	if value == "" {
 		return check
 	}
@@ -337,7 +403,7 @@ func probeDatabase(value string) envCheck {
 	defer cancel()
 	conn, err := pgx.Connect(ctx, value)
 	if err != nil {
-		check.Hint = "connection failed; verify PostgreSQL is running and check DATABASE_URL"
+		check.Hint = connectionReason(err) + "; verify PostgreSQL and DATABASE_URL (./horizon-cli env configure)"
 		return check
 	}
 	conn.Close(ctx)
@@ -346,7 +412,7 @@ func probeDatabase(value string) envCheck {
 }
 
 func probeRedis(value string) envCheck {
-	check := envCheck{"redis", "unconfigured", false, "set REDIS_URL for an explicit Redis check and knowledge vector store override"}
+	check := envCheck{Name: "redis", Status: "unconfigured", Hint: "set REDIS_URL for an explicit Redis check and knowledge vector store override", detail: "Connected"}
 	if value == "" {
 		return check
 	}
@@ -362,28 +428,65 @@ func probeRedis(value string) envCheck {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	if err = client.Ping(ctx).Err(); err != nil {
-		check.Hint = "connection failed; verify the Redis endpoint and credentials"
+		check.Hint = connectionReason(err) + "; verify the Redis endpoint and REDIS_URL"
 		return check
 	}
 	check.Status, check.Hint = "ok", ""
 	return check
 }
 
-func prepareServices(root string, selected []string) (map[string]*exec.Cmd, error) {
+// Do not include raw driver errors here. They can contain the full connection URL.
+func connectionReason(err error) string {
+	var pg *pgconn.PgError
+	var dns *net.DNSError
+	var cert *tls.CertificateVerificationError
+	var netErr net.Error
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return "connection timed out"
+	case errors.Is(err, connectionRefused):
+		return "connection refused"
+	case errors.As(err, &dns):
+		return "host name lookup failed"
+	case errors.As(err, &cert):
+		return "TLS certificate verification failed"
+	case errors.As(err, &pg):
+		switch pg.Code {
+		case "28P01", "28000":
+			return "authentication failed"
+		case "3D000":
+			return "database does not exist"
+		default:
+			return "connection rejected (SQLSTATE " + pg.Code + ")"
+		}
+	case redis.HasErrorPrefix(err, "WRONGPASS"), redis.HasErrorPrefix(err, "NOAUTH"):
+		return "authentication failed"
+	default:
+		return "connection failed"
+	}
+}
+
+func prepareServices(root string, selected []string, out output) (map[string]serviceCommand, error) {
+	out.progress("Checking environment…")
 	e, err := loadEnvironment(root)
 	if err != nil {
 		return nil, err
 	}
 	if slices.Contains(selected, "backend") && e.get("DATABASE_URL") == "" {
-		fmt.Fprintln(os.Stderr, "DATABASE_URL is required to start the backend.")
+		if out.json || !term.IsTerminal(int(os.Stdin.Fd())) {
+			return nil, fmt.Errorf("DATABASE_URL is required to start the backend; run ./horizon-cli env configure or set DATABASE_URL")
+		}
+		fmt.Fprintln(out.stderr, "DATABASE_URL is required to start the backend.")
 		if err = e.configure(); err != nil {
 			return nil, err
 		}
 	}
-	commands, checks := e.inspect(root, selected)
+	commands, checks := e.inspect(root, selected, out)
 	for _, check := range checks {
 		if !check.Required && check.Status == "unavailable" {
-			fmt.Fprintf(os.Stderr, "%s: %s\n", check.Name, check.Hint)
+			fmt.Fprintf(out.stderr, "%s: %s\n", check.Name, check.Hint)
+		} else {
+			out.progress("  %s", out.checkLine(check))
 		}
 	}
 	return commands, requiredChecks(checks)

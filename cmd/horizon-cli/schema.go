@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"slices"
 	"strings"
 
 	js "github.com/google/jsonschema-go/jsonschema"
@@ -297,34 +296,27 @@ func schemaFor(kind string) (schemaGuide, error) {
 	return g, nil
 }
 
-func inspectSchema(args []string) (bool, error) {
-	if len(args) < 2 || !slices.Contains(schemaKinds, args[0]) || args[1] != "schema" {
-		return false, nil
-	}
-	if len(args) > 3 {
-		return true, fmt.Errorf("usage: horizon-cli %s schema [id[@version]]", args[0])
-	}
-	if len(args) == 3 && (args[2] == "--help" || args[2] == "-h") {
-		fmt.Printf("Usage: horizon-cli %s schema [id[@version]]\n", args[0])
-		if args[0] == "page" || args[0] == "application" {
-			fmt.Println("Inspect schema.$defs.CurrentLayoutProps_<kind> for container props and responsive overrides. Supply a catalog ID to include the registered definition.")
+func inspectSchema(kind string, args []string, out output) error {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprintf(out.stdout, "Usage: horizon-cli %s schema [id[@version]]\n", kind)
+		if kind == "page" || kind == "application" {
+			fmt.Fprintln(out.stdout, "Inspect schema.$defs.CurrentLayoutProps_<kind> for container props and responsive overrides. Supply a catalog ID to include the registered definition.")
 		}
-		return true, nil
+		return nil
 	}
-	guide, err := schemaFor(args[0])
+	if len(args) > 1 || len(args) == 1 && strings.HasPrefix(args[0], "--") {
+		return fmt.Errorf("usage: horizon-cli %s schema [id[@version]] [--json]", kind)
+	}
+	guide, err := schemaFor(kind)
 	if err != nil {
-		return true, err
+		return err
 	}
-	if len(args) == 3 {
-		c, _, err := loadCatalogKind(args[0])
+	if len(args) == 1 {
+		entry, err := loadEntry(kind, args[0])
 		if err != nil {
-			return true, err
-		}
-		entry, err := findItem(c.Items, args[0], args[2])
-		if err != nil {
-			return true, err
+			return err
 		}
 		guide.Entry = &entry
 	}
-	return true, printJSON(guide)
+	return out.writeJSON(guide)
 }

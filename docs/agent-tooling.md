@@ -14,7 +14,7 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 
 | 任务 | 重点框架/工具与职责 | 使用的 Skill | 读取的目录规则 | 必要验证 |
 |---|---|---|---|---|
-| 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 按类型读取 Schema 和共享注册，检测本地环境并直接管理 Go/Vite 开发进程 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 离线查询、启动/重启/停止、外部进程隔离 |
+| 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 用 `--jsonl` 逐条筛选目录，用 `get` 按版本读取定义，用 `schema` 查类型结构。检测本地环境，管理 Go/Vite 进程，用 `status` 和 `logs` 排障 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 多版本筛选、字段投影、JSON/JSONL/表格、启动/重启/停止、HTTP 就绪、外部进程隔离与日志脱敏 |
 | 初始化本地项目、维护工程命令 | Horizon CLI 从仓库外克隆代码，统一执行生成与门禁任务 | baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、[脚本规则](../scripts/AGENTS.md) | 按改动验证克隆与失败清理，或门禁的通过、拒绝和退出码 |
 | 功能对应 MCP 工具设计、开发及变更 | 功能用例映射工具契约、复用业务授权 | baseline-security、baseline-quality-gates；按层路由 | docs/mcp-service-plan.md、目标目录规则 | 分阶段协议/安全/客户端互通；规则批次 check-rules |
 | 业务能力、Gateway、审批与调用审计 | Capability Registry 出契约，Gateway 统一鉴权/Schema/幂等/审批/Outbox/审计，业务执行仍回领域服务 | baseline-feature-development + baseline-security；仅改 Goa 传输契约时加 goa-service-designer | [ADR 015](decisions/015-capability-centric-platform.md)、目标目录规则 | 契约/策略单测、`tests/integration/capability_modules_test.go` 与 `TestCapability*`（模块闭环、幂等并发、跨租户、审批恢复）、两个语言文案 |

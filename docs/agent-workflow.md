@@ -64,7 +64,7 @@ flow := spec.Definition{
 
 独立节点仍检查自身权限和审批。私有节点使用 `internal-only` 和 `parent:<能力名>@<版本>` 标记固定父能力，并保持安装包、应用、实体及资源标识一致。以步骤结果声明 `Result`，分支结果用 `ResultAlternatives` 覆盖各分支。写能力用 Workflow 的 `SuccessEvents` 显式映射事件聚合标识及可公开字段。
 
-可用 `horizon-cli capability schema demo.record.summarize@1.0.0` 与 `horizon-cli workflow schema record-summary@1.0.0` 核对已注册能力和流程。上述示例注册后，这两个查询使用同一部署目录。
+上述示例注册后，用 `./horizon-cli capability --id demo.record.summarize --fields layer,executor --jsonl` 确认版本及执行器。按引用用 `./horizon-cli workflow get record-summary@1.0.0 --steps` 核对步骤，再用不带 `--steps` 的同一命令核对结果映射。
 
 Capability Orchestration Center（能力编排中心）承载上述方案管理闭环，入口为能力目录的“执行方案”；管理动作由 Gateway 按调用权限和风险策略处理。工作台复用既有 Registry、Gateway、Workflow、Graph，不提供任意代码或完整 DSL 上传。画布编辑只为本地草图；在线 DSL 保存、业务模拟/单步调试、灰度和更多 Binding 作用域仍待增强。实际能力与限制见 [实施记录](capability-flexible-orchestration-implementation.md)。
 
@@ -82,7 +82,7 @@ Capability Orchestration Center（能力编排中心）承载上述方案管理�
 
 开发功能前，先把业务动作映射到当前已提供的能力。复用包括业务模块、身份能力、设置/字典/文件/通知等共享能力，以及已有流程、SDK 和 UI 组件；不能只复用框架库，却重新实现已有业务行为。
 
-1. **发现候选。** 搜索实际模块 `Entries()`、共享装配目录、相关 Definition、实体与成功事件、流程定义和测试；有授权运行环境时可读取能力目录。按动作、对象与语义搜索，不仅匹配名称。离线查定义用于设计，不代表当前调用者拥有执行权限；不要为发现能力执行写操作。
+1. **发现候选。** 先用 [Horizon CLI](local-development.md#查询开发契约) 按类型加 `--search <词> --jsonl` 发现候选，按 `id@version` 读所选定义。搜索实际模块 `Entries()`、共享装配目录、相关 Definition、实体与成功事件、流程定义和测试；有授权运行环境时可读取能力目录。按动作、对象与语义搜索，不仅匹配名称。离线查定义用于设计，不代表当前调用者拥有执行权限；不要为发现能力执行写操作。
 2. **核对可用性。** 检查输入输出 Schema/版本、权限与租户/账号范围、风险/审批、幂等、事务/事件、副作用、敏感数据和适配器允许集合。名称相近不等于语义相同；存量绕过 Gateway 或范围过宽的实现不是可复制模板。
 3. **按顺序选择。** 已有完整动作直接复用；多个能力可以完成时通过 Gateway 组合；仅缺少兼容字段或语义时在原模块扩展并维护全部消费者。破坏性变化采用明确的新版本或独立能力，不静默修改旧契约。只有实际存在无法复用的独立业务语义时才新增，说明候选与不适用原因。
 4. **保持复用边界。** 页面调用现有 capability SDK；Workflow 节点、Agent 工具和能力互调经 Gateway。不复制已有 SQL/业务校验，不 Resolve 后直接执行 Handler，也不为同一个动作按 UI/Agent/MCP 各写一份实现。纯计算函数和明确允许的基础设施/共享内部事务辅助按其原约定复用，不机械注册成能力。

@@ -71,3 +71,8 @@ func terminateProcess(p processIdentity) error {
 func supervise([]string) error {
 	return fmt.Errorf("the service supervisor is specific to Windows")
 }
+
+const (
+	addressInUse      = syscall.EADDRINUSE
+	connectionRefused = syscall.ECONNREFUSED
+)
