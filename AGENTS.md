@@ -1,71 +1,34 @@
-# 项目长期开发规则（Capability-Centric AI-Native）
+# Horizon 项目开发规则
 
-**Capability 是系统唯一契约**。React、Agent、Workflow、外部 API 和事件动作共用 Gateway。Outbox 和 Event Hub 驱动 AI Trigger。
+用户最新明确指令优先。独立业务动作以 **Capability** 为统一契约，经 Gateway 执行。Goa 描述传输，Entity 描述业务对象，SQL 定义物理结构，Runtime 描述页面，Workflow 定义流程。按问题找到相应的源。
 
-```
-Business Capability → Business Event → AI Behavior → Business Capability
-```
+## 开始任务
 
-用户最新明确指令优先。
+1. 检查 Git 状态、目标路径的差异和实际入口，保留已有改动。编辑前读从根到目标目录沿途的 AGENTS.md。功能开发先用 [baseline-feature-development](.agents/skills/baseline-feature-development/SKILL.md)，其他任务按[任务矩阵](docs/agent-tooling.md)选受影响部分。
+2. 分析能力、流程、Graph、应用或页面时，先用 `./horizon-cli <类型> --jsonl` 配合 `--search` 或 `--id` 发现候选，按 `get <标识@版本>` 读定义，`schema` 查类型。完整解析对象。二进制缺失或过期时用 `go run ./cmd/horizon-cli`。区分[编译目录](docs/local-development.md#查询开发契约)、租户生效版本和当前调用者权限。
+3. 以已确认需求确定目标，以实际装配、代码和测试核实现状。冲突时说明差异。示例、历史实现和计划不能代替当前行为或授权。
 
-按 [开发与验收规则](docs/development-rules.md)、目录 AGENTS.md 和专项 Skill 实施。
+## 决策与授权
 
-## 工程实现原则
-- 禁止过度防御性编程、过度工程化和推测性设计。
-- 严格遵循现有架构、类型契约、数据契约和接口契约。
-- 契约已经保证的条件，不得进行重复防御性校验。
-- 未经明确要求，不得引入 fallback、默认值、兼容层、备用实现或自动降级机制。
-- 禁止通过吞噬异常、返回空数据或伪造默认结果掩盖真实错误。
-- 对于违反系统不变量的情况，应立即失败并暴露真实原因。
-- 重构时应删除已被替代的实现，不得无故保留新旧两套逻辑。
-- 不得为尚不存在的业务需求提前设计抽象层、扩展点或配置项。
-- 优先复用现有组件，不得重复实现已有能力。
-- 不得为了通过测试而弱化业务约束或修改正确的测试断言。
-- 在系统边界保留必要的输入校验、权限验证、事务控制和安全保护。
-- 以满足实际需求的最小完整实现为目标，而不是追求假设性场景下的全面兼容。
-- 新增防御性逻辑必须具有明确的业务依据或技术依据。
+- 用户已明确决定的规则和范围直接沿用。修复既有契约的偏差时给出依据和回归证据。技术选型由开发者按现有架构完成，避免重复询问。
+- 不擅自增删业务规则、限制或校验。未明确的业务语义、权限、数据去留等会改变结果时，先说明需求依据、理由和影响，取得明确确认。仅暂停依赖该决定的部分。
+- **修改 `foundation/` 下任何文件（含生成物、规则文档和 AGENTS.md）须先获用户明确授权。** 应用开发不动内核，不在内核新增业务名称。运行可能写入底座的命令前检查[生成范围](docs/development-rules.md#执行检查)。部署、发布、Binding 切换及对外操作分别核对授权范围。
 
-## 开始任务与规则发现
+## 实现与审查
 
-1. 检查 Git 和目标模块，保留已有修改。编辑前读根到目标目录沿途的 AGENTS.md。
-2. 功能开发先用 [baseline-feature-development](.agents/skills/baseline-feature-development/SKILL.md)，按 [任务矩阵](docs/agent-tooling.md) 选 Skill。README 见 docs/AGENTS.md。
-3. 使用锁定版本。增改依赖先核对官方 API、兼容性与许可证，记录于 docs/versions.md / docs/decisions。
-4. MCP 暴露按能力契约和安全规则核对读写与授权范围。
-5. 分析能力、流程、Graph、应用或页面前，用 `./horizon-cli <类型> --jsonl` 配合 `--search` 或 `--id` 筛选，用 `get <标识@版本>` 核对定义，`schema` 查类型。勿截取 JSON 片段充当契约。无二进制用 `go run ./cmd/horizon-cli`。[用法](docs/local-development.md#horizon-cli)
-6. 增改或移除业务规则前，说明需求依据、理由与影响，经需求方明确确认后实施。
-7. 限制和校验规则须由开发者主动提出。需求未明确时不得擅自添加。确有必要时，须先说明理由与影响，询问开发者并取得明确授权后再实施。
-
-## 身份应用与 IAM
-
-- [身份应用](applications/AGENTS.md) 位于 `applications/identity/`，管理资料、部门、任职、职责及用户入口（`identity_`）。每个租户自动建立一个组织，组织与部门资料由应用持有。
-- IAM 内核位于 `foundation/system/identity/`，为内部应用及 Gateway 提供主体、租户、Credential、认证、授权、审查及审计（`iam_`）。
-- 账号切换以空库为基线。初始化、创建、注册和邀请统一使用 IAM 登录账号与租户成员关系，授权通过独立授予。应用的部门归属不参与 IAM 登录或身份选择。浏览器登录和注册由部署配置确定 IAM 租户，登录后直接建立已授权会话。
-
-## 跨目录契约
-
-- 可独立触发的业务动作由所属模块在 `Entries()` 注册一次。能力间只经 Gateway 调用，事务执行器内禁止互调。见 [能力拆分与组合](docs/capability-composition.md)。
-- 业务入口共用权限和数据范围。工作台与 AI 助手共享能力及外部 MCP 目录。调用来源用于审计、审批和可信协议校验。
-- 业务模块维护实体、关系和状态转移。新增表、字段、能力或修改状态须同步声明并运行 `./horizon-cli check-entities`。原子写入与 Outbox 同事务。既有提交后写事件须说明一致性边界。[实体模型](docs/entity-model.md)
-- 服务端以可信身份执行授权和租户、账号范围检查。各入口的审批、幂等与敏感数据保护遵循同一契约。调用、事件和 AI 任务通过关联标识追踪。
-- 校验失败须返回具体原因与相关字段或业务条件，所有入口保留原因。[错误契约](docs/development-rules.md#错误契约与验收)
-- 改动契约或生成输入后运行 `./horizon-cli generate` 与 `./horizon-cli check-generated`。禁止手改生成物、关闭检查、吞异常、删断言或伪造结果。
-- **内核边界与授权**。应用开发不动内核，内核相关业务由插件 manifest/plugin.yaml 的 Schema 声明。`foundation/` 内核文件禁止写入业务名称。应用迁移随 `applications/<module>/migrations/` 由应用安装、升级、卸载流程执行，禁止写入 `foundation/db/migrations/`。**修改 `foundation/` 下任何文件（包括代码、迁移、规则文档和 AGENTS.md）须先获用户明确授权**。详见 [baseline-database-change](.agents/skills/baseline-database-change/SKILL.md)。
-
-## 目录与任务入口
-
-Go 模块 `horizon`。业务逻辑、实体、能力及 Runtime 贡献归 [`applications/<module>/`](applications/AGENTS.md)。共享 sqlc 产物 `internal/repository/dbgen/` 见 [SQL 规则](foundation/db/AGENTS.md)。
-
-[底座](foundation/AGENTS.md) · [Web](apps/web/AGENTS.md) · [脚本](scripts/AGENTS.md) · [文档](docs/AGENTS.md) · [Skills](.agents/skills/AGENTS.md)
+- 复用现有实现，遵循类型、数据和接口契约。做满足需求的最小完整改动，不为假设需求加抽象或配置。保留已声明的默认行为。未经明确要求不新增兜底、默认值、兼容层、备用实现或自动降级。移除旧实现前核查固定引用、存量安装和运行中任务，确认已被替代后清理。
+- 同一可信边界内，前置契约已保证且输入未变的条件不重复校验。独立入口、异步恢复及写入时保留必要的授权、校验和事务控制。新增防御逻辑须有明确依据。违反不变量应失败，按[错误契约](docs/development-rules.md#错误契约与验收)传递可公开的具体原因，禁止吞错或伪造成功。
+- [业务应用](applications/AGENTS.md)持有业务实现、实体、能力和页面贡献，部署层装配插件。业务表变更归应用，按[数据库约定](docs/database-conventions.md)核对执行链，不写入内核迁移。身份应用维护资料与任职，IAM 管理登录和授权，部门归属不决定登录身份。
+- 每个独立动作由所属模块在 `Entries()` 注册一次，能力间只经 Gateway 调用，事务执行器内禁止互调。业务写与 Outbox 同事务，既有提交后写事件路径说明一致性边界。区分事件发布、消费者认领与 AI 任务完成。
+- 服务端以可信身份检查[授权点](docs/decisions/019-capability-permissions.md)、租户和资源范围。各入口遵循同一业务授权，另核对调用来源、审批、幂等、审计和敏感字段。工作台与 AI 助手共享能力和外部 MCP 目录，按[实际入口](docs/security.md)核对工具发现、读写和授权范围。审查优先检查越权、跨层绕行、生成漂移及缺失负例。
+- 使用锁定版本。增改依赖先核对官方 API、兼容性与许可证，记录于 [版本清单](docs/versions.md) 或相关决策。禁止手改生成物、关闭检查、放宽业务约束或削弱正确断言。
 
 ## 验证与交付
 
-- **E2E 默认暂停。** 浏览器旁证按 `test-e2e-changed --dry-run` 的映射选单个 `./horizon-cli test-e2e <spec>`，报告文件和未覆盖集合。无匹配时记录未覆盖。未指定 spec 的 E2E、`test-e2e-parallel`、默认 `ci` 和远程全量 E2E 均需当轮明确授权。远程 `ci.yml`、`e2e.yml` 仅由用户手动触发。未运行时写“E2E 未执行（按当前指示暂停）”。
-- 普通开发累计受影响模块；阶段验收、提交或 PR 前跑一次 `./horizon-cli ci-fast`。触及表结构加 `test-integration`，其余专项按 [测试矩阵](docs/testing.md) 执行。
-- 用 `./horizon-cli check-change-scope` 核对交付范围。仅当所选改动已获用户明确授权才传 `--allow-foundation`。[范围选项与规则检查](docs/development-rules.md#执行检查)
-- 代码生成与浏览器验收串行，避免生成产物干扰 Vite。不要把缺少数据库/浏览器导致的跳过报告为通过。
-- 同一根因连续三轮无解时停止盲改，报告证据与选项。
-- 汇报行为和文件变化、框架/Skill、命令和结果、生成与 i18n/安全影响、未执行检查和剩余风险。区分本地与远程 CI。
+按[开发与验收规则](docs/development-rules.md)和[测试矩阵](docs/testing.md)选择验证。新增或变更表、字段、能力、关系或状态时同步实体声明并跑 `check-entities`。契约或生成输入变化时核对授权后跑 `generate` 和 `check-generated`。
 
-## Code Review 重点
+纯文档或规则跑 `./horizon-cli check-rules`。代码批次阶段验收、提交或 PR 前执行 `ci-fast` 及相关专项。**E2E 默认暂停**，遵守[浏览器执行范围](docs/testing.md#浏览器执行范围)。远程 CI 由用户手动触发。
 
-优先报告跨层契约或权限绕过、生成物漂移、缺失负例及未执行却报通过的检查。数据安全见底座规则，国际化见 Web 规则。
+交付前用 `./horizon-cli check-change-scope` 核对所选范围。说明行为、文件、采用的框架与 Skill、检查结果、未覆盖项和风险，按影响说明生成、i18n 和安全。区分本地与远程证据，跳过不算通过。同一根因连续三轮无解时停止盲改，报告证据与选项。
+
+[底座](foundation/AGENTS.md) · [Web](apps/web/AGENTS.md) · [脚本](scripts/AGENTS.md) · [文档与 README](docs/AGENTS.md) · [Skill 维护](.agents/skills/AGENTS.md)

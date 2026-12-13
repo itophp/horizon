@@ -20,7 +20,7 @@
 
 ## 2. 能力入口
 
-定义由 `system/orchestration` 的 Entries 自持，运行时位于 `ai/orchestration`，现有 grounded answering 的 `ai/workflow` 保留。
+通用流程入口由 `foundation/system/orchestration` 注册，运行时在 [kernel/workflow](../foundation/kernel/workflow/engine.go)。业务流程由所属模块贡献固定版本，区分独立启动与[能力自有流程](agent-workflow.md#用-workflow-实现具名能力)。
 
 | 能力 | 权限 | 语义 |
 |---|---|---|
@@ -34,7 +34,7 @@
 
 控制台 `/orchestration` 的服务端流程定义与运行数据只读：目录、编译图、步骤表、运行与节点轨迹。图来自编译期 `compose.GraphInfo`（`WithGraphCompileCallbacks` 按 hash 缓存），未编译节点会显式标注，前端不推断业务语义，提供前端本地草稿编辑（连接线插入、节点两侧同级条件分支、节点移除与前后自动重连、撤销／重置），不保存或发布到运行时。画布用 `@antv/x6`（锁定 3.1.8）+ `@antv/x6-react-shape` 渲染节点、`@antv/layout` 的 DagreLayout 分层，边用 manhattan 路由避让节点；节点拖拽和连线编辑关闭；支持节点选择、缩放、属性检查与输入 Schema 查看。`start` 的出边属于“根部输入可用”的数据依赖，不表达顺序，因此不绘制。该页按路由懒加载，图引擎不进入首屏包。
 
-远程 MCP 工具：workflows_list / workflows_get / workflows_run / workflows_cancel。目录按 Token 固化集合与当前权限过滤，创建 Token 时也校验权限，旧 Token 不自动获得新工具。写工具声明非只读且需审批。客户端使用已有 Streamable HTTP；未执行原生客户端或浏览器验收时不得宣称互通全量通过。
+远程 MCP 按[当前正式权限动态发现](security.md#远程-mcp-动态能力目录现行)。逐项核对 `orchestration.workflow.list`、`orchestration.workflow.get`、`orchestration.workflow.run` 和 `orchestration.workflow.cancel` 的自动化来源资格与审批要求。用实际 `tools/list` 和调用结果验证，客户端、协议与浏览器分别取证。
 
 ## 3. 定义、编译与扩展
 

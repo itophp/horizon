@@ -1,11 +1,13 @@
 ---
 name: baseline-web-accounts
-description: Filter the connected Baseline account page and open authorized read-only account details using baseline-web MCP. Use for account page inspection, not account changes or bulk data extraction.
+description: Inspect the connected Baseline accounts page through its authorized baseline-web MCP tools when available. Use for read-only account inspection. Excludes changes and bulk data extraction.
 ---
 
-Navigate to `/accounts` with `baseline_navigate`, verify the current route, then wait for the client to refresh its tool list after the server notification. Page-specific tools only exist while the page is mounted. Wait for page loading to finish; a tool failure during loading is not evidence of an empty result.
+Use `baseline_page_context` to verify that `/accounts` is available before navigating. After `baseline_navigate`, check the active route and refresh `tools/list` when the page mounts. Check for a completed load. A failed tool call gives no evidence of an empty result.
 
-- `baseline_accounts_filter`: `{ "query": "alice", "status": "active" }`. Query is optional (default empty, maximum 100 characters); status is `all`, `active` or `inactive` (default `all`). Replaces the page's text/status filter and returns only the matching count. It does not return account records.
-- `baseline_accounts_details`: `{ "id": 42 }`. ID must be a positive integer already visible in the authorized page data. Opens the existing read-only detail dialog; does not return the record or submit changes.
+Use only the account tools actually listed for this connection, following their current input schemas.
 
-Only use an account ID supplied by the user or already obtained through an authorized interface. Do not enumerate IDs. An unavailable account, stale session or missing permission must be handled as a failure, never as permission to use a broader query. Browser tools can inspect the rendered dialog when authorized, but must not retrieve hidden fields, passwords or credentials. Editing, deleting, department/permission changes and submissions are outside these MCP tools.
+- If `baseline_accounts_filter` is present, apply the requested filter and check the visible results. A count alone cannot identify a specific account.
+- If `baseline_accounts_details` is present, use a single visible, authorized account selected by the user. Check the read-only dialog without enumerating IDs or requesting hidden fields, passwords or credentials.
+
+If the tool is absent or access is denied, report the unavailable step. Never use a broader query to bypass it. Account edits, deletion, membership changes, permission changes and submissions are outside this skill.

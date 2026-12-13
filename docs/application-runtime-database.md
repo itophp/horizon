@@ -2,13 +2,13 @@
 
 ## 架构与边界
 
-部署交付可信代码和声明基线；数据库保存租户不可变应用版本，当前发布指针决定生效内容。Runtime 文档格式为 2.2，兼容旧格式的内存转换。Entity、Capability、SQL、组件实现和 Workflow 代码仍由正常部署交付，数据库只保存声明及固定代码引用，不执行脚本或远程代码。
+部署交付可信代码和声明基线；数据库保存租户不可变应用版本，当前发布指针决定生效内容。本记录中 2.2 是历史格式。当前应用装配按 [Schema Protocol v3](application-runtime-development.md#schema-protocol-v3) 与[校验实现](../foundation/kernel/applicationruntime/v2.go)核对，不能由 Go 文件名推定兼容旧页面。Entity、Capability、SQL、组件实现和 Workflow 代码仍由正常部署交付，数据库只保存声明及固定代码引用，不执行脚本或远程代码。
 
 本轮使用现有 Capability Gateway、IAM/Policy、Plugin Manager、Eino ADK/Workflow、检查点、Outbox、TanStack Query、React Hook Form/Zod 和生成 SDK。没有新增依赖。Memory Center 继续沿用现有权限与渠道规则，不是定义或发布状态的事实源，其管理能力按 Gateway 权限和风险审批调用。
 
 ## 存储和版本
 
-迁移 `00028_runtime_definitions.sql` 新增部署快照、租户版本、当前指针和变更历史。快照与版本由数据库触发器禁止更新和删除；发布/候选指针在事务提交时检查同租户、同应用的版本引用。安装和应用启停继续使用已有表。
+历史迁移 `00028_runtime_definitions.sql` 引入部署快照、租户版本、当前指针和变更历史。快照与版本由数据库触发器禁止更新和删除；发布/候选指针在事务提交时检查同租户、同应用的版本引用。安装和应用启停继续使用已有表。当前建库和升级查[部署实际执行点](database-conventions.md)，不能只根据历史编号判断是否执行。
 
 - 应用配置版本采用四级数值解析，例如 `1.2.3.4`。前三位来自部署基线，第四位在事务锁内分配；调用方不能指定。
 - 提案需要当前父版本和头修订。结构、引用、权限或资源校验失败时不分配版本；幂等重试返回原调用。
@@ -24,7 +24,7 @@
 
 安装、启停、卸载、重装、升级与回退在现有基础设施事务中维护状态、定义指针、历史及 Outbox。卸载保留版本、业务记录和审计；重装保持包停用，并保留应用单独启停配置。Runtime Host 不能通过普通插件操作停用或卸载，动态应用仍可单独管理。
 
-平台托管的基本应用（账号/组织/权限、系统设置及 AI 配置、能力、统计、Agent 协作、个人偏好、运行时协议）不是租户可安装包：reconcile 在启用前为每个租户补齐缺失的安装和应用状态，把旧版本安装推进到部署版本（历史动作 `provision`/`auto_upgrade` 记录系统账号），并始终以部署基线覆盖其已发布定义。基本应用不出现在设计目录，`installation.install/enable/disable/upgrade/rollback/uninstall`、`application.enable/disable` 和定义提案/发布/回退一律拒绝。分类来自部署装配（`foundation/runtime/app/base_applications.go`），不接受客户端输入；文章、项目、自动化及租户设计应用仍是可安装、可升级的业务包。
+平台托管的基本应用（账号/组织/权限、系统设置及 AI 配置、能力、统计、Agent 协作、个人偏好、运行时协议）不是租户可安装包：reconcile 在启用前为每个租户补齐缺失的安装和应用状态，把旧版本安装推进到部署版本（历史动作 `provision`/`auto_upgrade` 记录系统账号），并始终以部署基线覆盖其已发布定义。基本应用不出现在设计目录，`installation.install/enable/disable/upgrade/rollback/uninstall`、`application.enable/disable` 和定义提案/发布/回退一律拒绝。分类来自部署装配（`foundation/runtime/app/base_applications.go`），不接受客户端输入；业务包以[当前部署装配](builtin-plugins.md)为准。项目可用作版本升级示例，文章已退出默认部署。
 
 包升级采用旧基线/当前定制/新基线三方合并，按稳定声明 ID 识别修改和顺序；重叠修改返回冲突路径。带定制或待处理候选的升级须绑定人工审查过的候选版本、摘要及修订，包版本和定义指针原子切换。普通发布不能绕过生命周期切换至另一包版本。原有活动任务、审批及依赖限制继续适用。
 
@@ -34,7 +34,7 @@
 
 固定能力包括 definition 的 list/get/history/inspect/contracts/validate/diff/preview/create/propose/publish/discard/rollback/rebase，以及 baselines/rebase.check。定义仍只由模块 Entries 注册一次。
 
-- `applications:read` 读取授权定义；`applications:design` 为正式设计权限；`applications:manage` 管理发布、回退及生命周期。新权限不能临时申请，不自动授予普通角色。
+- 定义操作与生命周期按对应能力名授权，如 `application.runtime.definition.list`、`application.runtime.definition.propose` 和 `application.runtime.definition.publish`。这些正式管理权限不自动授予普通角色。插件策略组、实际授权点及服务内检查见[安全规则](security.md#数据库应用定义)。
 - 发布/回退为高风险能力，Agent 发起时须经 Gateway 确认。设计 Agent 固定工具集不含发布、回退、安装和权限管理。
 - 设计者与发布者都按当前正式权限重新验证引用。内层 Gateway 仍强制字段、范围、风险与来源；声明不能移除可信扩展的权限/依赖或覆盖能力政策。
 - 新应用由服务器生成稳定 ID，路由限定 `/apps/<slug>`；创建和首次发布保持停用，须显式启用。

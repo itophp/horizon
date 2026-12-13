@@ -1,134 +1,40 @@
 # Go 底座规则
 
-继承根规则。本文件路径默认相对 `foundation/`，共享工程命令从仓库根运行。业务动作一律通过 `kernel/capability/gateway` 执行；新增能力先注册契约，再写 Executor，最后按需暴露 Goa。Goa DSL/传输契约变更使用官方 goa-service-designer；权限变更使用 baseline-security；SQL/迁移变更使用 baseline-database-change。
+继承[根规则与底座写入授权](../AGENTS.md#决策与授权)。本文件中的包路径相对 `foundation/`，工程命令从仓库根运行。按[任务矩阵](../docs/agent-tooling.md)选择涉及的 Skill。
 
-## 目录与任务路由
+## 目录与依赖
 
-| 目录 | 职责 |
-|---|---|
-| `kernel/` | 能力、策略、审批、事件、元数据、应用运行时与流程引擎 |
-| `system/` | 身份权限、系统治理、公共能力和运行时管理 |
-| `ai/` · `integrations/` | AI 任务、知识、触发器和 MCP 接入 |
-| `runtime/` · `cmd/` | 服务配置、装配、传输与命令入口 |
-| [design/](design/AGENTS.md) · `gen/` | Goa 传输契约与生成产物 |
-| [db/](db/AGENTS.md) · [tests/](../tests/integration/AGENTS.md) | SQL 源与真实数据库集成测试 |
+- `kernel/` 提供能力、策略、审批、审计、事件、元数据、Runtime 和编排机制。`system/` 提供平台服务与 IAM，`ai/` 和 `integrations/` 负责智能任务与协议接入。
+- `runtime/app/` 消费部署注册，`runtime/transport/` 装配服务与工作线程。入口在仓库根的 `cmd/` 和 `deployment/`。底座不导入应用包或部署装配包，包括测试和间接依赖。见[依赖测试](../deployment/dependencies_test.go)。
+- 业务名称、业务权限、设置键、页面和流程由应用贡献，不进内核。扩展遵循[插件声明与装配](../docs/builtin-plugins.md)，不为单个应用增加分支。旧实现不能作为扩大依赖的依据。
+- 传输改[Goa DSL](design/AGENTS.md)，数据访问改[SQL 源](db/AGENTS.md)。生成物包括 `gen/`、仓库根的 `internal/repository/dbgen/` 和 `apps/web/src/api/generated/`，禁止手改。`scripts/go.sh` 的工作目录为 `foundation/`。
 
-| 改动 | Skill 与规则 |
-|---|---|
-| 能力、Gateway、审批、审计 | baseline-feature-development、baseline-security；能力拆分或互调加 baseline-capability-composition。见 [ADR 015](../docs/decisions/015-capability-centric-platform.md) |
-| 持久化编排、Graph、ADK、流程 Schema | baseline-capability-composition、baseline-security。见 [流程示例](../docs/orchestration-example.md) 与 [Schema 路线](../docs/agent-generation-plan.md) |
-| 事件、Trigger、Outbox | baseline-feature-development、baseline-security；涉及事件和触发持久化时用 baseline-database-change，见 [SQL 规则](db/AGENTS.md) |
-| 会话、系统、公开投影与传输信封 | goa-service-designer，见 [契约规则](design/AGENTS.md) |
-| 实体、状态、迁移与范围过滤 | baseline-entity-model、baseline-database-change，见 [实体模型](../docs/entity-model.md) 和 [SQL 规则](db/AGENTS.md) |
-| 身份、授权、跨租户、敏感字段 | baseline-security，见 [安全约定](../docs/security.md) |
-| Runtime、Memory、MCP | 分别用 baseline-application-runtime、baseline-memory-integration、baseline-security + baseline-quality-gates。见 [Runtime](../docs/application-runtime-development.md)、[Memory](../docs/memory-center-development.md)、[MCP](../docs/mcp-service-plan.md) |
-| 本地验证与交付 | baseline-quality-gates，见 [测试矩阵](../docs/testing.md) |
+## 能力与执行
 
-## Go、SQL 与生成边界
+1. `kernel/capability/contracts` 保持独立于存储和传输。按 [ADR 016](../docs/decisions/016-capability-taxonomy-and-orchestration.md) 声明 Layer、依赖、效果及重试保证。校验名称、版本、Schema、执行器、敏感输入输出、授权、幂等、成功事件和日志白名单。目录校验失败应阻止启动。
+2. 业务动作由所属模块 `Entries()` 注册，新动作不增加平行业务 HTTP 路由。Gateway 解析固定版本，结合可信身份、来源、字段、权限、幂等与风险策略分派。禁止 Resolve 后直接调用 Handler。既有独立传输入口须单独核对鉴权、输入、事件和审计。
+3. 原子写使用 `ExecuteTx`，业务数据与 `cap_outbox` 同事务。自持事务后再写事件的既有路径要说明失败窗口。同步组合通过注入的 Gateway 调用，缺少依赖返回 `unavailable`。嵌套调用继承可信上下文，使用 `OriginCapability`、递增深度和确定性子键。事务内禁止再调 Gateway。见[组合约束](../docs/capability-composition.md)。
+4. 业务对象按[实体模型](../docs/entity-model.md)声明。跨实体读写核对 `Entities` 和主实体，状态变化绑定真实动作，后台转移保留可解释的提示。静态检查和数据库行为分别验证。
 
-- `design/` 是传输契约源，`db/migrations/` 和 `db/query/` 是 SQL 源，业务动作由模块 Definition 声明。禁止手改 `gen/`、`internal/repository/dbgen/` 或 `apps/web/src/api/generated/`；修改输入后执行 `./horizon-cli generate` 与 `check-generated`。
-- `foundation` 不能依赖 `horizon/applications/...` 或仓库部署装配包，包括测试和间接依赖。仓库顶层 `cmd/` 启动部署，`deployment/` 注册业务贡献，`runtime/app/` 消费注册，`runtime/transport/` 管理传输和 Worker 生命周期。数据访问消费根目录的 sqlc 生成代码。
-- 校验、Payload/Result/Error/HTTP/security 声明回到 DSL；读取生成接口后再实现。OpenAPI + Orval 是前端类型来源。
-- 使用锁定 Goa 生成器。`scripts/go.sh` 从 `foundation/` 执行并使用根 `horizon` 模块；验证整个 Go 栈时覆盖 `./...` 与 `../applications/...`，格式检查含 integration build tag 文件。
-- 配置集中验证，非法安全配置启动失败。统一请求 ID、结构化日志、时间/体积限制和稳定错误映射；日志与错误不得泄露凭证/内部数据。用小接口/Fake 隔离依赖，context/cancellation 传播到 SQL；明确事务提交回滚，服务关闭有界。
-- 按根规则与 [测试节奏](../docs/testing.md#测试执行节奏) 选检查。安全变更覆盖允许与拒绝；表结构、查询、事务或数据范围变更用 [真实数据库测试](../tests/integration/AGENTS.md)。
+## 身份、安全与数据访问
 
-## Capability-Centric 分层
+- 凭证或会话建立 Principal，认证传输检查 Origin 和 CSRF。客户端的租户、组织、部门、账号或 owner 字段只作为已授权范围内的业务输入。IAM 管主体、租户、凭证、授权和审计，业务归属由身份应用管理。见 [IAM 边界](../docs/iam-application-boundary.md)。
+- 身份服务在建立会话、处理请求和启动工作线程前校验插件策略组并绑定能力目录。冲突即失败，注册不授予权限。调用、临时授予、委托与恢复使用同一可信目录。按 [ADR 019](../docs/decisions/019-capability-permissions.md) 核对 `Authority()` 与策略组，未知权限默认拒绝。按[授权上下文](../docs/security.md#临时授权与角色合并)区分多角色允许范围的合并与临时授权中的显式拒绝。
+- 授权检查和 SQL 范围同时生效，组织范围内的 ALL 仍限于可信组织。正式与临时授权分开，重建身份时重查当前权限。临时申请与最终批准分开记录，禁止自批、转授临时权限和超出审批人正式范围。
+- 审批、来源限制和重放由服务端确定。决策条件更新，重建申请人身份并重新授权，核对重复、过期、跨租户、撤权及已取消的运行。操作风险确认与业务人工审核分别建模。
+- 输入、响应、导出和日志按字段投影。调用输入只落 `Loggable` 白名单，审批接口只返回可公开参数。凭证、原始审批正文、敏感数据、隐含推理、SQL 与上游原始异常不得进入对外错误或追踪。按[安全约定](../docs/security.md)验证允许、拒绝、撤销和范围外 ID。
+- 配置集中校验，非法安全配置启动失败。请求 ID、结构化日志、有界超时与体积限制沿用现有机制。context 和取消传到数据库，服务关闭有界。缓存变更验证撤销及跨进程失效。
 
-AI 任务 SSE 契约在 design/ai.go，传输复用既有 harness.Run 的 Principal/assistant:use/Gateway 边界；进度只允许公开阶段、能力名和状态，禁止原始工具数据与隐含推理。流式连接关闭与后台业务撤销不是同一动作。运行详情和会话历史关联业务审计时必须使用可信租户及已授权账号记录；确认后的等待状态以最新业务调用投影为准。
+## 流程、事件与 AI
 
-- `kernel/capability/contracts`：稳定词汇（Definition/Schema/Result/Event/Origin），不得引入存储或传输依赖。
-- `kernel/capability/registry`：进程内定义中心；启动时校验版本、Handler、工具名冲突，失败即视为部署错误。
-- `kernel/capability/gateway`：唯一执行入口；顺序固定为身份→权限→Schema→幂等→策略/审批→执行→Outbox→审计。禁止在 Handler 中绕开它直接调用 Executor。
-- `kernel/{policy,approval,audit,outbox,eventhub,metadata}`：确定性策略、审批队列、审计读模型、事务 Outbox 与事件日志。`metadata` 是实体模型：从 embed 迁移解析表/列/外键、从能力目录派生 Capabilities，并执行 E1–E10 校验（`./horizon-cli check-entities`）。
-- `ai/{harness,tools,triggers,context,knowledge,workflow,evaluation}`：AI 任务、工具适配、事件触发与评估。Agent 工具必须经 Gateway；AI 任务与业务调用状态分离。
-- `system/*、../applications/* 与 integrations/*`：业务模块。每个模块自持领域服务与 `Entries()`，并在 `entity_<name>.go` 声明自己的业务对象（`entities.go` 只汇总），不声明自己的 Goa 服务或 HTTP 路由；写能力优先实现 `TxExecutor` 并声明 `SuccessEvents`。
-- `design/` 只剩会话/系统/公开投影与能力、AI、助手契约。新增业务动作加能力定义并在 `runtime/app/capabilities.go` 装配，不加 Goa 方法。
-
-
-# 服务、安全与数据访问实现
-
-安全相关开发加载 baseline-security，详见 [安全约定](../docs/security.md)。
-
-- Memory Center 按 `docs/security.md` 约束。共享范围和来源经 Gateway 验证原资源授权，SQL 强制可信范围。敏感内容不进入审计、事件或模型历史，凭证和一次性证明通过受保护表单交换。`internal-only` 能力由 Gateway 校验固定父能力。
-
-- auth 验证凭证并建立可信 Principal；authorization/Casbin 管资源操作；dataaccess 解析可信范围；repository/sqlc 在 SQL 层强制过滤。四者不可互相省略。
-- 受保护请求默认拒绝；客户端 tenant/organization/department/owner 参数只是已授权范围内的业务输入，不能决定当前身份/权限。新增公开接口须显式说明理由。
-- 每个新资源说明 owner 的含义和 ALL/ORGANIZATION/DEPARTMENT/DEPARTMENT_TREE/OWN/CUSTOM 的解析；所有访问入口保持同等约束。详情/写入不能先无范围读取再判断。
-- 策略只通过约定模型/策略载体更新并测试；缓存须有撤销失效策略，跨进程行为如实说明。禁止各 Handler 复制隐式权限。
-- 响应与输入用明确字段投影/白名单；新敏感字段检查 DTO、日志、错误、导出与批量入口，SQL 选最小必要列。
-- 数据层错误映射为稳定服务错误，不回传堆栈/SQL/凭证。context 传到数据库，事务不跨池误用，失败不吞异常或默认全量访问。
-- 新增安全能力须有允许/拒绝、跨租户与范围外 ID 测试；适用时覆盖更新/删除、关联/聚合/批量/导出和撤销。运行 ./horizon-cli test-security。
-
-`system/identity.Entries()` 注册身份能力，Casbin 校验授权与范围，Repository 使用 dbgen，transport 校验会话与 Origin/CSRF。按 [身份决策](../docs/decisions/002-identity-access.md) 保留覆盖替换、管理员保护与即时撤销。资源停用、审计导出、异主体发布和授权复核遵循 [IAM 安全边界](../docs/security.md#iam-上下文机器凭据与外部认证)。风险报告要求人工基身份与正式 ALL。
-
-临时权限与目录遵循 [ADR 003](../docs/decisions/003-temporary-access.md) 和 [ADR 019](../docs/decisions/019-capability-permissions.md)：权限点即能力名，`Permission` 只是策略组，目录由 `catalog.go` 绑定注册表时按应用→模块→能力派生；请求默认只读本人记录，独立正式 temporary:approve 才能审批他人。审批不能超出本人正式权限/数据范围，不能自批或再委托临时范围；原始申请和最终批准分开存储。范围在批准时固定解析，每次认证用数据库时间排除过期/撤销记录，deny 优先。修改这些行为必须覆盖 tests/temporary_access_test.go 的负向与并发用例。
-
-
-IAM 上下文为租户和可选组织绑定。身份应用持有名片和部门。组织专属能力在数据层按可信组织实施范围，`ALL` 限于当前组织。临时授权只用租户和本人范围。授权变更补齐允许与拒绝测试。
-
-系统治理遵循 [ADR 005](../docs/decisions/005-system-governance.md)：共享 Core 复用 identity 正式授权，配置拥有范围不套用账号任意归属可见；设置/字典发布必须版本锁和同事务快照/审计，敏感发布及回退消费单次绑定重新认证。秘密不进 DTO/历史/导出；字典动态来源只用受控提供器。文件绑定不可变存储配置、仅受控品牌 Logo 公开；通知投递前重查接收上下文及正式审批能力。相关权限变更同步 Skill/规则并覆盖 governance/SMTP/范围负向测试。
-
-公共设置和字典按 [ADR 007](../docs/decisions/007-global-governance.md) 统一管理，不新增组织范围或字典覆盖。业务接入先读 [公共能力 Skill](../.agents/skills/baseline-shared-capabilities/SKILL.md)，复用注册键、选项/引用、鉴权文件服务和通知事件；文件、动态来源及消息仍保留原资源数据范围。
-
-人工通知按 [ADR 008](../docs/decisions/008-notification-center.md)：notifications:send 正式权限，组织成员全部范围校验和账号去重；announcement/快照/附件/投递同事务且幂等。附件通过 recipient+有效归属+通知文件绑定 SQL 读取，不能套用全局 files:read 放大收件人权限；旧临时权限事件不伪造或替换。
-
-设置排期按 [ADR 010](../docs/decisions/010-settings-schedules.md)：排期时正式 publish/ALL，敏感证明绑定 settings.schedule；到期重建原部门 Principal 并重查正式权限、草稿摘要、版本及依赖。共用发布事务并与完成状态原子提交，保存失败码。不能用旧会话/临时权限或后台特权绕过授权；读取验证共用事务，避免跨池/单连接死锁。
-
-
-账号级远程 MCP 见 [需求与实现方案](../docs/mcp-service-plan.md)（首阶段开发实现，验收状态见交付记录）。功能变动核对能力的暴露及授权范围；账号 Token 与本机 WebMCP 配对分离。实施复用可信 Principal、Casbin、SQL 范围及字段投影，Token 固化工具集合与当前正式权限取交集，撤销/禁用实时生效，秘密仅一次显示且不进入日志/配置包。实现入口为 integrations/mcp；协议端点 `/mcp` 保留，令牌管理已改为 `mcp.token.*` 能力。
-
-账号远程 MCP 按 [ADR 011](../docs/decisions/011-remote-mcp.md)：工具复用原授权用例，凭证绑定当前租户、本人账号和可选身份绑定；敏感管理操作重新认证，身份变更撤销与延迟归属检查、客户端配对/备份及协议专项测试同步维护。禁止将安装状态当连接成功。
-
-内嵌助手按 [ADR 012](../docs/decisions/012-embedded-assistant.md)：页面工具在浏览器执行，模型/端点/Token 只在服务端解析。浮动面板统一使用 Eino Agent；浏览器工具使用原生中断和加密检查点交接结果，恢复必须绑定租户、账号、部门及单次凭证。业务动作一律经 Gateway，不信任浏览器工具结果授予权限。
-
-Capability-Centric 平台按 [ADR 015](../docs/decisions/015-capability-centric-platform.md)：
-
-- 业务动作只注册一次，入口是各模块的 `Entries()`（`system/*、../applications/* 与 integrations/*` 与 `system/identity`）；`gateway` 是唯一运行时入口，负责身份、权限、Schema、幂等、风险/审批、执行、Outbox 与审计。业务模块不得再暴露自己的 REST 端点。
-- 能力声明名称、版本、输入/输出 Schema、权限、风险、审批、幂等、成功事件、可审计字段及编排元数据 `Layer`（必填）、`Kind`、`Reads`、`Writes`、`Effect`、`RetrySafe`。其余字段的保守推导见 [ADR 016](../docs/decisions/016-capability-taxonomy-and-orchestration.md)。业务写入统一经 Gateway。
-- 可独立执行的动作必须注册为能力，不允许只以 service 方法或 handler 形式存在；能力之间只经 `gateway.Invoke` 互调，禁止 `registry.Resolve` 后直接调 handler，或绕过能力直连 `dbgen`/`pool`/领域服务。内层 `Origin` 由 Gateway 强制为 `OriginCapability`、深度 +1、写能力确定性幂等键；`TxExecutor` 内禁止再调 Gateway。分层判据与六条约束见 [能力拆分与组合](../docs/capability-composition.md)。
-- 模块构造早于 `gateway.New`，编排能力用 `AttachGateway` 在 `gateway.New` 之后回填；`gateway` 为 nil 时返回 `unavailable`，不得静默降级为直连数据。
-- 新模块的原子写能力使用 `TxExecutor`，业务数据与 `cap_outbox` 同事务。同步组合用非事务 Executor；编排受理可用仅写运行状态的事务，事务内不执行节点。既有 settings/dictionaries/files/notifications/mcp 由领域服务自持事务，提交后写 Outbox，保持可追踪并按 best effort 边界说明。
-- Policy 在服务端确定性执行权限、风险、审批和深度规则。人类点击可执行 high，Agent/Workflow/Event/API 的 high 必须人工确认；critical 对自动化关闭，人类调用需第二人审批。模型输出、Tool Schema 和页面注册均不能替代授权。
-- 工作台 Agent 写工具须按能力声明开放、经 Gateway 确认。凭证表单绑定原会话，续跑保留原版本。见[安全规则](../docs/security.md#agent-版本与运行上下文)。
-- 审批执行必须用 `PrincipalForTask` 重建申请人身份；决策条件更新，重复/过期/跨租户冲突。
-- `cap_invocations.input` 只落 `Loggable` 白名单；审批 API 只返回脱敏投影。凭证、正文、个人信息不进日志、错误、导出或 trace；不得对外回传 SQL 或上游响应。
-- 每个能力必须声明 `Entity`（主对象）；一个调用改多张表时用 `Entities` 列出全部，且主实体必须在内。判据是“这个调用改了什么”，不是“它产出了什么”。
-- 业务对象在模块内以 `entity_<name>.go` 一实体一文件声明，`entities.go` 只做汇总并接入 `runtime/app/entities.go`；`./horizon-cli check-entities` 对照迁移校验字段、枚举、关系与状态转移，改动表结构或能力必须一并跑。禁止手抄列清单或为通过检查删声明。
-- 改状态列的写能力必须绑定 `Transition.Capability`；由 worker 驱动的转移留空并作为事实输出。状态只能经转移改变的才用 `state`，一次调用可任意改值的按业务枚举处理。
-- 事件携带 `correlationId`、`causationId`、`triggerDepth`；Trigger 按 policy+event 去重并受 `maxDepth` 限制。Outbox 至少一次投递，消费端按 `(tenant_id, event_id)` 去重。
-- `ai_runs` 与 `cap_invocations` 用 correlation id 关联，AI 失败不得改写已成功的业务结果。事件、审批只投影本人或具备审批权限者可见的数据。
-- `/api/capabilities`、`/api/ai` 接入 `guardedPath` 和权限目录，补允许/拒绝、跨租户、并发幂等和审批测试。匿名入口遵循[安全规则](../docs/security.md#匿名能力调用)。
-
-## 流程规格与生成
-
-流程以 Go Definition/Step 为运行源，`kernel/workflow/spec/` 只提供类型、校验与通用构造器，业务流程与图由所属插件贡献。`docs/generated/workflows/` 从源生成，禁止手改；候选 JSON 先用 `workflowcheck -file` 校验再审查注册，离线校验不执行、不授权。运行时与离线工具共用 `runtime/app.CapabilityModules` 装配，检查入口为 `check-workflows`、`check-generated` 与 `test-orchestration-example`。Schema、静态检查与行为测试不能替代 Gateway 或 SQL 范围校验。
-
-## 持久化流程安全
-
-编排使用 Eino Workflow/Graph/ADK，业务节点仍经 Gateway。嵌套来源强制 OriginCapability，继承父调用/深度，事务内互调拒绝。恢复及节点前重建原账号/部门身份；Agent 工具固定版本白名单与当前权限取交集，禁止递归编排。run/read/cancel 权限独立，查询/取消强制 tenant+account；MCP Token 不自动获得新工具。检查点加密绑定 tenant/run/key，不进入明文审计或运行摘要。取消撤销尚未执行的流程审批，已在执行/已提交动作不回滚；审批恢复读取原 invocation，独立动作不因载荷相同共用审批。详情见 docs/orchestration-plan.md（从仓库根解析）。
-
-## 插件声明与内核解释
-
-内核只做通用解释器：业务名称、业务权限、业务设置键、业务页面、业务流程不得出现在 `foundation/`（代码、迁移、规则文档均算），只加通用扩展点，不为单一业务开分支。业务声明经 manifest 与 Registrar 进入内核：`extensions` 枚举启用通道；`permissions`、`settings` 由 manifest 声明并在 Register 前注入 Registrar（settings 键首段须为插件声明的 permission module，默认值为合法 JSON），业务模块不改 `governance.Registry`；`managed: true` 表示部署基线应用，reconcile 自动安装、升级、发布，租户生命周期与定义能力返回 forbidden；capabilities、entities、applications、ui contracts、workflows、graphs 由 `Register` 或 `Workflows()`/`Graphs()` 等可选接口贡献，部署按类型断言聚合。
-
-身份服务实例必须在启动工作线程、处理请求或重建 Principal 前校验并合并插件权限。与内置身份目录冲突即失败，重复配置仅允许完全相同的目录；注册不授予权限。会话、部门切换、临时权限及 PrincipalForTask 必须使用同一实例目录，未知权限默认拒绝，deny 优先；不得使用进程级可变目录或信任插件输入作为调用身份。新增权限需声明 scope/临时授权语义，并覆盖 Gateway 允许/拒绝、跨租户、撤权和身份重建。
+- Go Definition/Step 为流程运行源，`kernel/workflow/spec/` 管通用规格，插件贡献固定版本的流程及图。离线校验不执行或授权。见[执行方案与自有流程](../docs/agent-workflow.md#能力与执行方案开发闭环)。
+- 默认方案由执行器派生。替代方案的发布和绑定分开，绑定、历史和 Outbox 同事务。受理时固定方案、调用、运行和检查点，恢复沿用原版本与 invocation。替代流程读取 Native 结果，自有流程按声明映射结果和事件。受理事务不得执行节点。
+- Eino 节点继续经过 Gateway。检查点加密并绑定租户、运行和键。节点与恢复前重建原账号及可信绑定，工具固定版本与当前授权取交集。查询、取消按租户和本人隔离，取消撤销未执行审批，已提交动作不自动回滚。
+- 事件保留 correlation、causation 和触发深度。区分事件持久化、进程内分发、策略认领及任务终态。按策略和事件去重并检查深度。AI 失败不回写已成功的业务动作。SSE 断开与业务取消分开处理。
+- 按改动查[远程 MCP](../docs/security.md#远程-mcp-动态能力目录现行)、[出站 MCP](../docs/security.md#出站-mcp-连接)、[页面工具](../docs/security.md#页面-webmcp)、[Memory](../docs/memory-center-development.md) 和[共享能力](../docs/shared-capabilities.md)。不同入口不可相互借用凭证、权限或调用来源。
 
 ## Application Runtime
 
-业务模块贡献定义。装配见 `runtime/app/`，V3 协议见 `kernel/applicationruntime/`，发布和投影见 `system/applicationruntime/`。Go 生成 TS 类型和校验。列配置见[安全规则](../docs/security.md#runtime-表格列配置)。平台控制台只承载平台视角，业务区块由所属应用贡献；可信组件由插件 `RegisterUIContracts` 注册，`trustedContracts()` 缓存随注册失效，内核不保留业务组件名。目录按应用、页面、Provider 和动作的实际权限投影，页面定义不能扩大权限或替代 SQL 数据范围；页面动作仍经 Gateway。创建/编辑分别用能力 I/O，派生字段只读，普通更新不依赖状态转移存在。批量组合须经注入的 Gateway 调用器执行子能力，禁止把多个独立事务称为原子事务；operationId/子幂等键与外层调用重放按 ADR 018 区分。
+`kernel/applicationruntime/` 定义协议，`system/applicationruntime/` 管理发布与投影。按[配置生命周期](../docs/application-runtime-database.md)区分部署贡献、安装修订、租户不可变版本和调用者可见范围。基本应用按平台清单与插件托管声明识别，业务应用升级不得覆盖已发布定制。检查新租户模板和存量升级两条路径。
 
-Runtime 定义存储见 [数据库版本实施记录](../docs/application-runtime-database.md)。数据库版本不可覆盖更新；生命周期状态和配置内容分别使用运行修订与四级版本，部署重启不得覆盖业务应用的已发布定制。平台托管的基本应用按 `base_applications.go` 平台自有包 + 插件 `Catalog.Managed` 分类（托管语义见上节）。应用版本升级须同步 provisioning 模板迁移，否则部署间新建租户按旧版本 provision 而拿不到发布头。system-only 能力仅允许系统账号及事件来源，不能借用要求固定父能力的 internal-only 标签。
-
-## 远程 MCP 动态能力目录（现行）
-
-远程 MCP 与 AI 助手共享自动化能力发现；Token 绑定租户、账号和可选身份绑定，每次请求按当前正式权限重建目录，历史固化工具集合不再限制能力。业务调用必须经 Gateway，并保持来源、数据范围、审批和幂等检查；手动和内部专用能力不进入自动化目录。权限变更须覆盖发现、猜测调用和撤权后的拒绝。详见 docs/security.md 和 docs/decisions/011-remote-mcp.md（从仓库根解析）。
-
-
-## 执行方案管理
-
-`system/executionplans` 遵循 docs/security.md 的权限、审批与隔离规则。绑定、历史及 Outbox 同事务。受理时原子固定调用、运行、检查点和已注册方案，恢复沿用原方案。替代方案取经 Gateway 校验的 Native 结果。Workflow 能力按自身权限受理与复查，按流程声明映射结果与成功事件。事务复用 Queries，禁止跨连接或调用 Gateway。
-
-## 底座评审重点
-
-优先检查 Gateway 绕行、实体与迁移漂移、跨实体能力漏 `Entities`、状态转移漏绑定、缺失租户/账号范围、审批未重建申请人、Outbox 原子性误报、事件缺少去重或深度限制、敏感字段进入 trace/DTO、生成代码手改、源契约与 SDK 漂移以及缺失负向用例。
+可信组件由注册契约解释，缓存随注册失效。Provider、创建、编辑和动作分别检查固定版本、授权与字段映射。页面不能扩大能力权限。批量组合核对独立事务、operationId、子幂等键及结果重放。`system-only` 与固定父能力的私有步骤分别校验。

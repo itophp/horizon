@@ -121,7 +121,17 @@
     "docs/application-runtime-database.md",
     "docs/memory-center-ai-handoff.md",
     "docs/application-runtime-development.md",
-    "docs/memory-center-development.md"
+    "docs/memory-center-development.md",
+    "docs/decisions/019-capability-permissions.md",
+    "docs/builtin-plugins.md",
+    "docs/application-plugin-boundaries.md",
+    "docs/capability-invocation-walkthrough.md",
+    "docs/capability-flexible-orchestration-implementation.md",
+    "docs/iam-application-boundary.md",
+    "webskills/baseline-business/SKILL.md",
+    "webskills/baseline-web-accounts/SKILL.md",
+    "webskills/baseline-web-diagnose/SKILL.md",
+    "webskills/baseline-web-navigate/SKILL.md"
   ],
   "gates": {
     "rules": "check-rules",
@@ -166,25 +176,26 @@
         "Existing capability discovery and reuse",
         "Runtime configuration, code or hybrid selection",
         "Separate code and application configuration delivery",
-        "Capability contract → Execution Plan → authorized Binding activation and rollback; default Direct needs no duplicate plan"
+        "Version default (handler or owned Workflow), optional execution plan and authorized Binding changes"
       ],
-      "gates": ["change-scope", "fast", "complete"]
+      "gates": ["change-scope", "fast"]
     },
     {
       "id": "shared-capabilities",
       "skills": ["baseline-shared-capabilities", "baseline-security"],
       "instructions": [
         "AGENTS.md",
+        "applications/AGENTS.md",
         "apps/web/AGENTS.md",
         "foundation/AGENTS.md"
       ],
       "tools": [
         "Registered settings",
         "Dictionary options and references",
-        "Generated file SDK",
+        "Shared file capability client and controlled storage",
         "Shared governance services"
       ],
-      "gates": ["fast", "security", "complete"]
+      "gates": ["fast", "security"]
     },
     {
       "id": "web",
@@ -205,9 +216,10 @@
         "Orval",
         "React Hook Form",
         "Zod",
-        "TanStack Table"
+        "TanStack Table",
+        "E2E paused by default. Map with --dry-run and select one relevant spec per docs/testing.md"
       ],
-      "gates": ["fast", "e2e"]
+      "gates": ["fast", "e2e-changed", "e2e"]
     },
     {
       "id": "api",
@@ -220,11 +232,18 @@
       "id": "database",
       "skills": ["baseline-database-change"],
       "instructions": [
+        "applications/AGENTS.md",
         "foundation/db/AGENTS.md",
         "foundation/AGENTS.md",
         "tests/integration/AGENTS.md"
       ],
-      "tools": ["PostgreSQL", "pgx", "sqlc", "Goose"],
+      "tools": [
+        "PostgreSQL",
+        "pgx",
+        "sqlc",
+        "deployment/database.Initialize and explicit module startup hooks",
+        "Empty database and existing installation upgrade evidence"
+      ],
       "gates": ["generate", "generated", "integration", "fast", "entities"]
     },
     {
@@ -237,15 +256,32 @@
     {
       "id": "security",
       "skills": ["baseline-security"],
-      "instructions": ["foundation/AGENTS.md", "tests/integration/AGENTS.md"],
-      "tools": ["Principal", "Casbin", "DataScope", "Scoped SQL"],
+      "instructions": [
+        "applications/AGENTS.md",
+        "foundation/AGENTS.md",
+        "tests/integration/AGENTS.md"
+      ],
+      "tools": [
+        "Principal",
+        "Casbin",
+        "DataScope",
+        "Scoped SQL",
+        "Definition.Authority() and explicit kernel permissions",
+        "IAM membership versus application department assignment"
+      ],
       "gates": ["security", "fast"]
     },
     {
       "id": "testing",
       "skills": ["baseline-quality-gates"],
       "instructions": ["apps/web/e2e/AGENTS.md", "tests/integration/AGENTS.md"],
-      "tools": ["Vitest", "React Testing Library", "Go testing", "Playwright"],
+      "tools": [
+        "Vitest",
+        "React Testing Library",
+        "Go testing",
+        "Playwright",
+        "E2E paused by default. Map with --dry-run and select one relevant spec per docs/testing.md"
+      ],
       "gates": ["fast", "integration", "e2e-changed", "e2e"]
     },
     {
@@ -259,9 +295,10 @@
       "tools": [
         "Repository rule checker",
         "Skill Creator author validation",
-        "Documentation scope excludes runtime implementation"
+        "Documentation scope excludes runtime implementation",
+        "Task scenarios and actual execution paths"
       ],
-      "gates": ["rules", "rule-inventory"]
+      "gates": ["rules", "rule-inventory", "change-scope"]
     },
     {
       "id": "mcp",
@@ -272,22 +309,22 @@
         "Personal token lifecycle",
         "Scoped application services",
         "Shared authorized capability discovery and published outbound MCP tools",
-        "Client onboarding"
+        "Client onboarding",
+        "E2E paused by default. Map with --dry-run and select one relevant spec per docs/testing.md"
       ],
-      "gates": ["rules", "fast", "security", "generated", "e2e"]
+      "gates": ["rules", "fast", "security", "generated", "e2e-changed", "e2e"]
     },
     {
       "id": "capability",
       "skills": [
         "baseline-feature-development",
         "baseline-capability-composition",
-        "baseline-security",
-        "goa-service-designer"
+        "baseline-security"
       ],
       "instructions": [
         "AGENTS.md",
+        "applications/AGENTS.md",
         "foundation/AGENTS.md",
-        "foundation/design/AGENTS.md",
         "foundation/db/AGENTS.md"
       ],
       "tools": [
@@ -298,7 +335,9 @@
         "AI trigger engine",
         "Approval queue",
         "Existing capability discovery and reuse",
-        "Shared business permissions across entry points"
+        "Shared business permissions across entry points",
+        "Authority and policy group, caller origin and data scope",
+        "Separate business commit, event publication and consumer outcome"
       ],
       "gates": [
         "rules",
@@ -313,10 +352,14 @@
     {
       "id": "entity",
       "skills": ["baseline-entity-model", "baseline-database-change"],
-      "instructions": ["foundation/AGENTS.md", "foundation/db/AGENTS.md"],
+      "instructions": [
+        "applications/AGENTS.md",
+        "foundation/AGENTS.md",
+        "foundation/db/AGENTS.md"
+      ],
       "tools": [
         "Entity declarations",
-        "Migration schema parser",
+        "Schema inputs used by the entity checker",
         "Entity checks",
         "Entity i18n labels"
       ],
@@ -350,6 +393,7 @@
       ],
       "instructions": [
         "AGENTS.md",
+        "applications/AGENTS.md",
         "foundation/AGENTS.md",
         "tests/integration/AGENTS.md"
       ],
@@ -361,7 +405,7 @@
         "Shared capability catalog",
         "Business human tasks versus risk approval",
         "Explicit engine selection and resume evidence",
-        "Capability contract → Execution Plan → authorized Binding activation and rollback; default Direct needs no duplicate plan"
+        "Version default (handler or owned Workflow), optional execution plan and authorized Binding changes"
       ],
       "gates": [
         "rules",

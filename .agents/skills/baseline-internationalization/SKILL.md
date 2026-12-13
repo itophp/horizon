@@ -1,11 +1,13 @@
 ---
 name: baseline-internationalization
-description: "Add or change user-visible copy, language selection, validation errors or locale-sensitive formatting in this repository. Maintain en and zh-CN resources and verify runtime behavior."
+description: "新增或修改用户可见文案、辅助名称、校验和错误消息、语言偏好与本地化格式。适用于核心资源和插件自有翻译。内部标识符或不显示的字段无需新增文案。"
 ---
 
 # 国际化变更
 
 先读 [国际化规则](../../../apps/web/src/i18n/AGENTS.md) 和 [国际化约定](../../../docs/internationalization.md)。
+
+先从实际页面和翻译键追到 [i18n 注册](../../../apps/web/src/i18n/config.ts)。若来自插件，直接改插件双语资源。例如项目文案在 [projects/translations.ts](../../../apps/web/src/features/projects/translations.ts)，勿复制一套到核心 locale。只修译文时保留原业务、模型输入和提交路径。
 
 先搜索已有 key；按命名空间增补语义 key，同步 en / zh-CN 的叶子 key 集。公共文案用 common、导航用 navigation、校验/稳定错误码用 validation；功能规模需要时新建独立命名空间并同步加载配置，不把所有业务翻译塞入 common。
 
@@ -15,8 +17,7 @@ description: "Add or change user-visible copy, language selection, validation er
 
 时间点/业务日期/时区分开建模；Intl locale 不改变时间点，货币单位不由 locale 猜测。使用 lib/format，金额精确计算不靠格式化字符串。
 
-验证：pnpm i18n:check、pnpm lint、相关 Vitest。新增语言覆盖 fallback、插值/复数与格式化；改变切换/存储时补刷新保持的 Playwright 场景。只改资源文案不必无差别重跑数据库测试。
-
+按影响运行 `pnpm i18n:check`、lint 和相关 Vitest。检查插件资源时另验实际注册与两种语言，不能只看 JSON 键集合。新增语言覆盖 fallback、插值/复数与格式化。改变切换或存储时补刷新保持场景，执行按[浏览器范围](../../../docs/testing.md#浏览器执行范围)。仅改文案无需数据库验收。
 
 ## 系统治理能力
 

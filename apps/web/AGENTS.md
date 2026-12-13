@@ -1,105 +1,55 @@
 # 前端规则
 
-适用 apps/web，继承根规则。新增或改造业务页面，先用 baseline-application-runtime 核对实际路由和页面 Schema，再用 baseline-ui-design 核对布局与实景。编写 React 组件使用 baseline-web-development，新增文案使用 baseline-internationalization，有新 API 需求先回 Goa DSL。
+继承[根规则](../../AGENTS.md)。改业务页面先沿[路由](src/app/router/router.tsx)、前端插件和发布快照定位实际入口。新增页面或改变 Runtime 组合用 [baseline-application-runtime](../../.agents/skills/baseline-application-runtime/SKILL.md)，布局设计用 [baseline-ui-design](../../.agents/skills/baseline-ui-design/SKILL.md)，React 和请求接入用 [baseline-web-development](../../.agents/skills/baseline-web-development/SKILL.md)。局部文案或间距只检查受影响部分。
 
-- app 管路由、Provider、布局；features/<feature> 管功能；components/shared 只放真实跨功能复用；components/ui 复用 shadcn 原语。API/SQL 生成目录边界不变。
-- 禁止显式 TypeScript `any`。用户可见文案和辅助名称遵循 [i18n 规则](src/i18n/AGENTS.md)。
-- React Router 管导航与 URL 状态；TanStack Query 管服务端数据/缓存和取消；Orval SDK 是请求/DTO 来源。页面不裸 fetch，不复制 API 类型或把 query 结果再存全局状态。
-- **关联对象选择**：凡选择账号、部门、组织、项目或其他可独立管理的业务对象，无论新增、编辑、筛选、批量还是弹窗，必须使用支持远程搜索的关联选择器，由授权范围内的服务端查询提供候选，显示可辨识名称/辅助信息，提交稳定 ID；禁止要求用户手填 ID、用本地静态列表冒充远程对象，或因候选少而省略远程搜索。单选、多选与树形关系按 [组件指南](../../docs/ui-component-guidelines.md#关联对象选择强制规则) 实现。固定枚举、布尔值和不引用业务对象的纯静态选项不属于关联对象。
-- **关联数据展示**：列表、详情、卡片、筛选、弹窗、审批和关联数组等所有用户可见位置，显示关联对象经授权的名称、标题及必要的可区分信息，禁止直接以内部 ID 作为显示内容或加载失败时的回退。人员等适合组合展示的对象使用头像 + 名称等语义组合；多值展示每项名称，数量较多时提供可访问的完整列表。无法读取、已删除、停用及加载失败分别使用本地化且不泄露信息的状态，不能把隐藏对象的 ID 或未经授权名称显示出来。按 [关联数据展示规则](../../docs/ui-component-guidelines.md#关联数据展示规则) 执行。
-- 编辑须授权回显历史选中项；无结果、加载、错误、失效和无权限分别处理；上游条件改变取消旧请求并清除或重新验证下游值。候选查询与提交均由服务端执行租户、数据范围和关联有效性校验，前端控件不能代替授权。缺少远程搜索能力时复用或新增受授权的查询能力并经生成 SDK 接入，不退化为手填 ID 或全量拉取。
-- 表单使用 React Hook Form + Zod，字段错误存稳定翻译 key，动态语言切换时重新本地化；前端校验不代替后端校验。mutation 不默认重试，设计重复提交与 query invalidation。
-- 常规数据表使用 TanStack Table 9 的 features API，数据与列定义保持稳定引用。复杂表格才按需求评估其他工具，不叠加同职能库。
-- 新全局客户端状态需有跨页面需要，不能只为服务器数据引入 Zustand；格式化先用 Intl，不无故引入日期库。
-- 复用样式 tokens，保留可访问 label/role、键盘和焦点；不自建每页视觉体系。修改公共组件需读取其局部规则并检查调用方。
-- 文本、占位、空/错/载入状态、通知、表头及辅助名称全部走资源。i18n:check + lint 自动检查只是部分保障，仍需评估动态文案与 API 错误映射。
-- 认证状态/按钮显示只改善体验；真正授权在服务端。不要持久化演示 token，切租户/用户时隔离或清理 query 缓存。
-- pnpm 在仓库根可执行 lint/typecheck/test/build/i18n:check；单模块 Vitest 使用 pnpm --filter @baseline/web exec vitest run <路径>。交互覆盖 RTL + user-event；真实流程按 E2E 暂停规则执行（见根 AGENTS.md，只跑映射命中的单个 spec，全量需授权）。
+## 代码和数据
+
+- `src/app` 管路由、Provider 和布局，`features/<feature>` 管功能。真实跨功能复用才进 `components/shared`，原语遵守 [UI 规则](src/components/ui/AGENTS.md)。禁止显式 TypeScript `any`。
+- React Router 管可分享的 URL 状态。TanStack Query 管远程数据、取消与缓存，临时交互留在组件，避免把接口结果再存 Zustand。调用现有生成 SDK 或[能力适配](src/lib/capabilities.ts)，不裸写 fetch、复制 DTO 或手改生成物。按接口契约使用幂等键，mutation 不默认重试，写后失效相关查询。
+- 表单用 React Hook Form + Zod，以稳定翻译键保存错误，服务端仍校验和授权。Base UI 提交按钮明确 `type="submit"`，取消、预校验等用 `type="button"`。新建业务表单及 AI 变更按[表单规范](../../docs/application-feature-standards.md)核对投影、回填和手工提交。纯文案和布局改动保持原数据流。
+- 常规表格用 TanStack Table 9 features API，保持 data 和 columns 引用稳定。Runtime 管理列默认个人范围，全局编辑入口取服务端投影。公式只读已授权数据，AI 结果按记录、列修订和身份隔离。
+- [国际化规则](src/i18n/AGENTS.md)覆盖正文、辅助名称、占位、表头、提示、通知及加载、空、错误状态。格式化用项目 Intl 工具。错误保留[可公开原因](../../docs/development-rules.md#错误契约与验收)。
+
+## 关联对象
+
+- 账号、部门、组织、项目等可独立管理的对象在表单、筛选、批量及弹窗中一律用[远程搜索选择器](../../docs/ui-component-guidelines.md#关联对象选择强制规则)。候选少也由服务端按授权搜索，显示可区分的名称，提交稳定 ID。禁止手填 ID 或静态复制候选。固定枚举、布尔及纯静态选项除外。
+- 编辑时按授权回显历史选项。区分无结果、加载、错误、失效和无权限。上游条件改变取消旧请求，清除或重新验证下游值。查询和提交都要检查租户、范围及关联关系。
+- 列表、详情、审批等所有位置按[展示规则](../../docs/ui-component-guidelines.md#关联数据展示规则)显示授权名称和必要辅助信息。人物用头像与名称等组合。多值逐项显示，数量大时提供可访问的完整列表。读取失败、已删除或停用时给出安全的本地化状态，禁止以原始 ID 或未授权名称回退。
 
 ## 页面结构与交互密度
 
-新页面和更改空间布局的页面使用[容器布局 1.1](../../docs/application-runtime-development.md#容器布局-11)。先从 CLI 或设计器查对应版本的布局契约，再决定横向或纵向 Stack、网格和断点。
+新建或重构页面按[页面模板](../../docs/page-templates.md)、[组件指南](../../docs/ui-component-guidelines.md)及[交互模式](../../docs/ui-interaction-patterns.md)确定任务、主操作、密度、URL 状态与复用清单。页面级组合用 [Runtime](../../docs/application-feature-standards.md#页面布局与组件)，画布、对话等专有交互用注册组件。登录沿用认证入口。已有手写路由先查消费者，局部修复不附带整页迁移。
 
-应用界面遵循[标准页面与组件规则](../../docs/application-feature-standards.md#页面布局与组件)。流程画布、对话工作区等专有交互由 Runtime 注册组件实现，登录页沿用认证入口。依照[容器间距](../../docs/runtime-ui-generation.md#容器间距)，把相邻区块的 gap 写在实际排列它们的父容器，把到边框的 padding 写在拥有这条边界的容器。复用组件只负责内部排列，组件根元素不得给相邻业务区块添加外间距。
+新页面和更改空间布局的页面使用[容器布局 1.1](../../docs/application-runtime-development.md#容器布局-11)。先从 CLI 或设计器查对应版本的布局契约，再决定横向或纵向 Stack、网格和断点。 [区块间距](../../docs/runtime-ui-generation.md#容器间距)由排列它们的父容器设置 gap，边界容器设置 padding，复用组件只管内部布局。
 
-模板只提供 [代码参考](../../docs/code-reference/README.md)，不为规范演示创建产品页面或菜单。AI 工作台、对话、工具步骤与节点 UI 先读 [AI 界面参考](../../docs/ui-ai-patterns.md)，优先核对 shadcn AI Elements 的 Base UI 组合；流程节点复用现有 X6 与 shadcn 内容组件，不为组件示例另起图引擎。
-
-组合与交互开发同时读取 [交互模式](../../docs/ui-interaction-patterns.md)：导航、选择、命令、预览与聚焦任务分别选型，优先复用官方已有交互能力。分页必须接 URL/Query，浮层保留焦点和关闭策略，数据加载/空态/错误分开处理；不能只使用组件外观或用组件数量代替合理性。
-
-实现前必须读取 [页面模板与布局](../../docs/page-templates.md) 和 [组件使用指南](../../docs/ui-component-guidelines.md)，声明模板/布局、主操作、密度、URL 状态与组件复用清单；按需从 [shadcn 官方索引](https://ui.shadcn.com/llms.txt) 查找组件及官方组合方案。实际使用 shadcn/ui 组件源码和交互能力，禁止只抄样式、用原生控件或 div 点击区域替代已有 Button/Input/Select/Dialog 等组件。必要的语义 HTML、Router Link、底层文件输入允许使用。
-
-下列列表/详情约定适用于普通 CRUD；复杂录入采用独立编辑页或分步向导，连续处理采用列表预览，专业任务采用时间调度或画布工作区，选择条件以页面模板为准。短表单优先 EditorDialog，不强制所有编辑操作塞进弹窗。组件指南中的库存与待引入组件必须区分；不存在的组件不得直接导入或声称已实现。
-
-一个页面只承担一个对象的一个视图。列表与详情分路由，多个业务对象用页内标签或独立页面承载；不得把列表、详情、成员、计划、任务及其表单纵向堆在同一屏。功能多不等于要挤进一个页面。
-
-- 列表页 = `PageHeading` + 工具栏（`standalone-toolbar` / `table-toolbar`）+ `DataTable`。行命令走 `RowActions` 溢出菜单，筛选与搜索写进 URL 查询参数。卡片视图复用 `role-card` 的结构，与列表视图共享同一套命令函数。参考 `features/identity` 的账号、组织、角色页面。
-- 详情页 = `PageHeading`（面包屑与主操作）+ 概览 `Card` + 子对象标签（`Tabs`）。面包屑中的父级链接用于返回上级。子对象的增删改通过 `EditorDialog`，页面上不出现常驻表单。
-- 简单对象的新增、编辑、只读查看优先复用 `EditorDialog`；复杂对象详情分路由，复杂编辑使用独立页或向导。按来源切换标题，表单拆到 `forms.tsx`，列表与面板各占独立文件。单个组件文件接近 300 行、或同时处理两个以上业务对象时必须拆分。
-- 常驻表单只允许出现在「表单即页面主体」的场景（独立创建/编辑页、分步向导、系统设置、发送通知、登录），按模板条件在实现说明里记录选择理由。设置页不能当作业务列表页的参照。
-- 禁止：一个 section 内「表格 + 常驻表单 + 多个子对象面板」纵向排列；为省事复制 `DataTable`、筛选或行操作逻辑；另写一套与工具栏不一致的下拉控件。
-- 提交前自问两点：第一屏能否看清「当前对象」和「可执行动作」；新增/编辑是否以弹窗或独立页打断，而不是把页面越撑越长。
+- 一个页面聚焦一个对象的一个视图。普通列表用 `PageHeading`、工具栏和 `DataTable`，行命令放 `RowActions`，筛选搜索和分页接 URL 与 Query。卡片视图沿用 `role-card` 和相同命令。
+- 详情独立路由，用面包屑、主操作、概览 Card 与子对象 Tabs。简单查看、增改复用 `EditorDialog`，复杂编辑用独立页或向导，连续处理可用列表预览。仅表单本身是主体时常驻，如设置、发送通知或登录。不得把列表、详情、常驻表单及多个对象面板纵向堆叠。
+- 表单拆到 `forms.tsx`，列表与面板分文件。单组件文件接近 300 行或同时处理两个以上业务对象时拆分。[模板代码](../../docs/code-reference/README.md)不注册为演示菜单。
 
 ## 界面风格一致性
 
-新建页面、扩展功能和局部改版必须与当前已确认的同类界面保持一致。实现前先查看现有参考页面及源码，读取 [设计系统](../../docs/design-system.md)，确定可复用的布局、组件和 tokens；不能仅凭通用模板或个人审美另起一套视觉体系。
-
-- 后台以现有账号、组织、部门、角色和权限页面为基准，优先复用 features/identity 的公共布局、PageHeading、DataTable、EditorDialog 与状态组件。登录页延续现有登录页风格；/foundation 技术示例不作为后台的视觉基准。
-- 保持页面框架、背景层级、字体与字号、间距和信息密度、圆角、边框、阴影、按钮/表单/表格、图标及交互状态一致；浅色和暗色沿用同一套语义 tokens。不得为单个页面新增独立配色、布局体系或同职能 UI 库。
-- 后台沿用侧栏底色包裹独立内容面板的结构：边框和圆角属于内容面板，正文内部滚动，顶栏/页脚与圆角保持固定；不恢复外围留白、侧栏分隔边框或整页滚动。具体数值以现行设计系统和公共样式为准。
-- 缺少现成组件时，按现有视觉语言补充可复用组件；调整公共样式需核对所有调用页面。验收在相同视口下对照同类页面，检查浅/暗主题、交互状态及滚动后的整体一致性。
-- 用户明确要求改变视觉方向时按最新要求执行，并同步设计系统及受影响的公共页面；一致性规则不能覆盖用户最新指示。
+- 先对照已确认的同类页面与[设计系统](../../docs/design-system.md)。后台参考 `features/identity`，登录参考现有登录页，AI 查[交互样例](../../docs/ui-ai-patterns.md)。复用项目 shadcn 源码、语义 tokens 和图标。已有控件禁止换成仅仿外观的原生控件或 div 点击区，保留必要语义 HTML、Link 和底层文件输入。
+- 后台保留侧栏底色包裹独立内容面板，面板持有边框和圆角，正文内部滚动，顶栏、页脚与圆角固定。不恢复外围留白、侧栏分隔边框或整页滚动。
+- 保持浅暗主题、密度、排版、间距和状态一致。按钮有语义图标，纯图标按钮提供可访问名称。核对键盘、焦点、关闭策略、长文案和滚动。公共样式检查各调用方。用户明确改变视觉方向时同步受影响的设计规范和页面。
 
 ## 信息架构与菜单
 
-侧栏只保留一级入口：AI 工作台、知识库、业务能力、流程编排、账号管理、组织管理、权限管理、Agent 协作、系统设置；个人偏好与通知中心从顶栏进入。部门、角色、字段（字典）不再是独立菜单项，分别并入组织管理、权限管理、系统设置的标签内；附件管理只保留路由，不占菜单位置。
+- 侧栏从[平台菜单](../../foundation/system/navigation/platform_menus.go)、插件和 Runtime 导航投影核对一级入口、双语标签、权限和安装状态。偏好与通知从顶栏进入，附件管理保留路由。临时访问入口用图标及 aria-label/title，不加装饰性标题。
+- `/` 和 `/analytics` 优先使用会话应用入口，否则有 `assistant:use` 时进入 `/ai`，其余进入 `/account-security`。组织与部门、权限与角色、设置与字典分别在相应页面分标签。账号角色绑定归账号管理。标签按正式读取权限和授权快照选择，保留其他 URL 参数。
+- `/departments`、`/roles`、`/dictionaries`、`/webmcp`、`/mcp-settings` 沿用路由重定向。`/mcp` 承载协作工具，出站连接转到 AI 设置。`/applications` 仅管理业务应用，基本应用由平台托管，不提供租户生命周期和设计操作。
+- `/notifications`、`/notifications/compose` 和 `/notifications/:id` 有显式路由。复用 NotificationComposer、NotificationMarkdown 和现有 MDXEditor 封装，禁止原始 HTML/MDX、任意文件 URL 及额外的上传、源码或差异工具栏。附件按消息绑定下载，预览后发送仍由后端重查受众。设置、字典与排期见[共享能力](../../docs/shared-capabilities.md)。
 
-- `/` 和旧地址 `/analytics` 共用默认入口逻辑。有 `assistant:use` 的账号进入 AI 工作台（`/ai`），其余进入账号安全（`/account-security`）。会话已指定应用入口时，优先使用该入口。
+## 身份、审批和工具
 
-- 合并页面用页内标签承载各自职责：组织管理 = 组织资料 / 部门，权限管理 = 角色授权 / 角色管理，系统设置 = 系统配置 / 字段管理，Agent 协作 = MCP Server / WebMCP / WebSkills 三个标签。账号角色绑定归账号管理。新增能力按归属追加标签，不要再起平行菜单项。
-- 标签可见性与默认标签由正式读取权限决定（organizations:read 或 departments:read、access:manage 或 roles:read、settings:read 或 dictionaries:read），前端隐藏只是体验，服务端授权不变。搜索等页内状态更新保留 URL 其他参数，避免切换标签丢失。
-- 旧路由 `/departments`、`/roles`、`/dictionaries`、`/webmcp`、`/mcp-settings` 只做重定向，不恢复页面组件；新增或调整入口时同步 WebMCP 路由清单与对应 E2E spec（只在授权范围内执行）。
-- 应用管理页 `/applications` 只展示可管理的业务应用。基本应用由部署提供、始终启用并随平台自动升级，不在页面列出；其安装、停用、卸载、升级和定义修改由服务端拒绝，前端过滤不能替代该约束。分类以服务端返回的 `base` 为准。业务应用使用生命周期命令；设计入口只出现在业务应用行内，按 `/applications/design/:applicationId` 打开单应用设计页，设计页用「设计需求 + 候选与发布 + 版本历史/部署基线/组件契约」结构，不提供全局应用下拉或顶部独立设计入口。
+- 权限页按后端 PermissionDefinition 的应用、模块、能力分组，合并应用和模块单元格，保留排序、已选计数、模块全选和账号三态覆盖。`usePermission`、Runtime 动作及工具按[授权点](../../docs/security.md#如何核对权限)核对，如 `settings.workspace.read`、`dictionary.list.read`。不得另建权限码表或恢复查增改删列。
+- 登录、注册和找回密码走当前应用入口，应用标识来自入口路由。登录表单使用账号、密码和适用的两步验证，凭据命名空间及登录租户由服务端确定。普通账号登录后直接进入应用；可验证的组织身份在账号安全中选择。 部门和任职是身份应用资料，独立于 IAM 登录、身份绑定和角色授予。受保护账号的操作按服务端契约显示。
+- 会话的 authorizationVersion 是非敏感授权版本，只用于缓存隔离与失效，不能替代服务端权限。授权版本变化时先取消并移除私有缓存，再发布新 profile；不因普通 Me 刷新或令牌刷新丢弃未修改权限下的草稿。Runtime 查询身份必须包含该版本。 退出及可信身份变化时同步取消私有请求、下载与旧回调，隔离缓存、草稿和工具。
+- 个人账号安全由 Runtime 的 identity-security-panel 承载；预览不查询。审计查询/导出经 Gateway，游标与上下文进入查询键，切换取消下载。邀请/接受复用成员能力，只在内存展示凭据；租户成员目录要求正式管理权限，撤销须确认。密码、外部认证证明、MFA 密钥/恢复码不进 Query、URL 或工具快照；回调清除一次性参数，失败须重发起。上下文卸载取消再认证链，旧响应不触发后续请求。安全/认证页禁用 WebMCP，边界见 [安全规则](../../docs/security.md)。
+- 策略治理由 Runtime 的 identity-governance-panel 承载。规则检查与模拟复用 identity.policy，选取模拟上下文使用授权远程搜索。草稿不可变、异主体发布及版本比较由服务端强制，回滚只创建新草稿。风险报告时间窗和复核列表筛选入 URL。关联名称由授权响应提供，撤销直接权限明确告知继承访问也会被拒绝。切换可信上下文取消查询、清除编辑/模拟状态并丢弃旧回调，同载荷失败重试保留幂等键。预览不查询，治理页关闭 WebMCP。
+- `/ai` 的对话与执行记录用 `?tab=chat|runs`。审批、风险和轨迹读取服务端投影，仅展示允许的参数，禁止回传或渲染审批载荷正文。`/capabilities` 和执行方案复用 Gateway，受理、审批和终态按[调用指南](../../docs/capability-invocation-walkthrough.md)区分。
+- `/orchestration` 用 `orchestration.workflow.list` 和 `orchestration.workflow.diagram` 展示注册版本。X6 允许本地草图、节点插入、条件分支、移除重连、撤销与重置。保留字段映射，仍有引用时拒绝移除，不猜替代条件。明确标出未保存及未发布。运行仅选注册版本，禁止把图投影当完整 DSL 上传。
+- 新路由同步 WebMCP 连接资格、工具作用域和相关用例。页面工具只使用已授权快照，如提供组织、部门与角色搜索，只更新筛选。浮动助手按 [ADR 012](../../docs/decisions/012-embedded-assistant.md)由服务端选择工具，页面执行前核对当前注册、名称和 Schema。账号远程 MCP、出站连接、页面桥接按[各自边界](../../docs/security.md#远程-mcp-动态能力目录现行)验证。
 
-- Runtime 标准表格默认显示管理列。编辑默认使用个人范围，全局入口取服务端投影。公式只求值于表格已授权数据；AI 结果留在组件状态，通过记录、列修订和授权上下文隔离。
+## 验证
 
-- 业务能力页 `/capabilities` 及方案详情遵循 docs/security.md：按钮通过 `@/lib/capabilities` 调用 Gateway，必须带稳定的 `idempotencyKey`；页面不得直接调用业务接口或自行判断审批。列表、事件与调用轨迹读服务端返回值，事件上的 AI 状态只展示不猜测。
-- 流程编排页 `/orchestration` 的运行目录与编译图只读：目录与编译图来自 `orchestration.workflow.list` / `orchestration.workflow.diagram`，运行、取消与审批复用既有能力与审批队列；前端可在当前视图建立本地草稿：控制／分支线插入节点、节点两侧新增带 when 的同级分支，支持节点移除、自动重连及撤销和重置；移除不能猜测替代条件或字段输出，仍有引用时明确拒绝。必须明确尚未保存／发布，原字段映射不得丢失，运行操作仍只执行已注册版本，不得把投影当完整 DSL 上传。X6 支持平移、缩放及节点选择，节点属性与连线类型来自服务端投影，输入 Schema 单独查看。不推断节点业务语义，未编译节点必须显式标注；不得按同名能力的调用记录推断具体步骤已完成。
-- 业务模块（设置、字典、文件、通知、MCP、账号）的按钮只调用 `apps/web/src/lib/capabilities.ts`；禁止直接 `fetch` 旧 REST 路径，也禁止按模块另写调用层。业务类型在 `apps/web/src/api/types.ts`，会话/能力类型仍在生成的 models 中。
-- AI 工作台是单一页面 `/ai`，用 `?tab=chat|runs` 承载对话与执行记录；入口按 `assistant:use` 显示。审批队列属于 capability 服务，AI 页只展示与决策，不复制审批逻辑。风险等级、审批状态、执行轨迹必须读服务端返回值；审批卡片只展示服务端投影的参数，不得回传或渲染审批载荷正文。详见 [ADR 015](../../docs/decisions/015-capability-centric-platform.md)。
-- 顶栏「申请临时访问」为纯图标按钮，必须保留 aria-label/title；顶栏不再显示“系统管理中心”之类的装饰文字。
-
-权限界面使用后端 PermissionDefinition 目录的「应用 → 模块 → 能力」分组表格，应用和模块纵向合并单元格（能力即权限点，`code` 为能力名；`access:manage`、`temporary:approve`、`assistant:use` 等元权限保留原码），应用/模块顺序为框架应用在前、其余按标签；不得硬编码另一套权限代码，也不得再出现查增改删列。`usePermission`/WebMCP 路由等门禁字符串必须是能力名，并与 Runtime 页面声明的 permission 一致；语义见 [ADR 019](../../docs/decisions/019-capability-permissions.md)。临时申请入口对已认证账号可见，审批入口按服务端 canReview 显示。申请与最终批准分别展示，支持审批修订权限、时效和范围；前端计时/隐藏按钮不能代替服务端授权、审批上限和到期判断，语义见 [ADR 003](../../docs/decisions/003-temporary-access.md)。
-
-账号多部门配置和上下文切换遵循 [ADR 004](../../docs/decisions/004-department-memberships.md)。每个部门独立编辑角色与权限覆盖；切换仅调用生成 SDK，取消旧请求、清除私有 Query 缓存并重建页面。不能在浏览器合并各部门授权；申请/审批显示绑定部门。权限行为改变须同步 baseline-security 及相关规则。
-
-内置管理员账号仍禁止停用、删除及移动受保护主部门；界面中主部门策略的锁定不能连带隐藏本人添加附加部门的入口。附加部门仍独立配置角色/覆盖，遵守既有正式权限与范围校验。其他账号不能编辑内置管理员，详情模式及无部门授权管理权限时，部门策略控件保持只读。 账号编辑的入口明确标为“部门与权限”，不要用主部门策略保护开关同时关闭部门归属管理。
-
-系统治理页面复用 features/governance 的 ChangeHistory、运行时配置和生成 SDK；系统设置与字典不再关联配置范围；发布/回退/重新认证在服务端完成，浏览器不保存证明或 SMTP 密码。Query 键包括租户、账号、当前部门、语言与目标范围/版本，切换仍清私有缓存。个人偏好以服务端值优先，原浏览器值仅首次迁移；运行时字典和 Logo 使用明确消费入口。权限表格的模块级全选/清除与账号覆盖三态不能丢失已选能力，应用与模块单元格显示已选计数。详见 [ADR 005](../../docs/decisions/005-system-governance.md)。
-
-业务需要设置项、选项、上传/读取/下载或通知时先使用 [baseline-shared-capabilities](../../.agents/skills/baseline-shared-capabilities/SKILL.md)，不要只在管理页面开发时才读取公共能力约定。
-
-通知中心见 [ADR 008](../../docs/decisions/008-notification-center.md)：侧栏不放菜单，入口是顶栏右上角铃铛；投递记录不嵌入设置。人工消息复用 NotificationComposer/NotificationMarkdown、受控组织选择与生成 SDK；禁止 raw HTML/MDX 和任意文件 URL，通知附件使用绑定鉴权入口。收件人预览后发送时仍以后端重新解析为准。发起通知是通知中心的按钮入口，跳转独立页面 `/notifications/compose`，正文使用 features/governance 封装的 MDXEditor 所见即所得编辑器；工具栏不提供上传插入文件、源码/差异/预览浏览，新增编辑器文案走 i18next 且浅暗主题沿用后台 tokens。新增路由同步 WebMCP 路由清单。
-
-WebMCP 接入遵循 [ADR 009](../../docs/decisions/009-webmcp.md)。页面工具通过 features/webmcp 与 lib/webmcp 注册白名单，随路由卸载；不能直接暴露任意 JS、Query 缓存或凭证。账号工具只操作已有授权数据的只读详情/筛选，业务写入未开放。连接显式开启，身份/部门变化和退出/401 必须撤销；新增工具补输入、权限拒绝、范围外 ID 和生命周期测试。开发服务器 `/__webmcp/connection` 只用于把本机服务的端口与配对密钥预填进表单：仅 serve 生效、Host 必须回环、Origin 必须同源、`no-store`、无 CORS 头、失败返回 404；不得扩展为任意文件或配置读取，构建产物中不得出现该端点。未来助手复用同一工具定义，不绕过生成 SDK 或后端范围。远程 MCP、WebMCP 与 WebSkills 合并在 `/mcp` 单页，按标签切换（`?tab=remote|page|skills` 只是入口提示）；新增 Agent 接入内容按标签拆成可复用区域，不再另起独立页面，旧 `/mcp-settings`、`/webmcp` 只保留重定向。
-
-新增路由同步 WebMCP 路由清单并声明是否允许连接；新增工具声明 global/module/page 层级、权限及操作类型，测试应验证其可用范围和撤销。模块/页面上下文是基础适配，不代表业务流程已适配；业务操作应复用页面真实动作和现有服务端授权，并通过真实 MCP 链路及必要的用户交互测试验证。
-
-组织、部门及角色的搜索工具复用现有列表搜索状态，只返回请求确认；必须验证对应 read 权限、加载状态以及真实显示结果。
-
-系统设置定时发布见 [ADR 010](../../docs/decisions/010-settings-schedules.md)：保存草稿后调用生成的排期接口；datetime-local 明示设备时区并转 UTC，不能靠浏览器定时器执行。pending 草稿不再直接发布，支持取消及状态/错误展示；敏感排期走单次重新认证，状态变化刷新已发布配置与历史缓存。
-
-账号远程 MCP 按 [ADR 011](../../docs/decisions/011-remote-mcp.md)：工具复用原授权用例，凭证绑定本人/部门和固化集合；敏感管理操作重新认证，身份变更撤销与延迟归属检查、客户端配对/备份及协议专项测试同步维护。禁止将安装状态当连接成功。
-
-浮动助手只有一个入口：业务能力与 WebMCP 页面工具由同一服务端 Eino Agent 选择；页面只执行服务端返回的待处理调用，并在执行前核对当前注册表、名称及 Schema。切换登录身份或退出账号时重新挂载对话状态并取消旧请求。不得恢复页面／Agent 两套模式，也不得在浏览器内复制业务工具执行逻辑。详见 [ADR 012](../../docs/decisions/012-embedded-assistant.md)。
-
-会话的 authorizationVersion 是非敏感授权版本，只用于缓存隔离与失效，不能替代服务端权限。授权版本变化时先取消并移除私有缓存，再发布新 profile；不因普通 Me 刷新或令牌刷新丢弃未修改权限下的草稿。Runtime 查询身份必须包含该版本。
-
-个人账号安全由 Runtime 的 identity-security-panel 承载；预览不查询。审计查询/导出经 Gateway，游标与上下文进入查询键，切换取消下载。邀请/接受复用成员能力，只在内存展示凭据；租户成员目录要求正式管理权限，撤销须确认。密码、外部认证证明、MFA 密钥/恢复码不进 Query、URL 或工具快照；回调清除一次性参数，失败须重发起。上下文卸载取消再认证链，旧响应不触发后续请求。安全/认证页禁用 WebMCP，边界见 docs/security.md（从仓库根解析）。
-
-登录、注册和找回密码走当前应用入口，应用标识来自入口路由。登录表单使用账号、密码和适用的两步验证，凭据命名空间及登录租户由服务端确定。普通账号登录后直接进入应用；可验证的组织身份在账号安全中选择。
-
-策略治理由 Runtime 的 identity-governance-panel 承载。规则检查与模拟复用 identity.policy，选取模拟上下文使用授权远程搜索。草稿不可变、异主体发布及版本比较由服务端强制，回滚只创建新草稿。风险报告时间窗和复核列表筛选入 URL。关联名称由授权响应提供，撤销直接权限明确告知继承访问也会被拒绝。切换可信上下文取消查询、清除编辑/模拟状态并丢弃旧回调，同载荷失败重试保留幂等键。预览不查询，治理页关闭 WebMCP。
-
-## 远程 MCP 动态能力目录（现行）
-
-远程 MCP 与 AI 助手共享自动化能力发现；Token 绑定账号和部门，每次请求按当前正式权限重建目录，历史固化工具集合不再限制能力。业务调用必须经 Gateway，并保持来源、数据范围、审批和幂等检查；手动和内部专用能力不进入自动化目录。权限变更须覆盖发现、猜测调用和撤权后的拒绝。详见 docs/security.md 和 docs/decisions/011-remote-mcp.md（从仓库根解析）。
+交互用 RTL + user-event，定向运行 `pnpm --filter @baseline/web exec vitest run <路径>`。按[测试矩阵](../../docs/testing.md)补类型、lint、i18n、构建和相关后端检查。实景验证遵守[浏览器执行范围](../../docs/testing.md#浏览器执行范围)，注明未覆盖的页面或状态。

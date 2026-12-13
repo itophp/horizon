@@ -2,6 +2,8 @@
 
 日期：2026-11-01。范围：当前仓库的 AGENTS、项目 Skills、可执行门禁和编排定义。结论：应当推进，以“单一契约源 + 标准 Schema + 语义检查 + 行为测试”约束生成。自然语言规则有指导作用，不能保证未来每个 Agent 都自动遵守；Schema 也不能证明业务授权、SQL 范围或事务正确。
 
+> 以下审查是当时的记录。当前模块、生成入口和验证范围按[任务矩阵](agent-tooling.md)、[开发与验收规则](development-rules.md)和[测试矩阵](testing.md)核实。历史 MCP 限制、实体缺口和下一阶段计划不代表当前实现。
+
 ## 1. 当前审查结果
 
 | 发现 | 影响 | 本轮处理 / 后续 |
@@ -27,8 +29,8 @@
 |---|---|---|---|
 | HTTP 信封/会话/公开投影 | Goa design | OpenAPI、传输代码、Orval SDK，保持现有生成链 | 业务权限和领域状态机 |
 | 能力输入/输出 | 模块 Definition 的 contracts.Schema | 标准 JSON Schema、工具参数、校验和后续类型辅助 | Permission、Risk、Approval、Loggable |
-| 编排定义 | orchestration.Definition/Step 等 Go 类型、共享限制常量、代码定义 | 已实现：结构 Schema、内置流程 JSON、候选 JSON 检查 | 业务顺序；Reads/Writes 只检查冲突，不能猜先后 |
-| 实体物理结构 | SQL migrations/query | sqlc、字段/约束解析、实体模型核对 | 从手写实体反向覆盖数据库迁移 |
+| 编排定义 | [流程规格](../foundation/kernel/workflow/spec/definition.go)中的 Definition 与 Step、共享限制常量、代码定义 | 已实现：结构 Schema、内置流程 JSON、候选 JSON 检查 | 业务顺序；Reads/Writes 只检查冲突，不能猜先后 |
+| 实体物理结构 | [部署 SQL、应用变更和实际查询源](database-conventions.md) | sqlc、字段/约束解析、实体模型核对 | 从手写实体反向覆盖数据库迁移 |
 | 实体语义 | 模块 entity_*.go | 后续导出对象视图、关系/状态可视化与 Schema | 强原子事务、数据范围和状态转移的领域含义 |
 | 事件 | 当前 SuccessEvents 声明 + 各能力事件构造 | 后续增加类型化事件载荷源，再生成事件 Schema/版本文档 | 仅凭事件名称推断载荷结构 |
 | MCP | 能力契约 + 明确的工具允许集/输入映射 | 后续集中导出工具 Schema 与契约兼容检查 | 自动开放新工具、自动扩大旧 Token 集合 |
@@ -51,7 +53,7 @@ Go 类型 + 共享限制常量
 
 ./horizon-cli generate-workflows 写 docs/generated/workflows；./horizon-cli check-generated 检查生成漂移；./horizon-cli check-workflows 检查生成 Schema、拒绝路径和离线校验。ci-fast 已加入 check-workflows。./horizon-cli test-orchestration-example 验证完整示例，test-security 包含数据库集合。
 
-纯规格位于 ai/orchestration/spec，workflowspec 不依赖应用服务或生成的 Goa/sqlc，workflowcheck 才依赖共享装配目录，避免“必须先编译未生成的代码才能生成”的循环。
+[workflowspec](../cmd/workflowspec/main.go)读取独立的 [workflow/spec](../foundation/kernel/workflow/spec/)，生成结构时不依赖应用服务或生成的 Goa/sqlc。[workflowcheck](../cmd/workflowcheck/main.go)再根据装配目录做语义校验。
 
 生成物不成为第二份运行时定义；编辑导出 JSON 不会更改已部署流程。离线 checker 不执行定义、不访问数据库、不授权运行。整个阶段不增加远程任意流程上传入口。
 
@@ -86,7 +88,7 @@ Go 类型 + 共享限制常量
 
 文章管理审查暴露了另一类缺口：能力与实体都能通过校验，但业务仍可能采用事件后普通函数和直接模型调用，没有进入用户要求的 Workflow/ADK。`Layer=orchestration`、`ai_runs` 及示例测试通过均不足以证明实际业务接入。
 
-已补充的指导入口是 [开发步骤、条件提问与文章目标示例](agent-workflow.md)，并同步功能开发、能力组合、安全和质量 Skills。开发前记录角色/状态、能力/事务、运行方式及不用某引擎的理由、Schema 来源、人工页面、工具暴露和验证缺口；需求已明确时直接实施，不引入新的通用批准流程。
+已补充的指导入口是 [开发步骤与隔离样例](agent-workflow.md)，并同步功能开发、能力组合、安全和质量 Skills。开发前记录角色/状态、能力/事务、运行方式及不用某引擎的理由、Schema 来源、人工页面、工具暴露和验证缺口；需求已明确时直接实施，不引入新的通用批准流程。
 
 Schema 继续从唯一事实源生成：流程 Go spec → 标准流程 Schema，能力 Definition → 输入输出契约，Goa/SQL → 原有 SDK/sqlc。评审结论、原因和人工决定应有独立的明确输入输出契约；不凭自然语言 answer 直接改状态。不支持的规格先扩展源类型、生成器与运行时，不能把任意字段塞进 JSON 后宣称引擎支持。
 

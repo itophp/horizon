@@ -8,7 +8,7 @@ Start with `baseline_page_context` and `baseline_diagnostics`, both with `{}`. D
 Use these signals to choose the next check:
 
 - Pending requests: wait for observable completion or collect a bounded browser network trace. A pending count of zero does not prove success.
-- HTTP 401/403: check the signed-in session/current department and server authorization. Do not bypass the denial.
+- HTTP 401/403: check the signed-in session, tenant, active identity binding if present, and server authorization. Do not bypass the denial.
 - Invalid fields: inspect visible validation messages with browser accessibility tools. Do not dump all input values.
 - Layout or interaction problems: capture a screenshot, inspect DOM/computed styles and reproduce with actual user clicks. A successful MCP action does not prove that a button is reachable or correctly wired.
 

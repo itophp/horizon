@@ -2,7 +2,24 @@
 
 PostgreSQL 18.6 开发容器仅绑定 127.0.0.1:54329；示例账号只用于本地。生产连接必须独立配置、启用 TLS 和最小权限。
 
-[初始化 SQL](../deployment/database/init.sql) 定义空库的结构、平台模板和默认管理员。使用 `./horizon-cli bootstrap` 一次性执行。初始化在事务中持有 schema 级 advisory lock，成功后写入完成标记。sqlc 和实体检查读取同一份 SQL。API 启动时按已有部署定义协调 Runtime。
+## 先确认 SQL 由谁执行
+
+| 场景 | 实际入口和证据 | 变更时核对 |
+|---|---|---|
+| 空库初始化 | `./horizon-cli bootstrap` 和 `migrate` 都调用 [cmd/bootstrap](../cmd/bootstrap/main.go)，进入 [database.Initialize](../deployment/database/initialize.go)。在同一事务持有 schema 级 advisory lock，执行 [init.sql](../deployment/database/init.sql) 和显式更新 | 结构、约束、模板、管理员配置和完成标记。已有 IAM 表但缺完成标记会拒绝初始化 |
+| 已初始化的部署 | 再次调用上述命令时执行 `applySchemaUpdates`。只加载明确嵌入并列入执行顺序的文件 | 检查已有数据、重复执行、依赖顺序、锁、回填、事务失败及恢复。仅修改空库 SQL 不会更新存量库 |
+| 应用自己的结构变更 | 业务 SQL 归 `applications/<module>/migrations/`。例如 [邮件升级](../applications/mail/migrate.go) 由插件 `Start` 显式调用，按 schema 加锁并核对现状 | 找到真实调用点及其执行时机，检查新旧库。不能假定创建文件就能执行，也不能照搬邮件的启动方案到每个模块 |
+| 租户安装与升级 | [Runtime 生命周期](../foundation/system/applicationruntime/lifecycle.go) 管理安装状态、定义版本和历史。部署管理的基本应用按 reconcile 协调 | 新租户模板与存量安装分开验证，卸载保留业务数据和审计。应用版本回退不自动回滚表结构 |
+
+应用负责业务表，禁止把业务迁移写入 `foundation/db/migrations/`。通用的 manifest 迁移执行器属于设计目标。当前 [manifest Schema](../foundation/kernel/plugin/manifest.schema.json) 没有迁移目录声明，`migrate` 也不会扫描目录或执行 Goose Up/Down。缺少执行入口时说明缺口和影响，在授权范围内补齐相应路径。不得由“卸载”推导删表、清理数据或跨租户回收。
+
+## 生成与实体检查
+
+- 检查实际生效的 sqlc 配置。[平台配置](../foundation/sqlc.yaml) 明列部署 SQL，查询源为 `foundation/db/query/`。应用可持有 `query/` 和 `sqlc.yaml`，例如[邮件配置](../applications/mail/sqlc.yaml)读取部署初始化 SQL。生成任务依次运行平台配置及各应用配置，产物在 `internal/repository/dbgen/` 及其子包。
+- [实体检查器](../cmd/entitycheck/main.go) 调用 [metadata.Load](../foundation/kernel/metadata/schema.go)，默认解析 `deployment/database.Files` 内嵌的 SQL，按文件名字典序处理。它没有执行 PostgreSQL，也没有自动加载每个应用的迁移。要核对执行顺序、sqlc 输入和实体解析输入是否覆盖本次改动。
+- 改结构同步[实体声明](entity-model.md)和受影响的查询、生成物。按[执行检查](development-rules.md#执行检查)确认写入路径和授权。用真实隔离库覆盖首次安装、升级、重复执行和实际事务回滚。有可逆脚本的路径再测正反向，明确不可逆影响。
+
+## 数据访问与隔离
 
 technical_demo_records 是显式技术演示表，不是正式业务实体。所有 list/get/update/delete SQL 共享租户条件及 scope 条件；更新删除在原子 SQL 中检查范围。查询只投影 id/label，不读取 internal_note。禁止通过客户端指定当前 tenant 或 scope。
 

@@ -2,18 +2,19 @@
 
 ## 测试执行节奏
 
-采用“连续开发累计变更 → 阶段验收集中验证 → 发布/CI 全量回归”。测试覆盖要求保留，执行时机按批次安排；单个功能完成、一次回复或聊天结束都不自动构成验收节点，也不必为是否运行测试反复询问用户。
+- **普通开发**按风险补测试，累计受影响模块和待验命令。单次回复不构成阶段验收。复现故障、排查编译错误或改认证、授权、数据范围、敏感字段、迁移、事务和契约兼容时，在依赖该行为前先跑最小相关检查。SQL 行为用真实隔离 PostgreSQL，权限测允许和拒绝。
+- **纯规则或文档**运行 `./horizon-cli check-rules`，另做[规则场景复核](#规则场景复核)。纯在线配置按下文 Runtime 验证，不触发代码生成。
+- **代码批次验收**在用户要求阶段验收、提交或创建 PR 前集中跑一次 `./horizon-cli ci-fast`。SQL、Repository、事务追加 `test-integration`，安全边界追加 `test-security`（已含集成）。先核对[生成写入范围](development-rules.md#执行检查)。完整回归按下文授权范围执行，避免重复跑已包含的步骤。
+- **结果复用**记录命令、受验范围、环境、结果和后续修改。只有证据可靠且相关输入未变时才能复用。失败先重跑最小失败集，修复后复验受影响部分。延后验证写明“实现已完成，尚未验证”和待验项。区分执行、复用、失败、跳过及未覆盖风险。
 
-**E2E 当前处于暂停状态（用户现行指示）**：默认不启动任何浏览器验收；确需旁证时只跑改动模块对应的 spec；全量浏览器集合必须获得用户当轮明确授权。本节优先级高于下方各批次描述与 profiles 表的历史“何时执行”措辞。
+## 浏览器执行范围
 
-- 普通开发：完成实现并按风险补充测试，记录受影响模块和待验命令，继续后续功能；不自动启动 ci-fast、数据库集成或 E2E，也不要求每完成一个普通功能就运行单元测试。纯文档/规则改动不启动浏览器。
-- 提前定向验证：复现缺陷、排查编译错误，以及认证/授权/数据范围、敏感字段、迁移/事务、契约兼容等高风险改动，应在继续依赖该行为的开发前运行最小相关检查。SQL 行为使用真实隔离 PostgreSQL，权限覆盖允许与拒绝；这不触发无关模块或全量回归。
-- 阶段验收：用户要求验收/测试，或准备提交、创建 PR 时，对累计代码变更统一运行一次 ./horizon-cli ci-fast；涉及 SQL/事务追加 test-integration，涉及安全追加 test-security（已包含 integration，不再单独重复）。浏览器默认仍不执行；用户当轮要求浏览器旁证时，只跑映射命中的模块 spec。仅文档/规则运行 ./horizon-cli check-rules。普通跨层功能完成本身不触发 ./horizon-cli ci。
-- 完整回归：发布候选或用户明确要求全量验收时使用默认 ./horizon-cli ci。执行前必须取得用户对“全量 E2E”的明确授权；未授权时只执行 fast/integration 等非浏览器部分并声明 E2E 未执行。若已决定运行 ./horizon-cli ci，不先另跑一遍 ci-fast、integration 和 E2E。
-- 结果复用：记录命令、检查覆盖的变更范围、结果及此后修改。同一批次中，输入未变且未受后续改动影响的已通过检查直接复用；源码、测试、契约、依赖、配置或相关环境改变时重跑受影响检查。跨会话无可靠记录则不能假定已通过。失败先修复并重跑失败集，只有新的影响或验收节点才扩大范围。
-- 延后验证的回复明确写“实现已完成，尚未验证”，简列累计待验模块/命令；不能宣称测试通过或可发布。阶段验收报告区分本次执行、复用证据、未执行项和风险。
+**E2E 默认暂停。** 暂停期间未执行时写“E2E 未执行（按当前指示暂停）”。以下规则也适用于下文的专项、示例命令和远程工作流。
 
-例如：连续调整账号表单、角色列表和通知布局时，先累计三个模块的待验项，阶段验收统一跑快速门禁；需要浏览器旁证时按映射只跑 administration、governance 对应文件的一次，不顺手带其它 spec。若中途修改部门授权范围，则立即定向验证该范围的允许/拒绝，不顺带启动其他浏览器流程。
+1. 需要浏览器旁证时，先运行 `./horizon-cli test-e2e-changed --dry-run`。它读取整个 Git 工作树的变更，依据 [映射脚本](../scripts/e2e-changed.mjs) 输出候选。用任务开始时的差异排除无关文件。文档和规则变动本身无需浏览器。
+2. 仅执行本次任务命中的单个 `./horizon-cli test-e2e <spec>`，如 `./horizon-cli test-e2e e2e/notifications.spec.ts`。记录文件、未选集合和未映射路径。无匹配就记未覆盖。**不要省略 `--dry-run`**，否则脚本会直接执行全部匹配文件，仅有未映射改动时还会启动 `@smoke`。暂停期间不自动跑 smoke 或其他浏览器专项。
+3. 未指定 spec 的 `test-e2e`、`test-e2e-parallel`、默认 `ci`、远程全量 E2E 都需要用户当轮明确授权。`ci` 在快速门禁和数据库后先跑 WebMCP 浏览器专项，再跑 Playwright。给 `ci` 传参只影响最后一步，不能用于隔离单个 spec。未授权全量时只跑适用的非浏览器部分。
+4. 远程 [ci.yml](../.github/workflows/ci.yml) 和 [e2e.yml](../.github/workflows/e2e.yml) 均由用户手动触发，前者跑快速门禁和数据库集成。区分本地、远程和专项结果。
 
 ## 可执行 profiles
 
@@ -31,7 +32,7 @@
 | ./horizon-cli test-e2e-changed --dry-run | 按 Git 改动打印 spec 映射 | 选取单个相关 spec 时使用；无映射则记录未覆盖 |
 | ./horizon-cli test-e2e-smoke | `@smoke` 标记的代表性业务链路 | 当前暂停，映射未命中时记录未覆盖 |
 | ./horizon-cli test-e2e-parallel | 默认栈与 governance 栈并行，覆盖与 test-e2e 相同的文件 | 全量集合：与 test-e2e 同样需明确授权 |
-| ./horizon-cli ci | ci-fast → integration → E2E，顺序执行 | 发布候选且已取得全量 E2E 授权；否则只跑其非浏览器部分 |
+| ./horizon-cli ci | ci-fast → integration → WebMCP E2E → E2E，顺序执行 | 发布候选且已取得全量 E2E 授权；否则只跑其非浏览器部分 |
 
 表中“何时执行”表示覆盖要求，执行时机统一遵循上方批次规则，不表示每个功能都立即执行。文档-only 批次运行 check-rules 并审查语义，不为无关改动启动慢测试。前端快速迭代可先运行受影响 Vitest，后端先运行相关包 go test。纯布局变更用可观察交互/可访问性验证，不编写只镜像 CSS 常量的测试。
 
@@ -43,14 +44,9 @@
 
 按 [Memory 开发规范](memory-center-development.md) 和实际任务覆盖最小投影、来源授权、去重/迟提交/重放、范围、撤权、纠正/删除/过期和可靠性。未实现的来源或 Agent 接入不能以通用消费者测试代替验收；不要求页面或应用配置发布证据。仅文档/规则/Skill 修改执行 check-rules 与必要的作者校验，不启动业务、数据库或浏览器测试。
 
-### 浏览器集合的加速入口
+### 浏览器用例维护
 
-E2E 默认暂停。需要模块旁证时，用 `test-e2e-changed --dry-run` 查看映射，再用 `test-e2e <spec>` 运行单个对应文件，汇报具体文件和未覆盖集合。未指定 spec 的 `test-e2e`、`test-e2e-parallel` 和默认 `ci` 需用户当轮明确授权。远程工作流由用户手动触发。
-
-- 映射表在 `scripts/e2e-changed.mjs`：`features/<模块>` 对应同名 spec，`src/{api,i18n,app,lib,components}`、`design/` 与 `runtime/server` 对应 foundation，改了 spec 就跑该 spec；无映射的路径（如迁移 SQL）会被列出并退回 `@smoke`，不会静默扩成全集。暂停期内退回 `@smoke` 视为映射未命中，不跑浏览器，在汇报中记未覆盖。`node scripts/e2e-changed.mjs --dry-run` 只打印选择结果。
-- `@smoke` 用 Playwright 标题后缀标记，选择标准是“单文件内最便宜且真的跨层”，不把慢用例塞进快速集。
-- `test-e2e-parallel` 按端口分组：默认栈（5179/8099/WebMCP 18794）跑 administration、foundation、mcp、webmcp；governance 栈（5183/8101）跑 governance、notifications、settings-schedules。分组由 spec 内写死的 Origin 决定，新增 spec 必须先确认它连哪个栈才能改分组。
-- `E2E_WORKERS` 可提高单进程 worker 数，但所有用例共用一套 Go 服务与隔离 schema，只有所选文件互不写全局设置时才安全；默认 1。
+`@smoke` 只标记单文件内成本低且真正跨层的用例。并行栈按 spec 的 Origin 分组，新增文件先核对端口、服务和隔离范围。`E2E_WORKERS` 默认 1，选中文件共享 Go 服务和隔离 schema，互不改写全局设置时才考虑增加并发。执行遵守[浏览器执行范围](#浏览器执行范围)。
 
 ## 测试设计
 
@@ -66,13 +62,13 @@ E2E 默认暂停。需要模块旁证时，用 `test-e2e-changed --dry-run` 查�
 
 浏览器预算不足必须以 Trace/网络/截图证据解释，使用有界状态等待；不通过无限延长、固定 sleep、重试或屏蔽网络错误来掩盖真实缺陷。配套 Chromium 通过 Playwright 安装；本机 Chrome 可用 PLAYWRIGHT_CHANNEL=chrome。生成检查与 E2E 不并发，避免产物变化干扰应用。
 
-CI 先运行 ci-fast，再数据库，再浏览器。依赖/工具缺失应失败；失败报告保留 artifacts。`./horizon-cli ci` 本地通过不等于 GitHub Actions 已执行。
+本地完整回归按上表顺序执行。依赖/工具缺失应失败；失败报告保留 artifacts。`./horizon-cli ci` 本地通过不等于 GitHub Actions 已执行。
 
 IAM 备份恢复使用 `./horizon-cli test-iam-migration-drill`，独立于默认 `integration` build tag，以免普通数据库测试隐式要求备份工具。设置隔离本地 `TEST_DATABASE_URL`，并安装匹配服务端版本的 PostgreSQL 客户端；使用仓库 Docker 服务时可设置 `IAM_DRILL_CONTAINER=xxh-baseline-postgres-1`。未安装客户端、连接非 loopback、备份/恢复失败或数据不一致均失败，不跳过。演练只操作测试唯一 schema，包含 identity 序列；不备份整个提供的数据库。范围与实际结果见 [IAM 实施记录](iam-implementation.md#备份恢复执行方式)。
 
 ## check-rules 校验内容
 
-从仓库执行 `./horizon-cli check-rules` 时，先运行 `go test ../internal/agentrules`（Go 工具的工作目录为 `foundation/`），再运行 `pnpm rules:check`。后者按顺序执行规则清单检查、范围脚本和 E2E 映射的回归、Web ESLint 规则回归。任一步失败即退出并保留失败状态。独立执行 `check-rules` 和 `check-rule-inventory` 使用进程环境，所需工具为 Go、Git、Node.js 和对应命令用到的 pnpm 依赖，无需项目 `.env`、数据库或浏览器。单独核对清单可用 `./horizon-cli check-rule-inventory` 或 `node scripts/check-agent-rules.mjs`。
+从仓库执行 `./horizon-cli check-rules` 时，先检查当前工作树的[校验错误契约](development-rules.md#错误契约与验收)，再运行 `go test ../internal/agentrules`（Go 工具的工作目录为 `foundation/`），再运行 `pnpm rules:check`。后者按顺序执行规则清单检查、范围脚本和 E2E 映射的回归、Web ESLint 规则回归。任一步失败即退出并保留失败状态。独立执行 `check-rules` 和 `check-rule-inventory` 使用进程环境，所需工具为 Go、Git、Node.js 和对应命令用到的 pnpm 依赖，无需项目 `.env`、数据库或浏览器。单独核对清单可用 `./horizon-cli check-rule-inventory` 或 `node scripts/check-agent-rules.mjs`。
 
 ### 规则清单与文件
 
@@ -94,24 +90,42 @@ IAM 备份恢复使用 `./horizon-cli test-iam-migration-drill`，独立于默�
 
 全仓源码检查使用 `./horizon-cli lint`。实体、流程、生成物、徽标、真实访问授权和数据范围分别使用对应专项。自然语言规则、示例命令、未登记文档、外部链接以及间接调用的业务语义由审查核对。
 
+## 规则场景复核
+
+调整规则、Skill 或任务清单时，用受影响的任务检查“按新指引会去哪里、会做什么、需要什么证据”。下表给出复核入口，具体版本和在线状态以当前证据为准。结构检查通过不能证明业务语义。
+
+| 任务 | 首先查什么 | 判断依据 |
+|---|---|---|
+| 改项目列表既有翻译 | 实际路由、页面键、`features/projects/plugin.tsx` 的语言资源 | 只验相关语言与显示，保持表单和 AI 数据流 |
+| 创建项目一直等待 | 安装版本、页面动作、`project.create` 版本、调用状态和 `runtime-result.ts` | `executing` 尚未完成，检查 `invocationId` 及最终结果，保留旧入口校验 |
+| 给角色开放通知发送 | `notification.send` 的 `get --policy`、受众范围与实际服务 | 区分授权点和策略组，验证允许及范围外拒绝 |
+| 给邮件加字段 | [空库与升级执行点](database-conventions.md)、sqlc 输入、实体加载器 | 核验两条路径和隔离库结果，单有 SQL 文件不足以说明已升级 |
+| 租户缺少新页面 | 插件装配、CLI 候选、安装与发布快照、用户权限 | 离线可见无法证明在线可见 |
+| 混合工作区选浏览器用例 | 任务前后差异、映射 dry-run | 排除无关候选，未映射不启动 smoke |
+| 事件触发 AI 跟进 | 事务、发布、认领、失败恢复、重复消费 | 分开核实各阶段，记录可靠性缺口 |
+
 ## 专项覆盖边界
 
-身份端到端服务使用 cmd/e2e：TEST_DATABASE_URL 必填，创建唯一 schema、迁移、测试专用管理员，并在退出时清理。不会初始化或覆写开发租户。浏览器验收包含登录保护、主题刷新保持、退出、组织/部门/角色创建、账号关联和独立范围保存、编辑与删除；后端集成覆盖六类范围、越权 ID、跨租户、CSRF、停用和密码重置。测试固定密码只用于隔离 schema。
+`cmd/e2e` 使用 `TEST_DATABASE_URL` 和唯一 schema，初始化测试专用账号，退出清理。不得覆写开发租户。验证登录保护、主题保持、退出、授权及范围时，先确认当前 spec 和后端用例确实覆盖所需入口，测试凭据仅用于隔离 schema。
 
+身份应用的部门任职见 [identity_department_memberships_test.go](../tests/integration/identity_department_memberships_test.go)。IAM 的登录、成员和绑定独立性分别查 `tests/integration/iam_*`。将部门归属、IAM 登录、角色授权和资源范围分开验证，覆盖跨租户、越权 ID、撤销和重新加入后的权限。
 
-多部门回归覆盖 tests/memberships_test.go 的真实 HTTP + PostgreSQL：角色/覆盖隔离、SQL 成员匹配、非法切换/CSRF、跨租户及持久授权边界、临时权限部门绑定、移除/重新加入不复活；UI 使用 Playwright 验证多部门编辑与当前部门切换。
-
-系统治理的跨层回归位于 tests/governance_test.go、governance_smtp_test.go 和后续 scope 回归；附件路径/伪类型和密文绑定另有单元测试。SMTP 测试服务与附件目录必须隔离，不能发送真实管理员邮件。关键设置/字典/文件/偏好流程在 e2e/governance.spec.ts 通过生产构建与真实后端验收。存储切换、一次性凭据、版本冲突、原子发布、动态源越权、禁用历史及跨部门缓存隔离须随行为变化扩展，不把“组件渲染”作为验收替代。
-
-公共配置变更遵循 ADR 007：验证多公司/部门切换时系统参数与静态字典相同、本人偏好独立，旧组织目标/字典覆盖拒绝，旧受限管理权限不自动扩为 ALL。governance_global_migration_test.go 验证迁移保留字典 ID/代码/引用且不搬移旧组织设置；governance_scope_test.go 继续验证文件与跨租户隔离。公共消费功能按 baseline-shared-capabilities 选择现有消费者/选项/附件的真实允许与拒绝用例。
+系统治理按 [ADR 007](decisions/007-global-governance.md) 核对公共设置、静态字典与个人偏好。检查旧范围与引用、发布原子性、动态源越权、禁用历史、存储切换、一次性凭据、版本冲突、文件归属及缓存隔离。按实际变更找 `foundation/system/governance/`、`tests/integration/` 和 `apps/web/e2e/governance.spec.ts` 的用例。SMTP 和附件使用隔离服务和目录，禁止发送真实管理员邮件。
 
 通知中心按 ADR 008 覆盖混选组织/账号去重、范围外组织拒绝、重复发送幂等/内容冲突、偏好/失效归属、绑定附件读取及跨租户/未绑定文件拒绝。Markdown 组件覆盖 HTML/脚本 URL/未绑定引用、GFM 与安全图片；真实浏览器用例通过接口落地一条带绑定附件的通知，再验证收到的列表只显示标题与时间、点击进入 `/notifications/:id` 详情、附件下载、标为已读、已发送正文默认收起以及投递记录，SMTP 仅隔离测试服务器。发送页编辑器是第三方富文本组件，浏览器只验证其表单接线由组件测试承担，不在浏览器里驱动 Lexical；写入/校验/幂等由 Go 集成与组件测试覆盖。
 
 个人邮箱的 Go 测试覆盖凭证 AAD、Markdown/HTML 清理、MIME 正文与附件、endpoint 精确白名单和超时分类；组件测试覆盖自动主机/默认邮箱、邮箱编辑与凭证轮换、附件上传、发送重试和 sandbox 渲染。`tests/integration/mail_test.go` 使用真实 PostgreSQL 验证迁移、多邮箱、连接失败保留 unverified、发送主体/收件人/队列/Outbox 同事务、正文审计脱敏与跨账号拒绝。真实 SMTP/POP3 服务器互通需单独配置 `MAIL_ALLOWED_ENDPOINTS` 和一次性外部测试账号，不得向真实用户发信或删除真实邮箱数据。
 
-Playwright 参数直接跟在命令后，例如 `./horizon-cli test-e2e e2e/notifications.spec.ts`。暂停期内只选择本次改动对应的单个 spec。使用该参数交付时报告选择的文件和未覆盖集合。默认 `./horizon-cli ci` 仍运行 WebMCP 专项和完整浏览器集合。
+
+## 客户端 Skill
+
+[业务客户端](../webskills/baseline-business/SKILL.md)和页面工具客户端的[账号](../webskills/baseline-web-accounts/SKILL.md)、[诊断](../webskills/baseline-web-diagnose/SKILL.md)、[导航](../webskills/baseline-web-navigate/SKILL.md)指引在 `webskills/`。清单 `references` 检查文件存在性和链接，工程 Skill 元数据检查只覆盖 `.agents/skills/`。变动时另核对客户端安装路径、元数据、实际工具发现与调用前提。
+
+安装器和本机桥接的回归命令为 `node --test scripts/mcp-business.test.mjs scripts/webmcp.test.mjs`。测试使用临时目录和本机服务，不能证明真实客户端已接入、线上授权正确或浏览器工具已注册。
 
 ## WebMCP 验证
+
+先对照 [WebMCP 提供者](../apps/web/src/features/webmcp/provider.tsx)、[页面路由](../apps/web/src/lib/webmcp/routes.ts) 和 [WebMCP 用例](../apps/web/e2e/webmcp.spec.ts)。用例期望 `baseline_accounts_filter` 与 `baseline_accounts_details`，当前提供者可直接核对的是上下文、导航和诊断等工具。只有实际注册和调用结果才能证明账号工具可用。下文描述专项的验证目标。
 
 快速门禁包含工具参数、生命周期、元数据、重复名称和路由清单一致性测试。`./horizon-cli test-webmcp-e2e` 使用真实 MCP 客户端、桥接和浏览器验证连接、模块/页面上下文、账号筛选和撤销；`./horizon-cli ci` 在生成检查及数据库集成测试后、完整浏览器集之前运行此专项测试。它不依赖模型，也不能代替用户交互或后端授权测试。新增工具应验证正常及拒绝分支、页面状态与实际数据结果；保留真实点击、可访问性和后端范围测试。Agent 模型评测应作为独立的可选评测记录工具选择、参数、业务结果和失败原因，不能把概率性结果当作确定性门禁。
 
@@ -119,7 +133,7 @@ Playwright 参数直接跟在命令后，例如 `./horizon-cli test-e2e e2e/noti
 
 治理/通知可用 `./horizon-cli test-e2e --config=playwright.governance.config.ts e2e/governance.spec.ts` 独立验收。该配置仍构建完整应用并运行真实 Go/隔离 PostgreSQL，使用 5183/8101、独立 .local/governance-preview、governance-results 和 governance-report，不覆盖默认端口/构建/报告，也不启动无关连接测试服务。E2E_ORIGIN 由配置传给测试，Origin/CSRF 校验保持真实。此配置覆盖所选治理、通知和定时发布用例，不代表默认全量集合已通过。
 
-设置排期的真实数据库用例在 settings_schedules_test.go，覆盖未到期、取消、重复/并发、敏感用途证明、版本冲突、会话过期、范围/账号失效、单连接文件校验与真实 worker 循环。界面由 settings-schedules.test.tsx 和 e2e/settings-schedules.spec.ts 验证；独立配置命令 `./horizon-cli test-e2e --config=playwright.governance.config.ts e2e/settings-schedules.spec.ts`，仍须区分所选用例与默认全量。数据库测试推进隔离记录的 due 时间，不写开发库测试排期。
+设置排期的真实数据库验收需覆盖未到期、取消、重复/并发、敏感用途证明、版本冲突、会话过期、范围/账号失效、单连接文件校验与真实 worker 循环。界面由 settings-schedules.test.tsx 和 e2e/settings-schedules.spec.ts 验证；独立配置命令 `./horizon-cli test-e2e --config=playwright.governance.config.ts e2e/settings-schedules.spec.ts`，仍须区分所选用例与默认全量。数据库测试推进隔离记录的 due 时间，不写开发库测试排期。
 
 WebMCP 专项 E2E 还验证 `notifications/tools/list_changed` 从浏览器经过官方代理、stdio 到达真实 MCP Client，确保动态页面工具的目录变化可被客户端发现。
 

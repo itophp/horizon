@@ -2,13 +2,13 @@
 
 从仓库根的 [AGENTS.md](../AGENTS.md) 开始。根规则管理系统边界和执行权限，目录规则约束具体实现，[任务矩阵](agent-tooling.md) 用来选 Skill，[开发工作流](agent-workflow.md) 提供设计和实现步骤，[测试矩阵](testing.md) 决定检查范围和时机。将本指南交给 Agent 时，同时提供仓库访问权限，使它能读取实际代码和目录规则。
 
-开发应用时同时读取 [应用标准功能开发规范](application-feature-standards.md)，按业务需要落实页面与组件、列表与筛选、详情与表单、关联选择、徽标、导入、AI 和流程规则。
+新增或实质调整业务功能时读取 [应用标准功能开发规范](application-feature-standards.md)，按业务需要落实页面与组件、列表与筛选、详情与表单、关联选择、徽标、导入、AI 和流程规则。
 
 ## 开发顺序
 
 1. 用 `git status --short` 和目标路径的 `git diff` 确认工作区及已有修改。编辑前读取根到目标文件父目录沿途的 `AGENTS.md`。功能任务先加载 `baseline-feature-development`，再按任务矩阵加载受影响层。
 2. 确定业务对象、操作者、前后状态、失败去向和实际入口。先用 `./horizon-cli <类型> --jsonl` 查询能力、流程、Graph、应用或页面，按需加 `--search`、`--id`、`--fields`。逐行解析完整对象，用 `<类型> get <标识@版本>` 核对对应定义，分析类型结构时再用 `<类型> schema [标识@版本]`。定义变更后重建 CLI 或用 `./scripts/go.sh run ../cmd/horizon-cli` 查询当前源码。运行环境的授权、发布版本和 Binding 仍需单独核对。[CLI 契约查询](local-development.md#查询开发契约)
-3. 先决定能力复用、事务边界和授权，再确定是否使用编排及 Runtime。新增业务逻辑放在所属 `applications/<module>/`，以插件声明贡献给平台。任何 `foundation/` 文件变动都须事先获得用户明确授权，生成操作也要计入影响范围。
+3. 按[决策与授权](../AGENTS.md#决策与授权)区分已明确需求、修复既有契约、需要新增业务决定三种情况。按实际影响核对能力复用、事务和授权，按需选择编排及 Runtime。新增业务逻辑放在所属 `applications/<module>/`，以插件声明贡献给平台。任何 `foundation/` 文件变动都须事先获得用户明确授权，生成操作也要计入影响范围。
 4. 修改契约的唯一源，按受影响层更新实体、迁移、能力、流程和应用贡献；接通消费者和真实入口。生成产物从源重建，权限、幂等、失败与状态恢复按实际调用链验证。
 5. 按下表选择验证。普通迭代累计待验项，高风险或故障先定向验证，阶段验收按批次运行 `ci-fast` 和适用专项。交付前用 `check-change-scope` 审查本批次范围，并记录仍需人工确认的规则。
 
@@ -18,12 +18,12 @@
 |---|---|---|
 | 应用、插件、内核边界 | 模块持有业务逻辑、能力、实体、Runtime 贡献和迁移。插件 manifest 和 Registrar 提供扩展，部署层聚合，内核保持通用 | `check-change-scope` 查 `foundation/` 路径；`./scripts/go.sh test ../deployment -run '^TestFoundationDoesNotDependOnApplications$'` 查 Go 依赖方向。审查业务声明归属和用户授权。[应用规则](../applications/AGENTS.md) · [内核规则](../foundation/AGENTS.md) · [内置插件](builtin-plugins.md) |
 | Capability、事件、AI Trigger | 先复用；独立业务动作由所属模块在 `Entries()` 注册一次。React、API、Agent、MCP、Workflow 和事件动作共享 Gateway、权限和数据范围。能力之间也经 Gateway，原子事务执行器内不调其他能力。原子写入与 Outbox 同事务，既有提交后写事件路径按实际一致性汇报 | `check-entities`、`check-generated` 和对应 Go/集成测试；审查实际入口、成功事件、重放去重、关联标识和触发深度。[能力组合](capability-composition.md) · [能力中心架构](decisions/015-capability-centric-platform.md) |
-| 迁移、SQL、实体和状态 | SQL 是物理事实，实体声明描述字段、关系、枚举和状态转移。业务迁移随应用生命周期，查询通过受限范围及事务执行，sqlc 输出由源生成 | `check-entities`、`check-generated`、`test-integration`；用隔离 PostgreSQL 验证迁移、数据范围、约束、并发和回滚。[实体模型](entity-model.md) · [SQL 规则](../foundation/db/AGENTS.md) · [集成测试规则](../tests/integration/AGENTS.md) |
+| 迁移、SQL、实体和状态 | SQL 是物理事实，实体声明描述字段、关系、枚举和状态转移。按[数据库约定](database-conventions.md)追踪空库 SQL 和存量更新的实际执行者，区分租户安装与数据库升级。查询执行数据范围和事务约束，sqlc 输出由源生成 | `check-entities`、`check-generated`、`test-integration`；用隔离 PostgreSQL 验证迁移、数据范围、约束、并发和回滚。[实体模型](entity-model.md) · [SQL 规则](../foundation/db/AGENTS.md) · [集成测试规则](../tests/integration/AGENTS.md) |
 | IAM、权限、敏感字段、MCP | 以可信 Principal 解析授权和租户、账号及资源范围，SQL 强制过滤，审计与响应按白名单投影。部门与任职归身份应用，登录凭证和租户授权归 IAM。工具发现和调用都执行当前授权 | `test-security` 已包含 `test-integration`；按需加 `test-mcp`。测试真实入口的允许、拒绝、跨租户、范围外直接 ID、撤销及审批，审查输出、日志和事件中的敏感字段。[安全规则](security.md) · [身份边界](iam-application-boundary.md) · [MCP 操作](mcp-operations.md) |
-| 执行方案、Workflow、Graph、ADK | 简单能力使用默认 Direct；需要持久等待、恢复或图执行时按实际语义选 Eino 方案。节点经 Gateway，运行固定原定义和方案版本。代码注册、方案发布和 Binding 生效分别核对 | `check-workflows`、`check-generated`；需要行为证据时使用真实引擎、隔离数据库和可控模型验证失败、审批、恢复和版本固定。`test-orchestration-example` 验证参考流程。[执行方案开发](agent-workflow.md#能力与执行方案开发闭环) |
-| Runtime、React、i18n | 应用页面用 Runtime 声明，流程画布和对话工作区以注册组件实现，登录页沿用认证入口。组件可维护自身样式，页面布局使用 Schema 和公共组件。Provider/Action 复用现有能力，React 使用生成 SDK、TanStack Query 和 shadcn。界面维护 `en` 与 `zh-CN` | 代码跑 `ci-fast` 和相关 Vitest；候选配置校验精确版本、引用、权限和差异，获授权发布后核对生效版本。徽标改动跑 `check-badge-providers`。浏览器按下方规则选单个 spec。[应用标准功能](application-feature-standards.md) · [Runtime 规范](application-runtime-development.md) · [Web 规则](../apps/web/AGENTS.md) |
+| 执行方案、Workflow、Graph、ADK | 核对版本默认执行方式（处理器 Direct 或自有 Workflow）及已启用的 Binding。独立流程、持久等待和图执行按实际语义选择。节点经 Gateway，运行固定原定义和方案版本。代码注册、方案发布和 Binding 生效分别核对 | `check-workflows`、`check-generated`；需要行为证据时使用真实引擎、隔离数据库和可控模型验证失败、审批、恢复和版本固定。`test-orchestration-example` 验证参考流程。[执行方案开发](agent-workflow.md#能力与执行方案开发闭环) |
+| Runtime、React、i18n | 应用页面用 Runtime 声明，流程画布和对话工作区以注册组件实现，登录页沿用认证入口。组件可维护自身样式，页面布局使用 Schema 和公共组件。Provider/Action 复用现有能力，React 使用对应生成 SDK 或既有能力适配、TanStack Query 和 shadcn。界面维护 `en` 与 `zh-CN` | 代码按阶段跑 `ci-fast` 和相关 Vitest；候选配置校验精确版本、引用、权限和差异，获授权发布后核对生效版本。徽标改动跑 `check-badge-providers`。浏览器按[执行范围](testing.md#浏览器执行范围)选单个 spec。[应用标准功能](application-feature-standards.md) · [Runtime 规范](application-runtime-development.md) · [Web 规则](../apps/web/AGENTS.md) |
 | 设置、字典、附件、通知、Memory | 业务通过既有共享服务使用设置、选项、文件和通知，继续执行原资源范围。涉及 Memory 时约束采集来源、最小数据投影、作用域和生命周期 | 按实际入口补来源越权、附件访问、撤销或重放测试；Memory 另查去重、纠正、删除和有效期。[共享能力](shared-capabilities.md) · [Memory 规范](memory-center-development.md) |
-| API、依赖和生成物 | 传输契约从 Goa DSL 生成 OpenAPI/Orval，查询和模型从 SQL 源生成，能力和 Runtime 规格从注册定义生成。新增或升级依赖先核对官方 API、兼容性、许可证及锁定版本 | `check-generated` 加相关编译和 HTTP 测试；审查源、输出和消费者同批交付。[API 契约](api-contracts.md) · [版本清单](versions.md) |
+| API、依赖和生成物 | 传输契约从 Goa DSL 生成 OpenAPI/Orval，查询和模型从 SQL 源生成，Runtime 规格与选定领域的能力客户端按生成器输入生成，核对手写适配和实际消费者。新增或升级依赖先核对官方 API、兼容性、许可证及锁定版本 | `check-generated` 加相关编译和 HTTP 测试；审查源、输出和消费者同批交付。[API 契约](api-contracts.md) · [版本清单](versions.md) |
 
 ## 错误契约与验收
 
@@ -34,20 +34,14 @@
 
 ## 执行检查
 
-以下命令从仓库根运行。已有 CLI 缺少新命令时，执行 `./horizon-cli build-cli`；没有本机 CLI 时执行 `go run ./cmd/horizon-cli build-cli`。
+从仓库根运行 `./horizon-cli <命令>`。二进制与源码不一致时，用 `./scripts/go.sh run ../cmd/horizon-cli <命令>` 直接查询当前源码或重建 CLI。
 
-```sh
-./horizon-cli check-rules
-./horizon-cli check-change-scope
-./horizon-cli check-change-scope --staged
-./horizon-cli check-change-scope --base main
-./horizon-cli ci-fast
-```
-
-- `check-rules` 运行规则清单、Go 检查器回归和 JS 规则用例。单独核对清单使用 `./horizon-cli check-rule-inventory` 或 `node scripts/check-agent-rules.mjs`，校验 Git 可见规则、Skill YAML、登记文档的本地链接及章节锚点和命令路由。`pnpm rules:check` 执行清单与 JS 用例。
-- `check-change-scope` 检查暂存、未暂存及未忽略的新文件；`--staged` 只检查暂存区；`--base <ref>` 检查从目标引用与 `HEAD` 的共同祖先到 `HEAD` 的已提交差异。默认发现任何 `foundation/` 路径即以非零退出，并列出文件。已有明确授权且覆盖所选范围时，可追加 `--allow-foundation` 并在交付说明中注明授权；参数仅声明已有授权。此门禁单独运行，以便使用准确的提交范围。脚本入口为 `node scripts/check-change-scope.mjs`，定向测试为 `node --test scripts/check-change-scope.test.mjs`。
-- `ci-fast` 覆盖格式、静态检查、类型、单元和 HTTP 用例、翻译键、生成一致性、实体、流程和构建。`check-generated` 会实际在当前工作树重新生成再对比摘要，`ci-fast` 也会调用它。工作树有他人生成物改动或需要保护原文件时，用包含同一批输入的隔离副本执行。
-- SQL、事务、权限、MCP 等专项按上表追加。E2E 默认暂停；需要浏览器旁证时可用 `./horizon-cli test-e2e-changed --dry-run` 查看映射，再运行对应的单个 `./horizon-cli test-e2e <spec>`。无映射则记录未覆盖。全量 E2E 和默认 `ci` 需当轮明确授权。远程工作流由用户手动触发。[测试矩阵](testing.md)
+- **规则变更**运行 `check-rules`。仅查清单用 `check-rule-inventory`。检查边界、行为样本和各类命令的触发时机见[测试矩阵](testing.md#check-rules-校验内容)。
+- **交付范围**单独执行 `check-change-scope`。默认看暂存、未暂存及未忽略的新文件。`--staged` 仅看暂存区，`--base <ref>` 看目标与 `HEAD` 的共同祖先到 `HEAD` 的提交差异。选择与交付一致的范围，勿用空暂存区证明工作树合规。脚本列出 `foundation/` 路径，默认非零退出。它无法判断改动归属和授权。
+- **授权范围**对比开始和交付时的文件差异。仅在所选范围内所有底座变更均有明确授权时附加 `--allow-foundation`，写明依据。混合工作区单列原有差异和本批次变更，保留原始检查结果。可以在独立副本按原始内容与本批次差异另验，不改用户的暂存区。
+- **生成范围**改变契约或生成输入时，从源运行 `generate` 和 `check-generated`。后者在当前目录重新生成并比较摘要，失败也可能留下文件。`ci-fast` 和 `ci` 同样会写入。核对 [生成步骤](../cmd/horizon-cli/project.go) 和[比较目录](../scripts/check-generated.mjs)，包括 `foundation/gen`、`internal/repository/dbgen`、`apps/web/src/api/generated` 及 `docs/generated/{runtime,workflows}`。
+- **隔离验证**只需验证、原有文件需保护或未授权工作树底座写入时，用包含相同源码、未提交输入、生成物基线和锁定工具的隔离副本。记录副本和输入差异。不要自动回写或以副本结果声称工作树已更新。若交付需要底座变更，先核实明确授权。
+- **专项与浏览器**按[执行节奏](testing.md#测试执行节奏)选择 SQL、安全、MCP 等验证，遵守[浏览器执行范围](testing.md#浏览器执行范围)。
 
 ## Agent 交付记录
 

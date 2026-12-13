@@ -2,9 +2,11 @@
 
 ## 职责与触发场景
 
-Application Runtime 负责应用、导航、页面、布局、表单、表格、Provider、Action 和可信组件的声明、解释及生命周期。涉及业务界面或 Runtime 本身时使用 baseline-application-runtime；无界面要求的普通后端任务不强制加载。
+Application Runtime 负责应用、导航、页面、布局、表单、表格、Provider、Action 和可信组件的声明、解释及生命周期。定位业务页面、改变声明或配置生命周期时用 baseline-application-runtime。已有翻译资源的局部修正按实际入口检查。
 
 代码契约、可信组件、业务能力和部署基线由 Git 管理；租户当前菜单、页面和交互以数据库已发布不可变应用版本为准。Runtime 不接管业务数据规则、IAM 或 Gateway，也不根据实体表声明自动生成 SQL。
+
+先查[部署装配](builtin-plugins.md)与[路由](../apps/web/src/app/router/router.tsx)。从 [CLI 目录](local-development.md#查询开发契约)按 application、page 和 capability 列候选，以 `get` 核实固定版本，必要时用 `schema` 查类型。项目页由插件贡献，通知等入口仍有显式路由，登录沿用认证流程。核对租户安装、发布指针、当前权限及入口投影，不能从编译候选推定生效。
 
 ## 先选配置、代码或混合路径
 
@@ -94,7 +96,7 @@ V3 应用继续使用 `schemaVersion: "3.0"`。新建页面和改变空间布局
 
 `action-form@1.0` 按 Schema 渲染动作输入。一个表单只允许一个 `submit` 调用，提交值用于构造该次调用的输入。失败后的重试由表单发起，输入未改动时复用操作键，Runtime 的通用错误弹窗不保存提交值。成功或取消事件没有表单值，可用于关闭弹窗。
 
-展示绑定可读取当前会话的 `context.activeDepartmentId` 与 `context.departmentOptions`。选项仅包含本人归属的部门 ID 和名称。凭据表单可用它们声明部门选择与默认值，提交时仍由 Gateway 和业务服务校验部门归属。
+历史 MCP 凭据表单存在 `context.activeDepartmentId` 和 `context.departmentOptions` 绑定，查[构造条件](../foundation/runtime/app/mcp_credentials_page.go)及生效版本。当前账号远程 MCP 按[可信租户、账号和可选身份绑定](security.md#远程-mcp-动态能力目录现行)执行，不能从旧页面字段推导登录身份或 Token 范围。
 
 `change-list-form@1.0` 从 Schema 读取分组、字段和选项，从绑定数据读取键、JSON 值与覆盖状态。它只发出实际发生的 `set` 或 `reset`，由页面的 `submit` 事件将变更映射到目标能力。个人偏好在 `builtin:personal-preferences@1.0.1` 使用该组件；它是平台基本应用，定义随部署版本由 reconcile 自动升级。
 
@@ -117,7 +119,7 @@ Web 控制台已移除数据统计页面，旧地址 `/analytics` 走默认入�
 
 ## 应用管理与基本应用
 
-`/applications` 只列出可管理的业务应用。基本应用是平台内置功能（账号、组织、权限、系统设置及 AI 配置、能力、统计、Agent 协作、个人偏好和运行时协议），由部署随包提供并始终启用，不在应用管理页展示；服务端拒绝其安装、停用、卸载、升级、回退和定义提案。业务应用（文章、项目和自动化等）仍按需安装、启用、停用、升级、回退和卸载，卸载保留业务数据，升级前的兼容检查与三方合并规则不变。基本应用分类来自部署装配，不由租户输入决定，也不作为可设计对象出现在设计目录。
+`/applications` 只列出可管理的业务应用。基本应用是平台内置功能（账号、组织、权限、系统设置及 AI 配置、能力、统计、Agent 协作、个人偏好和运行时协议），由部署随包提供并始终启用，不在应用管理页展示；服务端拒绝其安装、停用、卸载、升级、回退和定义提案。已装配的业务应用（如项目）按需安装、启用、停用、升级、回退和卸载，卸载保留业务数据，升级前的兼容检查与三方合并规则不变。基本应用分类来自部署装配，不由租户输入决定，也不作为可设计对象出现在设计目录。
 
 Go Runtime 契约通过现有生成器输出 TS/Zod 和示例；修改手写源后生成，禁止手改生成结果。部署贡献是可信基线，数据库保存已发布定制；不能直接改版本表、用重启/部署覆盖定制，或把单租户配置自动反写为公共部署默认值。无授权运行环境时可分析离线定义，但不能宣称已读取当前租户版本。
 
@@ -133,7 +135,7 @@ Go Runtime 契约通过现有生成器输出 TS/Zod 和示例；修改手写源�
 
 ## 验证与交付
 
-在线纯配置修改使用精确候选校验、差异、预览和授权生效验证，不因菜单调整自动执行代码生成或全量 CI；受影响动作与权限仍需相应行为证据。引擎、组件、贡献和契约代码在阶段验收执行 ci-fast，按 SQL/权限影响追加集成或安全检查。
+在线纯配置修改使用精确候选校验、差异、预览和授权生效验证，不因菜单调整自动执行代码生成或全量 CI；受影响动作与权限仍需相应行为证据。引擎、组件、贡献和契约代码在阶段验收按[生成写入范围](development-rules.md#执行检查)执行 `ci-fast`，按 SQL/权限影响追加集成或安全检查。
 
 交付分别报告 Git revision、应用配置版本/摘要及“候选已保存、已发布、生效已验证”。离线结构校验不能代替业务行为或线上生效。仅规范/Skill 修改执行 check-rules 与作者校验，浏览器及远程交付沿用根规则。
 
@@ -141,11 +143,11 @@ Go Runtime 契约通过现有生成器输出 TS/Zod 和示例；修改手写源�
 
 ## UI 生成质量
 
-生成页面先执行 [UI 设计标准](runtime-ui-generation.md) 的设计说明，再选择已注册布局与组件。工程 Agent 使用 baseline-ui-design；在线 Agent 通过工作流指令获得精简约束，不假设能读取仓库 Skill。结构校验与视觉验收分别报告。
+新建或重构业务页面先执行 [UI 设计标准](runtime-ui-generation.md) 的设计说明，再选择已注册布局与组件。工程 Agent 使用 baseline-ui-design；在线 Agent 通过工作流指令获得精简约束，不假设能读取仓库 Skill。局部修改按受影响区域复核，不扩成整页重做。结构校验与视觉验收分别报告。
 
 ## shadcn/ui 组件
 
-Runtime 支持[用户提供的 shadcn/ui 组件目录](https://www.shadcn-ui.cn/docs/components)中的 59 项。有 `applications:design` 权限的用户从业务应用行进入 `/applications/design/:applicationId`，页面按单应用组织设计需求、候选与发布、版本历史、部署基线和组件契约；基本应用不提供设计入口，旧 `/applications/design` 只做重定向。Runtime 设计 Agent 通过 `application.runtime.definition.contracts` 读取同一目录，先用 `kind: "element"` 分页查询，再用 `name: "<组件>@<版本>"` 查询属性、插槽和事件。页面声明使用 `kind` 和 `version` 固定版本。完整属性、内容插槽、数据绑定与事件见[生成的 UI 契约](generated/runtime/ui-contracts.json)。运行时组件复用仓库的 Base Nova 和主题 tokens。
+组件清单以已注册契约为准，选型参考[组件指南](ui-component-guidelines.md)。[管理页](../apps/web/src/features/application-runtime/installations.tsx)按 `application.runtime.definition.propose` 显示业务应用设计入口，创建、校验、发布等操作各查对应的[正式权限](security.md#数据库应用定义)。从业务应用行进入 `/applications/design/:applicationId`，页面按单应用组织设计需求、候选与发布、版本历史、部署基线和组件契约；基本应用不提供设计入口，旧 `/applications/design` 只做重定向。Runtime 设计 Agent 通过 `application.runtime.definition.contracts` 读取同一目录，先用 `kind: "element"` 分页查询，再用 `name: "<组件>@<版本>"` 查询属性、插槽和事件。页面声明使用 `kind` 和 `version` 固定版本。完整属性、内容插槽、数据绑定与事件见[生成的 UI 契约](generated/runtime/ui-contracts.json)。运行时组件复用仓库的 Base Nova 和主题 tokens。
 
 | 用途 | Runtime 组件 |
 | --- | --- |
@@ -185,6 +187,8 @@ Runtime 标准表格默认显示「管理列」。入口覆盖 `table-panel`、`
 首次使用列配置的现有部署执行 `./horizon-cli migrate` 创建存储。项目应用 2.0.4 提供显式 AI 列绑定，升级时已有发布定制沿用合并和审查流程。
 
 ## 内嵌 AI 组件
+
+新建业务表单按[业务表单标准](application-feature-standards.md)接入。涉及 AI 输入、可填写字段或绑定变化时，核对模型投影、人工检查与提交、AI 不可用时的手工路径。局部文案或布局修复不增加模型接入和字段传输。
 
 ### Agent 消耗统计
 

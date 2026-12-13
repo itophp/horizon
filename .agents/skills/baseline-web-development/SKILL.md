@@ -1,56 +1,25 @@
 ---
 name: baseline-web-development
-description: "在 apps/web 实现 Runtime 渲染器、注册组件、公共布局、导航及 SDK 消费。业务页面先核对 Runtime Schema，React 开发复用现有 shadcn 组件、状态和生成 SDK。"
+description: "在 apps/web 实现或排查 React 路由、Runtime 渲染器、可信组件、表单、表格、请求和缓存。只调整已有翻译用国际化专项，只改在线页面声明用 Runtime 专项。"
 ---
 
 # 前端功能开发
 
-先读 [前端规则](../../../apps/web/AGENTS.md)，公共 UI 变更再读 [组件规则](../../../apps/web/src/components/ui/AGENTS.md)。
+先读[前端规则](../../../apps/web/AGENTS.md)，改基础控件再读[组件规则](../../../apps/web/src/components/ui/AGENTS.md)。
 
-- 涉及业务界面先按 [baseline-application-runtime](../baseline-application-runtime/SKILL.md) 核对目标路由和页面 Schema；列表、详情、表单和统计页由声明组合，专用交互使用已注册的局部组件或插槽。在线配置按精确候选校验/预览/人工发布，不复制通用页面或手改生成定义。
+## 先找真实入口
 
-- React 组件进 features/<feature>，通用路由装配和布局进 app，业务页面定义随所属应用维护。跨功能复用才进入 shared；领域逻辑不放入 UI 原语。
-- 页面结构按 [前端规则](../../../apps/web/AGENTS.md#页面结构与交互密度)：列表与详情分路由，多个业务对象用页内标签或独立页面，增删改走 `EditorDialog`；不把列表、详情和常驻表单堆在同一页，单文件接近 300 行就拆分。设置页是表单即主体的特例，不作业务列表参照。
-- React Router 管理 URL 和页面导航；可分享的筛选条件优先放 URL，不复制为多份全局状态。
-- 查询和写操作通过 Orval 生成 SDK / TanStack Query 接入，更新后失效相关 query key；跨用户/租户切换需清理或隔离缓存。组件不用裸 fetch 或自建 API DTO。
-- TanStack Query 保存服务端状态；React 局部状态保存临时交互。不要为了表单或接口结果引入 Zustand。
-- 表单默认支持 AI 表单组件，按 [Runtime 表单规则](../baseline-application-runtime/SKILL.md) 复用 `AIFormAssistant` 或声明 `aiAssistant`，并验证回填和人工提交。
-- React Hook Form + Zod 管表单与前端输入反馈；提交前后区分 pending/error/success。服务端继续做验证和授权；重复提交、失败重试和 mutation 幂等按实际语义设计。
-- TanStack Table 9 使用显式 features，data/columns 引用稳定；仅真有复杂电子表格式编辑需求才评估 AG Grid。
-- 从 components/ui 与现有 styles tokens 复用。需要新原语时用锁定 shadcn CLI / 官方 Registry，审查新增依赖和许可证，不为每个页面新建视觉系统。
-- 新可见文本、错误和辅助名称触发 baseline-internationalization。日期/数值用 lib/format，不改变服务端原值。
+1. 从 URL、[路由](../../../apps/web/src/app/router/router.tsx)、插件与当前发布定义定位渲染者。项目 Web 插件贡献翻译和权限标签，项目页由 Go 提供。通知中心有显式路由。核对版本后再决定改声明、共享组件还是原生路由。
+2. 新增或改造业务页面按 [Runtime](../baseline-application-runtime/SKILL.md) 选布局、Provider、Action 和注册组件。复杂局部交互留在组件。只改某应用时，先检查是否能在应用贡献内完成，避免影响其他页面。
+3. 涉及[页面与交互](../../../apps/web/AGENTS.md#页面结构与交互密度)时，按[设计专项](../baseline-ui-design/SKILL.md)复用同类模板、shadcn 原语和 tokens，先核对本地库存与锁定版本。新增可见文案和辅助名称按[国际化专项](../baseline-internationalization/SKILL.md)处理。
 
-可观察验收至少涵盖实际用户路径和相关 loading/error/empty 状态；表单补组件交互测试，关键跨层流程补 Playwright。使用 label、role、focus-visible 和键盘交互。前端隐藏按钮不代替权限测试。
+## 核对数据流
 
-执行 pnpm lint、pnpm typecheck、相关 Vitest、pnpm i18n:check、pnpm build；关键交互在授权范围内只跑映射命中的单个 spec（E2E 默认暂停，见根 AGENTS.md）。纯样式改动不要求发明镜像实现的单元测试。
+- 看真实导入和生成器输入。传输优先用 Orval SDK，业务动作复用现有能力客户端和 `src/lib/capabilities.ts`。Memory 有专用生成类型。不得裸写 fetch、复制 DTO 或手改生成物。
+- Router 管 URL，Query 管服务端状态与请求取消，组件管交互。按租户、账号、可信上下文、授权版本及影响结果的参数隔离缓存。写操作区分等待、审批、终态，保留幂等和可公开错误。Runtime 自有流程检查 [waitForRuntimeResult](../../../apps/web/src/lib/runtime-result.ts)。
+- 表单使用 React Hook Form、Zod 和有明确 type 的按钮，表格沿用 TanStack Table 9 的 features。关联对象远程搜索并提交稳定 ID，授权回显名称。新建业务表单或 AI 字段变更核对[模型输入和回填](../../../docs/application-runtime-development.md#内嵌-ai-组件)，局部样式修复不改变传输。
+- 需要治理服务时用[共享能力](../baseline-shared-capabilities/SKILL.md)。身份、授权、MCP 或敏感数据查[安全专项](../baseline-security/SKILL.md)。涉及 Memory 采集时只发送允许的页面与动作，排除 URL 参数、表单和正文，身份变化停止采集并清空旧队列。
 
-权限树和临时权限页以服务端 PermissionDefinition 的 application/module/code 为源，按「应用 → 模块 → 能力」三级分组渲染。申请人入口与审批入口分开，分别展示原始请求/最终批准，沿用现有表单、弹窗、列表和浅暗主题；审批上限及有效期只由后端判定，细则见 [ADR 003](../../../docs/decisions/003-temporary-access.md)。
+## 验证
 
-账号多部门界面遵循 [ADR 004](../../../docs/decisions/004-department-memberships.md)：每个归属分别保存角色和覆盖，主部门与附加部门明确区分；使用生成 departmentAccess 契约显式替换附加归属。切换当前部门调用生成 SDK、取消旧请求、清除私有 Query 缓存并重建界面，禁止合并部门权限。显示临时申请绑定部门。权限相关交互变更同步 baseline-security 与对应规则。
-
-
-账号编辑按 ADR 004 区分归属管理和所选部门策略编辑，使用明确的“部门与权限”入口。不能因为目标是内置管理员就隐藏其本人添加附加部门的控件；只锁定受保护主部门策略，附加部门独立编辑。补内置管理员、普通账号、无权限、其他操作者及只读模式的交互回归。
-
-
-## 系统治理能力
-
-系统治理使用 features/governance 与生成 SDK，沿用现有后台风格。发布/回退和一次性重新认证交给后端；不在浏览器持久化证明/邮件密码。配置及选项 Query 按租户/账号/当前部门/语言/目标版本隔离；服务端偏好优先，旧浏览器偏好仅首次迁移。权限树必须完整渲染目录中的全部能力点（含发布、回退等扩展动作），模块级全选与账号覆盖三态不丢失已选项。详细行为见 [ADR 005](../../../docs/decisions/005-system-governance.md)。
-
-本项目 Base UI Button 默认不提交表单：主提交动作显式设置 `type="submit"`，辅助动作设置 `type="button"`；通过真实点击到生成 SDK mutation 的交互回归验证，不能只检查按钮存在。
-
-
-公共设置/字典的最新范围按 [ADR 007](../../../docs/decisions/007-global-governance.md)，取代 ADR 005 的组织配置继承/字典覆盖：统一工作空间管理，个人白名单偏好独立。管理要求正式权限及共享资源 ALL 范围，旧部门授权不得自动扩权；文件、消息、动态字典来源仍执行原资源数据范围。业务需要设置项、字典选项、上传、读取、下载或通知时，先使用 [baseline-shared-capabilities](../baseline-shared-capabilities/SKILL.md)，复用现有服务/SDK，不复制实现。
-
-通知中心及 Markdown/文件引用按 [ADR 008](../../../docs/decisions/008-notification-center.md)：独立正式发送权限、服务端全部组织范围/去重/幂等，原始 HTML/危险 URL 不执行；收件人附件入口用本人+有效归属+消息绑定 SQL 授权，不能扩大通用文件范围。变更同步公共能力 Skill 并验证收发、越权、失效归属和附件下载。
-
-设置定时发布按 [ADR 010](../../../docs/decisions/010-settings-schedules.md)：正式 publish/ALL，敏感单次 settings.schedule 证明在排期事务消费，到期重建原部门 Principal 并复查权限/摘要/依赖/版本；行锁与 savepoint 保证配置和结果原子提交，取消/重启/并发不能重复发布。UI 明示设备时区并转 UTC，使用生成 SDK；后台不借旧会话或临时权执行。修改时同步公共能力与权限规则并覆盖真实数据库、状态和取消测试。
-
-## Memory Center 前端接入
-
-Memory Center 使用从模块 Definition 生成的 capability-memory 类型和生成的通用 Gateway SDK，不能手写重复 DTO 或裸 fetch。活动采集仅使用服务端白名单页面与动作，不上传 URL 参数、表单值或页面内容；采样率使用共享设置，切换账号或部门时停止并清空旧队列。新增权限标签维护双语并验证临时权限不会暴露它们。
-
-## 远程 MCP 动态目录（现行）
-
-远程 MCP 与 AI 助手共享自动化能力目录；Token 绑定本人和部门，每次请求重建当前正式权限，不再使用历史固化工具集合。业务调用仍经 Gateway 并执行来源、数据范围、审批和幂等检查；人工及内部专用能力不向自动化暴露。变更时验证授权、越权直接调用、撤权及界面提示，详见 docs/security.md 和 docs/decisions/011-remote-mcp.md（从仓库根解析）。
-
-涉及页面生成、布局或视觉优化时，使用 [baseline-ui-design](../baseline-ui-design/SKILL.md) 完成设计说明与实景评审。工程 Skill 不代表在线设计模型已加载规则。
+用 RTL 和 user-event 覆盖实际操作、权限投影、加载、空、错误与成功，表单验证真实点击和请求。核对键盘、焦点、翻译及身份变化后的缓存失效。按[测试矩阵](../../../docs/testing.md)选择 Vitest、lint、类型、i18n、构建和浏览器证据，页面显示不能证明服务端授权。

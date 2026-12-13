@@ -80,7 +80,7 @@ horizon-cli init --repo git@github.com:itophp/horizon.git my-project
 ./horizon-cli refs capability:project.get@1.0.0 --jsonl
 ```
 
-`get` 始终返回一个 JSON 对象。省略选项时 `definition` 包含完整定义。能力的 `--input`、`--output`、`--policy` 可组合，所选内容位于顶层同名字段。策略里的 `permission` 表示策略组，`authority` 是能力声明的授权点。策略同时列出副作用、重试安全性和已声明的资源与委托约束，不能据此判断当前账号已获授权。
+`get` 始终返回一个 JSON 对象。省略选项时 `definition` 包含完整定义。能力的 `--input`、`--output`、`--policy` 可组合，所选内容位于顶层同名字段。CLI 列表与策略里的 `permission` 表示策略组，`authority` 是能力声明的授权点。HTTP 能力目录的同名 `permission` 字段由 [Authority()](../foundation/runtime/transport/capability.go) 填充。以 `project.create@2.0.0` 为例，CLI 的组是 `projects:admin`，授权点是 `project.create`。空组与内核元权限另见[授权决策](decisions/019-capability-permissions.md)。策略同时列出副作用、重试安全性和已声明的资源与委托约束，不能据此判断当前账号已获授权。
 
 流程的 `--steps` 保留每步的版本、依赖、输入映射、补偿等原始声明。核对结果映射或成功事件时读完整流程。多版本对象须用 `id@version` 消除歧义，CLI 不代选版本。
 
@@ -163,11 +163,11 @@ CLI 直接启动 Go API 和本地 Vite。第一次启动前运行 `pnpm install 
 
 ## 生成和验证
 
-测试按批次执行：普通连续开发累计待验项，单个功能完成或聊天结束不自动跑测试；高风险改动先定向验证，明确阶段验收/提交/PR 前统一跑快速门禁和相关专项，发布候选、明确全量验收或 CI 才跑完整回归。已通过且输入未变的检查复用。详见 [测试执行节奏](testing.md#测试执行节奏)。
+下列命令按需选择。先读[测试执行节奏](testing.md#测试执行节奏)及[生成范围](development-rules.md#执行检查)。`generate`、`check-generated`、`ci-fast` 和 `ci` 会在当前目录写文件，包括 `foundation/gen`。
 
 ```sh
-./horizon-cli generate           # Goa → OpenAPI；sqlc；Orval → TanStack Query SDK
-./horizon-cli check-generated    # 生成前后文件摘要比对；不依赖 Git 已提交状态
+./horizon-cli generate           # 按当前生成器处理 Goa、sqlc、Orval、能力、Runtime 与流程
+./horizon-cli check-generated    # 重新生成并比较前后文件摘要
 ./horizon-cli format
 ./horizon-cli format-check
 pnpm lint
@@ -179,29 +179,29 @@ pnpm i18n:check
 ./horizon-cli test               # 前端 + Go 单元/HTTP + 翻译 key
 ./horizon-cli build              # 前端 + Go 构建
 ./horizon-cli test-integration   # 独立 PostgreSQL schema，缺少测试 URL 则失败
-pnpm --filter @baseline/web exec playwright install chromium
-./horizon-cli test-e2e e2e/foundation.spec.ts  # 仅运行所选 spec
+./horizon-cli test-e2e-changed --dry-run  # 只打印整个工作树的映射
 ./horizon-cli check-rules       # 项目规则、Skills、引用与门禁路由
 ./horizon-cli check-change-scope # 当前 Git 改动是否涉及 foundation/
 ./horizon-cli check-badge-providers # 菜单徽标的部署契约与计数能力来源资格
 ./horizon-cli ci-fast           # 无需 DB/浏览器的完整快速门禁
 ./horizon-cli test-security     # 认证/授权/配置 + 真实数据库范围负向用例
-./horizon-cli ci                # 所有门禁，含 DB 和 E2E
 ```
 
-Go 模块位于仓库根目录，平台代码在 `foundation/`，网盘、项目、文章和示例应用在 `applications/`。`scripts/go.sh` 从 `foundation/` 执行，工具链与缓存隔离在 `.tools/`。同时检查平台和应用可运行 `./scripts/go.sh test ./... ../applications/...`，或使用系统 Go 从仓库根目录运行 `go test ./foundation/... ./applications/...`。
+浏览器默认暂停。只有需要并符合[浏览器执行范围](testing.md#浏览器执行范围)时才安装 Chromium（`pnpm --filter @baseline/web exec playwright install chromium`）并运行单个命中 spec。完整 `./horizon-cli ci` 含数据库、WebMCP 及浏览器集合，需当轮明确授权。
+
+Go 模块位于仓库根目录，平台代码在 `foundation/`，业务模块在 `applications/`，是否参与默认部署查[应用装配](builtin-plugins.md)。`scripts/go.sh` 从 `foundation/` 执行，工具链与缓存隔离在 `.tools/`。同时检查平台和应用可运行 `./scripts/go.sh test ./... ../applications/...`，或使用系统 Go 从仓库根目录运行 `go test ./foundation/... ./applications/...`。
 
 `./horizon-cli commands` 列出工程子命令。`./horizon-cli build-cli` 重新构建当前平台的可执行文件；没有二进制时，从仓库根用 `go run ./cmd/horizon-cli build-cli` 构建。
 
 按提交范围检查时，使用 `check-change-scope --staged` 或 `check-change-scope --base <ref>`。独立脚本和授权参数见 [开发与验收规则](development-rules.md#执行检查)。
 
-Horizon CLI 读取仓库根的 `.env` 并传给子进程，终端环境变量优先。CI 显式配置测试环境变量。`./horizon-cli db-down` 只停止容器；开发数据卷不会被删除。
+需要本地环境的工程任务读取仓库根的 `.env` 并传给子进程，终端环境变量优先。CI 显式配置测试环境变量。`./horizon-cli db-down` 只停止容器；开发数据卷不会被删除。
 
 ## 账号与权限
 
 `./horizon-cli bootstrap` 和 `./horizon-cli migrate` 共用空库初始化入口。默认账号为 `admin`，初始密码为 `111111`。首次执行可使用 `BOOTSTRAP_USERNAME` 和 `BOOTSTRAP_PASSWORD` 覆盖。部署如使用自定义 IAM 租户标识，设置相同的 `BOOTSTRAP_TENANT` 和 `PUBLIC_TENANT_ID`。登录后直接进入管理界面。
 
-IAM 根据部署租户中的有效成员关系和角色授权建立会话。业务查询使用可信租户及账号限制数据范围。详见 [身份与权限决策](decisions/002-identity-access.md)。
+IAM 根据部署租户中的有效成员关系和角色授权建立会话。业务查询使用可信租户及账号限制数据范围。详见 [身份应用与 IAM 边界](iam-application-boundary.md)和[授权决策](decisions/019-capability-permissions.md)。
 
 会话为 8 小时 HttpOnly cookie，写请求校验 Origin + CSRF。密码使用 Argon2id，停用账号、重置密码会撤销会话；角色变更在下一个请求生效。公网部署要求 HTTPS 和 COOKIE_SECURE=true。
 
@@ -247,4 +247,4 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/demo/records
 
 在仓库根运行 `pnpm webmcp`（默认 `127.0.0.1:18793`），登录应用进入侧栏「MCP 与 WebSkills」，切到 WebMCP 标签：开发服务器会读取 `.local/webmcp/connection.json`，自动把端口和配对密钥填进表单，直接点「连接页面」即可；未启动服务或读取失败时表单为空，再从终端复制密钥手动填写。端口由 `WEBMCP_PORT` 配置，页面端口须一致（自动填入时已对齐）。点击 Codex 或 WorkBuddy 的「一键设置 MCP + Skills」安装当前页面连接和三套技能，重启客户端后使用；Codex CLI 需在 PATH 或通过 `CODEX_BIN` 指定绝对路径。其他客户端配置 Node + `scripts/webmcp-stdio.mjs` 的绝对路径 stdio 启动即可。
 
-连接跨应用路由保留，刷新/断开/退出/切部门后清理；重新连接或选择另一个标签页后再次设置客户端。安装在运行本地服务的电脑上，先备份并合并已有配置；密钥只存忽略提交的 `.local/webmcp/connection.json`，请勿分享。可手动执行 `pnpm webmcp:setup workbuddy` / `pnpm webmcp:setup codex` 安装配置（仍须先在 WebMCP 标签连接并绑定页面）。工具能力、安全边界与未来助手预留见 [ADR 009](decisions/009-webmcp.md)。
+连接跨应用路由保留，刷新、断开、退出或切换身份后清理；重新连接或选择另一个标签页后再次设置客户端。安装在运行本地服务的电脑上，先备份并合并已有配置；密钥只存忽略提交的 `.local/webmcp/connection.json`，请勿分享。可手动执行 `pnpm webmcp:setup workbuddy` / `pnpm webmcp:setup codex` 安装配置（仍须先在 WebMCP 标签连接并绑定页面）。工具能力、安全边界与未来助手预留见 [ADR 009](decisions/009-webmcp.md)。

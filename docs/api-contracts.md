@@ -1,21 +1,24 @@
 # API 契约
 
-1. 阅读 design/design.go、当前生成接口及实现。
-2. 修改 Goa DSL 的 Payload / Result / HTTP / Errors，字段 Required 与 Validation 必须明确。
-3. ./horizon-cli generate：相同模块图中的 Goa → OpenAPI；锁定 sqlc 生成 SQL；锁定 Orval 输出 hooks 与模型，最后统一格式化生成 SDK。
-4. 在 runtime/app / system/identity、Repository 和 runtime/transport 实现逻辑，在前端使用生成的 hooks。
-5. ./horizon-cli check-generated、./horizon-cli lint、./horizon-cli typecheck、./horizon-cli test、./horizon-cli build；改数据库时额外 test-integration，完成流程后 test-e2e。
-6. 审查生成差异。删除字段、缩窄输入、改变授权范围都要报告兼容性影响。
+## 变更入口
 
-GET /api/health 返回存活状态。GET /api/echo?name=… 要求 1–80 个字符，返回同一 name 和 RFC3339 UTC 时间点。演示记录 API 为租户/所有者隔离的持久化示例。
+1. 先区分传输与业务动作。HTTP 服务、路由、请求与响应查 [Goa 设计](../foundation/design/AGENTS.md)、生成接口和 [transport](../foundation/runtime/transport/)。独立业务动作查所属模块的 `Entries()` 和 [Gateway 调用链](capability-invocation-walkthrough.md)，复用现有调用信封。
+2. 变更传输时在 DSL 明确 Payload、Result、Required、Validation、HTTP、错误与安全映射。核对[底座写入授权](development-rules.md#执行检查)后运行 `./horizon-cli generate`，检查 Goa、OpenAPI、Orval 的相关输出和手写适配，禁止手改生成物。
+3. 同步服务实现、调用方和测试。运行 `./horizon-cli check-generated`，按[测试矩阵](testing.md)验证编译、类型、HTTP 成败路径及受影响的专项。说明字段删除、校验收紧、状态或授权调整对存量调用方的影响。浏览器按[执行范围](testing.md#浏览器执行范围)处理。
 
-前端 request 统一 fetch、同源 credentials、超时和 AbortSignal。查询至多重试 1 次，echo 为显式不重试；写操作不自动重试。响应保留 data / status / headers，与 Orval fetch 输出匹配。错误响应中的公开错误码和结构化原因传至调用方。HTTP 状态码仅在缺少有效错误信息时用于判定类别。能力执行结果中的失败也要保留原因。前端从中英文资源渲染公开字段、原因及约束。[错误契约与验收](development-rules.md#错误契约与验收)
+[系统演示](../foundation/design/design.go)中，`GET /api/health` 返回存活状态，`GET /api/echo?name=…` 接受 1–80 个字符的名称，返回名称和时间点。这些接口不代表业务请求的鉴权方式。
 
-正式后台契约位于 design/identity.go：公开 POST /api/auth/login，受保护 GET /api/auth/me、POST /api/auth/logout、GET /api/admin/snapshot，以及 accounts / organizations / departments / roles 的创建、更新、删除。Cookie 在生成安全契约中声明，Set-Cookie 由生成响应传输映射，登录 JSON 不包含会话令牌。Snapshot 按每类 read 权限和 SQL 范围返回可见数据，没有列表权限时返回对应空数组。
+## 会话与身份
 
-统一 transport 在生成路由前验证数据库会话。所有写请求（含登录）需合法同源 Origin；登录以外还需 X-CSRF-Token，SDK request 自动附带内存 nonce。认证 token 不进入 localStorage；语言和主题可持久化。API 写入由服务授权并在 SQL 中检查范围，不能直接相信 Cookie 以外的客户端身份声明。技术 demo 保留独立 loopback token 适配器。
+- [身份 DSL](../foundation/design/identity.go)定义 `POST /api/auth/login`，通过 `Set-Cookie` 建立会话。登录、注册和密码找回使用默认入口，或由[命名入口](../foundation/runtime/transport/application_sign_in.go)将 `/api/auth/applications/{application}/…` 映射到同一组凭据接口。应用命名空间来自部署注册，交互租户由服务端确定。详见 [IAM 与应用边界](iam-application-boundary.md)。
+- `GET /api/auth/me` 获取当前会话，`GET /api/auth/identities` 列出可用身份，`POST /api/auth/identity` 选择身份，`POST /api/auth/logout` 退出。部门任职由身份应用管理。受限登录会话只允许 [unscopedLoginPath](../foundation/runtime/transport/identity.go) 列出的操作，不能用于业务访问。
+- 浏览器凭据入口校验同源 Origin，受保护的会话写请求还校验 `X-CSRF-Token`。已携带的 `X-Horizon-Context` 须匹配当前上下文。机器能力调用和 SAML 回调有各自的协议校验，按[实际路由保护](../foundation/runtime/transport/identity.go)核实。新增路径要检查是否进入预期的中间件。
+- `GET /api/admin/snapshot` 返回管理投影。账号、组织、部门与角色的变更按实际注册能力检查授权和 SQL 范围。前端不得从页面可见、客户端字段或快照推导写权限。
 
-两级权限目录由 PermissionDefinition 输出，前端不复制授权代码。临时授权接口为 GET/POST `/api/admin/temporary-access`，以及 POST `/{id}/review`、`/{id}/cancel`、`/{id}/revoke`。申请需要有效会话，审批需要正式 temporary:approve，最终操作和范围不得超过审批人的正式上限；原始请求与最终决定分别保存，身份、租户、时间和已解析范围由服务端确定。安全敏感的身份/凭证/策略与组织归属变更还要求操作者正式写权限/范围，详见 ADR 003。
+## 授权与错误
 
+[IAM 权限目录](../foundation/system/identity/catalog.go)按应用、模块和动作组织。普通可授予能力的公开 `permission` 取 `Authority()`，CLI 列表 `permission` 表示策略组。核对 `capability get <名称@版本> --policy` 与[授权语义](security.md#如何核对权限)，区分内核元权限、私有步骤和普通业务动作。
 
-部门授权契约见 [ADR 004](decisions/004-department-memberships.md)：AccountRecord.memberships、SessionProfile.activeDepartmentId 与可选 departmentAccess 替换对象由 Goa 生成；POST /api/auth/department 仅在服务端验证本人有效归属后切换并轮换 CSRF。
+[临时授权接口](../foundation/design/temporary_access.go)包括 `GET/POST /api/admin/temporary-access` 和该路径下的 `POST /{id}/review`、`/{id}/cancel`、`/{id}/revoke`。申请使用有效会话，审批要求正式 `temporary:approve`。分别保存原始申请和最终决定，批准内容受审批人的正式授权与范围约束。见[临时授权实现](../foundation/system/identity/temporary.go)。
+
+前端 [request](../apps/web/src/api/client/request.ts) 统一处理同源凭据、超时和 AbortSignal，保留 data、status 和 headers。会话令牌不写入 localStorage。[默认查询](../apps/web/src/app/providers/providers.tsx)至多重试一次，写操作不自动重试。HTTP 拒绝和能力结果中的失败都应保留可公开的错误码、字段、原因与关联标识，按[错误契约](development-rules.md#错误契约与验收)渲染中英文反馈。

@@ -1,6 +1,6 @@
 # 账号级远程 MCP 服务实现方案
 
-> **现行行为**：远程 MCP 凭据绑定租户、账号和可选身份绑定。每次请求以当前正式权限动态发现工具，业务调用经 Gateway 执行范围、来源、幂等和审批校验。配对使用 `mcp_context_get` 核对完整身份上下文，使用标准 `tools/list` 发现能力。写入重试使用 MCP 请求 `_meta.idempotencyKey`。
+> **历史方案**。下文“目标与现状”至“实施顺序与验收”保留首阶段设计和待选方案。部门绑定、签发时固化工具清单及只读限制已不适用于当前实现。接入查[操作指南](mcp-operations.md)，开发查[动态目录](security.md#远程-mcp-动态能力目录现行)和[当前入口](#当前实现与验收入口)。
 
 
 日期：2026-10-30。状态：首阶段开发与验收中。实际实现边界见 [ADR 011](decisions/011-remote-mcp.md)，使用与恢复见 [操作指南](mcp-operations.md)。OAuth 和写操作仍属于后续阶段。
@@ -113,7 +113,7 @@ WorkBuddy 推荐生成官方连接器结构：`connector-meta.json`、`mcp.json`
 | D | 首批只读工具、生产代理、真实两平台端到端 | 各平台初始化→目录→调用→撤销拒绝；关闭网页后仍可用；原 WebMCP 回归 |
 | E | 单独确认的写工具与 OAuth | 幂等/确认重放/过期/撤权/回滚及标准授权互通 |
 
-代码批次依赖顺序为 SQL/Goa → generate → 应用/协议 → SDK/UI → check-generated → 浏览器与客户端；阶段统一 ci-fast，追加 test-security（含真实数据库）、协议测试、相关 Playwright 和 `pnpm webmcp:test`。发布候选运行完整 ci。MCP 专项命令由 Horizon CLI 提供，见 [验证入口](testing.md#账号远程-mcp)。
+当前代码、协议、客户端与浏览器验证按[测试矩阵](testing.md#账号远程-mcp)选择。发布候选遵守[浏览器执行范围](testing.md#浏览器执行范围)。
 
 负向验收至少覆盖：无效/过期/撤销 Token、A 管理 B Token、越权工具直接调用、篡改部门/租户/owner、禁用与归属移除、敏感字段泄漏、readonly 调写、批量范围混入、日志/下载/安装包泄密、恶意 Origin/Host、请求过大/超时/限流、跨身份流/会话、轮换并发与审计失败。客户端缺失应记未执行，不能以模拟器代替真实平台通过。
 
@@ -121,9 +121,9 @@ WorkBuddy 推荐生成官方连接器结构：`connector-meta.json`、`mcp.json`
 
 ## 当前实现与验收入口
 
-实现见 [ADR 011](decisions/011-remote-mcp.md)，使用与恢复见 [操作指南](mcp-operations.md)。首阶段代码包括远程入口、个人 Token 生命周期/重新认证、工具选择/分页/审计/限流、网页诊断、本机配对安装及客户端运行时指南。验证结果以真实命令与交付记录为准；配置生成和模拟客户端均不能替代真实 Codex/WorkBuddy 验收。
+[远程服务](../foundation/integrations/mcp/http.go)通过 `PrincipalForBoundTask` 和 `AgentDefinitions` 动态生成可用工具。请求按 `OriginAgent` 经 Gateway，写入重试复用 `_meta.idempotencyKey`。使用 [Token SQL](../foundation/db/query/mcp.sql)核对租户、账号及可选身份绑定。协议、配置、实际客户端调用和撤销拒绝分别留证。
 
 
 ## 持久化流程工具
 
-workflows_list / workflows_get / workflows_run / workflows_cancel 对应 orchestration.workflow 能力。Token 工具集合与当前 read/run/cancel 权限取交集；旧 Token 不增加工具。启动/取消为高风险自动化调用，通过 Gateway 审批，不因 MCP 的提示元数据绕过授权。详见 [编排方案](orchestration-plan.md)。
+核实 `orchestration.workflow.list`、`orchestration.workflow.get`、`orchestration.workflow.run`、`orchestration.workflow.cancel` 对应版本、当前权限和自动化来源资格。以实际 `tools/list` 结果及调用检查为准，启动和取消按 Gateway 风险策略处理。详见[编排方案](orchestration-plan.md)。

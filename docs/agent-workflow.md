@@ -4,20 +4,22 @@
 
 ## 一次功能任务
 
+以下步骤用于新增功能或实质改变业务行为。局部修复先按已有契约定位偏差，只分析受影响的环节。仅改文案、样式或规则时，直接按[任务矩阵](agent-tooling.md)验证相关部分。
+
 1. **发现现状。** 检查 Git 与未提交变更，读取目标路径沿途 AGENTS；使用 baseline-feature-development 路由 Skill。检查实际能力目录、实体、SQL、流程定义、页面和测试；涉及 Runtime 时区分部署贡献与当前租户已发布版本。不把示例或历史文档当作当前实现的证明。
 2. **还原业务过程。** 列出触发者、动作、对象、前后状态、成功条件和失败去向。区分“请求已受理”“AI 判断完成”“人工批准”“业务已完成”，把后台任务与人工页面也算作入口。
-3. **消除关键歧义。** 按下节的问题矩阵，只询问现有上下文无法确定且影响业务、安全或外部暴露的事项。合并提问；沿用已答选择。等待时继续不依赖答案的工作，不把超时当同意。
+3. **区分业务决定和技术核对。** 按[决策与授权](../AGENTS.md#决策与授权)沿用已明确的需求及范围。未明确的新限制、权限、数据去留、审批责任等需要业务决定时，集中说明理由和影响并取得确认。技术实现按现有架构选择。独立授权条件仍需满足，等待时继续不依赖答案的工作。
 4. **形成架构映射。** 在任务计划、进度说明或必要的设计文档中记录下述最小决策表，不要求每次新增 ADR。先选能力边界与事务，再判断同步组合、Eino Workflow、Graph、ADK 及执行方案；业务界面先选 Runtime 配置、代码或混合路径。选型缺口明确列出，不能用普通函数悄悄替代用户要求的引擎。
 5. **先改唯一源。** 代码开发根据实际涉及层修改 Definition、实体、SQL 或 Goa DSL，再生成并实现；纯配置开发通过 Runtime 能力形成不可变候选，不直接写版本表或反写部署基线。编排任务先检查标准 Schema、实际已支持的节点语义、工具输出及恢复机制；原子能力先完成权限、事务和状态约束，流程只经 Gateway 调用。
-6. **贯通所有入口。** 接入页面、事件/Trigger、Agent/MCP 允许集合与业务人工任务。前端复用 SDK、Query、表单/表格组件与 i18n；检查状态、原因、等待与失败是否真正可见，而不只检查 API 能否调用。
+6. **核对受影响入口。** 确认页面、事件/Trigger、Agent/MCP 及人工任务的实际使用方和授权范围，按需求接入。前端复用 SDK、Query、表单/表格组件与 i18n，检查状态、原因、等待与失败是否可见。
 7. **按不变量验证。** 依据下文建立成功、拒绝、重放、恢复及页面交互用例。普通连续开发累计待验模块；高风险或诊断先做最小定向验证。阶段验收按 testing.md 集中执行并复用有效结果，遵守当前浏览器暂停与授权边界。
 8. **核对并交付。** 用实际调用链核对最初决策，报告引擎、流程名称/版本、能力及工具暴露、真实命令/结果、生成影响、兼容性、安全和未执行项。涉及 Runtime 时分别记录 Git revision、应用配置版本/摘要及候选/发布/生效状态。注册了 Layer、ai_runs 或流程目录不等于业务已进入相应引擎。
 
-API 工作流：design → Goa/OpenAPI → 非生成服务/传输 → Orval → UI。数据库工作流：migration/query → sqlc → Repository/事务 → 隔离 PostgreSQL。界面工作流：组件/tokens → 所有语言资源 → 交互/类型/构建 → 需要的真实浏览器流程。
+按当前影响选择[传输契约](api-contracts.md)、[数据库执行点](database-conventions.md)和[Web 实现](../apps/web/AGENTS.md)。生成前核对[写入范围](development-rules.md#执行检查)。
 
 ## 能力与执行方案开发闭环
 
-推荐把开发要求表述为：**从业务用例识别能力，优先复用已有契约；实现并注册能力后，为对外能力确定 Direct、Workflow 或 Graph 执行方案，通过校验、发布和 Binding 管理其生效版本，并从真实入口验证结果与回滚。** 这属于功能开发，不是要求每次开发都在运行环境中创建或切换方案。
+从业务用例识别能力，优先复用。核对能力版本的默认执行方式及实际 Binding，需要替换实现时再评估方案发布和授权切换。
 
 三个对象分别回答不同问题：Capability 是“允许做什么”的业务契约；Execution Plan 是“这个能力版本如何执行”的版本化实现；Binding 是“此范围的新调用使用哪个已发布方案”的指针。Workflow Plan 中的节点引用能力，Plan 本身归属于一个目标能力版本。能力版本、方案版本和绑定 revision 独立，不用一个版本号代替三者。
 
@@ -25,7 +27,7 @@ API 工作流：design → Goa/OpenAPI → 非生成服务/传输 → Orval → 
 |---|---|
 | 分析业务 | 列触发入口、角色、对象/状态、成功与失败、人工等待和恢复，识别可独立执行的动作。 |
 | 发现与拆分能力 | 检查实际 Entries/Definition、实体、权限和测试，记录复用/组合/兼容扩展/新增的理由；先定能力与事务边界，再定流程。 |
-| 实现能力契约 | 在所属模块 Entries 声明能力及编排元数据，提供 Go Handler 或通过 Executor 引用固定版本的 Workflow，补齐实体、正式权限、事件和 SDK。装配复用 CapabilityModules。 |
+| 实现能力契约 | 在所属模块 Entries 声明能力及编排元数据，提供 Go Handler 或通过 Executor 引用固定版本的 Workflow，按契约补齐实体、授权、事件及消费者。按[插件装配](builtin-plugins.md)核实实际注册。 |
 | 选择执行方案 | 原子动作和同步 Go 组合使用默认 Direct V1。由持久化流程实现的具名业务动作使用默认 Workflow V1。需要受控替换原子动作时评估 Workflow Plan，同输入输出契约的兼容只读分析可用 Graph Plan。 |
 | 注册编排实现 | 默认方案由平台从注册声明派生并持久化。替代方案先注册版本化 Go Workflow/Graph 定义，再通过管理能力创建固定引用和摘要的草稿。 |
 | 校验与发布 | create → validate → publish，检查当前管理/目标/节点权限、契约、引用和摘要；业务行为用隔离数据库及真实引擎验证。结构预检不执行节点/模型，不能充当业务模拟或发布证明。 |
@@ -35,6 +37,8 @@ API 工作流：design → Goa/OpenAPI → 非生成服务/传输 → Orval → 
 不是所有业务 Workflow 都能成为某个 Capability 的替代方案。当前 Workflow Plan 要求同输入契约与成功 Native 结果，受原子目标、来源、敏感结果、Agent/补偿等模板限制；独立 Graph Plan 要求只读及完全一致的输入输出契约。复杂业务审核可继续采用已有显式 Workflow 入口，缺少人工信号适配时单独补齐，不通过放宽 Plan 校验实现。Native/Pinned 调用均经过 Gateway；业务能力事务内不调度节点。
 
 ### 用 Workflow 实现具名能力
+
+仓库实例见 [project.create 版本链](capability-invocation-walkthrough.md#项目创建的两个版本)。独立流程启动可返回 `runId`。具名能力自有流程的入口按能力调用状态查询，两者分开验收。
 
 在所属插件的能力条目声明 `Executor: "workflow:<name>@<version>"`，由同一安装包的 `Workflows()` 提供该精确版本。条目的 `Handler` 使用零值。Gateway 按能力名鉴权和受理，调用方取得 `executing` 和 `invocationId`，通过能力调用记录查询终态。默认方案随注册声明派生，通过发布新能力版本更新固定流程。
 
@@ -118,7 +122,7 @@ Capability Orchestration Center（能力编排中心）承载上述方案管理�
 | 业务与状态 | 角色、起止状态、人工节点、失败/取消/重提语义、公开时点 |
 | 能力与事务 | 需求动作对应的已有能力/版本；复用、组合、扩展或新增及原因；Layer、读写对象、权限/风险、事务边界与 Outbox |
 | 运行机制 | 普通 Go 组合、Workflow、Graph、ADK 或单次模型调用；使用/不使用理由 |
-| 执行方案 | 目标 Capability 版本、默认 Direct 或替代模式/引用/摘要、结果来源；Plan 版本与适用的 Binding 范围/revision、发布/生效和回滚状态 |
+| 执行方案 | 目标 Capability 版本、默认执行方式（Direct 或自有 Workflow）、适用的替代方案及引用和摘要、结果来源；Plan 版本与适用的 Binding 范围/revision、发布/生效和回滚状态 |
 | 契约与来源 | 输入输出及事件来源；现有 Schema/生成命令；结构化 AI 结果、版本和原因字段 |
 | 接入与数据 | UI、后台、Agent/MCP 允许集；人工任务入口；正文/凭证在审计、检查点和模型中的边界 |
 | Runtime 路径 | 配置/代码/混合的选择及原因；现有能力/组件缺口；部署基线与已发布定制、版本/摘要及生效验证 |
@@ -141,9 +145,9 @@ Workflow 不代表 Graph 和 ADK 必须同时存在。`Layer=orchestration` 也�
 
 当前编排器已有 Gateway 审批中断与恢复、声明式条件分叉（`when`）与结构化 Agent 输出（`agent.output`）。这不证明已支持任意业务人工任务或外部信号：先读 spec、适配器及测试；不足时按需求扩展 Eino 集成与严格规格，或者明确说明尚未完成，不能造假节点/滥用风险审批顶替业务审核。恢复发布动作仍需原作者授权；审核决定使用审核人自己的身份记录，两者不能互相冒充。
 
-## 文章发布评审：已实现的流程
+## 文章发布评审隔离示例
 
-`article-publish@1.0.0` 是当前实现，也是条件分叉的参考流程。
+[文章模块](../applications/articles/AGENTS.md)保留 `article-publish@1.0.0` 及测试夹具，供研究条件分叉。当前[默认装配](../deployment/register.go)未注册该插件。[退役回归](../tests/integration/application_runtime_test.go)检查旧入口失效及数据保留。以下流程仅描述该模块在显式装配后的语义。
 
 ```text
 作者提交指定版本 → article-publish 流程
@@ -151,27 +155,27 @@ Workflow 不代表 Graph 和 ADK 必须同时存在。`Layer=orchestration` 也�
   → review：受限 ADK 评审（工具仅 article.get@1.0.0），输出结构化 code
   → record：article.record-review 落库结论，并返回归一化 decision
       ├─ decision=approve → article.publish
-      │     → 高风险 four-eyes：流程停在待审批，另一位具备 capability:approve 的人批准后才公开
+      │     → high + confirm → 流程等待人工确认 → 获准执行后才公开
       └─ decision=reject  → article.reject  → 已驳回 → 流程结束
 ```
 
 要点：
 
 - 分叉读的是 `record` 落库后归一化的 `decision`，不是模型原文；模型只提供原因码，不能自己选择分支。`code=safe` 是唯一映射到 approve 的取值。
-- **人工闸门**：`article.publish` 声明 `RiskHigh` + `ApprovalConfirm`，自动化来源只能得到审批卡片，流程保存检查点转为 awaiting_approval，人点了批准才公开；`Decide` 用 `PrincipalForTask` 重建申请人身份执行。因此「AI 通过」只等于「提请发布」。需要职责分离的部署把 `Approval` 换成 `ApprovalFourEyes`（必须由另一名具备 `capability:approve` 的账号批准）。`article.reject` 是收敛动作（内容不公开、可改稿重提），保持 auto。
+- [发布定义](../applications/articles/module.go)声明 `RiskHigh` 与 `ApprovalConfirm`。该流程的自动化发布需要确认。`Decide` 重建申请人身份并重新授权。`ApprovalFourEyes` 是独立的异人审批策略，不能从 confirm 推导。`article.reject` 保持 auto。
 - `article.record-review` 只接受 `OriginWorkflow`：人工或 Agent 不能直接写一条 verdict 来绕过评审；`publish/reject` 只接受 `OriginWorkflow` 或 `OriginApproval`（闸门放行），且要求 `review_code='safe'` / `blocked|suspected`，与状态、版本一起条件更新。
-- 已发布的屏蔽词策略优先于模型：命中而结论不是 blocked 时 `record-review` 直接冲突失败。未配置或空词库等于没有确定性规则，流程照常走，但发布仍需另一位审批人；设置读取失败按 `unavailable` 处理，不静默跳过。节点失败保留在审核中，不会自动发布。
-- 上游 `pending_review` / `article.decide` 保留给需要更细人工兜底的部署：给分支组再加一个 `equals` 用例即可把可疑内容送人工，属于声明式扩展。
+- 已发布的屏蔽词策略优先于模型：命中而结论不是 blocked 时 `record-review` 直接冲突失败。未配置或空词库等于没有确定性规则，流程照常走，但自动化发布仍需确认；设置读取失败按 `unavailable` 处理，不静默跳过。节点失败保留在审核中，不会自动发布。
+- `pending_review` 与 `article.decide` 需单独核实是否有已注册分支、队列、可见范围、本人回避和恢复入口，不能从代码存在推断已启用。
 - 已知边界：驳回原因目前只有原因码（i18n 文案），自由文本原因需要新增列。
 
 ## 交付前需要证明的行为
 
 - 功能的真实入口到达所选引擎，实际业务定义已注册；事件重投和用户重试不会重复创建流程或发布。
-- AI 安全、问题、不确定、配置/模型失败分别到达正确状态：`safe` 发布，`blocked|suspected` 驳回，词库不可用或结论与规则冲突时运行失败且文章留在审核中；结构化结果缺字段、未知取值、版本不符时不能当通过。
-- 走人工兜底分支的部署仍需证明：队列只展示授权任务，作者自审、跨租户、重复/过期/旧版本决定均被拒绝，驳回原因在作者页面可见。
+- 按实际契约检查 AI 结论、配置/模型失败和结构化输出。文章夹具中 `safe` 仅进入发布确认，`blocked` 或 `suspected` 走驳回。读取策略失败、结论冲突、缺字段或未知值不能当作通过。
+- 有业务人工审核时，按已确定的职责分离要求核实队列可见范围、自审处理、跨租户拒绝、重复/过期/旧版本决定以及驳回原因展示。
 - 等待人工时重启可恢复；取消、权限撤销、改稿重提不会让旧决定继续发布。业务已提交事实不因 AI 失败被改写。
 - 工具发现和调用都遵守各渠道允许集合；敏感只读结果不因模型转述、运行记录或 Workflow 检查点绕过保密要求。分叉本身要证明未选中的分支没有产生任何能力调用。
-- 数据库边界用隔离 PostgreSQL，Eino 路径用真实引擎和可控模型验证；用 stub 替换整条评审函数只能证明路由，不能证明 ADK 接入。通用生命周期示例通过不等于文章功能通过。
+- 数据库边界用隔离 PostgreSQL，Eino 路径用真实引擎和可控模型验证；用 stub 替换整条评审函数只能证明路由，不能证明 ADK 接入。通用生命周期示例只证明其覆盖的参考路径。
 
 以上按实际功能选择用例，不为无关动作增加等待、审核或模型。具体门禁与执行节奏仍以 testing.md 和现行 AGENTS 为准。
 
