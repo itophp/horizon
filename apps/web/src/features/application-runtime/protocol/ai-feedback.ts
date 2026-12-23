@@ -23,9 +23,13 @@ export function recordAIFeedback(input: Feedback, stableKey?: string) {
 export function observeAIResult(
   invocationId: string | undefined,
   signal: "displayed" | "regenerated",
+  recordId?: number,
 ) {
   if (invocationId)
-    sendAISignal({ invocationId, signal }, `ai-${signal}:${invocationId}`);
+    sendAISignal(
+      { invocationId, signal, ...(recordId ? { recordId } : {}) },
+      `ai-${signal}:${invocationId}${recordId ? ":" + recordId : ""}`,
+    );
 }
 
 export function sendAISignal(input: Feedback, key?: string) {

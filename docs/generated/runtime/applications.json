@@ -42240,7 +42240,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "projects",
-      "version": "2.0.7",
+      "version": "2.0.8",
       "source": "com.horizon.projects",
       "runtimeCompatibility": "3.0",
       "labelKey": "projects:heading",
@@ -42286,6 +42286,24 @@
                   },
                   "id": "_aiProject",
                   "provider": "project",
+                  "transform": {
+                    "kind": "",
+                    "path": "",
+                    "literal": "",
+                    "items": [],
+                    "fields": []
+                  }
+                },
+                {
+                  "enabledWhen": {
+                    "kind": "literal",
+                    "path": "",
+                    "literal": "false",
+                    "items": [],
+                    "fields": []
+                  },
+                  "id": "_aiTasks",
+                  "provider": "tasks",
                   "transform": {
                     "kind": "",
                     "path": "",
@@ -42351,6 +42369,53 @@
                           "kind": "table-panel",
                           "version": "1.0",
                           "props": {
+                            "columnManagement": {
+                              "ai": {
+                                "fieldDefinitions": {
+                                  "dueDate": "Project deadline",
+                                  "status": "Project lifecycle status",
+                                  "taskCount": "Total tasks in this project",
+                                  "taskOverdueCount": "Number of overdue tasks"
+                                },
+                                "fields": [
+                                  "code",
+                                  "name",
+                                  "ownerName",
+                                  "priority",
+                                  "status",
+                                  "taskCount"
+                                ],
+                                "list": true,
+                                "related": [
+                                  {
+                                    "fields": [
+                                      "title",
+                                      "status",
+                                      "dueDate"
+                                    ],
+                                    "source": "$_aiTasks"
+                                  }
+                                ],
+                                "rowProvider": "projects"
+                              },
+                              "formula": {
+                                "code": "string",
+                                "name": "string",
+                                "ownerName": "string",
+                                "priority": "string",
+                                "status": "string",
+                                "taskCount": "integer"
+                              },
+                              "hideable": [
+                                "code",
+                                "name",
+                                "status",
+                                "priority",
+                                "ownerName",
+                                "taskCount",
+                                "aiRisk"
+                              ]
+                            },
                             "columns": [
                               {
                                 "display": "mono",
@@ -42389,12 +42454,26 @@
                                   "action": "analyze-risk-column",
                                   "input": [
                                     {
+                                      "fieldDefinitions": {
+                                        "dueDate": "Project deadline",
+                                        "status": "Project lifecycle status",
+                                        "taskCount": "Total tasks in this project",
+                                        "taskOverdueCount": "Number of overdue tasks"
+                                      },
                                       "fields": [
                                         "status",
                                         "dueDate",
                                         "taskOverdueCount"
                                       ],
                                       "source": "$_aiProject"
+                                    },
+                                    {
+                                      "fields": [
+                                        "title",
+                                        "status",
+                                        "dueDate"
+                                      ],
+                                      "source": "$_aiTasks"
                                     }
                                   ],
                                   "prompt": "根据项目状态、截止日期和逾期任务数判断风险。label 必须是 high、medium、low 或 insufficient。用一句话说明主要依据，信息不足时说明缺少哪些数据。"
@@ -43902,7 +43981,7 @@
                                 "items": [],
                                 "fields": []
                               },
-                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                              "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"recordIds\":{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"minItems\":1,\"maxItems\":20,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"sceneId\"],\"additionalProperties\":false}"
                             }
                           ]
                         }
@@ -45167,7 +45246,7 @@
                                                             "items": [],
                                                             "fields": []
                                                           },
-                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"recordIds\":{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"minItems\":1,\"maxItems\":20,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"sceneId\"],\"additionalProperties\":false}"
                                                         },
                                                         {
                                                           "event": "analyze-blockers",
@@ -45180,7 +45259,7 @@
                                                             "items": [],
                                                             "fields": []
                                                           },
-                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"recordId\",\"sceneId\"],\"additionalProperties\":false}"
+                                                          "inputSchema": "{\"type\":\"object\",\"properties\":{\"componentId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"locale\":{\"type\":\"string\",\"enum\":[\"zh-CN\",\"en\"],\"additionalProperties\":false},\"recordId\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"recordIds\":{\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"minItems\":1,\"maxItems\":20,\"additionalProperties\":false},\"runtime\":{\"type\":\"object\",\"properties\":{\"applicationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80,\"additionalProperties\":false},\"applicationVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":50,\"additionalProperties\":false},\"catalogRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"definitionDigest\":{\"type\":\"string\",\"minLength\":64,\"maxLength\":64,\"additionalProperties\":false},\"installationRevision\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9007199254740991,\"additionalProperties\":false},\"metadataVersion\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"pageId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"applicationId\",\"applicationVersion\",\"catalogRevision\",\"definitionDigest\",\"installationRevision\",\"metadataVersion\",\"pageId\"],\"additionalProperties\":false},\"sceneId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false}},\"required\":[\"componentId\",\"sceneId\"],\"additionalProperties\":false}"
                                                         }
                                                       ]
                                                     }
@@ -56774,7 +56853,7 @@
         }
       ]
     },
-    "pluginVersion": "2.0.7",
+    "pluginVersion": "2.0.8",
     "navigation": [
       {
         "pageId": "project.list",
@@ -56784,8 +56863,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "projects",
-    "version": "2.0.7",
-    "metadataVersion": "ce0de4ade977430cb908417466ceedf9dfef8d39c6948782db57ccff80625d92",
+    "version": "2.0.8",
+    "metadataVersion": "efd5e2ec07eee5d05cfa8ff1642b72b31e334d0eecb0878fb22dfa907cebb3d0",
     "source": "com.horizon.projects",
     "runtimeCompatibility": "3.0",
     "labelKey": "projects:heading",

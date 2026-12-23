@@ -20,13 +20,17 @@ type TableColumnPolicy struct {
 }
 
 type TableColumnAI struct {
-	List        bool     `json:"list,omitempty"`
-	Fields      []string `json:"fields"`
-	RowProvider string   `json:"rowProvider"`
-	RowInput    string   `json:"rowInput,omitempty"`
-	Parent      string   `json:"parent,omitempty"`
-	ParentRoute string   `json:"parentRoute,omitempty"`
-	ParentField string   `json:"parentField,omitempty"`
+	AgentSlot        string            `json:"agentSlot,omitempty"`
+	AgentRef         string            `json:"agentRef,omitempty"`
+	FieldDefinitions map[string]string `json:"fieldDefinitions,omitempty"`
+	Related          []AIDataInput     `json:"related,omitempty"`
+	List             bool              `json:"list,omitempty"`
+	Fields           []string          `json:"fields"`
+	RowProvider      string            `json:"rowProvider"`
+	RowInput         string            `json:"rowInput,omitempty"`
+	Parent           string            `json:"parent,omitempty"`
+	ParentRoute      string            `json:"parentRoute,omitempty"`
+	ParentField      string            `json:"parentField,omitempty"`
 }
 
 var columnIdentifier = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{0,79}$`)

@@ -104,12 +104,13 @@ func protocolMergePanel(metadata, panel map[string]any) map[string]any {
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
-	return runtimeApplication("2.0.7")
+	return runtimeApplication("2.0.8")
 }
 
 func runtimeApplication(version string) ar.ApplicationV2 {
 	ai := version != "2.0.0"
-	withCreateWorkflow := version == "2.0.7"
+	withColumnAgent := version == "2.0.8"
+	withCreateWorkflow := version == "2.0.7" || withColumnAgent
 	withFilters := version == "2.0.6" || withCreateWorkflow
 	withAgentBinding := version == "2.0.5" || withFilters
 	withColumnManagement := version == "2.0.4" || withAgentBinding
@@ -238,6 +239,22 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		projectListPanel["search"] = false
 		delete(projectListPanel, "tabs")
 		delete(projectListPanel, "select")
+	}
+	if withColumnAgent {
+		tasksSource := ar.AIDataInput{Source: "$_aiTasks", Fields: []string{"title", "status", "dueDate"}}
+		definitions := map[string]string{"taskOverdueCount": "Number of overdue tasks", "taskCount": "Total tasks in this project", "dueDate": "Project deadline", "status": "Project lifecycle status"}
+		listData = append(listData, ar.DataSpec{ID: "_aiTasks", Provider: tasks.ID, EnabledWhen: aiDisabledBinding()})
+		risk := projectColumns[len(projectColumns)-1]
+		spec := risk["analysis"].(ar.AIAnalysisSpec)
+		spec.Input[0].FieldDefinitions = definitions
+		spec.Input = append(spec.Input, tasksSource)
+		risk["analysis"] = spec
+		table := &ar.ComponentSpec{Kind: "table-panel", Props: projectListPanel}
+		policy := ar.DefaultTableColumnPolicy(table, &projectList, listDefinition())
+		policy.AI = ar.DefaultTableColumnAI(table, &projectList, listDefinition(), policy.Formula)
+		policy.AI.FieldDefinitions = definitions
+		policy.AI.Related = []ar.AIDataInput{tasksSource}
+		projectListPanel["columnManagement"] = policy
 	}
 	projectDetailPanel := map[string]any{
 		"titleField": "name", "subtitleField": "code", "statusField": "status",

@@ -189,12 +189,17 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	mcpService.AttachGateway(dispatcher)
 	agentService := harness.New(core, catalog, dispatcher, runs, auditStore, documents)
 	agentService.ToolProvider = outbound.AgentTools
-	runtimeModule.GenerateAI = agentService.GenerateRuntimeAI
-	runtimeModule.GenerateAIWithImage = agentService.GenerateRuntimeAIWithImage
+	runtimeModule.AgentTools = dispatcher.AgentDefinitionsFor
 	runtimeModule.ResolveAgent = agentService.ResolveConfiguredAgent
 	runtimeModule.GenerateAgent = agentService.GenerateRuntimeAgent
 	if plugins != nil {
-		plugins.AttachModel(agentService.GenerateProjectImportAI)
+		for _, plugin := range plugins.Plugins() {
+			if consumer, ok := plugin.(interface {
+				AttachComponentAgent(func(context.Context, string, governance.AIModelUse, string, string) (string, error))
+			}); ok {
+				consumer.AttachComponentAgent(agentService.GenerateComponent)
+			}
+		}
 	}
 	orchestrator.AgentModel = agentService.WorkflowModel
 	engine := triggers.NewEngine(triggers.NewStore(core.Pool), hub, agentService, core.Identity)

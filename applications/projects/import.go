@@ -100,7 +100,7 @@ func importDraftSchema() *contracts.Schema {
 }
 
 func (m *Module) extractImport(ctx context.Context, in contracts.Input) (contracts.Output, error) {
-	if m.Invoke == nil || m.GenerateAI == nil {
+	if m.Invoke == nil || m.GenerateAgent == nil {
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
@@ -116,7 +116,7 @@ func (m *Module) extractImport(ctx context.Context, in contracts.Input) (contrac
 	if !ok {
 		return contracts.Output{}, contracts.Problem("internal")
 	}
-	return extractProjectDraft(ctx, m.GenerateAI, sheet)
+	return extractProjectDraft(ctx, m.GenerateAgent, sheet)
 }
 
 func extractProjectDraft(ctx context.Context, generate func(context.Context, string, string) (string, error), sheet workbook.Result) (contracts.Output, error) {

@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"context"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
@@ -11,6 +12,7 @@ import (
 // the trusted principal, transaction helper and credential root key; the
 // business limits are plugin options resolved by the deployment.
 type Module struct {
+	GenerateAgent func(context.Context, string, string) (string, error)
 	*governance.Core
 	options Options
 	gateway *gateway.Gateway

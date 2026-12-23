@@ -187,6 +187,8 @@ export function errorText(error: unknown, t: TFunction) {
     ai_embedding_dashscope_invalid: t(
       "governance:aiSettings.errors.dashscopeInvalid",
     ),
+    ai_agent_unbound: t("runtime:ai.agentUnbound"),
+    ai_quota_exhausted: t("runtime:ai.quotaExhausted"),
     ai_model_image_unsupported: t(
       "governance:aiSettings.errors.ai_model_image_unsupported",
     ),

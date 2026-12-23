@@ -658,7 +658,7 @@ func TestProjectImportRuntimeParsesSelectedWorkbookAndCommitsDraft(t *testing.T)
 			} `json:"messages"`
 		}
 		if err := json.NewDecoder(request.Body).Decode(&input); err != nil || len(input.Messages) != 2 ||
-			!strings.Contains(input.Messages[1].Content, "WEEK-201") || strings.Contains(input.Messages[1].Content, "000101") {
+			!strings.Contains(input.Messages[0].Content, "Use only the component evidence.") || !strings.Contains(input.Messages[1].Content, "WEEK-201") || strings.Contains(input.Messages[1].Content, "000101") {
 			t.Error("model did not receive the expected selected worksheet text")
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -673,6 +673,7 @@ func TestProjectImportRuntimeParsesSelectedWorkbookAndCommitsDraft(t *testing.T)
 		"aiModels.route.projectImport": "glm", "assistant.enabled": true, "agent.enabled": true,
 		"agent.baseUrl": upstream.URL + "/v1", "assistant.model": "test", "assistant.token": "test-only-token",
 	})
+	bindComponentFixture(t, client, "component:batch-import")
 	aiFile, err := os.ReadFile("../../foundation/ai/workbook/testdata/projects-ai-import.xlsx")
 	if err != nil {
 		t.Fatal(err)

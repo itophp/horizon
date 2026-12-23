@@ -5,6 +5,9 @@ package tests
 import (
 	"context"
 	"encoding/json"
+	"github.com/cloudwego/eino/components/tool"
+	"horizon/foundation/ai/attachment"
+	"horizon/foundation/ai/configuration"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -136,7 +139,9 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
 	registration := deployment.WithPlugins(core, deployment.BuiltinPlugins(core))
 	modelOutput := "High"
-	runtime := &runtimeModule.Module{GenerateAI: func(_ context.Context, instruction, data string) (string, error) {
+	runtime := &runtimeModule.Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
+		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
+	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		var supplied map[string]any
 		if err := json.Unmarshal([]byte(data), &supplied); err != nil ||
 			len(supplied) != 1 || supplied["title"] != "Task from another parent" || !strings.Contains(instruction, "Assess risk") {
@@ -236,7 +241,7 @@ func TestRuntimeTableColumnsUpgradeInitializedSchema(t *testing.T) {
 	var available bool
 	var version string
 	if err := conn.QueryRow(ctx, `SELECT to_regclass('runtime_table_column_revisions') IS NOT NULL, version
-		FROM runtime_installation_templates WHERE plugin_id='com.horizon.projects'`).Scan(&available, &version); err != nil || !available || version != "2.0.7" {
+		FROM runtime_installation_templates WHERE plugin_id='com.horizon.projects'`).Scan(&available, &version); err != nil || !available || version != "2.0.8" {
 		t.Fatal(available, version, err)
 	}
 }
@@ -385,7 +390,9 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	registration := deployment.WithPlugins(core, deployment.BuiltinPlugins(core))
 	calls := 0
 	expectedRow := "Column test role"
-	runtime := &runtimeModule.Module{GenerateAI: func(_ context.Context, instruction, data string) (string, error) {
+	runtime := &runtimeModule.Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
+		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
+	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		calls++
 		var supplied map[string]any
 		if err := json.Unmarshal([]byte(data), &supplied); err != nil || len(supplied) != 1 || supplied["name"] != expectedRow || !strings.Contains(instruction, "Summarize this role") {

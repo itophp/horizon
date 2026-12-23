@@ -357,7 +357,7 @@ export function ProtocolPage({
                   target.name,
                   input.componentId,
                   input.sceneId,
-                  input.recordId,
+                  input.recordIds ?? input.recordId,
                   input.mode,
                 ])
               : binding.target;

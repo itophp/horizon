@@ -247,7 +247,7 @@ func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 		}
 		if r.URL.Path != "/v1/chat/completions" || json.NewDecoder(r.Body).Decode(&request) != nil ||
 			len(request.Messages) != 2 || request.Messages[0].Role != "system" ||
-			request.Messages[1].Role != "user" || len(request.Tools) != 0 {
+			request.Messages[1].Role != "user" || !strings.Contains(request.Messages[0].Content, "Use only the component evidence.") || len(request.Tools) != 0 {
 			t.Error("unexpected email model request")
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -286,6 +286,7 @@ func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 		"aiModels.custom-mail.model": "mail-test", "aiModels.custom-mail.token": "test-token",
 		"aiModels.default": "custom-mail", "agent.enabled": true,
 	})
+	bindComponentFixture(t, client, "component:mail-analysis")
 	invokeAnalysis := func(name, page string, input map[string]any) map[string]any {
 		t.Helper()
 		return checkIAMInvocation(t, client.request(t, "POST", "/api/capabilities/"+name, map[string]any{

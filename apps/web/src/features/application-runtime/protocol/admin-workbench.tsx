@@ -477,24 +477,24 @@ export function TablePanelComponent({
     setBatchSummary(undefined);
     const result = { column: column.name, done: 0, failed: 0, skipped: 0 };
     try {
-      for (let index = 0; index < candidates.length; index += 3) {
-        const outcomes = await Promise.all(
-          candidates.slice(index, index + 3).map((row) => {
-            const rowId = Number(row.id);
-            const snapshot = aiSnapshot(row, spec);
-            observeAIResult(
-              analysis.value(column.name, rowId, snapshot)?.invocationId,
-              "regenerated",
-            );
-            return analysis.run(column.name, spec, rowId, snapshot);
-          }),
+      const rows = candidates.map((row) => {
+        const recordId = Number(row.id);
+        const snapshot = aiSnapshot(row, spec);
+        const previous = analysis.value(column.name, recordId, snapshot);
+        observeAIResult(
+          previous?.invocationId,
+          "regenerated",
+          previous?.recordId,
         );
+        return { recordId, snapshot };
+      });
+      const outcomes = await analysis.runRows(column.name, spec, rows);
+      if (!outcomes) result.skipped = rows.length;
+      else
         for (const outcome of outcomes) {
           if (outcome === "succeeded") result.done++;
-          else if (outcome === "failed") result.failed++;
-          else result.skipped++;
+          else result.failed++;
         }
-      }
       setBatchSummary(result);
     } finally {
       setBatchRunning(false);
@@ -518,11 +518,13 @@ export function TablePanelComponent({
             const selectedRows = visible.filter((row) =>
               selectedIds.has(Number(row.id)),
             );
-            const label = selectedRows.length
+            const allowed =
+              selectedRows.length > 0 && selectedRows.length <= 20;
+            const label = allowed
               ? t("runtime:ai.analyzeSelected", { count: selectedRows.length })
-              : t("runtime:ai.analyzePage");
+              : t("runtime:columns.selectRows");
             return (
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-2" title={label}>
                 {column.labelKey ? t(column.labelKey) : column.name}
                 <Button
                   type="button"
@@ -530,19 +532,11 @@ export function TablePanelComponent({
                   size="icon-sm"
                   className="ai-action"
                   disabled={
-                    readOnly ||
-                    dataRefreshing ||
-                    batchRunning ||
-                    !visible.length
+                    readOnly || dataRefreshing || batchRunning || !allowed
                   }
                   aria-label={label}
                   title={label}
-                  onClick={() =>
-                    void analyzeRows(
-                      column,
-                      selectedRows.length ? selectedRows : visible,
-                    )
-                  }
+                  onClick={() => void analyzeRows(column, selectedRows)}
                 >
                   {batchRunning ? (
                     <Spinner

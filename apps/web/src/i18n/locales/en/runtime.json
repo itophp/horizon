@@ -61,6 +61,7 @@
     "low": "Low risk",
     "insufficient": "Insufficient data",
     "coverage": "Analyzed {{analyzed}} of {{total}} related records",
+    "agentUnbound": "No Agent is bound to this scene. Select a published Agent in AI settings.",
     "analyzePage": "Analyze this page",
     "analyzeSelected": "Analyze {{count}} selected records",
     "current": "Current: {{value}}",
@@ -390,10 +391,16 @@
       "conflict": "The import conflicts with existing data. Review the records and try again.",
       "forbidden": "You do not have permission to perform this action.",
       "unavailable": "The operation could not be completed. Try again.",
+      "ai_agent_unbound": "No Agent is bound to this scene. Select a published Agent in AI settings.",
       "ai_quota_exhausted": "The configured model has exhausted its quota."
     }
   },
   "columns": {
+    "selectRows": "Select 1–20 rows to analyze.",
+    "agent": "Agent",
+    "sceneAgent": "Use the scene binding",
+    "related": "Related data available to the Agent",
+    "relatedFields": "{{source}} · {{fields}}",
     "generationSummary": "{{done}} generated · {{failed}} failed · {{skipped}} skipped",
     "manage": "Manage columns",
     "description": "Choose visible columns and add formula or AI columns to this table.",
