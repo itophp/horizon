@@ -10,7 +10,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { i18n, changeLanguage } from "@/i18n";
 import { DynamicApplicationRoute } from "../route";
 import { ApplicationPage } from "../page";
-import type { ApplicationV3 } from "./types";
+import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 
 const api = vi.hoisted(() => ({
   application: vi.fn(),
@@ -43,8 +43,10 @@ vi.mock("@/features/governance/runtime", () => ({
 
 const applications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
-) as { id: string; protocol: ApplicationV3 }[];
+) as RuntimeApplicationV2[];
 const dashboard = applications.find(({ id }) => id === "analytics");
+if (!dashboard) throw new Error("Missing analytics deployment definition");
+const navigation = runtimeNavigationFixture([dashboard]);
 
 const data = {
   accounts: { active: 1, total: 1 },
@@ -97,12 +99,9 @@ beforeEach(async () => {
   vi.resetAllMocks();
   api.permissions = ["identity.accounts.admin.read"];
   await changeLanguage("en", false);
-  if (!dashboard) throw new Error("Missing analytics deployment definition");
   api.application.mockResolvedValue(dashboard);
   api.read.mockImplementation(async (name: string) =>
-    name === "navigation.menu.read"
-      ? runtimeNavigationFixture([dashboard])
-      : data,
+    name === "navigation.menu.read" ? navigation : data,
   );
 });
 
@@ -157,8 +156,7 @@ it("lets a signed-in user retry the provider and see an empty activity view", as
   api.permissions = [];
   let fails = true;
   api.read.mockImplementation(async (name: string) => {
-    if (name === "navigation.menu.read")
-      return runtimeNavigationFixture([dashboard]);
+    if (name === "navigation.menu.read") return navigation;
     if (fails) {
       fails = false;
       throw new Error("Provider unavailable");
@@ -184,7 +182,7 @@ it("shows the department count, footer link, pie, icon navigation and access mod
   ];
   api.read.mockImplementation(async (name: string) =>
     name === "navigation.menu.read"
-      ? runtimeNavigationFixture([dashboard])
+      ? navigation
       : {
           ...data,
           departments: 6,

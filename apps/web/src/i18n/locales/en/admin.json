@@ -1026,6 +1026,7 @@
     "withReference": "{{message}} Reference {{reference}}.",
     "reportedCode": "The operation failed with code {{code}}.",
     "issue": {
+      "runtime_ai_records": "Record IDs must match the selected rows exactly.",
       "safeInteger": "{{field}} must be an integer within the safe numeric range.",
       "scheduleWindow": "Choose a valid local time for {{field}}, more than one minute and at most 365 days from now.",
       "workflow_manifest_invalid": "The saved workflow definition or its version fingerprint could not be verified.",

@@ -2,10 +2,13 @@ package harness
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
 
+	"github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/adk"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/compose"
@@ -32,11 +35,29 @@ func (s *Service) ResolveConfiguredAgent(ctx context.Context, slot, ref string) 
 // GenerateRuntimeAgent executes one component action without importing a
 // workbench conversation. The component supplies only record-bound tools.
 func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuration.Agent, task, data string, image *attachment.Image, available []tool.BaseTool) (string, error) {
+	return s.runComponent(ctx, profile, governance.ModelRuntimeDesign, task, data, image, available)
+}
+
+// GenerateComponent runs a plugin's published scene with its own model route.
+// Plugins supply evidence and an output contract, never arbitrary tools.
+func (s *Service) GenerateComponent(ctx context.Context, slot string, use governance.AIModelUse, task, data string) (string, error) {
+	profile, found, err := s.ResolveConfiguredAgent(ctx, slot, "")
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", contracts.Problem("ai_agent_unbound")
+	}
+	ctx = usage.WithAttribution(ctx, usage.Attribution{Origin: "component", Scene: slot})
+	return s.runComponent(ctx, profile, use, task, data, nil, nil)
+}
+
+func (s *Service) runComponent(ctx context.Context, profile configuration.Agent, use governance.AIModelUse, task, data string, image *attachment.Image, available []tool.BaseTool) (string, error) {
 	p, err := s.authorize(ctx)
 	if err != nil {
 		return "", err
 	}
-	cfg, err := s.ResolveAgentModel(ctx, p, governance.ModelRuntimeDesign, profile.ModelProfile)
+	cfg, err := s.ResolveAgentModel(ctx, p, use, profile.ModelProfile)
 	if err != nil {
 		return "", err
 	}
@@ -79,6 +100,17 @@ func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuratio
 		}
 		if event.Err != nil || (event.Action != nil && event.Action.Interrupted != nil) {
 			gateway.ObserveAIModelResult(ctx, time.Since(start), nil, nil, false)
+			var toolError *contracts.Error
+			if errors.As(event.Err, &toolError) {
+				return "", toolError
+			}
+			var providerError *openai.APIError
+			if errors.As(event.Err, &providerError) && providerError.HTTPStatusCode == 429 {
+				switch fmt.Sprint(providerError.Code) {
+				case "1308", "1310":
+					return "", contracts.Problem("ai_quota_exhausted")
+				}
+			}
 			return "", contracts.Problem("unavailable")
 		}
 		if event.Output == nil || event.Output.MessageOutput == nil || event.Output.MessageOutput.Role != schema.Assistant {
@@ -86,6 +118,9 @@ func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuratio
 		}
 		reply, err := event.Output.MessageOutput.GetMessage()
 		if err != nil {
+			return "", contracts.Problem("unavailable")
+		}
+		if reply.ResponseMeta != nil && reply.ResponseMeta.FinishReason == "length" {
 			return "", contracts.Problem("unavailable")
 		}
 		if reply.ResponseMeta != nil && reply.ResponseMeta.Usage != nil {

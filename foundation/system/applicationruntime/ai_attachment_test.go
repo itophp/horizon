@@ -6,6 +6,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/cloudwego/eino/components/tool"
+	"horizon/foundation/ai/attachment"
+	"horizon/foundation/ai/configuration"
 	"os"
 	"strings"
 	"testing"
@@ -32,7 +35,10 @@ func TestRuntimeAIFormUsesAttachmentContent(t *testing.T) {
 	}
 	const suggestion = `{"suggestions":[{"field":"description","value":"Summarize weekly sales."}]}`
 	var modelData map[string]any
-	module.GenerateAI = func(_ context.Context, _, data string) (string, error) {
+	module.ResolveAgent = func(context.Context, string, string) (configuration.Agent, bool, error) {
+		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
+	}
+	module.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		if err := json.Unmarshal([]byte(data), &modelData); err != nil {
 			t.Fatal(err)
 		}
@@ -92,7 +98,8 @@ func TestRuntimeAIFormUsesAttachmentContent(t *testing.T) {
 		const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l0QAAAAASUVORK5CYII="
 		input["attachment"] = map[string]any{"name": "chart.png", "content": png}
 		called := false
-		module.GenerateAIWithImage = func(_ context.Context, _, _, mime, content string) (string, error) {
+		module.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, _ string, image *attachment.Image, _ []tool.BaseTool) (string, error) {
+			mime, content := image.MIME, image.Content
 			called = true
 			if mime != "image/png" || content != png {
 				t.Fatal("model did not receive the attached image")

@@ -3,6 +3,7 @@ package mail
 import (
 	"context"
 	_ "embed"
+	"horizon/foundation/system/governance"
 	"sort"
 
 	"horizon/foundation/ai/harness"
@@ -60,3 +61,9 @@ func (p Plugin) Workers() []app.Worker {
 func (p Plugin) AttachGateway(gw *gateway.Gateway) { p.Module.gateway = gw }
 
 func (p Plugin) Stop(context.Context) error { return nil }
+
+func (p Plugin) AttachComponentAgent(generate func(context.Context, string, governance.AIModelUse, string, string) (string, error)) {
+	p.Module.GenerateAgent = func(ctx context.Context, task, data string) (string, error) {
+		return generate(ctx, "component:mail-analysis", governance.ModelWorkspace, task, data)
+	}
+}

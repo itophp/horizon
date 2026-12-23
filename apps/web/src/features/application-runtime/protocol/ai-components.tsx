@@ -1,3 +1,4 @@
+import type { ApplicationRuntimeAiAnalyzeOutput } from "@/api/generated/capability-ai-observations";
 import { ApiError } from "@/api/client/request";
 import { errorText } from "@/features/identity/shared";
 import { Spinner } from "@/components/ui/spinner";
@@ -27,6 +28,7 @@ export const quotaExhausted = "ai_quota_exhausted";
 export const modelImageUnsupported = "ai_model_image_unsupported";
 export const attachmentInvalid = "ai_attachment_invalid";
 type AnalysisResult = RuntimeAIResult & {
+  recordId?: number;
   error?: ApiError;
   quotaExhausted?: boolean;
   invocationId?: string;
@@ -81,10 +83,19 @@ export function AIResult({
   const displayed =
     value?.status === "succeeded" ? value.invocationId : undefined;
   useEffect(() => {
-    observeAIResult(displayed, "displayed");
-  }, [displayed]);
+    observeAIResult(displayed, "displayed", value?.recordId);
+  }, [displayed, value?.recordId]);
   if (!value || value.status === "idle")
-    return <span className="ai-result-status">{t("ai.idle")}</span>;
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span className="ai-result-status">{t("ai.idle")}</span>
+        {compact && retry && (
+          <Button type="button" size="sm" variant="ghost" onClick={retry}>
+            {t("columns.generate")}
+          </Button>
+        )}
+      </span>
+    );
   if (value.status === "running")
     return (
       <span className="ai-result-status" role="status">
@@ -136,9 +147,15 @@ export function AIResult({
           {t("ai.coverage", { ...value.coverage })}
         </p>
       )}
+      {value.agentRef && (
+        <small className="text-muted-foreground">
+          {[value.agentRef, ...(value.tools ?? [])].join(" · ")}
+        </small>
+      )}
       {feedback && displayed && (
         <AIResultFeedback
           key={displayed}
+          recordId={value.recordId}
           invocationId={displayed}
           compact={compact}
         />
@@ -201,47 +218,97 @@ export function useAIAnalysis(emit: AIEmitter, componentId?: string) {
       return { ...result.value, status: "stale" };
     return result?.value;
   }
+  async function runRows(
+    sceneId: string,
+    spec: RuntimeAIAnalysisSpec,
+    rows: { recordId: number; snapshot: string }[],
+  ) {
+    const entries = rows.map((row) => ({
+      ...row,
+      id: key(sceneId, row.recordId),
+    }));
+    if (
+      !componentId ||
+      !mounted.current ||
+      !entries.length ||
+      entries.some(({ id }) => active.current.has(id))
+    )
+      return;
+    for (const { id } of entries) active.current.add(id);
+    const pending: Record<string, StoredAnalysis> = {};
+    for (const { id, snapshot } of entries)
+      pending[id] = { snapshot, value: { status: "running" } };
+    setResults((current) => ({ ...current, ...pending }));
+    const completed: Record<string, StoredAnalysis> = {};
+    try {
+      const response = await requestAI(emit, spec.action, {
+        componentId,
+        sceneId,
+        ...(rows.length === 1
+          ? { recordId: rows[0].recordId }
+          : { recordIds: rows.map((row) => row.recordId) }),
+      });
+      const data = response?.data as
+        ApplicationRuntimeAiAnalyzeOutput | undefined;
+      const batch = data && "results" in data ? data.results : undefined;
+      for (const { id, recordId, snapshot } of entries) {
+        const row = batch?.find((item) => item.recordId === recordId);
+        const parsed = runtimeAIResultSchema.safeParse(
+          batch
+            ? row && {
+                agentRef: row.agentRef,
+                tools: row.tools,
+                evidence: row.evidence,
+                coverage: row.coverage,
+                status: "succeeded",
+                summary:
+                  row.status === "insufficient" ? row.reason : row.summary,
+                label:
+                  row.status === "insufficient" ? "insufficient" : row.label,
+              }
+            : data,
+        );
+        const value: AnalysisResult =
+          parsed.success &&
+          parsed.data.status === "succeeded" &&
+          parsed.data.summary
+            ? {
+                ...parsed.data,
+                invocationId: response?.invocationId,
+                recordId: row?.recordId,
+              }
+            : { status: "failed" };
+        completed[id] = { value, snapshot };
+      }
+    } catch (error) {
+      for (const { id, snapshot } of entries)
+        completed[id] = {
+          snapshot,
+          value: {
+            status: "failed",
+            error: error instanceof ApiError ? error : undefined,
+            quotaExhausted:
+              error instanceof Error && error.message === quotaExhausted,
+          },
+        };
+    } finally {
+      for (const { id } of entries) active.current.delete(id);
+      if (mounted.current)
+        setResults((current) => ({ ...current, ...completed }));
+    }
+    return entries.map(({ id }) => completed[id].value.status);
+  }
   async function run(
     sceneId: string,
     spec: RuntimeAIAnalysisSpec,
     recordId: number,
     snapshot: string,
   ) {
-    const id = key(sceneId, recordId);
-    if (!componentId || !mounted.current || active.current.has(id)) return;
-    active.current.add(id);
-    setResults((current) => ({
-      ...current,
-      [id]: { value: { status: "running" }, snapshot },
-    }));
-    let result: AnalysisResult = { status: "failed" };
-    try {
-      const response = await requestAI(emit, spec.action, {
-        componentId,
-        sceneId,
-        recordId,
-      });
-      const parsed = runtimeAIResultSchema.safeParse(response?.data);
-      if (parsed.success && parsed.data.status === "succeeded")
-        result = { ...parsed.data, invocationId: response?.invocationId };
-    } catch (error) {
-      result = {
-        status: "failed",
-        error: error instanceof ApiError ? error : undefined,
-        quotaExhausted:
-          error instanceof Error && error.message === quotaExhausted,
-      };
-    } finally {
-      active.current.delete(id);
-      if (mounted.current)
-        setResults((current) => ({
-          ...current,
-          [id]: { value: result, snapshot },
-        }));
-    }
-    return result.status;
+    const previous = value(sceneId, recordId, snapshot);
+    observeAIResult(previous?.invocationId, "regenerated", previous?.recordId);
+    return (await runRows(sceneId, spec, [{ recordId, snapshot }]))?.[0];
   }
-  return { run, value };
+  return { run, runRows, value };
 }
 
 export function aiSnapshot(record: RecordData, spec: RuntimeAIAnalysisSpec) {
@@ -346,7 +413,6 @@ export function AIAnalysisPanel({
             variant="ghost"
             size="sm"
             onClick={() => {
-              observeAIResult(value.invocationId, "regenerated");
               void analysis.run(
                 active.id,
                 active.analysis,

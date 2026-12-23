@@ -10,10 +10,28 @@ export type ApplicationRuntimeTableColumnsGenerateInput = {
   panelId?: string;
   parentId?: number;
   providerInput?: Record<string, unknown>;
-  recordId: number;
+  recordId?: number;
+  recordIds?: Array<number>;
   revision: number;
 };
-export type ApplicationRuntimeTableColumnsGenerateOutput = { value: string };
+export type ApplicationRuntimeTableColumnsGenerateOutput =
+  | {
+      agentRef?: string;
+      coverage?: { analyzed: number; total: number };
+      tools?: Array<string>;
+      value: string;
+    }
+  | {
+      results: Array<{
+        agentRef: string;
+        coverage?: { analyzed: number; total: number };
+        reason?: string;
+        recordId: number;
+        status: "succeeded" | "insufficient";
+        tools?: Array<string>;
+        value?: string;
+      }>;
+    };
 
 export type ApplicationRuntimeTableColumnsReadInput = {
   applicationId: string;
@@ -23,10 +41,12 @@ export type ApplicationRuntimeTableColumnsReadInput = {
   panelId?: string;
 };
 export type ApplicationRuntimeTableColumnsReadOutput = {
+  agents?: Array<{ name: string; ref: string }>;
   canGenerate: boolean;
   canManageGlobal: boolean;
   global: {
     columns: Array<{
+      agentRef?: string;
       fields?: Array<string>;
       formula?: string;
       id: string;
@@ -36,6 +56,7 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
       output: "number" | "boolean" | "text" | "label";
       program?: Array<{ arity?: number; op: string; value?: string }>;
       prompt?: string;
+      related?: Array<string>;
       unavailable: boolean;
     }>;
     hidden: Array<string>;
@@ -43,6 +64,7 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
   };
   personal: {
     columns: Array<{
+      agentRef?: string;
       fields?: Array<string>;
       formula?: string;
       id: string;
@@ -52,6 +74,7 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
       output: "number" | "boolean" | "text" | "label";
       program?: Array<{ arity?: number; op: string; value?: string }>;
       prompt?: string;
+      related?: Array<string>;
       unavailable: boolean;
     }>;
     hidden: Array<string>;
@@ -63,6 +86,7 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
 export type ApplicationRuntimeTableColumnsSaveGlobalInput = {
   applicationId: string;
   columns: Array<{
+    agentRef?: string;
     fields?: Array<string>;
     formula?: string;
     id: string;
@@ -71,6 +95,7 @@ export type ApplicationRuntimeTableColumnsSaveGlobalInput = {
     name: string;
     output: "number" | "boolean" | "text" | "label";
     prompt?: string;
+    related?: Array<string>;
   }>;
   componentId: string;
   hidden: Array<string>;
@@ -86,6 +111,7 @@ export type ApplicationRuntimeTableColumnsSaveGlobalOutput = {
 export type ApplicationRuntimeTableColumnsSavePersonalInput = {
   applicationId: string;
   columns: Array<{
+    agentRef?: string;
     fields?: Array<string>;
     formula?: string;
     id: string;
@@ -94,6 +120,7 @@ export type ApplicationRuntimeTableColumnsSavePersonalInput = {
     name: string;
     output: "number" | "boolean" | "text" | "label";
     prompt?: string;
+    related?: Array<string>;
   }>;
   componentId: string;
   hidden: Array<string>;

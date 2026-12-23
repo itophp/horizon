@@ -155,9 +155,21 @@ function BindingEditor({
                 value={slot}
                 onChange={(event) => changeSlot(event.target.value)}
                 required
+                list={id + "-scenes"}
                 maxLength={160}
                 aria-describedby={`${id}-hint`}
               />
+              <datalist id={id + "-scenes"}>
+                {[
+                  "component:table-column",
+                  "component:detail-analysis",
+                  "component:form-assistant",
+                  "component:batch-import",
+                  "component:mail-analysis",
+                ].map((slot) => (
+                  <option key={slot} value={slot} />
+                ))}
+              </datalist>
               <p id={`${id}-hint`} className="text-sm text-muted-foreground">
                 {tr("slotHint")}
               </p>

@@ -17,6 +17,10 @@ import (
 )
 
 func TestRuntimeManagedAgentProjectSceneUsesPublishedBinding(t *testing.T) {
+	t.Run("explicit binding", func(t *testing.T) { checkManagedAgentScene(t, false) })
+	t.Run("batch", func(t *testing.T) { checkManagedAgentScene(t, true) })
+}
+func checkManagedAgentScene(t *testing.T, batchScene bool) {
 	handler, _, _ := iamFixture(t)
 	root := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	call := func(name string, input map[string]any) map[string]any {
@@ -34,7 +38,7 @@ func TestRuntimeManagedAgentProjectSceneUsesPublishedBinding(t *testing.T) {
 	const private = "Do not include this task description"
 	const inScope = "Waiting on release approval"
 	const outOfScope = "Other project private task"
-	var otherProject float64
+	var otherProject, firstProject float64
 	var modelCalls atomic.Int32
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, err := io.ReadAll(io.LimitReader(r.Body, 256*1024))
@@ -64,6 +68,21 @@ func TestRuntimeManagedAgentProjectSceneUsesPublishedBinding(t *testing.T) {
 				t.Error("authorized project task missing")
 			}
 			fmt.Fprint(w, `{"id":"test","object":"chat.completion","usage":{"prompt_tokens":10,"completion_tokens":7,"total_tokens":17},"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"summary\":\"One task is awaiting approval.\"}"}}]}`)
+		case 3:
+			if !strings.Contains(request, "recordId") || !strings.Contains(request, "Number of overdue tasks") {
+				t.Errorf("missing batch context: %s", request)
+			}
+			fmt.Fprintf(w, `{"id":"batch","object":"chat.completion","choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"batch_list","type":"function","function":{"name":"project_task_list","arguments":"{\"recordId\":%.0f}"}}]}}]}`, firstProject)
+		case 4:
+			if !strings.Contains(request, inScope) {
+				t.Error("batch tool did not fetch selected project")
+			}
+			fmt.Fprintf(w, `{"id":"batch","object":"chat.completion","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"results\":[{\"recordId\":%.0f,\"status\":\"insufficient\",\"reason\":\"Missing deadline\"},{\"recordId\":%.0f,\"status\":\"succeeded\",\"summary\":\"Review pending\",\"label\":\"high\"}]}"}}]}`, otherProject, firstProject)
+		case 5:
+			if !strings.Contains(request, "Managed Agent scene") || !strings.Contains(request, "Other project") || strings.Contains(request, "project_task_list") {
+				t.Error("custom column input or tools were not scoped")
+			}
+			fmt.Fprintf(w, `{"id":"custom","object":"chat.completion","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"results\":[{\"recordId\":%.0f,\"status\":\"succeeded\",\"value\":\"First\"},{\"recordId\":%.0f,\"status\":\"succeeded\",\"value\":\"Other\"}]}"}}]}`, firstProject, otherProject)
 		default:
 			t.Error("unexpected model turn")
 			w.WriteHeader(500)
@@ -71,11 +90,14 @@ func TestRuntimeManagedAgentProjectSceneUsesPublishedBinding(t *testing.T) {
 	}))
 	t.Cleanup(model.Close)
 
-	installation := call("application.runtime.installation.get", map[string]any{"pluginId": "com.horizon.projects"})["installation"].(map[string]any)
-	call("application.runtime.installation.upgrade", map[string]any{
-		"pluginId": "com.horizon.projects", "version": "2.0.5", "revision": installation["revision"],
-	})
+	if !batchScene {
+		installation := call("application.runtime.installation.get", map[string]any{"pluginId": "com.horizon.projects"})["installation"].(map[string]any)
+		call("application.runtime.installation.upgrade", map[string]any{
+			"pluginId": "com.horizon.projects", "version": "2.0.5", "revision": installation["revision"],
+		})
+	}
 	project := createProjectFixture(t, root, map[string]any{"code": "MANAGED-AI", "name": "Managed Agent scene"}, "managed-ai-project").Data.(map[string]any)["id"]
+	firstProject = project.(float64)
 	otherProject = createProjectFixture(t, root, map[string]any{"code": "OTHER-AI", "name": "Other project"}, "other-ai-project").Data.(map[string]any)["id"].(float64)
 	call("project.task.create", map[string]any{"projectId": project, "title": inScope, "description": private})
 	call("project.task.create", map[string]any{"projectId": otherProject, "title": outOfScope})
@@ -154,4 +176,54 @@ func TestRuntimeManagedAgentProjectSceneUsesPublishedBinding(t *testing.T) {
 		t.Fatalf("component requests did not aggregate under the published Agent version: %v", usage)
 	}
 
+	if !batchScene {
+		return
+	}
+	input := map[string]any{
+		"runtime":     map[string]any{"applicationId": "projects", "pageId": "project.list", "applicationVersion": app["applicationVersion"], "definitionDigest": app["definitionDigest"], "metadataVersion": app["metadataVersion"], "installationRevision": app["installationRevision"], "catalogRevision": app["catalogRevision"]},
+		"componentId": "project-list", "sceneId": "aiRisk", "recordIds": []any{project, otherProject},
+	}
+	unbound := decodeBody[gencapability.CapabilityResult](t, root.invoke(t, "application.runtime.ai.analyze", input, true))
+	if unbound.ErrorCode != "ai_agent_unbound" || modelCalls.Load() != 2 {
+		t.Fatalf("unexpected unbound run %+v", unbound)
+	}
+	call("ai.config.agent.bind", map[string]any{"baseRevision": config["revision"], "slot": "component:table-column", "ref": ref})
+	batch := call("application.runtime.ai.analyze", input)["results"].([]any)
+	if len(batch) != 2 || batch[0].(map[string]any)["recordId"] != otherProject || batch[1].(map[string]any)["tools"] == nil || modelCalls.Load() != 4 {
+		t.Fatal(batch, modelCalls.Load())
+	}
+	runs := call("application.runtime.ai.observations.list", map[string]any{"componentKind": "column"})["items"].([]any)
+	if len(runs) != 1 {
+		t.Fatalf("expected one batch run: %v", runs)
+	}
+	id := runs[0].(map[string]any)["invocationId"]
+	call("application.runtime.ai.feedback.record", map[string]any{"invocationId": id, "recordId": project, "signal": "rating", "rating": "helpful"})
+	forged := decodeBody[gencapability.CapabilityResult](t, root.invoke(t, "application.runtime.ai.feedback.record", map[string]any{"invocationId": id, "recordId": 999999, "signal": "rating", "rating": "helpful"}, true))
+	if forged.ErrorCode != "not_found" {
+		t.Fatalf("out of scope feedback accepted %+v", forged)
+	}
+	target := map[string]any{"applicationId": "projects", "pageId": "project.list", "componentId": "project-list", "metadataVersion": app["metadataVersion"]}
+	target["revision"] = 0
+	target["hidden"] = []string{}
+	target["columns"] = []any{map[string]any{"id": "summary", "kind": "ai", "name": "Summary", "output": "text", "fields": []string{"name"}, "prompt": "Compare project names.", "agentRef": ref}}
+	call("application.runtime.tableColumns.savePersonal", target)
+	delete(target, "hidden")
+	delete(target, "columns")
+	target["revision"] = 1
+	target["columnId"] = "personal/summary"
+	target["recordIds"] = []any{project, otherProject}
+	results := call("application.runtime.tableColumns.generate", target)["results"].([]any)
+	if len(results) != 2 || results[0].(map[string]any)["value"] != "First" || results[1].(map[string]any)["agentRef"] != ref || modelCalls.Load() != 5 {
+		t.Fatal(results, modelCalls.Load())
+	}
+}
+
+func bindComponentFixture(t *testing.T, client iamClient, slot string) {
+	t.Helper()
+	checkIAMInvocation(t, client.invoke(t, "ai.config.agent.publish", map[string]any{
+		"baseRevision": 1, "name": "Component test", "instruction": "Use only the component evidence.", "modelProfile": "", "maxIterations": 3, "tools": []string{},
+	}, true))
+	config := checkIAMInvocation(t, client.invoke(t, "ai.config.read", map[string]any{}, true))
+	ref := config["agents"].([]any)[0].(map[string]any)["id"].(string) + "@1"
+	checkIAMInvocation(t, client.invoke(t, "ai.config.agent.bind", map[string]any{"baseRevision": config["revision"], "slot": slot, "ref": ref}, true))
 }

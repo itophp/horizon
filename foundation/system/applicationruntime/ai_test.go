@@ -3,6 +3,9 @@ package applicationruntime
 import (
 	"context"
 	"encoding/json"
+	"github.com/cloudwego/eino/components/tool"
+	"horizon/foundation/ai/attachment"
+	"horizon/foundation/ai/configuration"
 	"maps"
 	"slices"
 	"strings"
@@ -42,6 +45,15 @@ func aiFixture(t *testing.T) (*Module, ar.ApplicationV2) {
 			m.Definitions[d.Key()] = d
 		}
 	}
+	m.AgentTools = func(_ context.Context, refs []string) ([]contracts.Definition, error) {
+		return []contracts.Definition{m.Definitions[refs[0]]}, nil
+	}
+	m.ResolveAgent = func(context.Context, string, string) (configuration.Agent, bool, error) {
+		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
+	}
+	d := m.Definitions["widget.task.list@1.0.0"]
+	d.Layer, d.Risk, d.Approval = contracts.LayerAtomic, contracts.RiskLow, contracts.ApprovalAuto
+	m.Definitions[d.Key()] = d
 	return m, app
 }
 
@@ -70,7 +82,12 @@ func TestRuntimeAIAnalysisOnlySendsConfiguredFields(t *testing.T) {
 		t.Fatalf("unexpected provider %s", name)
 		return nil, nil
 	}
-	m.GenerateAI = func(_ context.Context, prompt, data string) (string, error) {
+	m.GenerateAgent = func(ctx context.Context, _ configuration.Agent, prompt, data string, _ *attachment.Image, tools []tool.BaseTool) (string, error) {
+		related, err := tools[0].(tool.InvokableTool).InvokableRun(ctx, "{}")
+		if err != nil {
+			t.Fatal(err)
+		}
+		data += related
 		calls++
 		if !strings.Contains(prompt, "找出最多三项") || !strings.Contains(data, "Prepare release") || strings.Contains(data, "private") {
 			t.Fatalf("unexpected prompt or projection: %s %s", prompt, data)
@@ -113,7 +130,7 @@ func TestRuntimeAIFormRejectsUnlistedDraftAndModelFields(t *testing.T) {
 	}
 	calls := 0
 	response := `{"suggestions":[{"field":"name","value":"Run the release checklist."}]}`
-	m.GenerateAI = func(_ context.Context, _, data string) (string, error) {
+	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		calls++
 		if strings.Contains(data, "private") {
 			t.Fatal("private draft value sent to model")
@@ -201,11 +218,13 @@ func TestRuntimeAIFormFillsTypedConditionalTargets(t *testing.T) {
 			"time":   contracts.Str(0, 5), "runAt": contracts.Str(0, 40),
 		}, "name", "kind"),
 	}
-	m := &Module{Definitions: map[string]contracts.Definition{definition.Key(): definition}}
+	m := &Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
+		return configuration.Agent{ID: "form", Version: 1}, true, nil
+	}, Definitions: map[string]contracts.Definition{definition.Key(): definition}}
 	p := permissionPrincipal(t, &gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{{Permission: definition.Name, Effect: "allow", Scope: "ALL"}}, definition)
 	response := `{"suggestions":[{"field":"name","value":"Daily report"},{"field":"kind","value":"daily"},{"field":"time","value":"09:00"}]}`
 	modelData := ""
-	m.GenerateAI = func(_ context.Context, _, data string) (string, error) {
+	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		modelData = data
 		return response, nil
 	}
@@ -290,7 +309,7 @@ func TestRuntimeAIFormSuggestsFromDraftWithoutRecord(t *testing.T) {
 		return nil, nil
 	}
 	calls := 0
-	m.GenerateAI = func(_ context.Context, _, data string) (string, error) {
+	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		calls++
 		if !strings.Contains(data, "Run the release checklist") {
 			t.Fatal(data)

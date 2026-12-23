@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"horizon/foundation/ai/configuration"
+	"horizon/foundation/ai/usage"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
@@ -30,14 +32,16 @@ const (
 )
 
 type dynamicTableColumn struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Kind    string   `json:"kind"`
-	Output  string   `json:"output"`
-	Formula string   `json:"formula,omitempty"`
-	Prompt  string   `json:"prompt,omitempty"`
-	Fields  []string `json:"fields,omitempty"`
-	Labels  []string `json:"labels,omitempty"`
+	AgentRef string   `json:"agentRef,omitempty"`
+	Related  []string `json:"related,omitempty"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Kind     string   `json:"kind"`
+	Output   string   `json:"output"`
+	Formula  string   `json:"formula,omitempty"`
+	Prompt   string   `json:"prompt,omitempty"`
+	Fields   []string `json:"fields,omitempty"`
+	Labels   []string `json:"labels,omitempty"`
 }
 
 type tableColumnConfig struct {
@@ -72,6 +76,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 	column := contracts.Object(map[string]*contracts.Schema{
 		"id": contracts.Str(1, 64), "name": contracts.Str(1, 80),
 		"kind": contracts.Enum("formula", "ai"), "output": contracts.Enum("number", "boolean", "text", "label"),
+		"agentRef": contracts.Str(1, 100), "related": contracts.Array(contracts.Str(1, 100), 1, 20),
 		"formula": contracts.Str(1, 500), "prompt": contracts.Str(1, 2000),
 		"fields": contracts.Array(contracts.Str(1, 80), 1, 20),
 		"labels": contracts.Array(contracts.Str(1, 60), 2, 10),
@@ -111,6 +116,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 			d.Output = contracts.Object(map[string]*contracts.Schema{
 				"global": config, "personal": config, "canManageGlobal": {Type: "boolean"}, "canGenerate": {Type: "boolean"},
 				"policy": {Type: "object", AdditionalProperties: true},
+				"agents": contracts.Array(contracts.Object(map[string]*contracts.Schema{"ref": contracts.Str(1, 100), "name": contracts.Str(1, 200)}, "ref", "name"), 0, 1000),
 			}, "global", "personal", "canManageGlobal", "canGenerate")
 			handler.Execute = m.readTableColumns
 		case tableColumnsSave, tableColumnsSaveGlobal:
@@ -132,7 +138,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 				return m.saveTableColumns(ctx, dbgen.New(tx), in, global)
 			}
 		case tableColumnsGenerate:
-			d.Title, d.Description = "Generate a table cell", "Evaluate a saved AI column against a freshly authorized Runtime table row."
+			d.Title, d.Description = "Generate a table column", "Analyze authorized records together using a published Agent. Supply either recordId or recordIds."
 			d.Layer, d.Kind, d.ReadOnly, d.TransientResult = contracts.LayerOrchestration, contracts.KindExternal, true, true
 			d.Reads = []string{tableColumnsEntity}
 			props["columnId"] = contracts.Str(1, 80)
@@ -141,8 +147,8 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 			props["parentId"] = contracts.Int(1, 1<<53-1)
 			props["providerInput"] = &contracts.Schema{Type: "object", AdditionalProperties: true}
 			props["locale"] = contracts.Enum("en", "zh-CN")
-			required = append(required, "columnId", "revision", "recordId")
-			d.Output = contracts.Object(map[string]*contracts.Schema{"value": contracts.Str(1, 1200)}, "value")
+			required = append(required, "columnId", "revision")
+			d.Output = columnIO(props, contracts.Object(map[string]*contracts.Schema{"value": contracts.Str(1, 1200), "coverage": contracts.Object(map[string]*contracts.Schema{"analyzed": contracts.Int(0, 20), "total": contracts.Int(0, 1<<53-1)}, "analyzed", "total")}, "value"))
 			handler.Execute = m.generateTableColumn
 		}
 		d.Input = contracts.Object(props, required...)
@@ -327,7 +333,18 @@ func (m *Module) readTableColumns(ctx context.Context, in contracts.Input) (cont
 	if err != nil {
 		return contracts.Output{}, err
 	}
+	agents := []map[string]string{}
+	if target.canGenerate(p) && target.policy.AI.AgentRef == "" && target.policy.AI.AgentSlot == "" {
+		options, err := configuration.PublishedAgents(ctx, q, p.TenantID)
+		if err != nil {
+			return contracts.Output{}, err
+		}
+		for _, o := range options {
+			agents = append(agents, map[string]string{"ref": o.Ref, "name": o.Name})
+		}
+	}
 	return projection(map[string]any{
+		"agents": agents,
 		"global": target.project(global, "global"), "personal": target.project(personal, "personal"),
 		"canManageGlobal": p.HasTenantWideGrant(tableColumnsSaveGlobal), "canGenerate": target.canGenerate(p), "policy": target.policy,
 	})
@@ -373,6 +390,15 @@ func (m *Module) saveTableColumns(ctx context.Context, q *dbgen.Queries, in cont
 		globalColumns = current.Config.Columns
 	}
 	if err := validateTableColumnConfig(config, target.policy, scope, globalColumns); err != nil {
+		return contracts.Output{}, err
+	}
+	var refs []string
+	for _, column := range config.Columns {
+		if column.AgentRef != "" {
+			refs = append(refs, column.AgentRef)
+		}
+	}
+	if err := configuration.ValidateAgentReferences(ctx, q, p.TenantID, refs); err != nil {
 		return contracts.Output{}, err
 	}
 	raw, err = json.Marshal(config)
@@ -435,7 +461,7 @@ func checkedTableColumn(column dynamicTableColumn, policy ar.TableColumnPolicy) 
 		if kind == "text" {
 			kind = "string"
 		}
-		if (kind != "string" && kind != "number" && kind != "boolean") || column.Prompt != "" || len(column.Fields) != 0 || len(column.Labels) != 0 {
+		if (kind != "string" && kind != "number" && kind != "boolean") || column.AgentRef != "" || len(column.Related) > 0 || column.Prompt != "" || len(column.Fields) != 0 || len(column.Labels) != 0 {
 			return nil, contracts.Invalid("runtime_formula_config", "columns", "")
 		}
 		return compileTableFormula(column.Formula, kind, policy.Formula)
@@ -443,6 +469,14 @@ func checkedTableColumn(column dynamicTableColumn, policy ar.TableColumnPolicy) 
 		if policy.AI == nil || column.Formula != "" || strings.TrimSpace(column.Prompt) == "" || len(column.Fields) == 0 ||
 			(column.Output != "text" && column.Output != "label") {
 			return nil, contracts.Invalid("runtime_ai_column", "columns", "")
+		}
+		if column.AgentRef != "" && (policy.AI.AgentSlot != "" || policy.AI.AgentRef != "") {
+			return nil, contracts.Invalid("runtime_ai_column", "columns.agentRef", "")
+		}
+		for i, key := range column.Related {
+			if slices.Contains(column.Related[:i], key) || !slices.ContainsFunc(policy.AI.Related, func(s ar.AIDataInput) bool { return s.Source == key }) {
+				return nil, contracts.Invalid("runtime_ai_source", "columns.related", "")
+			}
 		}
 		fields := map[string]bool{}
 		for _, field := range column.Fields {
@@ -509,45 +543,75 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 	if _, err := checkedTableColumn(column, target.policy); err != nil {
 		return contracts.Output{}, err
 	}
-	gateway.ObserveAIComponent(ctx, gateway.AIComponent{
-		ApplicationID: target.app.ID, PageID: target.key.PageID, ComponentID: in["componentId"].(string),
-		Kind: "column", SceneID: in["columnId"].(string),
-		ConfigurationVersion: fmt.Sprintf("%s:%d", target.app.DefinitionDigest, revision.Revision),
-		LabelResult:          column.Output == "label",
-	})
-	var row map[string]any
-	if target.policy.AI.List {
+	ai := target.policy.AI
+	run, err := newComponentRun(in)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	readCtx := gateway.WithModelContext(ctx)
+	var rows map[int64]map[string]any
+	if ai.List {
 		input, _ := in["providerInput"].(map[string]any)
-		row, err = m.readTableAIListRow(ctx, target, aiInteger(in, "recordId"), input)
+		rows, err = m.readTableAIListRows(readCtx, target, run, input)
 	} else {
-		row, err = m.readTableAIRelatedRow(ctx, target, aiInteger(in, "parentId"), aiInteger(in, "recordId"))
+		rows, err = m.readTableAIRelatedRows(readCtx, target, aiInteger(in, "parentId"), run.ids)
 	}
 	if err != nil {
 		return contracts.Output{}, err
 	}
-
-	data := aiFields(row, column.Fields)
-	if len(data) == 0 {
-		return contracts.Output{}, contracts.Invalid("runtime_ai_source", "fields", "")
+	ref := ai.AgentRef
+	if column.AgentRef != "" {
+		ref = column.AgentRef
+	}
+	agent, err := m.resolveComponentAgent(ctx, ai.AgentSlot, ref, "table-column")
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	run.agent = agent
+	ctx = usage.WithAttribution(ctx, usage.Attribution{Origin: "component", Scene: target.app.ID + "/" + target.key.PageID + "/" + target.key.ComponentID + "/" + in["columnId"].(string)})
+	gateway.ObserveAIComponent(ctx, gateway.AIComponent{
+		ApplicationID: target.app.ID, PageID: target.key.PageID, ComponentID: in["componentId"].(string),
+		Kind: "column", SceneID: in["columnId"].(string),
+		ConfigurationVersion: agentConfiguration(fmt.Sprintf("%s:%d", target.app.DefinitionDigest, revision.Revision), agent),
+		LabelResult:          column.Output == "label",
+	})
+	data := map[string]any{}
+	var records []map[string]any
+	for _, id := range run.ids {
+		fields := aiFields(rows[id], column.Fields)
+		if len(fields) == 0 {
+			return contracts.Output{}, contracts.Invalid("runtime_ai_source", "fields", "")
+		}
+		if run.batch {
+			records = append(records, map[string]any{"recordId": id, "fields": fields})
+		} else {
+			data = fields
+		}
+	}
+	if run.batch {
+		data["records"] = records
+	}
+	addFieldDefinitions(data, column.Fields, ai.FieldDefinitions)
+	var sources []ar.AIDataInput
+	for _, source := range ai.Related {
+		if slices.Contains(column.Related, source.Source) {
+			sources = append(sources, source)
+		}
+	}
+	available, err := m.relatedTools(ctx, target.app, target.bindings, run, sources)
+	if err != nil {
+		return contracts.Output{}, err
 	}
 	value := contracts.Str(1, 1200)
 	if column.Output == "label" {
 		value = contracts.Enum(column.Labels...)
 	}
 	output := contracts.Object(map[string]*contracts.Schema{"value": value}, "value")
-	result, err := m.generateAI(ctx, column.Prompt, aiLocale(in), data, output, nil)
-	if err != nil {
-		return contracts.Output{}, err
-	}
-	if strings.TrimSpace(result["value"].(string)) == "" {
-		return contracts.Output{}, contracts.Invalid("required", "result.value", "")
-	}
-	return contracts.Output{Data: result}, nil
+	return m.runAnalysis(ctx, run, column.Prompt, aiLocale(in), data, output, available)
 }
 
-// readTableAIListRow reuses the current user's table provider and selects
-// a single row before any fields are passed to the model.
-func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarget, recordID int64, supplied map[string]any) (map[string]any, error) {
+// Read the authorized page once. A missing or duplicated selection invalidates the run.
+func (m *Module) readTableAIListRows(ctx context.Context, target tableColumnTarget, run *componentRun, supplied map[string]any) (map[int64]map[string]any, error) {
 	provider := target.policy.AI.RowProvider
 	input, err := tableAIProviderInput(target.listInput, target.listPageSize, supplied)
 	if err != nil {
@@ -582,17 +646,18 @@ func (m *Module) readTableAIListRow(ctx context.Context, target tableColumnTarge
 		return nil, contracts.Invalid("type", "provider.result", "array")
 	}
 	key := target.providerKey(provider)
-	var matching map[string]any
+	matching := map[int64]map[string]any{}
 	for _, item := range rows {
 		row, _ := item.(map[string]any)
-		if aiInteger(row, key) == recordID {
-			if matching != nil {
+		id := aiInteger(row, key)
+		if _, ok := run.records[id]; ok {
+			if matching[id] != nil {
 				return nil, contracts.Invalid("duplicate", "recordId", "")
 			}
-			matching = row
+			matching[id] = row
 		}
 	}
-	if matching == nil {
+	if len(matching) != len(run.ids) {
 		return nil, contracts.Problem("not_found")
 	}
 	return matching, nil
@@ -622,7 +687,7 @@ func tableAIProviderInput(mappings []ar.Mapping, pageSize int, supplied map[stri
 	return input, nil
 }
 
-func (m *Module) readTableAIRelatedRow(ctx context.Context, target tableColumnTarget, parent, recordID int64) (map[string]any, error) {
+func (m *Module) readTableAIRelatedRows(ctx context.Context, target tableColumnTarget, parent int64, ids []int64) (map[int64]map[string]any, error) {
 	ai := target.policy.AI
 	if parent <= 0 {
 		return nil, contracts.Invalid("minimum", "parentId", "1")
@@ -635,18 +700,22 @@ func (m *Module) readTableAIRelatedRow(ctx context.Context, target tableColumnTa
 	if aiInteger(parentRow, target.providerKey(parentBinding.Provider)) != parent {
 		return nil, contracts.Problem("not_found")
 	}
-	record, err := m.providerCall(ctx, target.app, ai.RowProvider, contracts.Input{ai.RowInput: recordID})
-	if err != nil {
-		return nil, err
+	rows := map[int64]map[string]any{}
+	for _, recordID := range ids {
+		record, err := m.providerCall(ctx, target.app, ai.RowProvider, contracts.Input{ai.RowInput: recordID})
+		if err != nil {
+			return nil, err
+		}
+		row, err := normalized(record)
+		if err != nil {
+			return nil, err
+		}
+		if aiInteger(row, ai.ParentField) != parent || aiInteger(row, target.providerKey(ai.RowProvider)) != recordID {
+			return nil, contracts.Problem("not_found")
+		}
+		rows[recordID] = row
 	}
-	row, err := normalized(record)
-	if err != nil {
-		return nil, err
-	}
-	if aiInteger(row, ai.ParentField) != parent || aiInteger(row, target.providerKey(ai.RowProvider)) != recordID {
-		return nil, contracts.Problem("not_found")
-	}
-	return row, nil
+	return rows, nil
 }
 
 func (t tableColumnTarget) providerKey(id string) string {

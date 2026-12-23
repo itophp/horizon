@@ -74,8 +74,103 @@ func TestRuntimeAIComponentAgentUsesOnlyRecordBoundToolAndFields(t *testing.T) {
 	if !strings.Contains(string(payload), `"coverage":{"analyzed":1,"total":23}`) {
 		t.Fatal(string(payload))
 	}
+	m.AgentTools = func(context.Context, []string) ([]contracts.Definition, error) { return nil, nil }
+	if _, err = m.analyzeAI(t.Context(), app, component, bindings, input); contracts.Code(err) != "forbidden" || agentCalls != 1 {
+		t.Fatalf("revocation did not block the run: %v", err)
+	}
+	m.AgentTools = func(context.Context, []string) ([]contracts.Definition, error) {
+		return []contracts.Definition{def}, nil
+	}
 	agent.Tools = nil
 	if _, err = m.analyzeAI(t.Context(), app, component, bindings, input); contracts.Code(err) != "forbidden" || agentCalls != 1 {
 		t.Fatalf("missing whitelist did not block the run: %v", err)
+	}
+}
+
+func TestColumnAgentBatchScopeAndResultContract(t *testing.T) {
+	m, app := aiFixture(t)
+	component, bindings := widgetAnalysisComponent(t)
+	scenes, err := ar.AIAnalyses(component)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene := scenes[0].Analysis
+	component.Kind = "table-panel"
+	component.Props = map[string]any{"columns": []any{map[string]any{"name": "risk", "labelKey": "risk", "display": "ai", "analysis": scene}}}
+	input := contracts.Input{"sceneId": "risk", "recordIds": []any{7, 9}}
+	calls, reads, lookups := 0, 0, 0
+	m.ResolveAgent = func(_ context.Context, slot, ref string) (configuration.Agent, bool, error) {
+		if slot != "component:table-column" || ref != "" {
+			t.Fatalf("unexpected binding %s %s", slot, ref)
+		}
+		return configuration.Agent{ID: "batch", Version: 1, Tools: []string{"widget.task.list@1.0.0"}}, true, nil
+	}
+	m.Invoke = func(_ context.Context, name, _ string, in contracts.Input, _ string) (*contracts.Result, error) {
+		switch name {
+		case "widget.get":
+			reads++
+			return &contracts.Result{Status: contracts.StatusSucceeded, Data: map[string]any{"status": "active", "private": "redacted"}}, nil
+		case "widget.task.list":
+			lookups++
+			if in["projectId"] != 9 {
+				t.Fatalf("wrong scope %v", in)
+			}
+			return &contracts.Result{Status: contracts.StatusSucceeded, Data: map[string]any{"items": []any{}, "total": 0}}, nil
+		}
+		t.Fatal(name)
+		return nil, nil
+	}
+	reply := `{"results":[{"recordId":9,"status":"succeeded","summary":"ok","label":"low"},{"recordId":7,"status":"insufficient","reason":"Missing date"}]}`
+	m.GenerateAgent = func(ctx context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, tools []tool.BaseTool) (string, error) {
+		calls++
+		if strings.Contains(data, "redacted") || strings.Count(data, "recordId") != 2 || len(tools) != 1 {
+			t.Fatal(data, tools)
+		}
+		tool := tools[0].(tool.InvokableTool)
+		if _, err := tool.InvokableRun(ctx, `{"recordId":77}`); err == nil {
+			t.Fatal("read outside batch")
+		}
+		if _, err := tool.InvokableRun(ctx, `{"recordId":9}`); err != nil {
+			t.Fatal(err)
+		}
+		return reply, nil
+	}
+	out, err := m.analyzeAI(t.Context(), app, component, bindings, input)
+	if err != nil || reads != 2 || calls != 1 || lookups != 1 {
+		t.Fatalf("out=%v err=%v reads=%d calls=%d lookups=%d", out, err, reads, calls, lookups)
+	}
+	data, _ := json.Marshal(out.Data)
+	var decoded map[string]any
+	if err = json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if err = m.AIEntries()[0].Definition.Output.ValidateValue(decoded); err != nil {
+		t.Fatal(err, string(data))
+	}
+	rows := decoded["results"].([]any)
+	if rows[0].(map[string]any)["tools"] == nil || rows[1].(map[string]any)["tools"] != nil {
+		t.Fatal("incorrect tool attribution")
+	}
+	for _, bad := range []string{strings.Replace(reply, `"recordId":7`, `"recordId":9`, 1), strings.Replace(reply, `"recordId":7`, `"recordId":99`, 1), `{"results":[]}`, strings.Replace(reply, `"label":"low"`, `"label":"other"`, 1)} {
+		reply = bad
+		if _, err = m.analyzeAI(t.Context(), app, component, bindings, input); err == nil {
+			t.Fatal("accepted invalid result", reply)
+		}
+	}
+	input["recordIds"] = []any{7, 7}
+	before := calls
+	if _, err = m.analyzeAI(t.Context(), app, component, bindings, input); err == nil || calls != before {
+		t.Fatal("duplicate inputs reached agent")
+	}
+}
+
+func TestUnboundSceneDoesNotGenerate(t *testing.T) {
+	m, app := aiFixture(t)
+	component, bindings := widgetAnalysisComponent(t)
+	m.ResolveAgent = func(context.Context, string, string) (configuration.Agent, bool, error) {
+		return configuration.Agent{}, false, nil
+	}
+	if _, err := m.analyzeAI(t.Context(), app, component, bindings, contracts.Input{"sceneId": "widget-blockers", "recordId": 7}); contracts.Code(err) != "ai_agent_unbound" {
+		t.Fatal(err)
 	}
 }

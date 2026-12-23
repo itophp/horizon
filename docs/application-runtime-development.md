@@ -180,7 +180,7 @@ Runtime 标准表格默认显示「管理列」。入口覆盖 `table-panel`、`
 
 列配置在应用定义之外保存。工作空间共享修订和账号个人修订都以应用、页面和组件 ID 标识；个人层可以隐藏共享列。全局编辑要求 `application.runtime.tableColumns.saveGlobal` 的正式工作空间权限。保存按修订号追加，变更事件只包含作用域和修订信息。已下线的字段会使对应列进入待修复状态。
 
-公式使用 `[field]` 引用当前行，支持四则运算、比较、布尔条件以及 `IF`、`COALESCE`、`ROUND`、`CONCAT`。服务端检查允许的字段、函数和结果类型，浏览器对已授权行自动求值。AI 列使用工作空间模型，支持短文本和预设标签。点击单元格可以用一行验证列配置，或勾选多行后从列头生成。服务端通过 Gateway 重读已授权行，关联表还校验父子关系。模型只收到所选允许字段，生成结果保留在当前页面。
+公式使用 `[field]` 引用当前行，支持四则运算、比较、布尔条件以及 `IF`、`COALESCE`、`ROUND`、`CONCAT`。服务端检查允许的字段、函数和结果类型，浏览器对已授权行自动求值。AI 列使用已发布的 Agent，支持短文本和预设标签。点击单元格可以用一行验证列配置，或勾选多行后从列头生成。服务端通过 Gateway 重读已授权行，关联表还校验父子关系。Agent 接收所选字段及应用声明的字段语义，可按需查询获准的关联数据。结果保留在当前页面。
 
 首次使用列配置的现有部署执行 `./horizon-cli migrate` 创建存储。项目应用 2.0.4 提供显式 AI 列绑定，升级时已有发布定制沿用合并和审查流程。
 
@@ -196,7 +196,19 @@ Runtime 标准表格默认显示「管理列」。入口覆盖 `table-panel`、`
 
 「AI 配置 → Agent」按 Agent 展示列表与版本记录。新建时填写名称，由服务端生成 ID。发布新版本沿用该 ID，已发布版本保持固定。Agent 可引用已有对话模型或继承场景的模型路由。允许的能力可设置为无、搜索选择固定版本，或使用当前身份获准且场景允许的全部能力。人工在工作台运行已发布的 Agent 时，手动选择与「全部」模式均可使用声明支持工作台的写能力，经人工确认后执行。管理写入复用 AI 配置修订锁。
 
-`AIAnalysisSpec` 和 `aiAssistant` 可声明 `agentSlot` 或 `agentRef`。场景键以 `component:` 开头，管理员在「AI 配置 → 业务模型分配 → 场景绑定」搜索并选择已发布的 Agent 版本。固定引用随应用定义发布，并校验本租户存在该版本。未绑定的场景键沿用单次模型调用。项目应用 `2.0.5` 的「任务阻塞」使用 `component:projects.task-blockers`，绑定的 Agent 应允许 `project.task.list@1.0.0`。已安装的项目应用通过现有 Runtime 升级入口选取 `2.0.5`。
+`AIAnalysisSpec` 和 `aiAssistant` 可声明 `agentSlot` 或 `agentRef`。场景键以 `component:` 开头，管理员在「AI 配置 → 业务模型分配 → 场景绑定」搜索并选择已发布的 Agent 版本。固定引用随应用定义发布，并校验本租户存在该版本。未绑定返回 `ai_agent_unbound`，不会调用普通模型。项目应用 `2.0.5` 的「任务阻塞」使用 `component:projects.task-blockers`，绑定的 Agent 应允许 `project.task.list@1.0.0`。项目应用 `2.0.8` 为风险列和自定义列提供关联任务查询。新安装使用此模板，已有安装通过 Runtime 升级入口审查并采用新版本。
+
+| 组件 | 未指定专用引用时使用的场景 |
+| --- | --- |
+| 预设与自定义 AI 列 | `component:table-column` |
+| 详情分析 | `component:detail-analysis` |
+| Runtime 表单助手 | `component:form-assistant` |
+| Excel 草稿提取 | `component:batch-import` |
+| 邮件推荐、分析、翻译和写作 | `component:mail-analysis` |
+
+上线前先在各租户发布 Agent 并绑定所用场景，保留专用场景的独立绑定。应用可通过 `columnManagement.ai` 固定 `agentSlot` 或 `agentRef`。未固定时，管理列可以选用已发布版本或场景绑定。`fieldDefinitions` 提供字段含义。应用通过 `related` 声明关联数据源与字段，自定义列只能从中勾选。预设列与详情使用 `analysis.input` 的首项作为主记录，其余项作为关联查询。表单 `related` 仅可用于已授权业务记录，纯草稿不提供记录查询。邮件和 Excel 入口只处理已提供的材料。
+
+单行传 `recordId`，表格批量传 `recordIds`（1–20 个不同的正整数）。两者互斥。批量生成能力 `application.runtime.tableColumns.generate@1.0.0` 与预设列 `application.runtime.ai.analyze@1.0.0` 每次提交各运行一次 ADK。列表来源只重读一次当前页，单记录来源按 ID 分别鉴权。工具和模型可能执行多轮。返回 `results[]`，每项携带 `recordId`、`agentRef`、状态及实际查询的工具引用。`succeeded` 项包含原列结果，`insufficient` 项提供 `reason`。漏行、重复、越界或字段校验失败时整批失败。反馈按调用 ID 和行 ID 记录。
 
 分析组件的关联查询锁定已授权记录 ID、分页和配置字段。Agent 可以请求查询，Gateway 按当前权限执行。表单 Agent 只收到已允许的字段与本次来源，结构化建议通过原有校验后供用户采纳。组件运行在 AI 观察记录中关联实际 Agent 版本与模型配置。
 
@@ -282,7 +294,7 @@ aiAssistant:
 
 表单目标字段可以是 `string`、`enum`、`date`、`time` 或 `datetime`，并允许带 `visibleWhen`：排期表单由 `scheduleKind` 决定哪个时间字段生效，助手要在同一句话里一并给出名称、周期与具体时间，因此条件字段也必须能被建议。目标字段的类型、枚举、长度和默认值随请求的 `targetFields` 元数据交给模型；建议值按同一套规则校验，`now`（可选，RFC3339 设备时间）只作为解析「明天」等相对日期的 `currentTime` 上下文，建议值不合法时整次请求失败，不写入草稿；最终提交仍由表单能力和 Gateway 重新校验。
 
-两个能力沿用 `assistant:use`、Runtime 发布版本校验及原 Provider/表单权限。服务端按 Schema 裁剪数据并执行一次无工具 Eino 模型调用。提示词、草稿和结果内容不写入能力审计。状态及记录标识可用于定位调用。模型生成不可用或结果校验失败时，原业务表单和页面数据仍可使用。
+两个能力沿用 `assistant:use`、Runtime 发布版本校验及原 Provider/表单权限。服务端按 Schema 裁剪数据并运行 Eino ADK，工具由场景声明与当前授权共同决定。提示词、草稿和结果内容不写入能力审计。状态及记录标识可用于定位调用。模型生成不可用或结果校验失败时，原业务表单和页面数据仍可使用。
 
 Button 和 Data Table 的契约描述了渲染器支持的属性。Button 的 `click` 可携带 `payload`，也可使用已有的 `action` 描述。Data Table 可从 `data` 或 `items` 读取行，通过 `columns` 配置字段和显示格式。声明 `rowEvent: "rowClick"` 并绑定同名事件即可接收行数据。设为 `serverPage: true` 时由外部 Provider 和分页控件驱动翻页。
 
