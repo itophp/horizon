@@ -20,7 +20,7 @@ func TestWorkbenchPublishedAgentIsPinnedAndTenantScoped(t *testing.T) {
 	handler, pool, admin := iamFixture(t)
 	owner := loginTenantIAM(t, handler, admin.Username, "tenant-a")
 	const firstInstruction = "Use the first published instructions."
-	const latestInstruction = "Use the latest published instructions."
+	latestInstruction := strings.Repeat("指令", 2500) + "Use the latest published instructions."
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
 			Stream   bool
@@ -62,6 +62,12 @@ func TestWorkbenchPublishedAgentIsPinnedAndTenantScoped(t *testing.T) {
 			"baseRevision": index + 1, "id": agentID, "instruction": instruction, "modelProfile": "",
 			"tools": []string{"example.record.list@1.0.0"}, "maxIterations": 3,
 		}, true))
+	}
+	config := decodeData[struct {
+		Agents []struct{ Instruction string }
+	}](t, owner.invoke(t, "ai.config.read", map[string]any{}, true))
+	if len(config.Agents) != 2 || config.Agents[1].Instruction != latestInstruction {
+		t.Fatal("AI configuration did not preserve the full published instruction")
 	}
 	status := owner.request(t, "GET", "/api/ai/status", nil, false)
 	checkStatus(t, status, 200)

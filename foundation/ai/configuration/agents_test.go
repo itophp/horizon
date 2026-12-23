@@ -95,6 +95,40 @@ func TestWorkbenchWriteRequiresCapabilityOptInAndConfirmation(t *testing.T) {
 	}
 }
 
+func TestAgentInstructionAcceptsLongTextAndRemainsRequired(t *testing.T) {
+	var publish, read *contracts.Schema
+	for _, entry := range Entries(nil, nil, nil) {
+		switch entry.Definition.Name {
+		case "ai.config.agent.publish":
+			publish = entry.Definition.Input
+		case "ai.config.read":
+			read = entry.Definition.Output.Properties["agents"].Items
+		}
+	}
+	instruction := strings.Repeat("指令", 2500)
+	input := contracts.Input{
+		"name": "Assistant", "instruction": instruction, "modelProfile": "",
+		"tools": []any{}, "maxIterations": 5, "baseRevision": 0,
+	}
+	if err := publish.Validate(input); err != nil {
+		t.Errorf("publish long instruction: %v", err)
+	}
+	if err := read.ValidateValue(map[string]any{
+		"id": "assistant", "version": 1, "instruction": instruction,
+		"modelProfile": "", "tools": []any{}, "maxIterations": 5,
+	}); err != nil {
+		t.Errorf("read long instruction: %v", err)
+	}
+	input["instruction"] = ""
+	if err := publish.Validate(input); err == nil {
+		t.Error("accepted empty instruction")
+	}
+	delete(input, "instruction")
+	if err := publish.Validate(input); err == nil {
+		t.Error("accepted missing instruction")
+	}
+}
+
 func TestAgentCatalogGeneratesIDAndKeepsItAcrossVersions(t *testing.T) {
 	catalog, err := readAgents(governance.AIConfiguration{})
 	if err != nil {
