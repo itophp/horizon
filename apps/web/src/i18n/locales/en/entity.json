@@ -1,4 +1,34 @@
 {
+  "approval_template": {
+    "label": "Approval template"
+  },
+  "approval_template_version": {
+    "label": "Approval template version"
+  },
+  "approval_publication": {
+    "label": "Approval publication"
+  },
+  "approval_preview": {
+    "label": "Approval path preview"
+  },
+  "approval_draft": {
+    "label": "Approval request draft"
+  },
+  "approval_instance": {
+    "label": "Approval instance"
+  },
+  "approval_submission": {
+    "label": "Approval submission"
+  },
+  "approval_upload_field": {
+    "label": "Approval upload field"
+  },
+  "approval_attachment": {
+    "label": "Approval attachment"
+  },
+  "approval_inbox": {
+    "label": "Approval callback inbox"
+  },
   "ai_conversation": {
     "label": "AI conversation"
   },
@@ -73,6 +103,12 @@
   },
   "membership_invitation": {
     "label": "Membership invitation"
+  },
+  "identity_department_manager": {
+    "label": "Department manager"
+  },
+  "identity_assignment_supervisor": {
+    "label": "Assignment supervisor"
   },
   "identity_binding": {
     "label": "Identity binding"

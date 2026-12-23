@@ -10,12 +10,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"horizon/applications/aiusage"
+	"horizon/applications/approval"
+	"horizon/applications/approval/port"
 	"horizon/applications/documents"
 	"horizon/applications/example"
 	identityapp "horizon/applications/identity"
 	"horizon/applications/knowledge"
 	"horizon/applications/mail"
 	"horizon/applications/projects"
+	"horizon/applications/wecom"
+	wecomapproval "horizon/applications/wecom/approval"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/plugin"
@@ -73,6 +77,16 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 // BuiltinPlugins constructs and registers every builtin application plugin.
 // Business limits resolve from deployment configuration into plugin options.
 func BuiltinPlugins(core *governance.Core) *plugin.Manager {
+	enterprise, err := wecom.FromEnv()
+	if err != nil {
+		panic(err)
+	}
+	var directory port.Directory
+	if enterprise.Config != nil {
+		directory = wecomapproval.Directory{Config: enterprise.Config}
+	}
+	approvals := approval.NewPlugin(core, directory)
+	enterprise.Receive = wecomapproval.Receiver(approvals.ReceiveNotice)
 	mailOptions, err := mail.OptionsFromEnv()
 	if err != nil {
 		panic(err)
@@ -83,6 +97,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	core.Identity.ConfigureAccountProfileWriter(identityapp.StoreAccountProfile)
 	manager := plugin.New(
 		aiusage.Plugin{},
+		enterprise, approvals, approval.SyncPlugin{Owner: approvals},
 		documents.Plugin{Core: core},
 		identityapp.Plugin{IAM: core.Identity, DB: core.Pool},
 		knowledge.Plugin{},

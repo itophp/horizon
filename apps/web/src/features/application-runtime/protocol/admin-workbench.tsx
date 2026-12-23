@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RoleChangePreview } from "@/features/identity/role-change-preview";
 import { useOperationKey } from "@/features/execution-plans/state";
 import { DepartmentMembershipDialog } from "./department-membership-dialog";
+import { AccountReference } from "./directory-reference";
 import type { IdentityRolePreviewOutput } from "@/api/generated/capability-identity";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -1101,6 +1102,17 @@ export function TablePanelComponent({
             owner={membershipAction.owner}
             record={membershipOwner}
             options={references[membershipAction.reference] ?? []}
+            supervisors={dataset(
+              optionsData,
+              membershipAction.owner === "account"
+                ? "supervisors"
+                : "_departments.supervisors",
+            )}
+            canSetSupervisor={
+              Boolean(events?.includes("setSupervisor")) &&
+              can("identity.departmentMembership.setSupervisor") &&
+              can("identity.account.options")
+            }
             canAdd={
               Boolean(events?.includes("addMembership")) &&
               can("identity.departmentMembership.add")
@@ -3269,32 +3281,46 @@ function ProtocolRecordForm({
                       field.component === "markdown"
                     }
                   >
-                    <RegisteredControl
-                      key={appliedRevisions[field.name] ?? 0}
-                      definition={field}
-                      id={`${definition.id}-${field.name}`}
-                      name={field.name}
-                      value={controlled.value as Json | undefined}
-                      onChange={(value) => {
-                        controlled.onChange(value);
-                        if (controlled.value === value) return;
-                        if (fieldError?.type === "server")
-                          form.clearErrors(field.name);
-                        for (const [name, filters] of Object.entries(
-                          referenceFilters,
-                        )) {
-                          if (
-                            filters.some(
-                              (filter) => filter.formField === field.name,
+                    {field.name === "managerAccountId" &&
+                    definition.id === "department.form" ? (
+                      <AccountReference
+                        label={t(field.labelKey)}
+                        id={Number(controlled.value) || 0}
+                        disabled={isFieldDisabled(field)}
+                        onChange={(id) => {
+                          controlled.onChange(id);
+                          if (fieldError?.type === "server")
+                            form.clearErrors(field.name);
+                        }}
+                      />
+                    ) : (
+                      <RegisteredControl
+                        key={appliedRevisions[field.name] ?? 0}
+                        definition={field}
+                        id={`${definition.id}-${field.name}`}
+                        name={field.name}
+                        value={controlled.value as Json | undefined}
+                        onChange={(value) => {
+                          controlled.onChange(value);
+                          if (controlled.value === value) return;
+                          if (fieldError?.type === "server")
+                            form.clearErrors(field.name);
+                          for (const [name, filters] of Object.entries(
+                            referenceFilters,
+                          )) {
+                            if (
+                              filters.some(
+                                (filter) => filter.formField === field.name,
+                              )
                             )
-                          )
-                            form.setValue(name, 0, { shouldDirty: true });
-                        }
-                      }}
-                      onBlur={controlled.onBlur}
-                      disabled={isFieldDisabled(field)}
-                      options={referenceOptions(field)}
-                    />
+                              form.setValue(name, 0, { shouldDirty: true });
+                          }
+                        }}
+                        onBlur={controlled.onBlur}
+                        disabled={isFieldDisabled(field)}
+                        options={referenceOptions(field)}
+                      />
+                    )}
                   </FormField>
                 )}
               </>

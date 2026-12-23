@@ -1,0 +1,231 @@
+{
+  "contractVersion": "1.0.0",
+  "fixtureOnly": true,
+  "clock": "2026-12-22T01:19:00Z",
+  "trustedContext": { "tenant": "tenant-demo", "accountId": 201 },
+  "directory": [
+    {
+      "tenant": "tenant-demo",
+      "organizationId": 11,
+      "name": "深圳公司",
+      "departments": [
+        { "id": 101, "name": "研发一部", "managerId": 205 },
+        { "id": 102, "name": "生产一部", "parentId": 103 },
+        { "id": 103, "name": "制造中心", "managerId": 211 }
+      ],
+      "memberships": [
+        { "accountId": 201, "departmentId": 101 },
+        { "accountId": 201, "departmentId": 102 }
+      ],
+      "reports": [
+        { "accountId": 201, "departmentId": 102, "supervisorId": 209 }
+      ],
+      "grants": [
+        { "roleId": 27, "accountId": 206, "status": "active" },
+        { "roleId": 27, "accountId": 207, "status": "active" },
+        { "roleId": 27, "accountId": 209, "status": "expired" },
+        { "roleId": 27, "accountId": 210, "status": "revoked" },
+        { "roleId": 28, "accountId": 212, "status": "active" },
+        { "roleId": 28, "accountId": 213, "status": "active" }
+      ]
+    },
+    {
+      "tenant": "tenant-suzhou",
+      "organizationId": 12,
+      "name": "苏州公司",
+      "departments": [
+        { "id": 401, "name": "研发一部", "managerId": 402 }
+      ],
+      "memberships": [
+        { "accountId": 401, "departmentId": 401 }
+      ],
+      "reports": [],
+      "grants": [
+        { "roleId": 27, "accountId": 403, "status": "active" }
+      ]
+    }
+  ],
+  "publishInput": {
+    "requestId": "pub-01",
+    "expectedRevision": 2,
+    "design": {
+      "templateCode": "equipment_purchase",
+      "title": "设备采购",
+      "organizationIds": [ 11 ],
+      "fields": [
+        { "key": "purpose", "type": "text", "label": "采购用途", "required": true },
+        {
+          "key": "items",
+          "type": "table",
+          "label": "采购明细",
+          "required": true,
+          "children": [
+            { "key": "name", "type": "text", "label": "物品名称", "required": true },
+            { "key": "quantity", "type": "number", "label": "数量", "required": true },
+            { "key": "unitPrice", "type": "money", "label": "单价", "required": true }
+          ]
+        },
+        { "key": "delivery", "type": "date", "label": "到货日期", "required": false },
+        { "key": "quote", "type": "file", "label": "报价附件", "required": true }
+      ],
+      "branches": [
+        {
+          "id": "sz-rd",
+          "when": { "organizationId": 11, "departmentId": 101 },
+          "nodes": [
+            { "selector": "department_manager", "mode": "single" },
+            { "selector": "iam_role", "mode": "any", "roleId": 27, "scope": "applicant_organization" }
+          ],
+          "cc": [
+            { "selector": "account", "accountId": 208 }
+          ]
+        },
+        {
+          "id": "sz-prod",
+          "when": { "organizationId": 11, "departmentId": 102 },
+          "nodes": [
+            { "selector": "direct_supervisor", "mode": "single" },
+            { "selector": "parent_department_manager", "mode": "single" },
+            { "selector": "iam_role", "mode": "all", "roleId": 28, "scope": "applicant_organization" }
+          ],
+          "cc": [
+            { "selector": "account", "accountId": 210 }
+          ]
+        }
+      ]
+    }
+  },
+  "publishOutput": {
+    "templateCode": "equipment_purchase",
+    "version": 3,
+    "targets": [
+      { "organizationId": 11, "status": "active" }
+    ]
+  },
+  "binding": {
+    "connectionKey": "sz-wecom",
+    "configRevision": 3,
+    "templateCode": "equipment_purchase",
+    "version": 3,
+    "externalTemplateId": "example-tpl-03",
+    "fieldIds": { "purpose": "Text-1", "items": "Table-1", "items.name": "Text-2", "items.quantity": "Number-1", "items.unitPrice": "Money-1", "delivery": "Date-1", "quote": "File-1" }
+  },
+  "draft": {
+    "templateCode": "equipment_purchase",
+    "version": 3,
+    "draftId": "d-801",
+    "revision": 4,
+    "values": {
+      "purpose": "新员工入职",
+      "items": [
+        { "rowId": "row-1", "name": "电脑", "quantity": 2, "unitPrice": "6800.00" }
+      ],
+      "quote": [ 501 ]
+    }
+  },
+  "scenarios": [
+    {
+      "input": { "draftId": "d-801", "expectedRevision": 4, "departmentId": 101 },
+      "expected": {
+        "previewId": "pv-803",
+        "draftId": "d-801",
+        "expectedRevision": 4,
+        "templateCode": "equipment_purchase",
+        "version": 3,
+        "departmentId": 101,
+        "branchId": "sz-rd",
+        "nodes": [
+          {
+            "mode": "single",
+            "accountIds": [ 205 ]
+          },
+          {
+            "mode": "any",
+            "accountIds": [ 206, 207 ]
+          }
+        ],
+        "ccAccountIds": [ 208 ],
+        "total": "13600.00"
+      }
+    },
+    {
+      "input": { "draftId": "d-801", "expectedRevision": 4, "departmentId": 102 },
+      "expected": {
+        "previewId": "pv-806",
+        "draftId": "d-801",
+        "expectedRevision": 4,
+        "templateCode": "equipment_purchase",
+        "version": 3,
+        "departmentId": 102,
+        "branchId": "sz-prod",
+        "nodes": [
+          {
+            "mode": "single",
+            "accountIds": [ 209 ]
+          },
+          {
+            "mode": "single",
+            "accountIds": [ 211 ]
+          },
+          {
+            "mode": "all",
+            "accountIds": [ 212, 213 ]
+          }
+        ],
+        "ccAccountIds": [ 210 ],
+        "total": "13600.00"
+      }
+    }
+  ],
+  "submitInput": { "draftId": "d-801", "expectedRevision": 4, "previewId": "pv-803", "requestId": "req-804" },
+  "submitOutput": { "instanceId": "i-805", "submissionStatus": "accepted", "externalNo": "202612220001" },
+  "correlation": { "tenant": "tenant-demo", "connectionKey": "sz-wecom", "externalNo": "202612220001" },
+  "otherTenant": { "tenant": "tenant-suzhou", "connectionKey": "su-wecom", "externalNo": "202612220001", "instanceId": "i-foreign", "applicantId": 401, "departmentId": 401 },
+  "expectedInstance": {
+    "instanceId": "i-805",
+    "templateCode": "equipment_purchase",
+    "version": 3,
+    "externalNo": "202612220001",
+    "applicantId": 201,
+    "departmentId": 101,
+    "submittedAt": "2026-12-22T01:20:00Z",
+    "submissionStatus": "accepted",
+    "businessStatus": "approved",
+    "channelStatus": 2,
+    "syncStatus": "synced",
+    "syncedAt": "2026-12-22T04:10:00Z",
+    "values": {
+      "purpose": "新员工入职",
+      "items": [
+        { "rowId": "row-1", "name": "电脑", "quantity": 2, "unitPrice": "6800.00" }
+      ],
+      "quote": [ 501 ]
+    },
+    "nodes": [
+      {
+        "id": "n1",
+        "mode": "single",
+        "participants": [
+          { "accountId": 205, "status": "approved", "time": "2026-12-22T02:30:00Z", "opinion": "同意采购" }
+        ]
+      },
+      {
+        "id": "n2",
+        "mode": "any",
+        "participants": [
+          { "accountId": 206, "status": "approved", "time": "2026-12-22T03:00:00Z", "opinion": "已比价" },
+          { "accountId": 207, "status": "not_acted" }
+        ]
+      }
+    ],
+    "ccAccountIds": [ 208 ],
+    "comments": [
+      { "id": "m1", "authorId": 206, "time": "2026-12-22T04:00:00Z", "text": "补充供应商说明" }
+    ],
+    "attachments": [
+      { "id": "att-1", "origin": "form", "sourceRef": "quote", "name": "报价.pdf" },
+      { "id": "att-2", "origin": "opinion", "sourceRef": "n2/206", "name": "比价.pdf" },
+      { "id": "att-3", "origin": "comment", "sourceRef": "m1", "name": "报价.pdf" }
+    ]
+  }
+}

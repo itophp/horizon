@@ -19,7 +19,7 @@ func (p Plugin) Entries() []registry.Entry {
 		registry.Entry{Definition: departmentsReadDefinition(), Handler: contracts.Handler{Execute: p.departmentsRead}},
 		registry.Entry{Definition: accountsAdminReadDefinition(), Handler: contracts.Handler{Execute: p.accountsAdminRead}},
 	)
-	entries = append(entries, p.membershipEntry(true), p.membershipEntry(false))
+	entries = append(entries, p.membershipEntry(true), p.membershipEntry(false), p.supervisorEntry(), p.optionsEntry())
 	for _, operation := range []struct {
 		definition contracts.Definition
 		execute    func(*structureService, context.Context, contracts.Input) (contracts.Output, error)
@@ -29,10 +29,13 @@ func (p Plugin) Entries() []registry.Entry {
 		{departmentUpdateDefinition(), (*structureService).updateDepartment},
 		{departmentDeleteDefinition(), (*structureService).deleteDepartment},
 	} {
+		if operation.definition.Entity == "department" {
+			operation.definition.Entities = []string{"department", "identity_department_manager"}
+		}
 		entries = append(entries, registry.Entry{
 			Definition: operation.definition,
 			Handler: contracts.Handler{ExecuteTx: p.IAM.AuthorizedWrite(func(iamService *iam.Service, ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {
-				service := &structureService{iam: iamService, repo: &structureRepository{q: dbgen.New(tx)}}
+				service := &structureService{tx: tx, iam: iamService, repo: &structureRepository{q: dbgen.New(tx)}}
 				return operation.execute(service, ctx, input)
 			})},
 		})
@@ -72,10 +75,10 @@ func departmentSchema(requireID bool) *contracts.Schema {
 	properties := map[string]*contracts.Schema{
 		"name": contracts.Str(1, 100), "code": contracts.Str(2, 40),
 		"organizationId": contracts.Int(1, 1<<40), "parentId": contracts.Int(0, 1<<40),
-		"manager": contracts.Str(0, 100), "status": contracts.Enum("active", "inactive"),
+		"manager": contracts.Enum(""), "managerAccountId": contracts.Int(0, 1<<53-1), "status": contracts.Enum("active", "inactive"),
 		"description": contracts.Str(0, 500),
 	}
-	required := []string{"name", "code", "parentId", "manager", "status", "description"}
+	required := []string{"name", "code", "parentId", "status", "description"}
 	if requireID {
 		properties["id"] = contracts.Int(1, 1<<40)
 		required = append(required, "id", "organizationId")
@@ -95,7 +98,7 @@ func departmentCreateDefinition() contracts.Definition {
 
 func departmentUpdateDefinition() contracts.Definition {
 	return structureWrite("identity.department.update", "Update department", "Update one department, its parent and manager.",
-		"department", "departments:update", []string{"identity.department.updated"}, departmentSchema(true), "id", "name", "code", "parentId", "manager")
+		"department", "departments:update", []string{"identity.department.updated"}, departmentSchema(true), "id", "name", "code", "parentId", "managerAccountId")
 }
 
 func departmentDeleteDefinition() contracts.Definition {

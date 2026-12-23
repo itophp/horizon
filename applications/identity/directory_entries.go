@@ -41,10 +41,10 @@ func departmentsReadDefinition() contracts.Definition {
 			"items": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 				"id": {Type: "integer"}, "name": {Type: "string"}, "code": {Type: "string"},
 				"organizationId": {Type: "integer"}, "parentId": {Type: "integer"},
-				"manager": {Type: "string"}, "status": {Type: "string"}, "description": {Type: "string"},
+				"managerAccountId": {Type: "integer"}, "manager": {Type: "string"}, "status": {Type: "string"}, "description": {Type: "string"},
 				"createdAt": {Type: "string"},
 			}, "id", "name", "code", "organizationId", "parentId", "status")},
-			"organizations": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
+			"supervisors": {Type: "array", Items: supervisorSchema()}, "organizations": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 				"id": {Type: "integer"}, "name": {Type: "string"}, "kind": {Type: "string"},
 			}, "id", "name", "kind")},
 			"accounts": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
@@ -73,14 +73,14 @@ func accountsAdminReadDefinition() contracts.Definition {
 					"overrides": {Type: "array", Items: contracts.FreeObject()},
 				}, "organizationId", "departmentId", "roleIds", "overrides")},
 			}, "id", "username", "fullName", "status", "memberships")},
-			"organizations": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
+			"supervisors": {Type: "array", Items: supervisorSchema()}, "organizations": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 				"id": {Type: "integer"}, "name": {Type: "string"}, "code": {Type: "string"},
 				"kind": {Type: "string"}, "status": {Type: "string"},
 			}, "id", "name", "kind", "status")},
 			"departments": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 				"id": {Type: "integer"}, "name": {Type: "string"}, "code": {Type: "string"},
 				"organizationId": {Type: "integer"}, "parentId": {Type: "integer"},
-				"manager": {Type: "string"}, "status": {Type: "string"},
+				"managerAccountId": {Type: "integer"}, "manager": {Type: "string"}, "status": {Type: "string"},
 			}, "id", "name", "organizationId", "status")},
 			"roles": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 				"id": {Type: "integer"}, "name": {Type: "string"}, "code": {Type: "string"},
@@ -118,13 +118,17 @@ func (p Plugin) accountsAdminRead(ctx context.Context, _ contracts.Input) (contr
 	accounts, _ := data["accounts"].([]any)
 	organizations, _ := data["organizations"].([]any)
 	departments, _ := data["departments"].([]any)
+	supervisors, err := p.reporting(ctx, snapshot, departments)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	roles, _ := data["roles"].([]any)
 	projectedAccounts := projectAccounts(accounts)
 	return contracts.Output{
-		Data: map[string]any{
+		Data: map[string]any{"supervisors": supervisors,
 			"items":         projectedAccounts,
 			"organizations": projectList(organizations, []string{"id", "name", "code", "kind", "status"}),
-			"departments":   projectList(departments, []string{"id", "name", "code", "organizationId", "parentId", "manager", "status"}),
+			"departments":   projectList(departments, []string{"id", "name", "code", "organizationId", "parentId", "manager", "managerAccountId", "status"}),
 			"roles":         projectList(roles, []string{"id", "name", "code", "status", "grants"}),
 			"catalog":       data["catalog"],
 			"total":         len(projectedAccounts),
@@ -134,7 +138,7 @@ func (p Plugin) accountsAdminRead(ctx context.Context, _ contracts.Input) (contr
 }
 
 var organizationReadFields = []string{"id", "name", "code", "kind", "parentId", "status", "description", "createdAt"}
-var departmentReadFields = []string{"id", "name", "code", "organizationId", "parentId", "manager", "status", "description", "createdAt"}
+var departmentReadFields = []string{"id", "name", "code", "organizationId", "parentId", "manager", "managerAccountId", "status", "description", "createdAt"}
 
 func projectFields(item any, fields []string) any {
 	record, ok := item.(map[string]any)
@@ -181,6 +185,10 @@ func (p Plugin) departmentsRead(ctx context.Context, _ contracts.Input) (contrac
 	}
 	data, _ := iam.CapabilityData(snapshot).(map[string]any)
 	departments, _ := data["departments"].([]any)
+	supervisors, err := p.reporting(ctx, snapshot, departments)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	organizations, _ := data["organizations"].([]any)
 	accounts := []any{}
 	if p, err := iam.Current(ctx); err == nil && p.Can("identity.accounts.read") {
@@ -206,7 +214,7 @@ func (p Plugin) departmentsRead(ctx context.Context, _ contracts.Input) (contrac
 	projectedDepartments := projectList(departments, departmentReadFields)
 	projectedOrganizations := projectList(organizations, []string{"id", "name", "kind"})
 	return contracts.Output{
-		Data: map[string]any{
+		Data: map[string]any{"supervisors": supervisors,
 			"items":         projectedDepartments,
 			"organizations": projectedOrganizations,
 			"accounts":      accounts,

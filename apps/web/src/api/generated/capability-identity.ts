@@ -12,6 +12,14 @@ export type IdentityAccountCreateOutput = { id?: number };
 export type IdentityAccountDeleteInput = { id: number };
 export type IdentityAccountDeleteOutput = { id?: number };
 
+export type IdentityAccountOptionsInput = {
+  ids: Array<number>;
+  search: string;
+};
+export type IdentityAccountOptionsOutput = {
+  items: Array<{ code: string; id: number; label: string }>;
+};
+
 export type IdentityAccountUpdateInput = {
   email?: string;
   fullName: string;
@@ -29,6 +37,7 @@ export type IdentityAccountsAdminReadOutput = {
     code?: string;
     id: number;
     manager?: string;
+    managerAccountId?: number;
     name: string;
     organizationId: number;
     parentId?: number;
@@ -67,6 +76,11 @@ export type IdentityAccountsAdminReadOutput = {
     id: number;
     name: string;
     status?: string;
+  }>;
+  supervisors?: Array<{
+    accountId: number;
+    departmentId: number;
+    supervisorAccountId: number;
   }>;
   total: number;
 };
@@ -333,7 +347,8 @@ export type IdentityContactVerifyOutput = { channel: "email" | "sms" };
 export type IdentityDepartmentCreateInput = {
   code: string;
   description: string;
-  manager: string;
+  manager?: "";
+  managerAccountId?: number;
   name: string;
   organizationId?: number;
   parentId: number;
@@ -348,7 +363,8 @@ export type IdentityDepartmentUpdateInput = {
   code: string;
   description: string;
   id: number;
-  manager: string;
+  manager?: "";
+  managerAccountId?: number;
   name: string;
   organizationId: number;
   parentId: number;
@@ -374,6 +390,17 @@ export type IdentityDepartmentMembershipRemoveOutput = {
   departmentId: number;
 };
 
+export type IdentityDepartmentMembershipSetSupervisorInput = {
+  accountId: number;
+  departmentId: number;
+  supervisorAccountId: number;
+};
+export type IdentityDepartmentMembershipSetSupervisorOutput = {
+  accountId: number;
+  departmentId: number;
+  supervisorAccountId: number;
+};
+
 export type IdentityDepartmentsReadInput = {};
 export type IdentityDepartmentsReadOutput = {
   accounts?: Array<{
@@ -388,12 +415,18 @@ export type IdentityDepartmentsReadOutput = {
     description?: string;
     id: number;
     manager?: string;
+    managerAccountId?: number;
     name: string;
     organizationId: number;
     parentId: number;
     status: string;
   }>;
   organizations: Array<{ id: number; kind: string; name: string }>;
+  supervisors?: Array<{
+    accountId: number;
+    departmentId: number;
+    supervisorAccountId: number;
+  }>;
   total: number;
 };
 

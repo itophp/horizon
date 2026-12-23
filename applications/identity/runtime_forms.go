@@ -7,7 +7,9 @@ func departmentMembershipEvents() []ar.EventBinding {
 	payload := ar.Expression{Kind: "object", Fields: []ar.Mapping{
 		ar.Bind("accountId", "event.accountId"), ar.Bind("departmentId", "event.departmentId"),
 	}}
+	supervisor := ar.Expression{Kind: "object", Fields: append(payload.Fields, ar.Bind("supervisorAccountId", "event.supervisorAccountId"))}
 	return []ar.EventBinding{
+		{Event: "setSupervisor", Action: "invoke", Target: "identity.departmentMembership.setSupervisor@1.0.0", Payload: supervisor, IdempotencyKey: &key},
 		{Event: "addMembership", Action: "invoke", Target: "identity.departmentMembership.add@1.0.0", Payload: payload, IdempotencyKey: &key},
 		{Event: "removeMembership", Action: "invoke", Target: "identity.departmentMembership.remove@1.0.0", Payload: payload, IdempotencyKey: &key},
 	}
@@ -82,7 +84,7 @@ func departmentRuntimeForm() ar.FormV2 {
 		protocolField("name", "admin:fields.name", "string"),
 		protocolField("code", "admin:fields.code", "string"),
 		protocolReference("parentId", "admin:fields.parent", "protocol.department.options"),
-		protocolField("manager", "admin:departments.manager", "string"),
+		protocolField("managerAccountId", "admin:departments.manager", "integer"),
 		protocolEnum("status", "admin:fields.status", "admin:status.", "active", "inactive"),
 		{LabelKey: "admin:fields.description", Name: "description", Type: "string", Component: "textarea", ComponentVersion: "2.0"},
 	}

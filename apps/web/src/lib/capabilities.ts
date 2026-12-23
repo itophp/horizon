@@ -1455,6 +1455,29 @@ export async function invokeCapability(
   return result;
 }
 
+export const identityAccountOptions = (
+  input: { search: string; ids: number[] },
+  signal?: AbortSignal,
+) =>
+  invoke<{ items: { id: number; label: string; code: string }[] }>(
+    "identity.account.options",
+    input,
+    undefined,
+    signal,
+  );
+
+export const approvalTemplateReferences = (
+  input: {
+    source: "organizations" | "departments" | "roles" | "accounts";
+    search: string;
+    ids: number[];
+  },
+  signal?: AbortSignal,
+) =>
+  invoke<{
+    items: { id: number; label: string; code: string; parentId?: number }[];
+  }>("approval.template.references", input, undefined, signal);
+
 // ---------------------------------------------------------------- projects
 // Every call below is a capability: the page never composes SQL or bypasses the
 // gateway, and membership is decided by the server, not by which buttons render.

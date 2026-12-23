@@ -1,0 +1,35 @@
+id: com.horizon.approval
+version: 1.2.1
+apiVersion: "1.0"
+mode: builtin
+installation: builtin:approval
+extensions:
+  - capability
+  - entity
+  - permission
+  - event
+  - application
+  - file-purpose
+permissions:
+  - code: approval:read
+    module: approval
+    function: approval
+    action: read
+  - code: approval:design
+    module: approval
+    function: approval
+    action: design
+  - code: approval:publish
+    module: approval
+    function: approval
+    action: publish
+  - code: approval:apply
+    module: approval
+    function: approval
+    action: apply
+  - code: approval:sync
+    module: approval
+    function: approval
+    action: sync
+filePurposes:
+  - approval_attachment

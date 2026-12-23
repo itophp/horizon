@@ -2,7 +2,9 @@ version: "2"
 sql:
   - engine: postgresql
     queries: query
-    schema: ../../deployment/database/init.sql
+    schema:
+      - ../../deployment/database/init.sql
+      - ../../deployment/database/identity_reporting.sql
     gen:
       go:
         package: identitydb

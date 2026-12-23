@@ -25,6 +25,7 @@ import (
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/eventhub"
+	"horizon/foundation/kernel/plugin"
 	"horizon/foundation/kernel/workflow"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
@@ -56,8 +57,20 @@ func newProjectHarness(t *testing.T) *projectHarness {
 	t.Helper()
 	_, pool, rootAccount := iamFixture(t)
 	iam := identity.New(pool, false)
-	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
+	return buildProjectHarness(t, pool, iam, rootAccount, nil)
+}
+
+func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service, rootAccount *genidentity.AccountRecord, configure func(*governance.Core, *plugin.Manager) *plugin.Manager) *projectHarness {
+	t.Helper()
+	opts := governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")}
+	if configure != nil {
+		opts.StorageRoot = t.TempDir()
+	}
+	core := governance.New(pool, iam, opts)
 	plugins := deployment.BuiltinPlugins(core)
+	if configure != nil {
+		plugins = configure(core, plugins)
+	}
 	if err := iam.ConfigurePluginPermissions(plugins.Catalog); err != nil {
 		t.Fatal(err)
 	}
@@ -74,6 +87,11 @@ func newProjectHarness(t *testing.T) *projectHarness {
 	})
 	if err := engine.Attach(g, catalog); err != nil {
 		t.Fatal(err)
+	}
+	if configure != nil {
+		for _, attach := range registration.AttachGateway {
+			attach(g)
+		}
 	}
 	plugins.AttachCapabilities(func(ctx context.Context, name, version string, input contracts.Input, key string) (*contracts.Result, error) {
 		return g.Invoke(ctx, gateway.Request{Name: name, Version: version, Input: input, IdempotencyKey: key})

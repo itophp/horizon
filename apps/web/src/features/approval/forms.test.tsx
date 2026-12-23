@@ -1,0 +1,672 @@
+import { readFileSync } from "node:fs";
+import type {
+  RuntimeApplicationV2,
+  RuntimeNode,
+  RuntimeEventBinding,
+} from "@/api/generated/runtime";
+import {
+  evaluate,
+  validateInput,
+} from "@/features/application-runtime/expression";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { I18nextProvider } from "react-i18next";
+import { beforeEach, expect, it, vi } from "vitest";
+import { i18n } from "@/i18n";
+import { chooseOption } from "@/test/choose-option";
+import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
+import { ApprovalTemplateEditor } from "./forms";
+import { blankDesign, type Design } from "./design";
+
+vi.mock("@/features/orchestration/graph", () => ({
+  WorkflowGraph: ({
+    diagram,
+    onSelect,
+  }: import("react").ComponentProps<
+    typeof import("@/features/orchestration/graph").WorkflowGraph
+  >) => (
+    <div>
+      {diagram.nodes.map((n) => (
+        <button key={n.id} type="button" onClick={() => onSelect?.(n.id)}>
+          {n.display?.title}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+const api = vi.hoisted(() => ({
+  references: vi.fn(),
+  permissions: [] as string[],
+}));
+vi.mock("@/features/identity/auth", () => ({
+  useSession: () => ({
+    tenantId: "tenant",
+    account: { id: 1 },
+    permissions: api.permissions,
+  }),
+}));
+vi.mock("@/lib/capabilities", () => ({
+  approvalTemplateReferences: api.references,
+}));
+
+const events = ["create", "get", "update", "suggest", "refresh", "publish"];
+const purchase: Design = {
+  templateCode: "purchase",
+  title: "Equipment",
+  organizationIds: [11],
+  fields: [{ key: "usage", label: "Reason", type: "text", required: true }],
+  branches: ["rd", "prod"].map((id, i) => ({
+    id,
+    when: { organizationId: 11, departmentId: 101 + i },
+    nodes: [{ selector: "direct_supervisor", mode: "single" }],
+    cc: [],
+  })),
+};
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
+  api.permissions = [
+    ...events.map((e) => `approval.template.${e}`),
+    "assistant:use",
+    "approval.template.references",
+  ];
+  api.references.mockReset().mockImplementation(async ({ source, ids }) => ({
+    data: { items: [{ id: ids[0] ?? 11, label: source, code: "SZ" }] },
+  }));
+});
+
+function setup(
+  handler: ComponentRendererProps["emit"],
+  props: Partial<ComponentRendererProps> = {},
+) {
+  const emit = vi.fn(handler);
+  const client = new QueryClient();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <ApprovalTemplateEditor
+          props={{}}
+          events={events}
+          readOnly={false}
+          emit={emit}
+          {...props}
+        />
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  return { emit, user: userEvent.setup() };
+}
+function editorBindings(node: RuntimeNode): RuntimeEventBinding[] {
+  if (node.component?.kind === "approval-template-editor")
+    return node.component.events ?? [];
+  return node.layout?.children?.flatMap(editorBindings) ?? [];
+}
+
+it("maps a renamed legacy approver and CC recipients to the deployed update and publish contracts", async () => {
+  const catalog = JSON.parse(
+    readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
+  ) as RuntimeApplicationV2[];
+  const page = catalog
+    .find((app) => app.id === "approval")
+    ?.protocol?.pages.find((p) => p.id === "approval.templates");
+  if (!page) throw new Error("Missing approval editor");
+  const bindings = editorBindings(page.root);
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({ design: purchase, revision: 1 });
+      if (event === "update")
+        options?.onResult?.({ templateCode: "purchase", revision: 2 });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  await user.click(await screen.findByRole("button", { name: "Step 1" }));
+  await user.type(control("Step name"), "Manager review");
+  await user.click(button("Add CC recipient"));
+  await chooseOption(user, control("CC recipient"), "accounts · SZ");
+  await user.click(button("Save draft"));
+  await screen.findByText("Draft saved · revision 2");
+  await user.click(button("Publish"));
+  await waitFor(() =>
+    expect(emit.mock.calls.map(([event]) => event)).toContain("publish"),
+  );
+  for (const event of ["update", "publish"]) {
+    const binding = bindings.find((b) => b.event === event);
+    if (!binding?.payload || !binding.inputSchema)
+      throw new Error("Missing template action schema");
+    const payload = emit.mock.calls.find(([key]) => key === event)?.[1];
+    const input = evaluate(binding.payload, { event: payload });
+    validateInput(input, binding.inputSchema);
+    expect(input).toMatchObject({
+      expectedRevision: event === "update" ? 1 : 2,
+      design: {
+        branches: [
+          {
+            nodes: [
+              {
+                selector: "direct_supervisor",
+                nodeId: expect.any(String),
+                name: "Manager review",
+              },
+            ],
+            cc: [{ selector: "account", accountId: 11 }],
+          },
+          purchase.branches[1],
+        ],
+      },
+    });
+  }
+});
+
+it("keeps the named step and its criteria when switching the approver", async () => {
+  const { user, emit } = setup(() => {});
+  await user.click(button("Add field"));
+  await user.type(control("Field name"), "Reason");
+  await user.click(button("Add branch"));
+  await user.click(button("Add step"));
+  await user.type(control("Step name"), "HR review");
+  await user.click(screen.getByRole("checkbox", { name: "Include step when" }));
+  await chooseOption(user, control("Condition source"), "Reason");
+  await chooseOption(user, control("Operator"), "Contains");
+  await user.type(control("Value"), "travel");
+  expect(screen.getByText("Reason Contains travel")).toBeVisible();
+  await chooseOption(user, control("Approver type"), "Multiple members");
+  expect(button("HR review")).toBeVisible();
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[0][1]).toMatchObject({
+      design: {
+        branches: [
+          {
+            nodes: [
+              {
+                nodeId: expect.any(String),
+                name: "HR review",
+                selector: "multi_account",
+                condition: {
+                  groups: [
+                    { conditions: [{ op: "contains", values: ["travel"] }] },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+});
+const button = (name: string) => screen.getByRole("button", { name });
+const control = (name: string) => screen.getByLabelText(name);
+
+it("offers only the eight retained approver types", async () => {
+  const { user } = setup(() => {});
+  await user.click(button("Add branch"));
+  await user.click(button("Add step"));
+  await user.click(control("Approver type"));
+  const options = await screen.findAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual([
+    "Direct supervisor",
+    "Department manager",
+    "Parent department manager",
+    "Named account",
+    "IAM role",
+    "Multiple members",
+    "Supervisor chain",
+    "Department manager chain",
+  ]);
+});
+
+it("publishes a saved supervisor chain with its depth, sequence and name", async () => {
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({ design: purchase, revision: 4 });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  await user.click(await screen.findByRole("button", { name: "Step 1" }));
+  await user.type(control("Step name"), "Management");
+  await chooseOption(user, control("Approver type"), "Supervisor chain");
+  expect(screen.getByText(/Approval starts with/)).toBeVisible();
+  expect(screen.queryByText(/Execution is not connected/)).toBeNull();
+  expect(control("Levels")).toHaveValue(2);
+  await user.clear(control("Levels"));
+  await user.click(button("Publish"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "positive whole number",
+  );
+  expect(emit.mock.calls.map(([key]) => key)).toEqual(["get"]);
+  await user.type(control("Levels"), "3");
+  await user.click(button("Publish"));
+  await waitFor(() => expect(emit.mock.calls[1]?.[0]).toBe("publish"));
+  expect(emit.mock.calls[1][1]).toMatchObject({
+    expectedRevision: 4,
+    design: {
+      branches: [
+        {
+          nodes: [
+            {
+              name: "Management",
+              selector: "supervisor_chain",
+              levels: 3,
+              mode: "sequential",
+            },
+          ],
+        },
+        purchase.branches[1],
+      ],
+    },
+  });
+});
+
+it("identifies all missing publication inputs and updates the list while editing", async () => {
+  const { user, emit } = setup(() => {});
+  await user.click(button("Publish"));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Enter a template name.");
+  expect(alert).toHaveTextContent("Enter a template code.");
+  expect(alert).toHaveTextContent("Select an organization before publishing.");
+  expect(alert).toHaveTextContent("Add at least one form field.");
+  expect(alert).toHaveTextContent("Add at least one approval path.");
+  await user.type(control("Template name"), "Equipment");
+  expect(alert).not.toHaveTextContent("Enter a template name.");
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it("allows draft saving without an organization and submits the corrected design on publish", async () => {
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({
+          design: { ...purchase, organizationIds: [] },
+          revision: 1,
+        });
+      if (event === "update")
+        options?.onResult?.({ templateCode: "purchase", revision: 2 });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  await user.click(button("Save draft"));
+  await screen.findByText("Draft saved · revision 2");
+  await user.click(button("Publish"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Select an organization before publishing.",
+  );
+  expect(emit.mock.calls.map(([event]) => event)).toEqual([
+    "get",
+    "update",
+    "refresh",
+  ]);
+  await act(async () => {
+    await i18n.changeLanguage("zh-CN");
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent("发布前请选择适用组织。");
+  await chooseOption(user, control("适用组织"), "organizations · SZ");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(button("发布"));
+  await waitFor(() => expect(emit.mock.calls[3]?.[0]).toBe("publish"));
+  expect(emit.mock.calls[3][1]).toMatchObject({
+    design: purchase,
+    expectedRevision: 2,
+  });
+});
+
+it("publishes directly after building paths first, retaining field identifiers across reordering", async () => {
+  const { user, emit } = setup((event, _, options) => {
+    if (event === "publish")
+      options?.onResult?.({ version: 1, targets: [{ status: "active" }] });
+  });
+  await user.click(button("Add branch"));
+  await user.click(button("Add step"));
+  await user.click(button("Add field"));
+  await user.type(control("Field name"), "Reason");
+  await user.click(button("Add field"));
+  await chooseOption(user, screen.getAllByLabelText("Field type")[1], "Table");
+  await user.click(button("Add column"));
+  await user.type(screen.getAllByLabelText("Field name")[1], "Lines");
+  await user.type(screen.getAllByLabelText("Field name")[2], "Quantity");
+  await user.type(control("Template name"), "Purchase");
+  await user.type(control("Template code"), "purchase");
+  await chooseOption(user, control("Organization"), "organizations · SZ");
+  await user.type(control("Describe your requirements"), "adjust");
+  await user.click(button("Generate suggestion"));
+  const previous = (emit.mock.calls[0][1] as { design: Design }).design.fields;
+  await user.click(screen.getAllByRole("button", { name: "Move up" })[1]);
+  await user.click(button("Publish"));
+  expect(await screen.findByText("Version 1 is live")).toBeVisible();
+  expect(emit.mock.calls.map((call) => call[0])).toEqual([
+    "suggest",
+    "publish",
+  ]);
+  expect(emit.mock.calls[1][1]).toMatchObject({
+    requestId: expect.any(String),
+    design: {
+      fields: [previous[1], previous[0]],
+      title: "Purchase",
+      branches: [
+        { nodes: [{ selector: "direct_supervisor", mode: "single" }] },
+      ],
+    },
+  });
+  expect(emit.mock.calls[1][1]).not.toHaveProperty("expectedRevision");
+});
+
+it("saves, reloads the revision and updates without enabling unbound publication", async () => {
+  const { user, emit } = setup(
+    (event, _, o) => {
+      if (event === "get") o?.onResult?.({ design: purchase, revision: 2 });
+      if (event === "create" || event === "update")
+        o?.onResult?.({
+          templateCode: "purchase",
+          revision: event === "create" ? 1 : 3,
+        });
+    },
+    {
+      events: events.filter((e) => e !== "publish"),
+      data: { items: [{ title: "Equipment", templateCode: "purchase" }] },
+    },
+  );
+  expect(button("Publish")).toBeDisabled();
+  await user.type(control("Template name"), "Equipment");
+  await user.type(control("Template code"), "purchase");
+  await user.click(button("Save draft"));
+  await user.click(await screen.findByRole("button", { name: "New template" }));
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  expect(control("Field name")).toHaveValue("Reason");
+  expect(control("Template code")).toHaveAttribute("readonly");
+  await user.type(control("Template name"), " order");
+  await user.click(button("Save draft"));
+  expect(await screen.findByText("Draft saved · revision 3")).toBeVisible();
+  expect(emit.mock.calls.map((call) => call[0])).toEqual([
+    "create",
+    "refresh",
+    "get",
+    "update",
+    "refresh",
+  ]);
+  expect(emit.mock.calls[3][1]).toMatchObject({
+    expectedRevision: 2,
+    requestId: expect.any(String),
+    design: { ...purchase, title: "Equipment order" },
+  });
+});
+
+it("applies a whole suggestion locally, then changes only the selected branch", async () => {
+  const { user, emit } = setup((event, payload, o) => {
+    if (event === "suggest")
+      o?.onResult?.({
+        design: (payload as { branchId: string }).branchId
+          ? {
+              ...purchase,
+              title: "Ignored",
+              fields: [],
+              branches: purchase.branches.map((b) => ({ ...b, nodes: [] })),
+            }
+          : purchase,
+      });
+  });
+  await user.type(control("Describe your requirements"), "buy laptops");
+  await user.click(button("Generate suggestion"));
+  expect(control("Template name")).toHaveValue("");
+  await user.click(button("Apply suggestion"));
+  await chooseOption(user, control("Suggestion scope"), "Branch 1");
+  await user.click(button("Generate suggestion"));
+  await user.click(button("Apply suggestion"));
+  expect(emit.mock.calls.map((call) => call[0])).toEqual([
+    "suggest",
+    "suggest",
+  ]);
+  expect(emit.mock.calls[0][1]).toEqual({
+    sourceText: "buy laptops",
+    locale: "en",
+    design: blankDesign(),
+    branchId: "",
+  });
+  expect(emit.mock.calls[1][1]).toMatchObject({ branchId: "rd" });
+  await user.click(button("Publish"));
+  await waitFor(() =>
+    expect(emit.mock.calls[2][1]).toMatchObject({
+      design: {
+        ...purchase,
+        branches: [
+          { ...purchase.branches[0], nodes: [] },
+          purchase.branches[1],
+        ],
+      },
+    }),
+  );
+});
+
+it("rejects late suggestions and keeps manual drafts available after AI timeout", async () => {
+  let finish: () => void = () => {};
+  const { user, emit } = setup((event, _, o) => {
+    if (event === "suggest")
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          o?.onResult?.({ design: purchase });
+          resolve();
+        };
+      });
+  });
+  await user.type(control("Describe your requirements"), "purchase");
+  await user.click(button("Generate suggestion"));
+  await user.type(control("Template name"), "Manual");
+  await act(async () => finish());
+  expect(
+    screen.getByText("Your edits changed. Generate a new suggestion."),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Apply suggestion" })).toBeNull();
+  emit.mockImplementationOnce((_, __, o) => o?.onError?.("timeout"));
+  await user.click(button("Generate suggestion"));
+  expect(
+    screen.getByText("Generation failed. You can keep editing manually."),
+  ).toBeVisible();
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[2][1]).toMatchObject({
+      design: { title: "Manual" },
+    }),
+  );
+});
+
+it("retains content on rejection and blocks another publish after an unknown receipt", async () => {
+  const { user, emit } = setup(
+    (event, _, o) => {
+      if (event === "get") o?.onResult?.({ design: purchase, revision: 1 });
+      if (event === "publish")
+        o?.onResult?.({ targets: [{ status: "failed" }] });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  emit.mockClear();
+  await user.clear(control("Template name"));
+  await user.type(control("Template name"), "Equipment");
+  await user.click(button("Publish"));
+  expect(
+    await screen.findByText("Publishing failed. Your edits are intact."),
+  ).toBeVisible();
+  expect(control("Template name")).toHaveValue("Equipment");
+  emit.mockImplementationOnce((_, __, o) =>
+    o?.onResult?.({ targets: [{ status: "unknown" }] }),
+  );
+  await user.click(button("Publish"));
+  expect(
+    await screen.findByText(
+      "Publication status unknown. Do not publish again.",
+    ),
+  ).toBeVisible();
+  expect(button("Publish")).toBeDisabled();
+  expect(emit.mock.calls[1][1]).toEqual(emit.mock.calls[0][1]);
+});
+
+it("does not query or expose AI actions during preview", async () => {
+  const { user, emit } = setup(() => {}, { readOnly: true });
+  expect(button("Publish")).toBeDisabled();
+  expect(
+    screen.queryByRole("button", { name: "Generate suggestion" }),
+  ).toBeNull();
+  await user.click(control("Organization"));
+  expect(api.references).not.toHaveBeenCalled();
+  expect(emit).not.toHaveBeenCalled();
+});
+
+it("shows authorized department ancestors during search and saves only the selected department", async () => {
+  const items = [
+    { id: 33, label: "Sales East", code: "E01", parentId: 22 },
+    { id: 11, label: "HQ", code: "HQ" },
+    { id: 22, label: "Sales", code: "SA", parentId: 11 },
+    { id: 44, label: "Ops", code: "OPS" },
+  ];
+  api.references.mockImplementation(async ({ ids }) => ({
+    data: { items: items.filter((d) => !ids.length || ids.includes(d.id)) },
+  }));
+  const { user, emit } = setup(() => {});
+  await user.click(button("Add branch"));
+  await user.click(control("Applicant department"));
+  const leaf = await screen.findByRole("treeitem", {
+    name: "Sales East · E01",
+  });
+  expect(leaf).toHaveAttribute("aria-level", "3");
+  await user.click(button("Collapse Sales"));
+  expect(
+    screen.queryByRole("treeitem", { name: "Sales East · E01" }),
+  ).toBeNull();
+  await user.type(control("Search by department name or code"), "e01");
+  expect(screen.getByRole("treeitem", { name: "HQ · HQ" })).toBeVisible();
+  expect(screen.queryByRole("treeitem", { name: "Ops · OPS" })).toBeNull();
+  await user.keyboard("{ArrowDown}{ArrowRight}{ArrowRight}{Enter}");
+  expect(control("Applicant department")).toHaveTextContent("Sales East");
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[0][1]).toMatchObject({
+      design: { branches: [{ when: { departmentId: 33 } }] },
+    }),
+  );
+});
+
+it("keeps CC recipients scoped to each branch outside the workflow and node selector", async () => {
+  const { user } = setup(() => {});
+  await user.click(button("Add branch"));
+  await user.click(button("Add CC recipient"));
+  await chooseOption(user, control("CC recipient"), "accounts · SZ");
+  expect(screen.queryByRole("button", { name: "CC recipient" })).toBeNull();
+  expect(control("Selected node")).toHaveTextContent("Applicant");
+  await user.click(button("Add branch"));
+  expect(screen.queryByLabelText("CC recipient")).toBeNull();
+  await user.click(button("Branch 1"));
+  expect(await screen.findByLabelText("CC recipient")).toHaveValue(
+    "accounts · SZ",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Clear CC recipient" }),
+  ).toBeNull();
+  await user.click(button("Remove CC recipient"));
+  expect(screen.queryByLabelText("CC recipient")).toBeNull();
+});
+
+it("searches authorized references and submits stable IDs, never typed text", async () => {
+  const { user, emit } = setup(() => {});
+  await user.click(button("Add branch"));
+  await user.click(control("Applicant department"));
+  await user.click(
+    await screen.findByRole("treeitem", { name: "departments · SZ" }),
+  );
+  await user.type(control("Organization"), "SZ");
+  await waitFor(() =>
+    expect(api.references).toHaveBeenCalledWith(
+      { source: "organizations", search: "SZ", ids: [] },
+      expect.any(AbortSignal),
+    ),
+  );
+  await user.click(
+    await screen.findByRole("option", { name: "organizations · SZ" }),
+  );
+  await user.click(button("Add step"));
+  await chooseOption(user, control("Approver type"), "IAM role");
+  await chooseOption(user, control("Role"), "roles · SZ");
+  await chooseOption(user, control("Approval mode"), "All");
+  await user.click(button("Add CC recipient"));
+  await chooseOption(user, control("CC recipient"), "accounts · SZ");
+  expect(screen.queryByRole("button", { name: "CC recipient" })).toBeNull();
+  expect(control("Approval mode")).toHaveTextContent("All");
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[0][1]).toMatchObject({
+      design: {
+        organizationIds: [11],
+        branches: [
+          {
+            when: { organizationId: 11, departmentId: 11 },
+            nodes: [
+              {
+                selector: "iam_role",
+                roleId: 11,
+                mode: "all",
+                scope: "applicant_organization",
+              },
+            ],
+            cc: [{ selector: "account", accountId: 11 }],
+          },
+        ],
+      },
+    }),
+  );
+});
+
+it("requires AI and directory permissions independently of draft access", async () => {
+  api.permissions = ["approval.template.create"];
+  const { user } = setup(() => {});
+  expect(button("Save draft")).toBeEnabled();
+  expect(
+    screen.queryByRole("button", { name: "Generate suggestion" }),
+  ).toBeNull();
+  await user.click(control("Organization"));
+  expect(api.references).not.toHaveBeenCalled();
+});
+
+it("keeps choice settings, members and sequential approvers in the same draft", async () => {
+  const { user, emit } = setup(() => {});
+  await user.click(button("Single choice"));
+  await user.click(button("Add option"));
+  await user.type(control("Option name"), "Air");
+  await user.click(button("Control library"));
+  await user.click(button("Member"));
+  await user.click(button("Add branch"));
+  await user.click(button("Add step"));
+  await chooseOption(user, control("Approver type"), "Multiple members");
+  await user.click(button("Add member"));
+  await chooseOption(user, control("Approval mode"), "Sequential");
+  await user.click(button("Add CC recipient"));
+  await user.click(await screen.findByRole("button", { name: "Step 1" }));
+  expect(control("Approval mode")).toHaveTextContent("Sequential");
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[0][1]).toMatchObject({
+      design: {
+        fields: [
+          {
+            type: "single",
+            options: [{ label: "Air", key: expect.any(String) }],
+          },
+          { type: "member" },
+        ],
+        branches: [
+          {
+            nodes: [
+              {
+                selector: "multi_account",
+                mode: "sequential",
+                members: [{ accountId: 0 }],
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+});

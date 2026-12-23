@@ -25,6 +25,7 @@ export type DiagramWhen = {
 };
 
 export type DiagramNode = {
+  display?: { title: string; subtitle: string; badge: string };
   id: string;
   kind: "start" | "end" | "step" | "agent" | "poll";
   capability?: string;
@@ -157,12 +158,14 @@ export function buildWorkflow(
     id: node.id,
     data: {
       title:
-        node.kind === "start"
+        node.display?.title ??
+        (node.kind === "start"
           ? t("graph.start")
           : node.kind === "end"
             ? t("graph.end")
-            : node.id,
+            : node.id),
       subtitle:
+        node.display?.subtitle ??
         node.capability ??
         (node.kind === "agent"
           ? t("graph.agent")
@@ -170,9 +173,10 @@ export function buildWorkflow(
             ? t("graph.poll")
             : ""),
       kindLabel:
-        node.kind === "start" || node.kind === "end"
+        node.display?.badge ??
+        (node.kind === "start" || node.kind === "end"
           ? ""
-          : t(`kind.${node.kind}`),
+          : t(`kind.${node.kind}`)),
       condition: node.when ? `= ${caseText(node.when.equals)}` : "",
       kind: node.kind,
       done: done.has(node.id),
@@ -201,6 +205,7 @@ export function WorkflowGraph({
   selectedEdge,
   onSelectEdge,
   onAdd,
+  insertOnly = false,
   direction: suppliedDirection,
   onDirectionChange,
   onRemove,
@@ -211,6 +216,7 @@ export function WorkflowGraph({
   onSelect?: (id: string) => void;
   selectedEdge?: string;
   onSelectEdge?: (id: string) => void;
+  insertOnly?: boolean;
   onAdd?: (request: AddRequest) => void;
   direction?: "TB" | "LR";
   onDirectionChange?: (direction: "TB" | "LR") => void;
@@ -303,7 +309,10 @@ export function WorkflowGraph({
         y: 0,
         data: node.data,
         tools:
-          editable && node.data.kind !== "start" && node.data.kind !== "end"
+          editable &&
+          !insertOnly &&
+          node.data.kind !== "start" &&
+          node.data.kind !== "end"
             ? (direction === "TB"
                 ? (["left", "right"] as const)
                 : (["top", "bottom"] as const)
@@ -458,7 +467,7 @@ export function WorkflowGraph({
       canvas.dispose();
       graph.current = null;
     };
-  }, [diagram, t, direction, editable]);
+  }, [diagram, t, direction, editable, insertOnly]);
 
   useEffect(() => {
     const canvas = graph.current;

@@ -1,0 +1,50 @@
+# 仅用于 A01 离线样例。文件路径为虚构占位符，不包含真实密钥。
+approval:
+  timezone: Asia/Shanghai
+  callback_addr: "127.0.0.1:18082"
+  connections:
+    - key: sz-wecom
+      revision: 3
+      provider: wecom
+      tenant: tenant-demo
+      organization_ids: [11]
+      corp_id: example-sz
+      agent_id: "1000011"
+      secret_file: /run/secrets/approval/sz-app
+      callback:
+        path: /callbacks/approval/sz-wecom
+        token_file: /run/secrets/approval/sz-token
+        encoding_aes_key_file: /run/secrets/approval/sz-aes
+      account_userids:
+        "201": u201
+        "205": u205
+        "206": u206
+        "207": u207
+        "208": u208
+        "209": u209
+        "210": u210
+        "211": u211
+        "212": u212
+        "213": u213
+      department_ids:
+        "101": "3101"
+        "102": "3102"
+        "103": "3103"
+    - key: su-wecom
+      revision: 1
+      provider: wecom
+      tenant: tenant-suzhou
+      organization_ids: [12]
+      corp_id: example-su
+      agent_id: "1000012"
+      secret_file: /run/secrets/approval/su-app
+      callback:
+        path: /callbacks/approval/su-wecom
+        token_file: /run/secrets/approval/su-token
+        encoding_aes_key_file: /run/secrets/approval/su-aes
+      account_userids:
+        "401": u401
+        "402": u402
+        "403": u403
+      department_ids:
+        "401": "4401"

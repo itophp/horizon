@@ -1,0 +1,602 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Horizon Approval A01 v1.0.0",
+  "description": "离线采购契约与演示配置。不是线上 API、全量控件白名单或生产业务校验规则。",
+  "oneOf": [
+    { "$ref": "#/definitions/Purchase" },
+    { "$ref": "#/definitions/Config" }
+  ],
+  "definitions": {
+    "Config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "approval" ],
+      "properties": {
+        "approval": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "connections" ],
+          "properties": {
+            "timezone": { "type": "string" },
+            "callback_addr": { "type": "string" },
+            "connections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [ "key", "revision", "provider", "tenant", "organization_ids", "corp_id", "agent_id", "secret_file", "callback", "account_userids", "department_ids" ],
+                "properties": {
+                  "key": { "type": "string" },
+                  "revision": { "type": "integer" },
+                  "provider": { "const": "wecom" },
+                  "tenant": { "type": "string" },
+                  "organization_ids": {
+                    "type": "array",
+                    "items": { "type": "integer" }
+                  },
+                  "corp_id": { "type": "string" },
+                  "agent_id": { "type": "string" },
+                  "secret_file": { "type": "string" },
+                  "callback": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [ "path", "token_file", "encoding_aes_key_file" ],
+                    "properties": {
+                      "path": { "type": "string" },
+                      "token_file": { "type": "string" },
+                      "encoding_aes_key_file": { "type": "string" }
+                    }
+                  },
+                  "account_userids": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  },
+                  "department_ids": {
+                    "type": "object",
+                    "additionalProperties": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "FixtureDirectory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "tenant", "organizationId", "name", "departments", "memberships", "reports", "grants" ],
+      "properties": {
+        "tenant": { "type": "string" },
+        "organizationId": { "type": "integer" },
+        "name": { "type": "string" },
+        "departments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "id", "name" ],
+            "properties": {
+              "id": { "type": "integer" },
+              "name": { "type": "string" },
+              "parentId": { "type": "integer" },
+              "managerId": { "type": "integer" }
+            }
+          }
+        },
+        "memberships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "accountId", "departmentId" ],
+            "properties": {
+              "accountId": { "type": "integer" },
+              "departmentId": { "type": "integer" }
+            }
+          }
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "accountId", "departmentId", "supervisorId" ],
+            "properties": {
+              "accountId": { "type": "integer" },
+              "departmentId": { "type": "integer" },
+              "supervisorId": { "type": "integer" }
+            }
+          }
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "accountId", "roleId", "status" ],
+            "properties": {
+              "accountId": { "type": "integer" },
+              "roleId": { "type": "integer" },
+              "status": {
+                "enum": [ "active", "expired", "revoked" ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "SimpleField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "key", "label", "required", "type" ],
+      "properties": {
+        "key": { "type": "string" },
+        "label": { "type": "string" },
+        "required": { "type": "boolean" },
+        "type": {
+          "enum": [ "text", "number", "money", "date", "file" ]
+        }
+      }
+    },
+    "Field": {
+      "oneOf": [
+        { "$ref": "#/definitions/SimpleField" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "key", "label", "required", "type", "children" ],
+          "properties": {
+            "key": { "type": "string" },
+            "label": { "type": "string" },
+            "required": { "type": "boolean" },
+            "type": { "const": "table" },
+            "children": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/SimpleField" }
+            }
+          }
+        }
+      ]
+    },
+    "Node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "selector", "mode" ],
+          "properties": {
+            "selector": {
+              "enum": [ "direct_supervisor", "department_manager", "parent_department_manager", "organization_manager" ]
+            },
+            "mode": {
+              "enum": [ "single", "any", "all" ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "selector", "mode", "roleId", "scope" ],
+          "properties": {
+            "selector": { "const": "iam_role" },
+            "mode": {
+              "enum": [ "single", "any", "all" ]
+            },
+            "roleId": { "type": "integer" },
+            "scope": { "const": "applicant_organization" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "selector", "mode", "accountId" ],
+          "properties": {
+            "selector": { "const": "account" },
+            "mode": { "const": "single" },
+            "accountId": { "type": "integer" }
+          }
+        }
+      ]
+    },
+    "Branch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "id", "when", "nodes", "cc" ],
+      "properties": {
+        "id": { "type": "string" },
+        "when": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "organizationId", "departmentId" ],
+          "properties": {
+            "organizationId": { "type": "integer" },
+            "departmentId": { "type": "integer" }
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Node" }
+        },
+        "cc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "selector", "accountId" ],
+            "properties": {
+              "selector": { "const": "account" },
+              "accountId": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "Design": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "templateCode", "title", "organizationIds", "fields", "branches" ],
+      "properties": {
+        "templateCode": { "type": "string" },
+        "title": { "type": "string" },
+        "organizationIds": {
+          "type": "array",
+          "items": { "type": "integer" }
+        },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Field" }
+        },
+        "branches": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Branch" }
+        }
+      }
+    },
+    "PublishInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "requestId", "design" ],
+      "properties": {
+        "requestId": { "type": "string" },
+        "expectedRevision": { "type": "integer" },
+        "design": { "$ref": "#/definitions/Design" }
+      }
+    },
+    "PublishOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "templateCode", "version", "targets" ],
+      "properties": {
+        "templateCode": { "type": "string" },
+        "version": { "type": "integer" },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "organizationId", "status" ],
+            "properties": {
+              "organizationId": { "type": "integer" },
+              "status": {
+                "enum": [ "active", "failed", "unknown" ]
+              },
+              "reasonCode": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "Binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "templateCode", "version", "connectionKey", "configRevision", "externalTemplateId", "fieldIds" ],
+      "properties": {
+        "templateCode": { "type": "string" },
+        "version": { "type": "integer" },
+        "connectionKey": { "type": "string" },
+        "configRevision": { "type": "integer" },
+        "externalTemplateId": { "type": "string" },
+        "fieldIds": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "PurchaseValues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "purpose", "items", "quote" ],
+      "properties": {
+        "purpose": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "rowId", "name", "quantity", "unitPrice" ],
+            "properties": {
+              "rowId": { "type": "string" },
+              "name": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unitPrice": {
+                "type": "string",
+                "pattern": "^-?[0-9]+\\.[0-9]{2}$"
+              }
+            }
+          }
+        },
+        "delivery": { "type": "string" },
+        "quote": {
+          "type": "array",
+          "items": { "type": "integer" }
+        }
+      }
+    },
+    "Draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "templateCode", "version", "draftId", "revision", "values" ],
+      "properties": {
+        "templateCode": { "type": "string" },
+        "version": { "type": "integer" },
+        "draftId": { "type": "string" },
+        "revision": { "type": "integer" },
+        "values": { "$ref": "#/definitions/PurchaseValues" }
+      }
+    },
+    "PreviewInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "draftId", "expectedRevision", "departmentId" ],
+      "properties": {
+        "draftId": { "type": "string" },
+        "expectedRevision": { "type": "integer" },
+        "departmentId": { "type": "integer" }
+      }
+    },
+    "Preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "draftId", "expectedRevision", "templateCode", "version", "previewId", "departmentId", "branchId", "nodes", "ccAccountIds", "total" ],
+      "properties": {
+        "draftId": { "type": "string" },
+        "expectedRevision": { "type": "integer" },
+        "templateCode": { "type": "string" },
+        "version": { "type": "integer" },
+        "previewId": { "type": "string" },
+        "departmentId": { "type": "integer" },
+        "branchId": { "type": "string" },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "mode", "accountIds" ],
+            "properties": {
+              "mode": {
+                "enum": [ "single", "any", "all" ]
+              },
+              "accountIds": {
+                "type": "array",
+                "items": { "type": "integer" }
+              }
+            }
+          }
+        },
+        "ccAccountIds": {
+          "type": "array",
+          "items": { "type": "integer" }
+        },
+        "total": {
+          "type": "string",
+          "pattern": "^-?[0-9]+\\.[0-9]{2}$"
+        }
+      }
+    },
+    "SubmitInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "draftId", "expectedRevision", "previewId", "requestId" ],
+      "properties": {
+        "draftId": { "type": "string" },
+        "expectedRevision": { "type": "integer" },
+        "previewId": { "type": "string" },
+        "requestId": { "type": "string" }
+      }
+    },
+    "SubmitOutput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "instanceId", "submissionStatus", "externalNo" ],
+          "properties": {
+            "instanceId": { "type": "string" },
+            "submissionStatus": { "const": "accepted" },
+            "externalNo": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "instanceId", "submissionStatus" ],
+          "properties": {
+            "instanceId": { "type": "string" },
+            "submissionStatus": {
+              "enum": [ "queued", "sending", "failed", "unknown" ]
+            },
+            "reasonCode": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "ChannelKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "tenant", "connectionKey", "externalNo" ],
+      "properties": {
+        "tenant": { "type": "string" },
+        "connectionKey": { "type": "string" },
+        "externalNo": { "type": "string" }
+      }
+    },
+    "Instance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "templateCode", "version", "instanceId", "applicantId", "departmentId", "externalNo", "submittedAt", "submissionStatus", "businessStatus", "channelStatus", "syncStatus", "syncedAt", "values", "nodes", "ccAccountIds", "comments", "attachments" ],
+      "properties": {
+        "templateCode": { "type": "string" },
+        "version": { "type": "integer" },
+        "instanceId": { "type": "string" },
+        "applicantId": { "type": "integer" },
+        "departmentId": { "type": "integer" },
+        "externalNo": { "type": "string" },
+        "submittedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "submissionStatus": { "const": "accepted" },
+        "businessStatus": {
+          "enum": [ "pending", "approved", "rejected", "canceled", "revoked", "deleted", "paid", "other" ]
+        },
+        "channelStatus": { "type": "integer" },
+        "syncStatus": {
+          "enum": [ "pending", "synced", "partial", "denied", "failed" ]
+        },
+        "syncedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "values": { "$ref": "#/definitions/PurchaseValues" },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "id", "mode", "participants" ],
+            "properties": {
+              "id": { "type": "string" },
+              "mode": {
+                "enum": [ "single", "any", "all" ]
+              },
+              "participants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [ "accountId", "status" ],
+                  "properties": {
+                    "accountId": { "type": "integer" },
+                    "status": { "type": "string" },
+                    "time": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                    },
+                    "opinion": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ccAccountIds": {
+          "type": "array",
+          "items": { "type": "integer" }
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "id", "authorId", "time", "text" ],
+            "properties": {
+              "id": { "type": "string" },
+              "authorId": { "type": "integer" },
+              "time": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "text": { "type": "string" }
+            }
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "id", "origin", "sourceRef", "name" ],
+            "properties": {
+              "id": { "type": "string" },
+              "origin": {
+                "enum": [ "form", "row", "opinion", "comment" ]
+              },
+              "sourceRef": { "type": "string" },
+              "name": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "Purchase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "contractVersion", "fixtureOnly", "clock", "trustedContext", "directory", "publishInput", "publishOutput", "binding", "draft", "scenarios", "submitInput", "submitOutput", "correlation", "otherTenant", "expectedInstance" ],
+      "properties": {
+        "contractVersion": { "const": "1.0.0" },
+        "fixtureOnly": { "const": true },
+        "clock": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "trustedContext": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "tenant", "accountId" ],
+          "properties": {
+            "tenant": { "type": "string" },
+            "accountId": { "type": "integer" }
+          }
+        },
+        "directory": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/FixtureDirectory" }
+        },
+        "publishInput": { "$ref": "#/definitions/PublishInput" },
+        "publishOutput": { "$ref": "#/definitions/PublishOutput" },
+        "binding": { "$ref": "#/definitions/Binding" },
+        "draft": { "$ref": "#/definitions/Draft" },
+        "scenarios": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [ "input", "expected" ],
+            "properties": {
+              "input": { "$ref": "#/definitions/PreviewInput" },
+              "expected": { "$ref": "#/definitions/Preview" }
+            }
+          }
+        },
+        "submitInput": { "$ref": "#/definitions/SubmitInput" },
+        "submitOutput": { "$ref": "#/definitions/SubmitOutput" },
+        "correlation": { "$ref": "#/definitions/ChannelKey" },
+        "otherTenant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "tenant", "connectionKey", "externalNo", "instanceId", "applicantId", "departmentId" ],
+          "properties": {
+            "tenant": { "type": "string" },
+            "connectionKey": { "type": "string" },
+            "externalNo": { "type": "string" },
+            "instanceId": { "type": "string" },
+            "applicantId": { "type": "integer" },
+            "departmentId": { "type": "integer" }
+          }
+        },
+        "expectedInstance": { "$ref": "#/definitions/Instance" }
+      }
+    }
+  }
+}

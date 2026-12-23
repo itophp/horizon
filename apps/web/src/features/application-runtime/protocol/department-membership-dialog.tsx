@@ -10,6 +10,7 @@ import {
 } from "@/features/identity/shared";
 import type { ComponentRendererProps } from "./component-registry";
 import type { ProtocolRecord } from "./types";
+import { AccountReference } from "./directory-reference";
 
 function belongsTo(account: ProtocolRecord, department: ProtocolRecord) {
   return (
@@ -26,6 +27,8 @@ export function DepartmentMembershipDialog({
   options,
   canAdd,
   canRemove,
+  canSetSupervisor,
+  supervisors,
   emit,
   onClose,
 }: {
@@ -34,6 +37,8 @@ export function DepartmentMembershipDialog({
   options: ProtocolRecord[];
   canAdd: boolean;
   canRemove: boolean;
+  canSetSupervisor: boolean;
+  supervisors: ProtocolRecord[];
   emit: ComponentRendererProps["emit"];
   onClose: () => void;
 }) {
@@ -47,6 +52,11 @@ export function DepartmentMembershipDialog({
     null,
   );
   const byAccount = owner === "account";
+  const [edit, setEdit] = useState<{
+    id: number;
+    supervisor: number;
+    initial: number;
+  }>();
   const matches = options
     .map((option) => {
       const name = String(
@@ -68,14 +78,28 @@ export function DepartmentMembershipDialog({
       ),
     );
 
-  async function change(id: number, remove: boolean) {
-    if (running.current || (remove ? !canRemove : !canAdd)) return;
+  async function change(id: number, remove: boolean, supervisor?: number) {
+    if (
+      running.current ||
+      (supervisor !== undefined
+        ? !canSetSupervisor
+        : remove
+          ? !canRemove
+          : !canAdd)
+    )
+      return;
     running.current = true;
     setPending(true);
     setError(undefined);
-    const action = remove ? "removeMembership" : "addMembership";
-    if (retry.current?.action !== action || retry.current.id !== id) {
-      retry.current = { action, id, key: crypto.randomUUID() };
+    const action =
+      supervisor !== undefined
+        ? "setSupervisor"
+        : remove
+          ? "removeMembership"
+          : "addMembership";
+    const intent = JSON.stringify([action, supervisor]);
+    if (retry.current?.action !== intent || retry.current.id !== id) {
+      retry.current = { action: intent, id, key: crypto.randomUUID() };
     }
     try {
       await emit(
@@ -83,6 +107,9 @@ export function DepartmentMembershipDialog({
         {
           accountId: byAccount ? record.id : id,
           departmentId: byAccount ? id : record.id,
+          ...(supervisor !== undefined
+            ? { supervisorAccountId: supervisor }
+            : {}),
           requestId: retry.current.key,
         },
         {
@@ -90,6 +117,7 @@ export function DepartmentMembershipDialog({
             if (status === "succeeded") {
               retry.current = null;
               setConfirmId(undefined);
+              setEdit(undefined);
             }
           },
           onError: (code, cause?: ApiError) =>
@@ -158,6 +186,71 @@ export function DepartmentMembershipDialog({
                         </small>
                       )}
                     </div>
+                    {assigned &&
+                      canSetSupervisor &&
+                      confirmId !== id &&
+                      (edit?.id === id ? (
+                        <div className="flex w-full flex-wrap items-center gap-2">
+                          <AccountReference
+                            label={t("admin:departmentAssignments.supervisor")}
+                            id={edit.supervisor}
+                            disabled={pending}
+                            onChange={(supervisor) =>
+                              setEdit({ ...edit, supervisor })
+                            }
+                          />
+                          <Button
+                            type="button"
+                            disabled={
+                              pending || edit.supervisor === edit.initial
+                            }
+                            size="sm"
+                            onClick={() =>
+                              void change(id, false, edit.supervisor)
+                            }
+                          >
+                            {t("admin:departmentAssignments.saveSupervisor")}
+                          </Button>
+                          <Button
+                            type="button"
+                            disabled={pending}
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t(
+                              "admin:departmentAssignments.cancelSupervisor",
+                            )}
+                            onClick={() => setEdit(undefined)}
+                          >
+                            <X />
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={pending}
+                          aria-label={t(
+                            "admin:departmentAssignments.assignSupervisor",
+                            { name },
+                          )}
+                          onClick={() => {
+                            const current = supervisors.find(
+                              (s) =>
+                                Number(s.departmentId) ===
+                                  Number(byAccount ? id : record.id) &&
+                                Number(s.accountId) ===
+                                  Number(byAccount ? record.id : id),
+                            );
+                            const initial =
+                              Number(current?.supervisorAccountId) || 0;
+                            setEdit({ id, initial, supervisor: initial });
+                            setConfirmId(undefined);
+                          }}
+                        >
+                          {t("admin:departmentAssignments.supervisor")}
+                        </Button>
+                      ))}
                     {assigned && canRemove && confirmId === id ? (
                       <div className="flex flex-wrap gap-1">
                         <Button
@@ -182,7 +275,8 @@ export function DepartmentMembershipDialog({
                         </Button>
                       </div>
                     ) : assigned ? (
-                      canRemove && (
+                      canRemove &&
+                      edit?.id !== id && (
                         <Button
                           type="button"
                           size="sm"

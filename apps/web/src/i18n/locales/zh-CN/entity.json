@@ -1,4 +1,34 @@
 {
+  "approval_template": {
+    "label": "审批模板"
+  },
+  "approval_template_version": {
+    "label": "审批模板版本"
+  },
+  "approval_publication": {
+    "label": "审批发布记录"
+  },
+  "approval_preview": {
+    "label": "审批路径预览"
+  },
+  "approval_draft": {
+    "label": "审批申请草稿"
+  },
+  "approval_instance": {
+    "label": "审批实例"
+  },
+  "approval_submission": {
+    "label": "审批提单"
+  },
+  "approval_upload_field": {
+    "label": "审批上传附件栏"
+  },
+  "approval_attachment": {
+    "label": "审批附件"
+  },
+  "approval_inbox": {
+    "label": "审批回调收件箱"
+  },
   "ai_conversation": {
     "label": "AI 会话"
   },
@@ -73,6 +103,12 @@
   },
   "membership_invitation": {
     "label": "成员邀请"
+  },
+  "identity_department_manager": {
+    "label": "部门负责人"
+  },
+  "identity_assignment_supervisor": {
+    "label": "任职直属上级"
   },
   "identity_binding": {
     "label": "身份绑定"

@@ -15,6 +15,7 @@ import (
 
 type structureService struct {
 	iam  *iam.Service
+	tx   pgx.Tx
 	repo *structureRepository
 }
 
@@ -33,14 +34,15 @@ type organizationInput struct {
 
 // departmentInput is the reviewed payload of department creation and update.
 type departmentInput struct {
-	ID             int64
-	Name           string
-	Code           string
-	OrganizationID int64
-	ParentID       int64
-	Manager        string
-	Status         string
-	Description    string
+	ID               int64
+	Name             string
+	Code             string
+	OrganizationID   int64
+	ParentID         int64
+	Manager          string
+	ManagerAccountID *int64
+	Status           string
+	Description      string
 }
 
 func (s *structureService) permanentDepartmentAuthority(ctx context.Context, id, parent, org int64) error {
@@ -141,6 +143,9 @@ func (s *structureService) CreateDepartment(ctx context.Context, payload *depart
 		return nil, err
 	}
 	record, err := s.repo.createDepartment(ctx, scope, payload)
+	if err == nil && payload.ManagerAccountID != nil {
+		return record, s.setManager(ctx, scope.TenantID, record.ID, *payload.ManagerAccountID)
+	}
 	return record, iam.MapStorageError(err)
 }
 func (s *structureService) UpdateDepartment(ctx context.Context, payload *departmentInput) (*genidentity.DepartmentRecord, error) {
@@ -166,7 +171,11 @@ func (s *structureService) UpdateDepartment(ctx context.Context, payload *depart
 	if err = s.validateDepartment(ctx, p, payload.ID, payload.OrganizationID, payload.ParentID, payload.Status); err != nil {
 		return nil, err
 	}
+	payload.Manager = old.Manager
 	record, err := s.repo.updateDepartment(ctx, scope, payload.ID, payload)
+	if err == nil && payload.ManagerAccountID != nil {
+		return record, s.setManager(ctx, scope.TenantID, record.ID, *payload.ManagerAccountID)
+	}
 	return record, iam.MapStorageError(err)
 }
 func (s *structureService) DeleteDepartment(ctx context.Context, payload *structureDeleteInput) error {
