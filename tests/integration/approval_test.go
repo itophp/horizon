@@ -20,7 +20,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	ctx := t.Context()
 	const installation = "builtin:approval"
 	var revision int64
-	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.2.1"})
+	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.3.0"})
 	if err := h.pool.QueryRow(ctx, "SELECT revision FROM runtime_installations WHERE tenant_id='tenant-a' AND plugin_id=$1", installation).Scan(&revision); err != nil {
 		t.Fatal(err)
 	}

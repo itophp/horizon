@@ -43,7 +43,7 @@ function mount(element: React.ReactNode, path = "/ai-settings?tab=agents") {
   );
 }
 
-it("selects more than 24 capabilities using the permission modules", async () => {
+it("publishes long instructions and more than 24 capabilities selected by module", async () => {
   await changeLanguage("en", false);
   const emit = vi.fn().mockResolvedValue(true);
   const records = Array.from({ length: 31 }, (_, index) => ({
@@ -88,10 +88,9 @@ it("selects more than 24 capabilities using the permission modules", async () =>
   const dialog = screen.getByRole("dialog");
   expect(within(dialog).queryByLabelText("Agent ID")).not.toBeInTheDocument();
   await user.type(within(dialog).getByLabelText("Agent name"), "Blockers");
-  await user.type(
-    within(dialog).getByLabelText("Instructions"),
-    "Look for blockers",
-  );
+  const instruction = "查".repeat(4000) + "结尾";
+  await user.click(within(dialog).getByLabelText("Instructions"));
+  await user.paste(instruction);
   await user.click(
     within(dialog).getByRole("radio", { name: "Select capabilities" }),
   );
@@ -123,7 +122,7 @@ it("selects more than 24 capabilities using the permission modules", async () =>
     {
       baseRevision: 9,
       name: "Blockers",
-      instruction: "Look for blockers",
+      instruction,
       tools: expect.arrayContaining(
         [...tasks, ...records].map((item) => item.name + "@" + item.version),
       ),

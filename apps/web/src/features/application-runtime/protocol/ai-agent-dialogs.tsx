@@ -99,7 +99,6 @@ export function AgentPublishForm({
           name="instruction"
           defaultValue={agent?.instruction}
           required
-          maxLength={4000}
           rows={4}
         />
       </div>

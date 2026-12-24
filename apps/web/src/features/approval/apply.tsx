@@ -1,9 +1,19 @@
-import { useState } from "react";
+import { RuntimeRouteParams } from "@/features/application-runtime/route-params";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Check, Plus, RefreshCw, Save, Send, Sparkles } from "lucide-react";
+import {
+  Check,
+  Eye,
+  FileText,
+  Plus,
+  RefreshCw,
+  Save,
+  Send,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -92,16 +102,34 @@ const suggestion = z.object({
 export function ApprovalApplicationForm(runtime: RuntimeProps) {
   const key = useWorkspaceKey(runtime);
   const { t } = useTranslation("approval");
+  const { versionId } = useContext(RuntimeRouteParams);
   const result = available.safeParse(runtime.data);
   if (!result.success)
     return <p role="status">{t(runtime.data == null ? "busy" : "invalid")}</p>;
-  return <Apply key={key} runtime={runtime} templates={result.data.items} />;
+
+  const templates = result.data.items;
+  const initial = templates.find((item) => String(item.id) === versionId);
+  if (versionId && versionId !== "suggest" && !initial)
+    return <p role="alert">{t("templateChanged")}</p>;
+  return (
+    <Apply
+      key={JSON.stringify([key, versionId])}
+      runtime={runtime}
+      templates={templates}
+      initial={initial}
+      routed={!!versionId}
+    />
+  );
 }
 
 function Apply({
   runtime,
   templates,
+  initial,
+  routed,
 }: {
+  initial?: Template;
+  routed: boolean;
   runtime: RuntimeProps;
   templates: Template[];
 }) {
@@ -117,7 +145,7 @@ function Apply({
     defaultValues: { values: {} as Values },
   });
   const values = useWatch({ control, name: "values" }) as Values;
-  const [selected, setSelected] = useState<number>();
+  const [selected, setSelected] = useState(initial?.id);
   const [department, setDepartment] = useState<number>();
   const [draft, setDraft] = useState<z.infer<typeof record>>();
   const [path, setPath] = useState<z.infer<typeof preview>>();
@@ -250,32 +278,35 @@ function Apply({
   const panel = "space-y-4 rounded-2xl border bg-card p-5";
   return (
     <div className="mx-auto w-full max-w-[880px] space-y-5 pb-12">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">{t("applyTitle")}</h2>
-        <div className="flex flex-wrap gap-2">
-          {can("mine", "approval.instance.list") && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!!busy}
-              onClick={() => void runtime.emit("mine")}
-            >
-              {t("instancesTitle")}
-            </Button>
-          )}
-          {can("reload", "approval.template.available") && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!!busy || isDirty || !!path}
-              onClick={() => void runtime.emit("reload")}
-            >
-              <RefreshCw />
-              {t("reloadTemplates")}
-            </Button>
-          )}
-        </div>
-      </header>
+      {!routed && (
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold">{t("applyTitle")}</h2>
+          <div className="flex flex-wrap gap-2">
+            {can("mine", "approval.instance.list") && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!!busy}
+                onClick={() => void runtime.emit("mine")}
+              >
+                <FileText />
+                {t("instancesTitle")}
+              </Button>
+            )}
+            {can("reload", "approval.template.available") && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!!busy || isDirty || !!path}
+                onClick={() => void runtime.emit("reload")}
+              >
+                <RefreshCw />
+                {t("reloadTemplates")}
+              </Button>
+            )}
+          </div>
+        </header>
+      )}
       {!templates.length && <div className={panel}>{t("noTemplates")}</div>}
       {!finished && !!templates.length && (
         <fieldset className="min-w-0 space-y-5" disabled={locked}>
@@ -327,6 +358,7 @@ function Apply({
                       change({ ...approved, ...values });
                     }}
                   >
+                    <Check />
                     {t("fillMissing")}
                   </Button>
                 </div>
@@ -338,22 +370,29 @@ function Apply({
           )}
           <div className={panel}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <p className="text-sm font-medium">{t("template")}</p>
-                <ChoiceSelect
-                  aria-label={t("template")}
-                  placeholder={t("selectTemplate")}
-                  disabled={isDirty || locked}
-                  value={selected ? String(selected) : null}
-                  options={templates.map((item) => ({
-                    value: String(item.id),
-                    label: item.title,
-                  }))}
-                  onChange={(id) =>
-                    switchTo(templates.find((item) => item.id === Number(id)))
-                  }
-                />
-              </div>
+              {routed && current ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">{t("template")}</p>
+                  <h2 className="break-words font-semibold">{current.title}</h2>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">{t("template")}</p>
+                  <ChoiceSelect
+                    aria-label={t("template")}
+                    placeholder={t("selectTemplate")}
+                    disabled={isDirty || locked}
+                    value={selected ? String(selected) : null}
+                    options={templates.map((item) => ({
+                      value: String(item.id),
+                      label: item.title,
+                    }))}
+                    onChange={(id) =>
+                      switchTo(templates.find((item) => item.id === Number(id)))
+                    }
+                  />
+                </div>
+              )}
               {current && (
                 <div className="space-y-2">
                   <p className="text-sm font-medium">{t("department")}</p>
@@ -390,9 +429,11 @@ function Apply({
               )}
             {current && (
               <>
-                <h3 className="border-t pt-4 text-base font-semibold">
-                  {current.title}
-                </h3>
+                {!routed && (
+                  <h3 className="border-t pt-4 text-base font-semibold">
+                    {current.title}
+                  </h3>
+                )}
                 {evaluation.pending && (
                   <p role="status">{t("rule.evaluating")}</p>
                 )}
@@ -476,6 +517,7 @@ function Apply({
                       })
                     }
                   >
+                    <Eye />
                     {t("preview")}
                   </Button>
                 </div>
@@ -574,6 +616,10 @@ function Apply({
               type="button"
               variant="outline"
               onClick={() => {
+                if (routed) {
+                  void runtime.emit("another");
+                  return;
+                }
                 switchTo();
                 void runtime.emit("reload");
               }}

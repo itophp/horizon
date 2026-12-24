@@ -1,6 +1,7 @@
+import { RuntimeRouteParams } from "@/features/application-runtime/route-params";
 import { AlertCircle, Plus, Save, Send } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -35,17 +36,26 @@ import { useTemplateEvents } from "./use-template-events";
 import { Explanation } from "./runtime-actions";
 
 const list = z.object({
-  items: z.array(z.object({ title: z.string(), templateCode: z.string() })),
+  items: z.array(
+    z.object({
+      id: z.number().optional(),
+      title: z.string(),
+      templateCode: z.string(),
+    }),
+  ),
 });
 
 export function ApprovalTemplateEditor(props: ComponentRendererProps) {
   const session = useSession();
+  const { templateId } = useContext(RuntimeRouteParams);
+  const { t } = useTranslation("approval");
   const identity = [
     session.tenantId,
     session.account.id,
     session.identityBindingId,
     session.authorizationVersion,
     props.readOnly,
+    templateId,
   ].join(":");
   const allowed = props.events?.filter(
     (event) =>
@@ -54,10 +64,29 @@ export function ApprovalTemplateEditor(props: ComponentRendererProps) {
       (!["suggest", "describe"].includes(event) ||
         session.permissions.includes("assistant:use")),
   );
-  return <Editor key={identity} {...props} events={allowed} />;
+  const editing = templateId && templateId !== "new";
+  const code = editing
+    ? list
+        .safeParse(props.data)
+        .data?.items.find((item) => String(item.id) === templateId)
+        ?.templateCode
+    : undefined;
+  if (editing && (!code || !allowed?.includes("get") || props.readOnly))
+    return <p role="alert">{t("templateChanged")}</p>;
+  return (
+    <Editor
+      key={identity}
+      {...props}
+      events={allowed}
+      initialCode={code}
+      routed={!!templateId}
+    />
+  );
 }
 
-function Editor(props: ComponentRendererProps) {
+function Editor(
+  props: ComponentRendererProps & { initialCode?: string; routed: boolean },
+) {
   const { t } = useTranslation("approval");
   const {
     control,
@@ -82,7 +111,7 @@ function Editor(props: ComponentRendererProps) {
     start,
     submit,
     showPublishIssues,
-  } = useTemplateEvents(props, reset);
+  } = useTemplateEvents(props, reset, props.initialCode);
   const issues = showPublishIssues ? publicationIssues(design) : [];
   const drafts = list.safeParse(props.data);
   const [destination, setDestination] = useState<string>();
@@ -102,6 +131,13 @@ function Editor(props: ComponentRendererProps) {
       { keepDefaultValues: true },
     );
   }
+  const { initialCode } = props;
+  if (initialCode && !record)
+    return error ? (
+      <ErrorBanner error={error} onRetry={() => open(initialCode)} />
+    ) : (
+      <p role="status">{t("busy")}</p>
+    );
   return (
     <form
       className="mx-auto w-full max-w-[980px] space-y-5 pb-12"
@@ -111,20 +147,23 @@ function Editor(props: ComponentRendererProps) {
         <h2 className="text-xl font-semibold tracking-tight">
           {record ? design.title || t("untitled") : t("create")}
         </h2>
-        {can("get") && drafts.success && drafts.data.items.length > 0 && (
-          <ChoiceSelect
-            aria-label={t("drafts")}
-            placeholder={t("open")}
-            disabled={busy}
-            value={record?.templateCode ?? null}
-            options={drafts.data.items.map((item) => ({
-              value: item.templateCode,
-              label: `${item.title || t("untitled")} · ${item.templateCode}`,
-            }))}
-            onChange={switchDraft}
-          />
-        )}
-        {can("create") && record && (
+        {!props.routed &&
+          can("get") &&
+          drafts.success &&
+          drafts.data.items.length > 0 && (
+            <ChoiceSelect
+              aria-label={t("drafts")}
+              placeholder={t("open")}
+              disabled={busy}
+              value={record?.templateCode ?? null}
+              options={drafts.data.items.map((item) => ({
+                value: item.templateCode,
+                label: `${item.title || t("untitled")} · ${item.templateCode}`,
+              }))}
+              onChange={switchDraft}
+            />
+          )}
+        {!props.routed && can("create") && record && (
           <Button
             type="button"
             variant="outline"

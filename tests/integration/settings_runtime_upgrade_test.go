@@ -170,7 +170,7 @@ func TestAIConfigurationSavesImmediatelyWithIndependentPermissions(t *testing.T)
 
 func assertAISettingsPublished(t *testing.T, client iamClient) {
 	t.Helper()
-	for id, version := range map[string]string{"system-settings": "1.0.7", "ai-settings": "1.0.8"} {
+	for id, version := range map[string]string{"system-settings": "1.0.7", "ai-settings": "1.0.10"} {
 		active := invokeCapability(t, client, "application.runtime.resolve", map[string]any{
 			"input": map[string]any{"applicationId": id},
 		})

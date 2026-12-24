@@ -85,6 +85,22 @@ const file = z.object({
 const refresh = z.object({ instanceId: z.string(), syncStatus: z.string() });
 type Instance = z.infer<typeof detail>;
 
+export function ApprovalInstanceDetail(runtime: RuntimeProps) {
+  const key = useWorkspaceKey(runtime);
+  const { t } = useTranslation("approval");
+  const item = detail.safeParse(runtime.data);
+  if (!item.success)
+    return <p role="status">{t(runtime.data == null ? "busy" : "invalid")}</p>;
+  return (
+    <Workspace
+      key={JSON.stringify([key, item.data.instanceId])}
+      runtime={runtime}
+      initial={item.data}
+      items={[]}
+    />
+  );
+}
+
 export function ApprovalInstanceList(runtime: RuntimeProps) {
   const key = useWorkspaceKey(runtime);
   const { t } = useTranslation("approval");
@@ -96,23 +112,26 @@ export function ApprovalInstanceList(runtime: RuntimeProps) {
 function Workspace({
   runtime,
   items,
+  initial,
 }: {
+  initial?: Instance;
   runtime: RuntimeProps;
   items: z.infer<typeof summary>[];
 }) {
   const { t } = useTranslation("approval");
   const { can, busy, error, run, request, clearError } = useActions(runtime);
-  const [current, setCurrent] = useState<Instance>();
+  const [opened, setCurrent] = useState<Instance>();
+  const current = initial ?? opened;
   async function open(instanceId: string, signal: AbortSignal) {
     const result = await request("get", { instanceId }, detail, signal);
     if (result.instanceId !== instanceId) throw new Error();
-    setCurrent(result);
+    if (!initial) setCurrent(result);
     return result.syncStatus;
   }
   return (
     <section className="mx-auto w-full max-w-[920px] space-y-5 pb-12">
       <header className="flex flex-wrap items-center gap-3">
-        {current && (
+        {current && !initial && (
           <Button
             variant="outline"
             type="button"
@@ -281,8 +300,7 @@ function Detail({
         ),
     );
   const name = (id: number) =>
-    people?.find((p) => p.id === id)?.label ||
-    (id ? t("person", { id }) : t("unknownPerson"));
+    people?.find((p) => p.id === id)?.label || t("unknownPerson");
   const panel = "space-y-3 rounded-xl border bg-card p-5";
   return (
     <>

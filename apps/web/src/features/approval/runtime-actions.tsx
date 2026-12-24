@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ProtocolRuntimeContext } from "@/features/application-runtime/protocol/protocol-page";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
 import { z } from "zod";
@@ -20,9 +22,25 @@ export function useWorkspaceKey(props: RuntimeProps) {
   ]);
 }
 
+// Ephemeral commands skip the Runtime's normal query invalidation. Other
+// approval routes must read fresh data when the user returns to them.
+export function useInvalidateApprovalPages() {
+  const client = useQueryClient();
+  const runtime = useContext(ProtocolRuntimeContext);
+  return () => {
+    if (!runtime) return;
+    const { identity, application } = runtime;
+    void client.invalidateQueries({
+      queryKey: ["protocol-v3", identity, application.id, application.version],
+      refetchType: "none",
+    });
+  };
+}
+
 // Keep approval data out of the global action history. One outstanding command per panel.
 export function useActions({ events, emit, readOnly }: RuntimeProps) {
   const session = useSession();
+  const invalidate = useInvalidateApprovalPages();
   const can = (event: string, permission: string, ai = false) =>
     !readOnly &&
     !!events?.includes(event) &&
@@ -85,7 +103,11 @@ export function useActions({ events, emit, readOnly }: RuntimeProps) {
     });
     if (signal.aborted || reason) throw reason ?? new Error();
     const result = schema.parse(value);
-    if (write) keys.current.delete(event);
+    if (write) {
+      keys.current.delete(event);
+      if (event === "submit" || event === "refresh" || event === "save")
+        invalidate();
+    }
     if (["describe", "summarize", "explain", "suggest"].includes(event))
       observeAIResult(invocationId, "displayed");
     return result;

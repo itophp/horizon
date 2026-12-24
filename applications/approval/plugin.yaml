@@ -1,5 +1,5 @@
 id: com.horizon.approval
-version: 1.2.1
+version: 1.3.0
 apiVersion: "1.0"
 mode: builtin
 installation: builtin:approval

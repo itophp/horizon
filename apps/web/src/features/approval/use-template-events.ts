@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useInvalidateApprovalPages } from "./runtime-actions";
 import { z } from "zod";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
 import {
@@ -35,7 +36,9 @@ type Event = "create" | "update" | "get" | "publish";
 export function useTemplateEvents(
   { events, emit, readOnly }: ComponentRendererProps,
   reset: (design: Design) => void,
+  initialCode?: string,
 ) {
+  const invalidate = useInvalidateApprovalPages();
   const can = (action: string) => !readOnly && !!events?.includes(action);
   const [record, setRecord] = useState<z.infer<typeof saved>>();
   const [notice, setNotice] = useState<Notice>();
@@ -44,7 +47,23 @@ export function useTemplateEvents(
   const [showPublishIssues, setShowPublishIssues] = useState(false);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  const openInitial = useEffectEvent(
+    (templateCode: string) => void run("get", { templateCode }),
+  );
+  useEffect(() => {
+    // Let StrictMode tear down its first mount before reserving the Runtime
+    // action. A cancelled in-flight get would block the next mount's read.
+    let active = true;
+    if (initialCode)
+      queueMicrotask(() => {
+        if (active) openInitial(initialCode);
+      });
+    return () => {
+      active = false;
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [initialCode]);
   function clear() {
     setShowPublishIssues(false);
     setRecord(undefined);
@@ -68,7 +87,7 @@ export function useTemplateEvents(
     }
     let refresh = false;
     try {
-      await emit(event, payload, {
+      const succeeded = await emit(event, payload, {
         ephemeral: true,
         signal: controller.signal,
         onError: (_, reason) => {
@@ -78,6 +97,8 @@ export function useTemplateEvents(
           if (controller.signal.aborted) return;
           if (event === "get") {
             const result = draft.parse(data);
+            if (result.design.templateCode !== payload.templateCode)
+              throw new Error("runtime_context_invalid");
             clear();
             setRecord({
               templateCode: result.design.templateCode,
@@ -114,12 +135,16 @@ export function useTemplateEvents(
           }
         },
       });
-      if (refresh && !controller.signal.aborted && can("refresh"))
-        await emit("refresh");
+      if (event === "get" && succeeded === false && !controller.signal.aborted)
+        setError((reason: unknown) => reason ?? true);
+      if (refresh && !controller.signal.aborted) {
+        invalidate();
+        if (can("refresh")) await emit("refresh");
+      }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause);
     } finally {
-      pending.current = null;
+      if (pending.current === controller) pending.current = null;
       if (!controller.signal.aborted) setBusy(false);
     }
   }

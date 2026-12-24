@@ -29,6 +29,7 @@
 ## 定位实际入口
 
 - [部署装配](builtin-plugins.md)决定编译候选。以 `applications/projects/plugin.go`、`runtime_v3.go` 和 Web 的 `features/projects/plugin.tsx` 追踪已注册应用。`applications/articles/` 是隔离示例。租户实际页面还需核对安装、发布快照和当前授权。
+- 模板、条件路由、发起与单据同步查[审批中心规则](../applications/approval/AGENTS.md)。连接、企微控件映射与签名回调查[企业微信规则](../applications/wecom/AGENTS.md)。跨应用排查从[渠道接口](../applications/approval/port/channel.go)和[部署装配](../deployment/register.go)追踪调用。
 - 登录、Credential、租户成员与授权查 `foundation/system/identity/`。组织资料、部门及任职查 `applications/identity/`，业务任职不参与 IAM 登录。授权以具体动作的 `Authority()` 为准，策略组保留在声明及治理场景。
 - 能力、页面、HTTP、SQL 和流程各有源文件。变更前确认生成器实际覆盖的领域和手写适配。shadcn 组件源码可维护，Goa、sqlc、Orval 等输出从源生成。前端显示和工具发现都无法代替服务端检查。
 - 本地验证应能独立运行。只在任务需要、环境可用且已获相应授权时使用 MCP、真实模型或外部客户端。没有业务需求时不新增接入。

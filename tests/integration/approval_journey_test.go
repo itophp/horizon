@@ -111,7 +111,7 @@ func TestApprovalJourney(t *testing.T) {
 		return configured
 	})
 	type obj = map[string]any
-	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.2.1"})
+	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.3.0"})
 	h.ok(t, h.root, "application.runtime.installation.enable", obj{"pluginId": "builtin:approval", "revision": 1})
 	enableWeCom(t, h)
 	write := func(action, key string, in obj) obj {

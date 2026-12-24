@@ -50,7 +50,10 @@ import { AIModelSettings } from "./ai-model-settings";
 import { ActionForm } from "./action-form";
 import { ApprovalTemplateEditor } from "@/features/approval/forms";
 import { ApprovalApplicationForm } from "@/features/approval/apply";
-import { ApprovalInstanceList } from "@/features/approval/instances";
+import {
+  ApprovalInstanceList,
+  ApprovalInstanceDetail,
+} from "@/features/approval/instances";
 import { ComposePanel } from "./mail-compose";
 import { MailboxFormSlot } from "./mail-mailbox-form";
 import { MessageDetailPanel } from "./mail-message-detail";
@@ -465,6 +468,7 @@ export function createAdminRegistry(): ComponentRegistry {
     "1.0",
     ApprovalApplicationForm,
   );
+  registry.register("approval-instance-detail", "1.0", ApprovalInstanceDetail);
   registry.register("approval-instance-list", "1.0", ApprovalInstanceList);
   registry.register("mail-compose-form", "1.0", ComposePanel);
   registry.register("mail-mailbox-form", "1.0", MailboxFormSlot);

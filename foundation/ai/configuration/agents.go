@@ -159,7 +159,8 @@ func ValidateAgentReferences(ctx context.Context, q *dbgen.Queries, tenant strin
 func agentSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{
 		"id": contracts.Str(1, 64), "name": contracts.Str(1, 100), "version": contracts.Int(1, 256),
-		"instruction": contracts.Str(1, 4000), "modelProfile": contracts.Str(0, 80),
+		"instruction":    {Type: "string", MinLength: new(1)},
+		"modelProfile":   contracts.Str(0, 80),
 		"tools":          contracts.Array(contracts.Str(1, 120), 0, agentToolLimit),
 		"allTools":       {Type: "boolean"},
 		"maxIterations":  contracts.Int(1, 12),
