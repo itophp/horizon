@@ -597,6 +597,7 @@ it("opens AI column settings in the roles list and generates without a parent re
       if (name === "application.runtime.tableColumns.read")
         return {
           canGenerate: true,
+          canSuggest: true,
           canManageGlobal: false,
           policy: {
             hideable: ["name", "memberCount", "status"],

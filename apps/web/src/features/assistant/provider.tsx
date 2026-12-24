@@ -235,7 +235,7 @@ function ScopedAssistantProvider({
           const result = await assistantAgent(
             {
               question,
-              page: getPageReference(),
+              page: getPageReference(window.location.pathname),
               sessionId: id,
               ...(continuation ?? { tools: inventory }),
             },

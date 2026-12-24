@@ -73,42 +73,17 @@ func observationSource(path string) string {
 }
 
 func observeHTTP(observer *memorysystem.Observer, p *identity.Principal, r *http.Request, requestID string, started time.Time, w *statusWriter, panicked bool) {
-	status := w.status
-	if status == 0 {
-		status = 200
+	if !panicked && w.status < 500 {
+		return
 	}
+	kind := "http_5xx"
 	if panicked {
-		status = 500
+		kind = "panic"
 	}
-	statusClass := strconv.Itoa(status/100) + "xx"
-	if status < 100 || status > 599 {
-		statusClass = "5xx"
-	}
-	method := r.Method
-	switch method {
-	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
-	default:
-		method = "OTHER"
-	}
-	duration := "gte1s"
-	if time.Since(started) < 100*time.Millisecond {
-		duration = "lt100ms"
-	} else if time.Since(started) < time.Second {
-		duration = "lt1s"
-	}
-	base := canonical.Envelope{EventID: "http:" + requestID, EventType: "activity.http.completed", TenantID: p.TenantID,
+	observer.Submit(canonical.Envelope{
+		EventID: "exception:" + requestID, EventType: "system.exception.detected", TenantID: p.TenantID,
 		OccurredAt: started, Actor: canonical.Actor{ID: strconv.FormatInt(p.Account.ID, 10), Type: "user"}, DepartmentID: p.Account.DepartmentID,
-		Source: canonical.Source{Type: "http", ID: observationSource(r.URL.Path)}, ActionName: method, CorrelationID: "req_" + requestID, Sensitivity: "internal",
-		Payload: map[string]string{"method": method, "status": statusClass, "duration": duration}}
-	observer.Submit(base)
-	if status >= 500 {
-		base.EventID = "exception:" + requestID
-		base.EventType = "system.exception.detected"
-		kind := "http_5xx"
-		if panicked {
-			kind = "panic"
-		}
-		base.Payload = map[string]string{"kind": kind}
-		observer.Submit(base)
-	}
+		Source: canonical.Source{Type: "http", ID: observationSource(r.URL.Path)}, CorrelationID: "req_" + requestID, Sensitivity: "internal",
+		Payload: map[string]string{"kind": kind},
+	})
 }

@@ -241,31 +241,58 @@ func (q *Queries) MemoryCompleteEvent(ctx context.Context, arg MemoryCompleteEve
 	return err
 }
 
+const memoryConfirmationConflict = `-- name: MemoryConfirmationConflict :one
+SELECT EXISTS (
+ SELECT 1 FROM memory_items item
+ JOIN memory_items other ON other.tenant_id=item.tenant_id AND other.scope_type=item.scope_type AND other.scope_id=item.scope_id
+ WHERE item.tenant_id=$1 AND item.id=$2
+ AND (item.partition='activity' OR (other.id<>item.id AND other.status='active' AND other.verification_status='confirmed'
+ AND other.partition<>'activity' AND other.valid_from < COALESCE(item.valid_to,'infinity'::timestamptz)
+ AND item.valid_from < COALESCE(other.valid_to,'infinity'::timestamptz)
+ AND lower(regexp_replace(CASE WHEN btrim(item.summary)='' THEN item.title ELSE item.summary END, '[[:space:]]+', '', 'g')) =
+     lower(regexp_replace(CASE WHEN btrim(other.summary)='' THEN other.title ELSE other.summary END, '[[:space:]]+', '', 'g'))))
+)
+`
+
+type MemoryConfirmationConflictParams struct {
+	TenantID string
+	ID       int64
+}
+
+func (q *Queries) MemoryConfirmationConflict(ctx context.Context, arg MemoryConfirmationConflictParams) (bool, error) {
+	row := q.db.QueryRow(ctx, memoryConfirmationConflict, arg.TenantID, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const memoryCorrectGroup = `-- name: MemoryCorrectGroup :execrows
-UPDATE memory_items m SET title=$1,summary=$2,version=m.version+1,updated_at=now()
-WHERE m.tenant_id=$3 AND m.scope_type=$4 AND m.scope_id=$5 AND m.id=$6 AND m.status='active' AND m.version=$7
- AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,$8::boolean,$9::bigint[],$10::bigint[],$11::boolean,$12::bigint[],$13::bigint[],$14::bigint)
+UPDATE memory_items m SET verification_status=$1, title=$2,summary=$3,version=m.version+1,updated_at=now()
+WHERE m.tenant_id=$4 AND m.scope_type=$5 AND m.scope_id=$6 AND m.id=$7 AND m.status='active' AND m.version=$8
+ AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,$9::boolean,$10::bigint[],$11::bigint[],$12::boolean,$13::bigint[],$14::bigint[],$15::bigint)
 `
 
 type MemoryCorrectGroupParams struct {
-	Title      string
-	Summary    string
-	TenantID   string
-	ScopeType  string
-	ScopeID    string
-	ID         int64
-	Version    int64
-	ReadAll    bool
-	ReadOrgs   []int64
-	ReadDepts  []int64
-	WriteAll   bool
-	WriteOrgs  []int64
-	WriteDepts []int64
-	ActorID    int64
+	VerificationStatus string
+	Title              string
+	Summary            string
+	TenantID           string
+	ScopeType          string
+	ScopeID            string
+	ID                 int64
+	Version            int64
+	ReadAll            bool
+	ReadOrgs           []int64
+	ReadDepts          []int64
+	WriteAll           bool
+	WriteOrgs          []int64
+	WriteDepts         []int64
+	ActorID            int64
 }
 
 func (q *Queries) MemoryCorrectGroup(ctx context.Context, arg MemoryCorrectGroupParams) (int64, error) {
 	result, err := q.db.Exec(ctx, memoryCorrectGroup,
+		arg.VerificationStatus,
 		arg.Title,
 		arg.Summary,
 		arg.TenantID,
@@ -288,23 +315,25 @@ func (q *Queries) MemoryCorrectGroup(ctx context.Context, arg MemoryCorrectGroup
 }
 
 const memoryCorrectPersonal = `-- name: MemoryCorrectPersonal :execrows
-UPDATE memory_items SET title = $1, summary = $2, version = version + 1, updated_at = now()
-WHERE tenant_id = $3 AND owner_id = $4 AND scope_type = 'user'
- AND scope_id = $5 AND id = $6 AND status = 'active' AND version = $7
+UPDATE memory_items SET verification_status=$1, title = $2, summary = $3, version = version + 1, updated_at = now()
+WHERE tenant_id = $4 AND owner_id = $5 AND scope_type = 'user'
+ AND scope_id = $6 AND id = $7 AND status = 'active' AND version = $8
 `
 
 type MemoryCorrectPersonalParams struct {
-	Title    string
-	Summary  string
-	TenantID string
-	OwnerID  int64
-	ScopeID  string
-	ID       int64
-	Version  int64
+	VerificationStatus string
+	Title              string
+	Summary            string
+	TenantID           string
+	OwnerID            int64
+	ScopeID            string
+	ID                 int64
+	Version            int64
 }
 
 func (q *Queries) MemoryCorrectPersonal(ctx context.Context, arg MemoryCorrectPersonalParams) (int64, error) {
 	result, err := q.db.Exec(ctx, memoryCorrectPersonal,
+		arg.VerificationStatus,
 		arg.Title,
 		arg.Summary,
 		arg.TenantID,
@@ -320,24 +349,26 @@ func (q *Queries) MemoryCorrectPersonal(ctx context.Context, arg MemoryCorrectPe
 }
 
 const memoryCorrectProject = `-- name: MemoryCorrectProject :execrows
-UPDATE memory_items m SET title=$1, summary=$2, version=m.version+1, updated_at=now()
-WHERE m.tenant_id=$3 AND m.scope_type='project' AND m.scope_id=$4 AND m.id=$5
- AND m.status='active' AND m.version=$6 AND EXISTS
- (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$7)
+UPDATE memory_items m SET verification_status=$1, title=$2, summary=$3, version=m.version+1, updated_at=now()
+WHERE m.tenant_id=$4 AND m.scope_type='project' AND m.scope_id=$5 AND m.id=$6
+ AND m.status='active' AND m.version=$7 AND EXISTS
+ (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$8)
 `
 
 type MemoryCorrectProjectParams struct {
-	Title     string
-	Summary   string
-	TenantID  string
-	ScopeID   string
-	ID        int64
-	Version   int64
-	AccountID int64
+	VerificationStatus string
+	Title              string
+	Summary            string
+	TenantID           string
+	ScopeID            string
+	ID                 int64
+	Version            int64
+	AccountID          int64
 }
 
 func (q *Queries) MemoryCorrectProject(ctx context.Context, arg MemoryCorrectProjectParams) (int64, error) {
 	result, err := q.db.Exec(ctx, memoryCorrectProject,
+		arg.VerificationStatus,
 		arg.Title,
 		arg.Summary,
 		arg.TenantID,
@@ -353,31 +384,32 @@ func (q *Queries) MemoryCorrectProject(ctx context.Context, arg MemoryCorrectPro
 }
 
 const memoryCreateGroup = `-- name: MemoryCreateGroup :one
-INSERT INTO memory_items (tenant_id,partition,memory_type,scope_type,scope_id,owner_id,title,summary,sensitivity,valid_from,valid_to)
-SELECT $1,$2,$3,$4,$5,$6,$7,$8,'internal',COALESCE($9::timestamptz,now()),$10::timestamptz
+INSERT INTO memory_items (tenant_id,partition,memory_type,scope_type,scope_id,owner_id,title,summary,sensitivity, verification_status,valid_from,valid_to)
+SELECT $1,$2,$3,$4,$5,$6,$7,$8,'internal',$9,COALESCE($10::timestamptz,now()),$11::timestamptz
 WHERE memory_group_authorized($1::text,$4::text,$5::text,
- $11::boolean,$12::bigint[],$13::bigint[],$14::boolean,$15::bigint[],$16::bigint[],$17::bigint)
+ $12::boolean,$13::bigint[],$14::bigint[],$15::boolean,$16::bigint[],$17::bigint[],$18::bigint)
 RETURNING id,version
 `
 
 type MemoryCreateGroupParams struct {
-	TenantID   string
-	Partition  string
-	MemoryType string
-	ScopeType  string
-	ScopeID    string
-	OwnerID    int64
-	Title      string
-	Summary    string
-	ValidFrom  pgtype.Timestamptz
-	ValidTo    pgtype.Timestamptz
-	ReadAll    bool
-	ReadOrgs   []int64
-	ReadDepts  []int64
-	WriteAll   bool
-	WriteOrgs  []int64
-	WriteDepts []int64
-	ActorID    int64
+	TenantID           string
+	Partition          string
+	MemoryType         string
+	ScopeType          string
+	ScopeID            string
+	OwnerID            int64
+	Title              string
+	Summary            string
+	VerificationStatus string
+	ValidFrom          pgtype.Timestamptz
+	ValidTo            pgtype.Timestamptz
+	ReadAll            bool
+	ReadOrgs           []int64
+	ReadDepts          []int64
+	WriteAll           bool
+	WriteOrgs          []int64
+	WriteDepts         []int64
+	ActorID            int64
 }
 
 type MemoryCreateGroupRow struct {
@@ -395,6 +427,7 @@ func (q *Queries) MemoryCreateGroup(ctx context.Context, arg MemoryCreateGroupPa
 		arg.OwnerID,
 		arg.Title,
 		arg.Summary,
+		arg.VerificationStatus,
 		arg.ValidFrom,
 		arg.ValidTo,
 		arg.ReadAll,
@@ -411,21 +444,22 @@ func (q *Queries) MemoryCreateGroup(ctx context.Context, arg MemoryCreateGroupPa
 }
 
 const memoryCreatePersonal = `-- name: MemoryCreatePersonal :one
-INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, valid_from, valid_to)
-VALUES ($1, $2, $3, 'user', $4, $5, $6, $7, 'internal', COALESCE($8::timestamptz, now()), $9::timestamptz)
+INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, verification_status, valid_from, valid_to)
+VALUES ($1, $2, $3, 'user', $4, $5, $6, $7, 'internal',$8, COALESCE($9::timestamptz, now()), $10::timestamptz)
 RETURNING id, version
 `
 
 type MemoryCreatePersonalParams struct {
-	TenantID   string
-	Partition  string
-	MemoryType string
-	ScopeID    string
-	OwnerID    int64
-	Title      string
-	Summary    string
-	ValidFrom  pgtype.Timestamptz
-	ValidTo    pgtype.Timestamptz
+	TenantID           string
+	Partition          string
+	MemoryType         string
+	ScopeID            string
+	OwnerID            int64
+	Title              string
+	Summary            string
+	VerificationStatus string
+	ValidFrom          pgtype.Timestamptz
+	ValidTo            pgtype.Timestamptz
 }
 
 type MemoryCreatePersonalRow struct {
@@ -442,6 +476,7 @@ func (q *Queries) MemoryCreatePersonal(ctx context.Context, arg MemoryCreatePers
 		arg.OwnerID,
 		arg.Title,
 		arg.Summary,
+		arg.VerificationStatus,
 		arg.ValidFrom,
 		arg.ValidTo,
 	)
@@ -451,22 +486,23 @@ func (q *Queries) MemoryCreatePersonal(ctx context.Context, arg MemoryCreatePers
 }
 
 const memoryCreateProject = `-- name: MemoryCreateProject :one
-INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, valid_from, valid_to)
-SELECT $1, $2, $3, 'project', $4, $5, $6, $7, 'internal', COALESCE($8::timestamptz, now()), $9::timestamptz
+INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, verification_status, valid_from, valid_to)
+SELECT $1, $2, $3, 'project', $4, $5, $6, $7, 'internal',$8, COALESCE($9::timestamptz, now()), $10::timestamptz
 WHERE EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=$1 AND p.project_id::text=$4 AND p.account_id=$5)
 RETURNING id, version
 `
 
 type MemoryCreateProjectParams struct {
-	TenantID   string
-	Partition  string
-	MemoryType string
-	ScopeID    string
-	OwnerID    int64
-	Title      string
-	Summary    string
-	ValidFrom  pgtype.Timestamptz
-	ValidTo    pgtype.Timestamptz
+	TenantID           string
+	Partition          string
+	MemoryType         string
+	ScopeID            string
+	OwnerID            int64
+	Title              string
+	Summary            string
+	VerificationStatus string
+	ValidFrom          pgtype.Timestamptz
+	ValidTo            pgtype.Timestamptz
 }
 
 type MemoryCreateProjectRow struct {
@@ -485,6 +521,7 @@ func (q *Queries) MemoryCreateProject(ctx context.Context, arg MemoryCreateProje
 		arg.OwnerID,
 		arg.Title,
 		arg.Summary,
+		arg.VerificationStatus,
 		arg.ValidFrom,
 		arg.ValidTo,
 	)
@@ -694,6 +731,7 @@ SELECT m.id,m.partition,m.memory_type,m.title,m.summary,m.status,m.verification_
 WHERE m.tenant_id=$1 AND m.scope_type=$2 AND m.scope_id=$3 AND m.id=$4
  AND m.status='active' AND m.valid_from<=now() AND (m.valid_to IS NULL OR m.valid_to>now())
  AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,$5::boolean,$6::bigint[],$7::bigint[],$8::boolean,$9::bigint[],$10::bigint[],$11::bigint)
+ AND (NOT $12::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
 `
 
 type MemoryGetGroupParams struct {
@@ -708,6 +746,7 @@ type MemoryGetGroupParams struct {
 	WriteOrgs  []int64
 	WriteDepts []int64
 	ActorID    int64
+	RecallOnly bool
 }
 
 type MemoryGetGroupRow struct {
@@ -737,6 +776,7 @@ func (q *Queries) MemoryGetGroup(ctx context.Context, arg MemoryGetGroupParams) 
 		arg.WriteOrgs,
 		arg.WriteDepts,
 		arg.ActorID,
+		arg.RecallOnly,
 	)
 	var i MemoryGetGroupRow
 	err := row.Scan(
@@ -760,13 +800,15 @@ SELECT id, partition, memory_type, title, summary, status, verification_status, 
 FROM memory_items WHERE tenant_id = $1 AND owner_id = $2
  AND scope_type = 'user' AND scope_id = $3 AND id = $4
  AND status = 'active' AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())
+ AND (NOT $5::boolean OR (verification_status='confirmed' AND partition<>'activity' AND sensitivity='internal'))
 `
 
 type MemoryGetPersonalParams struct {
-	TenantID string
-	OwnerID  int64
-	ScopeID  string
-	ID       int64
+	TenantID   string
+	OwnerID    int64
+	ScopeID    string
+	ID         int64
+	RecallOnly bool
 }
 
 type MemoryGetPersonalRow struct {
@@ -791,6 +833,7 @@ func (q *Queries) MemoryGetPersonal(ctx context.Context, arg MemoryGetPersonalPa
 		arg.OwnerID,
 		arg.ScopeID,
 		arg.ID,
+		arg.RecallOnly,
 	)
 	var i MemoryGetPersonalRow
 	err := row.Scan(
@@ -816,13 +859,15 @@ SELECT m.id, m.partition, m.memory_type, m.title, m.summary, m.status, m.verific
 FROM memory_items m WHERE m.tenant_id=$1 AND m.scope_type='project' AND m.scope_id=$2
  AND m.id=$3 AND m.status='active' AND m.valid_from<=now() AND (m.valid_to IS NULL OR m.valid_to>now())
  AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$4)
+ AND (NOT $5::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
 `
 
 type MemoryGetProjectParams struct {
-	TenantID  string
-	ScopeID   string
-	ID        int64
-	AccountID int64
+	TenantID   string
+	ScopeID    string
+	ID         int64
+	AccountID  int64
+	RecallOnly bool
 }
 
 type MemoryGetProjectRow struct {
@@ -845,6 +890,7 @@ func (q *Queries) MemoryGetProject(ctx context.Context, arg MemoryGetProjectPara
 		arg.ScopeID,
 		arg.ID,
 		arg.AccountID,
+		arg.RecallOnly,
 	)
 	var i MemoryGetProjectRow
 	err := row.Scan(
@@ -1276,7 +1322,8 @@ WHERE m.tenant_id=$1 AND m.scope_type=$2 AND m.scope_id=$3
  AND ($7::text='' OR m.partition=$7) AND ($8::bigint=0 OR m.id<$8)
  AND ($9::bigint=0 OR m.owner_id=$9)
  AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,$10::boolean,$11::bigint[],$12::bigint[],$13::boolean,$14::bigint[],$15::bigint[],$16::bigint)
-ORDER BY m.id DESC LIMIT $17::int
+ AND (NOT $17::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
+ORDER BY m.id DESC LIMIT $18::int
 `
 
 type MemoryListGroupParams struct {
@@ -1296,6 +1343,7 @@ type MemoryListGroupParams struct {
 	WriteOrgs       []int64
 	WriteDepts      []int64
 	ActorID         int64
+	RecallOnly      bool
 	MaxRows         int32
 }
 
@@ -1331,6 +1379,7 @@ func (q *Queries) MemoryListGroup(ctx context.Context, arg MemoryListGroupParams
 		arg.WriteOrgs,
 		arg.WriteDepts,
 		arg.ActorID,
+		arg.RecallOnly,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1540,7 +1589,8 @@ FROM memory_items WHERE tenant_id = $1 AND owner_id = $2
  AND ($7::text = '' OR partition = $7)
  AND ($8::bigint=0 OR owner_id=$8)
  AND ($9::bigint = 0 OR id < $9)
-ORDER BY id DESC LIMIT $10::int
+ AND (NOT $10::boolean OR (verification_status='confirmed' AND partition<>'activity' AND sensitivity='internal'))
+ORDER BY id DESC LIMIT $11::int
 `
 
 type MemoryListPersonalParams struct {
@@ -1553,6 +1603,7 @@ type MemoryListPersonalParams struct {
 	PartitionFilter string
 	OwnerFilter     int64
 	BeforeID        int64
+	RecallOnly      bool
 	MaxRows         int32
 }
 
@@ -1583,6 +1634,7 @@ func (q *Queries) MemoryListPersonal(ctx context.Context, arg MemoryListPersonal
 		arg.PartitionFilter,
 		arg.OwnerFilter,
 		arg.BeforeID,
+		arg.RecallOnly,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1666,7 +1718,8 @@ FROM memory_items m WHERE m.tenant_id=$1 AND m.scope_type='project' AND m.scope_
  AND ($7::text='' OR m.partition=$7)
  AND ($8::bigint=0 OR m.owner_id=$8)
  AND ($9::bigint=0 OR m.id<$9)
-ORDER BY m.id DESC LIMIT $10::int
+ AND (NOT $10::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
+ORDER BY m.id DESC LIMIT $11::int
 `
 
 type MemoryListProjectParams struct {
@@ -1679,6 +1732,7 @@ type MemoryListProjectParams struct {
 	PartitionFilter string
 	OwnerFilter     int64
 	BeforeID        int64
+	RecallOnly      bool
 	MaxRows         int32
 }
 
@@ -1707,6 +1761,7 @@ func (q *Queries) MemoryListProject(ctx context.Context, arg MemoryListProjectPa
 		arg.PartitionFilter,
 		arg.OwnerFilter,
 		arg.BeforeID,
+		arg.RecallOnly,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1869,6 +1924,23 @@ func (q *Queries) MemoryListProjectSources(ctx context.Context, arg MemoryListPr
 		return nil, err
 	}
 	return items, nil
+}
+
+const memoryLockConfirmation = `-- name: MemoryLockConfirmation :exec
+SELECT pg_advisory_xact_lock(hashtextextended(tenant_id || ':' || scope_type || ':' || scope_id || ':' ||
+ lower(regexp_replace(CASE WHEN btrim(summary)='' THEN title ELSE summary END, '[[:space:]]+', '', 'g')), 0))
+FROM memory_items WHERE tenant_id=$1 AND id=$2
+`
+
+type MemoryLockConfirmationParams struct {
+	TenantID string
+	ID       int64
+}
+
+// Serialize confirmations of the same normalized text within its authorized scope.
+func (q *Queries) MemoryLockConfirmation(ctx context.Context, arg MemoryLockConfirmationParams) error {
+	_, err := q.db.Exec(ctx, memoryLockConfirmation, arg.TenantID, arg.ID)
+	return err
 }
 
 const memoryLockGroup = `-- name: MemoryLockGroup :one
@@ -2118,6 +2190,48 @@ func (q *Queries) MemoryLockProjectMembership(ctx context.Context, arg MemoryLoc
 	return project_id, err
 }
 
+const memoryMemberships = `-- name: MemoryMemberships :many
+SELECT m.department_id, m.organization_id
+FROM identity_department_memberships m
+JOIN identity_departments d ON d.tenant_id=m.tenant_id AND d.id=m.department_id AND d.organization_id=m.organization_id
+JOIN identity_organizations o ON o.tenant_id=m.tenant_id AND o.id=m.organization_id
+WHERE m.tenant_id=$1 AND m.account_id=$2
+ AND ($3::bigint=0 OR m.organization_id=$3)
+ AND o.status='active' AND d.status='active'
+ORDER BY m.organization_id, m.department_id
+`
+
+type MemoryMembershipsParams struct {
+	TenantID  string
+	AccountID int64
+	ActingOrg int64
+}
+
+type MemoryMembershipsRow struct {
+	DepartmentID   int64
+	OrganizationID int64
+}
+
+func (q *Queries) MemoryMemberships(ctx context.Context, arg MemoryMembershipsParams) ([]MemoryMembershipsRow, error) {
+	rows, err := q.db.Query(ctx, memoryMemberships, arg.TenantID, arg.AccountID, arg.ActingOrg)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MemoryMembershipsRow{}
+	for rows.Next() {
+		var i MemoryMembershipsRow
+		if err := rows.Scan(&i.DepartmentID, &i.OrganizationID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const memoryProjectAgentToolResults = `-- name: MemoryProjectAgentToolResults :execrows
 INSERT INTO memory_events (tenant_id,event_id,event_type,event_version,occurred_at,actor_id,actor_type,department_id,source_type,source_id,result,invocation_id,trace_id,correlation_id,causation_id,trigger_depth,candidate_partitions,payload)
 SELECT i.tenant_id,'agent-tool:'||i.invocation_id||':'||i.status,
@@ -2161,7 +2275,7 @@ INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occur
 SELECT i.tenant_id, 'inv:' || i.invocation_id || ':' || i.status,
  CASE WHEN i.status='succeeded' THEN 'capability.invocation.completed' WHEN i.status='cancelled' THEN 'capability.invocation.cancelled' ELSE 'capability.invocation.failed' END,
  '1.0', i.finished_at, CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.status,
- i.invocation_id, i.trace_id, i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['activity','execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
+ i.invocation_id, i.trace_id, i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
 FROM cap_invocations i WHERE i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
  AND NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':' || i.status)
 ORDER BY i.id LIMIT $1::int ON CONFLICT (tenant_id, event_id) DO NOTHING
@@ -2180,7 +2294,7 @@ INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occur
  department_id, source_type, source_id, invocation_id, trace_id, correlation_id, causation_id, trigger_depth, candidate_partitions, payload)
 SELECT i.tenant_id, 'inv:' || i.invocation_id || ':started', 'capability.invocation.started', '1.0', i.created_at,
  CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.invocation_id, i.trace_id,
- i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['activity','execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
+ i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
 FROM cap_invocations i WHERE NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':started')
 ORDER BY i.id LIMIT $1::int ON CONFLICT (tenant_id, event_id) DO NOTHING
 `

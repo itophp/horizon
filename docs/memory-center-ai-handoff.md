@@ -4,27 +4,27 @@
 
 ## 当前状态
 
-已在工作区实现主要基础能力，**尚未完成完整验收**。原始事件与长期记忆分离；事件不会自动成为长期记忆。本阶段没有接入 LLM、Embedding、向量检索或自动提炼，也没有建设完整 Memory Console。
+已在工作区实现主要基础能力，**尚未完成完整验收**。原始事件与长期记忆分离；事件不会自动成为长期记忆。交互式 Agent 已接入确认后召回，前端从用户明确的偏好、纠正和经验表述生成待审建议。尚未接入向量检索或独立管理台。
 
 ## 实现入口
 
 | 位置 | 内容 |
 | --- | --- |
 | `foundation/kernel/memory/event.go` | Canonical Event Envelope、Collector、事件类型及载荷白名单策略。 |
-| `foundation/db/migrations/00026_memory_events.sql`、`foundation/db/query/memory.sql` | 事件、消费进度、记忆、来源、关系、纠正、审计、保留策略，以及租户和范围约束查询。`dbgen` 由 sqlc 生成。 |
+| `deployment/database/init.sql`、`foundation/db/query/memory.sql` | 事件、消费进度、记忆、来源、关系、纠正、审计、保留策略，以及租户和范围约束查询。`dbgen` 由 sqlc 生成。 |
 | `foundation/system/memory/` | 能力注册、实体声明、消费器、观察队列、记忆管理、范围授权、保留策略和重放。 |
 | `foundation/runtime/app/capabilities.go`、`entities.go` | 模块及实体装配。 |
 | `foundation/runtime/transport/memory_observation.go`、`foundation/kernel/capability/gateway/observation.go`、`foundation/kernel/workflow/observation.go` | HTTP、Gateway 和 Workflow 观测接入。 |
-| `apps/web/src/lib/activity.ts`、`features/identity/activity-capture.tsx` | 已验证会话的页面访问和白名单交互采集；配置项为 `memory.activitySamplePercent`。 |
+| `foundation/ai/harness/memory.go`、`apps/web/src/features/ai/memory-review.tsx` | 受控召回、命中来源、候选确认、纠正与归档。 |
 | `cmd/capabilitysdk/`、`apps/web/src/api/generated/capability-memory.ts`、`apps/web/src/lib/capabilities.ts` | 从能力定义生成的 TypeScript 类型及 Gateway 调用包装。禁止手改生成文件。 |
 | `tests/integration/memory_*_test.go` | 隔离 PostgreSQL 上的 Memory 功能、授权、消费和恢复测试。 |
 
 ## 已实现行为与边界
 
 - 持久业务事件通过 `cap_events` 和独立 inbox 消费，按逐事件状态处理迟提交，按租户和事件 ID 去重。消费者持有 inbox 行锁直至完成或提交失败状态，事件写入失败时通过保存点回滚。范围重放每批最多 100 条，以源事件 ID 为闭区间，返回续跑游标。重放和对应 Outbox 写入同事务。持久调用及 AI 运行只投影元数据。
-- HTTP、Gateway、Agent/Workflow 等采集白名单元数据。非业务观测使用有界内存队列，单条最多尝试 5 次，每次写入超时 5 秒。溢出和正常停机时的未交付项计入丢弃，重试耗尽单独计数。进程崩溃后队列内数据可能丢失。现有自持事务模块保留提交后 best-effort 事件边界。
-- 六分区共同模型支持人工创建、列表、详情、来源、版本化纠正、归档和删除。列表支持分区、所有者、创建时间、状态及分页；默认只返回有效的 active 记录，归档须显式请求。创建支持有效期，普通检索排除未生效和已过期记录。删除清理本阶段的来源、纠正及关联副本，不删除原始事件或审计事实。
-- 新权限 `memory:read/write/collect/replay/manage` 不自动授予现有角色，也不可临时申请。个人数据按租户与本人限制；项目通过 `project.get` 和成员校验，部门/组织复用正式 IAM 范围。业务实体当前仅有 `example_record` 授权适配，其他类型默认拒绝。项目组合能力的内层写入及其事件原子提交，外层组合事件后续提交。
+- 暂停页面、交互与普通 HTTP 行为采集，其他事件不再标记为 activity。保留 HTTP 服务端异常、Gateway、Agent/Workflow 等白名单元数据。非业务观测使用有界内存队列，单条最多尝试 5 次，每次写入超时 5 秒。溢出和正常停机时的未交付项计入丢弃，重试耗尽单独计数。进程崩溃后队列内数据可能丢失。现有自持事务模块保留提交后 best-effort 事件边界。
+- 历史 activity 保留并排除在召回范围外。其余五个分区支持人工创建、列表、详情、来源、版本化纠正、归档和删除。列表支持分区、所有者、创建时间、状态及分页；默认只返回有效的 active 记录，归档须显式请求。创建支持有效期，普通检索排除未生效和已过期记录。删除清理本阶段的来源、纠正及关联副本，不删除原始事件或审计事实。
+- 记忆管理权限 不自动授予现有角色，也不可临时申请。个人数据按租户与本人限制；项目通过 `project.get` 和成员校验，部门/组织复用正式 IAM 范围。业务实体当前仅有 `example_record` 授权适配，其他类型默认拒绝。项目组合能力的内层写入及其事件原子提交，外层组合事件后续提交。
 - Memory 业务能力通过 Gateway 授权和风险审批；内部项目/实体数据能力要求指定父能力。来源查询只返回授权的最小投影。细节及保留策略限制见 [安全文档](./security.md#memory-center-当前实现边界)。
 - 保留期限由租户配置；当前只记录策略，未启用自动清理。此阶段不硬编码统一保留期。
 

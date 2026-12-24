@@ -884,10 +884,9 @@
   },
   "errors": {
     "business": {
-      "runtime_ai_column": "AI 列需要表格启用 AI、填写提示词并选择来源字段，输出类型须为文本或标签。",
-      "runtime_ai_fields": "AI 列的来源字段必须在表格允许的字段中选择，且不能重复。",
+      "runtime_ai_column": "请填写 AI 列提示词，输出类型须为文本或标签，且不能设置公式。",
       "runtime_ai_labels": "标签输出至少需要两个选项。文本输出不能设置标签选项。",
-      "runtime_ai_source": "当前记录没有可供该 AI 列读取的已配置来源字段。",
+      "runtime_ai_source": "当前记录没有可供分析的授权字段。",
       "runtime_analysis_config": "组件的 AI 分析场景配置无法解析。",
       "runtime_analysis_output": "分析结果必须包含非空摘要。表格分析还需要返回标签。",
       "runtime_assembly": "应用定义无法与当前组件、能力和依赖应用的契约组合。",
@@ -1026,6 +1025,7 @@
     "withReference": "{{message}} 查询编号 {{reference}}。",
     "reportedCode": "操作失败，错误码为 {{code}}。",
     "issue": {
+      "runtime_ai_tool_record": "Agent 调用工具时需使用所选行的记录 ID，请重新生成。",
       "runtime_ai_records": "记录标识必须与所选行一一对应。",
       "safeInteger": "{{field}} 须为可精确表示的安全整数。",
       "scheduleWindow": "请为 {{field}} 选择有效的本地时间，须晚于当前时间 1 分钟，且在未来 365 天内。",
@@ -1069,6 +1069,7 @@
       "agent_tool_unavailable": "所请求的工具对当前智能体不可用。",
       "agent_binding_slot": "绑定位置应包含 component、event 或 automation 前缀及目标标识。",
       "agent_bindings_full": "智能体绑定数量已达到 {{constraint}} 个的上限。",
+      "memory_confirmation_conflict": "相同内容已确认，或该分区已暂停。",
       "page_id_pair": "页面上下文需要同时提供应用标识和页面标识。",
       "page_entity_unknown": "页面上下文中的实体不可用。",
       "question_or_attachment": "请输入问题或添加附件。",

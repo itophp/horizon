@@ -57,7 +57,7 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 	global["revision"] = 0
 	global["hidden"] = []string{"priority"}
 	global["columns"] = []map[string]any{
-		{"id": "risk", "name": "Risk", "kind": "ai", "output": "label", "prompt": "Assess risk", "fields": []string{"title"}, "labels": []string{"Low", "High"}},
+		{"id": "risk", "name": "Risk", "kind": "ai", "output": "label", "prompt": "Assess risk", "labels": []string{"Low", "High"}},
 	}
 	if result := call(root, prefix+"saveGlobal", global, "shared-columns"); result["revision"] != float64(1) {
 		t.Fatal(result)
@@ -91,8 +91,15 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 	}, true))
 	reader := loginIAM(t, handler, "runtime-table-reader")
 	view := call(reader, prefix+"read", input, "")
-	if view["canManageGlobal"] != false || view["canGenerate"] != false || view["global"].(map[string]any)["revision"] != float64(1) {
+	if view["canManageGlobal"] != false || view["canGenerate"] != false || view["canSuggest"] != false || view["global"].(map[string]any)["revision"] != float64(1) {
 		t.Fatal(view)
+	}
+	draftInput := maps.Clone(input)
+	draftInput["sourceText"] = "Classify delivery risk"
+	denied := reader.request(t, http.MethodPost, "/api/capabilities/"+prefix+"suggest", map[string]any{"input": draftInput}, true)
+	checkStatus(t, denied, http.StatusForbidden)
+	if failure := decodeBody[contracts.Error](t, denied); failure.Code != "forbidden" {
+		t.Fatal(failure)
 	}
 	checkStatus(t, reader.request(t, http.MethodPost, "/api/capabilities/"+prefix+"saveGlobal",
 		map[string]any{"input": global, "idempotencyKey": "unauthorized-columns"}, true), http.StatusForbidden)
@@ -110,7 +117,7 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 		t.Fatal(column)
 	}
 	rootView := call(root, prefix+"read", input, "")
-	if rootView["personal"].(map[string]any)["revision"] != float64(0) {
+	if rootView["canSuggest"] != true || rootView["personal"].(map[string]any)["revision"] != float64(0) {
 		t.Fatal(rootView)
 	}
 	if _, err := identity.Bootstrap(t.Context(), pool, "tenant-other-columns", "other-columns-admin", "TestOnly!2026Secure"); err != nil {
@@ -144,7 +151,7 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		var supplied map[string]any
 		if err := json.Unmarshal([]byte(data), &supplied); err != nil ||
-			len(supplied) != 1 || supplied["title"] != "Task from another parent" || !strings.Contains(instruction, "Assess risk") {
+			supplied["title"] != "Task from another parent" || supplied["status"] == nil || supplied["priority"] == nil || supplied["description"] != nil || supplied["projectId"] != nil || !strings.Contains(instruction, "Assess risk") {
 			t.Fatalf("unexpected model inputs: %q %q (%v)", instruction, data, err)
 		}
 		raw, err := json.Marshal(map[string]string{"value": modelOutput})
@@ -164,6 +171,60 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := identity.WithPrincipal(t.Context(), principal)
+	t.Run("draft AI settings without record access", func(t *testing.T) {
+		resolve, generate := runtime.ResolveAgent, runtime.GenerateAgent
+		defer func() { runtime.ResolveAgent, runtime.GenerateAgent = resolve, generate }()
+		runtime.ResolveAgent = func(_ context.Context, slot, ref string) (configuration.Agent, bool, error) {
+			if slot != "component:form-assistant" || ref != "" {
+				t.Fatalf("unexpected assistant binding %s %s", slot, ref)
+			}
+			return configuration.Agent{ID: "drafter", Version: 1}, true, nil
+		}
+		reply := `{"name":"Delivery risk","output":"label","labels":["High","Low"],"prompt":"Assess risk from status"}`
+		runtime.GenerateAgent = func(_ context.Context, agent configuration.Agent, _ string, data string, image *attachment.Image, tools []tool.BaseTool) (string, error) {
+			var supplied map[string]any
+			if err := json.Unmarshal([]byte(data), &supplied); err != nil || supplied["sourceText"] != draftInput["sourceText"] ||
+				!strings.Contains(data, `"status"`) || strings.Contains(data, "Task from another parent") ||
+				agent.ID != "drafter" || image != nil || len(tools) != 0 {
+				t.Fatalf("unexpected draft inputs: %s", data)
+			}
+			return reply, nil
+		}
+		req := gateway.Request{Name: prefix + "suggest", Version: "1.0.0", Input: draftInput, Origin: contracts.OriginHumanUI}
+		result, err := g.Invoke(ctx, req)
+		if err != nil || result.Status != contracts.StatusSucceeded {
+			t.Fatal(result, err)
+		}
+		fields := map[string]string{}
+		for _, raw := range result.Data.(map[string]any)["suggestions"].([]any) {
+			item := raw.(map[string]any)
+			fields[item["field"].(string)] = item["value"].(string)
+		}
+		if !maps.Equal(fields, map[string]string{"name": "Delivery risk", "output": "label", "labels": "High\nLow", "prompt": "Assess risk from status"}) {
+			t.Fatal(fields)
+		}
+		if call(root, prefix+"read", input, "")["personal"].(map[string]any)["revision"] != float64(0) {
+			t.Fatal("assistant saved a column")
+		}
+		reply = `{"name":"Status","output":"text","prompt":"Summarize status"}`
+		if result, err := g.Invoke(ctx, req); err != nil || result.Status != contracts.StatusSucceeded || len(result.Data.(map[string]any)["suggestions"].([]any)) != 3 {
+			t.Fatal(result, err)
+		}
+		reply = `{}`
+		if result, err := g.Invoke(ctx, req); err != nil || result.Status != contracts.StatusSucceeded || len(result.Data.(map[string]any)["suggestions"].([]any)) != 0 {
+			t.Fatal(result, err)
+		}
+		for _, invalid := range []string{
+			`{"name":"Risk","output":"label","labels":["High","High"],"prompt":"Assess risk"}`,
+			`{"name":"Risk","output":"label","prompt":"Assess risk"}`,
+			`{"name":"Risk","output":"text","prompt":"Assess risk","agentRef":"untrusted"}`,
+		} {
+			reply = invalid
+			if result, err := g.Invoke(ctx, req); err != nil || result.Status != contracts.StatusFailed {
+				t.Fatal(result, err)
+			}
+		}
+	})
 	generate["parentId"] = second["id"]
 	request := gateway.Request{Name: prefix + "generate", Version: "1.0.0", Input: generate, Origin: contracts.OriginHumanUI}
 	result, err := g.Invoke(ctx, request)
@@ -290,7 +351,7 @@ func TestRuntimeTableColumnsDefaultOnPublishedTables(t *testing.T) {
 				"formula": "[" + tc.field + "]",
 			}, {
 				"id": "summary", "name": "Summary", "kind": "ai", "output": "text",
-				"prompt": "Summarize this row", "fields": []string{tc.field},
+				"prompt": "Summarize this row",
 			}}
 			call(prefix+"savePersonal", save, "default-columns-"+tc.component)
 			view = call(prefix+"read", target, "")
@@ -337,7 +398,7 @@ func TestRuntimeTableColumnsOrganizationTabs(t *testing.T) {
 	}
 }
 
-func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
+func TestRuntimeTableColumnsRoleAIReadsOnlyAuthorizedMetadata(t *testing.T) {
 	handler, pool, rootAccount := iamFixture(t)
 	root := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	call := func(name string, input map[string]any, key string) map[string]any {
@@ -366,12 +427,17 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	save["revision"], save["hidden"] = 0, []string{}
 	column := map[string]any{"id": "summary", "name": "Summary", "kind": "ai", "output": "text", "prompt": "Summarize this role"}
 	save["columns"] = []map[string]any{column}
-	column["fields"] = []string{"grants"}
-	denied := invokeCapability(t, root, prefix+"savePersonal", map[string]any{"input": save, "idempotencyKey": "role-column-grants"})
-	if denied.Status != "failed" || denied.ErrorCode != "invalid" {
-		t.Fatal(denied)
+	for _, key := range []string{"fields", "related"} {
+		column[key] = []string{"grants"}
+		response := root.request(t, http.MethodPost, "/api/capabilities/"+prefix+"savePersonal",
+			map[string]any{"input": save, "idempotencyKey": "role-column-" + key}, true)
+		checkStatus(t, response, http.StatusBadRequest)
+		denied := decodeBody[contracts.Error](t, response)
+		if denied.Code != "invalid" || denied.Issue == nil || denied.Issue.Reason != "additionalProperties" || denied.Issue.Field != "input.columns[0]" {
+			t.Fatalf("unexpected response to a column-level %s override: %+v", key, denied)
+		}
+		delete(column, key)
 	}
-	column["fields"] = []string{"name"}
 	call(prefix+"savePersonal", save, "role-column-save")
 
 	project := createProjectFixture(t, root, map[string]any{"code": "DEFAULT-AI", "name": "Default AI project"}, "default-ai-project").Data.(map[string]any)
@@ -391,12 +457,15 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	calls := 0
 	expectedRow := "Column test role"
 	runtime := &runtimeModule.Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
-		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
+		return configuration.Agent{ID: "test", Version: 1, Tools: []string{"project.task.list@1.0.0"}}, true, nil
 	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		calls++
 		var supplied map[string]any
-		if err := json.Unmarshal([]byte(data), &supplied); err != nil || len(supplied) != 1 || supplied["name"] != expectedRow || !strings.Contains(instruction, "Summarize this role") {
+		if err := json.Unmarshal([]byte(data), &supplied); err != nil || supplied["name"] != expectedRow || supplied["status"] == nil || supplied["grants"] != nil || supplied["description"] != nil || !strings.Contains(instruction, "Summarize this role") {
 			t.Fatalf("unexpected model input %q, %v", data, err)
+		}
+		if expectedRow == "Column test role" && (len(supplied) != 3 || supplied["memberCount"] == nil) {
+			t.Fatalf("expected exactly name, memberCount and status: %v", supplied)
 		}
 		return `{"value":"Role summary"}`, nil
 	}}
@@ -406,6 +475,7 @@ func TestRuntimeTableColumnsRoleAIReadsOnlySelectedMetadata(t *testing.T) {
 	}
 	iam.BindAuthorizationCatalog(catalog)
 	g := gateway.New(gateway.Options{Registry: catalog, Identity: iam, Pool: pool, Audit: audit.NewStore(pool)})
+	runtime.AgentTools = g.AgentDefinitionsFor
 	runtime.Invoke = func(ctx context.Context, name, version string, input contracts.Input, key string) (*contracts.Result, error) {
 		return g.Invoke(ctx, gateway.Request{Name: name, Version: version, Input: input, IdempotencyKey: key})
 	}

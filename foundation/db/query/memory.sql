@@ -26,13 +26,23 @@ UPDATE memory_event_inbox SET completed_at = now(), error_code = ''
 WHERE source_event_id = $1 AND tenant_id = $2 AND completed_at IS NULL AND dead_at IS NULL;
 
 -- name: MemoryCreatePersonal :one
-INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, valid_from, valid_to)
-VALUES (sqlc.arg(tenant_id), sqlc.arg(partition), sqlc.arg(memory_type), 'user', sqlc.arg(scope_id), sqlc.arg(owner_id), sqlc.arg(title), sqlc.arg(summary), 'internal', COALESCE(sqlc.narg(valid_from)::timestamptz, now()), sqlc.narg(valid_to)::timestamptz)
+INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, verification_status, valid_from, valid_to)
+VALUES (sqlc.arg(tenant_id), sqlc.arg(partition), sqlc.arg(memory_type), 'user', sqlc.arg(scope_id), sqlc.arg(owner_id), sqlc.arg(title), sqlc.arg(summary), 'internal',sqlc.arg(verification_status), COALESCE(sqlc.narg(valid_from)::timestamptz, now()), sqlc.narg(valid_to)::timestamptz)
 RETURNING id, version;
 
+-- name: MemoryMemberships :many
+SELECT m.department_id, m.organization_id
+FROM identity_department_memberships m
+JOIN identity_departments d ON d.tenant_id=m.tenant_id AND d.id=m.department_id AND d.organization_id=m.organization_id
+JOIN identity_organizations o ON o.tenant_id=m.tenant_id AND o.id=m.organization_id
+WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.account_id=sqlc.arg(account_id)
+ AND (sqlc.arg(acting_org)::bigint=0 OR m.organization_id=sqlc.arg(acting_org))
+ AND o.status='active' AND d.status='active'
+ORDER BY m.organization_id, m.department_id;
+
 -- name: MemoryCreateGroup :one
-INSERT INTO memory_items (tenant_id,partition,memory_type,scope_type,scope_id,owner_id,title,summary,sensitivity,valid_from,valid_to)
-SELECT sqlc.arg(tenant_id),sqlc.arg(partition),sqlc.arg(memory_type),sqlc.arg(scope_type),sqlc.arg(scope_id),sqlc.arg(owner_id),sqlc.arg(title),sqlc.arg(summary),'internal',COALESCE(sqlc.narg(valid_from)::timestamptz,now()),sqlc.narg(valid_to)::timestamptz
+INSERT INTO memory_items (tenant_id,partition,memory_type,scope_type,scope_id,owner_id,title,summary,sensitivity, verification_status,valid_from,valid_to)
+SELECT sqlc.arg(tenant_id),sqlc.arg(partition),sqlc.arg(memory_type),sqlc.arg(scope_type),sqlc.arg(scope_id),sqlc.arg(owner_id),sqlc.arg(title),sqlc.arg(summary),'internal',sqlc.arg(verification_status),COALESCE(sqlc.narg(valid_from)::timestamptz,now()),sqlc.narg(valid_to)::timestamptz
 WHERE memory_group_authorized(sqlc.arg(tenant_id)::text,sqlc.arg(scope_type)::text,sqlc.arg(scope_id)::text,
  sqlc.arg(read_all)::boolean,sqlc.arg(read_orgs)::bigint[],sqlc.arg(read_depts)::bigint[],sqlc.arg(write_all)::boolean,sqlc.arg(write_orgs)::bigint[],sqlc.arg(write_depts)::bigint[],sqlc.arg(actor_id)::bigint)
 RETURNING id,version;
@@ -60,20 +70,22 @@ WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type=sqlc.arg(scope_type) AND 
  AND (sqlc.arg(partition_filter)::text='' OR m.partition=sqlc.arg(partition_filter)) AND (sqlc.arg(before_id)::bigint=0 OR m.id<sqlc.arg(before_id))
  AND (sqlc.arg(owner_filter)::bigint=0 OR m.owner_id=sqlc.arg(owner_filter))
  AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,sqlc.arg(read_all)::boolean,sqlc.arg(read_orgs)::bigint[],sqlc.arg(read_depts)::bigint[],sqlc.arg(write_all)::boolean,sqlc.arg(write_orgs)::bigint[],sqlc.arg(write_depts)::bigint[],sqlc.arg(actor_id)::bigint)
+ AND (NOT sqlc.arg(recall_only)::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
 ORDER BY m.id DESC LIMIT sqlc.arg(max_rows)::int;
 
 -- name: MemoryGetGroup :one
 SELECT m.id,m.partition,m.memory_type,m.title,m.summary,m.status,m.verification_status,m.version,m.sensitivity,m.valid_from,m.valid_to FROM memory_items m
 WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type=sqlc.arg(scope_type) AND m.scope_id=sqlc.arg(scope_id) AND m.id=sqlc.arg(id)
  AND m.status='active' AND m.valid_from<=now() AND (m.valid_to IS NULL OR m.valid_to>now())
- AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,sqlc.arg(read_all)::boolean,sqlc.arg(read_orgs)::bigint[],sqlc.arg(read_depts)::bigint[],sqlc.arg(write_all)::boolean,sqlc.arg(write_orgs)::bigint[],sqlc.arg(write_depts)::bigint[],sqlc.arg(actor_id)::bigint);
+ AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,sqlc.arg(read_all)::boolean,sqlc.arg(read_orgs)::bigint[],sqlc.arg(read_depts)::bigint[],sqlc.arg(write_all)::boolean,sqlc.arg(write_orgs)::bigint[],sqlc.arg(write_depts)::bigint[],sqlc.arg(actor_id)::bigint)
+ AND (NOT sqlc.arg(recall_only)::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'));
 
 -- name: MemoryLockGroup :one
 SELECT m.id,m.version,m.status FROM memory_items m WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type=sqlc.arg(scope_type) AND m.scope_id=sqlc.arg(scope_id) AND m.id=sqlc.arg(id)
  AND m.status IN ('active','archived') AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,sqlc.arg(read_all)::boolean,sqlc.arg(read_orgs)::bigint[],sqlc.arg(read_depts)::bigint[],sqlc.arg(write_all)::boolean,sqlc.arg(write_orgs)::bigint[],sqlc.arg(write_depts)::bigint[],sqlc.arg(actor_id)::bigint) FOR UPDATE OF m;
 
 -- name: MemoryCorrectGroup :execrows
-UPDATE memory_items m SET title=sqlc.arg(title),summary=sqlc.arg(summary),version=m.version+1,updated_at=now()
+UPDATE memory_items m SET verification_status=sqlc.arg(verification_status), title=sqlc.arg(title),summary=sqlc.arg(summary),version=m.version+1,updated_at=now()
 WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type=sqlc.arg(scope_type) AND m.scope_id=sqlc.arg(scope_id) AND m.id=sqlc.arg(id) AND m.status='active' AND m.version=sqlc.arg(version)
  AND memory_group_authorized(m.tenant_id,m.scope_type,m.scope_id,sqlc.arg(read_all)::boolean,sqlc.arg(read_orgs)::bigint[],sqlc.arg(read_depts)::bigint[],sqlc.arg(write_all)::boolean,sqlc.arg(write_orgs)::bigint[],sqlc.arg(write_depts)::bigint[],sqlc.arg(actor_id)::bigint);
 
@@ -126,8 +138,8 @@ ORDER BY e.id DESC LIMIT 100;
 -- The project scope is passed only by the internal data capability after its
 -- registered parent has authorized project.get through the Gateway.
 -- name: MemoryCreateProject :one
-INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, valid_from, valid_to)
-SELECT sqlc.arg(tenant_id), sqlc.arg(partition), sqlc.arg(memory_type), 'project', sqlc.arg(scope_id), sqlc.arg(owner_id), sqlc.arg(title), sqlc.arg(summary), 'internal', COALESCE(sqlc.narg(valid_from)::timestamptz, now()), sqlc.narg(valid_to)::timestamptz
+INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, verification_status, valid_from, valid_to)
+SELECT sqlc.arg(tenant_id), sqlc.arg(partition), sqlc.arg(memory_type), 'project', sqlc.arg(scope_id), sqlc.arg(owner_id), sqlc.arg(title), sqlc.arg(summary), 'internal',sqlc.arg(verification_status), COALESCE(sqlc.narg(valid_from)::timestamptz, now()), sqlc.narg(valid_to)::timestamptz
 WHERE EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=sqlc.arg(tenant_id) AND p.project_id::text=sqlc.arg(scope_id) AND p.account_id=sqlc.arg(owner_id))
 RETURNING id, version;
 
@@ -146,13 +158,15 @@ FROM memory_items m WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type='proj
  AND (sqlc.arg(partition_filter)::text='' OR m.partition=sqlc.arg(partition_filter))
  AND (sqlc.arg(owner_filter)::bigint=0 OR m.owner_id=sqlc.arg(owner_filter))
  AND (sqlc.arg(before_id)::bigint=0 OR m.id<sqlc.arg(before_id))
+ AND (NOT sqlc.arg(recall_only)::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
 ORDER BY m.id DESC LIMIT sqlc.arg(max_rows)::int;
 
 -- name: MemoryGetProject :one
 SELECT m.id, m.partition, m.memory_type, m.title, m.summary, m.status, m.verification_status, m.version, m.sensitivity, m.valid_from, m.valid_to
 FROM memory_items m WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type='project' AND m.scope_id=sqlc.arg(scope_id)
  AND m.id=sqlc.arg(id) AND m.status='active' AND m.valid_from<=now() AND (m.valid_to IS NULL OR m.valid_to>now())
- AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=sqlc.arg(account_id));
+ AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=sqlc.arg(account_id))
+ AND (NOT sqlc.arg(recall_only)::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'));
 
 -- name: MemoryLockProject :one
 SELECT m.id, m.title, m.summary, m.version, m.status FROM memory_items m
@@ -161,7 +175,7 @@ WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type='project' AND m.scope_id=
  (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=sqlc.arg(account_id)) FOR UPDATE OF m;
 
 -- name: MemoryCorrectProject :execrows
-UPDATE memory_items m SET title=sqlc.arg(title), summary=sqlc.arg(summary), version=m.version+1, updated_at=now()
+UPDATE memory_items m SET verification_status=sqlc.arg(verification_status), title=sqlc.arg(title), summary=sqlc.arg(summary), version=m.version+1, updated_at=now()
 WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.scope_type='project' AND m.scope_id=sqlc.arg(scope_id) AND m.id=sqlc.arg(id)
  AND m.status='active' AND m.version=sqlc.arg(version) AND EXISTS
  (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=sqlc.arg(account_id));
@@ -226,7 +240,8 @@ ORDER BY e.id DESC LIMIT sqlc.arg(max_rows)::int;
 SELECT id, partition, memory_type, title, summary, status, verification_status, version, sensitivity, valid_from, valid_to, created_at, updated_at
 FROM memory_items WHERE tenant_id = sqlc.arg(tenant_id) AND owner_id = sqlc.arg(owner_id)
  AND scope_type = 'user' AND scope_id = sqlc.arg(scope_id) AND id = sqlc.arg(id)
- AND status = 'active' AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now());
+ AND status = 'active' AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())
+ AND (NOT sqlc.arg(recall_only)::boolean OR (verification_status='confirmed' AND partition<>'activity' AND sensitivity='internal'));
 
 -- name: MemoryListPersonal :many
 SELECT id, partition, memory_type, title, summary, status, verification_status, version, sensitivity, valid_from, valid_to, created_at, updated_at
@@ -238,6 +253,7 @@ FROM memory_items WHERE tenant_id = sqlc.arg(tenant_id) AND owner_id = sqlc.arg(
  AND (sqlc.arg(partition_filter)::text = '' OR partition = sqlc.arg(partition_filter))
  AND (sqlc.arg(owner_filter)::bigint=0 OR owner_id=sqlc.arg(owner_filter))
  AND (sqlc.arg(before_id)::bigint = 0 OR id < sqlc.arg(before_id))
+ AND (NOT sqlc.arg(recall_only)::boolean OR (verification_status='confirmed' AND partition<>'activity' AND sensitivity='internal'))
 ORDER BY id DESC LIMIT sqlc.arg(max_rows)::int;
 
 -- name: MemoryLockPersonal :one
@@ -254,7 +270,7 @@ WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.id=sqlc.arg(memory_id) AND m.version
  OR (m.scope_type='project' AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=sqlc.arg(actor_id))));
 
 -- name: MemoryCorrectPersonal :execrows
-UPDATE memory_items SET title = sqlc.arg(title), summary = sqlc.arg(summary), version = version + 1, updated_at = now()
+UPDATE memory_items SET verification_status=sqlc.arg(verification_status), title = sqlc.arg(title), summary = sqlc.arg(summary), version = version + 1, updated_at = now()
 WHERE tenant_id = sqlc.arg(tenant_id) AND owner_id = sqlc.arg(owner_id) AND scope_type = 'user'
  AND scope_id = sqlc.arg(scope_id) AND id = sqlc.arg(id) AND status = 'active' AND version = sqlc.arg(version);
 
@@ -387,7 +403,7 @@ INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occur
  department_id, source_type, source_id, invocation_id, trace_id, correlation_id, causation_id, trigger_depth, candidate_partitions, payload)
 SELECT i.tenant_id, 'inv:' || i.invocation_id || ':started', 'capability.invocation.started', '1.0', i.created_at,
  CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.invocation_id, i.trace_id,
- i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['activity','execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
+ i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
 FROM cap_invocations i WHERE NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':started')
 ORDER BY i.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id, event_id) DO NOTHING;
 
@@ -397,7 +413,7 @@ INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occur
 SELECT i.tenant_id, 'inv:' || i.invocation_id || ':' || i.status,
  CASE WHEN i.status='succeeded' THEN 'capability.invocation.completed' WHEN i.status='cancelled' THEN 'capability.invocation.cancelled' ELSE 'capability.invocation.failed' END,
  '1.0', i.finished_at, CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.status,
- i.invocation_id, i.trace_id, i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['activity','execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
+ i.invocation_id, i.trace_id, i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
 FROM cap_invocations i WHERE i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
  AND NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':' || i.status)
 ORDER BY i.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id, event_id) DO NOTHING;
@@ -446,3 +462,21 @@ SELECT r.tenant_id, 'run:' || r.id::text || ':' || r.status,
 FROM ai_runs r WHERE r.finished_at IS NOT NULL AND r.status IN ('completed','failed','cancelled')
  AND NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=r.tenant_id AND m.event_id='run:' || r.id::text || ':' || r.status)
 ORDER BY r.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id, event_id) DO NOTHING;
+
+-- Serialize confirmations of the same normalized text within its authorized scope.
+-- name: MemoryLockConfirmation :exec
+SELECT pg_advisory_xact_lock(hashtextextended(tenant_id || ':' || scope_type || ':' || scope_id || ':' ||
+ lower(regexp_replace(CASE WHEN btrim(summary)='' THEN title ELSE summary END, '[[:space:]]+', '', 'g')), 0))
+FROM memory_items WHERE tenant_id=sqlc.arg(tenant_id) AND id=sqlc.arg(id);
+
+-- name: MemoryConfirmationConflict :one
+SELECT EXISTS (
+ SELECT 1 FROM memory_items item
+ JOIN memory_items other ON other.tenant_id=item.tenant_id AND other.scope_type=item.scope_type AND other.scope_id=item.scope_id
+ WHERE item.tenant_id=sqlc.arg(tenant_id) AND item.id=sqlc.arg(id)
+ AND (item.partition='activity' OR (other.id<>item.id AND other.status='active' AND other.verification_status='confirmed'
+ AND other.partition<>'activity' AND other.valid_from < COALESCE(item.valid_to,'infinity'::timestamptz)
+ AND item.valid_from < COALESCE(other.valid_to,'infinity'::timestamptz)
+ AND lower(regexp_replace(CASE WHEN btrim(item.summary)='' THEN item.title ELSE item.summary END, '[[:space:]]+', '', 'g')) =
+     lower(regexp_replace(CASE WHEN btrim(other.summary)='' THEN other.title ELSE other.summary END, '[[:space:]]+', '', 'g'))))
+);

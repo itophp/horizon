@@ -103,7 +103,7 @@
 
 settings/dictionaries/files/notifications 共用的基础设施 Core：
 
-- **配置注册表**（~65 键）：branding.\*、display.\*（language/theme/timezone/pageSize 等）、security.\*（密码策略/锁定/会话时长）、temporary.\*、smtp.\*（password 为 secret）、notifications.\*、templates.\*（审批邮件模板，占位符白名单）、storage.\*、assistant.\*、agent.\*、knowledge.embedding/vector.\*、files.\*、drive.\*、articles.blockedWords、memory.activitySamplePercent。
+- **配置注册表**（~65 键）：branding.\*、display.\*（language/theme/timezone/pageSize 等）、security.\*（密码策略/锁定/会话时长）、temporary.\*、smtp.\*（password 为 secret）、notifications.\*、templates.\*（审批邮件模板，占位符白名单）、storage.\*、assistant.\*、agent.\*、knowledge.embedding/vector.\*、files.\*、drive.\*、articles.blockedWords。
 - **严格 Validate**：JSON/枚举/分钟集校验；SMTP 字段禁 CR/LF/NUL（防头注入）；storage.directory 必须相对本地路径；baseUrl 仅 https（http 仅回环）；secret 值 AES-GCM 密封存储，不进 DTO/日志。
 - **版本锁 + 同事务快照**（Lock/CommitVersion/Revision）、单次绑定重认证消费（Consume proof）、范围链解析（ALL/ORG/DEPT 树/OWN/CUSTOM）、密封秘钥、Audit(detail) 辅助。
 
@@ -173,22 +173,21 @@ settings/dictionaries/files/notifications 共用的基础设施 Core：
 
 ---
 
-## 3. 记忆中心（system/memory）— 49 个能力
+## 3. 记忆中心（system/memory）
 
-模块定位：个人/项目/部门/组织/业务实体五层作用域的记忆（memory_item）管理、活动事件采集与观察记录、摄取 inbox 失败检查与重放、分区保留策略。**全部能力 manual-only**（不向 Agent/MCP 暴露）；写能力 TxExecutor 同事务 Outbox + 乐观锁；读能力经 `auditedRead` 写 memory_access_audit 访问审计。
+模块定位：个人/项目/部门/组织/业务实体五层作用域的记忆（memory_item）管理、异常与执行观察记录、摄取 inbox 失败检查与重放、分区保留策略。记忆条目仅允许交互式 Agent 通过受控上下文读取，管理操作不作为模型工具；写能力 TxExecutor 同事务 Outbox + 乐观锁；读能力经 `auditedRead` 写 memory_access_audit 访问审计。
 
 ### 3.1 个人作用域（14 个）
 
 | 功能名称 | 功能描述 | 权限/角色 | 依赖/事件 |
 |---|---|---|---|
-| memory.item.create | 建 partition(agent/activity/exception/business/knowledge/execution)+memoryType+title/summary+validFrom/To 记忆；validTo 须晚于当前/validFrom；sourceEventId 须命中本人事件；owner 固定当前账号 | memory:write，medium | memory.item.create.completed；Entities: memory_item+memory_source |
+| memory.item.create | 建 partition(agent/exception/business/knowledge/execution)+memoryType+title/summary+validFrom/To 记忆；validTo 须晚于当前/validFrom；sourceEventId 须命中本人事件；owner 固定当前账号 | memory:write，medium | memory.item.create.completed；Entities: memory_item+memory_source |
 | memory.item.correct | 行锁后按 version 乐观锁修正 title/summary；仅 status=active 可修正；同事务写 memory_correction | memory:write，medium | …correct.completed；Entities: memory_item+memory_correction |
 | memory.item.archive | active→archived 状态转移（乐观锁） | memory:write，medium | …archive.completed |
 | memory.item.delete | active→deleted，级联删 sources/corrections/relations | memory:write，medium | …delete.completed；Entities: memory_item+memory_source+memory_relation+memory_correction |
 | memory.item.get | 按 id 读本人记忆，强制 tenant+owner | memory:read（只读） | 读审计 |
 | memory.item.list | partition/status（active 默认，永不返回 deleted）/时间窗/beforeId 游标分页（limit 1-100 默认 30） | memory:read（只读） | 读审计 |
 | memory.item.sources | 列出记忆的来源事件（eventId/eventType/occurredAt/correlationId） | memory:read（只读） | 读审计 |
-| memory.activity.collect | 批量采集前端行为事件（≤25 条）：id 白名单、page 必须在固定白名单（禁 URL 防敏感）、occurredAt 允许 now-24h~now+5min、kind/action 枚举映射；逐条入 memory_event 去重 | memory:collect，medium | memory.activity.collected；Entities: memory_event |
 | memory.event.list | 查询本人观察记录，返回完整 envelope 投影 | memory:read（只读） | 读审计 |
 | memory.ingestion.failures | 列本租户摄取死信（attempts/errorCode/deadAt） | memory:replay（只读） | — |
 | memory.ingestion.replay | 按 eventId 重放失败事件（条件更新，找不到 not_found） | memory:replay，high，Confirm | memory.ingestion.requeued |
@@ -401,7 +400,7 @@ settings/dictionaries/files/notifications 共用的基础设施 Core：
 
 | 模块 | 页面/功能 | 说明 |
 |---|---|---|
-| administration | login / dashboard / pages（账号·组织·角色管理）/ permission-matrix / temporary-access / layout / activity-capture | 登录；统计看板；后台管理页（DataTable+EditorDialog 模式）；权限矩阵；临时权限申请/审批；行为采集（memory.activity.collect） |
+| administration | login / dashboard / pages（账号·组织·角色管理）/ permission-matrix / temporary-access / layout | 登录；统计看板；后台管理页（DataTable+EditorDialog 模式）；权限矩阵；临时权限申请/审批 |
 | capabilities | 能力目录页 /capabilities | 能力目录列表、调用入口、事件流（含 AI 状态只读）、调用轨迹/审计、审批卡片 |
 | orchestration | /orchestration | 运行目录、X6 编译图只读+本地草稿编辑（插节点/when 分支/撤销）、运行详情、运行/取消/审批 |
 | ai | /ai（?tab=chat\|runs） | 对话 + 执行记录、AI 任务列表与控制、输入区 |

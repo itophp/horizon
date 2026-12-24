@@ -79,7 +79,13 @@ func checkManagedAgentScene(t *testing.T, batchScene bool) {
 			}
 			fmt.Fprintf(w, `{"id":"batch","object":"chat.completion","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"results\":[{\"recordId\":%.0f,\"status\":\"insufficient\",\"reason\":\"Missing deadline\"},{\"recordId\":%.0f,\"status\":\"succeeded\",\"summary\":\"Review pending\",\"label\":\"high\"}]}"}}]}`, otherProject, firstProject)
 		case 5:
-			if !strings.Contains(request, "Managed Agent scene") || !strings.Contains(request, "Other project") || strings.Contains(request, "project_task_list") {
+			var custom struct {
+				Tools []struct {
+					Function struct{ Name string }
+				}
+			}
+			if err := json.Unmarshal(raw, &custom); err != nil || len(custom.Tools) != 1 || custom.Tools[0].Function.Name != "project_task_list" ||
+				!strings.Contains(request, "Managed Agent scene") || !strings.Contains(request, "Other project") || !strings.Contains(request, "Project lifecycle status") {
 				t.Error("custom column input or tools were not scoped")
 			}
 			fmt.Fprintf(w, `{"id":"custom","object":"chat.completion","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"{\"results\":[{\"recordId\":%.0f,\"status\":\"succeeded\",\"value\":\"First\"},{\"recordId\":%.0f,\"status\":\"succeeded\",\"value\":\"Other\"}]}"}}]}`, firstProject, otherProject)
@@ -205,7 +211,7 @@ func checkManagedAgentScene(t *testing.T, batchScene bool) {
 	target := map[string]any{"applicationId": "projects", "pageId": "project.list", "componentId": "project-list", "metadataVersion": app["metadataVersion"]}
 	target["revision"] = 0
 	target["hidden"] = []string{}
-	target["columns"] = []any{map[string]any{"id": "summary", "kind": "ai", "name": "Summary", "output": "text", "fields": []string{"name"}, "prompt": "Compare project names.", "agentRef": ref}}
+	target["columns"] = []any{map[string]any{"id": "summary", "kind": "ai", "name": "Summary", "output": "text", "prompt": "Compare project names.", "agentRef": ref}}
 	call("application.runtime.tableColumns.savePersonal", target)
 	delete(target, "hidden")
 	delete(target, "columns")

@@ -44,10 +44,10 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
   agents?: Array<{ name: string; ref: string }>;
   canGenerate: boolean;
   canManageGlobal: boolean;
+  canSuggest: boolean;
   global: {
     columns: Array<{
       agentRef?: string;
-      fields?: Array<string>;
       formula?: string;
       id: string;
       kind: "formula" | "ai";
@@ -56,7 +56,6 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
       output: "number" | "boolean" | "text" | "label";
       program?: Array<{ arity?: number; op: string; value?: string }>;
       prompt?: string;
-      related?: Array<string>;
       unavailable: boolean;
     }>;
     hidden: Array<string>;
@@ -65,7 +64,6 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
   personal: {
     columns: Array<{
       agentRef?: string;
-      fields?: Array<string>;
       formula?: string;
       id: string;
       kind: "formula" | "ai";
@@ -74,7 +72,6 @@ export type ApplicationRuntimeTableColumnsReadOutput = {
       output: "number" | "boolean" | "text" | "label";
       program?: Array<{ arity?: number; op: string; value?: string }>;
       prompt?: string;
-      related?: Array<string>;
       unavailable: boolean;
     }>;
     hidden: Array<string>;
@@ -87,7 +84,6 @@ export type ApplicationRuntimeTableColumnsSaveGlobalInput = {
   applicationId: string;
   columns: Array<{
     agentRef?: string;
-    fields?: Array<string>;
     formula?: string;
     id: string;
     kind: "formula" | "ai";
@@ -95,7 +91,6 @@ export type ApplicationRuntimeTableColumnsSaveGlobalInput = {
     name: string;
     output: "number" | "boolean" | "text" | "label";
     prompt?: string;
-    related?: Array<string>;
   }>;
   componentId: string;
   hidden: Array<string>;
@@ -112,7 +107,6 @@ export type ApplicationRuntimeTableColumnsSavePersonalInput = {
   applicationId: string;
   columns: Array<{
     agentRef?: string;
-    fields?: Array<string>;
     formula?: string;
     id: string;
     kind: "formula" | "ai";
@@ -120,7 +114,6 @@ export type ApplicationRuntimeTableColumnsSavePersonalInput = {
     name: string;
     output: "number" | "boolean" | "text" | "label";
     prompt?: string;
-    related?: Array<string>;
   }>;
   componentId: string;
   hidden: Array<string>;
@@ -131,4 +124,20 @@ export type ApplicationRuntimeTableColumnsSavePersonalInput = {
 };
 export type ApplicationRuntimeTableColumnsSavePersonalOutput = {
   revision: number;
+};
+
+export type ApplicationRuntimeTableColumnsSuggestInput = {
+  applicationId: string;
+  componentId: string;
+  locale?: "en" | "zh-CN";
+  metadataVersion: string;
+  pageId: string;
+  panelId?: string;
+  sourceText: string;
+};
+export type ApplicationRuntimeTableColumnsSuggestOutput = {
+  suggestions: Array<{
+    field: "name" | "output" | "prompt" | "labels";
+    value: string;
+  }>;
 };

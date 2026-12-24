@@ -1,6 +1,6 @@
 {
   "description": "Permission catalog fixture: one entry per permission-protected capability plus the four kernel meta permissions, derived exactly like foundation/system/identity/catalog.go (application, module, action) and the policy groups that decide scopeConfigurable/temporaryEligible. Regenerate from `./horizon-cli capability --full` when the capability registry changes; see permission-tree.test.ts.",
-  "count": 322,
+  "count": 321,
   "items": [
     {
       "code": "access:manage",
@@ -2001,17 +2001,6 @@
       "action": "update",
       "title": "Update an automation task",
       "description": "Create or change an automation task. The description is the agent instruction used on every occurrence.",
-      "temporaryEligible": false,
-      "scopeConfigurable": false
-    },
-    {
-      "code": "memory.activity.collect",
-      "application": "memory",
-      "applicationLabelKey": "admin:permissions.apps.memory",
-      "module": "activity",
-      "action": "collect",
-      "title": "Collect activity observations",
-      "description": "Collect a bounded batch of allowlisted activity metadata for the current user.",
       "temporaryEligible": false,
       "scopeConfigurable": false
     },

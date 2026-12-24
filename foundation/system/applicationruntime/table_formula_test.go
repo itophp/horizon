@@ -35,7 +35,7 @@ func TestTableColumnConfigurationPolicy(t *testing.T) {
 		Hideable: []string{"title"}, Formula: map[string]string{"quantity": "integer"},
 		AI: &ar.TableColumnAI{Fields: []string{"title"}},
 	}
-	ai := dynamicTableColumn{ID: "risk", Name: "Risk", Kind: "ai", Fields: []string{"title"}, Prompt: "Assess the title", Output: "label", Labels: []string{"Low", "High"}}
+	ai := dynamicTableColumn{ID: "risk", Name: "Risk", Kind: "ai", Prompt: "Assess the title", Output: "label", Labels: []string{"Low", "High"}}
 	global := []dynamicTableColumn{ai}
 	config := tableColumnConfig{Hidden: []string{"title", "global/risk"}, Columns: []dynamicTableColumn{
 		{ID: "total", Name: "Total", Kind: "formula", Formula: "[quantity] * 2", Output: "number"},
@@ -46,8 +46,19 @@ func TestTableColumnConfigurationPolicy(t *testing.T) {
 	if err := validateTableColumnConfig(config, policy, "personal", nil); err == nil {
 		t.Fatal("accepted a reference to an unknown shared column")
 	}
-	ai.Fields = []string{"private"}
-	if _, err := checkedTableColumn(ai, policy); err == nil {
-		t.Fatal("accepted a field outside the AI allowlist")
+	if _, err := checkedTableColumn(ai, ar.TableColumnPolicy{}); err != nil {
+		t.Fatalf("creating an Agent column should not require a field source: %v", err)
+	}
+	var m Module
+	for _, entry := range m.tableColumnEntries() {
+		if entry.Definition.Name == tableColumnsSave || entry.Definition.Name == tableColumnsSaveGlobal {
+			column := entry.Definition.Input.Properties["columns"].Items
+			for _, property := range []string{"fields", "related"} {
+				err := column.Validate(map[string]any{"id": "risk", "name": "Risk", "kind": "ai", "output": "text", "prompt": "Assess", property: []any{"private"}})
+				if err == nil {
+					t.Fatalf("%s accepted a caller-defined %s scope", entry.Definition.Name, property)
+				}
+			}
+		}
 	}
 }

@@ -16,11 +16,11 @@ func (s *recordingSink) Collect(_ context.Context, e Envelope) error {
 }
 
 func TestCollectorFreezesPolicyAndFiltersBeforeDelivery(t *testing.T) {
-	p := Policy{"activity.page.viewed": {"action": {"view"}}}
+	p := Policy{"capability.invocation.completed": {"action": {"view"}}}
 	sink := &recordingSink{}
 	collector := NewCollector(p, sink)
-	p["activity.page.viewed"]["secret"] = []string{"password"}
-	e := Envelope{EventID: "evt", EventType: "activity.page.viewed", TenantID: "tenant", Actor: Actor{ID: "1", Type: "user"}, Source: Source{Type: "web"}, OccurredAt: time.Now(), Payload: map[string]string{"action": "view", "secret": "password"}}
+	p["capability.invocation.completed"]["secret"] = []string{"password"}
+	e := Envelope{EventID: "evt", EventType: "capability.invocation.completed", TenantID: "tenant", Actor: Actor{ID: "1", Type: "user"}, Source: Source{Type: "web"}, OccurredAt: time.Now(), Payload: map[string]string{"action": "view", "secret": "password"}}
 	if err := collector.Collect(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
@@ -31,8 +31,8 @@ func TestCollectorFreezesPolicyAndFiltersBeforeDelivery(t *testing.T) {
 
 func TestNormalizeFiltersUnregisteredContent(t *testing.T) {
 	now := time.Now()
-	e := Envelope{EventID: "evt", EventType: "activity.page.viewed", TenantID: "t", Actor: Actor{ID: "1", Type: "user"}, Source: Source{Type: "web"}, OccurredAt: now, Payload: map[string]string{"action": "view", "password": "secret", "result": "private text"}}
-	got, err := (Policy{"activity.page.viewed": {"action": {"view"}, "result": {"success", "failure"}}}).Normalize(e, now)
+	e := Envelope{EventID: "evt", EventType: "capability.invocation.completed", TenantID: "t", Actor: Actor{ID: "1", Type: "user"}, Source: Source{Type: "web"}, OccurredAt: now, Payload: map[string]string{"action": "view", "password": "secret", "result": "private text"}}
+	got, err := (Policy{"capability.invocation.completed": {"action": {"view"}, "result": {"success", "failure"}}}).Normalize(e, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestNormalizeFiltersUnregisteredContent(t *testing.T) {
 			CorrelationID string `json:"correlationId"`
 		} `json:"context"`
 	}
-	if err := json.Unmarshal(raw, &wire); err != nil || len(wire.Classification.CandidatePartitions) != 1 || wire.Classification.CandidatePartitions[0] != "activity" || wire.Classification.Sensitivity != "internal" {
+	if err := json.Unmarshal(raw, &wire); err != nil || len(wire.Classification.CandidatePartitions) != 1 || wire.Classification.CandidatePartitions[0] != "execution" || wire.Classification.Sensitivity != "internal" {
 		t.Fatalf("invalid canonical envelope: %s %v", raw, err)
 	}
 	if len(e.Payload) != 3 {

@@ -1,16 +1,5 @@
 // Code generated from Memory Center capability definitions. DO NOT EDIT.
 
-export type MemoryActivityCollectInput = {
-  events: Array<{
-    action: "view" | "open" | "submit" | "success" | "failure";
-    id: string;
-    kind: "page_view" | "interaction";
-    occurredAt: string;
-    page: string;
-  }>;
-};
-export type MemoryActivityCollectOutput = { accepted: number };
-
 export type MemoryEntityArchiveInput = {
   id: number;
   resourceType: string;
@@ -25,6 +14,7 @@ export type MemoryEntityArchiveOutput = {
 };
 
 export type MemoryEntityCorrectInput = {
+  confirmed?: boolean;
   id: number;
   resourceType: string;
   scopeId: number;
@@ -40,9 +30,9 @@ export type MemoryEntityCorrectOutput = {
 };
 
 export type MemoryEntityCreateInput = {
+  confirmed?: boolean;
   memoryType: string;
-  partition:
-    "agent" | "activity" | "exception" | "business" | "knowledge" | "execution";
+  partition: "agent" | "exception" | "business" | "knowledge" | "execution";
   resourceType: string;
   scopeId: number;
   scopeType: "business_entity";
@@ -189,6 +179,7 @@ export type MemoryGroupArchiveOutput = {
 };
 
 export type MemoryGroupCorrectInput = {
+  confirmed?: boolean;
   id: number;
   scopeId: number;
   scopeType: "department" | "organization";
@@ -203,9 +194,9 @@ export type MemoryGroupCorrectOutput = {
 };
 
 export type MemoryGroupCreateInput = {
+  confirmed?: boolean;
   memoryType: string;
-  partition:
-    "agent" | "activity" | "exception" | "business" | "knowledge" | "execution";
+  partition: "agent" | "exception" | "business" | "knowledge" | "execution";
   scopeId: number;
   scopeType: "department" | "organization";
   sourceEventId?: string;
@@ -332,6 +323,7 @@ export type MemoryItemArchiveOutput = {
 };
 
 export type MemoryItemCorrectInput = {
+  confirmed?: boolean;
   id: number;
   summary: string;
   title: string;
@@ -344,9 +336,9 @@ export type MemoryItemCorrectOutput = {
 };
 
 export type MemoryItemCreateInput = {
+  confirmed?: boolean;
   memoryType: string;
-  partition:
-    "agent" | "activity" | "exception" | "business" | "knowledge" | "execution";
+  partition: "agent" | "exception" | "business" | "knowledge" | "execution";
   sourceEventId?: string;
   summary: string;
   title: string;
@@ -464,6 +456,7 @@ export type MemoryProjectArchiveOutput = {
 };
 
 export type MemoryProjectCorrectInput = {
+  confirmed?: boolean;
   id: number;
   projectId: number;
   summary: string;
@@ -477,9 +470,9 @@ export type MemoryProjectCorrectOutput = {
 };
 
 export type MemoryProjectCreateInput = {
+  confirmed?: boolean;
   memoryType: string;
-  partition:
-    "agent" | "activity" | "exception" | "business" | "knowledge" | "execution";
+  partition: "agent" | "exception" | "business" | "knowledge" | "execution";
   projectId: number;
   sourceEventId?: string;
   summary: string;

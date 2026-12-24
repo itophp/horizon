@@ -32,7 +32,6 @@ func buildRegistry() []Definition {
 	add := func(key, group, kind, def string, scopes []string, sensitive, secret, ui bool, min, max int64, choices ...string) {
 		out = append(out, Definition{key, group, kind, def, scopes, choices, sensitive, secret, min, max, ui})
 	}
-	add("memory.activitySamplePercent", "memory", "integer", `10`, workspace, false, false, true, 0, 100)
 	add("branding.name", "branding", "string", `"Horizon"`, branding, false, false, true, 1, 100)
 	add("branding.tagline", "branding", "string", `"Administration workspace"`, branding, false, false, true, 0, 200)
 	add("branding.loginTitle", "branding", "string", `""`, branding, false, false, true, 0, 200)

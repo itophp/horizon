@@ -75,19 +75,12 @@ func (m *Module) componentReadTool(ctx context.Context, app ar.ApplicationV2, bi
 		if len(allowed) != 1 || !configuration.ManagedToolAllowed(allowed[0]) {
 			return nil, contracts.Problem("forbidden")
 		}
-		definition := allowed[0]
-		// The model can choose to read the component's related records, but
-		// the provider inputs and output fields belong to the published scene.
-		return utils.InferTool(definition.ToolName(), "Read "+source.Source+" for one authorized input recordId. Fields: "+strings.Join(source.Fields, ", "), func(ctx context.Context, input *struct {
-			RecordID int64 `json:"recordId,omitempty"`
-		}) (string, error) {
-			recordID := input.RecordID
-			if recordID == 0 && len(run.ids) == 1 {
-				recordID = run.ids[0]
-			}
+		name := allowed[0].ToolName()
+		fields := strings.Join(source.Fields, ", ")
+		read := func(ctx context.Context, recordID int64) (string, error) {
 			id, ok := run.records[recordID]
 			if !ok {
-				return "", contracts.Problem("forbidden")
+				return "", contracts.Invalid("runtime_ai_tool_record", "recordId", "")
 			}
 			record, err := m.readAIProvider(gateway.WithModelContext(ctx), app, binding, id, true)
 			if err != nil {
@@ -111,6 +104,17 @@ func (m *Module) componentReadTool(ctx context.Context, app ar.ApplicationV2, bi
 				run.tools[recordID] = append(run.tools[recordID], ref)
 			}
 			return string(raw), nil
+		}
+		// Only batch runs let the Agent choose among the authorized records.
+		if !run.batch {
+			return utils.InferTool(name, "Read "+source.Source+" for the current record. No arguments. Fields: "+fields, func(ctx context.Context, _ struct{}) (string, error) {
+				return read(ctx, run.ids[0])
+			})
+		}
+		return utils.InferTool(name, "Read "+source.Source+" for one recordId from the supplied records. Fields: "+fields, func(ctx context.Context, input struct {
+			RecordID int64 `json:"recordId"`
+		}) (string, error) {
+			return read(ctx, input.RecordID)
 		})
 	}
 	return nil, contracts.Invalid("runtime_provider_missing", "provider", "")

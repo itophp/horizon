@@ -148,6 +148,12 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	// managed applications. The set stays deployment composition data.
 	base := BaseApplicationPlugins()
 	if plugins := m.Registration.Plugins; plugins != nil {
+		m.Runtime.NativeTables = make(map[string]armodule.NativeTableProvider)
+		for _, plugin := range plugins.Plugins() {
+			if tables, ok := plugin.(armodule.NativeTableProvider); ok {
+				m.Runtime.NativeTables[plugin.Manifest().ID] = tables
+			}
+		}
 		for _, id := range plugins.Catalog.Managed {
 			base[id] = true
 		}

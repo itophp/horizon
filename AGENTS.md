@@ -11,19 +11,12 @@ Business Capability → Business Event → AI Behavior → Business Capability
 按 [开发与验收规则](docs/development-rules.md)、目录 AGENTS.md 和专项 Skill 实施。
 
 ## 工程实现原则
-- 禁止过度防御性编程、过度工程化和推测性设计。
-- 严格遵循现有架构、类型契约、数据契约和接口契约。
-- 契约已经保证的条件，不得进行重复防御性校验。
-- 未经明确要求，不得引入 fallback、默认值、兼容层、备用实现或自动降级机制。
-- 禁止通过吞噬异常、返回空数据或伪造默认结果掩盖真实错误。
-- 对于违反系统不变量的情况，应立即失败并暴露真实原因。
-- 重构时应删除已被替代的实现，不得无故保留新旧两套逻辑。
-- 不得为尚不存在的业务需求提前设计抽象层、扩展点或配置项。
-- 优先复用现有组件，不得重复实现已有能力。
-- 不得为了通过测试而弱化业务约束或修改正确的测试断言。
-- 在系统边界保留必要的输入校验、权限验证、事务控制和安全保护。
-- 以满足实际需求的最小完整实现为目标，而不是追求假设性场景下的全面兼容。
-- 新增防御性逻辑必须具有明确的业务依据或技术依据。
+- 按实际需求做最小完整实现。禁止过度工程化或为假设需求预设抽象、扩展点和配置。
+- 遵循现有架构及类型、数据、接口契约。禁止过度防御和重复验证契约保证的条件。新增防御须有业务或技术依据。
+- 保留边界输入校验、鉴权、事务和安全保护。未经明确要求禁止 fallback、默认值、兼容层、备用实现和自动降级。
+- 违反不变量立即失败并暴露原因，禁止吞异常、返回空数据或伪造结果掩盖错误。不得为通过测试弱化约束或修改正确断言。
+- 优先复用组件，不重复实现已有能力。重构时删除被替代的实现。
+- 前端默认使用 ApplicationRuntime 和已有组件。**混合页面或完全自定义页面必须事先获得用户明确授权**。
 
 ## 开始任务与规则发现
 
@@ -51,20 +44,11 @@ Business Capability → Business Event → AI Behavior → Business Capability
 - 改动契约或生成输入后运行 `./horizon-cli generate` 与 `./horizon-cli check-generated`。禁止手改生成物、关闭检查、吞异常、删断言或伪造结果。
 - **内核边界与授权**。应用开发不动内核，内核相关业务由插件 manifest/plugin.yaml 的 Schema 声明。`foundation/` 内核文件禁止写入业务名称。应用迁移随 `applications/<module>/migrations/` 由应用安装、升级、卸载流程执行，禁止写入 `foundation/db/migrations/`。**修改 `foundation/` 下任何文件（包括代码、迁移、规则文档和 AGENTS.md）须先获用户明确授权**。详见 [baseline-database-change](.agents/skills/baseline-database-change/SKILL.md)。
 
-## 目录与任务入口
+## 目录规则
 
-业务逻辑、实体、能力及 Runtime 贡献归属 `applications/<module>/`。
+Go 模块 `horizon`。业务逻辑、实体、能力及 Runtime 贡献归属 `applications/<module>/`。共享 sqlc 生成物 `internal/repository/dbgen/` 见 [SQL 规则](foundation/db/AGENTS.md)。
 
-| 目录 | 职责与规则 |
-|---|---|
-| [foundation/](foundation/AGENTS.md) | Go 底座、运行时装配、身份、能力网关、编排、SQL 与 API 契约 |
-| [applications/](applications/AGENTS.md) | 网盘、项目、文章和示例应用 |
-| [apps/web/](apps/web/AGENTS.md) | React 前端、Runtime 渲染、SDK 消费与国际化 |
-| `internal/repository/dbgen/` | 底座与应用共享的 sqlc 生成代码，输入和验证见 [SQL 规则](foundation/db/AGENTS.md) |
-| [scripts/](scripts/AGENTS.md) · [docs/](docs/AGENTS.md) | 工程门禁、自动化脚本和规范文档 |
-| [.agents/skills/](.agents/skills/AGENTS.md) | 项目工程 Skills 和维护约定 |
-
-根目录 `go.mod` 的 Go 模块名为 `horizon`。
+[应用](applications/AGENTS.md) · [Web](apps/web/AGENTS.md) · [底座](foundation/AGENTS.md) · [脚本](scripts/AGENTS.md) · [文档](docs/AGENTS.md) · [Skills](.agents/skills/AGENTS.md)
 
 ## 验证与交付
 
@@ -77,4 +61,4 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 ## Code Review 重点
 
-优先报告跨层契约或权限边界被绕过、生成物与源不一致、缺失负向用例，以及未执行却报告通过的检查。底座实现和数据安全的专项检查见 [底座规则](foundation/AGENTS.md)，前端与国际化见 [Web 规则](apps/web/AGENTS.md)。
+优先报告绕过跨层契约或权限、生成物与源不一致、缺失负向用例、未执行却报告通过的检查。专项见底座与 Web 规则。

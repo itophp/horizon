@@ -16,7 +16,14 @@ import (
 	"horizon/internal/repository/dbgen"
 )
 
+// NativeTableProvider describes the authenticated list used by a plugin-rendered
+// table outside the Runtime data resolver. Only the owning plugin selects the capability.
+type NativeTableProvider interface {
+	NativeTableProvider(appID, pageID, componentID string, input map[string]any) (ar.Provider, bool)
+}
+
 type Module struct {
+	NativeTables  map[string]NativeTableProvider
 	Entities      []contracts.Entity
 	Applications  []ar.ApplicationV2
 	Versions      []ar.ApplicationV2

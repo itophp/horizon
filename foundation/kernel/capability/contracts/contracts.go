@@ -47,6 +47,7 @@ const (
 	TagSealedApprovalInput       = "sealed-approval-input"
 	TagSeparatePrincipalApproval = "separate-principal-approval"
 	TagWorkbenchWrite            = "workbench-write"
+	TagPrivateContext            = "private-context"
 )
 
 const (

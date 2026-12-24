@@ -50,7 +50,6 @@ import { changeLanguage } from "@/i18n";
 import { useTheme } from "@/app/providers/theme";
 import { AuthProvider, useAuth, useSession } from "./auth";
 import { useConsoleMenus } from "./console-menus";
-import { ActivityCapture } from "./activity-capture";
 import { ConsoleNavigation } from "./console-navigation";
 import { ConsoleSearch } from "./console-search";
 import {
@@ -96,12 +95,6 @@ export function RequireSession() {
         key={`${auth.profile.tenantId}:${auth.profile.account.id}:${auth.profile.identityBindingId}:${auth.profile.csrfToken}`}
       >
         <AssistantProvider>
-          <ActivityCapture
-            key={`${auth.profile.tenantId}:${auth.profile.account.id}:${auth.profile.identityBindingId}`}
-            enabled={auth.profile.permissions.includes(
-              "memory.activity.collect",
-            )}
-          />
           <Outlet />
           {!onAgentPage && <AssistantLauncher />}
         </AssistantProvider>

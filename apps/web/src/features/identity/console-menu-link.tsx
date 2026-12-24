@@ -8,7 +8,6 @@ import type {
   RuntimeNavigationBadge,
   RuntimeBadgeProvider,
 } from "@/api/generated/runtime";
-import { recordNavigation } from "@/lib/activity";
 import { runtimeRead } from "@/lib/capabilities";
 import { formatNumber } from "@/lib/format";
 import { useSession } from "./auth";
@@ -181,7 +180,6 @@ export function ConsoleMenuLink({
     <NavLink
       {...attributes}
       to={link.to}
-      onClick={() => recordNavigation(link.to)}
       end={primary}
       className={({ isActive }) => (isActive ? "active" : "")}
     >

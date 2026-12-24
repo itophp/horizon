@@ -119,7 +119,6 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	for _, attach := range registration.AttachGateway {
 		attach(dispatcher)
 	}
-	memorysystem.RegisterActivityPages(registration.MemoryActivityPages...)
 	if registration.MemoryProjectWrite != "" {
 		memoryModule.AttachProjectWritePermission(registration.MemoryProjectWrite)
 	}
@@ -189,6 +188,17 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	mcpService.AttachGateway(dispatcher)
 	agentService := harness.New(core, catalog, dispatcher, runs, auditStore, documents)
 	agentService.ToolProvider = outbound.AgentTools
+	if registration.MemoryProjectAuthority != "" {
+		name, version := splitCapabilityReference(registration.MemoryProjectAuthority)
+		if entry, ok := catalog.Resolve(name, version); ok {
+			agentService.MemoryProjectEntity = entry.Definition.Entity
+		}
+	}
+	agentService.MemoryMemberships = memoryModule.RecallMemberships
+	agentService.MemoryEntityPermissions = map[string]string{}
+	for _, scope := range registration.MemoryEntityScopes {
+		agentService.MemoryEntityPermissions[scope.Resource] = scope.Permission
+	}
 	runtimeModule.AgentTools = dispatcher.AgentDefinitionsFor
 	runtimeModule.ResolveAgent = agentService.ResolveConfiguredAgent
 	runtimeModule.GenerateAgent = agentService.GenerateRuntimeAgent

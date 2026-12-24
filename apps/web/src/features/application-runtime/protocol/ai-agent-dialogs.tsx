@@ -63,7 +63,7 @@ export function AgentPublishForm({
         tools: mode === "selected" ? tools : [],
         allTools: mode === "all",
         modelProfile: model,
-        contextSources: (["workspace", "entities"] as const).filter(
+        contextSources: (["workspace", "entities", "memory"] as const).filter(
           (source) => form.get(source) === "on",
         ),
         maxIterations: Number(form.get("maxIterations")),
@@ -117,7 +117,7 @@ export function AgentPublishForm({
       />
       <fieldset className="grid gap-2">
         <legend className="text-sm font-medium">{tr("context")}</legend>
-        {(["workspace", "entities"] as const).map((source) => (
+        {(["workspace", "entities", "memory"] as const).map((source) => (
           <div key={source} className="flex items-center gap-2 text-sm">
             <Checkbox
               id={`${id}-${source}`}

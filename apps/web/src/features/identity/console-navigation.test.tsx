@@ -67,6 +67,18 @@ beforeEach(async () => {
   await changeLanguage("en");
 });
 
+it("navigates without publishing activity observations", async () => {
+  const onActivity = vi.fn();
+  window.addEventListener("memory:activity", onActivity);
+  try {
+    renderNavigation("/accounts");
+    await userEvent.click(screen.getByRole("link", { name: "Accounts" }));
+    expect(onActivity).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener("memory:activity", onActivity);
+  }
+});
+
 it("switches menu groups without leaving the current page", async () => {
   renderNavigation("/accounts");
   expect(screen.getByRole("link", { name: "Accounts" })).toBeVisible();

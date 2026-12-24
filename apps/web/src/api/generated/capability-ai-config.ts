@@ -10,7 +10,7 @@ export type AiConfigAgentBindOutput = { revision: number };
 export type AiConfigAgentPublishInput = {
   allTools?: boolean;
   baseRevision: number;
-  contextSources?: Array<"workspace" | "entities">;
+  contextSources?: Array<"workspace" | "entities" | "memory">;
   id?: string;
   instruction: string;
   maxIterations: number;
@@ -38,7 +38,7 @@ export type AiConfigReadOutput = {
   }>;
   agents?: Array<{
     allTools?: boolean;
-    contextSources?: Array<"workspace" | "entities">;
+    contextSources?: Array<"workspace" | "entities" | "memory">;
     id: string;
     instruction: string;
     maxIterations: number;

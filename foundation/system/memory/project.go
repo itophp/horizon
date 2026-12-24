@@ -17,7 +17,7 @@ import (
 func projectDefinitions() []contracts.Definition {
 	partition := &contracts.Schema{Type: "string", Enum: []string{"agent", "activity", "exception", "business", "knowledge", "execution"}}
 	projectID := contracts.Int(1, 1<<53)
-	createInput := contracts.Object(map[string]*contracts.Schema{"projectId": projectID, "partition": partition, "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "projectId", "partition", "memoryType", "title", "summary")
+	createInput := contracts.Object(map[string]*contracts.Schema{"projectId": projectID, "partition": writablePartition(), "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "projectId", "partition", "memoryType", "title", "summary")
 	addValiditySchema(createInput)
 	listInput := contracts.Object(map[string]*contracts.Schema{"projectId": projectID, "partition": partition, "beforeId": contracts.Int(0, 1<<53), "limit": contracts.Int(1, 100)}, "projectId")
 	addListFilterSchema(listInput)
@@ -181,7 +181,7 @@ func (m *Module) readProjectData(ctx context.Context, name string, in contracts.
 	}
 	if name == "memory.project.data.get" || name == "memory.project.data.sources" {
 		id := valueInt(in["id"])
-		row, err := q.MemoryGetProject(ctx, dbgen.MemoryGetProjectParams{TenantID: p.TenantID, AccountID: p.Account.ID, ScopeID: scope, ID: id})
+		row, err := q.MemoryGetProject(ctx, dbgen.MemoryGetProjectParams{RecallOnly: isRecall(ctx), TenantID: p.TenantID, AccountID: p.Account.ID, ScopeID: scope, ID: id})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contracts.Output{}, contracts.Problem("not_found")
 		}
@@ -213,7 +213,7 @@ func (m *Module) readProjectData(ctx context.Context, name string, in contracts.
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := q.MemoryListProject(ctx, dbgen.MemoryListProjectParams{TenantID: p.TenantID, AccountID: p.Account.ID, OwnerFilter: valueInt(in["ownerId"]), ScopeID: scope, PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit)})
+	rows, err := q.MemoryListProject(ctx, dbgen.MemoryListProjectParams{RecallOnly: isRecall(ctx), TenantID: p.TenantID, AccountID: p.Account.ID, OwnerFilter: valueInt(in["ownerId"]), ScopeID: scope, PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit)})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -244,7 +244,7 @@ func (m *Module) createProjectData(ctx context.Context, tx pgx.Tx, in contracts.
 	if err := lockProjectMembership(ctx, dbgen.New(tx), p, projectID); err != nil {
 		return contracts.Output{}, err
 	}
-	row, err := dbgen.New(tx).MemoryCreateProject(ctx, dbgen.MemoryCreateProjectParams{TenantID: p.TenantID, Partition: partition, MemoryType: kind, ScopeID: strconv.FormatInt(projectID, 10), OwnerID: p.Account.ID, Title: title, Summary: summary, ValidFrom: from, ValidTo: to})
+	row, err := dbgen.New(tx).MemoryCreateProject(ctx, dbgen.MemoryCreateProjectParams{VerificationStatus: verification(in), TenantID: p.TenantID, Partition: partition, MemoryType: kind, ScopeID: strconv.FormatInt(projectID, 10), OwnerID: p.Account.ID, Title: title, Summary: summary, ValidFrom: from, ValidTo: to})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
@@ -306,7 +306,7 @@ func (m *Module) writeProjectData(ctx context.Context, tx pgx.Tx, name string, i
 		}
 		title, _ := in["title"].(string)
 		summary, _ := in["summary"].(string)
-		affected, err = q.MemoryCorrectProject(ctx, dbgen.MemoryCorrectProjectParams{TenantID: p.TenantID, AccountID: p.Account.ID, ScopeID: scope, ID: id, Version: version, Title: title, Summary: summary})
+		affected, err = q.MemoryCorrectProject(ctx, dbgen.MemoryCorrectProjectParams{VerificationStatus: verification(in), TenantID: p.TenantID, AccountID: p.Account.ID, ScopeID: scope, ID: id, Version: version, Title: title, Summary: summary})
 	case "memory.project.data.archive":
 		status = "archived"
 		affected, err = q.MemoryArchiveProject(ctx, dbgen.MemoryArchiveProjectParams{TenantID: p.TenantID, AccountID: p.Account.ID, ScopeID: scope, ID: id, Version: version})

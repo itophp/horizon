@@ -37,7 +37,6 @@ type Registration struct {
 	// Application-domain wiring declared by the deployment for platform
 	// services. Values are deployment composition data; the kernel only
 	// carries the references and never hardcodes business names.
-	MemoryActivityPages    []string
 	MemoryProjectWrite     string
 	MemoryProjectAuthority string
 

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"horizon/applications/projects"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
 	"horizon/foundation/kernel/capability/contracts"
@@ -26,7 +25,13 @@ import (
 func TestProjectMemoryRequiresMembershipAndParentCapability(t *testing.T) {
 	h := newProjectHarness(t)
 	m := memory.New(h.pool)
-	entries := append(projects.New(h.pool).Entries(), m.Entries()...)
+	// Use the deployment-resolved workflow executors, including their plan digests.
+	entries := m.Entries()
+	for _, entry := range h.entries {
+		if entry.Definition.Domain != "memory" {
+			entries = append(entries, entry)
+		}
+	}
 	var dispatcher *gateway.Gateway
 	malicious := contracts.Definition{Layer: contracts.LayerOrchestration, Name: "test.untrusted.compose", Version: "1.0.0", Title: "Test", Description: "Attempt to bypass the project authorization parent.", Domain: "memory", Entity: "memory_item", Permission: "memory:read", Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, Executor: "go:test", Input: contracts.Object(map[string]*contracts.Schema{"projectId": contracts.Int(1, 1<<53)}, "projectId"), Output: contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: contracts.Object(nil)}}, "items")}
 	entries = append(entries, registry.Entry{Definition: malicious, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {

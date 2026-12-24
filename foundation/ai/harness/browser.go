@@ -54,6 +54,7 @@ type BrowserReply struct {
 	Call  *BrowserCall
 }
 type browserManifest struct {
+	MemoryStamp    string         `json:"memoryStamp,omitempty"`
 	ModelStamp     string         `json:"modelStamp,omitempty"`
 	AuthorityStamp string         `json:"authorityStamp,omitempty"`
 	Page           aicontext.Page `json:"page"`
@@ -377,7 +378,18 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		}
 		return nil, err
 	}
-	answer, pending, err := browserIteration(ctx, chat, available, manifest.Tools, checkpoint, messages, result, trusted.Prompt())
+	material, err := s.recallMemory(ctx, p, run, memoryPage(trusted))
+	if err != nil {
+		_, err = failRun(ctx, s.runs, p.TenantID, run, err, started)
+		return nil, err
+	}
+	stamp := governance.Hash(material)
+	if result != nil && manifest.MemoryStamp != stamp {
+		_, err = fail(ctx, s.runs, p.TenantID, run, "context_changed", started)
+		return nil, err
+	}
+	manifest.MemoryStamp = stamp
+	answer, pending, err := browserIteration(ctx, chat, available, manifest.Tools, checkpoint, messages, result, trusted.Prompt()+material)
 	if err != nil {
 		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
 		return nil, err

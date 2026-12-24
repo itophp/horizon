@@ -74,7 +74,12 @@ func TestPersonalMemoryGatewayIsolationAndLifecycle(t *testing.T) {
 		t.Fatal("read without permission succeeded")
 	}
 	if _, err = h.callWith(t, h.root, "memory.item.get", map[string]any{"id": id}, "", contracts.OriginAgent); err == nil {
-		t.Fatal("agent access is not yet authorized")
+		t.Fatal("raw model access bypassed the context builder")
+	}
+	for _, origin := range []contracts.Origin{contracts.OriginAgent, contracts.OriginWorkflow} {
+		if _, err = h.callWith(t, h.root, "memory.item.correct", map[string]any{"id": id, "version": version, "title": "Invalid", "summary": "Automated", "confirmed": true}, "automated-"+string(origin), origin); err == nil {
+			t.Fatalf("%s bypassed explicit confirmation", origin)
+		}
 	}
 	corrected, err := h.call(t, h.root, "memory.item.correct", map[string]any{"id": id, "version": version, "title": "Corrected", "summary": "Private revision"})
 	if err != nil {
@@ -155,30 +160,31 @@ func TestMemoryValidityAndSafeProjection(t *testing.T) {
 	}
 }
 
-func TestActivityCollectionUsesTrustedIdentityAndAllowlist(t *testing.T) {
+func TestActivityPausedAndHistoricalSourcesRemainIsolated(t *testing.T) {
 	h := newProjectHarness(t)
 	h.gw = gateway.New(gateway.Options{Registry: registry.New(memory.New(h.pool).Entries()), Identity: h.iam, Pool: h.pool,
 		Approvals: approval.NewStore(h.pool), Audit: audit.NewStore(h.pool), Events: eventhub.NewStore(h.pool)})
-	other := h.account(t, "activity-other", "memory:read", "memory:write", "memory:collect")
+	other := h.account(t, "activity-other", "memory:read", "memory:write")
 	event := map[string]any{"id": "client-id", "kind": "page_view", "page": "drive", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
-	if _, err := h.call(t, h.root, "memory.activity.collect", map[string]any{"events": []any{event}}); err != nil {
-		t.Fatal(err)
+	if _, err := h.call(t, h.root, "memory.activity.collect", map[string]any{"events": []any{event}}); err == nil {
+		t.Fatal("activity ingestion still enabled")
 	}
-	if _, err := h.call(t, h.root, "memory.activity.collect", map[string]any{"events": []any{event}}); err != nil {
-		t.Fatal(err)
+	if _, err := h.call(t, h.root, "memory.item.create", map[string]any{"partition": "activity", "memoryType": "visit", "title": "Visit", "summary": ""}); err == nil {
+		t.Fatal("new activity memory accepted")
 	}
-	var count int
-	if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FROM memory_events WHERE tenant_id='tenant-a' AND event_id=$1`, fmt.Sprintf("web:%d:client-id", h.root.id)).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("activity deduplication: %d %v", count, err)
+	// Historical events still support scoped source lookup after collection stops.
+	if _, err := h.pool.Exec(context.Background(), `INSERT INTO memory_events(tenant_id,event_id,event_type,event_version,occurred_at,actor_id,actor_type,source_type)
+    VALUES('tenant-a',$1,'activity.page.viewed','1.0',now(),$2,'user','web')`, fmt.Sprintf("web:%d:client-id", h.root.id), fmt.Sprint(h.root.id)); err != nil {
+		t.Fatal(err)
 	}
 	bad := map[string]any{"id": "bad", "kind": "page_view", "page": "drive/secret", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
 	if _, err := h.call(t, h.root, "memory.activity.collect", map[string]any{"events": []any{bad}}); err == nil {
 		t.Fatal("unregistered page accepted")
 	}
-	if _, err := h.call(t, other, "memory.item.create", map[string]any{"partition": "activity", "memoryType": "visit", "title": "Visit", "summary": "", "sourceEventId": fmt.Sprintf("web:%d:client-id", h.root.id)}); err == nil {
+	if _, err := h.call(t, other, "memory.item.create", map[string]any{"partition": "knowledge", "memoryType": "visit", "title": "Visit", "summary": "", "sourceEventId": fmt.Sprintf("web:%d:client-id", h.root.id)}); err == nil {
 		t.Fatal("another user's source was attached")
 	}
-	created, err := h.call(t, h.root, "memory.item.create", map[string]any{"partition": "activity", "memoryType": "visit", "title": "Visit", "summary": "", "sourceEventId": fmt.Sprintf("web:%d:client-id", h.root.id)})
+	created, err := h.call(t, h.root, "memory.item.create", map[string]any{"partition": "knowledge", "memoryType": "visit", "title": "Visit", "summary": "", "sourceEventId": fmt.Sprintf("web:%d:client-id", h.root.id)})
 	if err != nil {
 		t.Fatal(err)
 	}

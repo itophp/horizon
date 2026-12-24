@@ -269,11 +269,13 @@ export function TablePanelComponent({
   dataRefreshing,
   children,
   footer,
+  nativeListInput,
   renderRowActions,
   onOpenRow,
 }: ComponentRendererProps & {
   panelId?: string;
   footer?: ReactNode;
+  nativeListInput?: Record<string, unknown>;
   renderRowActions?: (row: ProtocolRecord) => ReactNode;
   onOpenRow?: (row: ProtocolRecord) => void;
 }) {
@@ -435,6 +437,7 @@ export function TablePanelComponent({
     return { ...row, id: Number.isFinite(value) ? value : index };
   });
   const dynamicColumns = useRuntimeTableColumns({
+    nativeListInput,
     componentId,
     panelId,
     policy: props.columnManagement,
