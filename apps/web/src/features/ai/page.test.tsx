@@ -163,7 +163,9 @@ beforeEach(async () => {
     data: {
       enabled: true,
       configured: true,
-      agents: [{ ref: "review@2", name: "Review Agent", version: 2 }],
+      agents: [
+        { ref: "review@2", name: "Review Agent", version: 2, isDefault: true },
+      ],
       model: "glm-test",
       registryVersion: "test",
       capabilityCount: 7,
@@ -257,14 +259,69 @@ it("shows the Agent picker when the tenant has no published Agents", async () =>
   expect(api.stream).not.toHaveBeenCalled();
 });
 
-it("selects the first published Agent and switches by name while sending exact refs", async () => {
+it("requires a manual choice when even a single Agent has no default", async () => {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: {
+      enabled: true,
+      configured: true,
+      agents: [{ ref: "review@2", name: "Review Agent", version: 2 }],
+    },
+  });
+  const user = userEvent.setup();
+  show();
+  await screen.findByText("Choose an Agent to send");
+  await user.type(screen.getByLabelText("Ask the agent"), "Check this{Enter}");
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  expect(api.stream).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("combobox", { name: "Agent" }));
+  await user.click(
+    await screen.findByRole("option", { name: "Review Agent · Version 2" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(api.stream).toHaveBeenCalledWith(
+    expect.objectContaining({ agentRef: "review@2" }),
+    expect.anything(),
+  );
+  expect(api.stream.mock.calls[0][0]).not.toHaveProperty("useDefault");
+});
+
+it("refreshes a changed default before resending and preserves the draft", async () => {
+  const user = userEvent.setup();
+  show();
+  await screen.findByText("Review Agent · Version 2 (default)");
   api.status.mockResolvedValue({
     status: 200,
     data: {
       enabled: true,
       configured: true,
       agents: [
-        { ref: "review@2", name: "Review Agent", version: 2 },
+        { ref: "internal-agent-ref@4", name: "", version: 4, isDefault: true },
+      ],
+    },
+  });
+  api.stream.mockRejectedValueOnce(new ApiError("conflict", 409));
+  const input = screen.getByLabelText("Ask the agent");
+  await user.type(input, "Keep this draft");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText(/default Agent changed/i)).toBeVisible();
+  expect(
+    await screen.findByText("Unnamed Agent · Version 4 (default)"),
+  ).toBeVisible();
+  expect(screen.queryByText(/internal-agent-ref/)).not.toBeInTheDocument();
+  expect(input).toHaveValue("Keep this draft");
+  expect(api.stream).toHaveBeenCalledTimes(1);
+});
+
+it("uses the explicitly pinned default version until a manual selection", async () => {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: {
+      enabled: true,
+      configured: true,
+      agents: [
+        { ref: "review@3", name: "Review Agent", version: 3 },
+        { ref: "review@2", name: "Review Agent", version: 2, isDefault: true },
         { ref: "support@3", name: "Support Agent", version: 3 },
       ],
     },
@@ -273,29 +330,39 @@ it("selects the first published Agent and switches by name while sending exact r
   show();
   const picker = await screen.findByRole("combobox", { name: "Agent" });
   expect(
-    await within(picker).findByText("Review Agent", { exact: true }),
+    await within(picker).findByText("Review Agent · Version 2 (default)", {
+      exact: true,
+    }),
   ).toBeVisible();
   const composer = screen.getByRole("textbox", { name: "Ask the agent" });
   await user.type(composer, "Check this");
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(api.stream).toHaveBeenLastCalledWith(
-    expect.objectContaining({ agentRef: "review@2", question: "Check this" }),
+    expect.objectContaining({
+      agentRef: "review@2",
+      useDefault: true,
+      question: "Check this",
+    }),
     expect.anything(),
   );
   await waitFor(() => expect(picker).toBeEnabled());
   await user.click(picker);
   const options = await screen.findAllByRole("option");
   expect(options.map((option) => option.textContent)).toEqual([
-    "Review Agent",
-    "Support Agent",
+    "Review Agent · Version 3",
+    "Review Agent · Version 2 (default)",
+    "Support Agent · Version 3",
   ]);
-  await user.click(screen.getByRole("option", { name: "Support Agent" }));
+  await user.click(
+    screen.getByRole("option", { name: "Support Agent · Version 3" }),
+  );
   await user.type(composer, "Follow up");
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(api.stream).toHaveBeenLastCalledWith(
     expect.objectContaining({ agentRef: "support@3", question: "Follow up" }),
     expect.anything(),
   );
+  expect(api.stream.mock.calls.at(-1)?.[0]).not.toHaveProperty("useDefault");
 });
 
 it("keeps the first conversation in the URL and restores its image after a reload", async () => {

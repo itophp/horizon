@@ -9,7 +9,6 @@ import { useAiKey } from "../shared";
 import { useSession } from "@/features/identity/auth";
 import { runtimeRead } from "@/lib/capabilities";
 import { Label } from "@/components/ui/label";
-import { useUsageAgentNames } from "./agent-names";
 import {
   Combobox,
   ComboboxContent,
@@ -46,13 +45,12 @@ export function UsageFilter({
   const isAgent = field === "agent";
   const canReadOptions = session.permissions.includes("ai.usage.options");
   const active = canReadOptions && (open || !!value);
-  const agentNames = useUsageAgentNames(active && isAgent);
   const input = {
     ...base,
     agent: isAgent ? undefined : base.agent,
     field,
     selected: value || undefined,
-    keyword: isAgent ? undefined : keyword.slice(0, 120),
+    keyword: keyword.slice(0, 120),
   };
   const options = useQuery({
     queryKey: [...scope, input],
@@ -69,12 +67,11 @@ export function UsageFilter({
   type Option = AiUsageOptionsOutput["items"][number];
   const choices = ((canReadOptions && options.data) || []).flatMap((item) => {
     if (isAgent) {
-      const serverName = item.label.trim();
       const label =
-        serverName && serverName !== item.value
-          ? serverName
-          : agentNames.nameFor(item.value);
-      return label ? [{ value: item.value, label }] : [];
+        item.agentNameStatus === "builtin"
+          ? t("usage.agentNames.builtin")
+          : item.label.trim();
+      return label && label !== item.value ? [{ ...item, label }] : [];
     }
     if (field === "origin") {
       return [
@@ -86,8 +83,7 @@ export function UsageFilter({
     }
     return [item];
   });
-  // Usage searches Agent codes on the server. Match names against the
-  // bounded choices returned for this authorized usage range instead.
+  // Built-in labels are localized here. Keep selected options available for display.
   const search = keyword.trim().toLocaleLowerCase(i18n.resolvedLanguage);
   const visibleChoices =
     isAgent && search
@@ -95,13 +91,16 @@ export function UsageFilter({
           item.label.toLocaleLowerCase(i18n.resolvedLanguage).includes(search),
         )
       : choices;
-  const loading = options.isFetching || agentNames.isLoading;
-  const failed = options.isError || agentNames.isError;
+  const loading = options.isFetching;
+  const failed = options.isError;
   const missingLabel = () => {
     if (isAgent) {
-      return (
-        agentNames.nameFor(value) ??
-        t(loading ? "usage.loading" : "usage.agentNameUnavailable")
+      return t(
+        loading
+          ? "usage.loading"
+          : failed
+            ? "usage.agentNames.error"
+            : "usage.agentNameUnavailable",
       );
     }
     return ["organization", "department", "account"].includes(field)

@@ -14,6 +14,7 @@ extensions:
   - event
   - application
   - file-purpose
+  - settings
 permissions:
   - code: mail:read
     module: mail
@@ -33,3 +34,53 @@ permissions:
     action: sync
 filePurposes:
   - mail_attachment
+
+settings:
+  - key: mail.maxMessageBytes
+    group: mail
+    kind: integer
+    default: "26214400"
+    scopes: [workspace]
+    min: 1024
+    max: 26214400
+    ui: false
+  - key: mail.maxAttachmentBytes
+    group: mail
+    kind: integer
+    default: "10485760"
+    scopes: [workspace]
+    min: 1
+    max: 10485760
+    ui: false
+  - key: mail.maxAttachments
+    group: mail
+    kind: integer
+    default: "20"
+    scopes: [workspace]
+    min: 1
+    max: 20
+    ui: false
+  - key: mail.sendMaxRecipients
+    group: mail
+    kind: integer
+    default: "200"
+    scopes: [workspace]
+    min: 1
+    max: 200
+    ui: false
+  - key: mail.syncBatch
+    group: mail
+    kind: integer
+    default: "20"
+    scopes: [workspace]
+    min: 1
+    max: 100
+    ui: false
+  - key: mail.retryMax
+    group: mail
+    kind: integer
+    default: "5"
+    scopes: [workspace]
+    min: 1
+    max: 10
+    ui: false

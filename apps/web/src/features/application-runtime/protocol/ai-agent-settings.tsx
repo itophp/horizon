@@ -73,13 +73,13 @@ function AgentList({
       if (!latest.has(agent.id)) latest.set(agent.id, agent);
     }
     return [...latest.values()].sort((a, b) =>
-      (a.name || a.id).localeCompare(b.name || b.id),
+      (a.name ?? "").localeCompare(b.name ?? ""),
     );
   }, [agents]);
   const rows = useMemo(
     () =>
       current.filter((agent) =>
-        `${agent.name ?? ""} ${agent.id}`.toLocaleLowerCase().includes(keyword),
+        (agent.name ?? "").toLocaleLowerCase().includes(keyword),
       ),
     [current, keyword],
   );
@@ -89,9 +89,9 @@ function AgentList({
         .filter((item) => item.type !== "embedding")
         .map((item) => ({
           id: item.profile,
-          label: item.name || item.profile,
+          label: item.name || t("aiSettings.agents.unavailableModel"),
         })),
-    [workspace.entries],
+    [workspace.entries, t],
   );
   const modelLabel = useCallback(
     (profile: string) =>
@@ -108,7 +108,9 @@ function AgentList({
         id: "name",
         header: t("aiSettings.agents.name"),
         cell: (agent) => (
-          <span className="font-medium">{agent.name || agent.id}</span>
+          <span className="font-medium">
+            {agent.name || t("aiSettings.agents.unnamed")}
+          </span>
         ),
       },
       {
@@ -116,6 +118,16 @@ function AgentList({
         header: t("aiSettings.agents.latestVersion"),
         cell: (agent) =>
           t("aiSettings.agents.versionNumber", { version: agent.version }),
+      },
+      {
+        id: "visibility",
+        header: t("aiSettings.agents.visibility"),
+        cell: (agent) =>
+          t(
+            agent.sceneOnly
+              ? "aiSettings.agents.sceneOnly"
+              : "aiSettings.agents.workbenchEligible",
+          ),
       },
       {
         id: "model",
@@ -240,6 +252,7 @@ function AgentList({
           )}
           {editor.action === "publish" && (
             <AgentPublishForm
+              workspace={workspace}
               agent={editor.agent}
               models={models}
               publish={(input, onError) =>

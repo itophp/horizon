@@ -4,7 +4,6 @@ package tests
 
 import (
 	"context"
-	"horizon/applications/articles"
 	"horizon/applications/example"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
@@ -30,7 +29,6 @@ func TestWorkflowDiagramProjectsCompiledGraph(t *testing.T) {
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
 	e := runtime.NewWithGraphs(core, example.Workflows(), example.Graphs())
 	entries := append(example.New(pool).Entries(), (&orchmodule.Module{Engine: e}).Entries()...)
-	entries = append(entries, (&articles.Module{Pool: pool}).Entries()...)
 	catalog := registry.New(entries)
 	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {

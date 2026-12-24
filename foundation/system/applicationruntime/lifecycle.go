@@ -7,6 +7,7 @@ import (
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	"strconv"
@@ -102,10 +103,50 @@ func (m *Module) lifecycleRead(ctx context.Context, action string, in contracts.
 		if e != nil {
 			return contracts.Output{}, e
 		}
+		installed := make(map[string]string, len(rows))
+		for _, row := range rows {
+			if row.Status != "uninstalled" {
+				installed[row.PluginID] = row.Version
+			}
+		}
+		var tenantApps []ar.ApplicationV2
 		for _, state := range states {
-			result.Applications = append(result.Applications, ar.ApplicationState{ApplicationID: state.ApplicationID, PluginID: state.PluginID, Enabled: state.Enabled, Revision: state.Revision})
+			if m.RetiredInstallations[state.PluginID] {
+				continue
+			}
+			entry := ar.ApplicationState{ApplicationID: state.ApplicationID, PluginID: state.PluginID, Enabled: state.Enabled, Revision: state.Revision}
+			if state.PluginID == runtimeHost {
+				entry.TenantCreated = true
+				if tenantApps == nil {
+					tenantApps, e = m.designCatalog(ctx, q, p.TenantID)
+					if e != nil {
+						return contracts.Output{}, e
+					}
+				}
+				for _, app := range tenantApps {
+					if app.ID != state.ApplicationID {
+						continue
+					}
+					for _, message := range app.Messages {
+						if message.Key == app.LabelKey {
+							entry.LabelEn, entry.LabelZhCN = message.En, message.ZhCN
+						}
+					}
+				}
+			}
+			for _, d := range governance.Registry {
+				if d.ApplicationID != state.ApplicationID || d.Installation != state.PluginID {
+					continue
+				}
+				entry.Configurable = installed[d.Installation] == d.InstallationVersion
+				break
+			}
+			result.Applications = append(result.Applications, entry)
 		}
 		for _, r := range rows {
+			if m.RetiredInstallations[r.PluginID] {
+				continue
+			}
 			result.Items = append(result.Items, ar.Installation{PluginID: r.PluginID, Version: r.Version, Status: r.Status, Revision: r.Revision, Digest: r.Digest, PreviousVersion: r.PreviousVersion})
 		}
 		return projection(result)

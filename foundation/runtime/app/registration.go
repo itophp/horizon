@@ -20,14 +20,16 @@ type Worker func(context.Context, *gateway.Gateway, *harness.Service)
 
 // Registration holds application contributions for one deployment instance.
 type Registration struct {
-	Plugins       *plugin.Manager
-	Entries       []registry.Entry
-	Entities      []contracts.Entity
-	Applications  []ar.ApplicationV2
-	AttachGateway []func(*gateway.Gateway)
-	Workers       []Worker
-	Workflows     []workflow.Definition
-	Graphs        []workflow.GraphDefinition
+	// RetiredInstallations retain historical database records without a catalog entry.
+	RetiredInstallations map[string]bool
+	Plugins              *plugin.Manager
+	Entries              []registry.Entry
+	Entities             []contracts.Entity
+	Applications         []ar.ApplicationV2
+	AttachGateway        []func(*gateway.Gateway)
+	Workers              []Worker
+	Workflows            []workflow.Definition
+	Graphs               []workflow.GraphDefinition
 	// ResourceAttributes are registered before Gateway begins accepting calls.
 	ResourceAttributes map[string]identity.ResourceAttributeProvider
 	SignInApplications []SignInApplication

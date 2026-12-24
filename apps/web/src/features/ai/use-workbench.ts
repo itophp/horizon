@@ -97,7 +97,7 @@ export function useWorkbench({
   const agents = snapshot?.agents;
   const selectedAgent = agentRef
     ? agents?.find((agent) => agent.ref === agentRef)
-    : agents?.[0];
+    : agents?.find((agent) => agent.isDefault);
   const agentSelectionChanged = Boolean(agentRef && !selectedAgent);
   const blocked = snapshot?.enabled === false;
   const approvals = useQuery({
@@ -200,6 +200,7 @@ export function useWorkbench({
     const abort = new AbortController();
     controller.current = abort;
     let receivedRun = false;
+    let started = false;
     try {
       const attachment = file && {
         name: file.name,
@@ -214,12 +215,14 @@ export function useWorkbench({
           ...(attachment && { attachment }),
           sessionId: thread.current,
           agentRef: selectedAgent.ref,
+          ...(!agentRef && { useDefault: true }),
           page: { route: location.pathname },
         },
         {
           signal: abort.signal,
           onEvent: (event) => {
             if (abort.signal.aborted || controller.current !== abort) return;
+            if (event.kind === "started") started = true;
             setTurns((current) =>
               current.map((turn) => {
                 if (turn.id !== replyId) return turn;
@@ -280,8 +283,25 @@ export function useWorkbench({
       }
     } catch (caught) {
       if (abort.signal.aborted) return;
-      setError(caught);
       if (!receivedRun) restoreDraft();
+      if (
+        !started &&
+        !receivedRun &&
+        caught instanceof ApiError &&
+        ["conflict", "ai_agent_unbound", "not_found"].includes(caught.code)
+      ) {
+        setError(
+          !agentRef && !caught.issue
+            ? new ApiError("ai_workbench_default_changed", caught.status)
+            : caught,
+        );
+        setTurns((current) =>
+          current.filter(({ id }) => id !== questionId && id !== replyId),
+        );
+        await client.invalidateQueries({ queryKey: statusKey });
+        return;
+      }
+      setError(caught);
       if (
         caught instanceof ApiError &&
         (caught.code === "ai_attachment_invalid" ||

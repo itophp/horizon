@@ -423,7 +423,7 @@ func (m *Module) saveTableColumns(ctx context.Context, q *dbgen.Queries, in cont
 			refs = append(refs, column.AgentRef)
 		}
 	}
-	if err := configuration.ValidateAgentReferences(ctx, q, p.TenantID, refs); err != nil {
+	if err := configuration.ValidatePersonalAgentReferences(ctx, q, p.TenantID, refs); err != nil {
 		return contracts.Output{}, err
 	}
 	raw, err = json.Marshal(config)
@@ -583,6 +583,9 @@ func (m *Module) generateTableColumn(ctx context.Context, in contracts.Input) (c
 	agent, err := m.resolveComponentAgent(ctx, ai.AgentSlot, ref, "table-column")
 	if err != nil {
 		return contracts.Output{}, err
+	}
+	if column.AgentRef != "" && agent.SceneOnly {
+		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	run.agent = agent
 	ctx = usage.WithAttribution(ctx, usage.Attribution{Origin: "component", Scene: target.app.ID + "/" + target.key.PageID + "/" + target.key.ComponentID + "/" + in["columnId"].(string)})

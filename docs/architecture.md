@@ -135,9 +135,7 @@ Gateway 风险确认与业务人工审核分别设计。前者允许执行一个
 
 框架已提供版本化 Workflow、Graph、ADK、操作审批中断恢复、补偿、流程规格生成和完整生命周期参考；实际装配见[部署注册](../deployment/register.go)和[传输装配](../foundation/runtime/transport/governance.go)。支持这些机制不等于所有业务已使用它们。
 
-用[项目创建](capability-invocation-walkthrough.md#项目创建的两个版本)追踪已注册的自有流程及旧版入口。文章发布仅作为[隔离示例](agent-workflow.md#文章发布评审隔离示例)，默认部署未注册该应用。
-
-**现存传输例外**。`POST /api/assistant/knowledge` 的 [Goa 声明](../foundation/design/assistant.go)限制正文 40,000，适配器直接调用 [Ingest](../foundation/ai/knowledge/service.go)，仍检查身份和 `knowledge.create`。同名[能力定义](../foundation/ai/knowledge/management.go)声明上限 100,000、幂等和成功事件。两路的治理范围不同。改动时核对[调用方](../foundation/runtime/transport/assistant.go)和两路测试，新业务动作仍按能力契约接入。
+用[项目创建](capability-invocation-walkthrough.md#项目创建的两个版本)追踪已注册的自有流程及旧版入口。文章和网盘应用已移除，既有安装、配置和业务数据保留为历史记录。当前应用清单与配置归属见[应用管理与应用配置](application-settings.md)。
 
 当前不提供远程任意流程上传/发布、通用可视化设计器、任意 SQL/命令执行器或 exactly-once 保证。业务人工任务与外部信号仍须逐项验证或扩展；条件分支与结构化 ADK 输出已由 `when` / `agent.output` 支持，不能仅按目标图宣称其余能力。
 

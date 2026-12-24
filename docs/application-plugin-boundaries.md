@@ -21,7 +21,7 @@ applications/<module>/
   capability.go         # 能力契约
   entities.go           # 实体声明
   runtime_v3.go         # Runtime 应用贡献
-  options.go            # 应用自身业务配置
+  options.go            # 需要在启动时注入的部署参数
 
 apps/web/src/features/<module>/
   plugin.tsx            # 前端插件贡献：路由、菜单、翻译、组件
@@ -118,15 +118,12 @@ Files Service 启动时合并插件声明的可信用途，并统一处理：
 
 ### 应用业务配置
 
-以下属于应用自身配置：
+新建或改造应用时，把租户管理员可调整的应用专属参数全部通过插件提供给「应用管理 → 对应应用 → 配置」。例如邮件大小、附件数、收件人数、同步批次、发送重试上限。系统设置只保留平台公共项。存量迁移和验收见[应用配置要求](application-settings.md)。
 
-- 邮件最大正文；
-- 附件最大数量；
-- POP3 同步批次；
-- 发送重试上限；
-- 业务级限额。
-
-[部署装配](../deployment/register.go)解析邮件模块配置后传给插件。业务限额不放入 `governance.Options`。需要治理设置时核对 manifest、注册与实际读取位置，见[共享能力](shared-capabilities.md)。
+1. 按[插件清单 Schema](../foundation/kernel/plugin/manifest.schema.json)，在 `extensions` 中启用 `settings`，由顶层 `settings` 一次声明。键首段须与插件声明的权限模块一致。`group` 仅用于展示。只提供一个 Runtime 应用时，注册器自动绑定该应用。提供多个应用时，每个设置项用 `applicationId` 指定本插件提供的应用 ID。没有 Runtime 应用的插件无法提供应用管理入口。参见[邮件声明](../applications/mail/plugin.yaml)。
+2. 用 `kind`、`scopes`、`default` 及适用的 `choices`、`min`、`max` 描述已明确的业务语义。`default` 是 JSON 编码的字符串，不放租户实际值或凭据。缺少业务依据时先确认，不为满足 Schema 自行补值。
+3. 区分 `sensitive`（敏感操作）、`secret`（秘密保护）和 `ui`（普通运行时投影）。管理权限独立判断。提供中英文标签、说明和适用单位，复用现有类型与控件。
+4. 插件注册后由部署层汇入共享治理服务。应用通过 `Core.Setting` 等已有接口读取当前租户已生效的值，验证所有消费者，包括后台任务。应用专属参数不写入内核 `governance.Options` 或平台键表。部署参数按部署安全边界注入。
 
 ## Runtime 边界
 
@@ -170,8 +167,8 @@ Runtime V3 组件的服务端契约由插件调用 `applicationruntime.RegisterU
 5. 如果需要，扩展点是否对后续应用通用？
 6. 文件用途是否需要插件式 purpose？
 7. 外部网络访问是否复用平台 endpoint policy？
-8. 业务限额是否保留在应用 options？
-9. 业务变更是否归应用维护？空库与存量库各由谁执行 SQL？卸载是否保留业务数据？
+8. 应用专属参数是否由插件声明、只在对应应用配置，并由业务代码读取已生效的值？
+9. 业务表迁移是否放在本应用包内并由安装/升级/卸载执行？平台表是否才进 `foundation/db`？
 10. 底座缺陷是否拆成独立修复？
 
 ## 反模式

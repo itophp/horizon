@@ -292,7 +292,7 @@ it("imports inventory records using configured worksheet headers and fields", as
   };
   const sku = {
     name: "sku",
-    labelKey: "drive:name",
+    labelKey: "projects:name",
     type: "string",
     component: "string",
     componentVersion: "2.0",

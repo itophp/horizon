@@ -3,7 +3,8 @@
 package settings
 
 type CancelSchedulePayload struct {
-	ID int64 `json:"id"`
+	ApplicationID string `json:"applicationId,omitempty"`
+	ID            int64  `json:"id"`
 }
 type ChangeEntry struct {
 	Key       string `json:"key"`
@@ -26,6 +27,8 @@ type ChangeRecord struct {
 	Changes      []*ChangeEntry        `json:"changes"`
 }
 type ConfigDefinition struct {
+	Min          int64    `json:"min"`
+	Max          int64    `json:"max"`
 	Key          string   `json:"key"`
 	Group        string   `json:"group"`
 	Kind         string   `json:"kind"`
@@ -94,10 +97,11 @@ type DictionaryOverride struct {
 	IsDefault bool     `json:"isDefault"`
 }
 type DraftPayload struct {
-	Target       *ConfigTarget  `json:"target"`
-	BaseRevision int64          `json:"baseRevision"`
-	Reason       string         `json:"reason"`
-	Changes      []*ChangeEntry `json:"changes"`
+	ApplicationID string         `json:"applicationId,omitempty"`
+	Target        *ConfigTarget  `json:"target"`
+	BaseRevision  int64          `json:"baseRevision"`
+	Reason        string         `json:"reason"`
+	Changes       []*ChangeEntry `json:"changes"`
 }
 type EffectiveConfiguration struct {
 	Entries  []*ConfigEntry `json:"entries"`
@@ -120,33 +124,38 @@ type PreferencesPayload struct {
 	Changes []*ChangeEntry `json:"changes"`
 }
 type PublishPayload struct {
-	ID           int64  `json:"id"`
-	BaseRevision int64  `json:"baseRevision"`
-	Proof        string `json:"proof"`
+	ApplicationID string `json:"applicationId,omitempty"`
+	ID            int64  `json:"id"`
+	BaseRevision  int64  `json:"baseRevision"`
+	Proof         string `json:"proof"`
 }
 type ReauthProof struct {
 	Proof     string `json:"proof"`
 	ExpiresAt string `json:"expiresAt"`
 }
 type ReauthenticatePayload struct {
-	Password   string `json:"password"`
-	Operation  string `json:"operation"`
-	ResourceID int64  `json:"resourceId"`
-	Revision   int64  `json:"revision"`
+	ApplicationID string `json:"applicationId,omitempty"`
+	Password      string `json:"password"`
+	Operation     string `json:"operation"`
+	ResourceID    int64  `json:"resourceId"`
+	Revision      int64  `json:"revision"`
 }
 type RollbackPayload struct {
-	ID           int64  `json:"id"`
-	BaseRevision int64  `json:"baseRevision"`
-	Proof        string `json:"proof"`
-	Reason       string `json:"reason"`
+	ApplicationID string `json:"applicationId,omitempty"`
+	ID            int64  `json:"id"`
+	BaseRevision  int64  `json:"baseRevision"`
+	Proof         string `json:"proof"`
+	Reason        string `json:"reason"`
 }
 type SchedulePayload struct {
-	ID           int64  `json:"id"`
-	BaseRevision int64  `json:"baseRevision"`
-	Proof        string `json:"proof"`
-	ScheduledAt  string `json:"scheduledAt"`
+	ApplicationID string `json:"applicationId,omitempty"`
+	ID            int64  `json:"id"`
+	BaseRevision  int64  `json:"baseRevision"`
+	Proof         string `json:"proof"`
+	ScheduledAt   string `json:"scheduledAt"`
 }
 type SchedulesPayload struct {
+	ApplicationID string `json:"applicationId,omitempty"`
 }
 type SettingSchedule struct {
 	ID           int64  `json:"id"`
@@ -171,6 +180,7 @@ type SettingsWorkspace struct {
 	History     []*ChangeRecord     `json:"history"`
 }
 type WorkspacePayload struct {
-	TargetKind string `json:"targetKind"`
-	TargetID   int64  `json:"targetID"`
+	ApplicationID string `json:"applicationId,omitempty"`
+	TargetKind    string `json:"targetKind"`
+	TargetID      int64  `json:"targetID"`
 }

@@ -16,6 +16,7 @@ export type AiConfigAgentPublishInput = {
   maxIterations: number;
   modelProfile: string;
   name?: string;
+  sceneOnly?: boolean;
   tools: Array<string>;
 };
 export type AiConfigAgentPublishOutput = { revision: number };
@@ -27,6 +28,14 @@ export type AiConfigReadInput = {
 export type AiConfigReadOutput = {
   agentBindings?: Array<{ ref: string; slot: string }>;
   agentOptions?: Array<{ name: string; ref: string; version: number }>;
+  agentScenes?: Array<{
+    fixed?: boolean;
+    kind: string;
+    name: string;
+    ref?: string;
+    required: boolean;
+    slot: string;
+  }>;
   agentToolLimit?: number;
   agentToolOptions?: Array<{
     application: string;
@@ -44,6 +53,7 @@ export type AiConfigReadOutput = {
     maxIterations: number;
     modelProfile: string;
     name?: string;
+    sceneOnly?: boolean;
     tools: Array<string>;
     version: number;
   }>;
@@ -92,6 +102,18 @@ export type AiUsageBreakdownInput = {
 export type AiUsageBreakdownOutput = {
   hasMore?: boolean;
   items: Array<{
+    agentCount?: number;
+    agentName?: string;
+    agentNameStatus?:
+      | "published"
+      | "builtin"
+      | "workflow"
+      | "direct"
+      | "unrecorded"
+      | "unverified"
+      | "restricted"
+      | "error"
+      | "multiple";
     averageRunTokens: number;
     bucket: string;
     bucketEnd?: string;
@@ -100,6 +122,7 @@ export type AiUsageBreakdownOutput = {
     cacheRate?: number;
     cachedTokens?: number;
     dimension: string;
+    directRequests?: number;
     failedTokens: number;
     failures: number;
     finishedAt?: string;
@@ -123,8 +146,10 @@ export type AiUsageBreakdownOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    unattributedRequests?: number;
     uncachedTokens?: number;
     version: string;
+    versionCount?: number;
   }>;
 };
 
@@ -171,6 +196,25 @@ export type AiUsageGetInput = {
 };
 export type AiUsageGetOutput = {
   agent: string;
+  agentName?: string;
+  agentNameStatus?:
+    | "published"
+    | "builtin"
+    | "workflow"
+    | "direct"
+    | "unrecorded"
+    | "unverified"
+    | "restricted"
+    | "error"
+    | "multiple";
+  agentSource?:
+    | "manual"
+    | "default"
+    | "binding"
+    | "pinned"
+    | "builtin"
+    | "workflow"
+    | "direct";
   cachedTokens?: number;
   durationMs?: number;
   finishedAt?: string;
@@ -183,6 +227,7 @@ export type AiUsageGetOutput = {
   origin: string;
   outputTokens?: number;
   provider: string;
+  purpose?: "generation" | "correction" | "continuation" | "retry";
   reasoningTokens?: number;
   runRef: string;
   scene: string;
@@ -231,12 +276,32 @@ export type AiUsageListInput = {
   sort?: "time" | "tokens" | "sequence";
   status?: "running" | "succeeded" | "failed" | "cancelled" | "incomplete";
   to: string;
+  unverifiedOnly?: boolean;
   usageStatus?: "reported" | "partial" | "unknown";
   zone: string;
 };
 export type AiUsageListOutput = {
   items: Array<{
     agent: string;
+    agentName?: string;
+    agentNameStatus?:
+      | "published"
+      | "builtin"
+      | "workflow"
+      | "direct"
+      | "unrecorded"
+      | "unverified"
+      | "restricted"
+      | "error"
+      | "multiple";
+    agentSource?:
+      | "manual"
+      | "default"
+      | "binding"
+      | "pinned"
+      | "builtin"
+      | "workflow"
+      | "direct";
     cachedTokens?: number;
     durationMs?: number;
     finishedAt?: string;
@@ -249,6 +314,7 @@ export type AiUsageListOutput = {
     origin: string;
     outputTokens?: number;
     provider: string;
+    purpose?: "generation" | "correction" | "continuation" | "retry";
     reasoningTokens?: number;
     runRef: string;
     scene: string;
@@ -294,7 +360,20 @@ export type AiUsageOptionsInput = {
   zone: string;
 };
 export type AiUsageOptionsOutput = {
-  items: Array<{ label: string; value: string }>;
+  items: Array<{
+    agentNameStatus?:
+      | "published"
+      | "builtin"
+      | "workflow"
+      | "direct"
+      | "unrecorded"
+      | "unverified"
+      | "restricted"
+      | "error"
+      | "multiple";
+    label: string;
+    value: string;
+  }>;
 };
 
 export type AiUsageSeriesInput = {
@@ -320,6 +399,18 @@ export type AiUsageSeriesInput = {
 export type AiUsageSeriesOutput = {
   hasMore?: boolean;
   items: Array<{
+    agentCount?: number;
+    agentName?: string;
+    agentNameStatus?:
+      | "published"
+      | "builtin"
+      | "workflow"
+      | "direct"
+      | "unrecorded"
+      | "unverified"
+      | "restricted"
+      | "error"
+      | "multiple";
     averageRunTokens: number;
     bucket: string;
     bucketEnd?: string;
@@ -328,6 +419,7 @@ export type AiUsageSeriesOutput = {
     cacheRate?: number;
     cachedTokens?: number;
     dimension: string;
+    directRequests?: number;
     failedTokens: number;
     failures: number;
     finishedAt?: string;
@@ -351,8 +443,10 @@ export type AiUsageSeriesOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    unattributedRequests?: number;
     uncachedTokens?: number;
     version: string;
+    versionCount?: number;
   }>;
 };
 
@@ -377,6 +471,18 @@ export type AiUsageSummaryInput = {
 };
 export type AiUsageSummaryOutput = {
   current: {
+    agentCount?: number;
+    agentName?: string;
+    agentNameStatus?:
+      | "published"
+      | "builtin"
+      | "workflow"
+      | "direct"
+      | "unrecorded"
+      | "unverified"
+      | "restricted"
+      | "error"
+      | "multiple";
     averageRunTokens: number;
     bucket: string;
     bucketEnd?: string;
@@ -385,6 +491,7 @@ export type AiUsageSummaryOutput = {
     cacheRate?: number;
     cachedTokens?: number;
     dimension: string;
+    directRequests?: number;
     failedTokens: number;
     failures: number;
     finishedAt?: string;
@@ -408,11 +515,25 @@ export type AiUsageSummaryOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    unattributedRequests?: number;
     uncachedTokens?: number;
     version: string;
+    versionCount?: number;
   };
   legacy?: { inputTokens: number; outputTokens: number; runs: number };
   previous: {
+    agentCount?: number;
+    agentName?: string;
+    agentNameStatus?:
+      | "published"
+      | "builtin"
+      | "workflow"
+      | "direct"
+      | "unrecorded"
+      | "unverified"
+      | "restricted"
+      | "error"
+      | "multiple";
     averageRunTokens: number;
     bucket: string;
     bucketEnd?: string;
@@ -421,6 +542,7 @@ export type AiUsageSummaryOutput = {
     cacheRate?: number;
     cachedTokens?: number;
     dimension: string;
+    directRequests?: number;
     failedTokens: number;
     failures: number;
     finishedAt?: string;
@@ -444,8 +566,10 @@ export type AiUsageSummaryOutput = {
     runVersion?: string;
     runs: number;
     totalTokens: number;
+    unattributedRequests?: number;
     uncachedTokens?: number;
     version: string;
+    versionCount?: number;
   };
   workspaceAvailable: boolean;
 };

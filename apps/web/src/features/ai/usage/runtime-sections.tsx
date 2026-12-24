@@ -94,8 +94,9 @@ function useRankingActions() {
   const label = useUsageAgentLabel();
   return {
     ...location,
-    agentLabel: (row: UsageBucket) => label(row.dimension),
+    agentLabel: label,
     onAgent: (row: UsageBucket) =>
+      row.dimension &&
       location.changeFilters({
         view: "runsTab",
         agent: row.dimension,
@@ -163,7 +164,6 @@ function Runs({ data }: ComponentRendererProps) {
     origin,
     status,
   } = useRuntimeUsageLocation();
-  const label = useUsageAgentLabel();
   return (
     <UsageRuns
       runs={useBoundResult<AiUsageBreakdownOutput>(data)}
@@ -173,7 +173,6 @@ function Runs({ data }: ComponentRendererProps) {
       formatTime={formatTime}
       origin={origin}
       status={status}
-      agentLabel={label}
       onRun={
         can("list")
           ? (row) =>
@@ -185,12 +184,24 @@ function Runs({ data }: ComponentRendererProps) {
 }
 
 function Requests({ data }: ComponentRendererProps) {
-  const { base, sort, cursors, update, setCursors, format, formatTime } =
+  const { base, sort, cursors, update, setCursors, format, formatTime, input } =
     useRuntimeUsageLocation();
-  const label = useUsageAgentLabel();
+  const supportsFilter =
+    useContext(BindingScope)._requests?.providerInput?.unverifiedOnly !==
+    undefined;
   return (
     <UsageRequestList
-      key={JSON.stringify(base)}
+      key={JSON.stringify([base, input.unverifiedOnly])}
+      unverifiedOnly={supportsFilter && input.unverifiedOnly}
+      setUnverifiedOnly={
+        supportsFilter
+          ? (checked) =>
+              update({
+                unverifiedOnly: checked ? "true" : undefined,
+                requestCursors: undefined,
+              })
+          : undefined
+      }
       base={base}
       list={useBoundResult<AiUsageListOutput>(data)}
       sort={sort}
@@ -201,7 +212,6 @@ function Requests({ data }: ComponentRendererProps) {
       setCursors={setCursors}
       format={format}
       formatTime={formatTime}
-      agentLabel={label}
     />
   );
 }

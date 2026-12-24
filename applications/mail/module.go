@@ -10,7 +10,7 @@ import (
 
 // Module owns personal external-mail capabilities. The governance core supplies
 // the trusted principal, transaction helper and credential root key; the
-// business limits are plugin options resolved by the deployment.
+// business limits are resolved in the transaction for the current tenant.
 type Module struct {
 	GenerateAgent func(context.Context, string, string) (string, error)
 	*governance.Core
@@ -22,7 +22,7 @@ func New(core *governance.Core, options Options) *Module {
 	if core == nil {
 		core = governance.New(nil, nil, governance.Options{})
 	}
-	return &Module{Core: core, options: options.defaults()}
+	return &Module{Core: core, options: options}
 }
 
 func (m *Module) Entries() []registry.Entry {

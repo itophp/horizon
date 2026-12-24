@@ -98,6 +98,9 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 		t.Fatalf("requests: %v", requests)
 	}
 	item := requests[0].(map[string]any)
+	if item["agentNameStatus"] != "builtin" || item["agentName"] != nil {
+		t.Fatalf("built-in workspace Agent must be identified separately: %+v", item)
+	}
 	if item["cachedTokens"] != float64(2) || item["usageStatus"] != "reported" || item["agent"] != "workspace_agent" || item["model"] != "fixture-reported" {
 		t.Fatal(item)
 	}
@@ -183,6 +186,81 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 		}
 		if _, err := pool.Exec(t.Context(), "UPDATE ai_model_usage SET identity_binding_id=$2 WHERE id=$1", item["id"], original); err != nil {
 			t.Fatal(err)
+		}
+	})
+
+	delete(filter, "id")
+	t.Run("historical names and mixed runs", func(t *testing.T) {
+		const id = "usage-support"
+		for i, label := range []string{"", "Original support", "Renamed support"} {
+			input := map[string]any{
+				"baseRevision": i + 1, "id": id, "instruction": "Test only", "modelProfile": "",
+				"tools": []string{}, "maxIterations": 1,
+			}
+			if label != "" {
+				input["name"] = label
+			}
+			checkSucceeded(t, root.invoke(t, "ai.config.agent.publish", input, true))
+		}
+		const scene = "fixture-agent-attribution"
+		_, err := pool.Exec(t.Context(), `
+			INSERT INTO ai_model_usage (
+				id, tenant_id, account_id, department_id, identity_binding_id, organization_id, portal,
+				agent, agent_version, origin, scene, run_ref, session_ref, invocation_id, provider, model,
+				model_configuration, started_at, status, input_tokens, output_tokens, total_tokens, agent_source,purpose
+			)
+			SELECT gen_random_uuid(), tenant_id, account_id, department_id, identity_binding_id, organization_id, portal,
+				v.a, v.ver, origin, $2, 'fixture-run', '', invocation_id, provider, model, model_configuration,
+				started_at+v.i*interval '1 second', status,10,0,10,v.source,v.purpose
+			FROM ai_model_usage CROSS JOIN (VALUES
+				(1,'usage-support','2','binding','generation'),
+				(2,'usage-support','2','binding','correction'),
+				(3,'usage-support','3','manual','generation'),
+				(4,'workspace_agent','1.0.0','',''),
+				(5,'','','direct','generation'),
+				(6,'','','','')
+			) AS v(i,a,ver,source,purpose) WHERE id=$1::uuid`, item["id"], scene)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := call(root, "breakdown", map[string]any{"agent": "", "group": "run", "scene": scene})["items"].([]any)[0].(map[string]any)
+		if run["agentCount"] != float64(2) || run["versionCount"] != float64(3) || run["directRequests"] != float64(1) || run["unattributedRequests"] != float64(1) || run["runAgent"] != "" || run["runVersion"] != "" || run["requests"] != float64(6) || run["totalTokens"] != float64(60) {
+			t.Fatalf("inconsistent mixed run: %+v", run)
+		}
+		single := call(root, "breakdown", map[string]any{"agent": id, "group": "run", "scene": scene})["items"].([]any)[0].(map[string]any)
+		if single["agentCount"] != float64(1) || single["versionCount"] != float64(2) || single["runVersion"] != "" || single["agentNameStatus"] != "multiple" || single["totalTokens"] != float64(30) {
+			t.Fatalf("cross-version run: %+v", single)
+		}
+		rows := call(root, "list", map[string]any{"agent": "", "scene": scene, "sort": "sequence"})["items"].([]any)
+		if len(rows) != 6 || rows[0].(map[string]any)["agentName"] != "Original support" || rows[1].(map[string]any)["purpose"] != "correction" || rows[2].(map[string]any)["agentName"] != "Renamed support" || rows[4].(map[string]any)["agentNameStatus"] != "direct" || rows[5].(map[string]any)["agentNameStatus"] != "unrecorded" {
+			t.Fatalf("incorrect historical identity: %+v", rows)
+		}
+		options := call(root, "options", map[string]any{"agent": id, "field": "agent", "keyword": "Original"})["items"].([]any)
+		if len(options) != 1 || options[0].(map[string]any)["label"] != "Original support" {
+			t.Fatalf("historical Agent options: %+v", options)
+		}
+		if got := call(other, "options", map[string]any{"agent": id, "field": "agent"})["items"].([]any); len(got) != 0 {
+			t.Fatal("another tenant's Agent choice leaked")
+		}
+		// Insert unnamed and missing versions behind a newer named request.
+		// Page size one proves that name filtering runs before LIMIT.
+		_, err = pool.Exec(t.Context(), `
+			UPDATE ai_model_usage SET agent_version=CASE purpose WHEN 'correction' THEN '1' ELSE '99' END
+			WHERE tenant_id='tenant-a' AND scene=$1 AND agent=$2 AND agent_version='2'`, scene, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := map[string]any{"agent": "", "scene": scene, "unverifiedOnly": true, "limit": 1}
+		first := call(root, "list", input)
+		firstRows := first["items"].([]any)
+		if len(firstRows) != 1 || firstRows[0].(map[string]any)["version"] != "1" || first["nextCursor"] == nil {
+			t.Fatalf("historical filter first page: %+v", first)
+		}
+		input["cursor"] = first["nextCursor"]
+		last := call(root, "list", input)
+		lastRows := last["items"].([]any)
+		if len(lastRows) != 1 || lastRows[0].(map[string]any)["version"] != "99" || last["nextCursor"] != nil {
+			t.Fatalf("historical filter last page: %+v", last)
 		}
 	})
 

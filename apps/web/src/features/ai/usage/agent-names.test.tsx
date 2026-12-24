@@ -42,34 +42,16 @@ beforeEach(async () => {
   await changeLanguage("en", false);
   vi.clearAllMocks();
   session.permissions = ["assistant:use", "ai.usage.options"];
-  vi.mocked(aiStatus).mockResolvedValue({
-    status: 200,
-    headers: new Headers(),
-    data: {
-      agents: [
-        { ref: `${agentId}@2`, version: 2, name: agentName },
-        { ref: `${billingAgentId}@1`, version: 1, name: billingAgentName },
-        { ref: `${unnamedId}@1`, version: 1, name: unnamedId },
-      ],
-      averageDurationMs: 0,
-      capabilityCount: 0,
-      completionRate: 0,
-      completionTokens: 0,
-      configured: true,
-      enabled: true,
-      model: "test-model",
-      promptTokens: 0,
-      registryVersion: "test",
-      tasksCompleted: 0,
-      tasksFailed: 0,
-      tasksTotal: 0,
-    },
-  });
   vi.mocked(runtimeRead).mockResolvedValue({
     items: [
-      { value: agentId, label: agentId },
-      { value: billingAgentId, label: billingAgentId },
+      { value: agentId, label: agentName, agentNameStatus: "published" },
+      {
+        value: billingAgentId,
+        label: billingAgentName,
+        agentNameStatus: "published",
+      },
       { value: unnamedId, label: unnamedId },
+      { value: "workspace_agent", label: "", agentNameStatus: "builtin" },
     ],
   });
 });
@@ -95,7 +77,12 @@ it("labels authorized usage options by name and applies the stable Agent ID", as
   ).toBeVisible();
   await user.type(search, "support");
   expect(screen.queryByRole("option", { name: billingAgentName })).toBeNull();
-  expect(runtimeRead).toHaveBeenCalledTimes(1);
+  expect(runtimeRead).toHaveBeenCalledWith(
+    "ai.usage.options",
+    expect.objectContaining({ keyword: "support" }),
+    expect.any(AbortSignal),
+  );
+  expect(aiStatus).not.toHaveBeenCalled();
   await user.click(await screen.findByRole("option", { name: agentName }));
   expect(onChange).toHaveBeenCalledWith(agentId);
   view.rerender(filter(agentId));
@@ -108,46 +95,80 @@ it("labels authorized usage options by name and applies the stable Agent ID", as
   );
 });
 
-it("renders a name for rankings and hides codes when a name or access is unavailable", async () => {
-  function RankingLabels() {
+it("uses exact version labels and distinguishes restricted, unknown and built-in records without looking up the current catalog", () => {
+  function RankingLabels({ restricted = false }: { restricted?: boolean }) {
     const agentLabel = useUsageAgentLabel();
     return (
       <ul>
-        <li>{agentLabel(agentId)}</li>
-        <li>{agentLabel(unnamedId)}</li>
+        <li>
+          {agentLabel(
+            restricted
+              ? { agentNameStatus: "restricted" }
+              : { agentNameStatus: "published", agentName: "Previous name" },
+          )}
+        </li>
+        <li>{agentLabel({ agentNameStatus: "unverified" })}</li>
+        <li>{agentLabel({ agentNameStatus: "unrecorded" })}</li>
+        <li>{agentLabel({ agentNameStatus: "direct" })}</li>
+        <li>{agentLabel({ agentNameStatus: "builtin" })}</li>
+        <li>{agentLabel({ agentNameStatus: "workflow" })}</li>
+        <li>{agentLabel({ agentNameStatus: "error" })}</li>
       </ul>
     );
   }
   const view = render(<RankingLabels />, { wrapper: wrapper() });
-  expect(await screen.findByText(agentName)).toBeVisible();
-  expect(screen.getByText("Agent name unavailable")).toBeVisible();
-  expect(screen.queryByText(unnamedId)).toBeNull();
-
-  session.permissions = ["ai.usage.options"];
-  view.rerender(<RankingLabels />);
-  expect(screen.queryByText(agentName)).toBeNull();
+  for (const label of [
+    "Previous name",
+    "Historical name unverified",
+    "Agent not recorded",
+    "Direct model call",
+    "Built-in workspace Agent",
+    "Workflow step Agent",
+    "Name lookup failed",
+  ]) {
+    expect(screen.getByText(label)).toBeVisible();
+  }
+  view.rerender(<RankingLabels restricted />);
+  expect(screen.queryByText("Previous name")).toBeNull();
   expect(screen.queryByText(agentId)).toBeNull();
-  expect(screen.getAllByText("Agent name unavailable")).toHaveLength(2);
+  expect(screen.getByText("Name restricted")).toBeVisible();
   expect(runtimeRead).not.toHaveBeenCalled();
+  expect(aiStatus).not.toHaveBeenCalled();
 });
 
-it("uses the bounded Agent settings projection for a settings reader without workbench access", async () => {
-  session.permissions = ["ai.config.read", "ai.usage.options"];
-  vi.mocked(runtimeRead).mockResolvedValue({
-    agentOptions: [
-      { ref: `${agentId}@1`, version: 1, name: "Old name" },
-      { ref: `${agentId}@2`, version: 2, name: agentName },
-    ],
-  });
-  function RankingLabel() {
-    return <span>{useUsageAgentLabel()(agentId)}</span>;
+it("distinguishes cross-version, multiple Agent and mixed direct calls", () => {
+  function MixedRuns() {
+    const label = useUsageAgentLabel();
+    return (
+      <>
+        <p>
+          {label({
+            agentNameStatus: "multiple",
+            agentCount: 1,
+            versionCount: 2,
+          })}
+        </p>
+        <p>
+          {label({
+            agentNameStatus: "multiple",
+            agentCount: 2,
+            versionCount: 2,
+            directRequests: 1,
+          })}
+        </p>
+        <p>
+          {label({
+            agentNameStatus: "published",
+            agentName,
+            agentCount: 1,
+            versionCount: 3,
+          })}
+        </p>
+      </>
+    );
   }
-  render(<RankingLabel />, { wrapper: wrapper() });
-  expect(await screen.findByText(agentName)).toBeVisible();
-  expect(aiStatus).not.toHaveBeenCalled();
-  expect(runtimeRead).toHaveBeenCalledExactlyOnceWith(
-    "ai.config.read",
-    { agentSearch: {} },
-    expect.any(AbortSignal),
-  );
+  render(<MixedRuns />, { wrapper: wrapper() });
+  expect(screen.getByText("One Agent · 2 versions")).toBeVisible();
+  expect(screen.getByText("2 Agents · Direct calls · 1")).toBeVisible();
+  expect(screen.getByText("Support Agent · 3 versions")).toBeVisible();
 });

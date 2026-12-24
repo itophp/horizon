@@ -98,11 +98,7 @@
     "workflows_list": "Workflow directory",
     "workflows_get": "Workflow status",
     "workflows_run": "Start workflow (approval required)",
-    "workflows_cancel": "Cancel workflow (approval required)",
-    "articles_list": "List articles",
-    "articles_get": "Read article",
-    "articles_create": "Create article draft",
-    "articles_submit": "Submit article for review"
+    "workflows_cancel": "Cancel workflow (approval required)"
   },
   "tokens": "Personal tokens",
   "tokenLimits": "Up to 20 active tokens. Valid for 30 days by default, at most 90 days. Workflow start and cancellation require human approval.",

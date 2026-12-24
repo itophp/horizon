@@ -216,6 +216,7 @@ func EncodeChatRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.R
 // chat endpoint. restoreBody controls whether the response body should be
 // restored after having been read.
 // DecodeChatResponse may return the following errors:
+//   - "ai_agent_unbound" (type *assistant.IAMProblem): http.StatusUnprocessableEntity
 //   - "unauthenticated" (type *assistant.IAMProblem): http.StatusUnauthorized
 //   - "forbidden" (type *assistant.IAMProblem): http.StatusForbidden
 //   - "invalid" (type *assistant.IAMProblem): http.StatusBadRequest
@@ -258,6 +259,20 @@ func DecodeChatResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 			}
 			res := NewChatAssistantReplyOK(&body)
 			return res, nil
+		case http.StatusUnprocessableEntity:
+			var (
+				body ChatAiAgentUnboundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("assistant", "chat", err)
+			}
+			err = ValidateChatAiAgentUnboundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("assistant", "chat", err)
+			}
+			return nil, NewChatAiAgentUnbound(&body)
 		case http.StatusUnauthorized:
 			var (
 				body ChatUnauthenticatedResponseBody
@@ -377,6 +392,7 @@ func EncodeAgentRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.
 // assistant agent endpoint. restoreBody controls whether the response body
 // should be restored after having been read.
 // DecodeAgentResponse may return the following errors:
+//   - "ai_agent_unbound" (type *assistant.IAMProblem): http.StatusUnprocessableEntity
 //   - "unauthenticated" (type *assistant.IAMProblem): http.StatusUnauthorized
 //   - "forbidden" (type *assistant.IAMProblem): http.StatusForbidden
 //   - "invalid" (type *assistant.IAMProblem): http.StatusBadRequest
@@ -419,6 +435,20 @@ func DecodeAgentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBo
 			}
 			res := NewAgentAssistantAgentReplyOK(&body)
 			return res, nil
+		case http.StatusUnprocessableEntity:
+			var (
+				body AgentAiAgentUnboundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("assistant", "agent", err)
+			}
+			err = ValidateAgentAiAgentUnboundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("assistant", "agent", err)
+			}
+			return nil, NewAgentAiAgentUnbound(&body)
 		case http.StatusUnauthorized:
 			var (
 				body AgentUnauthenticatedResponseBody
@@ -538,6 +568,7 @@ func EncodeWorkflowRequest(encoder func(*http.Request) goahttp.Encoder) func(*ht
 // assistant workflow endpoint. restoreBody controls whether the response body
 // should be restored after having been read.
 // DecodeWorkflowResponse may return the following errors:
+//   - "ai_agent_unbound" (type *assistant.IAMProblem): http.StatusUnprocessableEntity
 //   - "unauthenticated" (type *assistant.IAMProblem): http.StatusUnauthorized
 //   - "forbidden" (type *assistant.IAMProblem): http.StatusForbidden
 //   - "invalid" (type *assistant.IAMProblem): http.StatusBadRequest
@@ -580,6 +611,20 @@ func DecodeWorkflowResponse(decoder func(*http.Response) goahttp.Decoder, restor
 			}
 			res := NewWorkflowAssistantAgentReplyOK(&body)
 			return res, nil
+		case http.StatusUnprocessableEntity:
+			var (
+				body WorkflowAiAgentUnboundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("assistant", "workflow", err)
+			}
+			err = ValidateWorkflowAiAgentUnboundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("assistant", "workflow", err)
+			}
+			return nil, NewWorkflowAiAgentUnbound(&body)
 		case http.StatusUnauthorized:
 			var (
 				body WorkflowUnauthenticatedResponseBody

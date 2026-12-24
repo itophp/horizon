@@ -18,7 +18,7 @@
 | 文案、翻译、格式化 | 找到插件或共享命名空间，核对 i18next、Intl | baseline-internationalization | [i18n](../apps/web/src/i18n/AGENTS.md) | 两种语言键、变量、格式及相关显示 |
 | IAM、授权、审计和敏感字段 | 可信 Principal、授权点、调用来源、资源范围 | baseline-security | [身份边界](iam-application-boundary.md)、[授权决策](decisions/019-capability-permissions.md) | 允许、拒绝、跨租户、撤销、投影。`test-security` 已含集成 |
 | MCP 接口或工具 | 区分账号远程入口、出站连接与页面桥接 | baseline-security、baseline-quality-gates | [安全](security.md)、[操作](mcp-operations.md)、[互通证据](mcp-verification.md) | 发现、猜测调用、权限变更、客户端接入各自留证 |
-| 设置、字典、附件、通知 | 复用注册表、受控服务和已有消费者 | baseline-shared-capabilities | [共享能力](shared-capabilities.md) | 生效、版本、历史引用、真实来源和目标范围 |
+| 设置、字典、附件、通知 | [应用配置](application-settings.md)由插件声明，平台公共设置、受控服务和已有消费者按归属复用 | baseline-shared-capabilities | [共享能力](shared-capabilities.md) | 生效、版本、历史引用、真实来源和目标范围 |
 | 明确涉及记忆采集、检索、来源、生命周期 | 区分业务事实、经验与模型可见材料 | baseline-memory-integration | [Memory](memory-center-development.md) | 最小投影、去重、撤销、纠正与过期 |
 | 表、列、查询、事务、种子或升级 | PostgreSQL、pgx、sqlc，查空库和存量执行点 | baseline-database-change | [数据库约定](database-conventions.md)、[SQL](../foundation/db/AGENTS.md)、[集成](../tests/integration/AGENTS.md) | 隔离库升级、约束、范围、并发与回滚，按输入生成 |
 | 实体、关系、能力归属和状态 | 定位声明加载器，核对 SQL 和注册能力 | baseline-entity-model | [实体模型](entity-model.md) | `check-entities` 区分错误、提示与未声明项，补适用负例 |
@@ -28,7 +28,7 @@
 
 ## 定位实际入口
 
-- [部署装配](builtin-plugins.md)决定编译候选。以 `applications/projects/plugin.go`、`runtime_v3.go` 和 Web 的 `features/projects/plugin.tsx` 追踪已注册应用。`applications/articles/` 是隔离示例。租户实际页面还需核对安装、发布快照和当前授权。
+- [部署装配](builtin-plugins.md)决定编译候选。以 `applications/projects/plugin.go`、`runtime_v3.go` 和 Web 的 `features/projects/plugin.tsx` 追踪已注册应用。租户实际页面还需核对安装、发布快照和当前授权。
 - 模板、条件路由、发起与单据同步查[审批中心规则](../applications/approval/AGENTS.md)。连接、企微控件映射与签名回调查[企业微信规则](../applications/wecom/AGENTS.md)。跨应用排查从[渠道接口](../applications/approval/port/channel.go)和[部署装配](../deployment/register.go)追踪调用。
 - 登录、Credential、租户成员与授权查 `foundation/system/identity/`。组织资料、部门及任职查 `applications/identity/`，业务任职不参与 IAM 登录。授权以具体动作的 `Authority()` 为准，策略组保留在声明及治理场景。
 - 能力、页面、HTTP、SQL 和流程各有源文件。变更前确认生成器实际覆盖的领域和手写适配。shadcn 组件源码可维护，Goa、sqlc、Orval 等输出从源生成。前端显示和工具发现都无法代替服务端检查。

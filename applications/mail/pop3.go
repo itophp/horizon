@@ -54,7 +54,7 @@ func testPOP3(ctx context.Context, host string, port int, username, password str
 	return connection.Quit()
 }
 
-func (m *Module) pop3Batch(ctx context.Context, q *maildb.Queries, channel maildb.ReceiveDueRow, password string) (inboxBatch, error) {
+func (m *Module) pop3Batch(ctx context.Context, limits limits, q *maildb.Queries, channel maildb.ReceiveDueRow, password string) (inboxBatch, error) {
 	connection, err := pop3Connect(ctx, channel.Host, int(channel.Port), channel.Username, password, m.options.AllowedEndpoints)
 	if err != nil {
 		return inboxBatch{}, err
@@ -64,12 +64,12 @@ func (m *Module) pop3Batch(ctx context.Context, q *maildb.Queries, channel maild
 		_ = connection.Quit()
 		return inboxBatch{}, err
 	}
-	items, err := pendingPOP3Items(ctx, q, channel, uids, m.options.SyncBatch+1)
+	items, err := pendingPOP3Items(ctx, q, channel, uids, limits.SyncBatch+1)
 	if err != nil {
 		_ = connection.Quit()
 		return inboxBatch{}, err
 	}
-	limit := min(len(items), m.options.SyncBatch)
+	limit := min(len(items), limits.SyncBatch)
 	return inboxBatch{
 		items: items[:limit], more: len(items) > limit,
 		fetch: func(id int64) (*message.Entity, error) { return connection.Retr(int(id)) },

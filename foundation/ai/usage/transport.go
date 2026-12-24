@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +25,7 @@ import (
 
 type Attribution struct {
 	Agent, Version, Origin, Scene, RunRef, SessionRef string
+	AgentSource, Purpose                              string
 }
 
 type attributionKey struct{}
@@ -103,19 +105,29 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if attr.Scene == "" {
 		attr.Scene = meta.Capability
 	}
+	if attr.Purpose == "" {
+		attr.Purpose = "generation"
+	}
+	if n, err := strconv.Atoi(req.Header.Get("X-Stainless-Retry-Count")); err == nil && n > 0 {
+		attr.Purpose = "retry"
+	}
 	record := dbgen.AIModelUsageStartParams{
+		AgentSource: attr.AgentSource, Purpose: attr.Purpose,
 		ID: id, TenantID: p.TenantID, AccountID: p.Account.ID, DepartmentID: p.Account.DepartmentID,
 		IdentityBindingID: p.IdentityBindingID, OrganizationID: p.ActingOrganization.OrganizationID, Portal: p.ActingOrganization.Portal, Agent: attr.Agent, AgentVersion: attr.Version, Origin: attr.Origin,
 		Scene: attr.Scene, RunRef: attr.RunRef, SessionRef: attr.SessionRef, InvocationID: meta.InvocationID, Provider: t.provider, Model: t.model,
 		ModelConfiguration: t.configuration, StartedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
 	}
-	write(ctx, func(ctx context.Context) error { return q.AIModelUsageStart(ctx, record) })
 	var capture *exchangeCapture
 	core, _ := t.fallback.Value(exchangeKey{}).(*governance.Core)
 	if core != nil && core.Options.AITraceDir != "" && p.MachineCredentialID() == "" &&
 		(attr.Origin == "workbench" || attr.Origin == "component") {
 		capture = newExchange(req)
+		if n := len(capture.request); record.Purpose == "generation" && n > 0 && capture.request[n-1].Role == "tool" {
+			record.Purpose = "continuation"
+		}
 	}
+	write(ctx, func(ctx context.Context) error { return q.AIModelUsageStart(ctx, record) })
 	finish := func(status string, code int, counts counters) {
 		finishedAt := time.Now()
 		if capture != nil {
@@ -129,7 +141,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return q.AIModelUsageFinish(ctx, dbgen.AIModelUsageFinishParams{
 				ID: id, TenantID: record.TenantID, AccountID: record.AccountID, DepartmentID: record.DepartmentID,
 				IdentityBindingID: record.IdentityBindingID, OrganizationID: record.OrganizationID, Portal: record.Portal,
-				Agent: record.Agent, AgentVersion: record.AgentVersion, Origin: record.Origin, Scene: record.Scene,
+				AgentSource: record.AgentSource, Purpose: record.Purpose, Agent: record.Agent, AgentVersion: record.AgentVersion, Origin: record.Origin, Scene: record.Scene,
 				RunRef: record.RunRef, SessionRef: record.SessionRef, InvocationID: record.InvocationID, Provider: record.Provider, Model: actualModel(counts.model, record.Model),
 				ModelConfiguration: record.ModelConfiguration, StartedAt: record.StartedAt,
 				Status: status, FinishedAt: pgtype.Timestamptz{Time: finishedAt, Valid: true},
@@ -352,6 +364,18 @@ func (b *usageBody) finalize(eof bool) {
 	}
 	b.counts.model = b.model
 	b.finish(status, b.statusCode, b.counts)
+}
+
+func WithPurpose(ctx context.Context, purpose string) context.Context {
+	attr, _ := ctx.Value(attributionKey{}).(Attribution)
+	attr.Purpose = purpose
+	return WithAttribution(ctx, attr)
+}
+
+func WithAgentSource(ctx context.Context, source string) context.Context {
+	attr, _ := ctx.Value(attributionKey{}).(Attribution)
+	attr.AgentSource = source
+	return WithAttribution(ctx, attr)
 }
 
 func WithOrigin(ctx context.Context, origin string) context.Context {

@@ -11,9 +11,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const aIModelUsageAgentOptions = `-- name: AIModelUsageAgentOptions :many
+SELECT DISTINCT u.agent,u.agent_version
+FROM ai_model_usage u
+WHERE u.tenant_id=$1
+  AND ($2::boolean OR (u.account_id=$3::bigint AND u.identity_binding_id=$4::text AND u.organization_id=$5::bigint AND u.portal=$6::text))
+  AND u.started_at >= $7 AND u.started_at < $8
+  AND ($9::text='' OR u.agent=$9)
+  AND (u.agent='workspace_agent' OR (u.agent || '@' || u.agent_version)=ANY($10::text[]))
+ORDER BY u.agent, u.agent_version
+`
+
+type AIModelUsageAgentOptionsParams struct {
+	Tenant       string
+	TenantWide   bool
+	Account      int64
+	Binding      string
+	Organization int64
+	Portal       string
+	FromAt       pgtype.Timestamptz
+	ToAt         pgtype.Timestamptz
+	AgentFilter  string
+	AgentRefs    []string
+}
+
+type AIModelUsageAgentOptionsRow struct {
+	Agent        string
+	AgentVersion string
+}
+
+// Candidate references come from the caller's visible published versions.
+// Search names only within observed versions, before applying the option limit.
+func (q *Queries) AIModelUsageAgentOptions(ctx context.Context, arg AIModelUsageAgentOptionsParams) ([]AIModelUsageAgentOptionsRow, error) {
+	rows, err := q.db.Query(ctx, aIModelUsageAgentOptions,
+		arg.Tenant,
+		arg.TenantWide,
+		arg.Account,
+		arg.Binding,
+		arg.Organization,
+		arg.Portal,
+		arg.FromAt,
+		arg.ToAt,
+		arg.AgentFilter,
+		arg.AgentRefs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AIModelUsageAgentOptionsRow{}
+	for rows.Next() {
+		var i AIModelUsageAgentOptionsRow
+		if err := rows.Scan(&i.Agent, &i.AgentVersion); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const aIModelUsageBuckets = `-- name: AIModelUsageBuckets :many
 WITH matched AS (
-    SELECT u.id, u.tenant_id, u.account_id, u.department_id, u.identity_binding_id, u.organization_id, u.portal, u.agent, u.agent_version, u.origin, u.scene, u.run_ref, u.session_ref, u.invocation_id, u.provider, u.model, u.model_configuration, u.started_at, u.finished_at, u.status, u.input_tokens, u.output_tokens, u.total_tokens, u.cached_tokens, u.reasoning_tokens, u.http_status FROM ai_model_usage u
+    SELECT u.id, u.tenant_id, u.account_id, u.department_id, u.identity_binding_id, u.organization_id, u.portal, u.agent, u.agent_version, u.origin, u.scene, u.run_ref, u.session_ref, u.invocation_id, u.provider, u.model, u.model_configuration, u.started_at, u.finished_at, u.status, u.input_tokens, u.output_tokens, u.total_tokens, u.cached_tokens, u.reasoning_tokens, u.http_status, u.agent_source, u.purpose FROM ai_model_usage u
     WHERE u.tenant_id=$4
       AND ($5::boolean OR (u.account_id=$6::bigint AND u.identity_binding_id=$7::text AND u.organization_id=$8::bigint AND u.portal=$9::text))
       AND u.started_at >= $10 AND u.started_at < $11
@@ -34,7 +96,7 @@ WITH matched AS (
         ELSE 'unknown' END=$23)
       AND ($24::text='' OR u.run_ref=$24)
 ), dimensions AS (
-    SELECT id, tenant_id, account_id, department_id, identity_binding_id, organization_id, portal, agent, agent_version, origin, scene, run_ref, session_ref, invocation_id, provider, model, model_configuration, started_at, finished_at, status, input_tokens, output_tokens, total_tokens, cached_tokens, reasoning_tokens, http_status,
+    SELECT id, tenant_id, account_id, department_id, identity_binding_id, organization_id, portal, agent, agent_version, origin, scene, run_ref, session_ref, invocation_id, provider, model, model_configuration, started_at, finished_at, status, input_tokens, output_tokens, total_tokens, cached_tokens, reasoning_tokens, http_status, agent_source, purpose,
       CASE WHEN $1::text='time'
         THEN date_trunc($25::text, started_at, $26::text)
         ELSE $10::timestamptz END AS bucket,
@@ -48,6 +110,22 @@ WITH matched AS (
       CASE WHEN $1::text='version' THEN agent_version ELSE '' END AS version,
       (cached_tokens BETWEEN 0 AND input_tokens) AS cache_measured
     FROM matched
+), attribution AS (
+    -- One group can include multiple agents or versions. Only project an
+    -- identity when the filtered set proves it is unique.
+    SELECT bucket, dimension, version,
+      -- For the cross-version Agent ranking, label the group with its
+      -- most recently observed version. Never use that label for a request.
+      (array_agg(agent_version ORDER BY started_at DESC, id DESC) FILTER (WHERE agent<>''))[1] AS label_version,
+      COUNT(DISTINCT NULLIF(agent,'')) AS agent_count,
+      COUNT(DISTINCT (agent,agent_version)) FILTER (WHERE agent<>'') AS version_count,
+      COUNT(*) FILTER (WHERE agent_source='direct') AS direct_requests,
+      COUNT(*) FILTER (WHERE agent='' AND agent_source<>'direct') AS unattributed_requests,
+      CASE WHEN COUNT(DISTINCT NULLIF(agent,''))=1 THEN min(NULLIF(agent,'')) END AS run_agent,
+      CASE WHEN COUNT(DISTINCT (agent,agent_version)) FILTER (WHERE agent<>'')=1
+        THEN min(agent_version) FILTER (WHERE agent<>'') END AS run_version
+    FROM dimensions WHERE $1::text IN ('run','agent','version')
+    GROUP BY bucket,dimension,version
 ), per_run AS (
     SELECT bucket, dimension, version, run_ref,
       COUNT(*) AS requests, COUNT(total_tokens) AS measured, COUNT(input_tokens) AS input_measured, COUNT(output_tokens) AS output_measured,
@@ -60,12 +138,13 @@ WITH matched AS (
       SUM(cached_tokens) FILTER (WHERE cache_measured)::bigint AS cached_count,
       SUM(total_tokens) FILTER (WHERE status='failed')::bigint AS failure_tokens,
       max(started_at) AS last_at, min(started_at) AS first_at,
-      min(agent) AS run_agent, min(agent_version) AS run_version, min(origin) AS run_origin,
-      min(scene) AS run_scene, min(model) AS run_model, max(finished_at) AS finished_at,
+      CASE WHEN min(origin)=max(origin) THEN min(origin) END AS run_origin,
+      CASE WHEN min(scene)=max(scene) THEN min(scene) END AS run_scene,
+      CASE WHEN min(model)=max(model) THEN min(model) END AS run_model, max(finished_at) AS finished_at,
       string_agg(DISTINCT status, ',' ORDER BY status) AS outcomes
     FROM dimensions GROUP BY bucket, dimension, version, run_ref
 )
-SELECT bucket, dimension, version, COUNT(*)::bigint AS runs, SUM(requests)::bigint AS requests,
+SELECT r.bucket, r.dimension, r.version, COUNT(*)::bigint AS runs, SUM(requests)::bigint AS requests,
   SUM(measured)::bigint AS measured, SUM(input_measured)::bigint AS input_measured, SUM(output_measured)::bigint AS output_measured, SUM(reported)::bigint AS reported, SUM(failures)::bigint AS failures,
   COALESCE(SUM(input_count),0)::bigint AS input_tokens, COALESCE(SUM(output_count),0)::bigint AS output_tokens,
   COALESCE(SUM(token_count),0)::bigint AS total_tokens, COALESCE(SUM(failure_tokens),0)::bigint AS failed_tokens,
@@ -77,15 +156,18 @@ SELECT bucket, dimension, version, COUNT(*)::bigint AS runs, SUM(requests)::bigi
   COUNT(*) FILTER (WHERE reported=requests)::bigint AS measured_runs,
   max(last_at)::timestamptz AS last_at,
   min(first_at)::timestamptz AS first_at, max(finished_at)::timestamptz AS finished_at,
-  COALESCE(min(run_agent),'')::text AS run_agent, COALESCE(min(run_version),'')::text AS run_version,
+  COALESCE(min(a.run_agent),'')::text AS run_agent, COALESCE(min(a.run_version),'')::text AS run_version,
+  COALESCE(min(a.label_version),'')::text AS label_version,
+  COALESCE(min(a.agent_count),0)::bigint AS agent_count, COALESCE(min(a.version_count),0)::bigint AS version_count,
+  COALESCE(min(a.direct_requests),0)::bigint AS direct_requests, COALESCE(min(a.unattributed_requests),0)::bigint AS unattributed_requests,
   COALESCE(min(run_origin),'')::text AS run_origin, COALESCE(min(run_scene),'')::text AS run_scene,
   COALESCE(min(run_model),'')::text AS run_model, COALESCE(min(outcomes),'')::text AS outcomes
-FROM per_run GROUP BY bucket, dimension, version
+FROM per_run r LEFT JOIN attribution a USING (bucket,dimension,version) GROUP BY r.bucket, r.dimension, r.version
 ORDER BY
-  CASE WHEN $1::text='time' THEN bucket END ASC,
+  CASE WHEN $1::text='time' THEN r.bucket END ASC,
   CASE WHEN $1::text = 'run' THEN min(first_at) END DESC,
   CASE WHEN $1::text NOT IN ('time','run') THEN COALESCE(SUM(token_count),0) END DESC,
-  dimension ASC, version ASC
+  r.dimension ASC, r.version ASC
 LIMIT $3::int OFFSET $2::int
 `
 
@@ -144,6 +226,11 @@ type AIModelUsageBucketsRow struct {
 	FinishedAt            pgtype.Timestamptz
 	RunAgent              string
 	RunVersion            string
+	LabelVersion          string
+	AgentCount            int64
+	VersionCount          int64
+	DirectRequests        int64
+	UnattributedRequests  int64
 	RunOrigin             string
 	RunScene              string
 	RunModel              string
@@ -212,6 +299,11 @@ func (q *Queries) AIModelUsageBuckets(ctx context.Context, arg AIModelUsageBucke
 			&i.FinishedAt,
 			&i.RunAgent,
 			&i.RunVersion,
+			&i.LabelVersion,
+			&i.AgentCount,
+			&i.VersionCount,
+			&i.DirectRequests,
+			&i.UnattributedRequests,
 			&i.RunOrigin,
 			&i.RunScene,
 			&i.RunModel,
@@ -230,12 +322,12 @@ func (q *Queries) AIModelUsageBuckets(ctx context.Context, arg AIModelUsageBucke
 const aIModelUsageFinish = `-- name: AIModelUsageFinish :exec
 INSERT INTO ai_model_usage (id, tenant_id, account_id, department_id, identity_binding_id, organization_id, portal,
     agent, agent_version, origin, scene, run_ref, session_ref, invocation_id, provider, model, model_configuration, started_at,
-    finished_at, status, input_tokens, output_tokens, total_tokens, cached_tokens, reasoning_tokens, http_status)
+    finished_at, status, input_tokens, output_tokens, total_tokens, cached_tokens, reasoning_tokens, http_status, agent_source, purpose)
 VALUES ($1, $2, $3, $4, $5,
     $6,$7,$8,$9,$10,
     $11,$12,$13,$14,$15,$16,$17,
     $18,$19,$20,$21,$22,
-    $23,$24,$25,$26)
+    $23,$24,$25,$26,$27,$28)
 ON CONFLICT(id) DO UPDATE SET finished_at=EXCLUDED.finished_at, status=EXCLUDED.status, model=EXCLUDED.model,
     input_tokens=EXCLUDED.input_tokens, output_tokens=EXCLUDED.output_tokens, total_tokens=EXCLUDED.total_tokens,
     cached_tokens=EXCLUDED.cached_tokens, reasoning_tokens=EXCLUDED.reasoning_tokens,http_status=EXCLUDED.http_status
@@ -269,6 +361,8 @@ type AIModelUsageFinishParams struct {
 	CachedTokens       pgtype.Int8
 	ReasoningTokens    pgtype.Int8
 	HttpStatus         pgtype.Int4
+	AgentSource        string
+	Purpose            string
 }
 
 func (q *Queries) AIModelUsageFinish(ctx context.Context, arg AIModelUsageFinishParams) error {
@@ -299,6 +393,8 @@ func (q *Queries) AIModelUsageFinish(ctx context.Context, arg AIModelUsageFinish
 		arg.CachedTokens,
 		arg.ReasoningTokens,
 		arg.HttpStatus,
+		arg.AgentSource,
+		arg.Purpose,
 	)
 	return err
 }
@@ -397,7 +493,6 @@ func (q *Queries) AIModelUsageLegacy(ctx context.Context, arg AIModelUsageLegacy
 const aIModelUsageOptions = `-- name: AIModelUsageOptions :many
 WITH choices AS (
     SELECT DISTINCT CASE $3::text
-        WHEN 'agent' THEN u.agent
         WHEN 'version' THEN u.agent_version
         WHEN 'model' THEN u.model
         WHEN 'provider' THEN u.provider
@@ -482,7 +577,7 @@ func (q *Queries) AIModelUsageOptions(ctx context.Context, arg AIModelUsageOptio
 }
 
 const aIModelUsageRows = `-- name: AIModelUsageRows :many
-SELECT u.id, u.tenant_id, u.account_id, u.department_id, u.identity_binding_id, u.organization_id, u.portal, u.agent, u.agent_version, u.origin, u.scene, u.run_ref, u.session_ref, u.invocation_id, u.provider, u.model, u.model_configuration, u.started_at, u.finished_at, u.status, u.input_tokens, u.output_tokens, u.total_tokens, u.cached_tokens, u.reasoning_tokens, u.http_status FROM ai_model_usage u
+SELECT u.id, u.tenant_id, u.account_id, u.department_id, u.identity_binding_id, u.organization_id, u.portal, u.agent, u.agent_version, u.origin, u.scene, u.run_ref, u.session_ref, u.invocation_id, u.provider, u.model, u.model_configuration, u.started_at, u.finished_at, u.status, u.input_tokens, u.output_tokens, u.total_tokens, u.cached_tokens, u.reasoning_tokens, u.http_status, u.agent_source, u.purpose FROM ai_model_usage u
 WHERE u.tenant_id=$1
   AND ($2::boolean OR (u.account_id=$3::bigint AND u.identity_binding_id=$4::text AND u.organization_id=$5::bigint AND u.portal=$6::text))
   AND u.started_at >= $7 AND u.started_at < $8
@@ -502,14 +597,21 @@ WHERE u.tenant_id=$1
     WHEN u.input_tokens IS NOT NULL OR u.output_tokens IS NOT NULL OR u.total_tokens IS NOT NULL THEN 'partial'
     ELSE 'unknown' END=$20)
   AND ($21::text='' OR u.run_ref=$21)
-  AND ($22::uuid IS NULL OR u.id=$22)
-  AND ($23::timestamptz IS NULL
-    OR ($24::text='sequence' AND (u.started_at,u.id)>($23::timestamptz,$25::uuid))
-    OR ($24::text<>'sequence' AND (CASE WHEN $24::text='tokens' THEN COALESCE(u.total_tokens,-1) ELSE 0 END, u.started_at, u.id) < ($26::bigint, $23::timestamptz, $25::uuid)))
-ORDER BY CASE WHEN $24::text='tokens' THEN COALESCE(u.total_tokens,-1) ELSE 0 END DESC,
-  CASE WHEN $24::text='sequence' THEN u.started_at END ASC,
-  CASE WHEN $24::text='sequence' THEN u.id END ASC, u.started_at DESC, u.id DESC
-LIMIT $27::int
+  -- Exclude both confirmed labels and access-restricted versions *before*
+  -- cursor pagination. An absent ID alone says nothing about its history.
+  AND (NOT $22::boolean OR (
+    u.agent NOT IN ('','workspace_agent') AND u.agent_source<>'direct'
+    AND NOT (u.origin='workflow' AND strpos(u.agent,'/')>0)
+    AND NOT ((u.agent || '@' || u.agent_version)=ANY($23::text[]))
+  ))
+  AND ($24::uuid IS NULL OR u.id=$24)
+  AND ($25::timestamptz IS NULL
+    OR ($26::text='sequence' AND (u.started_at,u.id)>($25::timestamptz,$27::uuid))
+    OR ($26::text<>'sequence' AND (CASE WHEN $26::text='tokens' THEN COALESCE(u.total_tokens,-1) ELSE 0 END, u.started_at, u.id) < ($28::bigint, $25::timestamptz, $27::uuid)))
+ORDER BY CASE WHEN $26::text='tokens' THEN COALESCE(u.total_tokens,-1) ELSE 0 END DESC,
+  CASE WHEN $26::text='sequence' THEN u.started_at END ASC,
+  CASE WHEN $26::text='sequence' THEN u.id END ASC, u.started_at DESC, u.id DESC
+LIMIT $29::int
 `
 
 type AIModelUsageRowsParams struct {
@@ -534,6 +636,8 @@ type AIModelUsageRowsParams struct {
 	AccountFilter      int64
 	UsageFilter        string
 	RunFilter          string
+	UnverifiedOnly     bool
+	ExcludedAgentRefs  []string
 	RequestFilter      pgtype.UUID
 	CursorAt           pgtype.Timestamptz
 	SortOrder          string
@@ -566,6 +670,8 @@ func (q *Queries) AIModelUsageRows(ctx context.Context, arg AIModelUsageRowsPara
 		arg.AccountFilter,
 		arg.UsageFilter,
 		arg.RunFilter,
+		arg.UnverifiedOnly,
+		arg.ExcludedAgentRefs,
 		arg.RequestFilter,
 		arg.CursorAt,
 		arg.SortOrder,
@@ -607,6 +713,8 @@ func (q *Queries) AIModelUsageRows(ctx context.Context, arg AIModelUsageRowsPara
 			&i.CachedTokens,
 			&i.ReasoningTokens,
 			&i.HttpStatus,
+			&i.AgentSource,
+			&i.Purpose,
 		); err != nil {
 			return nil, err
 		}
@@ -620,8 +728,8 @@ func (q *Queries) AIModelUsageRows(ctx context.Context, arg AIModelUsageRowsPara
 
 const aIModelUsageStart = `-- name: AIModelUsageStart :exec
 INSERT INTO ai_model_usage (id, tenant_id, account_id, department_id, identity_binding_id, organization_id, portal,
-    agent, agent_version, origin, scene, run_ref, session_ref, invocation_id, provider, model, model_configuration, started_at, status)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'running')
+    agent, agent_version, origin, scene, run_ref, session_ref, invocation_id, provider, model, model_configuration, started_at, status, agent_source, purpose)
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'running',$19,$20)
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -644,6 +752,8 @@ type AIModelUsageStartParams struct {
 	Model              string
 	ModelConfiguration string
 	StartedAt          pgtype.Timestamptz
+	AgentSource        string
+	Purpose            string
 }
 
 func (q *Queries) AIModelUsageStart(ctx context.Context, arg AIModelUsageStartParams) error {
@@ -666,6 +776,8 @@ func (q *Queries) AIModelUsageStart(ctx context.Context, arg AIModelUsageStartPa
 		arg.Model,
 		arg.ModelConfiguration,
 		arg.StartedAt,
+		arg.AgentSource,
+		arg.Purpose,
 	)
 	return err
 }

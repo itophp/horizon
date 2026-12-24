@@ -141,6 +141,13 @@ type StatusInternalResponseBody struct {
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// ChatAiAgentUnboundResponseBody is the type of the "assistant" service "chat"
+// endpoint HTTP response body for the "ai_agent_unbound" error.
+type ChatAiAgentUnboundResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // ChatUnauthenticatedResponseBody is the type of the "assistant" service
 // "chat" endpoint HTTP response body for the "unauthenticated" error.
 type ChatUnauthenticatedResponseBody struct {
@@ -176,6 +183,13 @@ type ChatInternalResponseBody struct {
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// AgentAiAgentUnboundResponseBody is the type of the "assistant" service
+// "agent" endpoint HTTP response body for the "ai_agent_unbound" error.
+type AgentAiAgentUnboundResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // AgentUnauthenticatedResponseBody is the type of the "assistant" service
 // "agent" endpoint HTTP response body for the "unauthenticated" error.
 type AgentUnauthenticatedResponseBody struct {
@@ -207,6 +221,13 @@ type AgentUnavailableResponseBody struct {
 // AgentInternalResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "internal" error.
 type AgentInternalResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// WorkflowAiAgentUnboundResponseBody is the type of the "assistant" service
+// "workflow" endpoint HTTP response body for the "ai_agent_unbound" error.
+type WorkflowAiAgentUnboundResponseBody struct {
 	Code  string                       `form:"code" json:"code" xml:"code"`
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -550,6 +571,18 @@ func NewStatusInternalResponseBody(res *assistant.IAMProblem) *StatusInternalRes
 	return body
 }
 
+// NewChatAiAgentUnboundResponseBody builds the HTTP response body from the
+// result of the "chat" endpoint of the "assistant" service.
+func NewChatAiAgentUnboundResponseBody(res *assistant.IAMProblem) *ChatAiAgentUnboundResponseBody {
+	body := &ChatAiAgentUnboundResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
 // NewChatUnauthenticatedResponseBody builds the HTTP response body from the
 // result of the "chat" endpoint of the "assistant" service.
 func NewChatUnauthenticatedResponseBody(res *assistant.IAMProblem) *ChatUnauthenticatedResponseBody {
@@ -610,6 +643,18 @@ func NewChatInternalResponseBody(res *assistant.IAMProblem) *ChatInternalRespons
 	return body
 }
 
+// NewAgentAiAgentUnboundResponseBody builds the HTTP response body from the
+// result of the "agent" endpoint of the "assistant" service.
+func NewAgentAiAgentUnboundResponseBody(res *assistant.IAMProblem) *AgentAiAgentUnboundResponseBody {
+	body := &AgentAiAgentUnboundResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
 // NewAgentUnauthenticatedResponseBody builds the HTTP response body from the
 // result of the "agent" endpoint of the "assistant" service.
 func NewAgentUnauthenticatedResponseBody(res *assistant.IAMProblem) *AgentUnauthenticatedResponseBody {
@@ -662,6 +707,18 @@ func NewAgentUnavailableResponseBody(res *assistant.IAMProblem) *AgentUnavailabl
 // of the "agent" endpoint of the "assistant" service.
 func NewAgentInternalResponseBody(res *assistant.IAMProblem) *AgentInternalResponseBody {
 	body := &AgentInternalResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
+// NewWorkflowAiAgentUnboundResponseBody builds the HTTP response body from the
+// result of the "workflow" endpoint of the "assistant" service.
+func NewWorkflowAiAgentUnboundResponseBody(res *assistant.IAMProblem) *WorkflowAiAgentUnboundResponseBody {
+	body := &WorkflowAiAgentUnboundResponseBody{
 		Code: res.Code,
 	}
 	if res.Issue != nil {

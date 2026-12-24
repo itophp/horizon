@@ -31,12 +31,14 @@ var (
 )
 
 type Agent struct {
+	Selection      string   `json:"-"`
 	ID             string   `json:"id"`
 	Name           string   `json:"name,omitempty"`
 	Version        int      `json:"version"`
 	Instruction    string   `json:"instruction"`
 	ModelProfile   string   `json:"modelProfile"`
 	Tools          []string `json:"tools"`
+	SceneOnly      bool     `json:"sceneOnly,omitempty"`
 	AllTools       bool     `json:"allTools,omitempty"`
 	ContextSources []string `json:"contextSources,omitempty"`
 	MaxIterations  int      `json:"maxIterations"`
@@ -52,30 +54,48 @@ type AgentCatalog struct {
 }
 
 type PublishedAgentOption struct {
-	Ref     string
-	Name    string
-	Version int
+	IsDefault bool
+	SceneOnly bool
+	Ref       string
+	Name      string
+	Version   int
 }
 
-// WorkbenchAgents projects only the latest published version of each tenant
-// Agent. Its reference pins the version chosen for a turn.
-func WorkbenchAgents(ctx context.Context, core *governance.Core, tenant string) ([]PublishedAgentOption, error) {
-	return PublishedAgents(ctx, core.Q, tenant)
+// WorkbenchAgents includes the pinned default even if a newer version exists.
+func WorkbenchAgents(ctx context.Context, core *governance.Core, tenant string) ([]PublishedAgentOption, string, error) {
+	catalog, err := loadAgents(ctx, core.Q, tenant)
+	if err != nil {
+		return nil, "", err
+	}
+	ref := catalog.Bindings[WorkbenchSlot]
+	if ref == "" {
+		return catalog.options(""), "", nil
+	}
+	for _, agent := range catalog.Agents {
+		if agent.Ref() == ref && !agent.SceneOnly {
+			return catalog.options(ref), agent.ModelProfile, nil
+		}
+	}
+	return nil, "", contracts.Problem("ai_agent_unbound")
 }
 
 func PublishedAgents(ctx context.Context, q *dbgen.Queries, tenant string) ([]PublishedAgentOption, error) {
-	snapshot, err := governance.LoadAIConfiguration(ctx, q, tenant)
+	catalog, err := loadAgents(ctx, q, tenant)
 	if err != nil {
 		return nil, err
 	}
-	catalog, err := readAgents(snapshot)
-	if err != nil {
-		return nil, err
-	}
-	return catalog.workbenchOptions(), nil
+	return catalog.options(""), nil
 }
 
-func (c AgentCatalog) workbenchOptions() []PublishedAgentOption {
+func loadAgents(ctx context.Context, q *dbgen.Queries, tenant string) (AgentCatalog, error) {
+	snapshot, err := governance.LoadAIConfiguration(ctx, q, tenant)
+	if err != nil {
+		return AgentCatalog{}, err
+	}
+	return readAgents(snapshot)
+}
+
+func (c AgentCatalog) options(defaultRef string) []PublishedAgentOption {
 	latest := map[string]Agent{}
 	for _, agent := range c.Agents {
 		if agent.Version > latest[agent.ID].Version {
@@ -83,12 +103,11 @@ func (c AgentCatalog) workbenchOptions() []PublishedAgentOption {
 		}
 	}
 	options := make([]PublishedAgentOption, 0, len(latest))
-	for _, agent := range latest {
-		name := agent.Name
-		if name == "" {
-			name = agent.ID
+	for _, agent := range c.Agents {
+		if agent.SceneOnly || (agent.Version != latest[agent.ID].Version && agent.Ref() != defaultRef) {
+			continue
 		}
-		options = append(options, PublishedAgentOption{Ref: agent.Ref(), Name: name, Version: agent.Version})
+		options = append(options, PublishedAgentOption{Ref: agent.Ref(), Name: agent.Name, Version: agent.Version, IsDefault: agent.Ref() == defaultRef})
 	}
 	slices.SortFunc(options, func(a, b PublishedAgentOption) int {
 		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Ref, b.Ref))
@@ -112,16 +131,16 @@ func ResolveAgent(ctx context.Context, core *governance.Core, tenant, slot, ref 
 	if slot == "" && ref == "" {
 		return Agent{}, false, nil
 	}
-	snapshot, err := governance.LoadAIConfiguration(ctx, core.Q, tenant)
-	if err != nil {
-		return Agent{}, false, err
-	}
-	catalog, err := readAgents(snapshot)
+	catalog, err := loadAgents(ctx, core.Q, tenant)
 	if err != nil {
 		return Agent{}, false, err
 	}
 	if ref == "" {
-		ref = catalog.Bindings[slot]
+		var migrated bool
+		ref, migrated = catalog.Bindings[slot]
+		if migrated && ref == "" {
+			return Agent{}, false, contracts.Problem("ai_agent_unbound")
+		}
 	}
 	if ref == "" {
 		return Agent{}, false, nil
@@ -137,20 +156,29 @@ func ResolveAgent(ctx context.Context, core *governance.Core, tenant, slot, ref 
 // ValidateAgentReferences joins a published Runtime candidate against the
 // tenant's Agent versions using the candidate transaction's query handle.
 func ValidateAgentReferences(ctx context.Context, q *dbgen.Queries, tenant string, refs []string) error {
+	return validateAgentReferences(ctx, q, tenant, refs, false)
+}
+
+// ValidatePersonalAgentReferences checks user-selected versions on personal columns.
+func ValidatePersonalAgentReferences(ctx context.Context, q *dbgen.Queries, tenant string, refs []string) error {
+	return validateAgentReferences(ctx, q, tenant, refs, true)
+}
+
+func validateAgentReferences(ctx context.Context, q *dbgen.Queries, tenant string, refs []string, personal bool) error {
 	if len(refs) == 0 {
 		return nil
 	}
-	snapshot, err := governance.LoadAIConfiguration(ctx, q, tenant)
-	if err != nil {
-		return err
-	}
-	catalog, err := readAgents(snapshot)
+	catalog, err := loadAgents(ctx, q, tenant)
 	if err != nil {
 		return err
 	}
 	for _, ref := range refs {
-		if !slices.ContainsFunc(catalog.Agents, func(agent Agent) bool { return agent.Ref() == ref }) {
+		idx := slices.IndexFunc(catalog.Agents, func(agent Agent) bool { return agent.Ref() == ref })
+		if idx < 0 {
 			return contracts.Problem("not_found")
+		}
+		if personal && catalog.Agents[idx].SceneOnly {
+			return contracts.Problem("forbidden")
 		}
 	}
 	return nil
@@ -163,6 +191,7 @@ func agentSchema() *contracts.Schema {
 		"modelProfile":   contracts.Str(0, 80),
 		"tools":          contracts.Array(contracts.Str(1, 120), 0, agentToolLimit),
 		"allTools":       {Type: "boolean"},
+		"sceneOnly":      contracts.Bool(),
 		"maxIterations":  contracts.Int(1, 12),
 		"contextSources": contracts.Array(contracts.Enum("workspace", "entities", "memory"), 0, 3),
 	}, "id", "version", "instruction", "modelProfile", "tools", "maxIterations")
@@ -192,12 +221,7 @@ func (c AgentCatalog) searchVersions(in contracts.Input) (contracts.Output, erro
 		return contracts.Output{}, err
 	}
 	keyword := strings.ToLower(strings.TrimSpace(input.Search.Keyword))
-	display := func(agent Agent) string {
-		if agent.Name != "" {
-			return agent.Name
-		}
-		return agent.ID
-	}
+	display := func(agent Agent) string { return agent.Name }
 	slices.SortFunc(c.Agents, func(a, b Agent) int {
 		return cmp.Or(strings.Compare(strings.ToLower(display(a)), strings.ToLower(display(b))), strings.Compare(a.ID, b.ID), cmp.Compare(b.Version, a.Version))
 	})
@@ -443,19 +467,25 @@ func managedToolCandidate(definition contracts.Definition) bool {
 }
 
 func (c *AgentCatalog) bind(slot, ref string) error {
-	if !agentSlotPattern.MatchString(slot) || (!strings.HasPrefix(slot, "component:") && !strings.HasPrefix(slot, "event:") &&
-		!strings.HasPrefix(slot, "automation:")) || strings.HasSuffix(slot, ":") {
+	if !validScene(slot) {
 		return contracts.Invalid("agent_binding_slot", "slot", "")
 	}
 	if ref == "" {
-		delete(c.Bindings, slot)
+		// An explicit removal must not silently re-enable an unbound execution path.
+		if _, ok := c.Bindings[slot]; ok {
+			c.Bindings[slot] = ""
+		}
 		return nil
 	}
 	if _, exists := c.Bindings[slot]; !exists && len(c.Bindings) >= 256 {
 		return contracts.Invalid("agent_bindings_full", "bindings", "256")
 	}
-	if !slices.ContainsFunc(c.Agents, func(agent Agent) bool { return agent.Ref() == ref }) {
+	idx := slices.IndexFunc(c.Agents, func(agent Agent) bool { return agent.Ref() == ref })
+	if idx < 0 {
 		return contracts.Problem("not_found")
+	}
+	if slot == WorkbenchSlot && c.Agents[idx].SceneOnly {
+		return contracts.Problem("forbidden")
 	}
 	c.Bindings[slot] = ref
 	return nil

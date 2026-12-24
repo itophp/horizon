@@ -58,17 +58,20 @@ type ApplicationSignIn struct {
 // Setting describes a configuration key contributed by a plugin. The value
 // grammar mirrors the platform registry: Default is JSON encoded.
 type Setting struct {
-	Key       string   `json:"key" yaml:"key"`
-	Group     string   `json:"group" yaml:"group"`
-	Kind      string   `json:"kind" yaml:"kind"`
-	Default   string   `json:"default" yaml:"default"`
-	Scopes    []string `json:"scopes" yaml:"scopes"`
-	Choices   []string `json:"choices,omitempty" yaml:"choices,omitempty"`
-	Sensitive bool     `json:"sensitive,omitempty" yaml:"sensitive,omitempty"`
-	Secret    bool     `json:"secret,omitempty" yaml:"secret,omitempty"`
-	UI        bool     `json:"ui" yaml:"ui"`
-	Min       int64    `json:"min,omitempty" yaml:"min,omitempty"`
-	Max       int64    `json:"max,omitempty" yaml:"max,omitempty"`
+	ApplicationID       string   `json:"applicationId,omitempty" yaml:"applicationId,omitempty"`
+	Installation        string   `json:"-" yaml:"-"`
+	InstallationVersion string   `json:"-" yaml:"-"`
+	Key                 string   `json:"key" yaml:"key"`
+	Group               string   `json:"group" yaml:"group"`
+	Kind                string   `json:"kind" yaml:"kind"`
+	Default             string   `json:"default" yaml:"default"`
+	Scopes              []string `json:"scopes" yaml:"scopes"`
+	Choices             []string `json:"choices,omitempty" yaml:"choices,omitempty"`
+	Sensitive           bool     `json:"sensitive,omitempty" yaml:"sensitive,omitempty"`
+	Secret              bool     `json:"secret,omitempty" yaml:"secret,omitempty"`
+	UI                  bool     `json:"ui" yaml:"ui"`
+	Min                 int64    `json:"min,omitempty" yaml:"min,omitempty"`
+	Max                 int64    `json:"max,omitempty" yaml:"max,omitempty"`
 }
 
 // Dependency pins a required builtin plugin to an exact semantic version.
@@ -433,6 +436,15 @@ func (m *Manager) Register(ctx context.Context) error {
 			if seenSettings[def.Key] {
 				return fmt.Errorf("plugin %s declares setting %q more than once", r.manifest.ID, def.Key)
 			}
+			if def.ApplicationID == "" && len(appIDs) == 1 {
+				for id := range appIDs {
+					def.ApplicationID = id
+				}
+			}
+			if len(appIDs) > 0 && !appIDs[def.ApplicationID] || len(appIDs) == 0 && def.ApplicationID != "" {
+				return fmt.Errorf("plugin %s setting %q needs a registered application owner", r.manifest.ID, def.Key)
+			}
+			def.Installation, def.InstallationVersion = installKey, r.manifest.Version
 			seenSettings[def.Key] = true
 			staged.Settings = append(staged.Settings, def)
 		}

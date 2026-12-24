@@ -54,7 +54,7 @@ func settingsChangeFormProps(include func(governance.Definition) bool, saveLabel
 	fields := []viewProps{}
 	seen := map[string]bool{}
 	for _, definition := range governance.Registry {
-		if !slices.Contains(definition.Scopes, "workspace") || !include(definition) {
+		if definition.Installation != "" || !slices.Contains(definition.Scopes, "workspace") || !include(definition) {
 			continue
 		}
 		if !seen[definition.Group] {

@@ -164,6 +164,10 @@
           "scopes"
         ],
         "properties": {
+          "applicationId": {
+            "type": "string",
+            "description": "Owning application for plugins contributing multiple applications."
+          },
           "key": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9]*\\.[a-z][A-Za-z0-9]*$"

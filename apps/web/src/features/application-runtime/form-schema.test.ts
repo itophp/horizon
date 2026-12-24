@@ -15,7 +15,7 @@ it("keeps money exact and identifies malformed nested values and row limits", as
   await changeLanguage("zh-CN", false);
   const base = runtimeFieldV2Schema.parse({
     name: "title",
-    labelKey: "articles:title",
+    labelKey: "projects:tasks.title",
     type: "string",
     component: "string",
     componentVersion: "2.0",

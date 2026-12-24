@@ -16,9 +16,58 @@ import (
 	"time"
 )
 
-type Service struct{ *governance.Core }
+type Service struct {
+	*governance.Core
+	applicationID string
+}
 
-func New(c *governance.Core) *Service { return &Service{c} }
+const applicationResource = "settings:application:"
+
+// Values retain their workspace scope. Each owner has a separate revision,
+// draft queue and snapshot, so restoring one owner cannot reset another.
+func (s *Service) resource(scope string) string {
+	if s.applicationID != "" {
+		return applicationResource + s.applicationID
+	}
+	return "settings:" + scope
+}
+
+func (s *Service) owns(d *governance.Definition) bool {
+	if d == nil {
+		return false
+	}
+	if s.applicationID == "" {
+		return d.Installation == ""
+	}
+	return d.ApplicationID == s.applicationID
+}
+
+func (s *Service) scoped(ctx context.Context, id string) (*Service, error) {
+	if id == "" {
+		return s, nil
+	}
+	p, err := identity.Current(ctx)
+	if err != nil {
+		return nil, err
+	}
+	states, err := s.Q.RuntimeScopeStamp(ctx, p.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	for _, state := range states {
+		if state.ApplicationID != id || state.Status == "uninstalled" {
+			continue
+		}
+		for _, d := range s.Definitions {
+			if d.ApplicationID == id && d.Installation == state.PluginID && d.InstallationVersion == state.Version {
+				return &Service{Core: s.Core, applicationID: id}, nil
+			}
+		}
+	}
+	return nil, governance.Problem("not_found")
+}
+
+func New(c *governance.Core) *Service { return &Service{Core: c} }
 func apiError(err *error) {
 	if *err != nil {
 		*err = governance.PublicError(*err)
@@ -30,18 +79,18 @@ func target(t governance.Target) *ConfigTarget {
 func (s *Service) definitions(kind string) []*ConfigDefinition {
 	out := []*ConfigDefinition{}
 	for _, d := range s.Definitions {
-		if !governance.Has(d.Scopes, kind) {
+		if !s.owns(&d) || !governance.Has(d.Scopes, kind) {
 			continue
 		}
 		choices := append([]string{}, d.Choices...)
-		out = append(out, &ConfigDefinition{Key: d.Key, Group: d.Group, Kind: d.Kind, DefaultValue: d.Default, Scopes: d.Scopes, Choices: choices, Sensitive: d.Sensitive, Secret: d.Secret})
+		out = append(out, &ConfigDefinition{Min: d.Min, Max: d.Max, Key: d.Key, Group: d.Group, Kind: d.Kind, DefaultValue: d.Default, Scopes: d.Scopes, Choices: choices, Sensitive: d.Sensitive, Secret: d.Secret})
 	}
 	return out
 }
 func (s *Service) redact(changes []*ChangeEntry) []*ChangeEntry {
 	out := []*ChangeEntry{}
 	for _, ch := range changes {
-		if governance.IsAISetting(ch.Key) {
+		if !s.owns(s.Definition(ch.Key)) {
 			continue
 		}
 		copy := *ch
@@ -68,7 +117,7 @@ func (s *Service) draftRecord(ctx context.Context, row dbgen.GovDraftRow) (*Chan
 	}
 	// Drafts staged before migration may include AI writes. Keep their audit
 	// record intact and omit the whole draft from the system publishing queue.
-	if slices.ContainsFunc(ch, func(change *ChangeEntry) bool { return governance.IsAISetting(change.Key) }) {
+	if slices.ContainsFunc(ch, func(change *ChangeEntry) bool { return !s.owns(s.Definition(change.Key)) }) {
 		ch = nil
 	}
 	return &ChangeRecord{ID: row.ID, Target: target(t), Domain: row.Domain, BaseRevision: row.BaseRevision, Status: row.Status, Reason: row.Reason, ActorID: row.ActorID, CreatedAt: governance.Time(row.CreatedAt), Sensitive: row.Sensitive, Changes: s.redact(ch)}, nil
@@ -94,7 +143,7 @@ func (s *Service) versionRecord(ctx context.Context, row dbgen.GovVersionRow) (*
 func (s *Service) entries(values map[string]governance.Value, kind, own string, ui bool) []*ConfigEntry {
 	out := []*ConfigEntry{}
 	for _, d := range s.Definitions {
-		if ui && !d.UI || !ui && !governance.Has(d.Scopes, kind) {
+		if ui && !d.UI || !ui && (!s.owns(&d) || !governance.Has(d.Scopes, kind)) {
 			continue
 		}
 		v := values[d.Key]
@@ -108,6 +157,10 @@ func (s *Service) entries(values map[string]governance.Value, kind, own string, 
 }
 func (s *Service) Workspace(ctx context.Context, payload *WorkspacePayload) (res *SettingsWorkspace, err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
 	p, t, err := s.Check(ctx, "settings.workspace.read", payload.TargetKind, payload.TargetID, true)
 	if err != nil {
 		return nil, err
@@ -120,7 +173,7 @@ func (s *Service) Workspace(ctx context.Context, payload *WorkspacePayload) (res
 	if err != nil {
 		return nil, err
 	}
-	rev, err := s.Revision(ctx, p.TenantID, "settings:"+t.Key)
+	rev, err := s.Revision(ctx, p.TenantID, s.resource(t.Key))
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +181,7 @@ func (s *Service) Workspace(ctx context.Context, payload *WorkspacePayload) (res
 	if p.Can("settings.draft.create") {
 		_, _, authErr := s.Check(ctx, "settings.draft.create", t.Kind, t.ID, true)
 		if authErr == nil {
-			rows, e := s.Q.GovDrafts(ctx, dbgen.GovDraftsParams{TenantID: p.TenantID, ResourceKey: "settings:" + t.Key})
+			rows, e := s.Q.GovDrafts(ctx, dbgen.GovDraftsParams{TenantID: p.TenantID, ResourceKey: s.resource(t.Key)})
 			if e != nil {
 				return nil, e
 			}
@@ -148,7 +201,7 @@ func (s *Service) Workspace(ctx context.Context, payload *WorkspacePayload) (res
 	if p.Can("settings.history.rollback") {
 		_, _, authErr := s.Check(ctx, "settings.history.rollback", t.Kind, t.ID, true)
 		if authErr == nil {
-			rows, e := s.Q.GovVersions(ctx, dbgen.GovVersionsParams{TenantID: p.TenantID, ResourceKey: "settings:" + t.Key})
+			rows, e := s.Q.GovVersions(ctx, dbgen.GovVersionsParams{TenantID: p.TenantID, ResourceKey: s.resource(t.Key)})
 			if e != nil {
 				return nil, e
 			}
@@ -201,7 +254,7 @@ func (s *Service) validate(ctx context.Context, p *identity.Principal, t governa
 		if seen[ch.Key] {
 			return nil, false, contracts.Invalid("setting_duplicate_key", fmt.Sprintf("changes[%d].key", i), "")
 		}
-		if !governance.Has(d.Scopes, t.Kind) {
+		if !s.owns(d) || !governance.Has(d.Scopes, t.Kind) {
 			return nil, false, contracts.Invalid("setting_scope", fmt.Sprintf("changes[%d].key", i), "")
 		}
 		seen[ch.Key] = true
@@ -281,7 +334,7 @@ func (s *Service) combined(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 	}
 	current := map[string]string{}
 	for _, r := range rows {
-		if !governance.IsAISetting(r.ConfigKey) {
+		if !governance.IsAISetting(r.ConfigKey) && !s.RetiredSettings[r.ConfigKey] {
 			current[r.ConfigKey] = string(r.ValueJson)
 		}
 	}
@@ -326,6 +379,10 @@ func (s *Service) combined(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 }
 func (s *Service) Draft(ctx context.Context, payload *DraftPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
 	p, t, err := s.Check(ctx, "settings.draft.create", payload.Target.Kind, payload.Target.ID, true)
 	if err != nil {
 		return nil, err
@@ -340,14 +397,14 @@ func (s *Service) Draft(ctx context.Context, payload *DraftPayload) (res *Change
 	}
 	var id int64
 	err = s.Transaction(ctx, func(q *dbgen.Queries) error {
-		if e := s.Lock(ctx, q, p, t, "settings:"+t.Key, payload.BaseRevision); e != nil {
+		if e := s.Lock(ctx, q, p, t, s.resource(t.Key), payload.BaseRevision); e != nil {
 			return e
 		}
 		if _, e := s.combined(ctx, q, p, t, changes); e != nil {
 			return e
 		}
 		var e error
-		id, e = q.GovCreateDraft(ctx, dbgen.GovCreateDraftParams{TenantID: p.TenantID, Domain: "settings", ResourceKey: "settings:" + t.Key, ScopeKey: t.Key, BaseRevision: payload.BaseRevision, Payload: raw, Reason: strings.TrimSpace(payload.Reason), Sensitive: sensitive, ActorID: p.Account.ID})
+		id, e = q.GovCreateDraft(ctx, dbgen.GovCreateDraftParams{TenantID: p.TenantID, Domain: "settings", ResourceKey: s.resource(t.Key), ScopeKey: t.Key, BaseRevision: payload.BaseRevision, Payload: raw, Reason: strings.TrimSpace(payload.Reason), Sensitive: sensitive, ActorID: p.Account.ID})
 		return e
 	})
 	if err != nil {
@@ -377,6 +434,9 @@ func (s *Service) write(ctx context.Context, q *dbgen.Queries, p *identity.Princ
 	}
 	snapshot := []*ChangeEntry{}
 	for _, row := range rows {
+		if !s.owns(s.Definition(row.ConfigKey)) {
+			continue
+		}
 		snapshot = append(snapshot, &ChangeEntry{Key: row.ConfigKey, Operation: "set", Value: string(row.ValueJson)})
 	}
 	raw, err := json.Marshal(snapshot)
@@ -387,7 +447,7 @@ func (s *Service) write(ctx context.Context, q *dbgen.Queries, p *identity.Princ
 	if err != nil {
 		return 0, err
 	}
-	if t.Kind == "workspace" {
+	if t.Kind == "workspace" && s.applicationID == "" {
 		values, e := s.ValuesWith(ctx, q, p.TenantID, []string{t.Key})
 		if e != nil {
 			return 0, e
@@ -407,7 +467,7 @@ func (s *Service) write(ctx context.Context, q *dbgen.Queries, p *identity.Princ
 			return 0, e
 		}
 	}
-	id, err := s.CommitVersion(ctx, q, p, t, "settings", "settings:"+t.Key, 0, base, raw, reason, detail)
+	id, err := s.CommitVersion(ctx, q, p, t, "settings", s.resource(t.Key), 0, base, raw, reason, detail)
 	if err != nil {
 		return 0, err
 	}
@@ -428,11 +488,15 @@ func (s *Service) write(ctx context.Context, q *dbgen.Queries, p *identity.Princ
 }
 func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
 	row, err := s.Core.Draft(ctx, "settings.draft.publish", payload.ID)
 	if err != nil {
 		return nil, err
 	}
-	if row.Domain != "settings" || row.Status != "draft" || row.BaseRevision != payload.BaseRevision {
+	if row.ResourceKey != s.resource(row.ScopeKey) || row.Domain != "settings" || row.Status != "draft" || row.BaseRevision != payload.BaseRevision {
 		return nil, governance.Problem("conflict")
 	}
 	p, err := identity.Current(ctx)
@@ -469,11 +533,15 @@ func (s *Service) Publish(ctx context.Context, payload *PublishPayload) (res *Ch
 }
 func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *ChangeRecord, err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
 	row, err := s.Version(ctx, "settings.history.rollback", payload.ID)
 	if err != nil {
 		return nil, err
 	}
-	if row.Domain != "settings" {
+	if row.ResourceKey != s.resource(row.ScopeKey) || row.Domain != "settings" {
 		return nil, contracts.Invalid("settings_version_required", "versionId", "")
 	}
 	p, err := identity.Current(ctx)
@@ -489,7 +557,7 @@ func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *
 		return nil, err
 	}
 	// Historical revisions may contain values that migrated to AI configuration.
-	snapshot = slices.DeleteFunc(snapshot, func(change *ChangeEntry) bool { return governance.IsAISetting(change.Key) })
+	snapshot = slices.DeleteFunc(snapshot, func(change *ChangeEntry) bool { return !s.owns(s.Definition(change.Key)) })
 	changes, _, err := s.validate(ctx, p, t, snapshot, true)
 	if err != nil {
 		return nil, err
@@ -503,7 +571,7 @@ func (s *Service) Rollback(ctx context.Context, payload *RollbackPayload) (res *
 		return nil, err
 	}
 	for _, v := range rows {
-		if !present[v.ConfigKey] && !governance.IsAISetting(v.ConfigKey) {
+		if !present[v.ConfigKey] && s.owns(s.Definition(v.ConfigKey)) {
 			changes = append(changes, &ChangeEntry{Key: v.ConfigKey, Operation: "reset", Value: ""})
 		}
 	}
@@ -547,12 +615,12 @@ func (s *Service) Preferences(ctx context.Context, payload *PreferencesPayload) 
 	if err != nil {
 		return nil, err
 	}
-	base, err := s.Revision(ctx, p.TenantID, "settings:"+t.Key)
+	base, err := s.Revision(ctx, p.TenantID, s.resource(t.Key))
 	if err != nil {
 		return nil, err
 	}
 	err = s.Transaction(ctx, func(q *dbgen.Queries) error {
-		if e := s.Lock(ctx, q, p, t, "settings:"+t.Key, base); e != nil {
+		if e := s.Lock(ctx, q, p, t, s.resource(t.Key), base); e != nil {
 			return e
 		}
 		_, e := s.write(ctx, q, p, t, changes, base, "preferences.update")
@@ -588,6 +656,10 @@ func (s *Service) Export(ctx context.Context, payload *ExportPayload) (res []*Ch
 }
 func (s *Service) Reauthenticate(ctx context.Context, payload *ReauthenticatePayload) (res *ReauthProof, err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, err
@@ -599,7 +671,7 @@ func (s *Service) Reauthenticate(ctx context.Context, payload *ReauthenticatePay
 		if e != nil {
 			return nil, e
 		}
-		if r.Domain != "settings" || r.Status != "draft" {
+		if r.ResourceKey != s.resource(r.ScopeKey) || r.Domain != "settings" || r.Status != "draft" {
 			return nil, contracts.Invalid("settings_draft_required", "resourceId", "")
 		}
 		resource = r.ResourceKey
@@ -612,7 +684,7 @@ func (s *Service) Reauthenticate(ctx context.Context, payload *ReauthenticatePay
 		if e != nil {
 			return nil, e
 		}
-		if payload.Operation == "settings.rollback" && r.Domain != "settings" || payload.Operation == "dictionaries.rollback" && r.Domain == "settings" {
+		if payload.Operation == "settings.rollback" && (r.Domain != "settings" || r.ResourceKey != s.resource(r.ScopeKey)) || payload.Operation == "dictionaries.rollback" && r.Domain == "settings" {
 			return nil, contracts.Invalid("version_domain_mismatch", "resourceId", "")
 		}
 		resource = r.ResourceKey

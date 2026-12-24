@@ -97,7 +97,7 @@ func (m CapabilityModules) Entries() []registry.Entry {
 			}
 		}
 		return registry.Entry{}, false
-	}, m.AgentTools)...)
+	}, m.AgentTools, runtime.AgentSlots(m.Registration.WorkflowDefinitions(), m.Registration.Graphs))...)
 	entries = append(entries, harness.Entries()...)
 	entries = append(entries, usage.Entries(m.Core)...)
 	entries = append(entries, dictionaries.New(m.Core).Entries()...)
@@ -159,6 +159,7 @@ func (m CapabilityModules) Entries() []registry.Entry {
 		}
 	}
 	m.Runtime.BasePlugins = base
+	m.Runtime.RetiredInstallations = m.Registration.RetiredInstallations
 	m.Runtime.Definitions = map[string]contracts.Definition{}
 	for _, entry := range entries {
 		m.Runtime.Definitions[entry.Definition.Key()] = entry.Definition

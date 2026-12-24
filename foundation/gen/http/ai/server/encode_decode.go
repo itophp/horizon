@@ -218,6 +218,32 @@ func EncodeRunError(encoder func(context.Context, http.ResponseWriter) goahttp.E
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *ai.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ai_agent_unbound":
+			var res *ai.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunAiAgentUnboundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
 		case "ai_model_image_unsupported":
 			var res *ai.IAMProblem
 			errors.As(v, &res)
@@ -382,6 +408,32 @@ func EncodeRunStreamError(encoder func(context.Context, http.ResponseWriter) goa
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
+		case "conflict":
+			var res *ai.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunStreamConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ai_agent_unbound":
+			var res *ai.IAMProblem
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRunStreamAiAgentUnboundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
 		case "unauthenticated":
 			var res *ai.IAMProblem
 			errors.As(v, &res)
@@ -1559,9 +1611,10 @@ func EncodeUpdateConversationError(encoder func(context.Context, http.ResponseWr
 // type *AIWorkbenchAgentResponseBody from a value of type *ai.AIWorkbenchAgent.
 func marshalAiAIWorkbenchAgentToAIWorkbenchAgentResponseBody(v *ai.AIWorkbenchAgent) *AIWorkbenchAgentResponseBody {
 	res := &AIWorkbenchAgentResponseBody{
-		Ref:     v.Ref,
-		Name:    v.Name,
-		Version: v.Version,
+		IsDefault: v.IsDefault,
+		Ref:       v.Ref,
+		Name:      v.Name,
+		Version:   v.Version,
 	}
 
 	return res

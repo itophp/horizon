@@ -145,33 +145,10 @@ Workflow 不代表 Graph 和 ADK 必须同时存在。`Layer=orchestration` 也�
 
 当前编排器已有 Gateway 审批中断与恢复、声明式条件分叉（`when`）与结构化 Agent 输出（`agent.output`）。这不证明已支持任意业务人工任务或外部信号：先读 spec、适配器及测试；不足时按需求扩展 Eino 集成与严格规格，或者明确说明尚未完成，不能造假节点/滥用风险审批顶替业务审核。恢复发布动作仍需原作者授权；审核决定使用审核人自己的身份记录，两者不能互相冒充。
 
-## 文章发布评审隔离示例
-
-[文章模块](../applications/articles/AGENTS.md)保留 `article-publish@1.0.0` 及测试夹具，供研究条件分叉。当前[默认装配](../deployment/register.go)未注册该插件。[退役回归](../tests/integration/application_runtime_test.go)检查旧入口失效及数据保留。以下流程仅描述该模块在显式装配后的语义。
-
-```text
-作者提交指定版本 → article-publish 流程
-  → save：article.submit（进入审核中 pending_ai，清空旧结论）
-  → review：受限 ADK 评审（工具仅 article.get@1.0.0），输出结构化 code
-  → record：article.record-review 落库结论，并返回归一化 decision
-      ├─ decision=approve → article.publish
-      │     → high + confirm → 流程等待人工确认 → 获准执行后才公开
-      └─ decision=reject  → article.reject  → 已驳回 → 流程结束
-```
-
-要点：
-
-- 分叉读的是 `record` 落库后归一化的 `decision`，不是模型原文；模型只提供原因码，不能自己选择分支。`code=safe` 是唯一映射到 approve 的取值。
-- [发布定义](../applications/articles/module.go)声明 `RiskHigh` 与 `ApprovalConfirm`。该流程的自动化发布需要确认。`Decide` 重建申请人身份并重新授权。`ApprovalFourEyes` 是独立的异人审批策略，不能从 confirm 推导。`article.reject` 保持 auto。
-- `article.record-review` 只接受 `OriginWorkflow`：人工或 Agent 不能直接写一条 verdict 来绕过评审；`publish/reject` 只接受 `OriginWorkflow` 或 `OriginApproval`（闸门放行），且要求 `review_code='safe'` / `blocked|suspected`，与状态、版本一起条件更新。
-- 已发布的屏蔽词策略优先于模型：命中而结论不是 blocked 时 `record-review` 直接冲突失败。未配置或空词库等于没有确定性规则，流程照常走，但自动化发布仍需确认；设置读取失败按 `unavailable` 处理，不静默跳过。节点失败保留在审核中，不会自动发布。
-- `pending_review` 与 `article.decide` 需单独核实是否有已注册分支、队列、可见范围、本人回避和恢复入口，不能从代码存在推断已启用。
-- 已知边界：驳回原因目前只有原因码（i18n 文案），自由文本原因需要新增列。
-
 ## 交付前需要证明的行为
 
 - 功能的真实入口到达所选引擎，实际业务定义已注册；事件重投和用户重试不会重复创建流程或发布。
-- 按实际契约检查 AI 结论、配置/模型失败和结构化输出。文章夹具中 `safe` 仅进入发布确认，`blocked` 或 `suspected` 走驳回。读取策略失败、结论冲突、缺字段或未知值不能当作通过。
+- 按实际契约检查 AI 结论、配置/模型失败和结构化输出。读取策略失败、结论冲突、缺字段或未知值不能当作通过。
 - 有业务人工审核时，按已确定的职责分离要求核实队列可见范围、自审处理、跨租户拒绝、重复/过期/旧版本决定以及驳回原因展示。
 - 等待人工时重启可恢复；取消、权限撤销、改稿重提不会让旧决定继续发布。业务已提交事实不因 AI 失败被改写。
 - 工具发现和调用都遵守各渠道允许集合；敏感只读结果不因模型转述、运行记录或 Workflow 检查点绕过保密要求。分叉本身要证明未选中的分支没有产生任何能力调用。

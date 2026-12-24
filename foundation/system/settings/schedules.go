@@ -12,19 +12,24 @@ import (
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	"log/slog"
+	"strings"
 	"time"
 )
 
 func scheduleRecord(r dbgen.GovSettingsScheduleRow) *SettingSchedule {
 	return &SettingSchedule{ID: r.ID, DraftID: r.DraftID, ActorID: r.ActorID, DepartmentID: r.DepartmentID, BaseRevision: r.BaseRevision, Reason: r.Reason, ScheduledAt: governance.Time(r.ScheduledAt), CreatedAt: governance.Time(r.CreatedAt), FinishedAt: governance.Time(r.FinishedAt), Status: r.Status, ErrorCode: r.ErrorCode, VersionID: r.VersionID.Int64}
 }
-func (s *Service) Schedules(ctx context.Context, _ *SchedulesPayload) (res []*SettingSchedule, err error) {
+func (s *Service) Schedules(ctx context.Context, payload *SchedulesPayload) (res []*SettingSchedule, err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
 	p, _, err := s.Check(ctx, "settings.schedule.list", "workspace", 0, true)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.Q.GovSettingsSchedules(ctx, p.TenantID)
+	rows, err := s.Q.GovSettingsSchedules(ctx, dbgen.GovSettingsSchedulesParams{TenantID: p.TenantID, ResourceKey: s.resource("workspace:0")})
 	if err != nil {
 		return nil, err
 	}
@@ -44,10 +49,14 @@ func (s *Service) bound(q *dbgen.Queries) *Service {
 		c.Logos = &copy
 		c.Storage = &copy
 	}
-	return New(c)
+	return &Service{Core: c, applicationID: s.applicationID}
 }
 func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *SettingSchedule, err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
 	_, _, err = s.Check(ctx, "settings.schedule.create", "workspace", 0, true)
 	if err != nil {
 		return nil, err
@@ -67,7 +76,7 @@ func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *
 		if e != nil {
 			return e
 		}
-		if row.Domain != "settings" || row.Status != "draft" || row.BaseRevision != payload.BaseRevision {
+		if row.ResourceKey != b.resource(row.ScopeKey) || row.Domain != "settings" || row.Status != "draft" || row.BaseRevision != payload.BaseRevision {
 			return governance.Problem("conflict")
 		}
 		t, e := b.ScopeTarget(ctx, p.TenantID, row.ScopeKey)
@@ -111,7 +120,7 @@ func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *
 	if err != nil {
 		return nil, err
 	}
-	row, err := s.Q.GovSettingsSchedule(ctx, dbgen.GovSettingsScheduleParams{TenantID: p.TenantID, ID: id})
+	row, err := s.Q.GovSettingsSchedule(ctx, dbgen.GovSettingsScheduleParams{ResourceKey: s.resource("workspace:0"), TenantID: p.TenantID, ID: id})
 	if err != nil {
 		return nil, err
 	}
@@ -120,12 +129,19 @@ func (s *Service) Schedule(ctx context.Context, payload *SchedulePayload) (res *
 
 func (s *Service) CancelSchedule(ctx context.Context, payload *CancelSchedulePayload) (err error) {
 	defer apiError(&err)
+	s, err = s.scoped(ctx, payload.ApplicationID)
+	if err != nil {
+		return err
+	}
 	p, t, err := s.Check(ctx, "settings.schedule.cancel", "workspace", 0, true)
 	if err != nil {
 		return err
 	}
 	return s.Transaction(ctx, func(q *dbgen.Queries) error {
-		if _, e := q.GovSettingsSchedule(ctx, dbgen.GovSettingsScheduleParams{TenantID: p.TenantID, ID: payload.ID}); e != nil {
+		if _, e := q.GovSettingsSchedule(ctx, dbgen.GovSettingsScheduleParams{ResourceKey: s.resource("workspace:0"), TenantID: p.TenantID, ID: payload.ID}); e != nil {
+			if errors.Is(e, pgx.ErrNoRows) {
+				return governance.Problem("not_found")
+			}
 			return e
 		}
 		if _, e := q.GovCancelSettingsSchedule(ctx, dbgen.GovCancelSettingsScheduleParams{TenantID: p.TenantID, ID: payload.ID}); e != nil {
@@ -199,7 +215,13 @@ func (s *Service) executeScheduled(ctx context.Context, q *dbgen.Queries, job db
 	if e != nil {
 		return 0, e
 	}
-	if row.Domain != "settings" || row.Status != "draft" || row.BaseRevision != job.BaseRevision || governance.Hash(string(row.Payload)) != job.DraftHash {
+	if id, ok := strings.CutPrefix(row.ResourceKey, applicationResource); ok {
+		b, e = b.scoped(ctx, id)
+		if e != nil {
+			return 0, e
+		}
+	}
+	if row.ResourceKey != b.resource(row.ScopeKey) || row.Domain != "settings" || row.Status != "draft" || row.BaseRevision != job.BaseRevision || governance.Hash(string(row.Payload)) != job.DraftHash {
 		return 0, governance.Problem("conflict")
 	}
 	raw, e := decodeChanges(row.Payload)

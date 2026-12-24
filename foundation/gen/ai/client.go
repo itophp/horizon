@@ -63,6 +63,8 @@ func (c *Client) Status(ctx context.Context, p *StatusPayload) (res *AIStatus, e
 
 // Run calls the "run" endpoint of the "ai" service.
 // Run may return the following errors:
+//   - "conflict" (type *IAMProblem)
+//   - "ai_agent_unbound" (type *IAMProblem)
 //   - "ai_model_image_unsupported" (type *IAMProblem): The selected model does not accept image input.
 //   - "unauthenticated" (type *IAMProblem)
 //   - "forbidden" (type *IAMProblem)
@@ -82,6 +84,8 @@ func (c *Client) Run(ctx context.Context, p *RunPayload) (res *AIRun, err error)
 
 // RunStream calls the "runStream" endpoint of the "ai" service.
 // RunStream may return the following errors:
+//   - "conflict" (type *IAMProblem)
+//   - "ai_agent_unbound" (type *IAMProblem)
 //   - "unauthenticated" (type *IAMProblem)
 //   - "forbidden" (type *IAMProblem)
 //   - "invalid" (type *IAMProblem)

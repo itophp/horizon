@@ -155,7 +155,7 @@ func (s *Service) ContinueAfterApprovals(ctx context.Context, id int64) (*Run, e
 	// Keep the bounded follow-up alive if the user closes or reloads either UI.
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), approvalContinuationLimit)
 	defer cancel()
-	result, err := s.loop(work, p, cfg, child, source, block, memoryPage(block), 0, history, profile)
+	result, err := s.loop(work, p, cfg, child, source, block, memoryPage(block), 0, history, profile, false)
 	if err != nil {
 		stored, readErr := s.approvalContinuation(ctx, parent, child.ID)
 		if readErr == nil && stored.Status != StatusRunning {

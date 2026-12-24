@@ -68,6 +68,8 @@ type AiModelUsage struct {
 	CachedTokens       pgtype.Int8
 	ReasoningTokens    pgtype.Int8
 	HttpStatus         pgtype.Int4
+	AgentSource        string
+	Purpose            string
 }
 
 type AiRun struct {
@@ -629,7 +631,7 @@ type GovSettingsSchedule struct {
 	TenantID           string
 	DraftID            int64
 	ActorID            int64
-	DepartmentID       int64
+	DepartmentID       pgtype.Int8
 	BaseRevision       int64
 	DraftHash          string
 	SensitiveConfirmed bool

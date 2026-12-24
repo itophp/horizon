@@ -58,9 +58,11 @@ const personalDefinitions: ConfigDefinition[] = [
   })),
 ];
 export function SettingsConfigPanel({
+  applicationId,
   personal = false,
   readOnly = false,
 }: {
+  applicationId?: string;
   personal?: boolean;
   readOnly?: boolean;
 }) {
@@ -73,9 +75,18 @@ export function SettingsConfigPanel({
   const target = { kind: "workspace" as const, id: 0 };
   const task = useGovTask();
   const query = useQuery({
-    queryKey: useGovKey("settings", target.kind, target.id),
+    queryKey: useGovKey(
+      "settings",
+      target.kind,
+      target.id,
+      applicationId ?? "",
+    ),
     queryFn: () =>
-      settingsWorkspace({ targetKind: target.kind, targetId: target.id }),
+      settingsWorkspace({
+        ...(applicationId && { applicationId }),
+        targetKind: target.kind,
+        targetId: target.id,
+      }),
     enabled: !personal && canSettings,
     retry: false,
   });
@@ -86,9 +97,10 @@ export function SettingsConfigPanel({
       {!personal && (
         <div className="gov-toolbar">
           <span className="muted-text">
-            {t("revision", { version: data?.revision ?? 0 })}
+            {data && t("revision", { version: data.revision })}
           </span>
           {!readOnly &&
+            !applicationId &&
             session.permissions.includes("settings.export.read") && (
               <Button
                 variant="outline"
@@ -133,6 +145,7 @@ export function SettingsConfigPanel({
           <>
             <SettingsForm
               key={`${target.kind}:${target.id}:${data.revision}`}
+              applicationId={applicationId}
               definitions={data.definitions}
               entries={data.entries}
               target={target}
@@ -140,6 +153,7 @@ export function SettingsConfigPanel({
               readOnly={readOnly}
             />
             <ChangeHistory
+              applicationId={applicationId}
               drafts={data.drafts}
               history={data.history}
               domain="settings"
@@ -163,6 +177,7 @@ const schema = z.object({
   reason: z.string(),
 });
 function SettingsForm({
+  applicationId,
   definitions,
   entries,
   target,
@@ -174,6 +189,7 @@ function SettingsForm({
   entries: ConfigEntry[];
   target: ConfigTarget;
   revision: number;
+  applicationId?: string;
   personal?: boolean;
   readOnly?: boolean;
 }) {
@@ -207,7 +223,10 @@ function SettingsForm({
   const logos = useQuery({
     queryKey: useGovKey("files"),
     queryFn: () => filesList(),
-    enabled: !personal && session.permissions.includes("file.list.read"),
+    enabled:
+      !personal &&
+      definitions.some((d) => d.key === "branding.logo") &&
+      session.permissions.includes("file.list.read"),
     retry: false,
   });
   const fields = useFieldArray({ control: form.control, name: "fields" });
@@ -262,6 +281,7 @@ function SettingsForm({
           if (personal) await settingsPreferences({ changes });
           else
             await settingsDraft({
+              ...(applicationId && { applicationId }),
               target,
               baseRevision: revision,
               reason: values.reason,
@@ -288,12 +308,15 @@ function SettingsForm({
           >
             <header className="gov-card-heading">
               <h2>{t(`groups.${group}`)}</h2>
-              <p>{t("clearHint")}</p>
+              {!applicationId && <p>{t("clearHint")}</p>}
             </header>
             {fields.fields.map((field, index) => {
               const d = definitions[index];
               const entry = entries.find((e) => e.key === d.key);
               const current = watchedFields[index];
+              const source = t("source", {
+                source: t(entry?.overridden ? "local" : "default"),
+              });
               const label = t(`labels.${d.key.replaceAll(".", "_")}`, {
                 defaultValue: d.key,
               });
@@ -321,6 +344,19 @@ function SettingsForm({
                           ": " +
                           (entry?.value ?? d.defaultValue)}
                     </small>
+                    {applicationId && entry && (
+                      <small>
+                        {d.kind === "integer" &&
+                        d.min !== undefined &&
+                        d.max !== undefined
+                          ? t("integerRange", {
+                              source,
+                              min: d.min,
+                              max: d.max,
+                            })
+                          : source}
+                      </small>
+                    )}
                   </div>
                   <div className="gov-setting-controls">
                     <FormChoiceSelect
@@ -417,6 +453,9 @@ function SettingsForm({
                       <Input
                         id={`setting-${index}`}
                         disabled={!writable || current.operation !== "set"}
+                        type={d.kind === "integer" ? "number" : "text"}
+                        min={d.kind === "integer" ? d.min : undefined}
+                        max={d.kind === "integer" ? d.max : undefined}
                         {...form.register(`fields.${index}.value`)}
                       />
                     )}

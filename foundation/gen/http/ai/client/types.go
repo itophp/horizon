@@ -20,9 +20,11 @@ type RunRequestBody struct {
 	Question   string                   `form:"question" json:"question" xml:"question"`
 	Attachment *AIAttachmentRequestBody `form:"attachment,omitempty" json:"attachment,omitempty" xml:"attachment,omitempty"`
 	SessionID  *string                  `form:"sessionId,omitempty" json:"sessionId,omitempty" xml:"sessionId,omitempty"`
-	// Published tenant Agent version. Omit to use the workspace Agent.
-	AgentRef *string            `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
-	Page     *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
+	// Published tenant Agent version.
+	AgentRef *string `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
+	// Validate the selected version against the workspace binding.
+	UseDefault *bool              `form:"useDefault,omitempty" json:"useDefault,omitempty" xml:"useDefault,omitempty"`
+	Page       *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
 }
 
 // RunStreamRequestBody is the type of the "ai" service "runStream" endpoint
@@ -31,9 +33,11 @@ type RunStreamRequestBody struct {
 	Question   string                   `form:"question" json:"question" xml:"question"`
 	Attachment *AIAttachmentRequestBody `form:"attachment,omitempty" json:"attachment,omitempty" xml:"attachment,omitempty"`
 	SessionID  *string                  `form:"sessionId,omitempty" json:"sessionId,omitempty" xml:"sessionId,omitempty"`
-	// Published tenant Agent version. Omit to use the workspace Agent.
-	AgentRef *string            `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
-	Page     *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
+	// Published tenant Agent version.
+	AgentRef *string `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
+	// Validate the selected version against the workspace binding.
+	UseDefault *bool              `form:"useDefault,omitempty" json:"useDefault,omitempty" xml:"useDefault,omitempty"`
+	Page       *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
 }
 
 // UpdateConversationRequestBody is the type of the "ai" service
@@ -220,6 +224,20 @@ type StatusInternalResponseBody struct {
 	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// RunConflictResponseBody is the type of the "ai" service "run" endpoint HTTP
+// response body for the "conflict" error.
+type RunConflictResponseBody struct {
+	Code  *string          `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// RunAiAgentUnboundResponseBody is the type of the "ai" service "run" endpoint
+// HTTP response body for the "ai_agent_unbound" error.
+type RunAiAgentUnboundResponseBody struct {
+	Code  *string          `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // RunAiModelImageUnsupportedResponseBody is the type of the "ai" service "run"
 // endpoint HTTP response body for the "ai_model_image_unsupported" error.
 type RunAiModelImageUnsupportedResponseBody struct {
@@ -265,6 +283,20 @@ type RunUnavailableResponseBody struct {
 // RunInternalResponseBody is the type of the "ai" service "run" endpoint HTTP
 // response body for the "internal" error.
 type RunInternalResponseBody struct {
+	Code  *string          `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// RunStreamConflictResponseBody is the type of the "ai" service "runStream"
+// endpoint HTTP response body for the "conflict" error.
+type RunStreamConflictResponseBody struct {
+	Code  *string          `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// RunStreamAiAgentUnboundResponseBody is the type of the "ai" service
+// "runStream" endpoint HTTP response body for the "ai_agent_unbound" error.
+type RunStreamAiAgentUnboundResponseBody struct {
 	Code  *string          `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -613,9 +645,11 @@ type UpdateConversationInternalResponseBody struct {
 
 // AIWorkbenchAgentResponseBody is used to define fields on response body types.
 type AIWorkbenchAgentResponseBody struct {
-	Ref     *string `form:"ref,omitempty" json:"ref,omitempty" xml:"ref,omitempty"`
-	Name    *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	Version *int    `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// Explicit workspace binding for new turns.
+	IsDefault *bool   `form:"isDefault,omitempty" json:"isDefault,omitempty" xml:"isDefault,omitempty"`
+	Ref       *string `form:"ref,omitempty" json:"ref,omitempty" xml:"ref,omitempty"`
+	Name      *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	Version   *int    `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // ValidationIssue is used to define fields on response body types.
@@ -707,9 +741,10 @@ type AIPageRequestBody struct {
 // endpoint of the "ai" service.
 func NewRunRequestBody(p *ai.RunPayload) *RunRequestBody {
 	body := &RunRequestBody{
-		Question:  p.Question,
-		SessionID: p.SessionID,
-		AgentRef:  p.AgentRef,
+		Question:   p.Question,
+		SessionID:  p.SessionID,
+		AgentRef:   p.AgentRef,
+		UseDefault: p.UseDefault,
 	}
 	if p.Attachment != nil {
 		body.Attachment = marshalAiAIAttachmentToAIAttachmentRequestBody(p.Attachment)
@@ -724,9 +759,10 @@ func NewRunRequestBody(p *ai.RunPayload) *RunRequestBody {
 // "runStream" endpoint of the "ai" service.
 func NewRunStreamRequestBody(p *ai.RunStreamPayload) *RunStreamRequestBody {
 	body := &RunStreamRequestBody{
-		Question:  p.Question,
-		SessionID: p.SessionID,
-		AgentRef:  p.AgentRef,
+		Question:   p.Question,
+		SessionID:  p.SessionID,
+		AgentRef:   p.AgentRef,
+		UseDefault: p.UseDefault,
 	}
 	if p.Attachment != nil {
 		body.Attachment = marshalAiAIAttachmentToAIAttachmentRequestBody(p.Attachment)
@@ -893,6 +929,30 @@ func NewRunAIRunCreated(body *RunResponseBody) *ai.AIRun {
 	return v
 }
 
+// NewRunConflict builds a ai service run endpoint conflict error.
+func NewRunConflict(body *RunConflictResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueToAiValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewRunAiAgentUnbound builds a ai service run endpoint ai_agent_unbound error.
+func NewRunAiAgentUnbound(body *RunAiAgentUnboundResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueToAiValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
 // NewRunAiModelImageUnsupported builds a ai service run endpoint
 // ai_model_image_unsupported error.
 func NewRunAiModelImageUnsupported(body *RunAiModelImageUnsupportedResponseBody) *ai.IAMProblem {
@@ -994,6 +1054,31 @@ func NewRunStreamAIStreamEventOK(body *RunStreamResponseBody) *ai.AIStreamEvent 
 	}
 	if body.Run != nil {
 		v.Run = unmarshalAIRunToAiAIRun(body.Run)
+	}
+
+	return v
+}
+
+// NewRunStreamConflict builds a ai service runStream endpoint conflict error.
+func NewRunStreamConflict(body *RunStreamConflictResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueToAiValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewRunStreamAiAgentUnbound builds a ai service runStream endpoint
+// ai_agent_unbound error.
+func NewRunStreamAiAgentUnbound(body *RunStreamAiAgentUnboundResponseBody) *ai.IAMProblem {
+	v := &ai.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueToAiValidationIssue(body.Issue)
 	}
 
 	return v
@@ -2181,6 +2266,34 @@ func ValidateStatusInternalResponseBody(body *StatusInternalResponseBody) (err e
 	return
 }
 
+// ValidateRunConflictResponseBody runs the validations defined on
+// RunConflictResponseBody
+func ValidateRunConflictResponseBody(body *RunConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssue(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRunAiAgentUnboundResponseBody runs the validations defined on
+// RunAiAgentUnboundResponseBody
+func ValidateRunAiAgentUnboundResponseBody(body *RunAiAgentUnboundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssue(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateRunAiModelImageUnsupportedResponseBody runs the validations defined
 // on RunAiModelImageUnsupportedResponseBody
 func ValidateRunAiModelImageUnsupportedResponseBody(body *RunAiModelImageUnsupportedResponseBody) (err error) {
@@ -2268,6 +2381,34 @@ func ValidateRunUnavailableResponseBody(body *RunUnavailableResponseBody) (err e
 // ValidateRunInternalResponseBody runs the validations defined on
 // RunInternalResponseBody
 func ValidateRunInternalResponseBody(body *RunInternalResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssue(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRunStreamConflictResponseBody runs the validations defined on
+// RunStreamConflictResponseBody
+func ValidateRunStreamConflictResponseBody(body *RunStreamConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssue(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateRunStreamAiAgentUnboundResponseBody runs the validations defined on
+// RunStreamAiAgentUnboundResponseBody
+func ValidateRunStreamAiAgentUnboundResponseBody(body *RunStreamAiAgentUnboundResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

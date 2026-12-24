@@ -46,13 +46,20 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 	if plugins == nil {
 		plugins = BuiltinPlugins(core)
 	}
+	// Keep old values and installation history intact. Only these removed
+	// keys are excluded; unexpected keys still fail closed.
+	core.RetiredSettings = map[string]bool{
+		"articles.blockedWords": true, "drive.maxBytes": true,
+		"drive.quotaBytes": true, "drive.blockedExtensions": true,
+	}
 	signIns, defaultSignIn := applicationSignIns(plugins)
 	registration := app.Registration{
-		Plugins:            plugins,
-		Applications:       []ar.ApplicationV2{app.CapabilityRuntimeApplication()},
-		SignInApplications: signIns,
-		DefaultSignIn:      defaultSignIn,
-		Authentication:     identityapp.Authentication{IAM: core.Identity},
+		RetiredInstallations: map[string]bool{"builtin:articles": true, "com.horizon.drive": true},
+		Plugins:              plugins,
+		Applications:         []ar.ApplicationV2{app.CapabilityRuntimeApplication()},
+		SignInApplications:   signIns,
+		DefaultSignIn:        defaultSignIn,
+		Authentication:       identityapp.Authentication{IAM: core.Identity},
 		// Registration assembles workflow definitions from the plugin catalog.
 		// Graphs and Gateway hooks are supplied by deployment.
 		Graphs:        PluginGraphs(plugins),
@@ -74,7 +81,6 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 }
 
 // BuiltinPlugins constructs and registers every builtin application plugin.
-// Business limits resolve from deployment configuration into plugin options.
 func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	enterprise, err := wecom.FromEnv()
 	if err != nil {
@@ -143,6 +149,7 @@ func PluginSettings(manager *plugin.Manager) []governance.Definition {
 	var definitions []governance.Definition
 	for _, setting := range manager.Catalog.Settings {
 		definitions = append(definitions, governance.Definition{
+			ApplicationID: setting.ApplicationID, Installation: setting.Installation, InstallationVersion: setting.InstallationVersion,
 			Key: setting.Key, Group: setting.Group, Kind: setting.Kind, Default: setting.Default,
 			Scopes: setting.Scopes, Choices: setting.Choices,
 			Sensitive: setting.Sensitive, Secret: setting.Secret, Min: setting.Min, Max: setting.Max, UI: setting.UI,

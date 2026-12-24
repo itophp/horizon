@@ -12,7 +12,7 @@ import (
 
 // The generated Goa SSE transport shares the authenticated run boundary.
 func (a *aiAdapter) RunStream(ctx context.Context, payload *genai.RunStreamPayload, stream genai.RunStreamServerStream) error {
-	input := harness.RunInput{Question: payload.Question, AgentRef: valueString(payload.AgentRef), Origin: contracts.OriginHumanUI}
+	input := harness.RunInput{Question: payload.Question, AgentRef: valueString(payload.AgentRef), UseDefault: payload.UseDefault != nil && *payload.UseDefault, Origin: contracts.OriginHumanUI}
 	if payload.Attachment != nil {
 		input.Attachment = &attachment.Upload{Name: payload.Attachment.Name, Content: payload.Attachment.Content}
 	}

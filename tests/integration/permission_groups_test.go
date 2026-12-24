@@ -3,10 +3,6 @@ package tests
 import (
 	"sort"
 
-	"horizon/applications/articles"
-	"horizon/applications/drive"
-	"horizon/foundation/system/files"
-	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 )
 
@@ -15,24 +11,10 @@ import (
 // still request authority by group so a flow that touches several capabilities
 // of one module stays readable; the seeding helpers expand the group into the
 // exact capability grants the gateway now requires.
-// Modules that are not part of the deployed baseline (drive, articles) still
-// seed fixtures; their groups are derived from the live definitions at startup
-// and merged over the deployment catalog snapshot below.
 func init() {
 	live := map[string][]string{}
 	iam := identity.New(nil, false)
-	core := governance.New(nil, iam, governance.Options{})
 	for _, entry := range iam.Entries() {
-		if p := entry.Definition.Permission; p != "" {
-			live[p] = append(live[p], entry.Definition.Name)
-		}
-	}
-	for _, entry := range drive.NewWithFiles(nil, files.New(core)).Entries() {
-		if p := entry.Definition.Permission; p != "" {
-			live[p] = append(live[p], entry.Definition.Name)
-		}
-	}
-	for _, entry := range articles.New(governance.New(nil, identity.New(nil, false), governance.Options{})).Entries() {
 		if p := entry.Definition.Permission; p != "" {
 			live[p] = append(live[p], entry.Definition.Name)
 		}

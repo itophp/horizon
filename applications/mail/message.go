@@ -191,9 +191,9 @@ func managedFile(row dbgen.MailAttachmentFileRow) dbgen.GovFileRow {
 	}
 }
 
-func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tenant string, owner int64, messageID int64, ids []int64) ([]outboundAttachment, []dbgen.MailMessageAttachmentAddParams, error) {
-	if len(ids) > m.options.MaxAttachments {
-		return nil, nil, contracts.Invalid("maxItems", "fileIds", fmt.Sprint(m.options.MaxAttachments))
+func (m *Module) outboundAttachments(ctx context.Context, limits limits, q *dbgen.Queries, tenant string, owner int64, messageID int64, ids []int64) ([]outboundAttachment, []dbgen.MailMessageAttachmentAddParams, error) {
+	if len(ids) > limits.MaxAttachments {
+		return nil, nil, contracts.Invalid("maxItems", "fileIds", fmt.Sprint(limits.MaxAttachments))
 	}
 	seen := map[int64]bool{}
 	totalBytes := 0
@@ -212,12 +212,12 @@ func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tena
 		if err != nil {
 			return nil, nil, problem(err)
 		}
-		if file.Size > int64(m.options.MaxAttachmentBytes) {
-			return nil, nil, contracts.Invalid("maxBytes", "fileIds", fmt.Sprint(m.options.MaxAttachmentBytes))
+		if file.Size > int64(limits.MaxAttachmentBytes) {
+			return nil, nil, contracts.Invalid("maxBytes", "fileIds", fmt.Sprint(limits.MaxAttachmentBytes))
 		}
 		totalBytes += int(file.Size)
-		if totalBytes > m.options.MaxMessageBytes {
-			return nil, nil, contracts.Invalid("maxBytes", "attachments", fmt.Sprint(m.options.MaxMessageBytes))
+		if totalBytes > limits.MaxMessageBytes {
+			return nil, nil, contracts.Invalid("maxBytes", "attachments", fmt.Sprint(limits.MaxMessageBytes))
 		}
 		data, err := service.ReadBound(ctx, tenant, managedFile(file))
 		if err != nil {
@@ -234,6 +234,10 @@ func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tena
 
 func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	p, err := principal(ctx)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	limits, err := m.limits(ctx, tx, p.TenantID)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -262,15 +266,15 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if len(to)+len(cc)+len(bcc) > m.options.SendMaxRecipients {
-		return contracts.Output{}, contracts.Invalid("maxItems", "recipients", fmt.Sprint(m.options.SendMaxRecipients))
+	if len(to)+len(cc)+len(bcc) > limits.SendMaxRecipients {
+		return contracts.Output{}, contracts.Invalid("maxItems", "recipients", fmt.Sprint(limits.SendMaxRecipients))
 	}
-	textBody, htmlBody, err := renderOutboundBody(payload.Markdown, payload.HTML, m.options.MaxMessageBytes)
+	textBody, htmlBody, err := renderOutboundBody(payload.Markdown, payload.HTML, limits.MaxMessageBytes)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if len(textBody)+len(htmlBody) > m.options.MaxMessageBytes {
-		return contracts.Output{}, contracts.Invalid("maxBytes", "body", fmt.Sprint(m.options.MaxMessageBytes))
+	if len(textBody)+len(htmlBody) > limits.MaxMessageBytes {
+		return contracts.Output{}, contracts.Invalid("maxBytes", "body", fmt.Sprint(limits.MaxMessageBytes))
 	}
 	if payload.ReplyTo != "" {
 		if _, err = safeAddress(payload.ReplyTo, "replyTo"); err != nil {
@@ -319,7 +323,7 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 			}
 		}
 	}
-	_, bindings, err := m.outboundAttachments(ctx, q, p.TenantID, p.Account.ID, message.ID, payload.FileIDs)
+	_, bindings, err := m.outboundAttachments(ctx, limits, q, p.TenantID, p.Account.ID, message.ID, payload.FileIDs)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -327,8 +331,8 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	for _, binding := range bindings {
 		attachmentBytes += int(binding.Size)
 	}
-	if len(textBody)+len(htmlBody)+attachmentBytes > m.options.MaxMessageBytes {
-		return contracts.Output{}, contracts.Invalid("maxBytes", "message", fmt.Sprint(m.options.MaxMessageBytes))
+	if len(textBody)+len(htmlBody)+attachmentBytes > limits.MaxMessageBytes {
+		return contracts.Output{}, contracts.Invalid("maxBytes", "message", fmt.Sprint(limits.MaxMessageBytes))
 	}
 	for _, binding := range bindings {
 		if _, err = q.MailMessageAttachmentAdd(ctx, binding); err != nil {

@@ -258,6 +258,9 @@ func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, kin
 		Correlation:    meta.CorrelationID, Parent: meta.InvocationID, Depth: meta.Depth + 1,
 		MachineCredentialID: p.MachineCredentialID(), AgentDelegationID: p.AgentDelegationID(),
 	}
+	if err = m.pinAgents(ctx, &governance.Core{Q: q, Options: e.Core.Options}, p); err != nil {
+		return contracts.Output{}, err
+	}
 	state := execution{ID: row.ID, Tenant: p.TenantID, Account: p.Account.ID, Manifest: m}
 	ctx = context.WithValue(ctx, executionKey{}, state)
 	raw, err := json.Marshal(m)

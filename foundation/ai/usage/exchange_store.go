@@ -32,6 +32,14 @@ func exchangeScope(account, department, organization int64, binding, portal stri
 	return fmt.Sprintf("ai-exchange:%d:%d:%d:%q:%q", account, department, organization, binding, portal)
 }
 
+// A local trace key must never unlock settings or other protected material.
+func exchangeProtector(core *governance.Core) *governance.Core {
+	if key := core.Options.LocalAITraceKey; key != nil {
+		return &governance.Core{Options: governance.Options{EncryptionKey: key}}
+	}
+	return core
+}
+
 func saveExchange(core *governance.Core, row dbgen.AIModelUsageStartParams, value exchange) error {
 	if core.Options.AITraceDir == "" {
 		return nil
@@ -42,7 +50,7 @@ func saveExchange(core *governance.Core, row dbgen.AIModelUsageStartParams, valu
 	if err != nil {
 		return err
 	}
-	sealed, err := core.Seal(row.TenantID, scope, name, string(raw))
+	sealed, err := exchangeProtector(core).Seal(row.TenantID, scope, name, string(raw))
 	if err != nil {
 		return err
 	}
@@ -97,7 +105,7 @@ func loadExchange(core *governance.Core, row dbgen.AiModelUsage) (*exchange, str
 		return nil, "", err
 	}
 	scope := exchangeScope(row.AccountID, row.DepartmentID, row.OrganizationID, row.IdentityBindingID, row.Portal)
-	raw, err := core.Unseal(row.TenantID, scope, name, string(sealed))
+	raw, err := exchangeProtector(core).Unseal(row.TenantID, scope, name, string(sealed))
 	if err != nil {
 		return nil, "", err
 	}

@@ -31,12 +31,14 @@ func TestLocalStorageUsesExistingLegacyDirectory(t *testing.T) {
 }
 
 func TestAITraceDirectory(t *testing.T) {
+	base := t.TempDir()
+	t.Chdir(base)
 	t.Setenv("API_ADDR", "127.0.0.1:8080")
 	t.Setenv("COOKIE_SECURE", "false")
 	t.Setenv("HORIZON_AI_TRACE_DIR", "")
 	t.Setenv("SETTINGS_ENCRYPTION_KEY", "")
-	if c, err := Load(); err != nil || c.Governance.AITraceDir != "" {
-		t.Fatalf("expected disabled tracing without configuration: %v", err)
+	if c, err := Load(); err != nil || c.Governance.AITraceDir != filepath.Join(base, ".local", "ai-traces") || len(c.Governance.LocalAITraceKey) != 32 || len(c.Governance.EncryptionKey) != 0 {
+		t.Fatalf("expected encrypted local tracing without changing the settings key: %v", err)
 	}
 	dir := filepath.Join(t.TempDir(), "traces")
 	t.Setenv("HORIZON_AI_TRACE_DIR", dir)
@@ -70,6 +72,7 @@ func TestAITraceDirectory(t *testing.T) {
 }
 
 func TestOIDCConfigurationRejectsUnsafeProviders(t *testing.T) {
+	t.Chdir(t.TempDir())
 	t.Setenv("API_ADDR", "127.0.0.1:8080")
 	t.Setenv("COOKIE_SECURE", "false")
 	t.Setenv("PUBLIC_APP_URL", "http://127.0.0.1:3000")
@@ -118,6 +121,7 @@ func TestOIDCConfigurationRejectsUnsafeProviders(t *testing.T) {
 }
 
 func TestSAMLConfigurationRejectsMalformedDeploymentInput(t *testing.T) {
+	t.Chdir(t.TempDir())
 	t.Setenv("API_ADDR", "127.0.0.1:8080")
 	t.Setenv("COOKIE_SECURE", "true")
 	t.Setenv("PUBLIC_APP_URL", "https://console.test")
@@ -158,6 +162,7 @@ func TestLocalStorageUsesPreviousServiceDirectory(t *testing.T) {
 }
 
 func TestDevelopmentTokenRequiresLoopback(t *testing.T) {
+	t.Chdir(t.TempDir())
 	t.Setenv("DEMO_AUTH_TOKEN", "test-only")
 	t.Setenv("API_ADDR", "0.0.0.0:8080")
 	if _, err := Load(); err == nil {
@@ -170,6 +175,7 @@ func TestDevelopmentTokenRequiresLoopback(t *testing.T) {
 }
 
 func TestSecureDeploymentRequiresPublicHTTPSOrigin(t *testing.T) {
+	t.Chdir(t.TempDir())
 	t.Setenv("COOKIE_SECURE", "true")
 	t.Setenv("API_ADDR", "127.0.0.1:8080")
 	t.Setenv("DEMO_AUTH_TOKEN", "")
@@ -182,6 +188,32 @@ func TestSecureDeploymentRequiresPublicHTTPSOrigin(t *testing.T) {
 	t.Setenv("PUBLIC_APP_URL", "https://public.test")
 	if _, err := Load(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAITraceDefaultUsesExistingDeploymentKey(t *testing.T) {
+	base := t.TempDir()
+	t.Chdir(base)
+	t.Setenv("API_ADDR", "127.0.0.1:8080")
+	t.Setenv("COOKIE_SECURE", "false")
+	t.Setenv("HORIZON_AI_TRACE_DIR", "")
+	t.Setenv("SETTINGS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	c, err := Load()
+	if err != nil || c.Governance.AITraceDir != filepath.Join(base, ".local", "ai-traces") || c.Governance.LocalAITraceKey != nil {
+		t.Fatalf("expected deployment encryption key: %v", err)
+	}
+	t.Setenv("API_ADDR", "0.0.0.0:8080")
+	t.Setenv("FILE_STORAGE_ROOT", filepath.Join(base, "private"))
+	t.Setenv("PUBLIC_APP_URL", "https://public.test")
+	t.Setenv("COOKIE_SECURE", "true")
+	t.Setenv("DEMO_AUTH_TOKEN", "")
+	c, err = Load()
+	if err != nil || c.Governance.AITraceDir != filepath.Join(base, "private", "ai-traces") || c.Governance.LocalAITraceKey != nil {
+		t.Fatalf("expected private server directory: %v", err)
+	}
+	t.Setenv("SETTINGS_ENCRYPTION_KEY", "")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "SETTINGS_ENCRYPTION_KEY") {
+		t.Fatal("non-loopback deployment accepted without settings key")
 	}
 }
 

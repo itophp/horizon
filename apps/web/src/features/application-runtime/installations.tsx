@@ -10,6 +10,7 @@ import {
   runtimeInstallationCatalogSchema,
   runtimeCompatibilityReportSchema,
   type RuntimeCandidate,
+  type RuntimeApplicationState,
   type RuntimeInstallation,
 } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
@@ -24,11 +25,16 @@ import {
 } from "@/features/identity/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { SettingsConfigPanel } from "@/features/governance/settings";
 import "./runtime.css";
 
 type CandidateGroup = {
   id: number;
   pluginId: string;
+  applicationId: string;
+  state?: RuntimeApplicationState;
+  label: string;
+  latest?: RuntimeCandidate;
   candidates: RuntimeCandidate[];
   installation?: RuntimeInstallation;
 };
@@ -49,20 +55,8 @@ function latestCandidate(candidates: RuntimeCandidate[]) {
   );
 }
 
-function applicationNames(
-  candidate: RuntimeCandidate,
-  translate: (key: string) => string,
-) {
-  return candidate.applications
-    .map((id) => {
-      const key = candidate.labelKeys[id];
-      return key ? translate(key) : id;
-    })
-    .join(" · ");
-}
-
 export function InstallationsPage() {
-  const { t } = useTranslation("runtime");
+  const { t, i18n } = useTranslation("runtime");
   const session = useSession();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -96,34 +90,63 @@ export function InstallationsPage() {
     version?: string;
     installation?: RuntimeInstallation;
     action: string;
+    affected: string;
     applicationId?: string;
   }>();
   const [error, setError] = useState<unknown>();
   const [pending, setPending] = useState(false);
   const [issues, setIssues] = useState<string[]>();
+  const [editing, setEditing] = useState<string>();
+  const isChinese = i18n.resolvedLanguage === "zh-CN";
   const rows = useMemo<CandidateGroup[]>(() => {
-    const candidatesByPlugin = new Map<string, RuntimeCandidate[]>();
-    for (const candidate of q.data?.candidates ?? []) {
-      const candidates = candidatesByPlugin.get(candidate.pluginId) ?? [];
-      candidates.push(candidate);
-      candidatesByPlugin.set(candidate.pluginId, candidates);
+    if (!q.data) return [];
+    const { candidates, applications, items } = q.data;
+    const ids = new Map<string, string>();
+    for (const candidate of candidates) {
+      for (const id of candidate.applications) ids.set(id, candidate.pluginId);
     }
-    return Array.from(candidatesByPlugin, ([pluginId, candidates], index) => ({
-      id: index,
-      pluginId,
-      candidates,
-      installation: q.data?.items.find((item) => item.pluginId === pluginId),
-    }));
-  }, [q.data]);
-  const installableRows = rows.filter(
-    (row) => !latestCandidate(row.candidates).base,
+    for (const state of applications)
+      ids.set(state.applicationId, state.pluginId);
+    return Array.from(ids, ([applicationId, pluginId], id) => {
+      const versions = candidates.filter(
+        (c) =>
+          c.pluginId === pluginId && c.applications.includes(applicationId),
+      );
+      const latest = versions.length ? latestCandidate(versions) : undefined;
+      const state = applications.find((a) => a.applicationId === applicationId);
+      const installation = items.find((item) => item.pluginId === pluginId);
+      const current = versions.find((c) => c.version === installation?.version);
+      const labelKey = (current ?? latest)?.labelKeys[applicationId];
+      const label = labelKey
+        ? t(labelKey)
+        : isChinese
+          ? state?.labelZhCN
+          : state?.labelEn;
+      return {
+        id,
+        pluginId,
+        applicationId,
+        latest,
+        candidates: versions,
+        state,
+        installation,
+        label: label || t("unavailableApplication"),
+      };
+    });
+  }, [q.data, t, isChinese]);
+  const canReadSettings = granted("settings.workspace.read");
+  const selected = rows.find(
+    (row) =>
+      row.applicationId === editing &&
+      row.state?.configurable &&
+      canReadSettings,
   );
   type Row = (typeof rows)[number];
   const columns: AdminColumn<Row>[] = [
     {
       id: "application",
       header: t("application"),
-      cell: (row) => applicationNames(latestCandidate(row.candidates), t),
+      cell: (row) => row.label,
     },
     {
       id: "version",
@@ -136,23 +159,71 @@ export function InstallationsPage() {
     {
       id: "status",
       header: t("status"),
-      cell: (row) =>
-        t(`installationStates.${row.installation?.status ?? "uninstalled"}`),
+      cell: (row) => {
+        const status = row.installation?.status ?? "uninstalled";
+        return t(
+          "installationStates." +
+            (status === "enabled" && row.state?.enabled === false
+              ? "disabled"
+              : status),
+        );
+      },
+    },
+    {
+      id: "maintenance",
+      header: t("maintenance"),
+      cell: ({ latest, installation, state, candidates }) => {
+        if (latest?.base) return t("platformManaged");
+        if (!latest)
+          return t(
+            state?.tenantCreated ? "tenantManaged" : "versionUnavailable",
+          );
+        if (!installation || installation.status === "uninstalled")
+          return t("installationStates.uninstalled");
+        if (
+          !candidates.some(
+            (candidate) => candidate.version === installation.version,
+          )
+        )
+          return t("versionUnavailable");
+        const upgrade =
+          compareVersions(latest.version, installation.version) > 0
+            ? t("upgradeAvailable")
+            : t("manualUpgrade");
+        return installationCommand("uninstall")
+          ? t("canUninstall", { upgrade })
+          : upgrade;
+      },
+    },
+    {
+      id: "configuration",
+      header: t("configuration"),
+      cell: (row) => {
+        if (!row.state?.configurable) return t("noConfiguration");
+        if (!canReadSettings) return t("configurationRestricted");
+        return (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setEditing(row.applicationId)}
+          >
+            <Settings2 size={14} />
+            {t("configure")}
+          </Button>
+        );
+      },
     },
     {
       id: "actions",
       header: t("actions"),
       cell: (row) => {
         const { pluginId, candidates, installation } = row;
-        const latest = latestCandidate(candidates);
+        const { latest } = row;
+        if (latest?.base || (!latest && !row.state?.tenantCreated)) return null;
         const installed = installation && installation.status !== "uninstalled";
         const currentAvailable = candidates.some(
           (candidate) => candidate.version === installation?.version,
         );
-        const applicationLabel = (applicationId: string) => {
-          const applicationKey = latest.labelKeys[applicationId];
-          return applicationKey ? t(applicationKey) : applicationId;
-        };
         const command = (
           action: string,
           version?: string,
@@ -162,13 +233,19 @@ export function InstallationsPage() {
             `installationActions.${action.replace("application.", "")}`,
           );
           return {
-            label: applicationId
-              ? `${applicationLabel(applicationId)}: ${name}`
-              : name,
+            label: applicationId ? `${row.label}: ${name}` : name,
             danger: action === "uninstall",
             icon: <Settings2 size={14} />,
             onClick: () => {
               setChoice({
+                affected: rows
+                  .filter(
+                    (other) =>
+                      other.pluginId === pluginId &&
+                      (!applicationId || applicationId === other.applicationId),
+                  )
+                  .map((other) => other.label)
+                  .join(" · "),
                 pluginId,
                 installation,
                 action,
@@ -186,42 +263,41 @@ export function InstallationsPage() {
           allowed: boolean,
           item: RowCommand,
         ): RowCommand[] => (allowed ? [item] : []);
-        const actions = installed
-          ? [
-              ...whenGranted(
-                installationCommand("check"),
-                command("check", latest.version),
-              ),
-              ...whenGranted(
-                compareVersions(latest.version, installation.version) > 0 &&
-                  installationCommand("upgrade"),
-                command("upgrade", latest.version),
-              ),
-              ...whenGranted(
-                installationCommand("rollback") &&
-                  candidates.some(
-                    (candidate) =>
-                      candidate.version === installation.previousVersion,
-                  ),
-                command("rollback", installation.previousVersion),
-              ),
-            ]
-          : whenGranted(
-              installationCommand("install"),
-              command("install", latest.version),
-            );
-        const designLinks = canDesign
-          ? latest.applications.map((applicationId) => (
-              <Link
-                key={applicationId}
-                className="design-row-link"
-                to={`/applications/design/${encodeURIComponent(applicationId)}`}
-              >
-                <PenLine size={13} />
-                {t("design.action")}
-              </Link>
-            ))
-          : [];
+        const actions: RowCommand[] = !latest
+          ? []
+          : installed
+            ? [
+                ...whenGranted(
+                  installationCommand("check"),
+                  command("check", latest.version),
+                ),
+                ...whenGranted(
+                  compareVersions(latest.version, installation.version) > 0 &&
+                    installationCommand("upgrade"),
+                  command("upgrade", latest.version),
+                ),
+                ...whenGranted(
+                  installationCommand("rollback") &&
+                    candidates.some(
+                      (candidate) =>
+                        candidate.version === installation.previousVersion,
+                    ),
+                  command("rollback", installation.previousVersion),
+                ),
+              ]
+            : whenGranted(
+                installationCommand("install"),
+                command("install", latest.version),
+              );
+        const designLink = canDesign && (
+          <Link
+            className="design-row-link"
+            to={`/applications/design/${encodeURIComponent(row.applicationId)}`}
+          >
+            <PenLine size={13} />
+            {t("design.action")}
+          </Link>
+        );
         if (installed && currentAvailable) {
           const enabled = installation.status === "enabled";
           actions.unshift(
@@ -234,23 +310,24 @@ export function InstallationsPage() {
               command("uninstall"),
             ),
           );
-          for (const app of q.data?.applications ?? []) {
-            if (app.pluginId === pluginId) {
-              const action = app.enabled
-                ? "application.disable"
-                : "application.enable";
-              actions.push(
-                ...whenGranted(
-                  applicationCommand(app.enabled ? "disable" : "enable"),
-                  command(action, undefined, app.applicationId),
-                ),
-              );
-            }
+        }
+        if (installed && (currentAvailable || !latest)) {
+          const app = row.state;
+          if (app) {
+            const action = app.enabled
+              ? "application.disable"
+              : "application.enable";
+            actions.push(
+              ...whenGranted(
+                applicationCommand(app.enabled ? "disable" : "enable"),
+                command(action, undefined, app.applicationId),
+              ),
+            );
           }
         }
-        return designLinks.length || actions.length ? (
+        return designLink || actions.length ? (
           <div className="design-row-actions">
-            {designLinks}
+            {designLink}
             {actions.length > 0 && <RowActions actions={actions} />}
           </div>
         ) : null;
@@ -284,13 +361,33 @@ export function InstallationsPage() {
                 </Button>
               )}
             </header>
-            {installableRows.length ? (
-              <DataTable rows={installableRows} columns={columns} />
+            {rows.length ? (
+              <DataTable rows={rows} columns={columns} />
             ) : (
               <EmptyState />
             )}
           </Card>
         </div>
+      )}
+      {selected && (
+        <EditorDialog
+          wide
+          open
+          onOpenChange={(open) => {
+            if (!open) setEditing(undefined);
+          }}
+          title={t("configurationTitle", { name: selected.label })}
+          description={t("configurationHint")}
+        >
+          <SettingsConfigPanel
+            key={JSON.stringify([
+              ...key,
+              selected.applicationId,
+              selected.installation?.revision,
+            ])}
+            applicationId={selected.applicationId}
+          />
+        </EditorDialog>
       )}
       <EditorDialog
         open={!!choice}
@@ -308,7 +405,7 @@ export function InstallationsPage() {
       >
         {choice && (
           <>
-            <p>{choice.pluginId}</p>
+            <p>{choice.affected}</p>
             {choice.version && (
               <p>
                 {t("installationTargetVersion", { version: choice.version })}

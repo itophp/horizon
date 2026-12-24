@@ -10,7 +10,6 @@
     "foundation/AGENTS.md",
     "applications/AGENTS.md",
     "applications/approval/AGENTS.md",
-    "applications/articles/AGENTS.md",
     "applications/wecom/AGENTS.md",
     "foundation/design/AGENTS.md",
     "foundation/db/AGENTS.md",
@@ -89,6 +88,7 @@
     "README.md",
     "docs/development-rules.md",
     "docs/application-feature-standards.md",
+    "docs/application-settings.md",
     "docs/agent-tooling.md",
     "docs/agent-workflow.md",
     "docs/testing.md",
@@ -192,7 +192,7 @@
         "foundation/AGENTS.md"
       ],
       "tools": [
-        "Registered settings",
+        "Plugin-declared application settings and shared platform settings",
         "Dictionary options and references",
         "Shared file capability client and controlled storage",
         "Shared governance services"

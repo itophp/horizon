@@ -20,19 +20,20 @@ type execution struct {
 	AgentTools bool
 }
 type manifest struct {
-	RunKind             runKind        `json:"runKind,omitempty"`
-	PlanResult          string         `json:"planResult,omitempty"`
-	PlanCapability      string         `json:"planCapability,omitempty"`
-	AuthorityStamp      string         `json:"authorityStamp,omitempty"`
-	Format              int            `json:"format"`
-	Definition          Definition     `json:"definition"`
-	Hash                string         `json:"hash"`
-	Input               map[string]any `json:"input"`
-	Correlation         string         `json:"correlation"`
-	Parent              string         `json:"parent"`
-	Depth               int            `json:"depth"`
-	MachineCredentialID string         `json:"machineCredentialId,omitempty"`
-	AgentDelegationID   string         `json:"agentDelegationId,omitempty"`
+	AgentPins           map[string]agentPin `json:"agentPins,omitempty"`
+	RunKind             runKind             `json:"runKind,omitempty"`
+	PlanResult          string              `json:"planResult,omitempty"`
+	PlanCapability      string              `json:"planCapability,omitempty"`
+	AuthorityStamp      string              `json:"authorityStamp,omitempty"`
+	Format              int                 `json:"format"`
+	Definition          Definition          `json:"definition"`
+	Hash                string              `json:"hash"`
+	Input               map[string]any      `json:"input"`
+	Correlation         string              `json:"correlation"`
+	Parent              string              `json:"parent"`
+	Depth               int                 `json:"depth"`
+	MachineCredentialID string              `json:"machineCredentialId,omitempty"`
+	AgentDelegationID   string              `json:"agentDelegationId,omitempty"`
 }
 
 type runKind string

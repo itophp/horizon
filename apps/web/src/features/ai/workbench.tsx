@@ -105,8 +105,11 @@ export function Workbench(props: {
             </p>
           )}
           {error instanceof ApiError &&
-          (error.code === "ai_attachment_invalid" ||
-            error.code === "ai_pdf_unavailable") ? (
+          error.code === "ai_workbench_default_changed" ? (
+            <Alert variant="destructive">{t("workbench.defaultChanged")}</Alert>
+          ) : error instanceof ApiError &&
+            (error.code === "ai_attachment_invalid" ||
+              error.code === "ai_pdf_unavailable") ? (
             <Alert variant="destructive" className="text-sm text-destructive">
               {t(
                 error.code === "ai_pdf_unavailable"

@@ -2,6 +2,7 @@ package aiusage
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"horizon/foundation/ai/usage"
@@ -12,6 +13,19 @@ import (
 	service "horizon/foundation/system/applicationruntime"
 	"horizon/foundation/system/identity"
 )
+
+func TestHistoricalNameFilterIsVersionedAndRequestOnly(t *testing.T) {
+	for _, version := range []string{"1.0.1", "1.0.2"} {
+		manifest := Plugin{}.Manifest()
+		manifest.Version = version
+		for _, source := range runtimeApplication(manifest).Protocol.Providers {
+			mapped := slices.ContainsFunc(source.Input, func(m ar.Mapping) bool { return m.Target == "unverifiedOnly" })
+			if mapped != (source.ID == "requests" && version == "1.0.2") {
+				t.Fatalf("unexpected historical name filter in %s / %s", version, source.ID)
+			}
+		}
+	}
+}
 
 func TestUsagePageBindsSectionsAndProjectsIndependentGrants(t *testing.T) {
 	registerComponents()

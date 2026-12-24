@@ -1965,6 +1965,7 @@ paths:
                                     - 8292885423084348597
                             question: q1k
                             sessionId: 2vr
+                            useDefault: false
             responses:
                 "201":
                     description: Created response.
@@ -2112,6 +2113,18 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Nihil aut at ea vel sit qui.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "409":
+                    description: 'conflict: Conflict response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Saepe laborum iste sequi commodi eveniet.
                                 issue:
                                     constraint: Fugiat deleniti.
                                     field: Voluptatem placeat quo.
@@ -2751,6 +2764,7 @@ paths:
                                     - 8292885423084348597
                             question: smi
                             sessionId: i6d
+                            useDefault: true
             responses:
                 "200":
                     description: OK response.
@@ -2879,6 +2893,30 @@ paths:
                                     constraint: Fugiat deleniti.
                                     field: Voluptatem placeat quo.
                                     reason: Et eum rem amet.
+                "409":
+                    description: 'conflict: Conflict response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Officiis eligendi qui nemo quisquam.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Facere eveniet excepturi molestiae sint enim.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -2921,16 +2959,20 @@ paths:
                                 $ref: '#/components/schemas/AIStatus'
                             example:
                                 agents:
-                                    - name: Sit earum doloremque est quas ratione.
+                                    - isDefault: true
+                                      name: Sit earum doloremque est quas ratione.
                                       ref: 6c3
                                       version: 6928536924589438539
-                                    - name: Sit earum doloremque est quas ratione.
+                                    - isDefault: true
+                                      name: Sit earum doloremque est quas ratione.
                                       ref: 6c3
                                       version: 6928536924589438539
-                                    - name: Sit earum doloremque est quas ratione.
+                                    - isDefault: true
+                                      name: Sit earum doloremque est quas ratione.
                                       ref: 6c3
                                       version: 6928536924589438539
-                                    - name: Sit earum doloremque est quas ratione.
+                                    - isDefault: true
+                                      name: Sit earum doloremque est quas ratione.
                                       ref: 6c3
                                       version: 6928536924589438539
                                 averageDurationMs: 5753823574465384931
@@ -3123,6 +3165,18 @@ paths:
                                     constraint: Fugiat deleniti.
                                     field: Voluptatem placeat quo.
                                     reason: Et eum rem amet.
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Rerum perferendis exercitationem ipsum.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
                 "500":
                     description: 'internal: Internal Server Error response.'
                     content:
@@ -3269,6 +3323,18 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Molestias dolorem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Mollitia nam aliquid consequatur consequuntur inventore voluptatem.
                                 issue:
                                     constraint: Fugiat deleniti.
                                     field: Voluptatem placeat quo.
@@ -3640,6 +3706,18 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Vel nobis odio.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Aut sit natus.
                                 issue:
                                     constraint: Fugiat deleniti.
                                     field: Voluptatem placeat quo.
@@ -7245,16 +7323,20 @@ components:
                     items:
                         $ref: '#/components/schemas/AIWorkbenchAgent'
                     example:
-                        - name: Sit earum doloremque est quas ratione.
+                        - isDefault: true
+                          name: Sit earum doloremque est quas ratione.
                           ref: 6c3
                           version: 6928536924589438539
-                        - name: Sit earum doloremque est quas ratione.
+                        - isDefault: true
+                          name: Sit earum doloremque est quas ratione.
                           ref: 6c3
                           version: 6928536924589438539
-                        - name: Sit earum doloremque est quas ratione.
+                        - isDefault: true
+                          name: Sit earum doloremque est quas ratione.
                           ref: 6c3
                           version: 6928536924589438539
-                        - name: Sit earum doloremque est quas ratione.
+                        - isDefault: true
+                          name: Sit earum doloremque est quas ratione.
                           ref: 6c3
                           version: 6928536924589438539
                 averageDurationMs:
@@ -7304,16 +7386,20 @@ components:
             description: Runtime availability and quality snapshot. Credentials and endpoints are never returned.
             example:
                 agents:
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
                 averageDurationMs: 5753823574465384931
@@ -7459,6 +7545,10 @@ components:
         AIWorkbenchAgent:
             type: object
             properties:
+                isDefault:
+                    type: boolean
+                    description: Explicit workspace binding for new turns.
+                    example: true
                 name:
                     type: string
                     example: Sit earum doloremque est quas ratione.
@@ -7471,8 +7561,9 @@ components:
                     example: 6928536924589438539
                     format: int64
                     minimum: 1
-            description: Latest published version of a workbench Agent in the caller's tenant.
+            description: Selectable published workbench Agent version in the caller's tenant.
             example:
+                isDefault: true
                 name: Sit earum doloremque est quas ratione.
                 ref: 6c3
                 version: 6928536924589438539
@@ -10274,7 +10365,7 @@ components:
             properties:
                 agentRef:
                     type: string
-                    description: Published tenant Agent version. Omit to use the workspace Agent.
+                    description: Published tenant Agent version.
                     example: 90n
                     minLength: 1
                     maxLength: 75
@@ -10290,6 +10381,10 @@ components:
                     type: string
                     example: 2vr
                     maxLength: 80
+                useDefault:
+                    type: boolean
+                    description: Validate the selected version against the workspace binding.
+                    example: false
             description: Request body for run.
             example:
                 agentRef: 90n
@@ -10309,6 +10404,7 @@ components:
                         - 8292885423084348597
                 question: q1k
                 sessionId: 2vr
+                useDefault: false
             required:
                 - question
         RuntimeInvocationReference:

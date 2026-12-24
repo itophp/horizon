@@ -38,6 +38,10 @@ it("keeps missing tokens distinct and resolves a request within the selected run
     id: "3f3cb46e-b81e-4df7-aaf4-bb7f2d5d26e9",
     runRef: "ai:44",
     agent: "test-agent",
+    agentName: "Initial name",
+    agentNameStatus: "published",
+    agentSource: "binding",
+    purpose: "correction",
     version: "1",
     origin: "workbench",
     scene: "",
@@ -140,6 +144,10 @@ it("keeps missing tokens distinct and resolves a request within the selected run
   }
   await user.click(button);
   expect(await screen.findByText(row.id)).toBeVisible();
+  const detail = within(screen.getByRole("dialog"));
+  expect(detail.getByText("Initial name")).toBeVisible();
+  expect(detail.getByText("Scene binding")).toBeVisible();
+  expect(detail.getByText("Format correction")).toBeVisible();
   expect(runtimeRead).toHaveBeenCalledWith(
     "ai.usage.get",
     expect.objectContaining({ id: row.id, runRef: "ai:44" }),
@@ -216,29 +224,20 @@ it("shows names in the ranking and drills into the selected Agent by ID", async 
     cacheRate: 0.3,
   };
   try {
-    vi.mocked(aiStatus).mockResolvedValue({
-      status: 200,
-      headers: new Headers(),
-      data: {
-        agents: [{ ref: `${id}@3`, version: 3, name }],
-        averageDurationMs: 0,
-        capabilityCount: 0,
-        completionRate: 0,
-        completionTokens: 0,
-        configured: true,
-        enabled: true,
-        model: "fixture",
-        promptTokens: 0,
-        registryVersion: "fixture",
-        tasksCompleted: 0,
-        tasksFailed: 0,
-        tasksTotal: 0,
-      },
-    });
     vi.mocked(runtimeRead).mockImplementation(async (capability, input) => {
       if (capability === "ai.usage.summary") return { current };
       if (input.group === "agent")
-        return { items: [{ ...current, dimension: id, version: "" }] };
+        return {
+          items: [
+            {
+              ...current,
+              dimension: id,
+              version: "",
+              agentName: name,
+              agentNameStatus: "published",
+            },
+          ],
+        };
       return { items: [] };
     });
     const user = userEvent.setup();
@@ -252,6 +251,7 @@ it("shows names in the ranking and drills into the selected Agent by ID", async 
       </MemoryRouter>,
     );
     const agent = await screen.findByRole("button", { name });
+    expect(aiStatus).not.toHaveBeenCalled();
     expect(screen.queryByRole("combobox", { name: "Group by" })).toBeNull();
     expect(
       within(screen.getByRole("row", { name: /Customer Support/ })).getByText(

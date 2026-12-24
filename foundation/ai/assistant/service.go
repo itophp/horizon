@@ -11,11 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"horizon/foundation/ai/configuration"
 	"horizon/foundation/ai/usage"
 	genassistant "horizon/foundation/gen/assistant"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
+	"strconv"
 )
 
 // Service resolves the deployment model configuration from the workspace AI configuration and
@@ -71,16 +73,23 @@ func (s *Service) Status(ctx context.Context, _ *genassistant.StatusPayload) (re
 	if err != nil {
 		return nil, err
 	}
-	// The embedded launcher uses the workspace agent, including its browser tools.
-	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelWorkspace)
-	if err != nil {
-		return nil, err
-	}
 	raw, err := s.AISetting(ctx, p, "assistant.enabled")
 	if err != nil {
 		return nil, err
 	}
 	enabled, err := governance.Bool(raw)
+	if err != nil {
+		return nil, err
+	}
+	agent, _, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, configuration.BrowserSlot, "")
+	if contracts.Code(err) == "ai_agent_unbound" {
+		// Keep the workspace switch independent from an explicitly unbound scene.
+		return &genassistant.AssistantStatus{Enabled: enabled, Configured: false}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := s.ResolveAgentModel(ctx, p, governance.ModelWorkspace, agent.ModelProfile)
 	if err != nil {
 		return nil, err
 	}
@@ -194,22 +203,30 @@ func (s *Service) Chat(ctx context.Context, payload *genassistant.ChatPayload) (
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelAssistant)
+	profile, bound, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, configuration.ChatSlot, "")
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := s.ResolveAgentModel(ctx, p, governance.ModelAssistant, profile.ModelProfile)
 	if err != nil {
 		return nil, err
 	}
 	if !cfg.Enabled || !cfg.Configured() {
 		return nil, governance.Problem("unavailable")
 	}
-	ctx = usage.WithRecorder(usage.WithOrigin(ctx, "assistant"), s.Q)
+	attr := usage.Attribution{Origin: "assistant", Scene: configuration.ChatSlot, AgentSource: "direct"}
+	if bound {
+		attr.Agent, attr.Version, attr.AgentSource = profile.ID, strconv.Itoa(profile.Version), "binding"
+	}
+	ctx = usage.WithRecorder(usage.WithAttribution(ctx, attr), s.Q)
 	if cfg.Protocol == governance.ChatCompletions {
-		return chatCompletion(ctx, cfg, payload)
+		return chatCompletion(ctx, cfg, payload, profile.Instruction)
 	}
 	input, instructions := s.input(payload.Messages, defaultInstructions)
 	if len(input) == 0 {
 		return nil, contracts.Invalid("assistant_messages_required", "messages", "")
 	}
-	request := responseRequest{Model: cfg.Name, Input: input, Instructions: instructions, Stream: false}
+	request := responseRequest{Model: cfg.Name, Input: input, Instructions: chatInstructions(instructions, profile.Instruction), Stream: false}
 	for _, tool := range payload.Tools {
 		if tool == nil || tool.Name == "" {
 			continue

@@ -5,6 +5,8 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/jackc/pgx/v5/pgxpool"
+	genidentity "horizon/foundation/gen/identity"
 
 	gencap "horizon/foundation/gen/capability"
 	"horizon/foundation/runtime/app"
@@ -27,11 +29,13 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 		return result.Data.(map[string]any)
 	}
 	catalog := invoke("application.runtime.installation.list", map[string]any{})
-	installed := map[string]bool{}
+	installed := map[string]string{}
 	for _, raw := range catalog["items"].([]any) {
-		installed[raw.(map[string]any)["pluginId"].(string)] = true
+		item := raw.(map[string]any)
+		installed[item["pluginId"].(string)] = item["version"].(string)
 	}
-	if !installed["builtin:articles"] || !installed["com.horizon.projects"] {
+	projectVersion := installed["com.horizon.projects"]
+	if installed["builtin:articles"] != "" || installed["com.horizon.drive"] != "" || projectVersion == "" {
 		t.Fatal(catalog)
 	}
 	project := createProjectFixture(t, root, map[string]any{"code": "LIFE", "name": "Lifecycle"}, "lifecycle-project").Data.(map[string]any)
@@ -57,7 +61,7 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM projects WHERE tenant_id='tenant-a' AND code='LIFE'").Scan(&count); err != nil || count != 1 {
 		t.Fatal(count, err)
 	}
-	invoke("application.runtime.installation.install", map[string]any{"pluginId": "com.horizon.projects", "version": "2.0.0"})
+	invoke("application.runtime.installation.install", map[string]any{"pluginId": "com.horizon.projects", "version": projectVersion})
 	checkStatus(t, root.invoke(t, "project.get", map[string]any{"id": id}, true), 503)
 	invoke("application.runtime.installation.enable", map[string]any{"pluginId": "com.horizon.projects", "revision": 7})
 	invoke("project.get", map[string]any{"id": id})
@@ -69,7 +73,7 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 	// its package cannot silently re-enable an administrator-disabled application.
 	invoke("application.runtime.application.disable", map[string]any{"pluginId": "com.horizon.projects", "applicationId": "projects", "revision": 8})
 	invoke("application.runtime.installation.uninstall", map[string]any{"pluginId": "com.horizon.projects", "revision": 9})
-	reinstalled := invokeCapability(t, root, "application.runtime.installation.install", map[string]any{"input": map[string]any{"pluginId": "com.horizon.projects", "version": "2.0.0"}, "idempotencyKey": "second-reinstall"})
+	reinstalled := invokeCapability(t, root, "application.runtime.installation.install", map[string]any{"input": map[string]any{"pluginId": "com.horizon.projects", "version": projectVersion}, "idempotencyKey": "second-reinstall"})
 	if reinstalled.Status != "succeeded" {
 		t.Fatal(reinstalled)
 	}
@@ -90,36 +94,39 @@ func TestRuntimeContextAndStaleUIReference(t *testing.T) {
 		}
 		return r.Data.(map[string]any)
 	}
-	article := call("article.create", map[string]any{"title": "Safe title", "body": "Private article body"})
-	definition := call("application.runtime.resolve", map[string]any{"applicationId": "articles"})
-	context := call("application.runtime.context.resolve", map[string]any{"applicationId": "articles", "pageId": "article.detail", "recordId": article["id"], "metadataVersion": definition["metadataVersion"]})
+	project := createProjectFixture(t, client, map[string]any{"name": "Safe title", "code": "STALE"}, "context-project").Data.(map[string]any)
+	definition := call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
+	context := call("application.runtime.context.resolve", map[string]any{"applicationId": "projects", "pageId": "project.detail", "recordId": project["id"], "metadataVersion": definition["metadataVersion"]})
 	raw, err := json.Marshal(context)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), "Private article body") || !strings.Contains(string(raw), "Safe title") {
+	if strings.Contains(string(raw), "ownerId") || !strings.Contains(string(raw), "Safe title") {
 		t.Fatal(string(raw))
 	}
-	call("application.runtime.installation.disable", map[string]any{"pluginId": "builtin:articles", "revision": 1})
-	call("application.runtime.installation.enable", map[string]any{"pluginId": "builtin:articles", "revision": 2})
-	response := client.request(t, "POST", "/api/capabilities/article.update", map[string]any{"version": "2.0.0", "input": map[string]any{"id": article["id"], "revision": article["revision"], "title": "Stale save", "body": "Private article body"}, "idempotencyKey": "stale-save", "runtime": map[string]any{"applicationId": "articles", "pageId": "article.detail", "metadataVersion": definition["metadataVersion"], "installationRevision": 1}}, true)
+	call("application.runtime.installation.disable", map[string]any{"pluginId": "com.horizon.projects", "revision": 1})
+	call("application.runtime.installation.enable", map[string]any{"pluginId": "com.horizon.projects", "revision": 2})
+	response := client.request(t, "POST", "/api/capabilities/project.update", map[string]any{"version": "1.0.0", "input": map[string]any{"id": project["id"], "name": "Stale save", "priority": "normal"}, "idempotencyKey": "stale-save", "runtime": map[string]any{"applicationId": "projects", "pageId": "project.detail", "metadataVersion": definition["metadataVersion"], "installationRevision": 1}}, true)
 	if response.Code == 200 {
 		r := decodeBody[gencap.CapabilityResult](t, response)
 		if r.Status == "succeeded" {
 			t.Fatal("stale form write accepted", r)
 		}
 	}
-	current := call("article.get", map[string]any{"id": article["id"]})
-	if current["title"] != "Safe title" {
+	current := call("project.get", map[string]any{"id": project["id"]})
+	if current["name"] != "Safe title" {
 		t.Fatal(current)
 	}
 }
 
 func TestRuntimeUpgradeWithRetiredApplication(t *testing.T) {
-	legacy, pool, _ := articleFixture(t)
-	legacyAdmin := loginTenantIAM(t, legacy, "root-admin", "tenant-a")
-	checkSucceeded(t, legacyAdmin.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "articles"}, true))
-
+	_, pool, _ := iamFixture(t, func(_ *identity.Service, pool *pgxpool.Pool, _ *genidentity.AccountRecord) {
+		// Reproduce the pre-upgrade tenant before Runtime publishes its first baseline.
+		if _, err := pool.Exec(t.Context(), `UPDATE runtime_installations SET version='2.0.0' WHERE tenant_id='tenant-a' AND plugin_id='com.horizon.projects'`); err != nil {
+			t.Fatal(err)
+		}
+	})
+	seedRetiredApplications(t, pool)
 	iam := identity.New(pool, false)
 	core := governance.New(pool, iam, governance.Options{
 		PublicWorkspace: "tenant-a",

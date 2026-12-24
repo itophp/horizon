@@ -29,7 +29,14 @@ func (s *Service) ResolveConfiguredAgent(ctx context.Context, slot, ref string) 
 	if err != nil {
 		return configuration.Agent{}, false, err
 	}
-	return configuration.ResolveAgent(ctx, s.Core, p.TenantID, slot, ref)
+	agent, found, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, slot, ref)
+	if found {
+		agent.Selection = "binding"
+		if ref != "" {
+			agent.Selection = "pinned"
+		}
+	}
+	return agent, found, err
 }
 
 // GenerateRuntimeAgent executes one component action without importing a
@@ -67,6 +74,7 @@ func (s *Service) runComponent(ctx context.Context, profile configuration.Agent,
 	if image != nil && cfg.Type != governance.ModelMultimodal {
 		return "", contracts.Problem("ai_model_image_unsupported")
 	}
+	ctx = usage.WithAgentSource(ctx, profile.Selection)
 	ctx = usage.WithRecorder(usage.WithAgent(ctx, profile.ID, strconv.Itoa(profile.Version), "component"), s.Core.Q)
 	chat, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {

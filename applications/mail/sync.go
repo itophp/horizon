@@ -48,6 +48,10 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 	if err != nil {
 		return contracts.Output{}, err
 	}
+	limits, err := m.limits(ctx, tx, system.TenantID)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	var payload struct {
 		ChannelID int64 `json:"channelId"`
 	}
@@ -77,7 +81,7 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
-	batch, err := m.receiveBatch(ctx, receive, channel, password)
+	batch, err := m.receiveBatch(ctx, limits, receive, channel, password)
 	if err != nil {
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
@@ -110,9 +114,9 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 		if entity == nil {
 			continue
 		}
-		parsed, err := ParseMIME(entity, m.options.MaxMessageBytes)
+		parsed, err := ParseMIME(entity, limits.MaxMessageBytes)
 		if errors.Is(err, ErrMimeTooLarge) {
-			return contracts.Output{}, contracts.Invalid("maxBytes", "message", strconv.Itoa(m.options.MaxMessageBytes))
+			return contracts.Output{}, contracts.Invalid("maxBytes", "message", strconv.Itoa(limits.MaxMessageBytes))
 		}
 		if err != nil {
 			if contracts.IssueOf(err) != nil {
@@ -120,8 +124,8 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 			}
 			return contracts.Output{}, contracts.Invalid("mimeMessage", "message", "")
 		}
-		if len(parsed.Attachments) > m.options.MaxAttachments {
-			return contracts.Output{}, contracts.Invalid("maxItems", "attachments", strconv.Itoa(m.options.MaxAttachments))
+		if len(parsed.Attachments) > limits.MaxAttachments {
+			return contracts.Output{}, contracts.Invalid("maxItems", "attachments", strconv.Itoa(limits.MaxAttachments))
 		}
 		message, err := q.MailMessageCreate(ctx, dbgen.MailMessageCreateParams{
 			TenantID: channel.TenantID, MailboxID: channel.MailboxID, OwnerAccountID: channel.OwnerAccountID,
@@ -168,8 +172,8 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 				if attachment.MIME == "" {
 					return contracts.Output{}, contracts.Invalid("required", "attachments.mime", "")
 				}
-				if len(attachment.Data) > m.options.MaxAttachmentBytes {
-					return contracts.Output{}, contracts.Invalid("maxBytes", "attachment", strconv.Itoa(m.options.MaxAttachmentBytes))
+				if len(attachment.Data) > limits.MaxAttachmentBytes {
+					return contracts.Output{}, contracts.Invalid("maxBytes", "attachment", strconv.Itoa(limits.MaxAttachmentBytes))
 				}
 				file, cleanup, err := service.CreateBoundInTx(ctx, tx, owner, clip(attachment.Filename, 255), attachment.MIME, "mail_attachment", attachment.Data)
 				if err != nil {
@@ -235,9 +239,9 @@ type inboxBatch struct {
 	cursor *imapBatch
 }
 
-func (m *Module) receiveBatch(ctx context.Context, q *maildb.Queries, channel maildb.ReceiveDueRow, password string) (inboxBatch, error) {
+func (m *Module) receiveBatch(ctx context.Context, limits limits, q *maildb.Queries, channel maildb.ReceiveDueRow, password string) (inboxBatch, error) {
 	if channel.Protocol == "pop3" {
-		return m.pop3Batch(ctx, q, channel, password)
+		return m.pop3Batch(ctx, limits, q, channel, password)
 	}
 
 	config := ReceiveInput{Protocol: channel.Protocol, Host: channel.Host, Port: int(channel.Port), TLSMode: channel.TlsMode, Username: channel.Username}
@@ -245,14 +249,14 @@ func (m *Module) receiveBatch(ctx context.Context, q *maildb.Queries, channel ma
 	if err != nil {
 		return inboxBatch{}, err
 	}
-	cursor, err := connection.batch(channel.ImapUidValidity, channel.ImapLastUid, m.options.SyncBatch, m.options.MaxMessageBytes)
+	cursor, err := connection.batch(channel.ImapUidValidity, channel.ImapLastUid, limits.SyncBatch, limits.MaxMessageBytes)
 	if err != nil {
 		connection.close()
 		return inboxBatch{}, err
 	}
 	batch := inboxBatch{close: connection.close, items: make([]inboxItem, 0, len(cursor.uids)), more: cursor.more, cursor: &cursor,
 		fetch: func(uid int64) (*message.Entity, error) {
-			return connection.fetch(imap.UID(uid), m.options.MaxMessageBytes)
+			return connection.fetch(imap.UID(uid), limits.MaxMessageBytes)
 		}}
 	for _, uid := range cursor.uids {
 		batch.items = append(batch.items, inboxItem{id: int64(uid), uid: imapProviderUID(config, cursor.validity, uid)})

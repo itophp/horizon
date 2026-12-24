@@ -43,7 +43,7 @@ func BuildRunPayload(aiRunBody *string, aiRunCookie *string) (*ai.RunPayload, er
 		}
 		err = json.Unmarshal([]byte(*aiRunBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"agentRef\": \"90n\",\n      \"attachment\": {\n         \"content\": \"p6s\",\n         \"name\": \"2u\"\n      },\n      \"page\": {\n         \"applicationId\": \"2y7\",\n         \"entity\": \"w7q\",\n         \"entityId\": 5722665807259745387,\n         \"metadataVersion\": \"knc\",\n         \"pageId\": \"kp6\",\n         \"route\": \"xh0\",\n         \"selection\": [\n            8615325486438952813,\n            3615004802301163038,\n            8292885423084348597\n         ]\n      },\n      \"question\": \"q1k\",\n      \"sessionId\": \"2vr\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"agentRef\": \"90n\",\n      \"attachment\": {\n         \"content\": \"p6s\",\n         \"name\": \"2u\"\n      },\n      \"page\": {\n         \"applicationId\": \"2y7\",\n         \"entity\": \"w7q\",\n         \"entityId\": 5722665807259745387,\n         \"metadataVersion\": \"knc\",\n         \"pageId\": \"kp6\",\n         \"route\": \"xh0\",\n         \"selection\": [\n            8615325486438952813,\n            3615004802301163038,\n            8292885423084348597\n         ]\n      },\n      \"question\": \"q1k\",\n      \"sessionId\": \"2vr\",\n      \"useDefault\": false\n   }'")
 		}
 		if utf8.RuneCountInString(body.Question) > 4000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", body.Question, utf8.RuneCountInString(body.Question), 4000, false))
@@ -83,9 +83,10 @@ func BuildRunPayload(aiRunBody *string, aiRunCookie *string) (*ai.RunPayload, er
 		cookie = *aiRunCookie
 	}
 	v := &ai.RunPayload{
-		Question:  body.Question,
-		SessionID: body.SessionID,
-		AgentRef:  body.AgentRef,
+		Question:   body.Question,
+		SessionID:  body.SessionID,
+		AgentRef:   body.AgentRef,
+		UseDefault: body.UseDefault,
 	}
 	if body.Attachment != nil {
 		v.Attachment = marshalAIAttachmentRequestBodyToAiAIAttachment(body.Attachment)
@@ -109,7 +110,7 @@ func BuildRunStreamPayload(aiRunStreamBody *string, aiRunStreamCookie *string) (
 		}
 		err = json.Unmarshal([]byte(*aiRunStreamBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"agentRef\": \"2\",\n      \"attachment\": {\n         \"content\": \"p6s\",\n         \"name\": \"2u\"\n      },\n      \"page\": {\n         \"applicationId\": \"2y7\",\n         \"entity\": \"w7q\",\n         \"entityId\": 5722665807259745387,\n         \"metadataVersion\": \"knc\",\n         \"pageId\": \"kp6\",\n         \"route\": \"xh0\",\n         \"selection\": [\n            8615325486438952813,\n            3615004802301163038,\n            8292885423084348597\n         ]\n      },\n      \"question\": \"smi\",\n      \"sessionId\": \"i6d\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"agentRef\": \"2\",\n      \"attachment\": {\n         \"content\": \"p6s\",\n         \"name\": \"2u\"\n      },\n      \"page\": {\n         \"applicationId\": \"2y7\",\n         \"entity\": \"w7q\",\n         \"entityId\": 5722665807259745387,\n         \"metadataVersion\": \"knc\",\n         \"pageId\": \"kp6\",\n         \"route\": \"xh0\",\n         \"selection\": [\n            8615325486438952813,\n            3615004802301163038,\n            8292885423084348597\n         ]\n      },\n      \"question\": \"smi\",\n      \"sessionId\": \"i6d\",\n      \"useDefault\": true\n   }'")
 		}
 		if utf8.RuneCountInString(body.Question) > 4000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", body.Question, utf8.RuneCountInString(body.Question), 4000, false))
@@ -149,9 +150,10 @@ func BuildRunStreamPayload(aiRunStreamBody *string, aiRunStreamCookie *string) (
 		cookie = *aiRunStreamCookie
 	}
 	v := &ai.RunStreamPayload{
-		Question:  body.Question,
-		SessionID: body.SessionID,
-		AgentRef:  body.AgentRef,
+		Question:   body.Question,
+		SessionID:  body.SessionID,
+		AgentRef:   body.AgentRef,
+		UseDefault: body.UseDefault,
 	}
 	if body.Attachment != nil {
 		v.Attachment = marshalAIAttachmentRequestBodyToAiAIAttachment(body.Attachment)
