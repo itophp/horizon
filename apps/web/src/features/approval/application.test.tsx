@@ -419,3 +419,50 @@ it("blocks command and AI access when rendered in runtime preview", async () => 
   ).toBeNull();
   expect(emit).not.toHaveBeenCalled();
 });
+
+it("uses published leave options and keeps instructions out of saved answers", async () => {
+  const { user, emit } = setup(response, false, false, {
+    ...template,
+    departments: [
+      { id: 101, label: "R&D", vacations: [{ key: "9", label: "Annual" }] },
+    ],
+    fields: [
+      {
+        key: "guide",
+        type: "tips",
+        label: "Notes",
+        required: false,
+        hint: "Check dates",
+        linkTitle: "More",
+        linkURL: "https://example.org/",
+      },
+      { key: "period", type: "vacation", label: "Leave", required: true },
+      { key: "when", type: "datetime", label: "Arrival", required: false },
+      { key: "photo", type: "image", label: "Photo", required: false },
+    ],
+  });
+  await chooseOption(user, control("Request template"), "Purchase");
+  expect(screen.getByRole("link", { name: "More" })).toHaveAttribute(
+    "href",
+    "https://example.org/",
+  );
+  expect(control("Photo")).toHaveAttribute("accept", "image/*");
+  expect(control("Arrival")).toHaveAttribute("type", "datetime-local");
+  await user.click(control("Applicant department"));
+  await user.click(await screen.findByRole("treeitem", { name: "R&D" }));
+  await chooseOption(
+    user,
+    screen.getByRole("combobox", { name: "Leave category" }),
+    "Annual",
+  );
+  await user.type(control("Duration in seconds"), "3600");
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls.find(([k]) => k === "save")?.[1]).toMatchObject({
+      values: { period: { leaveKey: "9", seconds: 3600 } },
+    }),
+  );
+  expect(emit.mock.calls.find(([k]) => k === "save")?.[1]).not.toHaveProperty(
+    "values.guide",
+  );
+});

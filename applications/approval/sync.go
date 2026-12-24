@@ -42,7 +42,7 @@ func (p Plugin) syncEntries() []registry.Entry {
 	instance := syncObject(map[string]*c.Schema{"instanceId": text()})
 	props := map[string]*c.Schema{"id": text(), "instanceId": text(), "externalNo": text(), "title": text(), "templateCode": text(), "version": num, "submittedAt": text(), "submissionStatus": text(), "businessStatus": text(), "syncStatus": text()}
 	list := syncDefinition("instance.list", "List my approval requests", c.Object(nil), syncObject(map[string]*c.Schema{"items": arrayOf(syncObject(props))}))
-	full := map[string]*c.Schema{"applicantId": num, "departmentId": num, "channelStatus": num, "syncedAt": text(), "values": {Type: "object", AdditionalProperties: true}, "fields": designSchema().Properties["fields"], "ccAccountIds": arrayOf(num), "total": text(),
+	full := map[string]*c.Schema{"applicantId": num, "departmentId": num, "channelStatus": num, "syncedAt": text(), "values": {Type: "object", AdditionalProperties: true, Confidential: true}, "fields": designSchema().Properties["fields"], "ccAccountIds": arrayOf(num), "total": text(),
 		"attachments": arrayOf(syncObject(map[string]*c.Schema{"id": text(), "name": text(), "origin": text(), "sourceRef": text(), "available": c.Bool()})),
 		"comments":    arrayOf(syncObject(map[string]*c.Schema{"id": text(), "authorId": num, "time": text(), "text": text()})),
 		"nodes":       arrayOf(syncObject(map[string]*c.Schema{"id": text(), "mode": text(), "participants": arrayOf(syncObject(map[string]*c.Schema{"accountId": num, "status": text(), "time": text(), "opinion": text()}))})),
@@ -155,6 +155,9 @@ func (p Plugin) getInstance(ctx context.Context, in c.Input) (c.Output, error) {
 	if err = json.Unmarshal(row.Design, &design); err != nil {
 		return c.Output{}, err
 	}
+	design.Fields = applyFormState(design.Fields, s.Values, s.FieldIDs, s.Detail.Form, "")
+	setVacations(design.Fields, s.Vacations)
+	maskSensitive(design.Fields, s.Values)
 	local, err := localAttachments(ctx, q, row)
 	if err != nil {
 		return c.Output{}, err
@@ -184,6 +187,9 @@ func (p Plugin) getInstance(ctx context.Context, in c.Input) (c.Output, error) {
 	}
 	attachments := make([]syncAttachment, 0, len(local)+len(d.Files))
 	for _, file := range local {
+		if s.hiddenFile(file.SourceRef) {
+			continue
+		}
 		attachments = append(attachments, syncAttachment{ID: fmt.Sprintf("form-%d", file.ID), Name: file.Name, Origin: "form", SourceRef: file.SourceRef, Available: file.Available.Bool})
 	}
 	data := map[string]any{"id": row.ID, "instanceId": row.ID, "templateCode": row.TemplateCode, "title": design.Title, "version": row.Version, "applicantId": row.ApplicantID, "departmentId": s.DepartmentID, "externalNo": row.ExternalNo.String, "submittedAt": row.CreatedAt.Time.UTC().Format(time.RFC3339), "submissionStatus": s.SubmissionStatus, "businessStatus": d.BusinessStatus, "channelStatus": d.ChannelStatus, "syncStatus": s.SyncStatus, "syncedAt": d.SyncedAt, "values": s.Values, "fields": publicFields(design.Fields, s.RequiredKeys), "nodes": d.Nodes, "ccAccountIds": d.Copies, "comments": d.Comments, "attachments": append(attachments, d.Files...), "total": s.Total}
@@ -242,7 +248,7 @@ func (p Plugin) downloadAttachment(ctx context.Context, in c.Input) (c.Output, e
 		return c.Output{}, err
 	}
 	for _, file := range local {
-		if fmt.Sprintf("form-%d", file.ID) != attachment || !file.Available.Bool {
+		if fmt.Sprintf("form-%d", file.ID) != attachment || !file.Available.Bool || s.hiddenFile(file.SourceRef) {
 			continue
 		}
 		service, ok := p.Core.Logos.(*files.Service)

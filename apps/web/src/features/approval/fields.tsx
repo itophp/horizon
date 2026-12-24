@@ -124,6 +124,24 @@ const groups = [
   { name: "attendance", types: library.slice(20, 24) },
   { name: "preset", types: library.slice(24) },
 ];
+const attendanceLabels: Partial<Record<Field["type"], string>> = {
+  business_trip: "出差",
+  out: "外出",
+  overtime: "加班",
+};
+const fixedAttendance = (type: Field["type"]) =>
+  type === "vacation" || !!attendanceLabels[type];
+function needsAttendanceUpdate(row: Field) {
+  const label = attendanceLabels[row.type];
+  return (
+    fixedAttendance(row.type) &&
+    (!row.required ||
+      !!row.requiredWhen ||
+      row.print === false ||
+      !!row.hint ||
+      (!!label && row.label !== label))
+  );
+}
 function typedField(row: Field, type: Field["type"]): Field {
   const base = {
     key: row.key,
@@ -137,6 +155,17 @@ function typedField(row: Field, type: Field["type"]): Field {
   if (type === "table") return { ...base, type, children: [] };
   if (type === "single" || type === "multi")
     return { ...base, type, options: [] };
+  if (type === "tips")
+    return { ...base, type, required: false, requiredWhen: undefined };
+  if (fixedAttendance(type))
+    return {
+      key: row.key,
+      type,
+      label: attendanceLabels[type] ?? row.label,
+      required: true,
+      print: true,
+      ...(type === "vacation" ? {} : { unit: "hour" as const }),
+    };
   if (type === "duration") return { ...base, type, unit: "hour" };
   return { ...base, type };
 }
@@ -181,6 +210,10 @@ export function Fields({
         "single",
         "multi",
         "duration",
+        "location",
+        "business_trip",
+        "out",
+        "overtime",
         "formula",
         "tips",
         "department",
@@ -207,6 +240,7 @@ export function Fields({
                 aria-label={t("fieldName")}
                 placeholder={t("fieldName")}
                 value={row.label}
+                readOnly={!!attendanceLabels[row.type]}
                 onChange={(e) => change({ ...row, label: e.target.value })}
               />
               <ChoiceSelect
@@ -224,7 +258,11 @@ export function Fields({
               />
               <Label className="px-1">
                 <Checkbox
-                  disabled={!!row.requiredWhen}
+                  disabled={
+                    !!row.requiredWhen ||
+                    row.type === "tips" ||
+                    fixedAttendance(row.type)
+                  }
                   checked={row.required}
                   onCheckedChange={(value) =>
                     change({ ...row, required: value === true })
@@ -251,55 +289,142 @@ export function Fields({
               </Button>
               <RowActions rows={rows} index={index} onChange={onChange} />
             </div>
+            {needsAttendanceUpdate(row) && (
+              <div className="mt-2 space-y-2">
+                <p className="text-sm text-muted-foreground">
+                  {t("control.adjustAttendance")}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    change({
+                      ...row,
+                      label: attendanceLabels[row.type] ?? row.label,
+                      required: true,
+                      requiredWhen: undefined,
+                      requiredHint: undefined,
+                      hint: undefined,
+                      print: true,
+                    })
+                  }
+                >
+                  {t("control.useAttendance")}
+                </Button>
+              </div>
+            )}
+            {row.type === "tips" && (row.required || !!row.requiredWhen) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  change({
+                    ...row,
+                    required: false,
+                    requiredWhen: undefined,
+                    requiredHint: undefined,
+                  })
+                }
+              >
+                {t("control.optionalTips")}
+              </Button>
+            )}
+            {["formula", "punch", "shift", "phone"].includes(row.type) && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t("control.designOnly", { label: t(`fields.${row.type}`) })}
+              </p>
+            )}
             {expanded === row.key && (
               <div className="mt-3 space-y-3 border-t pt-3">
-                {!nested && (
-                  <>
-                    <Conditions
-                      label={t("rule.whenRequired")}
-                      rule={row.requiredWhen}
-                      disabled={disabled}
-                      fields={rows.filter((f) => f.key !== row.key)}
-                      onChange={(requiredWhen) =>
-                        change({
-                          ...row,
-                          required: false,
-                          requiredWhen,
-                          requiredHint: requiredWhen
-                            ? row.requiredHint
-                            : undefined,
-                        })
-                      }
-                    />
-                    {row.requiredWhen && (
-                      <Input
-                        placeholder={t("rule.hint")}
-                        aria-label={t("rule.hint")}
-                        value={row.requiredHint ?? ""}
-                        onChange={(e) =>
-                          change({ ...row, requiredHint: e.target.value })
+                {!nested &&
+                  !fixedAttendance(row.type) &&
+                  row.type !== "tips" && (
+                    <>
+                      <Conditions
+                        label={t("rule.whenRequired")}
+                        rule={row.requiredWhen}
+                        disabled={disabled}
+                        fields={rows.filter((f) => f.key !== row.key)}
+                        onChange={(requiredWhen) =>
+                          change({
+                            ...row,
+                            required: false,
+                            requiredWhen,
+                            requiredHint: requiredWhen
+                              ? row.requiredHint
+                              : undefined,
+                          })
                         }
                       />
-                    )}
-                  </>
-                )}
+                      {row.requiredWhen && (
+                        <Input
+                          placeholder={t("rule.hint")}
+                          aria-label={t("rule.hint")}
+                          value={row.requiredHint ?? ""}
+                          onChange={(e) =>
+                            change({ ...row, requiredHint: e.target.value })
+                          }
+                        />
+                      )}
+                    </>
+                  )}
                 <div className="flex flex-wrap items-center gap-4">
-                  <Input
-                    className="min-w-40 flex-1"
-                    aria-label={t("prompt")}
-                    placeholder={t("prompt")}
-                    value={row.hint ?? ""}
-                    onChange={(e) => change({ ...row, hint: e.target.value })}
-                  />
-                  <Label>
-                    <Checkbox
-                      checked={row.print ?? true}
-                      onCheckedChange={(v) =>
-                        change({ ...row, print: v === true })
-                      }
+                  {!fixedAttendance(row.type) && (
+                    <>
+                      <Input
+                        className="min-w-40 flex-1"
+                        aria-label={
+                          row.type === "tips"
+                            ? t("control.instructions")
+                            : t("prompt")
+                        }
+                        placeholder={
+                          row.type === "tips"
+                            ? t("control.instructions")
+                            : t("prompt")
+                        }
+                        value={row.hint ?? ""}
+                        onChange={(e) =>
+                          change({ ...row, hint: e.target.value })
+                        }
+                      />
+                      <Label>
+                        <Checkbox
+                          checked={row.print ?? true}
+                          onCheckedChange={(v) =>
+                            change({ ...row, print: v === true })
+                          }
+                        />
+                        {t("print")}
+                      </Label>
+                    </>
+                  )}
+                  {row.type === "location" && (
+                    <ChoiceSelect
+                      aria-label={t("control.distance")}
+                      placeholder={t("control.distance")}
+                      value={row.distance ? String(row.distance) : null}
+                      options={[100, 200, 300].map((d) => ({
+                        label: t("control.meters", { count: d }),
+                        value: String(d),
+                      }))}
+                      onChange={(v) => change({ ...row, distance: Number(v) })}
                     />
-                    {t("print")}
-                  </Label>
+                  )}
+                  {row.type === "tips" &&
+                    (["linkTitle", "linkURL"] as const).map((k) => (
+                      <Label key={k}>
+                        {t(`control.${k}`)}
+                        <Input
+                          value={row[k] ?? ""}
+                          onChange={(e) =>
+                            change({ ...row, [k]: e.target.value })
+                          }
+                        />
+                      </Label>
+                    ))}
                   {(row.type === "member" || row.type === "department") && (
                     <Label>
                       <Checkbox
@@ -311,18 +436,47 @@ export function Fields({
                       {t("multiple")}
                     </Label>
                   )}
-                  {row.type === "duration" && (
-                    <ChoiceSelect
-                      aria-label={t("unit")}
-                      value={row.unit ?? null}
-                      options={["day", "hour"].map((value) => ({
-                        value,
-                        label: t(value),
-                      }))}
-                      onChange={(v) =>
-                        change({ ...row, unit: v as "day" | "hour" })
-                      }
-                    />
+                  {(row.type === "duration" ||
+                    !!attendanceLabels[row.type]) && (
+                    <>
+                      <Label>
+                        {t("control.perDay")}
+                        <Input
+                          type="number"
+                          min={1}
+                          max={86400}
+                          value={row.perDaySeconds ?? ""}
+                          onChange={(e) =>
+                            change({
+                              ...row,
+                              perDaySeconds: e.target.value
+                                ? Number(e.target.value)
+                                : undefined,
+                            })
+                          }
+                        />
+                      </Label>
+                      <Label>
+                        <Checkbox
+                          checked={!!row.workdays}
+                          onCheckedChange={(v) =>
+                            change({ ...row, workdays: v === true })
+                          }
+                        />
+                        {t("control.workdays")}
+                      </Label>
+                      <ChoiceSelect
+                        aria-label={t("unit")}
+                        value={row.unit ?? null}
+                        options={["day", "hour"].map((value) => ({
+                          value,
+                          label: t(value),
+                        }))}
+                        onChange={(v) =>
+                          change({ ...row, unit: v as "day" | "hour" })
+                        }
+                      />
+                    </>
                   )}
                   {nested &&
                     (row.type === "number" || row.type === "money") && (

@@ -16,11 +16,6 @@ func validateFields(fields []publishedField) (map[string]string, error) {
 		roles := map[string]bool{}
 		for _, r := range rows {
 			path := prefix + r.Key
-			switch r.Type {
-			case "single", "multi", "textarea", "text", "number", "money", "file", "date", "table":
-			default:
-				return nil, c.Invalid("approvalControl", "design.fields", r.Type)
-			}
 			if strings.TrimSpace(r.Key) == "" || strings.Contains(r.Key, ".") || strings.TrimSpace(r.Label) == "" || ids[path] != "" || r.Key == "rowId" {
 				return nil, c.Invalid("approvalField", "design.fields", "")
 			}

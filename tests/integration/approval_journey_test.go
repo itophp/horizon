@@ -29,6 +29,11 @@ type journeyProvider struct {
 
 func (p *journeyProvider) CreateTemplate(_ context.Context, v channel.Template) (string, error) {
 	p.form = v
+	for i, ctrl := range v.Content.Controls {
+		if ctrl.Property.Type == "Vacation" {
+			p.form.Content.Controls[i].Config = json.RawMessage(`{"vacation_list":{"item":[{"id":9,"name":[{"text":"Annual","lang":"zh_CN"}]}]}}`)
+		}
+	}
 	p.creates++
 	return "x", nil
 }
@@ -47,6 +52,12 @@ func (p *journeyProvider) Submit(_ context.Context, s channel.Submission) (strin
 	p.submits++
 	if p.loseReceipt {
 		return "", context.DeadlineExceeded
+	}
+	if len(s.Contents) > 0 && s.Contents[0].Control == "Vacation" {
+		return "00891", nil
+	}
+	if len(s.Contents) > 0 && s.Contents[0].Control == "Contact" {
+		return "00890", nil
 	}
 	if len(s.Contents) == 1 && len(s.Nodes) == 2 {
 		return "00789", nil
@@ -111,7 +122,7 @@ func TestApprovalJourney(t *testing.T) {
 		return configured
 	})
 	type obj = map[string]any
-	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.3.0"})
+	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.4.0"})
 	h.ok(t, h.root, "application.runtime.installation.enable", obj{"pluginId": "builtin:approval", "revision": 1})
 	enableWeCom(t, h)
 	write := func(action, key string, in obj) obj {
@@ -310,6 +321,80 @@ func TestApprovalJourney(t *testing.T) {
 		t.Fatal("renamed historical step")
 	}
 
+	t.Run("extended controls through the gateway", func(t *testing.T) {
+		branch := obj{"id": "route", "when": obj{"organizationId": a.OrganizationID, "departmentId": a.ID}, "nodes": []any{obj{"selector": "account", "mode": "single", "accountId": first.id}}, "cc": []any{}}
+		field := func(kind string) obj { return obj{"type": kind, "key": kind, "label": kind, "required": true} }
+		period := field("duration")
+		period["unit"] = "hour"
+		period["perDaySeconds"] = 28800
+		place := field("location")
+		place["distance"] = 200
+		tips := field("tips")
+		tips["required"] = false
+		tips["hint"] = "Keep your receipts"
+		table := field("table")
+		table["children"] = []any{field("department"), field("datetime")}
+		fields := []any{field("member"), table, period, place, field("related"), field("bank"), tips}
+		form := obj{"title": "Travel", "templateCode": "travel", "organizationIds": []any{a.OrganizationID}, "fields": fields, "branches": []any{branch}}
+		values := obj{"member": []any{first.id}, "table": []any{obj{"rowId": "row", "department": []any{b.ID}, "datetime": "2026-01-01T13:15"}},
+			"duration": obj{"begin": "2026-01-01T12:00", "end": "2026-01-01T13:00", "seconds": 3600},
+			"location": obj{"title": "Test", "address": "Test street", "latitude": "21.2", "longitude": "110.5", "time": 1767250000},
+			"related":  []any{sent["instanceId"]}, "bank": obj{"accountName": "Test", "accountType": 2, "accountNumber": "0001234567", "bank": obj{"bankAlias": "Example"}}}
+		form["fields"] = append(fields, field("formula"))
+		before := remote.creates
+		trial := read("template.simulate", obj{"design": form, "values": values, "departmentId": a.ID, "applicantId": h.root.id})
+		if trial["branchId"] != "route" || remote.creates != before {
+			t.Fatal("simulation used channel validation")
+		}
+		form["fields"] = fields
+		pub := write("template.publish", "publish-travel", obj{"design": form})
+		if pub["targets"].([]any)[0].(obj)["status"] != "active" {
+			t.Fatal(pub)
+		}
+		saved := write("draft.save", "save-travel", obj{"templateCode": "travel", "version": 1, "values": values})
+		path := write("instance.preview", "preview-travel", obj{"draftId": saved["draftId"], "departmentId": a.ID, "expectedRevision": 1})
+		receipt := write("instance.submit", "submit-travel", obj{"draftId": saved["draftId"], "expectedRevision": 1, "previewId": path["previewId"]})
+		contents := remote.sent.Contents
+		if len(contents) != 6 || contents[0].Value.Members[0].UserID != "first" || contents[1].Value.Rows[0].List[0].Value.Departments[0].ID != "6" || contents[1].Value.Rows[0].List[1].Value.Date.Type != "hour" || contents[4].Value.Related[0].Number != sent["externalNo"] || contents[5].Value.Bank["account_number"] != "0001234567" {
+			t.Fatal("incorrect extended submission")
+		}
+		got := read("instance.get", obj{"instanceId": receipt["instanceId"]})
+		if got["values"].(obj)["bank"].(obj)["accountNumber"] != "****4567" || strings.Contains(fmt.Sprint(got), "0001234567") {
+			t.Fatal("bank number not masked")
+		}
+		values["related"] = []any{"unavailable"}
+		other := write("draft.save", "invalid-reference", obj{"templateCode": "travel", "version": 1, "values": values})
+		if _, err := h.callWith(t, h.root, "approval.instance.preview", obj{"draftId": other["draftId"], "departmentId": a.ID, "expectedRevision": 1, "requestId": "foreign"}, "foreign", c.OriginHumanUI); err == nil {
+			t.Fatal("accepted unrelated approval")
+		}
+	})
+
+	t.Run("leave type from readback", func(t *testing.T) {
+		branch := obj{"id": "route", "when": obj{"organizationId": a.OrganizationID, "departmentId": a.ID}, "nodes": []any{obj{"selector": "account", "mode": "single", "accountId": first.id}}, "cc": []any{}}
+		form := obj{"title": "Vacation", "templateCode": "vacation", "organizationIds": []any{a.OrganizationID}, "fields": []any{obj{"key": "period", "type": "vacation", "label": "Leave", "required": true}}, "branches": []any{branch}}
+		pub := write("template.publish", "publish-vacation", obj{"design": form})
+		if pub["targets"].([]any)[0].(obj)["status"] != "active" {
+			t.Fatal(pub)
+		}
+		found := false
+		for _, raw := range read("template.available", obj{})["items"].([]any) {
+			item := raw.(obj)
+			if item["templateCode"] == "vacation" {
+				found = item["departments"].([]any)[0].(obj)["vacations"].([]any)[0].(obj)["key"] == "9"
+			}
+		}
+		if !found {
+			t.Fatal("missing channel leave types")
+		}
+		period := obj{"unit": "day", "leaveKey": "9", "begin": "2026-01-01T00:00", "end": "2026-01-01T12:00", "seconds": 86400}
+		saved := write("draft.save", "save-vacation", obj{"templateCode": "vacation", "version": 1, "values": obj{"period": period}})
+		path := write("instance.preview", "preview-vacation", obj{"draftId": saved["draftId"], "departmentId": a.ID, "expectedRevision": 1})
+		receipt := write("instance.submit", "submit-vacation", obj{"draftId": saved["draftId"], "expectedRevision": 1, "previewId": path["previewId"]})
+		data := read("instance.get", obj{"instanceId": receipt["instanceId"]})
+		if data["fields"].([]any)[0].(obj)["options"].([]any)[0].(obj)["label"] != "Annual" || remote.sent.Contents[0].Value.Vacation == nil {
+			t.Fatal("leave snapshot or submission missing")
+		}
+	})
 	t.Run("two supervisor levels", func(t *testing.T) {
 		set(a.ID, first.id)
 		next := func(id int64) {

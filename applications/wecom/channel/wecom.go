@@ -26,9 +26,16 @@ type Text struct {
 	Text string `json:"text"`
 	Lang string `json:"lang"`
 }
+type VacationList struct {
+	Item []struct {
+		ID   int64
+		Name []Text
+	}
+}
 type Template struct {
-	Name    []Text `json:"template_name"`
-	Content struct {
+	Vacations *VacationList `json:"vacation_list,omitempty"`
+	Name      []Text        `json:"template_name"`
+	Content   struct {
 		Controls []Control `json:"controls"`
 	} `json:"template_content"`
 }
@@ -84,14 +91,24 @@ func (o *Option) UnmarshalJSON(data []byte) error {
 
 // Field IDs are stable channel IDs, not display names.
 type Field struct {
-	Options     []Option
-	Placeholder []Text
-	UnPrint     bool
-	ID, Type    string
-	Title       []Text
-	Required    bool
-	DateType    string
-	Children    []Field
+	Options                             []Option
+	Placeholder                         []Text
+	UnPrint                             bool
+	ID, Type                            string
+	Title                               []Text
+	Required                            bool
+	DateType                            string
+	Tip, LinkTitle, LinkURL             string
+	Multiple, Workdays                  bool
+	Attendance, Distance, PerDaySeconds int
+	Children                            []Field
+}
+
+func bit(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func buildControls(fields []Field, inTable bool) ([]Control, error) {
@@ -120,10 +137,52 @@ func buildControls(fields []Field, inTable bool) ([]Control, error) {
 			v.Property.Type = "Money"
 		case "number":
 			v.Property.Type = "Number"
-		case "file":
+		case "file", "image":
 			v.Property.Type = "File"
-			config["file"] = map[string]int{"is_only_photo": 0}
-		case "date":
+			config["file"] = map[string]int{"is_only_photo": bit(field.Type == "image")}
+		case "member", "department":
+			v.Property.Type = "Contact"
+			mode, kind := "user", "single"
+			if field.Type == "department" {
+				mode = "department"
+			}
+			if field.Multiple {
+				kind = "multi"
+			}
+			config["contact"] = map[string]string{"mode": mode, "type": kind}
+		case "location":
+			v.Property.Type = "Location"
+			config["location"] = map[string]int{"distance": field.Distance}
+		case "related":
+			v.Property.Type = "RelatedApproval"
+		case "bank":
+			v.Property.Type = "BankAccount"
+		case "tips":
+			v.Property.Type = "Tips"
+			parts := []any{}
+			if field.Tip != "" {
+				parts = append(parts, map[string]any{"type": 1, "content": map[string]any{"plain_text": map[string]string{"content": field.Tip}}})
+			}
+			if field.LinkURL != "" {
+				parts = append(parts, map[string]any{"type": 2, "content": map[string]any{"link": map[string]string{"title": field.LinkTitle, "url": field.LinkURL}}})
+			}
+			config["tips"] = map[string]any{"tips_content": []any{map[string]any{"lang": "zh_CN", "text": map[string]any{"sub_text": parts}}}}
+		case "vacation":
+			v.Property.Type = "Vacation"
+		case "business_trip", "out", "overtime", "duration":
+			precision := field.DateType
+			if precision == "day" {
+				precision = "halfday"
+			}
+			period := map[string]any{"type": precision, "official_holiday": bit(field.Workdays), "perday_duration": field.PerDaySeconds}
+			if field.Type == "duration" {
+				v.Property.Type = "DateRange"
+				config["date_range"] = period
+			} else {
+				v.Property.Type = "Attendance"
+				config["attendance"] = map[string]any{"type": field.Attendance, "date_range": period}
+			}
+		case "date", "datetime":
 			v.Property.Type = "Date"
 			if field.DateType != "day" && field.DateType != "hour" {
 				return nil, errors.New("approval: invalid date precision")
@@ -207,13 +266,32 @@ type Content struct {
 	Value   Value  `json:"value"`
 }
 type Value struct {
-	Selector *Selector `json:"selector,omitempty"`
-	Text     string    `json:"text,omitempty"`
-	Number   string    `json:"new_number,omitempty"`
-	Money    string    `json:"new_money,omitempty"`
-	Date     *Date     `json:"date,omitempty"`
-	Files    []File    `json:"files,omitempty"`
-	Rows     []Row     `json:"children,omitempty"`
+	Members     []Member       `json:"members,omitempty"`
+	Departments []Department   `json:"departments,omitempty"`
+	Related     []Related      `json:"related_approval,omitempty"`
+	Location    map[string]any `json:"location,omitempty"`
+	Bank        map[string]any `json:"bank_account,omitempty"`
+	Range       map[string]any `json:"date_range,omitempty"`
+	Attendance  map[string]any `json:"attendance,omitempty"`
+	Vacation    map[string]any `json:"vacation,omitempty"`
+	Selector    *Selector      `json:"selector,omitempty"`
+	Text        string         `json:"text,omitempty"`
+	Number      string         `json:"new_number,omitempty"`
+	Money       string         `json:"new_money,omitempty"`
+	Date        *Date          `json:"date,omitempty"`
+	Files       []File         `json:"files,omitempty"`
+	Rows        []Row          `json:"children,omitempty"`
+}
+type Member struct {
+	UserID string `json:"userid"`
+	Name   string `json:"name"`
+}
+type Department struct {
+	ID   string `json:"openapi_id"`
+	Name string `json:"name"`
+}
+type Related struct {
+	Number string `json:"sp_no"`
 }
 type Date struct {
 	Type      string `json:"type"`

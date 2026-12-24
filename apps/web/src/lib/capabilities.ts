@@ -1466,6 +1466,37 @@ export const identityAccountOptions = (
     signal,
   );
 
+export async function approvalDepartmentOptions(
+  input: { search: string; ids: number[] },
+  signal: AbortSignal,
+) {
+  const { data } = await invoke<{
+    items: { id: number; name: string; code: string; status: string }[];
+  }>("identity.departments.read", {}, undefined, signal);
+  const search = input.search.toLowerCase();
+  return {
+    data: {
+      items: data.items
+        .filter(
+          (d) =>
+            d.status === "active" &&
+            (!input.ids.length || input.ids.includes(d.id)) &&
+            (d.name + " " + d.code).toLowerCase().includes(search),
+        )
+        .map((d) => ({ id: d.id, label: d.name, code: d.code })),
+    },
+  };
+}
+export const approvalRelatedRequests = (signal: AbortSignal) =>
+  invoke<{
+    items: {
+      instanceId: string;
+      externalNo: string;
+      title: string;
+      submissionStatus: string;
+    }[];
+  }>("approval.instance.list", {}, undefined, signal);
+
 export const approvalTemplateReferences = (
   input: {
     source: "organizations" | "departments" | "roles" | "accounts";

@@ -10,6 +10,8 @@ func designSchema() *c.Schema {
 	simple := c.Object(map[string]*c.Schema{
 		"requiredWhen": ruleSchema(), "requiredHint": c.Text(), "key": c.Text(), "label": c.Text(), "required": c.Bool(), "type": c.Enum("text", "textarea", "number", "money", "formula", "date", "datetime", "duration", "single", "multi", "member", "department", "location", "file", "image", "related", "tips", "phone", "bank", "vacation", "business_trip", "out", "overtime", "punch", "shift"),
 		"calcRole": c.Enum("quantity", "unitPrice"), "hint": c.Text(), "print": c.Bool(), "multiple": c.Bool(), "unit": c.Enum("day", "hour"), "expression": c.Text(),
+		"distance": c.Int(100, 300), "workdays": c.Bool(), "perDaySeconds": c.Int(1, 86400),
+		"linkTitle": c.Text(), "linkURL": c.Text(),
 		"options": arrayOf(c.Object(map[string]*c.Schema{"key": c.Text(), "label": c.Text()}, "key", "label")),
 	}, "key", "label", "required", "type")
 	table := c.Object(map[string]*c.Schema{

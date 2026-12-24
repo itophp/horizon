@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"horizon/applications/approval/port"
@@ -146,6 +147,9 @@ func (d applyDesign) usesRules() bool {
 }
 
 func (p Plugin) applicationFiles(ctx context.Context, db approvaldb.DBTX, actor *identity.Principal, versionID int64, design applyDesign, refs []applyFile) ([]dbgen.GovFileRow, error) {
+	if len(refs) > 6 {
+		return nil, c.Invalid("approvalFileLimit", "values", "6")
+	}
 	if len(refs) == 0 {
 		return nil, nil
 	}
@@ -175,6 +179,9 @@ func (p Plugin) applicationFiles(ctx context.Context, db approvaldb.DBTX, actor 
 		if err != nil {
 			return nil, err
 		}
+		if ref.Image && !strings.HasPrefix(row.Mime, "image/") {
+			return nil, c.Invalid("approvalPhoto", ref.Path, "")
+		}
 		b, found := bound[ref.ID]
 		if (!found && needsBinding) || (found && (b.VersionID != versionID || b.FieldKey != ref.FieldKey)) {
 			return nil, c.Invalid("contractMismatch", ref.Path, "")
@@ -192,6 +199,60 @@ type applyPlan struct {
 	submission port.Plan
 	preview    map[string]any
 	digest     string
+}
+
+// Resolve only active, visible directory entries and the applicant's own
+// accepted instances on this connection. The same checks run again at claim.
+func (p Plugin) resolveReferences(ctx context.Context, tx pgx.Tx, actor *identity.Principal, connection string, items []port.Content) error {
+	for _, item := range items {
+		if len(item.Contacts) > 0 {
+			source := "accounts"
+			if item.Kind == "department" {
+				source = "departments"
+			}
+			ids := make([]int64, len(item.Contacts))
+			for i, ref := range item.Contacts {
+				ids[i] = ref.ID
+			}
+			names := map[int64]string{}
+			for len(ids) > 0 {
+				n := min(len(ids), 200)
+				refs, err := p.Core.Identity.ReferenceOptions(ctx, source, "", ids[:n]...)
+				if err != nil {
+					return err
+				}
+				for _, ref := range refs {
+					names[ref.ID] = ref.Label
+				}
+				ids = ids[n:]
+			}
+			for i, ref := range item.Contacts {
+				if names[ref.ID] == "" {
+					return c.Invalid("approvalReference", "values", item.Kind)
+				}
+				item.Contacts[i].Name = names[ref.ID]
+			}
+		}
+		for i, id := range item.Related {
+			if !actor.Can("approval.instance.list") {
+				return c.Problem("forbidden")
+			}
+			row, err := approvaldb.New(tx).ApprovalOwnedInstance(ctx, approvaldb.ApprovalOwnedInstanceParams{TenantID: actor.TenantID, ApplicantID: actor.Account.ID, ID: id})
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			if err != nil || row.ConnectionKey != connection || row.ExternalNo.String == "" {
+				return c.Invalid("approvalReference", "values", "related")
+			}
+			item.Related[i] = row.ExternalNo.String
+		}
+		for _, row := range item.Rows {
+			if err := p.resolveReferences(ctx, tx, actor, connection, row); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (p Plugin) planApplication(ctx context.Context, tx pgx.Tx, actor *identity.Principal, req applyRequest) (applyPlan, error) {
@@ -248,6 +309,9 @@ func (p Plugin) planApplication(ctx context.Context, tx pgx.Tx, actor *identity.
 	}
 	if conn.Key() != live.ConnectionKey || conn.Revision() != live.ConfigRevision {
 		return plan, c.Problem("conflict")
+	}
+	if err = p.resolveReferences(ctx, tx, actor, live.ConnectionKey, contents); err != nil {
+		return plan, err
 	}
 	submission, err := conn.Prepare(port.Submission{CreatorID: actor.Account.ID, DepartmentID: req.DepartmentID, TemplateID: live.ExternalTemplateID, Contents: contents, Copies: path.CCAccountIDs, Title: design.Title, Nodes: path.Nodes})
 	if err != nil {

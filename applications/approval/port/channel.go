@@ -11,7 +11,9 @@ type Option struct{ Key, Label string }
 type Field struct {
 	Options                          []Option
 	Key, Label, Type, Hint, CalcRole string
-	Required                         bool
+	Required, Multiple, Workdays     bool
+	Unit, LinkTitle, LinkURL         string
+	PerDaySeconds, Distance          int
 	Print                            *bool
 	Children                         []Field
 }
@@ -22,6 +24,7 @@ type Binding struct {
 	OrganizationIDs    []int64           `json:"organizationIds"`
 	ExternalTemplateID string            `json:"externalTemplateId,omitempty"`
 	FieldIDs           map[string]string `json:"fieldIds,omitempty"`
+	Vacations          []Option          `json:"vacations,omitempty"`
 }
 
 type Attachment struct {
@@ -32,7 +35,15 @@ type Attachment struct {
 	Available bool   `json:"available"`
 }
 
+// FormState contains only server-calculated and visibility data from a
+// verified response. Display input values from the original submission.
+type FormState struct {
+	Hidden  bool
+	Seconds *int64
+	Rows    []map[string]FormState
+}
 type Detail struct {
+	Form           map[string]FormState
 	BusinessStatus string           `json:"businessStatus"`
 	ChannelStatus  int              `json:"channelStatus"`
 	SyncedAt       string           `json:"syncedAt"`
@@ -50,8 +61,39 @@ type Content struct {
 	ID, Kind, Text, Number, Money string
 	Date                          time.Time
 	Choices                       []string
+	Contacts                      []Contact
+	Related                       []string
+	Range                         *TimeRange
+	Location                      *Location
+	Bank                          *BankAccount
 	Files                         []File
 	Rows                          [][]Content
+}
+type Contact struct {
+	ID   int64
+	Name string
+}
+type TimeRange struct {
+	Begin, End                 time.Time
+	Seconds                    int64
+	Unit, LeaveKey, LeaveLabel string
+	Days                       []Day
+}
+type Day struct {
+	Date    time.Time
+	Seconds int64
+}
+type Location struct {
+	Latitude, Longitude, Title, Address string
+	Time                                int64
+}
+type BankAccount struct {
+	AccountType                        int
+	AccountName, AccountNumber, Remark string
+	Bank                               struct {
+		BankAlias, BankAliasCode, Province, City, BankBranchName, BankBranchID string
+		ProvinceCode, CityCode                                                 int
+	}
 }
 type File struct{ ID string }
 type Submission struct {

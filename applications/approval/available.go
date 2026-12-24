@@ -13,6 +13,7 @@ import (
 )
 
 type liveTemplate struct {
+	Vacations                                                      []option
 	TemplateID, VersionID, Version, OrganizationID, ConfigRevision int64
 	ConnectionKey, ExternalTemplateID                              string
 	FieldIDs                                                       map[string]string
@@ -22,9 +23,25 @@ type liveTemplate struct {
 
 type publicationBinding = port.Binding
 
+func optionList(options []option) []any {
+	out := make([]any, len(options))
+	for i, o := range options {
+		out[i] = map[string]any{"key": o.Key, "label": o.Label}
+	}
+	return out
+}
+func setVacations(fields []any, options []option) {
+	for _, raw := range fields {
+		f := raw.(map[string]any)
+		if f["type"] == "vacation" {
+			f["options"] = optionList(options)
+		}
+	}
+}
+
 func availableDefinition() c.Definition {
 	id := c.Int(1, 1<<53-1)
-	dept := c.Object(map[string]*c.Schema{"id": id, "label": c.Text(), "code": c.Text(), "parentId": id}, "id", "label")
+	dept := c.Object(map[string]*c.Schema{"vacations": arrayOf(c.Object(map[string]*c.Schema{"key": c.Text(), "label": c.Text()}, "key", "label")), "id": id, "label": c.Text(), "code": c.Text(), "parentId": id}, "id", "label")
 	draft := c.Object(map[string]*c.Schema{"draftId": c.Text(), "revision": id}, "draftId", "revision")
 	item := c.Object(map[string]*c.Schema{"id": id, "templateCode": c.Text(), "title": c.Text(), "version": id, "conditional": c.Bool(), "fields": designSchema().Properties["fields"], "departments": arrayOf(dept), "drafts": arrayOf(draft)}, "id", "templateCode", "title", "version", "fields", "departments", "drafts")
 	d := templateDefinition("available", "List current application forms for the applicant", c.Object(nil), c.Object(map[string]*c.Schema{"items": arrayOf(item)}, "items"))
@@ -66,13 +83,17 @@ func (p Plugin) liveTemplates(ctx context.Context, db approvaldb.DBTX, tenant st
 		if err != nil || conn.Key() != r.ConnectionKey || conn.Revision() != r.ConfigRevision {
 			continue
 		}
-		t := liveTemplate{TemplateID: r.TemplateID, VersionID: r.VersionID, Version: r.Version, OrganizationID: r.OrganizationID, ConfigRevision: r.ConfigRevision, ConnectionKey: r.ConnectionKey, ExternalTemplateID: b.ExternalTemplateID, FieldIDs: b.FieldIDs}
+		t := liveTemplate{TemplateID: r.TemplateID, VersionID: r.VersionID, Version: r.Version, OrganizationID: r.OrganizationID, ConfigRevision: r.ConfigRevision, ConnectionKey: r.ConnectionKey, ExternalTemplateID: b.ExternalTemplateID, FieldIDs: b.FieldIDs, Vacations: b.Vacations}
 		if err = json.Unmarshal(r.Design, &t.Design); err != nil {
 			return nil, err
 		}
+		setVacations(t.Design["fields"].([]any), b.Vacations)
 		for _, a := range assignments {
 			if a.OrganizationID == r.OrganizationID {
 				department := map[string]any{"id": a.DepartmentID, "label": a.Label, "code": a.Code}
+				if len(b.Vacations) > 0 {
+					department["vacations"] = optionList(b.Vacations)
+				}
 				if a.ParentID > 0 {
 					department["parentId"] = a.ParentID
 				}

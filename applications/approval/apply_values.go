@@ -17,11 +17,12 @@ import (
 // supplies values only, including stable row IDs for repeating table entries.
 type option = port.Option
 type applyField struct {
-	Options                    []option
-	RequiredWhen               *routing.Rule `json:"requiredWhen,omitempty"`
-	Key, Type, Label, CalcRole string
-	Required                   bool
-	Children                   []applyField
+	Options                          []option
+	RequiredWhen                     *routing.Rule `json:"requiredWhen,omitempty"`
+	Key, Type, Label, CalcRole, Unit string
+	Multiple                         bool
+	Required                         bool
+	Children                         []applyField
 }
 type applyDesign struct {
 	TemplateCode, Title string
@@ -33,14 +34,15 @@ type applyFile struct {
 	Path     string
 	FieldKey string
 	Label    string
+	Image    bool
 	Dest     *port.File
 }
 type applyEncoding struct {
-	ids      map[string]string
-	zone     *time.Location
-	complete bool
-	files    []applyFile
-	amount   big.Rat
+	ids                  map[string]string
+	zone                 *time.Location
+	complete, simulation bool
+	files                []applyFile
+	amount               big.Rat
 }
 
 func applyDecimal(raw any, money bool) (string, *big.Rat, bool) {
@@ -91,6 +93,15 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 		id := e.ids[prefix+f.Key]
 		if id == "" {
 			return nil, c.Problem("conflict")
+		}
+		if f.Type == "tips" || (e.simulation && (f.Type == "formula" || f.Type == "shift" || f.Type == "punch")) {
+			if present && raw != nil {
+				return nil, c.Invalid("contractMismatch", field, "")
+			}
+			if prefix != "" {
+				result = append(result, port.Content{ID: id, Kind: f.Type})
+			}
+			continue
 		}
 		if !present || raw == nil || raw == "" {
 			if f.Required && e.complete {
@@ -184,7 +195,7 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 					}
 				}
 			}
-		case "date":
+		case "date", "datetime":
 			if raw != nil {
 				s, ok := raw.(string)
 				if !ok {
@@ -193,13 +204,17 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 				if e.zone == nil {
 					return nil, c.Problem("unavailable")
 				}
-				dt, err := time.ParseInLocation(time.DateOnly, s, e.zone)
+				layout := time.DateOnly
+				if f.Type == "datetime" {
+					layout = "2006-01-02T15:04"
+				}
+				dt, err := time.ParseInLocation(layout, s, e.zone)
 				if err != nil {
 					return nil, invalid()
 				}
 				item.Date = dt
 			}
-		case "file":
+		case "file", "image":
 			if raw != nil {
 				ids, ok := raw.([]any)
 				if !ok {
@@ -214,7 +229,13 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 					if !ok || n < 1 || n > 1<<53-1 || float64(int64(n)) != n {
 						return nil, invalid()
 					}
-					e.files = append(e.files, applyFile{ID: int64(n), Path: fmt.Sprintf("%s[%d]", field, i), FieldKey: prefix + f.Key, Label: f.Label, Dest: &item.Files[i]})
+					e.files = append(e.files, applyFile{Image: f.Type == "image", ID: int64(n), Path: fmt.Sprintf("%s[%d]", field, i), FieldKey: prefix + f.Key, Label: f.Label, Dest: &item.Files[i]})
+				}
+			}
+		case "member", "department", "related", "location", "duration", "vacation", "business_trip", "out", "overtime", "bank":
+			if raw != nil {
+				if err := e.extended(&item, f, raw, field); err != nil {
+					return nil, err
 				}
 			}
 		case "table":

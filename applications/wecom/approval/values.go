@@ -1,0 +1,99 @@
+package approval
+
+import (
+	"horizon/applications/approval/port"
+	"horizon/applications/wecom/channel"
+	c "horizon/foundation/kernel/capability/contracts"
+	"strconv"
+)
+
+// Freeze authorized directory mappings before digesting the plan. File IDs
+// are resolved later during upload, so encode the same plan again at submit.
+type mappedContacts struct {
+	members, departments map[int64]string
+}
+
+func (m mappedContacts) resolve(conn *channel.Connection, fields []port.Content) error {
+	for _, f := range fields {
+		for _, ref := range f.Contacts {
+			if f.Kind == "member" {
+				id, err := conn.UserID(ref.ID)
+				if err != nil {
+					return c.Invalid("approvalMapping", "values", "member")
+				}
+				m.members[ref.ID] = id
+			} else {
+				id, err := conn.DepartmentID(ref.ID)
+				if err != nil {
+					return c.Invalid("approvalMapping", "values", "department")
+				}
+				m.departments[ref.ID] = strconv.FormatInt(id, 10)
+			}
+		}
+		for _, row := range f.Rows {
+			if err := m.resolve(conn, row); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (m mappedContacts) extended(f port.Content, v *channel.Value) {
+	for _, ref := range f.Contacts {
+		if f.Kind == "member" {
+			v.Members = append(v.Members, channel.Member{UserID: m.members[ref.ID], Name: ref.Name})
+		} else {
+			v.Departments = append(v.Departments, channel.Department{ID: m.departments[ref.ID], Name: ref.Name})
+		}
+	}
+	for _, no := range f.Related {
+		v.Related = append(v.Related, channel.Related{Number: no})
+	}
+	if l := f.Location; l != nil {
+		v.Location = map[string]any{"latitude": l.Latitude, "longitude": l.Longitude, "title": l.Title, "address": l.Address, "time": l.Time}
+	}
+	if b := f.Bank; b != nil {
+		bank := map[string]any{"bank_alias": b.Bank.BankAlias}
+		for k, s := range map[string]string{"bank_alias_code": b.Bank.BankAliasCode, "province": b.Bank.Province, "city": b.Bank.City, "bank_branch_name": b.Bank.BankBranchName, "bank_branch_id": b.Bank.BankBranchID} {
+			if s != "" {
+				bank[k] = s
+			}
+		}
+		if b.Bank.ProvinceCode != 0 {
+			bank["province_code"] = b.Bank.ProvinceCode
+		}
+		if b.Bank.CityCode != 0 {
+			bank["city_code"] = b.Bank.CityCode
+		}
+		v.Bank = map[string]any{"account_type": b.AccountType, "account_name": b.AccountName, "account_number": b.AccountNumber, "bank": bank, "remark": b.Remark}
+	}
+	if r := f.Range; r != nil {
+		precision := "hour"
+		if r.Unit == "day" {
+			precision = "halfday"
+		}
+		period := map[string]any{"type": precision, "new_begin": r.Begin.Unix(), "new_end": r.End.Unix()}
+		if len(r.Days) == 0 {
+			period["new_duration"] = r.Seconds
+		}
+		if f.Kind == "duration" {
+			v.Range = period
+			return
+		}
+		attendance := map[string]any{"type": attendanceTypes[f.Kind], "date_range": period}
+		if len(r.Days) > 0 {
+			days := make([]map[string]int64, len(r.Days))
+			for i, d := range r.Days {
+				days[i] = map[string]int64{"daytime": d.Date.Unix(), "duration": d.Seconds}
+			}
+			attendance["slice_info"] = map[string]any{"day_items": days}
+		}
+		if f.Kind == "vacation" {
+			option := map[string]any{"key": r.LeaveKey, "value": titleText(r.LeaveLabel)}
+			v.Vacation = map[string]any{"attendance": attendance, "selector": map[string]any{"type": "single", "options": []any{option}, "exp_type": 0}}
+		} else {
+			v.Attendance = attendance
+		}
+	}
+}

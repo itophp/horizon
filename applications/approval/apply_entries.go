@@ -20,7 +20,7 @@ const (
 func (p Plugin) applyEntries() []registry.Entry {
 	id := c.Int(1, 1<<53-1)
 	token := c.Str(1, 128)
-	values := &c.Schema{Type: "object", AdditionalProperties: true}
+	values := &c.Schema{Type: "object", AdditionalProperties: true, Confidential: true}
 	node := c.Object(map[string]*c.Schema{"name": c.Text(), "nodeId": c.Text(), "conditional": c.Bool(), "part": id, "parts": id, "mode": c.Enum("single", "any", "all"), "accountIds": arrayOf(id), "names": arrayOf(c.Text())}, "mode", "accountIds", "names")
 	previewOut := c.Object(map[string]*c.Schema{
 		"previewId": token, "draftId": token, "expectedRevision": id, "templateCode": c.Text(), "version": id,

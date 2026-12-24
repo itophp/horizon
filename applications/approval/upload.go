@@ -18,7 +18,7 @@ import (
 
 func fileField(fields []applyField, prefix, key string) bool {
 	for _, f := range fields {
-		if f.Type == "file" && prefix+f.Key == key {
+		if (f.Type == "file" || f.Type == "image") && prefix+f.Key == key {
 			return true
 		}
 		if f.Type == "table" && fileField(f.Children, prefix+f.Key+".", key) {

@@ -13,7 +13,7 @@ func TestEncodeSubmittedContent(t *testing.T) {
 		{Kind: "file", ID: "File-1", Files: []port.File{{ID: "media-file"}}},
 		{Kind: "single", ID: "Selector-1", Choices: []string{"a"}},
 	}
-	out := encode(values)
+	out := (mappedContacts{}).encode(values)
 	row := out[0].Value.Rows[0].List
 	if row[0].Value.Number != "2" || row[1].Value.Money != "6800.00" || out[1].Value.Date.Timestamp != "1767196800" || out[2].Value.Files[0].ID != "media-file" || out[3].Value.Selector.Options[0].Key != "a" {
 		t.Fatalf("unexpected submitted fields: %+v", out)

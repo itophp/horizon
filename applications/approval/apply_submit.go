@@ -111,6 +111,10 @@ func (p Plugin) claimApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.
 	snapshot["previewId"] = req.PreviewID
 	snapshot["revision"] = req.ExpectedRevision
 	snapshot["values"] = plan.draft.Values
+	snapshot["fieldIds"] = plan.live.FieldIDs
+	if len(plan.live.Vacations) > 0 {
+		snapshot["vacations"] = plan.live.Vacations
+	}
 	snapshot["submittedAt"] = time.Now().UTC()
 	snapshot["configRevision"] = plan.live.ConfigRevision
 	snapshot["externalTemplateId"] = plan.live.ExternalTemplateID

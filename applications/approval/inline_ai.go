@@ -75,7 +75,9 @@ func (f workflowFacts) projection() map[string]any {
 func suggestionFields(fields []applyField) []applyField {
 	var result []applyField
 	for _, f := range fields {
-		if f.Type == "file" {
+		switch f.Type {
+		case "text", "textarea", "money", "number", "date", "single", "multi", "table":
+		default:
 			continue
 		}
 		f.RequiredWhen = nil

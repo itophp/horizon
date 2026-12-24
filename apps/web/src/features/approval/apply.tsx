@@ -47,6 +47,9 @@ const template = z.object({
       label: z.string(),
       code: z.string().optional(),
       parentId: z.number().optional(),
+      vacations: z
+        .array(z.object({ key: z.string(), label: z.string() }))
+        .optional(),
     }),
   ),
   drafts: z
@@ -351,6 +354,7 @@ function Apply({
                           .filter(
                             (f) =>
                               f.type !== "file" &&
+                              f.type !== "image" &&
                               Object.hasOwn(proposal.values, f.key),
                           )
                           .map((f) => [f.key, proposal.values[f.key]]),
@@ -402,6 +406,31 @@ function Apply({
                     items={current.departments}
                     disabled={locked}
                     onChange={(id) => {
+                      if (department && id !== department) {
+                        const previous = current.departments.find(
+                          (d) => d.id === department,
+                        )?.vacations;
+                        const next = current.departments.find(
+                          (d) => d.id === id,
+                        )?.vacations;
+                        if (JSON.stringify(previous) !== JSON.stringify(next)) {
+                          const answers = { ...values };
+                          for (const f of current.fields) {
+                            const v = answers[f.key];
+                            if (
+                              f.type === "vacation" &&
+                              v &&
+                              typeof v === "object" &&
+                              "leaveKey" in v
+                            ) {
+                              const period = { ...v };
+                              Reflect.deleteProperty(period, "leaveKey");
+                              answers[f.key] = period;
+                            }
+                          }
+                          change(answers);
+                        }
+                      }
                       setDepartment(id || undefined);
                       setPath(undefined);
                     }}
@@ -443,13 +472,21 @@ function Apply({
                 )}
                 <ApplicationFields
                   fields={current.fields.map((f) =>
-                    evaluation.keys.includes(f.key)
+                    f.type === "vacation"
                       ? {
                           ...f,
-                          required: true,
-                          requiredHint: f.requiredHint || t("rule.requiredNow"),
+                          options:
+                            current.departments.find((d) => d.id === department)
+                              ?.vacations ?? [],
                         }
-                      : f,
+                      : evaluation.keys.includes(f.key)
+                        ? {
+                            ...f,
+                            required: true,
+                            requiredHint:
+                              f.requiredHint || t("rule.requiredNow"),
+                          }
+                        : f,
                   )}
                   values={values}
                   change={change}

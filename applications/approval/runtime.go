@@ -156,7 +156,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 	}
 
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "approval", Version: "1.3.0",
+		SchemaVersion: "3.0", ID: "approval", Version: "1.4.0",
 		Source: "builtin:approval", RuntimeCompatibility: "3.0", LabelKey: "approval:heading", Permission: ar.AuthenticatedPermission, Route: "/approval",
 		Pages: []ar.PageV3{
 			page(templateListPage, "/approval", "editor", "description", "templates", "approval.template.list", templates, create),

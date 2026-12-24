@@ -46,7 +46,7 @@ func (p Plugin) validateRules(ctx context.Context, d applyDesign) error {
 				return c.Invalid("approvalRule", path, "")
 			}
 		}
-		if field.Required && field.RequiredWhen != nil {
+		if (field.Required || field.Type == "tips") && field.RequiredWhen != nil {
 			return c.Invalid("approvalRule", path, "")
 		}
 		if err := field.RequiredWhen.Validate(path, field.Key, fields, refs); err != nil {
@@ -123,7 +123,7 @@ func (d applyDesign) requirements(f routing.Facts) []string {
 func (p Plugin) evaluateEntry() registry.Entry {
 	id := c.Int(1, 1<<53-1)
 	def := syncDefinition("draft.evaluate", "Evaluate field requirements", syncObject(map[string]*c.Schema{
-		"templateCode": c.Text(), "version": id, "departmentId": id, "values": {Type: "object", AdditionalProperties: true},
+		"templateCode": c.Text(), "version": id, "departmentId": id, "values": {Type: "object", AdditionalProperties: true, Confidential: true},
 	}), syncObject(map[string]*c.Schema{"requiredKeys": arrayOf(c.Text())}))
 	def.Entity = "approval_template_version"
 	def.Permission = "approval:apply"
@@ -161,7 +161,7 @@ func (p Plugin) evaluateEntry() registry.Entry {
 func (p Plugin) simulateEntry() registry.Entry {
 	id := c.Int(1, 1<<53-1)
 	def := templateDefinition("simulate", "Simulate conditional steps", syncObject(map[string]*c.Schema{
-		"design": designSchema(), "departmentId": id, "applicantId": id, "values": {Type: "object", AdditionalProperties: true},
+		"design": designSchema(), "departmentId": id, "applicantId": id, "values": {Type: "object", AdditionalProperties: true, Confidential: true},
 	}), syncObject(map[string]*c.Schema{"branchId": c.Text(), "indices": arrayOf(c.Int(0, 1<<53-1)), "requiredKeys": arrayOf(c.Text()), "missing": arrayOf(c.Text())}))
 	def.Permission = "approval:design"
 	return registry.Entry{Definition: def, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
@@ -193,7 +193,7 @@ func (p Plugin) simulateEntry() registry.Entry {
 		if err != nil {
 			return c.Output{}, err
 		}
-		enc := applyEncoding{ids: ids, zone: time.UTC}
+		enc := applyEncoding{ids: ids, zone: time.UTC, simulation: true}
 		if _, err = enc.encode(d.Fields, req.Values, "", "values"); err != nil {
 			return c.Output{}, err
 		}
@@ -205,7 +205,7 @@ func (p Plugin) simulateEntry() registry.Entry {
 		required := d.requirements(f)
 		missing := []string{}
 		for _, field := range d.Fields {
-			if (field.Required || slices.Contains(required, field.Key)) && routing.Empty(req.Values[field.Key]) {
+			if field.Type != "tips" && (field.Required || slices.Contains(required, field.Key)) && routing.Empty(req.Values[field.Key]) {
 				missing = append(missing, field.Key)
 			}
 		}

@@ -121,6 +121,13 @@ func syncProjection(accountID func(string) int64, raw channel.Detail, snapshot i
 		return d, "failed", channel.ErrUnavailable
 	}
 	d = syncDetail{BusinessStatus: businessStatus(raw.Status), ChannelStatus: raw.Status, SyncedAt: time.Now().UTC().Format(time.RFC3339), Media: map[string]string{}, Nodes: []map[string]any{}, Copies: []int64{}, Comments: []map[string]any{}, Files: []syncAttachment{}}
+	if len(raw.Form) > 0 {
+		var form struct{ Contents []remoteControl }
+		if json.Unmarshal(raw.Form, &form) != nil {
+			return syncDetail{}, "failed", channel.ErrUnavailable
+		}
+		d.Form = controlState(form.Contents)
+	}
 	state := "synced"
 	account := func(uid string) int64 {
 		id := accountID(uid)

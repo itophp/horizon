@@ -6,6 +6,7 @@ import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ExtendedInput, ExtendedValue, isExtended } from "./extended-fields";
 import { replaceAt, type Field } from "./design";
 
 export type Values = Record<string, unknown>;
@@ -27,31 +28,36 @@ export function ReadValues({
     <dl className="divide-y text-sm">
       {fields.map((f) => {
         const value = values[f.key];
-        if (value == null || value === "") return null;
+        if (f.type !== "tips" && (value == null || value === "")) return null;
         return (
           <div key={f.key} className="py-2">
             <dt className="text-muted-foreground">{f.label}</dt>
             <dd className="break-words whitespace-pre-wrap">
-              {f.type === "table"
-                ? rowsOf(value).map((row, i) => (
-                    <div className="my-2 rounded-lg border p-3" key={i}>
-                      <strong>{t("item", { index: i + 1 })}</strong>
-                      <ReadValues fields={f.children} values={row} />
-                    </div>
-                  ))
-                : f.type === "file" && Array.isArray(value)
-                  ? t("fileCount", { count: value.length })
-                  : f.type === "single" || f.type === "multi"
-                    ? (Array.isArray(value) ? value : [value])
-                        .map(
-                          (key) =>
-                            f.options?.find((o) => o.key === key)?.label ??
-                            t("unavailableValue"),
-                        )
-                        .join(", ")
-                    : ["string", "number"].includes(typeof value)
-                      ? String(value)
-                      : t("unavailableValue")}
+              {f.type === "table" ? (
+                rowsOf(value).map((row, i) => (
+                  <div className="my-2 rounded-lg border p-3" key={i}>
+                    <strong>{t("item", { index: i + 1 })}</strong>
+                    <ReadValues fields={f.children} values={row} />
+                  </div>
+                ))
+              ) : isExtended(f.type) ? (
+                <ExtendedValue field={f} value={value} />
+              ) : (f.type === "file" || f.type === "image") &&
+                Array.isArray(value) ? (
+                t("fileCount", { count: value.length })
+              ) : f.type === "single" || f.type === "multi" ? (
+                (Array.isArray(value) ? value : [value])
+                  .map(
+                    (key) =>
+                      f.options?.find((o) => o.key === key)?.label ??
+                      t("unavailableValue"),
+                  )
+                  .join(", ")
+              ) : ["string", "number"].includes(typeof value) ? (
+                String(value)
+              ) : (
+                t("unavailableValue")
+              )}
             </dd>
           </div>
         );
@@ -211,7 +217,19 @@ export function ApplicationFields({
               />
             </Label>
           );
-        if (f.type === "file") {
+        if (isExtended(f.type))
+          return (
+            <fieldset key={f.key} className="col-span-full min-w-0 space-y-2">
+              <legend>{title}</legend>
+              <ExtendedInput
+                field={f}
+                value={value}
+                update={update}
+                simulation={simulation}
+              />
+            </fieldset>
+          );
+        if (f.type === "file" || f.type === "image") {
           if (simulation)
             return (
               <Label key={f.key}>
@@ -229,6 +247,7 @@ export function ApplicationFields({
                 {title}
                 <Input
                   type="file"
+                  accept={f.type === "image" ? "image/*" : undefined}
                   aria-required={f.required}
                   aria-label={f.label}
                   disabled={!upload}
@@ -263,7 +282,7 @@ export function ApplicationFields({
             </div>
           );
         }
-        if (!["text", "number", "money", "date"].includes(f.type))
+        if (!["text", "number", "money", "date", "datetime"].includes(f.type))
           return (
             <p key={f.key} role="alert">
               {t("unsupported", { label: f.label })}
@@ -274,11 +293,13 @@ export function ApplicationFields({
             {title}
             <Input
               type={
-                f.type === "date"
-                  ? "date"
-                  : f.type === "number"
-                    ? "number"
-                    : "text"
+                f.type === "datetime"
+                  ? "datetime-local"
+                  : f.type === "date"
+                    ? "date"
+                    : f.type === "number"
+                      ? "number"
+                      : "text"
               }
               step={f.type === "number" ? "any" : undefined}
               inputMode={f.type === "money" ? "decimal" : undefined}

@@ -8,6 +8,8 @@ import (
 type syncDetail = port.Detail
 type syncAttachment = port.Attachment
 type instanceSnapshot struct {
+	FieldIDs           map[string]string
+	Vacations          []option
 	RequiredKeys       []string               `json:"requiredKeys,omitempty"`
 	BranchName         string                 `json:"branchName,omitempty"`
 	DepartmentID       int64                  `json:"departmentId"`

@@ -436,8 +436,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "builtin:approval",
-    version: "1.3.0",
-    digest: "26980c50da510fd752256c0edba9ef68fc767f66ab7638d8b1cb86bc3a0450bd",
+    version: "1.4.0",
+    digest: "ca6cc2e785bbb0b570c3c5a0ee90e8d31719c6c15510e6f9c01dd182ec81bf9c",
     applications: ["approval"],
     dependencies: [],
     base: false,

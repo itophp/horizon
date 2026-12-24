@@ -82,6 +82,7 @@ type plan struct {
 	values     []port.Content
 	users      map[int64]string
 	dept       int64
+	contacts   mappedContacts
 }
 
 func (v connection) Prepare(in port.Submission) (port.Plan, error) {
@@ -89,7 +90,8 @@ func (v connection) Prepare(in port.Submission) (port.Plan, error) {
 	if err != nil {
 		return nil, c.Invalid("contractMismatch", "departmentId", "")
 	}
-	s := channel.Submission{CreatorID: in.CreatorID, DepartmentID: in.DepartmentID, TemplateID: in.TemplateID, Copies: in.Copies, NotifyType: 2, Summaries: [][]channel.Text{titleText(in.Title)}}
+	title := []rune(in.Title)
+	s := channel.Submission{CreatorID: in.CreatorID, DepartmentID: in.DepartmentID, TemplateID: in.TemplateID, Copies: in.Copies, NotifyType: 2, Summaries: [][]channel.Text{titleText(string(title[:min(20, len(title))]))}}
 	ids := append([]int64{in.CreatorID}, in.Copies...)
 	for _, node := range in.Nodes {
 		ids = append(ids, node.AccountIDs...)
@@ -103,11 +105,17 @@ func (v connection) Prepare(in port.Submission) (port.Plan, error) {
 		}
 		users[id] = uid
 	}
-	return plan{v.Provider, s, in.Contents, users, dept}, nil
+	contacts := mappedContacts{members: map[int64]string{}, departments: map[int64]string{}}
+	if err := contacts.resolve(v.mapping, in.Contents); err != nil {
+		return nil, err
+	}
+	return plan{v.Provider, s, in.Contents, users, dept, contacts}, nil
 }
-func (p plan) NotifyType() int                             { return p.submission.NotifyType }
-func (p plan) DigestInput() (map[int64]string, int64, any) { return p.users, p.dept, encode(p.values) }
-func encode(fields []port.Content) []channel.Content {
+func (p plan) NotifyType() int { return p.submission.NotifyType }
+func (p plan) DigestInput() (map[int64]string, int64, any) {
+	return p.users, p.dept, p.contacts.encode(p.values)
+}
+func (m mappedContacts) encode(fields []port.Content) []channel.Content {
 	result := make([]channel.Content, 0, len(fields))
 	for _, f := range fields {
 		item := channel.Content{ID: f.ID, Control: controls[f.Kind]}
@@ -119,21 +127,26 @@ func encode(fields []port.Content) []channel.Content {
 			}
 		}
 		if !f.Date.IsZero() {
-			value.Date = &channel.Date{Type: "day", Timestamp: strconv.FormatInt(f.Date.Unix(), 10)}
+			precision := "day"
+			if f.Kind == "datetime" {
+				precision = "hour"
+			}
+			value.Date = &channel.Date{Type: precision, Timestamp: strconv.FormatInt(f.Date.Unix(), 10)}
 		}
 		for _, file := range f.Files {
 			value.Files = append(value.Files, channel.File{ID: file.ID})
 		}
 		for _, row := range f.Rows {
-			value.Rows = append(value.Rows, channel.Row{List: encode(row)})
+			value.Rows = append(value.Rows, channel.Row{List: m.encode(row)})
 		}
+		m.extended(f, &value)
 		item.Value = value
 		result = append(result, item)
 	}
 	return result
 }
 func (p plan) Submit(ctx context.Context) (string, string, string) {
-	p.submission.Contents = encode(p.values)
+	p.submission.Contents = p.contacts.encode(p.values)
 	n, err := p.Provider.Submit(ctx, p.submission)
 	switch {
 	case err == nil && strings.TrimSpace(n) != "":
