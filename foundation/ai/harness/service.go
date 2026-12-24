@@ -350,7 +350,11 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	if stampErr != nil {
 		return nil, stampErr
 	}
-	model, err := modelclient.NewChat(ctx, cfg)
+	modelCtx := ctx
+	if origin == "workbench" {
+		modelCtx = usage.WithExchangeRecording(ctx, s.Core)
+	}
+	model, err := modelclient.NewChat(modelCtx, cfg)
 	if err != nil {
 		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_model_setup"), started)
 	}

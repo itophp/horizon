@@ -88,6 +88,15 @@ func Load() (Config, error) {
 	} else if ip == nil || !ip.IsLoopback() {
 		return c, errors.New("SETTINGS_ENCRYPTION_KEY required")
 	}
+	if dir := os.Getenv("HORIZON_AI_TRACE_DIR"); dir != "" {
+		if !filepath.IsAbs(dir) {
+			return c, errors.New("HORIZON_AI_TRACE_DIR must be absolute")
+		}
+		if len(c.Governance.EncryptionKey) != 32 {
+			return c, errors.New("HORIZON_AI_TRACE_DIR requires SETTINGS_ENCRYPTION_KEY")
+		}
+		c.Governance.AITraceDir = filepath.Clean(dir)
+	}
 	if raw := os.Getenv("IAM_AUDIT_SIGNING_SEED"); raw != "" {
 		seed, err := base64.StdEncoding.DecodeString(raw)
 		if err != nil || len(seed) != ed25519.SeedSize {
@@ -186,5 +195,17 @@ func Load() (Config, error) {
 	}
 	// MAIL_* business limits are mail plugin options resolved by the
 	// deployment; the platform config no longer carries them.
+	if dir := c.Governance.AITraceDir; dir != "" {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return c, errors.New("cannot create HORIZON_AI_TRACE_DIR")
+		}
+		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+			return c, errors.New("HORIZON_AI_TRACE_DIR must point directly to a directory")
+		}
+		probe, err := os.CreateTemp(dir, ".horizon-ai-probe-*")
+		if err != nil || errors.Join(probe.Close(), os.Remove(probe.Name())) != nil {
+			return c, errors.New("HORIZON_AI_TRACE_DIR must allow file creation and deletion")
+		}
+	}
 	return c, nil
 }

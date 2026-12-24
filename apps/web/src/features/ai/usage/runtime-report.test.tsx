@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
@@ -142,6 +142,14 @@ it("uses the final period for the summary and request Providers and resets the c
   ]);
   await user.click(screen.getByRole("tab", { name: "Model requests" }));
   expect(await screen.findByText("first-page-model")).toBeVisible();
+  expect(
+    screen.getByRole("columnheader", { name: "Started at" }),
+  ).toBeVisible();
+  expect(
+    within(screen.getByRole("row", { name: /first-page-model/ })).queryByRole(
+      "button",
+    ),
+  ).toBeNull();
   await user.click(screen.getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("second-page-model")).toBeVisible();
   expect(runtimeRead).toHaveBeenCalledWith(
@@ -190,6 +198,112 @@ it("displays the report preview without starting providers or exposing actions",
   expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
   expect(runtimeRead).not.toHaveBeenCalled();
   expect(runtimeExecute).not.toHaveBeenCalled();
+});
+
+it("opens the selected run in request order, loads one exchange at a time and closes it on identity change", async () => {
+  session.permissions.push(
+    "ai.usage.breakdown",
+    "ai.usage.list",
+    "ai.usage.get",
+  );
+  const first = {
+    ...requestRow,
+    origin: "component",
+    runRef: "invocation:run-1",
+  };
+  const second = {
+    ...first,
+    id: "b99ca09b-53a1-457d-89ab-cf5c784fc993",
+    model: "second-model",
+  };
+  const call = { id: "lookup-1", name: "lookup", arguments: '{"key":"abc"}' };
+  const prompt = { role: "user", content: "Find the project" };
+  const tools = { role: "assistant", toolCalls: [call] };
+  const answer = "<img src=x>project result";
+  vi.mocked(runtimeRead).mockImplementation(async (name, input) => {
+    if (name === "ai.usage.summary")
+      return { current: totals, previous: totals, workspaceAvailable: false };
+    if (name === "ai.usage.breakdown")
+      return {
+        items: [
+          {
+            ...totals,
+            dimension: first.runRef,
+            firstAt: first.startedAt,
+            runOrigin: first.origin,
+            requests: 2,
+          },
+        ],
+      };
+    if (name === "ai.usage.list") return { items: [first, second] };
+    if (name === "ai.usage.get")
+      return input.id === first.id
+        ? {
+            ...first,
+            traceStatus: "available",
+            trace: { request: [prompt], response: [tools], partial: false },
+          }
+        : {
+            ...second,
+            traceStatus: "available",
+            trace: {
+              request: [
+                prompt,
+                tools,
+                { role: "tool", toolCallId: call.id, redacted: true },
+              ],
+              response: [{ role: "assistant", content: answer }],
+              partial: true,
+            },
+          };
+    throw new Error("Unexpected provider " + name);
+  });
+  const user = userEvent.setup();
+  const rerender = mount(
+    "/ai/usage?view=runsTab&zone=UTC&from=2026-01-01&to=2026-01-03",
+  );
+  const run = await screen.findByRole("row", { name: /Runtime component/ });
+  expect(
+    screen.getByRole("columnheader", { name: "Started at · View requests" }),
+  ).toBeVisible();
+  await user.click(within(run).getByRole("button"));
+  const request = await screen.findByRole("row", { name: /first-page-model/ });
+  expect(runtimeRead).toHaveBeenCalledWith(
+    "ai.usage.list",
+    expect.objectContaining({ runRef: first.runRef, sort: "sequence" }),
+    expect.any(AbortSignal),
+    "1.0.0",
+  );
+  expect(
+    vi.mocked(runtimeRead).mock.calls.some(([name]) => name === "ai.usage.get"),
+  ).toBe(false);
+  expect(
+    screen.getByRole("columnheader", { name: "Started at · View messages" }),
+  ).toBeVisible();
+  await user.click(within(request).getByRole("button"));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(await dialog.findByText(prompt.content)).toBeVisible();
+  expect(dialog.queryByText(call.arguments)).toBeNull();
+  await user.click(dialog.getByRole("button", { name: "Tool call · lookup" }));
+  expect(await dialog.findByText(call.arguments)).toBeVisible();
+  await user.click(dialog.getByRole("button", { name: "Next request" }));
+  expect(await dialog.findByText(answer)).toBeVisible();
+  expect(dialog.queryByRole("img")).toBeNull();
+  expect(dialog.getByText("Protected content is hidden.")).toBeVisible();
+  expect(dialog.getByText(/This record is incomplete/)).toBeVisible();
+  expect(dialog.queryByText(call.arguments)).toBeNull();
+  expect(dialog.queryByText(first.id)).toBeNull();
+  expect(dialog.getByText(second.id)).toBeVisible();
+  session.identityBindingId = "two";
+  rerender();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText(answer)).toBeNull();
+  expect(
+    vi
+      .mocked(runtimeRead)
+      .mock.calls.filter(([name]) => name === "ai.usage.get")
+      .map(([, input]) => input.id),
+  ).toEqual([first.id, second.id]);
 });
 
 it("recovers a custom date range with an invalid end date in a shared link", async () => {

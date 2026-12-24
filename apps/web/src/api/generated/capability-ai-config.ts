@@ -190,6 +190,24 @@ export type AiUsageGetOutput = {
   startedAt: string;
   status: string;
   totalTokens?: number;
+  trace?: {
+    partial: boolean;
+    request: Array<{
+      content?: string;
+      redacted?: boolean;
+      role: string;
+      toolCallId?: string;
+      toolCalls?: Array<{ arguments?: string; id?: string; name: string }>;
+    }>;
+    response: Array<{
+      content?: string;
+      redacted?: boolean;
+      role: string;
+      toolCallId?: string;
+      toolCalls?: Array<{ arguments?: string; id?: string; name: string }>;
+    }>;
+  };
+  traceStatus?: "available" | "disabled" | "missing" | "expired" | "error";
   usageStatus: "reported" | "partial" | "unknown";
   version: string;
 };

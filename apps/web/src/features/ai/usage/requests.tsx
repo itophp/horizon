@@ -2,23 +2,13 @@ import type { UsageResult } from "./usage-result";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ChevronRight } from "lucide-react";
-import { Link } from "react-router";
 import type {
   AiUsageSummaryInput,
   AiUsageListOutput,
   AiUsageGetOutput,
 } from "@/api/generated/capability-ai-config";
-import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { TablePanelComponent } from "@/features/application-runtime/protocol/admin-workbench";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { useSession } from "@/features/identity/auth";
 import { runtimeRead } from "@/lib/capabilities";
 import { useAiKey } from "../shared";
@@ -28,6 +18,7 @@ import {
   usageRateFormat,
 } from "./cache-usage";
 import { Pager, QueryState, UsageCard, usageTableProps } from "./controls";
+import { RequestSheet } from "./request-sheet";
 
 type Range = AiUsageSummaryInput;
 const pageSize = 30;
@@ -42,6 +33,7 @@ function useRequestKey() {
   const session = useSession();
   return useAiKey(
     "usage-requests",
+    session.portal ?? "",
     session.actingOrganizationId ?? 0,
     session.authorizationVersion ?? "",
   );
@@ -77,7 +69,28 @@ export function UsageRequests(props: RequestViewProps) {
   );
 }
 
-export function UsageRequestList({
+type RequestListProps = RequestViewProps & {
+  list: UsageResult<AiUsageListOutput>;
+  sort: string;
+  cursors: string[];
+  setSort: (sort: string) => void;
+  setCursors: (cursors: string[]) => void;
+};
+
+export function UsageRequestList(props: RequestListProps) {
+  const canView = useSession().permissions.includes("ai.usage.get");
+  const scope = useRequestKey();
+  return (
+    <RequestTable
+      key={JSON.stringify([scope, canView])}
+      scope={scope}
+      canView={canView}
+      {...props}
+    />
+  );
+}
+
+function RequestTable({
   base,
   formatTime,
   format,
@@ -87,20 +100,19 @@ export function UsageRequestList({
   cursors,
   setSort,
   setCursors,
-}: RequestViewProps & {
-  list: UsageResult<AiUsageListOutput>;
-  sort: string;
-  cursors: string[];
-  setSort: (sort: string) => void;
-  setCursors: (cursors: string[]) => void;
+  scope,
+  canView,
+}: RequestListProps & {
+  scope: ReturnType<typeof useRequestKey>;
+  canView: boolean;
 }) {
   const { t, i18n } = useTranslation("ai");
-  const session = useSession();
-  const key = useRequestKey();
+  const startField = canView ? "requestStart" : "firstAt";
   const [selected, setSelected] = useState<string>();
   const detail = useQuery({
-    queryKey: [...key, "detail", base, selected],
-    enabled: !!selected && session.permissions.includes("ai.usage.get"),
+    queryKey: [...scope, "detail", base, selected],
+    enabled: !!selected && canView,
+    gcTime: 0,
     queryFn: async ({ signal }) =>
       (await runtimeRead(
         "ai.usage.get",
@@ -119,7 +131,7 @@ export function UsageRequestList({
     t(`usage.origins.${value}`, { defaultValue: value || unknown });
   const status = (value: string) =>
     t(`usage.statuses.${value}`, { defaultValue: value || unknown });
-  const detailRow = detail.data;
+  const detailRow = detail.isSuccess ? detail.data : undefined;
   const detailCache = detailRow && requestCacheUsage(detailRow);
   const rows = (list.data?.items ?? []).map((row) => ({
     ...row,
@@ -152,13 +164,11 @@ export function UsageRequestList({
           }
           {...usageTableProps({
             rows,
-            openField: "firstAt",
-            onOpenRow: session.permissions.includes("ai.usage.get")
-              ? (row) => setSelected(row.id)
-              : undefined,
+            openField: startField,
+            onOpenRow: canView ? (row) => setSelected(row.id) : undefined,
             columns: [
               {
-                field: "firstAt",
+                field: startField,
                 cell: (row) => formatTime(row.startedAt),
               },
               {
@@ -209,88 +219,55 @@ export function UsageRequestList({
           </div>
         </TablePanelComponent>
       )}
-      <Sheet
-        open={!!selected}
-        onOpenChange={(open) => {
-          if (!open) setSelected(undefined);
-        }}
+      <RequestSheet
+        selected={selected}
+        onSelect={setSelected}
+        sequence={base.runRef && sort === "sequence" ? rows : []}
+        detail={detail}
       >
-        <SheetContent className="overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>{text("detail")}</SheetTitle>
-            <SheetDescription>{text("detailDescription")}</SheetDescription>
-          </SheetHeader>
-          <div className="px-4 pb-4">
-            <QueryState
-              loading={detail.isLoading}
-              error={detail.isError}
-              retry={() => void detail.refetch()}
-            />
-            {detailRow?.sessionRef && (
-              <Button
-                variant="outline"
-                className="my-3"
-                nativeButton={false}
-                render={
-                  <Link
-                    to={
-                      "/ai?" +
-                      new URLSearchParams({ session: detailRow?.sessionRef })
-                    }
-                  />
-                }
-              >
-                <ChevronRight aria-hidden />
-                {text("openRun")}
-              </Button>
-            )}
-            {detailRow && (
-              <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 text-sm">
-                {[
-                  ["requestID", detailRow.id],
-                  [
-                    "agent",
-                    agentLabel?.(detailRow.agent) ??
-                      text(detailRow.agent ? "unknown" : "unattributed"),
-                  ],
-                  ["version", detailRow.version],
-                  ["firstAt", formatTime(detailRow.startedAt)],
-                  [
-                    "finishedAt",
-                    detailRow.finishedAt
-                      ? formatTime(detailRow.finishedAt)
-                      : undefined,
-                  ],
-                  ["origin", origin(detailRow.origin)],
-                  ["scene", detailRow.scene],
-                  ["provider", detailRow.provider],
-                  ["model", detailRow.model],
-                  ["input", token(detailRow.inputTokens)],
-                  ["cached", token(detailRow.cachedTokens)],
-                  ["uncached", token(detailCache?.uncachedTokens)],
-                  ["cacheRate", rate(detailCache?.cacheRate)],
-                  ["output", token(detailRow.outputTokens)],
-                  ["total", token(detailRow.totalTokens)],
-                  ["reasoning", token(detailRow.reasoningTokens)],
-                  ["status", status(detailRow.status)],
-                  ["usageStatus", status(detailRow.usageStatus)],
-                  ["httpStatus", detailRow.httpStatus],
-                  ["runRef", detailRow.runRef],
-                  ["invocation", detailRow.invocationId],
-                  ["modelConfig", detailRow.modelConfiguration],
-                ].map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">
-                      {text(String(label))}
-                    </dt>
-                    <dd className="min-w-0 break-all">{value || unknown}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </div>
-        </SheetContent>
-      </Sheet>
+        {detailRow && (
+          <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 text-sm">
+            {[
+              ["requestID", detailRow.id],
+              [
+                "agent",
+                agentLabel?.(detailRow.agent) ??
+                  text(detailRow.agent ? "unknown" : "unattributed"),
+              ],
+              ["version", detailRow.version],
+              ["firstAt", formatTime(detailRow.startedAt)],
+              [
+                "finishedAt",
+                detailRow.finishedAt
+                  ? formatTime(detailRow.finishedAt)
+                  : undefined,
+              ],
+              ["origin", origin(detailRow.origin)],
+              ["scene", detailRow.scene],
+              ["provider", detailRow.provider],
+              ["model", detailRow.model],
+              ["input", token(detailRow.inputTokens)],
+              ["cached", token(detailRow.cachedTokens)],
+              ["uncached", token(detailCache?.uncachedTokens)],
+              ["cacheRate", rate(detailCache?.cacheRate)],
+              ["output", token(detailRow.outputTokens)],
+              ["total", token(detailRow.totalTokens)],
+              ["reasoning", token(detailRow.reasoningTokens)],
+              ["status", status(detailRow.status)],
+              ["usageStatus", status(detailRow.usageStatus)],
+              ["httpStatus", detailRow.httpStatus],
+              ["runRef", detailRow.runRef],
+              ["invocation", detailRow.invocationId],
+              ["modelConfig", detailRow.modelConfiguration],
+            ].map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-muted-foreground">{text(String(label))}</dt>
+                <dd className="min-w-0 break-all">{value || unknown}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </RequestSheet>
     </>
   );
 }

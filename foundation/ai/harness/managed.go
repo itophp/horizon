@@ -35,6 +35,9 @@ func (s *Service) ResolveConfiguredAgent(ctx context.Context, slot, ref string) 
 // GenerateRuntimeAgent executes one component action without importing a
 // workbench conversation. The component supplies only record-bound tools.
 func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuration.Agent, task, data string, image *attachment.Image, available []tool.BaseTool) (string, error) {
+	if meta, ok := gateway.CurrentInvocation(ctx); ok && meta.Origin == contracts.OriginHumanUI {
+		ctx = usage.WithExchangeRecording(ctx, s.Core)
+	}
 	return s.runComponent(ctx, profile, governance.ModelRuntimeDesign, task, data, image, available)
 }
 

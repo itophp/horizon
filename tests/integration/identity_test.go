@@ -182,6 +182,11 @@ func isolatedIAMDatabase(t *testing.T) string {
 
 func iamFixture(t *testing.T, configure ...func(*identity.Service, *pgxpool.Pool, *genidentity.AccountRecord)) (http.Handler, *pgxpool.Pool, *genidentity.AccountRecord) {
 	t.Helper()
+	return iamFixtureWithTraceDir(t, "", configure...)
+}
+
+func iamFixtureWithTraceDir(t *testing.T, traceDir string, configure ...func(*identity.Service, *pgxpool.Pool, *genidentity.AccountRecord)) (http.Handler, *pgxpool.Pool, *genidentity.AccountRecord) {
+	t.Helper()
 	ctx := t.Context()
 	dsn := isolatedIAMDatabase(t)
 	if _, err := database.Initialize(ctx, dsn, database.Options{SkipAdministrator: true}); err != nil {
@@ -202,6 +207,7 @@ func iamFixture(t *testing.T, configure ...func(*identity.Service, *pgxpool.Pool
 	}
 	core := governance.New(pool, iam, governance.Options{
 		EncryptionKey:   []byte("01234567890123456789012345678901"),
+		AITraceDir:      traceDir,
 		StorageRoot:     t.TempDir(),
 		PublicWorkspace: "tenant-a",
 	})

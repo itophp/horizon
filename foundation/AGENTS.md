@@ -35,7 +35,7 @@
 
 ## Capability-Centric 分层
 
-AI 任务 SSE 契约在 design/ai.go，传输复用既有 harness.Run 的 Principal/assistant:use/Gateway 边界；进度只允许公开阶段、能力名和状态，禁止原始工具数据与隐含推理。流式连接关闭与后台业务撤销不是同一动作。运行详情和会话历史关联业务审计时必须使用可信租户及已授权账号记录；确认后的等待状态以最新业务调用投影为准。
+AI SSE（design/ai.go）沿用 harness.Run 的 Principal/assistant:use/Gateway。进度仅含公开阶段、能力名、状态，禁工具原文与隐含推理。断流不撤销业务。详情和历史按可信租户及授权账号关联审计，确认后按最新业务调用判定等待状态。[模型收发文件](../docs/security.md#模型收发记录)加密存 30 天，仅限本人当前身份在人工详情读取。
 
 - `kernel/capability/contracts`：稳定词汇（Definition/Schema/Result/Event/Origin），不得引入存储或传输依赖。
 - `kernel/capability/registry`：进程内定义中心；启动时校验版本、Handler、工具名冲突，失败即视为部署错误。

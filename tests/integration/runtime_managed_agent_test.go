@@ -21,7 +21,7 @@ func TestRuntimeManagedAgentProjectSceneUsesPublishedBinding(t *testing.T) {
 	t.Run("batch", func(t *testing.T) { checkManagedAgentScene(t, true) })
 }
 func checkManagedAgentScene(t *testing.T, batchScene bool) {
-	handler, _, _ := iamFixture(t)
+	handler, _, _ := iamFixtureWithTraceDir(t, t.TempDir())
 	root := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	call := func(name string, input map[string]any) map[string]any {
 		t.Helper()
@@ -181,6 +181,35 @@ func checkManagedAgentScene(t *testing.T, batchScene bool) {
 	if usage["requests"] != float64(2) || usage["runs"] != float64(1) || usage["totalTokens"] != float64(34) {
 		t.Fatalf("component requests did not aggregate under the published Agent version: %v", usage)
 	}
+	usageFilter := map[string]any{
+		"from": now.Add(-time.Hour).Format(time.RFC3339Nano), "to": now.Add(time.Hour).Format(time.RFC3339Nano), "zone": "UTC",
+		"agent": agentID, "origin": "component", "sort": "sequence",
+	}
+	requests := call("ai.usage.list", usageFilter)["items"].([]any)
+	if len(requests) != 2 {
+		t.Fatalf("expected two requests in one component run, got %d", len(requests))
+	}
+	delete(usageFilter, "sort")
+	readTrace := func(item any) map[string]any {
+		t.Helper()
+		usageFilter["id"] = item.(map[string]any)["id"]
+		detail := call("ai.usage.get", usageFilter)
+		if detail["traceStatus"] != "available" {
+			t.Fatalf("component exchange unavailable: %v", detail["traceStatus"])
+		}
+		return detail["trace"].(map[string]any)
+	}
+	first, second := readTrace(requests[0]), readTrace(requests[1])
+	firstReply := first["response"].([]any)[0].(map[string]any)
+	tool := firstReply["toolCalls"].([]any)[0].(map[string]any)
+	if tool["name"] != "project_task_list" || tool["id"] != "call_list" || !strings.Contains(tool["arguments"].(string), "projectId") {
+		t.Fatal("the first request must show the tool call")
+	}
+	received, err := json.Marshal(second)
+	if err != nil || !strings.Contains(string(received), "One task is awaiting approval.") || !strings.Contains(string(received), "call_list") ||
+		strings.Contains(string(received), inScope) || strings.Contains(string(received), "Published version one") || strings.Contains(string(received), "fixture-only-key") {
+		t.Fatal("expected the follow-up response without protected context or tool result")
+	}
 
 	if !batchScene {
 		return
@@ -221,6 +250,16 @@ func checkManagedAgentScene(t *testing.T, batchScene bool) {
 	results := call("application.runtime.tableColumns.generate", target)["results"].([]any)
 	if len(results) != 2 || results[0].(map[string]any)["value"] != "First" || results[1].(map[string]any)["agentRef"] != ref || modelCalls.Load() != 5 {
 		t.Fatal(results, modelCalls.Load())
+	}
+	delete(usageFilter, "id")
+	usageFilter["scene"] = "projects/project.list/project-list/personal/summary"
+	column := call("ai.usage.list", usageFilter)["items"].([]any)
+	if len(column) != 1 {
+		t.Fatalf("expected one personal column request, got %d", len(column))
+	}
+	data, err := json.Marshal(readTrace(column[0]))
+	if err != nil || !strings.Contains(string(data), "Managed Agent scene") || !strings.Contains(string(data), "First") {
+		t.Fatal("missing personal column input or reply")
 	}
 }
 
