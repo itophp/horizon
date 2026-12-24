@@ -229,6 +229,10 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	if !definition.AllowsOrigin(request.Origin) {
 		return nil, contracts.Problem("forbidden")
 	}
+	if modelContext(ctx) && slices.Contains(definition.Tags, contracts.TagPrivateContext) &&
+		(!definition.ReadOnly || task.ContextRead != definition.Key() || task.RunID <= 0 || task.TenantID != p.TenantID || task.AccountID != p.Account.ID || task.IdentityBindingID != p.IdentityBindingID) {
+		return nil, contracts.Problem("forbidden")
+	}
 	if err = checkInputAccess(p, definition, request.Input); err != nil {
 		return nil, err
 	}
@@ -791,7 +795,7 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 
 func (g *Gateway) allowsAgent(p *identity.Principal, caller contracts.Caller, d contracts.Definition) bool {
 	return !p.IsAnonymous() && !p.IsDedicatedWorker() && d.AllowsOrigin(contracts.OriginAgent) &&
-		!slices.Contains(d.Tags, "durable-system") &&
+		!slices.Contains(d.Tags, contracts.TagPrivateContext) && !slices.Contains(d.Tags, "durable-system") &&
 		(!slices.Contains(d.Tags, identity.PlatformOperatorTag) || (g.identity != nil && g.identity.IsPlatformOperator(p))) &&
 		policy.Admit(d, caller, contracts.OriginAgent).Allowed
 }

@@ -61,7 +61,6 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 
 		// Application-domain wiring for platform services; see the
 		// Registration field docs. The names are deployment composition data.
-		MemoryActivityPages:    []string{"projects"},
 		MemoryProjectWrite:     "project.update",
 		MemoryProjectAuthority: "project.get@1.0.0",
 		MemoryEntityScopes: []app.MemoryEntityScope{{

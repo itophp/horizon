@@ -36,7 +36,6 @@ func NewObserver(pool *pgxpool.Pool) *Observer {
 }
 
 var observationPolicy = canonical.Policy{
-	"activity.http.completed":      {"method": {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "OTHER"}, "status": {"1xx", "2xx", "3xx", "4xx", "5xx"}, "duration": {"lt100ms", "lt1s", "gte1s"}},
 	"system.exception.detected":    {"kind": {"panic", "http_5xx", "workflow_node"}},
 	"capability.invocation.denied": {"reason": {"origin", "permission", "policy"}},
 	"workflow.node.started":        {"kind": {"capability", "agent"}},

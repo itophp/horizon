@@ -92,7 +92,6 @@ var permissionGroups = map[string][]string{
 	"mail:send":               {"mail.delivery.cancel", "mail.delivery.retry", "mail.message.send", "mail.message.suggest-draft"},
 	"mail:sync":               {"mail.inbox.imap.sync", "mail.inbox.sync", "mail.outbound.process"},
 	"mcp:revoke":              {"mcp.audit.list", "mcp.token.admin_revoke", "mcp.token.revoke", "mcp.token.rotate"},
-	"memory:collect":          {"memory.activity.collect"},
 	"memory:manage":           {"memory.policy.list", "memory.policy.set"},
 	"memory:read":             {"memory.entity.data.get", "memory.entity.data.list", "memory.entity.data.sources", "memory.entity.get", "memory.entity.list", "memory.entity.sources", "memory.event.list", "memory.group.get", "memory.group.list", "memory.group.sources", "memory.item.get", "memory.item.list", "memory.item.sources", "memory.project.data.events", "memory.project.data.get", "memory.project.data.list", "memory.project.data.sources", "memory.project.events", "memory.project.get", "memory.project.list", "memory.project.sources"},
 	"memory:replay":           {"memory.ingestion.failures", "memory.ingestion.replay", "memory.ingestion.replay_range"},

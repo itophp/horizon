@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 )
@@ -27,6 +28,13 @@ type Attribution struct {
 
 type attributionKey struct{}
 type recorderKey struct{}
+type exchangeKey struct{}
+
+// WithExchangeRecording opts a model client into file recording. Other clients
+// sharing the metering transport (e.g. background jobs) remain metadata-only.
+func WithExchangeRecording(ctx context.Context, core *governance.Core) context.Context {
+	return context.WithValue(ctx, exchangeKey{}, core)
+}
 
 func WithAttribution(ctx context.Context, value Attribution) context.Context {
 	return context.WithValue(ctx, attributionKey{}, value)
@@ -102,7 +110,21 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		ModelConfiguration: t.configuration, StartedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
 	}
 	write(ctx, func(ctx context.Context) error { return q.AIModelUsageStart(ctx, record) })
+	var capture *exchangeCapture
+	core, _ := t.fallback.Value(exchangeKey{}).(*governance.Core)
+	if core != nil && core.Options.AITraceDir != "" && p.MachineCredentialID() == "" &&
+		(attr.Origin == "workbench" || attr.Origin == "component") {
+		capture = newExchange(req)
+	}
 	finish := func(status string, code int, counts counters) {
+		finishedAt := time.Now()
+		if capture != nil {
+			value := capture.result()
+			value.Partial = value.Partial || status != "succeeded"
+			if err := saveExchange(core, record, value); err != nil {
+				slog.Error("AI exchange write failed", "request_id", id.String())
+			}
+		}
 		write(ctx, func(ctx context.Context) error {
 			return q.AIModelUsageFinish(ctx, dbgen.AIModelUsageFinishParams{
 				ID: id, TenantID: record.TenantID, AccountID: record.AccountID, DepartmentID: record.DepartmentID,
@@ -110,7 +132,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 				Agent: record.Agent, AgentVersion: record.AgentVersion, Origin: record.Origin, Scene: record.Scene,
 				RunRef: record.RunRef, SessionRef: record.SessionRef, InvocationID: record.InvocationID, Provider: record.Provider, Model: actualModel(counts.model, record.Model),
 				ModelConfiguration: record.ModelConfiguration, StartedAt: record.StartedAt,
-				Status: status, FinishedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+				Status: status, FinishedAt: pgtype.Timestamptz{Time: finishedAt, Valid: true},
 				HttpStatus:  pgtype.Int4{Int32: int32(code), Valid: code > 0},
 				InputTokens: counts.input, OutputTokens: counts.output, TotalTokens: counts.total,
 				CachedTokens: counts.cached, ReasoningTokens: counts.reasoning,
@@ -126,7 +148,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		finish(status, 0, counters{})
 		return response, err
 	}
-	body := &usageBody{ReadCloser: response.Body, ctx: ctx, statusCode: response.StatusCode, finish: finish,
+	body := &usageBody{ReadCloser: response.Body, ctx: ctx, statusCode: response.StatusCode, finish: finish, capture: capture,
 		stream: strings.Contains(response.Header.Get("Content-Type"), "text/event-stream")}
 	response.Body = body
 	return response, nil
@@ -197,7 +219,8 @@ const maxJSON = 4 << 20
 const maxStreamLine = 512 << 10
 
 type usageBody struct {
-	model string
+	model   string
+	capture *exchangeCapture
 	io.ReadCloser
 	ctx                                    context.Context
 	finish                                 func(string, int, counters)
@@ -235,6 +258,9 @@ func (b *usageBody) consume(payload []byte) {
 			b.buf = append(b.buf, payload...)
 		} else {
 			b.overflow, b.buf = true, nil
+			if b.capture != nil {
+				b.capture.partial = true
+			}
 		}
 		return
 	}
@@ -244,6 +270,9 @@ func (b *usageBody) consume(payload []byte) {
 			b.buf = append(b.buf, line...)
 		} else {
 			b.overflow, b.buf = true, nil
+			if b.capture != nil {
+				b.capture.partial = true
+			}
 		}
 		if !end {
 			return
@@ -275,6 +304,9 @@ func (b *usageBody) parse(payload []byte) {
 		} `json:"response"`
 	}
 	if json.Unmarshal(payload, &envelope) != nil {
+		if b.capture != nil {
+			b.capture.partial = true
+		}
 		return
 	}
 	if envelope.Model != "" {
@@ -288,6 +320,9 @@ func (b *usageBody) parse(payload []byte) {
 	}
 	if envelope.Type == "response.failed" || envelope.Type == "error" || envelope.Status == "failed" || (len(envelope.Error) > 0 && !bytes.Equal(envelope.Error, []byte("null"))) {
 		b.invalid = true
+	}
+	if b.capture != nil && !b.invalid && b.statusCode >= 200 && b.statusCode < 300 {
+		b.capture.consume(payload)
 	}
 	if envelope.Usage != nil {
 		b.counts = envelope.Usage.counters()

@@ -18,7 +18,7 @@ func groupDefinitions() []contracts.Definition {
 	scopeType := &contracts.Schema{Type: "string", Enum: []string{"department", "organization"}}
 	scopeID := contracts.Int(1, 1<<53)
 	partition := &contracts.Schema{Type: "string", Enum: []string{"agent", "activity", "exception", "business", "knowledge", "execution"}}
-	create := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "partition": partition, "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "scopeType", "scopeId", "partition", "memoryType", "title", "summary")
+	create := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "partition": writablePartition(), "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "scopeType", "scopeId", "partition", "memoryType", "title", "summary")
 	addValiditySchema(create)
 	list := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "partition": partition, "beforeId": contracts.Int(0, 1<<53), "limit": contracts.Int(1, 100)}, "scopeType", "scopeId")
 	addListFilterSchema(list)
@@ -65,6 +65,30 @@ type groupScope struct {
 	kind, id    string
 }
 
+// RecallMemberships selects candidate scope IDs only. Each group read still
+// requires its own Gateway authorization and permanent resource scope.
+func (m *Module) RecallMemberships(ctx context.Context, p *identity.Principal) (identity.Scope, error) {
+	return membershipScope(ctx, dbgen.New(m.pool), p)
+}
+
+func membershipScope(ctx context.Context, q *dbgen.Queries, p *identity.Principal) (identity.Scope, error) {
+	rows, err := q.MemoryMemberships(ctx, dbgen.MemoryMembershipsParams{
+		TenantID: p.TenantID, AccountID: p.Account.ID, ActingOrg: p.ActingOrganization.OrganizationID,
+	})
+	if err != nil {
+		return identity.Scope{}, err
+	}
+	scope := identity.Scope{TenantID: p.TenantID}
+	for _, row := range rows {
+		scope.DeptIDs = append(scope.DeptIDs, row.DepartmentID)
+		// The query groups memberships by organization.
+		if len(scope.OrgIDs) == 0 || scope.OrgIDs[len(scope.OrgIDs)-1] != row.OrganizationID {
+			scope.OrgIDs = append(scope.OrgIDs, row.OrganizationID)
+		}
+	}
+	return scope, nil
+}
+
 func (m *Module) groupScope(ctx context.Context, tx pgx.Tx, p *identity.Principal, in contracts.Input, write bool) (groupScope, error) {
 	if m.identity == nil {
 		return groupScope{}, contracts.Problem("unavailable")
@@ -90,13 +114,25 @@ func (m *Module) groupScope(ctx context.Context, tx pgx.Tx, p *identity.Principa
 		}
 		return m.identity.ScopeFor(ctx, p, permission, true)
 	}
-	read, err := resolve(resource + ":read")
+	read, err := resolve("identity." + resource + ".read")
 	if err != nil {
 		return groupScope{}, err
 	}
+	if isRecall(ctx) && read.All {
+		members, err := m.RecallMemberships(ctx, p)
+		if err != nil {
+			return groupScope{}, err
+		}
+		read.All = false
+		if kind == "department" {
+			read.DeptIDs = members.DeptIDs
+		} else {
+			read.OrgIDs = members.OrgIDs
+		}
+	}
 	allowed := read
 	if write {
-		allowed, err = resolve(resource + ":update")
+		allowed, err = resolve("identity." + kind + ".update")
 		if err != nil {
 			return groupScope{}, err
 		}
@@ -123,10 +159,10 @@ func (m *Module) readGroup(ctx context.Context, name string, in contracts.Input)
 		return contracts.Output{}, err
 	}
 	q := dbgen.New(m.pool)
-	base := dbgen.MemoryGetGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: valueInt(in["id"]), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID}
+	base := dbgen.MemoryLockGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: valueInt(in["id"]), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID}
 	op := strings.Replace(name, "memory.entity.data.", "memory.group.", 1)
 	if op == "memory.group.get" || op == "memory.group.sources" {
-		row, err := q.MemoryGetGroup(ctx, base)
+		row, err := q.MemoryGetGroup(ctx, dbgen.MemoryGetGroupParams{RecallOnly: isRecall(ctx), TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: base.ID, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contracts.Output{}, contracts.Problem("not_found")
 		}
@@ -158,7 +194,7 @@ func (m *Module) readGroup(ctx context.Context, name string, in contracts.Input)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := q.MemoryListGroup(ctx, dbgen.MemoryListGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, OwnerFilter: valueInt(in["ownerId"]), PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
+	rows, err := q.MemoryListGroup(ctx, dbgen.MemoryListGroupParams{RecallOnly: isRecall(ctx), TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, OwnerFilter: valueInt(in["ownerId"]), PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -190,7 +226,7 @@ func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in cont
 	}
 	id, version := valueInt(in["id"]), valueInt(in["version"])
 	status := "active"
-	base := dbgen.MemoryGetGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: id, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID}
+	base := dbgen.MemoryLockGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: id, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID}
 	op := strings.Replace(name, "memory.entity.data.", "memory.group.", 1)
 	if op == "memory.group.create" {
 		partition, _ := in["partition"].(string)
@@ -201,7 +237,7 @@ func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in cont
 		if err != nil {
 			return contracts.Output{}, err
 		}
-		row, err := q.MemoryCreateGroup(ctx, dbgen.MemoryCreateGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, OwnerID: p.Account.ID, Partition: partition, MemoryType: kind, Title: title, Summary: summary, ValidFrom: from, ValidTo: to, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
+		row, err := q.MemoryCreateGroup(ctx, dbgen.MemoryCreateGroupParams{VerificationStatus: verification(in), TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, OwnerID: p.Account.ID, Partition: partition, MemoryType: kind, Title: title, Summary: summary, ValidFrom: from, ValidTo: to, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contracts.Output{}, contracts.Problem("not_found")
 		}
@@ -219,7 +255,7 @@ func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in cont
 			}
 		}
 	} else {
-		old, err := q.MemoryLockGroup(ctx, dbgen.MemoryLockGroupParams(base))
+		old, err := q.MemoryLockGroup(ctx, base)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contracts.Output{}, contracts.Problem("not_found")
 		}
@@ -244,7 +280,7 @@ func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in cont
 			}
 			title, _ := in["title"].(string)
 			summary, _ := in["summary"].(string)
-			count, err = q.MemoryCorrectGroup(ctx, dbgen.MemoryCorrectGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: id, Version: version, Title: title, Summary: summary, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
+			count, err = q.MemoryCorrectGroup(ctx, dbgen.MemoryCorrectGroupParams{VerificationStatus: verification(in), TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: id, Version: version, Title: title, Summary: summary, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
 		case "memory.group.archive":
 			status = "archived"
 			count, err = q.MemoryArchiveGroup(ctx, dbgen.MemoryArchiveGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: id, Version: version, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})

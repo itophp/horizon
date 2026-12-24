@@ -38,6 +38,7 @@ import (
 // projectHarness drives the project module straight through the gateway, so the
 // authorization, idempotency and outbox behaviour is the same as a page call.
 type projectHarness struct {
+	entries     []registry.Entry
 	pool        *pgxpool.Pool
 	gw          *gateway.Gateway
 	iam         *identity.Service
@@ -76,7 +77,8 @@ func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service
 	}
 	registration := deployment.WithPlugins(core, plugins)
 	engine := orchestration.NewWithGraphs(core, registration.WorkflowDefinitions(), registration.Graphs)
-	catalog := registry.New((app.CapabilityModules{Core: core, Registration: registration, Orchestration: engine}).Entries())
+	entries := (app.CapabilityModules{Core: core, Registration: registration, Orchestration: engine}).Entries()
+	catalog := registry.New(entries)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +103,7 @@ func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service
 		t.Fatal(err)
 	}
 	return &projectHarness{
-		pool: pool, gw: g, iam: iam, engine: engine,
+		pool: pool, gw: g, iam: iam, engine: engine, entries: entries,
 		root:        projectActor{name: "root", id: rootAccount.ID, ctx: identity.WithPrincipal(context.Background(), root)},
 		rootAccount: rootAccount,
 	}

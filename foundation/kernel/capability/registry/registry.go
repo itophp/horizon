@@ -177,7 +177,7 @@ func (r *Registry) discover(caller contracts.Caller, include func(contracts.Defi
 // restrictions remain enforced by the Gateway even if a caller knows a name.
 func (r *Registry) DiscoverAutomated(caller contracts.Caller) []contracts.Definition {
 	return r.discover(caller, func(d contracts.Definition) bool {
-		return d.AllowsOrigin(contracts.OriginAgent) && !d.AllowsAnonymous() &&
+		return d.AllowsOrigin(contracts.OriginAgent) && !d.AllowsAnonymous() && !slices.Contains(d.Tags, contracts.TagPrivateContext) &&
 			!slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only")
 	})
 }

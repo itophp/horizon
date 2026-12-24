@@ -116,19 +116,23 @@ func DefaultTableColumnPolicy(component *ComponentSpec, provider *Provider, defi
 	return policy
 }
 
-// DefaultTableColumnAI uses only displayed fields from the projected schema of
+// DefaultTableColumnAI uses the authorized row key or displayed scalar fields from
 // the table's own read provider. The executor replays that provider for the row.
 func DefaultTableColumnAI(component *ComponentSpec, provider *Provider, definition contracts.Definition, fields map[string]string) *TableColumnAI {
 	if provider == nil || provider.ID == "" || (provider.Adapter != "" && provider.Adapter != "capability") ||
-		!definition.ReadOnly || definition.Input == nil || len(fields) == 0 {
+		!definition.ReadOnly || definition.Input == nil {
 		return nil
 	}
 	row := defaultTableRowSchema(component, provider, definition)
 	if row == nil || !columnID(row.Properties[provider.KeyField]) {
 		return nil
 	}
+	// A row with no displayed scalar fields still has an authorized key.
+	// Never substitute arbitrary fields from the provider's raw output.
 	names := slices.Sorted(maps.Keys(fields))
-	names = names[:min(len(names), 20)]
+	if len(names) == 0 {
+		names = []string{provider.KeyField}
+	}
 	if validateTableAIFields(names, row, row, definition, definition) != nil {
 		return nil
 	}
@@ -325,7 +329,7 @@ func validateTableAIFields(fields []string, rowSchema, listRow *contracts.Schema
 		}
 		checked[field] = true
 	}
-	if len(checked) == 0 || len(checked) > 20 {
+	if len(checked) == 0 {
 		return fmt.Errorf("invalid AI column input field count")
 	}
 	return nil

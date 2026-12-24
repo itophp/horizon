@@ -897,10 +897,9 @@
   },
   "errors": {
     "business": {
-      "runtime_ai_column": "AI columns require an enabled AI policy, a prompt, source fields, and text or label output. Remove any formula.",
-      "runtime_ai_fields": "Choose each AI column field once from the fields allowed by the table.",
+      "runtime_ai_column": "Enter a prompt and choose text or label output for the AI column. Remove any formula.",
       "runtime_ai_labels": "Label output requires at least two labels. Text output cannot include labels.",
-      "runtime_ai_source": "The current record contains none of the source fields configured for this AI column.",
+      "runtime_ai_source": "No authorized fields are available for this record.",
       "runtime_analysis_config": "The component's AI analysis scenario configuration could not be read.",
       "runtime_analysis_output": "The analysis result must include a nonempty summary. Table analyses also require a label.",
       "runtime_assembly": "The application definition is incompatible with its component, capability, or application dependencies.",
@@ -1039,6 +1038,7 @@
     "withReference": "{{message}} Reference {{reference}}.",
     "reportedCode": "The operation failed with code {{code}}.",
     "issue": {
+      "runtime_ai_tool_record": "The Agent must use a record ID from the selected rows. Try generating again.",
       "runtime_ai_records": "Record IDs must match the selected rows exactly.",
       "safeInteger": "{{field}} must be an integer within the safe numeric range.",
       "scheduleWindow": "Choose a valid local time for {{field}}, more than one minute and at most 365 days from now.",
@@ -1082,6 +1082,7 @@
       "agent_tool_unavailable": "The requested tool is unavailable for this agent.",
       "agent_binding_slot": "Use a component, event, or automation binding with its target identifier.",
       "agent_bindings_full": "The maximum of {{constraint}} agent bindings has been reached.",
+      "memory_confirmation_conflict": "This content is already confirmed or the partition is paused.",
       "page_id_pair": "Supply both the application ID and the page ID for page context.",
       "page_entity_unknown": "The entity in the page context is unavailable.",
       "question_or_attachment": "Enter a question or attach a file.",

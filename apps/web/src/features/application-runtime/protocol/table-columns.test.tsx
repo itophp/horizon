@@ -84,10 +84,12 @@ function show(
   canManageGlobal: boolean,
   explicit = true,
   servedPolicy: ApplicationRuntimeTableColumnsReadOutput["policy"] = policy,
+  canSuggest = true,
 ) {
   const snapshot: ApplicationRuntimeTableColumnsReadOutput = {
     canManageGlobal,
     canGenerate: true,
+    canSuggest,
     policy: servedPolicy,
     global: {
       revision: 3,
@@ -98,7 +100,6 @@ function show(
           name: "Risk",
           kind: "ai",
           output: "label",
-          fields: ["title"],
           prompt: "Evaluate risk",
           labels: ["High", "Low"],
           unavailable: false,
@@ -185,7 +186,7 @@ it("shows Manage columns while loading and uses the default server policy withou
   );
 });
 
-it("keeps both add actions visible when the server cannot read AI input fields", async () => {
+it("adds and saves an Agent column without a configured single-record source", async () => {
   const user = userEvent.setup();
   show(false, false, { hideable: ["title"], formula: { id: "integer" } });
   await screen.findByText("54");
@@ -194,17 +195,155 @@ it("keeps both add actions visible when the server cannot read AI input fields",
   expect(
     dialog.getByRole("button", { name: "Add formula column" }),
   ).toBeEnabled();
-  expect(dialog.getByRole("button", { name: "Add AI column" })).toBeDisabled();
-  expect(
-    dialog.getByRole("button", { name: "Add AI column" }),
-  ).toHaveAccessibleDescription(
-    "AI columns need a table data source that can read each row.",
+  const addAI = dialog.getByRole("button", { name: "Add AI column" });
+  expect(addAI).toBeEnabled();
+  await user.click(addAI);
+  expect(dialog.getByRole("combobox", { name: "Agent" })).toBeEnabled();
+  await user.type(
+    dialog.getByRole("textbox", { name: "Column name" }),
+    "Health",
   );
+  await user.type(
+    dialog.getByRole("textbox", { name: "Prompt" }),
+    "Check progress",
+  );
+  await user.click(dialog.getByRole("button", { name: "Save columns" }));
+  const saved = JSON.parse(JSON.stringify(api.save.mock.calls[0][1].columns));
+  expect(saved.at(-1)).toEqual({
+    id: expect.any(String),
+    kind: "ai",
+    name: "Health",
+    output: "text",
+    prompt: "Check progress",
+  });
 });
 
 beforeEach(async () => {
   vi.clearAllMocks();
   await changeLanguage("en");
+});
+
+const columnDraft = {
+  status: "succeeded",
+  invocationId: "column-draft",
+  data: {
+    suggestions: [
+      { field: "name", value: "Delivery risk" },
+      { field: "output", value: "label" },
+      { field: "prompt", value: "Assess risk from status" },
+      { field: "labels", value: "High\nLow" },
+    ],
+  },
+};
+
+async function startDraft() {
+  const user = userEvent.setup();
+  await screen.findByText("54");
+  await user.click(screen.getByRole("button", { name: "Manage columns" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.click(dialog.getByRole("button", { name: "Add AI column" }));
+  await user.click(
+    dialog.getByRole("button", { name: "Fill column settings with AI" }),
+  );
+  const generate = dialog.getByRole("button", { name: "Generate with AI" });
+  expect(generate).toBeDisabled();
+  await user.type(
+    dialog.getByRole("textbox", {
+      name: "Describe what this column should show",
+    }),
+    "Classify delivery risk",
+  );
+  await user.click(generate);
+  return { user, dialog };
+}
+
+it("fills only the active AI draft and saves the reviewed settings on demand", async () => {
+  show(false);
+  api.execute.mockResolvedValueOnce(columnDraft);
+  const { user, dialog } = await startDraft();
+  expect(api.execute).toHaveBeenCalledWith(
+    "application.runtime.tableColumns.suggest",
+    "1.0.0",
+    { ...target, sourceText: "Classify delivery risk", locale: "en" },
+    expect.any(String),
+    expect.any(String),
+  );
+  expect(await dialog.findByDisplayValue("Delivery risk")).toBeVisible();
+  expect(
+    dialog.getByRole("combobox", { name: "Output type" }),
+  ).toHaveTextContent("Label");
+  expect(dialog.getByRole("textbox", { name: /Allowed labels/ })).toHaveValue(
+    "High\nLow",
+  );
+  expect(api.save).not.toHaveBeenCalled();
+  await user.type(dialog.getByRole("textbox", { name: "Prompt" }), " only");
+  await user.click(dialog.getByRole("button", { name: "Save columns" }));
+  expect(api.save.mock.calls[0][1].columns.at(-1)).toEqual({
+    id: expect.any(String),
+    kind: "ai",
+    name: "Delivery risk",
+    output: "label",
+    prompt: "Assess risk from status only",
+    labels: ["High", "Low"],
+  });
+});
+
+it("preserves edits made during generation and discards suggestions on column switch", async () => {
+  show(false);
+  let complete!: (draft: typeof columnDraft) => void;
+  api.execute.mockReturnValueOnce(
+    new Promise((resolve) => {
+      complete = resolve;
+    }),
+  );
+  const { user, dialog } = await startDraft();
+  const name = dialog.getByRole("textbox", { name: "Column name" });
+  await user.type(name, "My column");
+  complete(columnDraft);
+  await dialog.findByText(/Suggested.*Delivery risk/i);
+  expect(name).toHaveValue("My column");
+  await user.click(dialog.getByRole("button", { name: "Add AI column" }));
+  expect(dialog.getByRole("textbox", { name: "Column name" })).toHaveValue("");
+  expect(
+    dialog.queryByText(/Suggested.*Delivery risk/i),
+  ).not.toBeInTheDocument();
+});
+
+it("leaves manual column editing available without assistant access", async () => {
+  show(false, true, policy, false);
+  const user = userEvent.setup();
+  await screen.findByText("54");
+  await user.click(screen.getByRole("button", { name: "Manage columns" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.click(dialog.getByRole("button", { name: "Add AI column" }));
+  expect(
+    dialog.queryByRole("button", { name: "Fill column settings with AI" }),
+  ).toBeNull();
+  expect(dialog.getByRole("textbox", { name: "Prompt" })).toBeEnabled();
+});
+
+it("can retry a failed draft and fill a text column without a row provider", async () => {
+  show(false, false, { hideable: ["title"], formula: { title: "string" } });
+  api.execute.mockRejectedValueOnce(new Error("unavailable"));
+  const { user, dialog } = await startDraft();
+  expect(
+    await dialog.findByText("AI request failed. Try again."),
+  ).toBeVisible();
+  expect(dialog.getByRole("textbox", { name: "Column name" })).toHaveValue("");
+  api.execute.mockResolvedValueOnce({
+    status: "succeeded",
+    data: {
+      suggestions: [
+        { field: "name", value: "Risk summary" },
+        { field: "output", value: "text" },
+        { field: "prompt", value: "Summarize risks in one sentence" },
+      ],
+    },
+  });
+  await user.click(dialog.getByRole("button", { name: "Generate with AI" }));
+  expect(await dialog.findByDisplayValue("Risk summary")).toBeVisible();
+  expect(dialog.queryByRole("textbox", { name: /Allowed labels/ })).toBeNull();
+  expect(api.save).not.toHaveBeenCalled();
 });
 
 it("evaluates formula columns and sends the selected identifiers for AI generation", async () => {
@@ -328,13 +467,11 @@ it("submits the whole custom column selection once and scopes feedback to the re
       ],
     },
   });
-  await userEvent
-    .setup()
-    .click(
-      await screen.findByRole("button", {
-        name: "Generate for 2 selected rows",
-      }),
-    );
+  await userEvent.setup().click(
+    await screen.findByRole("button", {
+      name: "Generate for 2 selected rows",
+    }),
+  );
   expect(await screen.findByText("High")).toBeInTheDocument();
   expect(api.execute).toHaveBeenCalledTimes(1);
   expect(api.execute).toHaveBeenCalledWith(
@@ -350,4 +487,40 @@ it("submits the whole custom column selection once and scopes feedback to the re
     expect.any(String),
     "1.0.0",
   );
+  const user = userEvent.setup();
+  expect(screen.getByText("2 generated · 0 failed · 0 skipped")).toBeVisible();
+  api.execute.mockResolvedValueOnce({
+    status: "failed",
+    errorCode: "forbidden",
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Generate again for Risk" }),
+  );
+  expect(
+    await screen.findByText("1 generated · 1 failed · 0 skipped"),
+  ).toBeVisible();
+  expect(screen.getByText(i18n.t("admin:errors.forbidden"))).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Generate for Risk" }));
+  expect(
+    await screen.findByText("2 generated · 0 failed · 0 skipped"),
+  ).toBeVisible();
+  expect(screen.queryByText(i18n.t("admin:errors.forbidden"))).toBeNull();
+});
+
+it("distinguishes an invalid Agent record from a permission failure", async () => {
+  show(false);
+  api.execute.mockResolvedValueOnce({
+    status: "failed",
+    errorCode: "invalid",
+    issue: { reason: "runtime_ai_tool_record", field: "recordId" },
+  });
+  await userEvent.setup().click(
+    await screen.findByRole("button", {
+      name: "Generate for 2 selected rows",
+    }),
+  );
+  expect(
+    await screen.findByText(/The Agent must use a record ID/),
+  ).toBeVisible();
+  expect(screen.getByText("0 generated · 2 failed · 0 skipped")).toBeVisible();
 });

@@ -4,12 +4,12 @@ package tests
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/approval"
@@ -28,44 +28,53 @@ func TestGroupMemoryUsesFormalReadAndWriteScopes(t *testing.T) {
 	m.AttachIdentity(h.iam)
 	h.gw = gateway.New(gateway.Options{Registry: registry.New(m.Entries()), Identity: h.iam, Pool: h.pool,
 		Approvals: approval.NewStore(h.pool), Audit: audit.NewStore(h.pool), Events: eventhub.NewStore(h.pool)})
-	base := h.account(t, "group-memory-user")
-	account := &genidentity.AccountRecord{ID: base.id, Username: base.name, Status: "active", OrganizationID: h.rootAccount.OrganizationID, DepartmentID: h.rootAccount.DepartmentID}
-	grants := []*genidentity.PermissionGrant{
-		{Permission: "memory.item.list", Effect: "allow", Scope: "ALL"}, {Permission: "memory.item.create", Effect: "allow", Scope: "ALL"},
-		{Permission: "identity.departments.read", Effect: "allow", Scope: "DEPARTMENT"}, {Permission: "identity.department.update", Effect: "allow", Scope: "ORGANIZATION"},
-		{Permission: "identity.organizations.read", Effect: "allow", Scope: "ORGANIZATION"}, {Permission: "identity.organization.update", Effect: "allow", Scope: "ORGANIZATION"},
+	// IAM roles carry ALL/OWN grants. Department membership is held by
+	// the identity application, not by the account record.
+	actor := h.account(t, "group-memory-user", "memory:read", "memory:write", "identity.departments.read", "identity.department.update", "identity.organizations.read", "identity.organization.update")
+	departmentID := assignNotificationDepartment(t, h.pool, actor.id)
+	var organizationID int64
+	if err := h.pool.QueryRow(t.Context(), "SELECT organization_id FROM identity_departments WHERE tenant_id='tenant-a' AND id=$1", departmentID).Scan(&organizationID); err != nil {
+		t.Fatal(err)
 	}
-	raw, err := json.Marshal(grants)
+	limited := h.account(t, "group-memory-limited", "memory:read", "memory:write", "identity.department.update")
+	seedTenantRole(t, h.pool, "tenant-a", "group-read-own", h.rootAccount.ID, limited.id, []*genidentity.PermissionGrant{{Permission: "identity.departments.read", Effect: "allow", Scope: "OWN"}})
+	lp, err := h.iam.PrincipalForTask(t.Context(), "tenant-a", limited.id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=$2 WHERE tenant_id='tenant-a' AND id=$1`, base.id, raw); err != nil {
-		t.Fatal(err)
+	limited.ctx = identity.WithPrincipal(t.Context(), lp)
+	if !lp.Can("identity.departments.read") || !lp.Can("identity.department.update") || !lp.Can("memory.group.create") {
+		t.Fatal("missing limited grant")
 	}
-	p, err := h.iam.NewPrincipal(account, "tenant-a", grants)
-	if err != nil {
-		t.Fatal(err)
-	}
-	actor := projectActor{name: base.name, id: base.id, ctx: identity.WithPrincipal(context.Background(), p)}
 	var otherDept int64
-	err = h.pool.QueryRow(context.Background(), `INSERT INTO identity_departments(tenant_id,organization_id,name,code,status) VALUES('tenant-a',$1,'Other','OTHER-MEM','active') RETURNING id`, account.OrganizationID).Scan(&otherDept)
+	err = h.pool.QueryRow(context.Background(), `INSERT INTO identity_departments(tenant_id,organization_id,name,code,status) VALUES('tenant-a',$1,'Other','OTHER-MEM','active') RETURNING id`, organizationID).Scan(&otherDept)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.pool.Exec(context.Background(), `INSERT INTO memory_events (tenant_id,event_id,event_type,event_version,occurred_at,actor_id,actor_type,source_type,resource_type,resource_id) VALUES ('tenant-a','dept-source','identity.department.updated','1.0',now(),$1,'user','domain_event','department',$2)`, strconv.FormatInt(account.ID, 10), strconv.FormatInt(account.DepartmentID, 10))
+	_, err = h.pool.Exec(context.Background(), `INSERT INTO memory_events (tenant_id,event_id,event_type,event_version,occurred_at,actor_id,actor_type,source_type,resource_type,resource_id) VALUES ('tenant-a','dept-source','identity.department.updated','1.0',now(),$1,'user','domain_event','department',$2)`, strconv.FormatInt(actor.id, 10), strconv.FormatInt(departmentID, 10))
 	if err != nil {
 		t.Fatal(err)
 	}
 	validTo := time.Now().UTC().Add(time.Hour).Truncate(time.Microsecond).Format(time.RFC3339Nano)
-	own := map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "partition": "business", "memoryType": "note", "title": "Department", "summary": "Private group text", "sourceEventId": "dept-source", "validTo": validTo}
+	own := map[string]any{"scopeType": "department", "scopeId": departmentID, "partition": "business", "memoryType": "note", "title": "Department", "summary": "Private group text", "sourceEventId": "dept-source", "validTo": validTo}
 	created := h.ok(t, actor, "memory.group.create", own)
 	id := rowID(t, created)
 	tx, err := h.pool.Begin(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = dbgen.New(tx).MemoryLockGroupDepartment(context.Background(), dbgen.MemoryLockGroupDepartmentParams{TenantID: "tenant-a", ScopeID: strconv.FormatInt(account.DepartmentID, 10), ReadAll: true, WriteAll: true, ActorID: account.ID}); err != nil {
+	if _, err = dbgen.New(tx).MemoryLockGroupDepartment(context.Background(), dbgen.MemoryLockGroupDepartmentParams{TenantID: "tenant-a", ScopeID: strconv.FormatInt(departmentID, 10), ReadAll: true, WriteAll: true, ActorID: actor.id}); err != nil {
 		t.Fatal(err)
+	}
+	// Exercise the precise read/write intersection independently of the IAM
+	// grant vocabulary. Broad write access cannot extend the read set.
+	scoped := dbgen.MemoryLockGroupDepartmentParams{TenantID: "tenant-a", ScopeID: strconv.FormatInt(departmentID, 10), ReadDepts: []int64{departmentID}, WriteAll: true, ActorID: actor.id}
+	if _, err := dbgen.New(tx).MemoryLockGroupDepartment(t.Context(), scoped); err != nil {
+		t.Fatal(err)
+	}
+	scoped.ScopeID = strconv.FormatInt(otherDept, 10)
+	if _, err := dbgen.New(tx).MemoryLockGroupDepartment(t.Context(), scoped); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("broader write bypassed narrow read: %v", err)
 	}
 	contender, err := h.pool.Begin(context.Background())
 	if err != nil {
@@ -74,7 +83,7 @@ func TestGroupMemoryUsesFormalReadAndWriteScopes(t *testing.T) {
 	if _, err = contender.Exec(context.Background(), `SET LOCAL lock_timeout='200ms'`); err != nil {
 		t.Fatal(err)
 	}
-	_, err = contender.Exec(context.Background(), `UPDATE identity_departments SET name='Concurrent' WHERE tenant_id='tenant-a' AND id=$1`, account.DepartmentID)
+	_, err = contender.Exec(context.Background(), `UPDATE identity_departments SET name='Concurrent' WHERE tenant_id='tenant-a' AND id=$1`, departmentID)
 	var lockError *pgconn.PgError
 	if !errors.As(err, &lockError) || lockError.Code != "55P03" {
 		t.Fatalf("department mutation was not blocked: %v", err)
@@ -85,64 +94,57 @@ func TestGroupMemoryUsesFormalReadAndWriteScopes(t *testing.T) {
 	if err = tx.Rollback(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	sources := h.ok(t, actor, "memory.group.sources", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "id": id})
+	sources := h.ok(t, actor, "memory.group.sources", map[string]any{"scopeType": "department", "scopeId": departmentID, "id": id})
 	if len(sources.Data.(map[string]any)["sources"].([]map[string]any)) != 1 {
 		t.Fatal("authorized source missing")
 	}
 	if _, err := h.call(t, h.root, "memory.group.create", map[string]any{"scopeType": "department", "scopeId": otherDept, "partition": "business", "memoryType": "note", "title": "Wrong source", "summary": "", "sourceEventId": "dept-source"}); err == nil {
 		t.Fatal("other department source accepted")
 	}
-	if _, err := h.call(t, actor, "memory.group.create", map[string]any{"scopeType": "department", "scopeId": otherDept, "partition": "business", "memoryType": "note", "title": "Denied", "summary": ""}); err == nil {
+	if _, err := h.call(t, limited, "memory.group.create", map[string]any{"scopeType": "department", "scopeId": otherDept, "partition": "business", "memoryType": "note", "title": "Denied", "summary": ""}); err == nil {
 		t.Fatal("broader write scope bypassed narrower read scope")
 	}
-	if _, err := h.call(t, actor, "memory.group.get", map[string]any{"scopeType": "department", "scopeId": otherDept, "id": id}); err == nil {
+	if _, err := h.call(t, limited, "memory.group.get", map[string]any{"scopeType": "department", "scopeId": otherDept, "id": id}); err == nil {
 		t.Fatal("out-of-scope department read succeeded")
 	}
-	groupMemory, err := h.call(t, actor, "memory.group.get", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "id": id})
+	groupMemory, err := h.call(t, actor, "memory.group.get", map[string]any{"scopeType": "department", "scopeId": departmentID, "id": id})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if groupMemory.Data.(map[string]any)["validTo"] != validTo {
 		t.Fatal("group validity not preserved")
 	}
-	temporary, err := h.iam.NewPrincipal(account, "tenant-a", grants)
+	temporaryActor := h.account(t, "group-memory-temporary", "memory:read")
+	temporary, err := identity.Current(temporaryActor.ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	temporary.PermanentGrants = []*genidentity.PermissionGrant{{Permission: "memory.item.list", Effect: "allow", Scope: "ALL"}}
-	temporary.TemporaryScopes["identity.departments.read"] = []identity.Scope{{TenantID: "tenant-a", DeptIDs: []int64{account.DepartmentID}}}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[{"permission":"memory.item.list","effect":"allow","scope":"ALL"}]'::jsonb WHERE tenant_id='tenant-a' AND id=$1`, account.ID); err != nil {
-		t.Fatal(err)
-	}
-	temporaryActor := projectActor{name: "temporary", id: account.ID, ctx: identity.WithPrincipal(context.Background(), temporary)}
-	if _, err := h.call(t, temporaryActor, "memory.group.get", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "id": id}); err == nil {
+	temporary.TemporaryScopes["identity.departments.read"] = []identity.Scope{{TenantID: "tenant-a", DeptIDs: []int64{departmentID}}}
+	if _, err := h.call(t, temporaryActor, "memory.group.get", map[string]any{"scopeType": "department", "scopeId": departmentID, "id": id}); err == nil {
 		t.Fatal("temporary resource grant allowed group memory access")
 	}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=$2 WHERE tenant_id='tenant-a' AND id=$1`, account.ID, raw); err != nil {
-		t.Fatal(err)
-	}
-	h.ok(t, actor, "memory.group.correct", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "id": id, "version": 1, "title": "Corrected", "summary": ""})
-	if _, err := h.call(t, actor, "memory.group.correct", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "id": id, "version": 1, "title": "Stale", "summary": ""}); err == nil {
+	h.ok(t, actor, "memory.group.correct", map[string]any{"scopeType": "department", "scopeId": departmentID, "id": id, "version": 1, "title": "Corrected", "summary": ""})
+	if _, err := h.call(t, actor, "memory.group.correct", map[string]any{"scopeType": "department", "scopeId": departmentID, "id": id, "version": 1, "title": "Stale", "summary": ""}); err == nil {
 		t.Fatal("stale correction succeeded")
 	}
-	h.ok(t, actor, "memory.group.archive", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "id": id, "version": 2})
-	archived := h.ok(t, actor, "memory.group.list", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "status": "archived"})
+	h.ok(t, actor, "memory.group.archive", map[string]any{"scopeType": "department", "scopeId": departmentID, "id": id, "version": 2})
+	archived := h.ok(t, actor, "memory.group.list", map[string]any{"scopeType": "department", "scopeId": departmentID, "status": "archived"})
 	if len(archived.Data.(map[string]any)["items"].([]map[string]any)) != 1 {
 		t.Fatal("group archived memory missing")
 	}
 	otherMemory := h.ok(t, h.root, "memory.group.create", map[string]any{"scopeType": "department", "scopeId": otherDept, "partition": "business", "memoryType": "note", "title": "Other", "summary": ""})
 	h.ok(t, h.root, "memory.group.archive", map[string]any{"scopeType": "department", "scopeId": otherDept, "id": rowID(t, otherMemory), "version": 1})
-	outside, err := h.call(t, actor, "memory.group.list", map[string]any{"scopeType": "department", "scopeId": otherDept, "status": "archived"})
+	outside, err := h.call(t, limited, "memory.group.list", map[string]any{"scopeType": "department", "scopeId": otherDept, "status": "archived"})
 	if err == nil && len(outside.Data.(map[string]any)["items"].([]map[string]any)) != 0 {
 		t.Fatal("out-of-scope archived group memory exposed")
 	}
-	h.ok(t, actor, "memory.group.delete", map[string]any{"scopeType": "department", "scopeId": account.DepartmentID, "id": id, "version": 3})
+	h.ok(t, actor, "memory.group.delete", map[string]any{"scopeType": "department", "scopeId": departmentID, "id": id, "version": 3})
 	var copies int
 	if err := h.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM memory_corrections WHERE tenant_id='tenant-a' AND memory_id=$1)+(SELECT count(*) FROM memory_sources WHERE tenant_id='tenant-a' AND memory_id=$1)`, id).Scan(&copies); err != nil || copies != 0 {
 		t.Fatalf("correction copies remain: %d %v", copies, err)
 	}
-	org := h.ok(t, actor, "memory.group.create", map[string]any{"scopeType": "organization", "scopeId": account.OrganizationID, "partition": "knowledge", "memoryType": "policy", "title": "Organization", "summary": ""})
-	if _, err := h.call(t, actor, "memory.group.get", map[string]any{"scopeType": "organization", "scopeId": account.OrganizationID, "id": rowID(t, org)}); err != nil {
+	org := h.ok(t, actor, "memory.group.create", map[string]any{"scopeType": "organization", "scopeId": organizationID, "partition": "knowledge", "memoryType": "policy", "title": "Organization", "summary": ""})
+	if _, err := h.call(t, actor, "memory.group.get", map[string]any{"scopeType": "organization", "scopeId": organizationID, "id": rowID(t, org)}); err != nil {
 		t.Fatal(err)
 	}
 	foreignAccount, err := identity.Bootstrap(context.Background(), h.pool, "tenant-b", "group-foreign-admin", "TestOnly!2026Secure")
@@ -154,7 +156,7 @@ func TestGroupMemoryUsesFormalReadAndWriteScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 	foreign := projectActor{name: "foreign", id: foreignAccount.ID, ctx: identity.WithPrincipal(context.Background(), foreignPrincipal)}
-	if _, err := h.call(t, foreign, "memory.group.get", map[string]any{"scopeType": "organization", "scopeId": account.OrganizationID, "id": rowID(t, org)}); err == nil {
+	if _, err := h.call(t, foreign, "memory.group.get", map[string]any{"scopeType": "organization", "scopeId": organizationID, "id": rowID(t, org)}); err == nil {
 		t.Fatal("cross-tenant group read succeeded")
 	}
 }

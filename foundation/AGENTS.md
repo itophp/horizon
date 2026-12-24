@@ -31,6 +31,7 @@
 - 默认方案由执行器派生。替代方案的发布和绑定分开，绑定、历史和 Outbox 同事务。受理时固定方案、调用、运行和检查点，恢复沿用原版本与 invocation。替代流程读取 Native 结果，自有流程按声明映射结果和事件。受理事务不得执行节点。
 - Eino 节点继续经过 Gateway。检查点加密并绑定租户、运行和键。节点与恢复前重建原账号及可信绑定，工具固定版本与当前授权取交集。查询、取消按租户和本人隔离，取消撤销未执行审批，已提交动作不自动回滚。
 - 事件保留 correlation、causation 和触发深度。区分事件持久化、进程内分发、策略认领及任务终态。按策略和事件去重并检查深度。AI 失败不回写已成功的业务动作。SSE 断开与业务取消分开处理。
+- AI SSE 沿用 `harness.Run` 的 Principal、`assistant:use` 和 Gateway。进度仅含公开阶段、能力名和状态，不含工具原文或隐含推理。详情和历史按可信租户及授权账号关联审计，确认后按最新业务调用判定等待状态。[模型收发记录](../docs/security.md#模型收发记录)加密保存 30 天，仅限本人当前身份在人工详情读取。
 - 按改动查[远程 MCP](../docs/security.md#远程-mcp-动态能力目录现行)、[出站 MCP](../docs/security.md#出站-mcp-连接)、[页面工具](../docs/security.md#页面-webmcp)、[Memory](../docs/memory-center-development.md) 和[共享能力](../docs/shared-capabilities.md)。不同入口不可相互借用凭证、权限或调用来源。
 
 ## Application Runtime

@@ -10,7 +10,7 @@ description: "在 apps/web 实现或排查 React 路由、Runtime 渲染器、�
 ## 先找真实入口
 
 1. 从 URL、[路由](../../../apps/web/src/app/router/router.tsx)、插件与当前发布定义定位渲染者。项目 Web 插件贡献翻译和权限标签，项目页由 Go 提供。通知中心有显式路由。核对版本后再决定改声明、共享组件还是原生路由。
-2. 新增或改造业务页面按 [Runtime](../baseline-application-runtime/SKILL.md) 选布局、Provider、Action 和注册组件。复杂局部交互留在组件。只改某应用时，先检查是否能在应用贡献内完成，避免影响其他页面。
+2. 新增或改造业务页面按 [Runtime](../baseline-application-runtime/SKILL.md) 选布局、Provider、Action 和注册组件。专用交互优先复用已有组件或插槽。实施混合页面或完全自定义页面前，须按[页面组合规则](../../../docs/application-feature-standards.md#页面布局与组件)获得用户明确授权。只改某应用时，先检查是否能在应用贡献内完成，避免影响其他页面。
 3. 涉及[页面与交互](../../../apps/web/AGENTS.md#页面结构与交互密度)时，按[设计专项](../baseline-ui-design/SKILL.md)复用同类模板、shadcn 原语和 tokens，先核对本地库存与锁定版本。新增可见文案和辅助名称按[国际化专项](../baseline-internationalization/SKILL.md)处理。
 
 ## 核对数据流

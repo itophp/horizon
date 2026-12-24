@@ -14,6 +14,7 @@ type TaskReference struct {
 	AccountID         int64
 	IdentityBindingID string
 	WorkbenchAgent    bool
+	ContextRead       string // Exact private capability key selected by the trusted context builder.
 }
 type taskReferenceKey struct{}
 

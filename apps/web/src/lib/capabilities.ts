@@ -58,8 +58,6 @@ import type {
   FileContent,
 } from "@/api/generated/models";
 import type {
-  MemoryActivityCollectInput,
-  MemoryActivityCollectOutput,
   MemoryEventListInput,
   MemoryEventListOutput,
   MemoryIngestionFailuresOutput,
@@ -843,16 +841,7 @@ export const identityMfaActivate = (
     signal,
   );
 
-export type ActivityObservation = MemoryActivityCollectInput["events"][number];
-
-export const collectActivity = (events: ActivityObservation[], key: string) =>
-  invoke<MemoryActivityCollectOutput>(
-    "memory.activity.collect",
-    { events },
-    key,
-  );
-
-export type MemoryPartition = MemoryItemCreateInput["partition"];
+export type MemoryPartition = MemoryItemGetOutput["partition"];
 export type MemoryItem = MemoryItemGetOutput;
 export type MemoryEvent = MemoryEventListOutput["events"][number];
 export type MemorySource = MemoryItemSourcesOutput["sources"][number];

@@ -216,6 +216,7 @@ it("uses the current project's list page and filters to generate a default AI co
     return Promise.resolve({
       canManageGlobal: false,
       canGenerate: true,
+      canSuggest: true,
       policy: {
         hideable: ["name"],
         formula: { name: "string" },
@@ -231,7 +232,6 @@ it("uses the current project's list page and filters to generate a default AI co
             name: "Summary",
             kind: "ai",
             output: "text",
-            fields: ["name"],
             unavailable: false,
           },
         ],

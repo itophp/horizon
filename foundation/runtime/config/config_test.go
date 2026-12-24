@@ -30,6 +30,45 @@ func TestLocalStorageUsesExistingLegacyDirectory(t *testing.T) {
 	}
 }
 
+func TestAITraceDirectory(t *testing.T) {
+	t.Setenv("API_ADDR", "127.0.0.1:8080")
+	t.Setenv("COOKIE_SECURE", "false")
+	t.Setenv("HORIZON_AI_TRACE_DIR", "")
+	t.Setenv("SETTINGS_ENCRYPTION_KEY", "")
+	if c, err := Load(); err != nil || c.Governance.AITraceDir != "" {
+		t.Fatalf("expected disabled tracing without configuration: %v", err)
+	}
+	dir := filepath.Join(t.TempDir(), "traces")
+	t.Setenv("HORIZON_AI_TRACE_DIR", dir)
+	for _, key := range []string{"", "invalid", base64.StdEncoding.EncodeToString(make([]byte, 16))} {
+		t.Setenv("SETTINGS_ENCRYPTION_KEY", key)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "SETTINGS_ENCRYPTION_KEY") {
+			t.Fatal("trace directory accepted without a valid encryption key")
+		}
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("created trace directory before validating key")
+	}
+	t.Setenv("SETTINGS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	c, err := Load()
+	if err != nil || c.Governance.AITraceDir != dir {
+		t.Fatalf("expected configured trace directory: %v", err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatalf("trace directory initialization failed: %v", err)
+	}
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{"relative/path", file} {
+		t.Setenv("HORIZON_AI_TRACE_DIR", invalid)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "HORIZON_AI_TRACE_DIR") {
+			t.Fatal("invalid trace directory accepted")
+		}
+	}
+}
+
 func TestOIDCConfigurationRejectsUnsafeProviders(t *testing.T) {
 	t.Setenv("API_ADDR", "127.0.0.1:8080")
 	t.Setenv("COOKIE_SECURE", "false")

@@ -185,11 +185,9 @@ func (p Policy) Normalize(e Envelope, now time.Time) (Envelope, error) {
 	case strings.HasPrefix(e.EventType, "agent."), strings.HasPrefix(e.EventType, "workflow."):
 		e.CandidatePartitions = []string{"execution"}
 	case strings.HasPrefix(e.EventType, "capability."):
-		e.CandidatePartitions = []string{"activity", "execution"}
-	case strings.HasPrefix(e.EventType, "activity."):
-		e.CandidatePartitions = []string{"activity"}
+		e.CandidatePartitions = []string{"execution"}
 	case e.Source.Type == "domain_event":
-		e.CandidatePartitions = []string{"business", "activity"}
+		e.CandidatePartitions = []string{"business"}
 	default:
 		e.CandidatePartitions = []string{}
 	}

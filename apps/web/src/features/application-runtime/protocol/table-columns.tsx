@@ -41,6 +41,7 @@ import { ProtocolRuntimeContext } from "./protocol-page";
 import { BindingScope, ComponentDataRef } from "./layout-renderer";
 import { observeAIResult } from "./ai-feedback";
 import { tableColumnFormula } from "./table-column-formula";
+import { TableColumnAssistant } from "./table-column-assistant";
 import type { ProtocolRecord } from "./types";
 
 type Snapshot = ApplicationRuntimeTableColumnsReadOutput;
@@ -121,6 +122,7 @@ function tableColumnSnapshot(value: unknown): Snapshot {
   if (
     typeof data?.canManageGlobal !== "boolean" ||
     typeof data.canGenerate !== "boolean" ||
+    typeof data.canSuggest !== "boolean" ||
     ![data.global, data.personal].every(
       (revision) =>
         typeof revision?.revision === "number" &&
@@ -137,6 +139,7 @@ export function useRuntimeTableColumns({
   componentId,
   panelId,
   policy: rawPolicy,
+  nativeListInput,
   rowsPath,
   readOnly,
   route = {},
@@ -144,6 +147,7 @@ export function useRuntimeTableColumns({
   componentId?: string;
   panelId?: string;
   policy?: unknown;
+  nativeListInput?: Record<string, unknown>;
   rowsPath?: string;
   readOnly: boolean;
   route?: Readonly<Record<string, string | undefined>>;
@@ -181,9 +185,7 @@ export function useRuntimeTableColumns({
   const [loading, setLoading] = useState(false);
   const [batch, setBatch] = useState<{
     columnId: string;
-    done: number;
-    failed: number;
-    skipped: number;
+    keys: Set<string>;
   }>();
   const pending = useRef(new Set<string>());
   const data = query.data;
@@ -195,7 +197,8 @@ export function useRuntimeTableColumns({
     ...(data?.personal.hidden ?? []),
   ]);
   const parentId = Number(route[policy?.ai?.parentRoute ?? ""]);
-  const providerInput = policy?.ai?.list ? source?.providerInput : undefined;
+  const providerInput =
+    nativeListInput ?? (policy?.ai?.list ? source?.providerInput : undefined);
   const locale = i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : "en";
   const canGenerate = Boolean(
     policy?.ai &&
@@ -231,7 +234,7 @@ export function useRuntimeTableColumns({
       signature: JSON.stringify([
         revision,
         row.updatedAt,
-        ...(column.fields ?? []).map((field) => row[field]),
+        ...(policy?.ai?.fields ?? []).map((field) => row[field]),
       ]),
     };
   }
@@ -348,16 +351,30 @@ export function useRuntimeTableColumns({
       return next;
     });
     if (fromHeader) {
-      const done = Object.values(states).filter(
-        (cell) => cell.status === "done",
-      ).length;
       setBatch({
         columnId: column.id,
-        done,
-        failed: entries.length - done,
-        skipped: 0,
+        keys: new Set(entries.map(({ key }) => key)),
       });
     }
+  }
+
+  function batchSummary(
+    column: SavedColumn,
+    rows: ProtocolRecord[],
+    revision: number,
+  ) {
+    if (batch?.columnId !== column.id) return;
+    let done = 0;
+    let failed = 0;
+    for (const row of rows) {
+      const { key, signature } = cellIdentity(column, row, revision);
+      if (!batch.keys.has(key)) continue;
+      const cell = cells[key];
+      if (cell?.signature !== signature || cell.status === "running") return;
+      if (cell.status === "done") done++;
+      else failed++;
+    }
+    if (done + failed === batch.keys.size) return { done, failed, skipped: 0 };
   }
 
   function grid(
@@ -374,6 +391,7 @@ export function useRuntimeTableColumns({
         renderHeader:
           column.kind === "ai" && canGenerate && !column.unavailable
             ? (rows) => {
+                const summary = batchSummary(column, rows, revision);
                 const targets = rows.filter((row) =>
                   selected.has(Number(row.id)),
                 );
@@ -408,9 +426,9 @@ export function useRuntimeTableColumns({
                     >
                       <Sparkles aria-hidden />
                     </Button>
-                    {batch?.columnId === column.id && (
+                    {summary && (
                       <small role="status" className="text-muted-foreground">
-                        {t("columns.generationSummary", batch)}
+                        {t("columns.generationSummary", summary)}
                       </small>
                     )}
                   </span>
@@ -515,18 +533,7 @@ export function useRuntimeTableColumns({
 
 function draftColumns(revision: Revision): Column[] {
   return revision.columns.map(
-    ({
-      id,
-      name,
-      kind,
-      output,
-      formula,
-      prompt,
-      fields,
-      labels,
-      agentRef,
-      related,
-    }) => ({
+    ({ id, name, kind, output, formula, prompt, agentRef, labels }) => ({
       id: id.slice(id.indexOf("/") + 1),
       name,
       kind,
@@ -534,8 +541,6 @@ function draftColumns(revision: Revision): Column[] {
       formula,
       prompt,
       agentRef,
-      related,
-      fields,
       labels,
     }),
   );
@@ -558,7 +563,6 @@ function TableColumnManager({
   const scopeId = useId();
   const outputId = useId();
   const agentId = useId();
-  const aiSourceHintId = useId();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>("personal");
   const [revision, setRevision] = useState(0);
@@ -597,7 +601,6 @@ function TableColumnManager({
   const active = columns.find((column) => column.id === editing);
   const blocked = data[scope].revision !== revision;
   const canAddColumns = writable && !saving && columns.length < 20;
-  const hasAIFields = Boolean(policy.ai?.fields.length);
 
   function load(next: Scope, snapshot: Snapshot = data) {
     setScope(next);
@@ -650,8 +653,6 @@ function TableColumnManager({
             : {
                 prompt: column.prompt?.trim(),
                 agentRef: column.agentRef,
-                related: column.related?.length ? column.related : undefined,
-                fields: column.fields?.length ? column.fields : undefined,
                 labels:
                   column.output === "label"
                     ? column.labels
@@ -822,22 +823,13 @@ function TableColumnManager({
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={!canAddColumns || !hasAIFields}
-                  aria-describedby={hasAIFields ? undefined : aiSourceHintId}
+                  disabled={!canAddColumns}
                   onClick={() => add("ai")}
                 >
                   <Sparkles aria-hidden />
                   {t("columns.addAI")}
                 </Button>
               </div>
-              {!hasAIFields && (
-                <p
-                  id={aiSourceHintId}
-                  className="mt-2 text-xs text-muted-foreground"
-                >
-                  {t("columns.aiSourceUnavailable")}
-                </p>
-              )}
             </fieldset>
             {active && (
               <fieldset
@@ -847,6 +839,15 @@ function TableColumnManager({
                 <legend className="runtime-column-section-title">
                   {t(active.kind === "ai" ? "columns.ai" : "columns.formula")}
                 </legend>
+                {open && active.kind === "ai" && data.canSuggest && (
+                  <TableColumnAssistant
+                    key={active.id}
+                    input={input}
+                    column={active}
+                    update={update}
+                    disabled={saving || !writable || blocked}
+                  />
+                )}
                 <label className="runtime-column-field">
                   {t("columns.name")}
                   <Input
@@ -960,33 +961,9 @@ function TableColumnManager({
                         />
                       )}
                     </div>
-                    {policy.ai?.related?.length ? (
-                      <fieldset className="grid gap-2">
-                        <legend>{t("columns.related")}</legend>
-                        {policy.ai.related.map(({ source, fields }) => (
-                          <label key={source} className="runtime-column-check">
-                            <Checkbox
-                              checked={
-                                active.related?.includes(source) ?? false
-                              }
-                              onCheckedChange={(checked) =>
-                                update({
-                                  related: checked
-                                    ? [...(active.related ?? []), source]
-                                    : active.related?.filter(
-                                        (item) => item !== source,
-                                      ),
-                                })
-                              }
-                            />
-                            {t("columns.relatedFields", {
-                              source,
-                              fields: fields.join(", "),
-                            })}
-                          </label>
-                        ))}
-                      </fieldset>
-                    ) : null}
+                    <p className="text-sm text-muted-foreground">
+                      {t("columns.agentContext")}
+                    </p>
                     <label className="runtime-column-field">
                       {t("columns.prompt")}
                       <Textarea
@@ -997,30 +974,6 @@ function TableColumnManager({
                         }
                       />
                     </label>
-                    <fieldset className="grid gap-2">
-                      <legend className="mb-2 text-sm">
-                        {t("columns.fields")}
-                      </legend>
-                      <div className="flex flex-wrap gap-3">
-                        {policy.ai?.fields.map((field) => (
-                          <label className="runtime-column-check" key={field}>
-                            <Checkbox
-                              checked={active.fields?.includes(field) ?? false}
-                              onCheckedChange={(checked) =>
-                                update({
-                                  fields: checked
-                                    ? [...(active.fields ?? []), field]
-                                    : active.fields?.filter(
-                                        (item) => item !== field,
-                                      ),
-                                })
-                              }
-                            />
-                            {fieldName(field)}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
                     {active.output === "label" && (
                       <label className="grid gap-1.5 text-sm">
                         {t("columns.labels")}

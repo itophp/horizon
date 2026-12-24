@@ -6,14 +6,19 @@ import (
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
+	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -55,7 +60,7 @@ func Entries(core *governance.Core) []registry.Entry {
 		{"summary", "Read AI usage totals", contracts.Object(map[string]*contracts.Schema{"current": bucket, "previous": bucket, "legacy": legacy, "workspaceAvailable": contracts.Bool()}, "current", "previous", "workspaceAvailable")},
 		{"series", "Read AI usage over time", series}, {"breakdown", "Compare AI usage by dimension", series},
 		{"list", "List AI model requests", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 100), "nextCursor": contracts.Text()}, "items")},
-		{"get", "Read one AI model request", item},
+		{"get", "Read one AI model request", requestDetailSchema(item)},
 		{"options", "Search AI usage filter options", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(contracts.Object(map[string]*contracts.Schema{"value": contracts.Text(), "label": contracts.Text()}, "value", "label"), 0, 40)}, "items")},
 		{"export", "Export AI model usage", contracts.Object(map[string]*contracts.Schema{"csv": contracts.Text(), "rows": contracts.Int(0, maxExport)}, "csv", "rows")},
 	}
@@ -77,6 +82,26 @@ func Entries(core *governance.Core) []registry.Entry {
 		}}})
 	}
 	return entries
+}
+
+// The encrypted exchange is an optional detail projection. Lists, exports and
+// automated callers only receive usage metadata.
+func requestDetailSchema(item *contracts.Schema) *contracts.Schema {
+	call := contracts.Object(map[string]*contracts.Schema{
+		"id": contracts.Text(), "name": contracts.Text(), "arguments": contracts.Text(),
+	}, "name")
+	message := contracts.Object(map[string]*contracts.Schema{
+		"role": contracts.Text(), "content": contracts.Text(), "redacted": contracts.Bool(),
+		"toolCallId": contracts.Text(), "toolCalls": {Type: "array", Items: call},
+	}, "role")
+	detail := *item
+	detail.Properties = maps.Clone(item.Properties)
+	detail.Properties["traceStatus"] = contracts.Enum("available", "disabled", "missing", "expired", "error")
+	detail.Properties["trace"] = contracts.Object(map[string]*contracts.Schema{
+		"request": {Type: "array", Items: message}, "response": {Type: "array", Items: message},
+		"partial": contracts.Bool(),
+	}, "request", "response", "partial")
+	return &detail
 }
 
 func usageInput(action string) *contracts.Schema {
@@ -288,7 +313,7 @@ func query(ctx context.Context, core *governance.Core, permission, action string
 		}
 		return map[string]any{"items": data}, nil
 	default:
-		return rowsQuery(ctx, core.Q, q, action, in, numeric.Limit)
+		return rowsQuery(ctx, core, p, q, action, in, numeric.Limit)
 	}
 }
 
@@ -367,7 +392,7 @@ type rowCursor struct {
 	Tokens int64
 }
 
-func rowsQuery(ctx context.Context, q *dbgen.Queries, filter dbgen.AIModelUsageBucketsParams, action string, in contracts.Input, limit int32) (any, error) {
+func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.Principal, filter dbgen.AIModelUsageBucketsParams, action string, in contracts.Input, limit int32) (any, error) {
 	p := dbgen.AIModelUsageRowsParams{
 		Tenant: filter.Tenant, TenantWide: filter.TenantWide, Account: filter.Account, Binding: filter.Binding, Organization: filter.Organization, Portal: filter.Portal, FromAt: filter.FromAt, ToAt: filter.ToAt,
 		AgentFilter: filter.AgentFilter, AgentOnly: filter.AgentOnly, VersionFilter: filter.VersionFilter, OriginFilter: filter.OriginFilter,
@@ -397,7 +422,7 @@ func rowsQuery(ctx context.Context, q *dbgen.Queries, filter dbgen.AIModelUsageB
 			p.CursorAt, p.CursorTokens = timestamp(cursor.At), cursor.Tokens
 		}
 	}
-	rows, err := q.AIModelUsageRows(ctx, p)
+	rows, err := core.Q.AIModelUsageRows(ctx, p)
 	if err != nil {
 		return nil, err
 	}
@@ -407,8 +432,16 @@ func rowsQuery(ctx context.Context, q *dbgen.Queries, filter dbgen.AIModelUsageB
 		}
 		row := rows[0]
 		out := rowOutput(row)
-		if row.AccountID == filter.Account && row.IdentityBindingID == filter.Binding && row.OrganizationID == filter.Organization && row.Portal == filter.Portal && row.SessionRef != "" {
-			out["sessionRef"] = row.SessionRef
+		if row.AccountID == filter.Account && row.IdentityBindingID == filter.Binding && row.OrganizationID == filter.Organization && row.Portal == filter.Portal {
+			if row.SessionRef != "" {
+				out["sessionRef"] = row.SessionRef
+			}
+			meta, _ := gateway.CurrentInvocation(ctx)
+			if meta.Origin == contracts.OriginHumanUI && row.DepartmentID == principal.Account.DepartmentID && principal.Can("assistant:use") {
+				if err := addExchange(ctx, core, row, out); err != nil {
+					return nil, err
+				}
+			}
 		}
 		return out, nil
 	}
@@ -442,6 +475,35 @@ func rowsQuery(ctx context.Context, q *dbgen.Queries, filter dbgen.AIModelUsageB
 	}
 	out["items"] = items
 	return out, nil
+}
+
+func addExchange(ctx context.Context, core *governance.Core, row dbgen.AiModelUsage, out map[string]any) error {
+	if row.SessionRef != "" {
+		// Deleting a conversation keeps accounting data, but must revoke access
+		// to its messages even before the encrypted files expire.
+		_, err := core.Q.AIGetConversation(ctx, dbgen.AIGetConversationParams{
+			TenantID: row.TenantID, AccountID: row.AccountID, SessionID: row.SessionRef,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			delete(out, "sessionRef")
+			out["traceStatus"] = "missing"
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+	value, status, err := loadExchange(core, row)
+	if err != nil {
+		slog.Error("AI exchange read failed", "request_id", row.ID.String())
+		out["traceStatus"] = "error"
+		return nil
+	}
+	out["traceStatus"] = status
+	if value != nil {
+		out["trace"] = value
+	}
+	return nil
 }
 
 func rowOutput(row dbgen.AiModelUsage) map[string]any {

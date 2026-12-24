@@ -1,6 +1,7 @@
 package applicationruntime
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -36,6 +37,15 @@ func TestDefaultTableColumnPolicyUsesDisplayedProjectedScalars(t *testing.T) {
 	ai := DefaultTableColumnAI(component, provider, definition, policy.Formula)
 	if ai == nil || !ai.List || ai.RowProvider != provider.ID || !reflect.DeepEqual(ai.Fields, []string{"title"}) {
 		t.Fatal(ai)
+	}
+	identity := DefaultTableColumnAI(component, provider, definition, nil)
+	if identity == nil || !reflect.DeepEqual(identity.Fields, []string{"id"}) {
+		t.Fatalf("expected only the authorized key without displayed scalars: %+v", identity)
+	}
+	protected := definition
+	protected.OutputAccess = []contracts.FieldAccess{{Path: "items[].id", Permission: "test.key.read"}}
+	if DefaultTableColumnAI(component, provider, protected, nil) != nil {
+		t.Fatal("restricted key exposed to Agent")
 	}
 	provider.KeyField = "missing"
 	if ai := DefaultTableColumnAI(component, provider, definition, policy.Formula); ai != nil {
@@ -78,5 +88,26 @@ func TestExplicitTableColumnAIUsesConfiguredPagedList(t *testing.T) {
 	bindings["$rows"] = data
 	if err := ValidateBoundTableColumnPolicy(component, bindings, providers, definitions); err == nil {
 		t.Fatal("accepted a list whose rows are transformed before display")
+	}
+}
+
+func TestColumnAgentReceivesEveryAuthorizedScalar(t *testing.T) {
+	properties := map[string]*contracts.Schema{"id": contracts.Int(1, 100)}
+	var columns []map[string]string
+	for i := 0; i < 25; i++ {
+		name := fmt.Sprintf("value%02d", i)
+		properties[name] = contracts.Text()
+		columns = append(columns, map[string]string{"name": name})
+	}
+	d := contracts.Definition{ReadOnly: true, Input: contracts.Object(nil),
+		Output:       contracts.Array(contracts.Object(properties), 0, 100),
+		OutputAccess: []contracts.FieldAccess{{Path: "items[].value00", Permission: "test.private.read"}},
+	}
+	table := &ComponentSpec{Kind: "table-panel", Props: map[string]any{"columns": columns}}
+	provider := &Provider{ID: "results", KeyField: "id"}
+	policy := DefaultTableColumnPolicy(table, provider, d)
+	ai := DefaultTableColumnAI(table, provider, d, policy.Formula)
+	if ai == nil || len(ai.Fields) != 24 || ai.Fields[0] != "value01" || ai.Fields[23] != "value24" {
+		t.Fatalf("expected all authorized fields without truncation, got %+v", ai)
 	}
 }

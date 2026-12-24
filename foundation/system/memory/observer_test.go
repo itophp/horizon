@@ -12,9 +12,9 @@ import (
 
 func telemetryEvent(id string) canonical.Envelope {
 	return canonical.Envelope{
-		EventID: id, EventType: "activity.http.completed", TenantID: "tenant-a",
+		EventID: id, EventType: "system.exception.detected", TenantID: "tenant-a",
 		OccurredAt: time.Now(), Actor: canonical.Actor{ID: "1", Type: "user"},
-		Source: canonical.Source{Type: "http"}, Payload: map[string]string{"method": "GET"},
+		Source: canonical.Source{Type: "http"}, Payload: map[string]string{"kind": "http_5xx"},
 	}
 }
 

@@ -59,7 +59,15 @@ func TestRuntimeAIComponentAgentUsesOnlyRecordBoundToolAndFields(t *testing.T) {
 		if actual.Ref() != "blockers@4" || toolCalls != 0 || len(available) != 1 || strings.Contains(data, "private") {
 			t.Fatalf("invalid scoped inputs: %s %s %d %d", actual.Ref(), data, toolCalls, len(available))
 		}
-		reply, err := available[0].(tool.InvokableTool).InvokableRun(ctx, `{"projectId":9000}`)
+		info, err := available[0].Info(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		params, err := info.ToJSONSchema()
+		if err != nil || (params.Properties != nil && params.Properties.Len() != 0) {
+			t.Fatalf("single-record tool must not request an ID: %+v %v", params, err)
+		}
+		reply, err := available[0].(tool.InvokableTool).InvokableRun(ctx, `{"projectId":9000,"recordId":9000}`)
 		if err != nil || !strings.Contains(reply, "Release") || strings.Contains(reply, "private") {
 			t.Fatalf("invalid tool projection: %s %v", reply, err)
 		}
@@ -127,8 +135,21 @@ func TestColumnAgentBatchScopeAndResultContract(t *testing.T) {
 			t.Fatal(data, tools)
 		}
 		tool := tools[0].(tool.InvokableTool)
-		if _, err := tool.InvokableRun(ctx, `{"recordId":77}`); err == nil {
-			t.Fatal("read outside batch")
+		info, err := tool.Info(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		params, err := info.ToJSONSchema()
+		if err != nil || len(params.Required) != 1 || params.Required[0] != "recordId" {
+			t.Fatalf("batch tool must require recordId: %+v %v", params, err)
+		}
+		before := lookups
+		for _, args := range []string{`{}`, `{"recordId":77}`} {
+			_, err := tool.InvokableRun(ctx, args)
+			issue := contracts.IssueOf(err)
+			if contracts.Code(err) != "invalid" || issue == nil || issue.Reason != "runtime_ai_tool_record" || issue.Field != "recordId" || lookups != before {
+				t.Fatalf("invalid batch record reached the provider or lost its reason: %v, lookups=%d", err, lookups)
+			}
 		}
 		if _, err := tool.InvokableRun(ctx, `{"recordId":9}`); err != nil {
 			t.Fatal(err)
@@ -172,5 +193,20 @@ func TestUnboundSceneDoesNotGenerate(t *testing.T) {
 	}
 	if _, err := m.analyzeAI(t.Context(), app, component, bindings, contracts.Input{"sceneId": "widget-blockers", "recordId": 7}); contracts.Code(err) != "ai_agent_unbound" {
 		t.Fatal(err)
+	}
+}
+
+func TestStoredAIColumnDropsPreviousFieldAndToolSelections(t *testing.T) {
+	var config tableColumnConfig
+	if err := json.Unmarshal([]byte(`{"hidden":[],"columns":[{"id":"state","name":"State","kind":"ai","output":"text","agentRef":"review@2","prompt":"Check","fields":["obsolete"],"related":["$retired"]}]}`), &config); err != nil {
+		t.Fatal(err)
+	}
+	column := config.Columns[0]
+	if _, err := checkedTableColumn(column, ar.TableColumnPolicy{}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(raw), "fields") || strings.Contains(string(raw), "related") || column.AgentRef != "review@2" || column.Prompt != "Check" {
+		t.Fatalf("unexpected column after loading historical revision: %s %v", raw, err)
 	}
 }

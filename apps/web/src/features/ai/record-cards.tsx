@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { useSession } from "@/features/identity/auth";
 import { projectGet, projectTaskGet } from "@/lib/capabilities";
+import { MemoryReview } from "./memory-review";
 import { useAiKey } from "./shared";
 
 type RecordCapability = "project.get" | "project.task.get";
@@ -125,9 +126,14 @@ export function AIRecordCards({ run }: { run: AIRun }) {
     const id = (input as { id?: unknown } | null | undefined)?.id;
     if (isRecordId(id)) records.set(`${capability}:${id}`, { capability, id });
   }
-  return [...records].map(([key, reference]) => (
-    <RecordCard key={key} {...reference} />
-  ));
+  return (
+    <>
+      <MemoryReview run={run} />
+      {[...records].map(([key, reference]) => (
+        <RecordCard key={key} {...reference} />
+      ))}
+    </>
+  );
 }
 
 export function AssistantRecordCards({
@@ -153,7 +159,14 @@ export function AssistantRecordCards({
         ? response.data
         : null;
     },
-    enabled: !run && Boolean(runId && tools?.some(isRecordCapability)),
+    enabled:
+      !run &&
+      Boolean(
+        runId &&
+        tools?.some(
+          (name) => isRecordCapability(name) || name.startsWith("memory."),
+        ),
+      ),
     retry: false,
   });
   const resolved = run ?? query.data;

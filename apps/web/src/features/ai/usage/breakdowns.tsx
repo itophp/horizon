@@ -128,6 +128,7 @@ export function UsageRuns({
     (value) => (value === undefined ? unknown : rateFormat.format(value)),
   );
   const rows = runs.data?.items ?? [];
+  const startField = onRun ? "runStart" : "firstAt";
   if (runs.isLoading || runs.isError) {
     return (
       <UsageCard>
@@ -152,11 +153,11 @@ export function UsageRuns({
       }
       {...usageTableProps({
         rows,
-        openField: "firstAt",
+        openField: startField,
         onOpenRow: onRun,
         columns: [
           {
-            field: "firstAt",
+            field: startField,
             cell: (row) => (row.firstAt ? formatTime(row.firstAt) : unknown),
           },
           { field: "agent", cell: (row) => agentLabel(row.runAgent) },

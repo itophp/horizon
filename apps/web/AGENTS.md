@@ -18,6 +18,8 @@
 
 ## 页面结构与交互密度
 
+默认使用 ApplicationRuntime 和已有组件组合页面。若需局部自定义（混合页面）或完全自定义页面，先说明已有组件无法满足的需求和拟自定义的范围，获得用户明确授权后才能实施。仅复用现有注册组件或插槽无需另行授权。
+
 新建或重构页面按[页面模板](../../docs/page-templates.md)、[组件指南](../../docs/ui-component-guidelines.md)及[交互模式](../../docs/ui-interaction-patterns.md)确定任务、主操作、密度、URL 状态与复用清单。页面级组合用 [Runtime](../../docs/application-feature-standards.md#页面布局与组件)，画布、对话等专有交互用注册组件。登录沿用认证入口。已有手写路由先查消费者，局部修复不附带整页迁移。
 
 新页面和更改空间布局的页面使用[容器布局 1.1](../../docs/application-runtime-development.md#容器布局-11)。先从 CLI 或设计器查对应版本的布局契约，再决定横向或纵向 Stack、网格和断点。 [区块间距](../../docs/runtime-ui-generation.md#容器间距)由排列它们的父容器设置 gap，边界容器设置 padding，复用组件只管内部布局。

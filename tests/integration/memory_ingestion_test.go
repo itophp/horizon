@@ -275,7 +275,7 @@ INSERT INTO cap_events (tenant_id,event_id,event_type,aggregate_type,aggregate_i
 	}
 }
 
-func TestHTTPObservationCorrelatesCapabilityWithoutRequestContent(t *testing.T) {
+func TestHTTPActivityPausedWithoutLosingCapabilityCorrelation(t *testing.T) {
 	_, pool, _ := iamFixture(t)
 	iam := identity.New(pool, false)
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a"})
@@ -290,28 +290,12 @@ func TestHTTPObservationCorrelatesCapabilityWithoutRequestContent(t *testing.T) 
 	if requestID == "" {
 		t.Fatal("request id missing")
 	}
-	deadline := time.NewTimer(5 * time.Second)
-	defer deadline.Stop()
-	ticker := time.NewTicker(20 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		var payload, correlation string
-		err := pool.QueryRow(ctx, `SELECT payload::text,correlation_id FROM memory_events WHERE tenant_id='tenant-a' AND event_id=$1`, "http:"+requestID).Scan(&payload, &correlation)
-		if err == nil {
-			if strings.Contains(payload, "private") || correlation != "req_"+requestID {
-				t.Fatalf("unsafe or uncorrelated observation: %s %s", payload, correlation)
-			}
-			var count int
-			if err = pool.QueryRow(ctx, `SELECT count(*) FROM cap_invocations WHERE tenant_id='tenant-a' AND correlation_id=$1`, correlation).Scan(&count); err != nil || count != 1 {
-				t.Fatalf("capability correlation missing: %d %v", count, err)
-			}
-			return
-		}
-		select {
-		case <-deadline.C:
-			t.Fatalf("HTTP observation missing: %v", err)
-		case <-ticker.C:
-		}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM cap_invocations WHERE tenant_id='tenant-a' AND correlation_id=$1`, "req_"+requestID).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("capability correlation missing: %d %v", n, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM memory_events WHERE tenant_id='tenant-a' AND event_id=$1`, "http:"+requestID).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("unexpected HTTP activity: %d %v", n, err)
 	}
 }
 
@@ -322,9 +306,9 @@ func TestMemoryObserverFiltersAndPersistsTelemetry(t *testing.T) {
 	observer := memory.NewObserver(pool)
 	go func() { defer close(done); observer.Run(ctx) }()
 	defer func() { cancel(); <-done }()
-	observer.Submit(canonical.Envelope{EventID: "http:test", EventType: "activity.http.completed", TenantID: "tenant-a", OccurredAt: time.Now(),
+	observer.Submit(canonical.Envelope{EventID: "http:test", EventType: "system.exception.detected", TenantID: "tenant-a", OccurredAt: time.Now(),
 		Actor: canonical.Actor{ID: fmt.Sprint(root.ID), Type: "user"}, Source: canonical.Source{Type: "http", ID: "capabilities"},
-		Payload: map[string]string{"method": "POST", "status": "2xx", "duration": "lt1s", "password": "private"}})
+		Payload: map[string]string{"kind": "http_5xx", "password": "private"}})
 	deadline := time.NewTimer(5 * time.Second)
 	defer deadline.Stop()
 	ticker := time.NewTicker(20 * time.Millisecond)
@@ -333,7 +317,7 @@ func TestMemoryObserverFiltersAndPersistsTelemetry(t *testing.T) {
 		var payload string
 		err := pool.QueryRow(ctx, `SELECT payload::text FROM memory_events WHERE tenant_id='tenant-a' AND event_id='http:test'`).Scan(&payload)
 		if err == nil {
-			if strings.Contains(payload, "private") || !strings.Contains(payload, "POST") {
+			if strings.Contains(payload, "private") || !strings.Contains(payload, "http_5xx") {
 				t.Fatalf("unsafe payload: %s", payload)
 			}
 			return
@@ -373,6 +357,9 @@ func TestMemoryConsumerProjectsExecutionMetadataWithoutContent(t *testing.T) {
 	 (event_id IN ('inv:test-inv:started','inv:test-inv:succeeded','agent-tool:test-inv:started','agent-tool:test-inv:succeeded') OR event_id IN ('run:'||$1::bigint::text||':started','run:'||$1::bigint::text||':completed'))`, runID).Scan(&count)
 	if err != nil || count != 6 {
 		t.Fatalf("missing or duplicate projections: %d %v", count, err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM memory_events WHERE 'activity'=ANY(candidate_partitions)").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("activity projection: %d %v", count, err)
 	}
 	var taskID, workflowID string
 	var partitions []string

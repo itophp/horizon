@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"horizon/foundation/ai/usage"
 	"horizon/foundation/integrations/mcp"
 	"horizon/foundation/kernel/audit"
 	"horizon/foundation/runtime/app"
@@ -36,6 +37,25 @@ func Run(ctx context.Context, c config.Config, register app.Register) error {
 	}
 	workerCtx, cancelWorkers := context.WithCancel(ctx)
 	defer cancelWorkers()
+	if dir := c.Governance.AITraceDir; dir != "" {
+		if err := usage.PurgeExchanges(workerCtx, dir, time.Now()); err != nil {
+			return errors.New("AI trace retention purge failed")
+		}
+		go func() {
+			timer := time.NewTicker(time.Hour)
+			defer timer.Stop()
+			for {
+				select {
+				case <-workerCtx.Done():
+					return
+				case now := <-timer.C:
+					if err := usage.PurgeExchanges(workerCtx, dir, now); err != nil && workerCtx.Err() == nil {
+						slog.Error("AI trace retention purge failed")
+					}
+				}
+			}
+		}()
+	}
 	iam := identity.New(identityPool, c.SecureCookies)
 	iam.ConfigurePlatformOperators(c.PlatformOperatorIDs)
 	core := governance.New(identityPool, iam, c.Governance)

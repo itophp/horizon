@@ -11,7 +11,7 @@ CLI 展示当前部署编译候选。对照 `deployment/register.go`、插件构
 
 先读 [Runtime 开发规范](../../../docs/application-runtime-development.md)、[数据库版本实施记录](../../../docs/application-runtime-database.md)及目标目录 AGENTS。业务贡献在 [applications](../../../applications/AGENTS.md)，底座协议、授权投影和装配见 [foundation](../../../foundation/AGENTS.md)，渲染和可信组件见 [apps/web](../../../apps/web/AGENTS.md)。通过 baseline-feature-development 路由其余涉及层。
 
-1. 检查已有能力、实体、应用贡献及授权环境中的当前已发布定义。按[页面组合规则](../../../docs/application-feature-standards.md#页面布局与组件)核对目标路由、Schema 与受影响区域，选择修改声明、补充能力或注册局部组件。无数据库访问时区分离线定义与实际租户版本。
+1. 检查已有能力、实体、应用贡献及授权环境中的当前已发布定义。按[页面组合规则](../../../docs/application-feature-standards.md#页面布局与组件)核对目标路由、Schema 与受影响区域，优先复用 ApplicationRuntime 和已有组件。若需混合页面或完全自定义页面，先说明缺口和自定义范围，获得用户明确授权后才能实施。无数据库访问时区分离线定义与实际租户版本。
 2. 新建页面或更改空间布局时，从 CLI 或设计器查看对应版本的 Grid/Stack 契约，按[容器布局协议](../../../docs/application-runtime-development.md#容器布局-11)声明父容器间距和断点。已有能力和可信组件足够时，贡献或修改声明；缺少能力或组件时回到所属模块开发。
 3. 部署贡献以原模块手写源为准，Go 契约生成 TS/Zod 和示例；租户定制以数据库已发布不可变版本为准。禁止直接写版本表、手改生成产物或把定制自动反写部署基线。
 4. Provider 和 Action 引用固定能力版本，执行经 Gateway。创建/编辑独立绑定，字段类型、授权投影、引用 Provider、输入映射及资源预算按实际契约核对；定义不能扩权。

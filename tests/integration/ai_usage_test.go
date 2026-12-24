@@ -3,21 +3,33 @@
 package tests
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"horizon/deployment/database"
+	"horizon/foundation/ai/usage"
 	gencapability "horizon/foundation/gen/capability"
 	ar "horizon/foundation/kernel/applicationruntime"
+	"horizon/foundation/kernel/approval"
+	"horizon/foundation/kernel/audit"
+	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/kernel/eventhub"
+	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 )
 
 func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
-	handler, pool, _ := iamFixture(t)
+	dir := t.TempDir()
+	handler, pool, account := iamFixtureWithTraceDir(t, dir)
 	// The fixture owns a disposable schema. Simulate a workspace created before metering.
 	if _, err := pool.Exec(t.Context(), "DROP TABLE ai_model_usage"); err != nil {
 		t.Fatal(err)
@@ -89,14 +101,38 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 	if item["cachedTokens"] != float64(2) || item["usageStatus"] != "reported" || item["agent"] != "workspace_agent" || item["model"] != "fixture-reported" {
 		t.Fatal(item)
 	}
-	if out := call(root, "get", map[string]any{"id": item["id"]}); out["id"] != item["id"] || out["sessionRef"] != "usage-acceptance" {
-		t.Fatal(out)
+	if item["trace"] != nil || item["traceStatus"] != nil {
+		t.Fatal("list exposed exchange data")
+	}
+	detail := call(root, "get", map[string]any{"id": item["id"]})
+	if detail["id"] != item["id"] || detail["sessionRef"] != "usage-acceptance" || detail["traceStatus"] != "available" {
+		t.Fatalf("expected an available owner exchange, got %v", detail["traceStatus"])
+	}
+	trace, err := json.Marshal(detail["trace"])
+	if err != nil || !strings.Contains(string(trace), "Fixture question") || !strings.Contains(string(trace), "fixture reply") || strings.Contains(string(trace), "fixture-only") {
+		t.Fatal("missing workbench messages or leaked provider credential")
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("expected one model exchange file: %v", err)
+	}
+	path := filepath.Join(dir, files[0].Name())
+	raw, err := os.ReadFile(path)
+	if err != nil || !strings.HasPrefix(string(raw), "enc:v1:") || strings.Contains(string(raw), "Fixture question") || strings.Contains(string(raw), "fixture reply") {
+		t.Fatal("expected encrypted request and response")
+	}
+	var persisted bool
+	if err := pool.QueryRow(t.Context(), `SELECT EXISTS (
+		SELECT 1 FROM cap_invocations WHERE capability = 'ai.usage.get'
+		AND (result::text LIKE '%Fixture question%' OR result::text LIKE '%fixture reply%')
+	)`).Scan(&persisted); err != nil || persisted {
+		t.Fatalf("sensitive exchange in invocation history: %t, err=%v", persisted, err)
 	}
 	if out := call(root, "breakdown", map[string]any{"group": "run"}); len(out["items"].([]any)) != 1 {
 		t.Fatal(out)
 	}
 	out := call(root, "export", nil)
-	if out["rows"] != float64(1) || !strings.Contains(out["csv"].(string), "workspace_agent") {
+	if out["rows"] != float64(1) || !strings.Contains(out["csv"].(string), "workspace_agent") || strings.Contains(out["csv"].(string), "Fixture question") || strings.Contains(out["csv"].(string), "fixture reply") {
 		t.Fatal(out)
 	}
 	foreign := call(other, "summary", nil)["current"].(map[string]any)
@@ -108,6 +144,47 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 	if denied.Status != "failed" || denied.ErrorCode != "not_found" {
 		t.Fatalf("foreign request lookup: %+v", denied)
 	}
+
+	t.Run("agent cannot read even its owner's exchange", func(t *testing.T) {
+		iam := identity.New(pool, false)
+		core := governance.New(pool, iam, governance.Options{AITraceDir: dir, EncryptionKey: []byte("01234567890123456789012345678901")})
+		catalog := registry.New(usage.Entries(core))
+		iam.BindAuthorizationCatalog(catalog)
+		principal, err := iam.PrincipalForTask(t.Context(), "tenant-a", account.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gw := gateway.New(gateway.Options{
+			Registry: catalog, Identity: iam, Pool: pool,
+			Approvals: approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
+		})
+		result, err := gw.Invoke(identity.WithPrincipal(t.Context(), principal), gateway.Request{
+			Name: "ai.usage.get", Version: "1.0.0", Origin: contracts.OriginAgent, Input: filter,
+		})
+		if err != nil || result.Status != contracts.StatusSucceeded {
+			t.Fatalf("agent metadata read failed: %v", err)
+		}
+		metadata := result.Data.(map[string]any)
+		if metadata["id"] != item["id"] || metadata["trace"] != nil || metadata["traceStatus"] != nil {
+			t.Fatal("agent did not receive the expected metadata-only projection")
+		}
+	})
+	t.Run("workspace reporting never grants another identity's exchange", func(t *testing.T) {
+		var original string
+		if err := pool.QueryRow(t.Context(), "SELECT identity_binding_id FROM ai_model_usage WHERE id=$1", item["id"]).Scan(&original); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(t.Context(), "UPDATE ai_model_usage SET identity_binding_id='different' WHERE id=$1", item["id"]); err != nil {
+			t.Fatal(err)
+		}
+		foreign := call(root, "get", map[string]any{"scope": "workspace", "id": item["id"]})
+		if foreign["trace"] != nil || foreign["traceStatus"] != nil || foreign["sessionRef"] != nil {
+			t.Fatal("workspace administrator was able to access another identity's conversation")
+		}
+		if _, err := pool.Exec(t.Context(), "UPDATE ai_model_usage SET identity_binding_id=$2 WHERE id=$1", item["id"], original); err != nil {
+			t.Fatal(err)
+		}
+	})
 
 	t.Run("cache aggregation", func(t *testing.T) {
 		const scene = "fixture-cache-aggregation"
@@ -170,6 +247,13 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 		}
 		checkUsageCache(t, ranking[0], current)
 	})
+
+	checkStatus(t, root.request(t, "PATCH", "/api/ai/conversations/usage-acceptance", map[string]any{"archived": true}, true), 200)
+	checkSucceeded(t, root.invoke(t, "ai.conversation.delete", map[string]any{"sessionId": "usage-acceptance"}, true))
+	after := call(root, "get", map[string]any{"id": item["id"]})
+	if after["traceStatus"] != "missing" || after["trace"] != nil || after["sessionRef"] != nil {
+		t.Fatal("deleted conversation is still visible through usage detail")
+	}
 }
 
 func checkUsageCache(t *testing.T, value any, want map[string]float64) {

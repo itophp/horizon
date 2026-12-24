@@ -67,6 +67,22 @@ func (m *Module) Entries() []registry.Entry {
 	all = append(all, entityDefinitions()...)
 	for _, d := range all {
 		name := d.Name
+		if strings.HasSuffix(name, ".create") || strings.HasSuffix(name, ".correct") {
+			d.Input.Properties["confirmed"] = &contracts.Schema{Type: "boolean"}
+		}
+		// Business operations share the Gateway catalog. Raw records are
+		// private context and must not be exchanged as model tool data.
+		if !strings.Contains(name, ".data.") && (d.Entity == "memory_item" || d.Entity == "memory_event") {
+			d.Tags = append(d.Tags, contracts.TagPrivateContext)
+			if strings.HasSuffix(name, ".get") {
+				d.Loggable = nil
+				for _, key := range []string{"id", "projectId", "scopeType", "scopeId", "resourceType"} {
+					if d.Input.Properties[key] != nil {
+						d.Loggable = append(d.Loggable, key)
+					}
+				}
+			}
+		}
 		if strings.HasPrefix(name, "memory.group.") || strings.HasPrefix(name, "memory.entity.data.") {
 			if d.ReadOnly {
 				entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
@@ -74,13 +90,22 @@ func (m *Module) Entries() []registry.Entry {
 				}}})
 			} else {
 				entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{ExecuteTx: func(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-					return m.writeGroup(ctx, tx, name, in)
+					if strings.HasPrefix(name, "memory.group.") {
+						if err := authorizeConfirmation(ctx, in); err != nil {
+							return contracts.Output{}, err
+						}
+					}
+					out, err := m.writeGroup(ctx, tx, name, in)
+					return checkConfirmation(ctx, tx, in, out, err)
 				}}})
 			}
 			continue
 		}
 		if d.Layer == contracts.LayerOrchestration {
 			entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+				if err := authorizeConfirmation(ctx, in); err != nil {
+					return contracts.Output{}, err
+				}
 				if strings.HasPrefix(name, "memory.entity.") {
 					return m.entityFlow(ctx, name, in)
 				}
@@ -95,7 +120,8 @@ func (m *Module) Entries() []registry.Entry {
 				}}})
 			} else {
 				entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{ExecuteTx: func(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-					return m.writeProjectData(ctx, tx, name, in)
+					out, err := m.writeProjectData(ctx, tx, name, in)
+					return checkConfirmation(ctx, tx, in, out, err)
 				}}})
 			}
 			continue
@@ -104,11 +130,19 @@ func (m *Module) Entries() []registry.Entry {
 			entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) { return m.read(ctx, name, in) }}})
 		} else {
 			entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{ExecuteTx: func(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-				return m.write(ctx, tx, name, in)
+				if err := authorizeConfirmation(ctx, in); err != nil {
+					return contracts.Output{}, err
+				}
+				out, err := m.write(ctx, tx, name, in)
+				return checkConfirmation(ctx, tx, in, out, err)
 			}}})
 		}
 	}
 	return entries
+}
+
+func writablePartition() *contracts.Schema {
+	return contracts.Enum("agent", "exception", "business", "knowledge", "execution")
 }
 
 func definitions() []contracts.Definition {
@@ -129,7 +163,7 @@ func definitions() []contracts.Definition {
 		}
 		return d
 	}
-	create := base("memory.item.create", "Create personal memory", "memory:write", contracts.Object(map[string]*contracts.Schema{"partition": partition, "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "partition", "memoryType", "title", "summary"), result, false)
+	create := base("memory.item.create", "Create personal memory", "memory:write", contracts.Object(map[string]*contracts.Schema{"partition": writablePartition(), "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "partition", "memoryType", "title", "summary"), result, false)
 	addValiditySchema(create.Input)
 	create.Entities = []string{"memory_item", "memory_source"}
 	correct := base("memory.item.correct", "Correct personal memory", "memory:write", contracts.Object(map[string]*contracts.Schema{"id": id, "version": version, "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000)}, "id", "version", "title", "summary"), result, false)
@@ -151,13 +185,6 @@ func definitions() []contracts.Definition {
 	sources := base("memory.item.sources", "List personal memory sources", "memory:read", contracts.Object(map[string]*contracts.Schema{"id": id}, "id"), contracts.Object(map[string]*contracts.Schema{"sources": {Type: "array", Items: source}}, "sources"), true)
 	sources.Loggable = []string{"id"}
 	sources.Entities = []string{"memory_item", "memory_access_audit"}
-	event := contracts.Object(map[string]*contracts.Schema{
-		"id": contracts.Str(1, 64), "kind": {Type: "string", Enum: []string{"page_view", "interaction"}},
-		"page": contracts.Str(1, 64), "action": {Type: "string", Enum: []string{"view", "open", "submit", "success", "failure"}},
-		"occurredAt": contracts.Str(1, 64),
-	}, "id", "kind", "page", "action", "occurredAt")
-	maxItems := 25
-	collect := contracts.Definition{Layer: contracts.LayerAtomic, Name: "memory.activity.collect", Version: "1.0.0", Title: "Collect activity observations", Description: "Collect a bounded batch of allowlisted activity metadata for the current user.", Domain: "memory", Entity: "memory_event", Permission: "memory:collect", Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto, Executor: "go:memory.activity.collect", Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}, SuccessEvents: []string{"memory.activity.collected"}, Input: contracts.Object(map[string]*contracts.Schema{"events": {Type: "array", Items: event, MaxItems: &maxItems}}, "events"), Output: contracts.Object(map[string]*contracts.Schema{"accepted": contracts.Int(0, 25)}, "accepted")}
 	eventResult := contracts.Object(map[string]*contracts.Schema{
 		"id": id, "eventId": contracts.Str(1, 256), "eventType": contracts.Str(1, 256), "occurredAt": contracts.Str(1, 64),
 		"sourceType": {Type: "string"}, "sourceId": {Type: "string"}, "resourceType": {Type: "string"}, "resourceId": {Type: "string"},
@@ -175,7 +202,7 @@ func definitions() []contracts.Definition {
 	policy := contracts.Object(map[string]*contracts.Schema{"partition": partition, "retentionDays": contracts.Int(0, 36500), "revision": contracts.Int(1, 1<<53)}, "partition", "retentionDays", "revision")
 	policyList := contracts.Definition{Layer: contracts.LayerAtomic, Name: "memory.policy.list", Version: "1.0.0", Title: "List memory retention policies", Description: "List configured policies for the current tenant; no automatic cleanup is performed.", Domain: "memory", Entity: "memory_partition_policy", Entities: []string{"memory_partition_policy", "memory_access_audit"}, Permission: "memory:manage", Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, Executor: "go:memory.policy.list", Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{"policies": {Type: "array", Items: policy}}, "policies")}
 	policySet := contracts.Definition{Layer: contracts.LayerAtomic, Name: "memory.policy.set", Version: "1.0.0", Title: "Set a memory retention policy", Description: "Record a tenant partition retention policy; no automatic cleanup is performed.", Domain: "memory", Entity: "memory_partition_policy", Permission: "memory:manage", Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm, Executor: "go:memory.policy.set", Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}, SuccessEvents: []string{"memory.policy.updated"}, Input: contracts.Object(map[string]*contracts.Schema{"partition": partition, "retentionDays": contracts.Int(0, 36500), "expectedRevision": contracts.Int(0, 1<<53)}, "partition", "retentionDays", "expectedRevision"), Output: policy, Loggable: []string{"partition", "retentionDays", "expectedRevision"}}
-	return []contracts.Definition{create, correct, archive, remove, get, list, sources, collect, events, failures, replay, replayRange, policyList, policySet}
+	return []contracts.Definition{create, correct, archive, remove, get, list, sources, events, failures, replay, replayRange, policyList, policySet}
 }
 
 func addListFilterSchema(input *contracts.Schema) {

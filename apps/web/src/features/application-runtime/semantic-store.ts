@@ -7,6 +7,10 @@ export function publishPageReference(owner: string, page: AIPage) {
     if (current?.owner === owner) current = undefined;
   };
 }
-export function getPageReference() {
-  return current?.page;
+export function getPageReference(pathname: string) {
+  if (current) return current.page;
+  const project = /^\/projects\/(\d+)(?:\/tasks(?:\/\d+)?)?\/?$/.exec(pathname);
+  if (project)
+    return { entity: "project", entityId: Number(project[1]), route: pathname };
+  return undefined;
 }

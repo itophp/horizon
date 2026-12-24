@@ -164,7 +164,7 @@ func agentSchema() *contracts.Schema {
 		"tools":          contracts.Array(contracts.Str(1, 120), 0, agentToolLimit),
 		"allTools":       {Type: "boolean"},
 		"maxIterations":  contracts.Int(1, 12),
-		"contextSources": contracts.Array(contracts.Enum("workspace", "entities"), 0, 2),
+		"contextSources": contracts.Array(contracts.Enum("workspace", "entities", "memory"), 0, 3),
 	}, "id", "version", "instruction", "modelProfile", "tools", "maxIterations")
 }
 
@@ -381,8 +381,10 @@ func (c *AgentCatalog) publish(agent Agent, snapshot governance.AIConfiguration,
 	if agent.AllTools && len(agent.Tools) != 0 {
 		return contracts.Invalid("agent_tool_mode", "tools", "")
 	}
-	if len(agent.ContextSources) == 2 && agent.ContextSources[0] == agent.ContextSources[1] {
-		return contracts.Invalid("setting_duplicate_item", "contextSources", "")
+	for i, source := range agent.ContextSources {
+		if slices.Contains(agent.ContextSources[:i], source) {
+			return contracts.Invalid("setting_duplicate_item", "contextSources", "")
+		}
 	}
 	seen := map[string]bool{}
 	for _, ref := range agent.Tools {
@@ -437,7 +439,7 @@ func managedToolCandidate(definition contracts.Definition) bool {
 	return definition.Layer == contracts.LayerAtomic && (kind == contracts.KindService || kind == contracts.KindSQL) &&
 		definition.AllowsOrigin(contracts.OriginAgent) && !definition.AllowsAnonymous() &&
 		!slices.Contains(definition.Tags, "internal-only") && !slices.Contains(definition.Tags, "system-only") &&
-		!slices.Contains(definition.Tags, "durable-system") && !definition.Output.HasConfidentialFields()
+		!slices.Contains(definition.Tags, contracts.TagPrivateContext) && !slices.Contains(definition.Tags, "durable-system") && !definition.Output.HasConfidentialFields()
 }
 
 func (c *AgentCatalog) bind(slot, ref string) error {
