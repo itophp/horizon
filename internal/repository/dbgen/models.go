@@ -68,6 +68,8 @@ type AiModelUsage struct {
 	CachedTokens       pgtype.Int8
 	ReasoningTokens    pgtype.Int8
 	HttpStatus         pgtype.Int4
+	AgentSource        string
+	Purpose            string
 }
 
 type AiRun struct {

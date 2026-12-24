@@ -61,7 +61,7 @@
     "low": "Low risk",
     "insufficient": "Insufficient data",
     "coverage": "Analyzed {{analyzed}} of {{total}} related records",
-    "agentUnbound": "No Agent is bound to this scene. Select a published Agent in AI settings.",
+    "agentUnbound": "No Agent is bound to this scene. Ask an administrator to select a published version in AI Settings → Business Assignments → Scene bindings.",
     "analyzePage": "Analyze this page",
     "analyzeSelected": "Analyze {{count}} selected records",
     "current": "Current: {{value}}",
@@ -391,7 +391,7 @@
       "conflict": "The import conflicts with existing data. Review the records and try again.",
       "forbidden": "You do not have permission to perform this action.",
       "unavailable": "The operation could not be completed. Try again.",
-      "ai_agent_unbound": "No Agent is bound to this scene. Select a published Agent in AI settings.",
+      "ai_agent_unbound": "No Agent is bound to this scene. Ask an administrator to select a published version in AI Settings → Business Assignments → Scene bindings.",
       "ai_quota_exhausted": "The configured model has exhausted its quota."
     }
   },

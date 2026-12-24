@@ -1067,7 +1067,7 @@
       "agent_catalog_full": "The agent catalog has reached its limit of {{constraint}} versions.",
       "agent_tool_mode": "Clear the individual tool selection when all tools are enabled.",
       "agent_tool_unavailable": "The requested tool is unavailable for this agent.",
-      "agent_binding_slot": "Use a component, event, or automation binding with its target identifier.",
+      "agent_binding_slot": "This scene is unavailable. Refresh Scene bindings and select a registered scene.",
       "agent_bindings_full": "The maximum of {{constraint}} agent bindings has been reached.",
       "memory_confirmation_conflict": "This content is already confirmed or the partition is paused.",
       "page_id_pair": "Supply both the application ID and the page ID for page context.",

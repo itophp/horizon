@@ -194,6 +194,16 @@ func aiAgentBindingValid(slot, ref string) bool {
 // AIAgentReferences collects fixed references from a validated page tree.
 func AIAgentReferences(root Node) []string {
 	var refs []string
+	VisitAIAgentBindings(root, func(_, ref string) {
+		if ref != "" {
+			refs = append(refs, ref)
+		}
+	})
+	return refs
+}
+
+// VisitAIAgentBindings walks the explicit scene slots and fixed versions of a published tree.
+func VisitAIAgentBindings(root Node, binding func(slot, ref string)) {
 	var visit func(Node)
 	visit = func(node Node) {
 		if node.Layout != nil {
@@ -204,18 +214,16 @@ func AIAgentReferences(root Node) []string {
 		if node.Component == nil {
 			return
 		}
-		if policy, err := TableColumnPolicyFor(node.Component); err == nil && policy != nil && policy.AI != nil && policy.AI.AgentRef != "" {
-			refs = append(refs, policy.AI.AgentRef)
+		if policy, err := TableColumnPolicyFor(node.Component); err == nil && policy != nil && policy.AI != nil {
+			binding(policy.AI.AgentSlot, policy.AI.AgentRef)
 		}
 		scenes, _ := AIAnalyses(node.Component)
 		for _, scene := range scenes {
-			if ref := scene.Analysis.AgentRef; ref != "" {
-				refs = append(refs, ref)
-			}
+			binding(scene.Analysis.AgentSlot, scene.Analysis.AgentRef)
 		}
 		for _, form := range AIForms(node.Component) {
-			if assistant := form.AIAssistant; assistant != nil && assistant.AgentRef != "" {
-				refs = append(refs, assistant.AgentRef)
+			if assistant := form.AIAssistant; assistant != nil {
+				binding(assistant.AgentSlot, assistant.AgentRef)
 			}
 		}
 		if node.Component.Content != nil {
@@ -223,7 +231,6 @@ func AIAgentReferences(root Node) []string {
 		}
 	}
 	visit(root)
-	return refs
 }
 
 func AIPromptValid(prompt string) bool {

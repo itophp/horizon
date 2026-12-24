@@ -7,6 +7,7 @@ import (
 	"horizon/foundation/ai/usage"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/kernel/workflow"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 
@@ -16,10 +17,6 @@ import (
 // WorkflowModel reuses the configured server-side provider; credentials never
 // become part of a workflow definition, checkpoint or tool result.
 func (s *Service) WorkflowModel(ctx context.Context) (model.ToolCallingChatModel, error) {
-	return s.modelFor(ctx, governance.ModelWorkflow, false)
-}
-
-func (s *Service) modelFor(ctx context.Context, use governance.AIModelUse, image bool) (model.ToolCallingChatModel, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, err
@@ -27,15 +24,12 @@ func (s *Service) modelFor(ctx context.Context, use governance.AIModelUse, image
 	if !p.Can("assistant:use") {
 		return nil, contracts.Problem("forbidden")
 	}
-	cfg, err := s.ResolveAIModel(ctx, p, use)
+	cfg, err := orchestration.ResolveModel(ctx, s.Core, p)
 	if err != nil {
 		return nil, err
 	}
-	if image && cfg.Type != governance.ModelMultimodal {
-		return nil, contracts.Problem("ai_model_image_unsupported")
-	}
 	gateway.ObserveAIModel(ctx, cfg.Name, modelConfiguration(cfg))
-	ctx = usage.WithRecorder(usage.WithOrigin(ctx, string(use)), s.Core.Q)
+	ctx = usage.WithRecorder(usage.WithOrigin(ctx, string(governance.ModelWorkflow)), s.Core.Q)
 	chat, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {
 		return nil, contracts.Problem("unavailable")

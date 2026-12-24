@@ -1067,7 +1067,7 @@
       "agent_catalog_full": "智能体目录已达到 {{constraint}} 个版本的上限。",
       "agent_tool_mode": "启用全部工具时，请清空单独选择的工具。",
       "agent_tool_unavailable": "所请求的工具对当前智能体不可用。",
-      "agent_binding_slot": "绑定位置应包含 component、event 或 automation 前缀及目标标识。",
+      "agent_binding_slot": "该场景不可用，请刷新场景绑定列表，重新选择已登记的场景。",
       "agent_bindings_full": "智能体绑定数量已达到 {{constraint}} 个的上限。",
       "memory_confirmation_conflict": "相同内容已确认，或该分区已暂停。",
       "page_id_pair": "页面上下文需要同时提供应用标识和页面标识。",

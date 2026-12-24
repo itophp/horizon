@@ -53,12 +53,23 @@ type AnswerInput struct {
 // the field mapping. Retrieval and the chat model are Eino components; only the
 // prompt text is ours, because the grounding instruction is a product decision.
 func Answer(ctx context.Context, cm model.BaseChatModel, r retriever.Retriever, question string) (string, error) {
+	return AnswerWithInstruction(ctx, cm, r, question, "")
+}
+
+func AnswerWithInstruction(ctx context.Context, cm model.BaseChatModel, r retriever.Retriever, question, instruction string) (string, error) {
+	prompt := func(ctx context.Context, docs []*schema.Document) ([]*schema.Message, error) {
+		messages, err := buildPrompt(ctx, docs)
+		if err == nil && instruction != "" {
+			messages[0] = schema.SystemMessage(instruction + "\n\n" + GroundingInstruction)
+		}
+		return messages, err
+	}
 	flow := compose.NewWorkflow[AnswerInput, *schema.Message]()
 	flow.
 		AddRetrieverNode("retrieve", r).
 		AddInput(compose.START, compose.FromField("Question"))
 	flow.
-		AddLambdaNode("prompt", compose.InvokableLambda(buildPrompt)).
+		AddLambdaNode("prompt", compose.InvokableLambda(prompt)).
 		AddInput("retrieve")
 	flow.
 		AddChatModelNode("answer", cm).

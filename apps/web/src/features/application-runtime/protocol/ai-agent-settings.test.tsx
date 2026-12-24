@@ -51,7 +51,7 @@ it("selects more than 24 capabilities using the permission modules", async () =>
     version: "1.0.0",
     title: "List records",
     application: "example",
-    applicationLabelKey: "",
+    applicationLabelKey: "admin:permissions.modules.record",
     module: "record",
   }));
   const tasks = ["list", "read"].map((action) => ({
@@ -59,7 +59,7 @@ it("selects more than 24 capabilities using the permission modules", async () =>
     version: "1.0.0",
     title: action === "list" ? "List tasks" : "Read tasks",
     application: "project",
-    applicationLabelKey: "",
+    applicationLabelKey: "admin:permissions.modules.project",
     module: "task",
   }));
   vi.mocked(runtimeRead).mockResolvedValue({
@@ -128,6 +128,7 @@ it("selects more than 24 capabilities using the permission modules", async () =>
         [...tasks, ...records].map((item) => item.name + "@" + item.version),
       ),
       allTools: false,
+      sceneOnly: false,
       contextSources: ["workspace"],
       modelProfile: "",
       maxIterations: 5,
@@ -153,6 +154,9 @@ it("publishes a new version with the existing ID and the all-eligible policy", a
     await screen.findByRole("menuitem", { name: "Publish new version" }),
   );
   await user.click(screen.getByRole("radio", { name: "All eligible" }));
+  await user.click(screen.getByRole("checkbox", { name: "Scenes only" }));
+  expect(screen.getByText("Impact preview")).toBeVisible();
+  expect(screen.getByText("Current")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Publish version" }));
   expect(emit).toHaveBeenCalledWith(
     "publish",
@@ -160,6 +164,7 @@ it("publishes a new version with the existing ID and the all-eligible policy", a
       id: agent.id,
       name: agent.name,
       allTools: true,
+      sceneOnly: true,
       tools: [],
     }),
     { onError: expect.any(Function) },
@@ -227,24 +232,175 @@ it("edits existing scene bindings in the separate assignments panel", async () =
         entries: [],
         revision: 9,
         agents: [agent],
-        agentBindings: [
-          { slot: "component:project.blockers", ref: "agent-generated@1" },
+        agentScenes: [
+          {
+            slot: "component:project.blockers",
+            name: "Project blockers",
+            kind: "component",
+            required: true,
+            ref: "agent-generated@1",
+          },
         ],
       }}
     />,
   );
   await user.click(screen.getByRole("button", { name: "Edit binding" }));
-  expect(screen.getByLabelText("Scene key")).toHaveValue(
-    "component:project.blockers",
-  );
+  expect(
+    screen.getByRole("dialog", { name: "Project blockers" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByText("component:project.blockers"),
+  ).not.toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Agent version" })).toHaveValue(
     "Review Agent · Version 1",
   );
   await user.click(screen.getByRole("button", { name: "Clear binding" }));
+  expect(screen.getByText(/clearing this binding stops/i)).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Save binding" }));
   expect(emit).toHaveBeenCalledExactlyOnceWith(
     "bind",
     { baseRevision: 9, slot: "component:project.blockers", ref: "" },
     { onError: expect.any(Function) },
   );
+});
+
+it("searches scenes by display name and rolls back a default to a permitted earlier version", async () => {
+  await changeLanguage("en", false);
+  const emit = vi.fn().mockResolvedValue(true);
+  const versions = [
+    agent,
+    { ...agent, version: 2, instruction: "Other instructions" },
+    { ...agent, version: 3, sceneOnly: true },
+  ];
+  vi.mocked(runtimeRead).mockResolvedValue({
+    agentOptions: versions.map((a) => ({
+      ref: a.id + "@" + a.version,
+      name: a.name,
+      version: a.version,
+    })),
+  });
+  const user = userEvent.setup();
+  mount(
+    <AIAgentBindings
+      props={{ canBind: true }}
+      readOnly={false}
+      emit={emit}
+      data={{
+        entries: [],
+        revision: 6,
+        agents: versions,
+        agentScenes: [
+          {
+            slot: "workbench:default",
+            kind: "workbench",
+            name: "",
+            required: false,
+            ref: agent.id + "@2",
+          },
+          {
+            slot: "component:locked",
+            name: "Locked analysis",
+            kind: "component",
+            required: true,
+            fixed: true,
+            ref: agent.id + "@1",
+          },
+          {
+            slot: "workflow:internal/1/step",
+            name: "Task review",
+            kind: "workflow",
+            required: true,
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText("Fixed reference")).toBeVisible();
+  expect(screen.getByText("Requires configuration")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Edit binding" })).toHaveLength(
+    2,
+  );
+  await user.type(
+    screen.getByRole("textbox", { name: "Search this list…" }),
+    "Workbench",
+  );
+  await user.click(screen.getByRole("button", { name: "Edit binding" }));
+  const picker = screen.getByRole("combobox", { name: "Agent version" });
+  await user.click(picker);
+  const option = await screen.findByRole("option", {
+    name: "Review Agent · Version 1",
+  });
+  expect(
+    screen.queryByRole("option", { name: "Review Agent · Version 3" }),
+  ).not.toBeInTheDocument();
+  await user.click(option);
+  expect(screen.getByText("Other instructions")).toBeVisible();
+  expect(screen.getByText("Look for blockers")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Restore previous version" }),
+  );
+  expect(emit).toHaveBeenCalledExactlyOnceWith(
+    "bind",
+    { baseRevision: 6, slot: "workbench:default", ref: agent.id + "@1" },
+    { onError: expect.any(Function) },
+  );
+});
+
+it("shows fixed and missing versions without leaking raw references or editing on read only panels", async () => {
+  await changeLanguage("en", false);
+  mount(
+    <AIAgentBindings
+      props={{ canBind: true }}
+      readOnly
+      emit={vi.fn()}
+      data={{
+        entries: [],
+        revision: 1,
+        agentScenes: [
+          {
+            slot: "event:private",
+            name: "Daily reminders",
+            kind: "event",
+            required: true,
+            ref: "missing@99",
+          },
+          {
+            slot: "assistant:browser",
+            kind: "assistant",
+            name: "",
+            required: false,
+          },
+          {
+            slot: "assistant:chat",
+            kind: "assistant",
+            name: "",
+            required: false,
+          },
+          {
+            slot: "knowledge:answer",
+            kind: "knowledge",
+            name: "",
+            required: true,
+          },
+          {
+            slot: "workbench:default",
+            kind: "workbench",
+            name: "",
+            required: true,
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText("Unavailable version")).toBeVisible();
+  expect(screen.getByText("Built-in Agent")).toBeVisible();
+  expect(screen.getByText("Direct model call")).toBeVisible();
+  expect(screen.getByText("Requires configuration")).toBeVisible();
+  expect(screen.getByText("Manual selection")).toBeVisible();
+  expect(
+    screen.queryByText(/event:private|missing@99/),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Edit binding" }),
+  ).not.toBeInTheDocument();
 });

@@ -103,6 +103,7 @@ func Code(err error) string {
 type Options struct {
 	KnowledgeRedisURL                       string
 	AITraceDir                              string
+	LocalAITraceKey                         []byte
 	EncryptionKey                           []byte
 	AuditSigningSeed                        []byte
 	StorageRoot, PublicWorkspace, PublicURL string

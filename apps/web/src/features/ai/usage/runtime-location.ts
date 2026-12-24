@@ -43,6 +43,8 @@ export function useRuntimeUsageLocation() {
       distribution,
       offset: page * pageSize,
       sort,
+      unverifiedOnly:
+        view === "requestsTab" && params.get("unverifiedOnly") === "true",
       cursor: cursors.at(-1),
     },
     page,

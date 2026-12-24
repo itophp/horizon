@@ -7,9 +7,11 @@
  */
 
 /**
- * Latest published version of a workbench Agent in the caller's tenant.
+ * Selectable published workbench Agent version in the caller's tenant.
  */
 export interface AIWorkbenchAgent {
+  /** Explicit workspace binding for new turns. */
+  isDefault?: boolean;
   name: string;
   /** @maxLength 75 */
   ref: string;

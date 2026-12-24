@@ -29,6 +29,7 @@ const maxExport = 5000
 
 func Entries(core *governance.Core) []registry.Entry {
 	zero, one := 0.0, 1.0
+	nameStatus := contracts.Enum("published", "builtin", "workflow", "direct", "unrecorded", "unverified", "restricted", "error", "multiple")
 	bucket := contracts.Object(map[string]*contracts.Schema{
 		"bucket": contracts.Text(), "dimension": contracts.Text(), "version": contracts.Text(),
 		"runs": contracts.Int(0, 1<<53), "requests": contracts.Int(0, 1<<53),
@@ -40,11 +41,17 @@ func Entries(core *governance.Core) []registry.Entry {
 		"averageRunTokens": {Type: "number"}, "p95RunTokens": {Type: "number"},
 		"measuredRuns": contracts.Int(0, 1<<53), "lastAt": contracts.Text(), "bucketEnd": contracts.Text(), "bucketStart": contracts.Text(),
 		"firstAt": contracts.Text(), "finishedAt": contracts.Text(), "runAgent": contracts.Text(), "runVersion": contracts.Text(),
+		"agentName": contracts.Text(), "agentNameStatus": nameStatus,
+		"agentCount": contracts.Int(0, 1<<53), "versionCount": contracts.Int(0, 1<<53),
+		"directRequests": contracts.Int(0, 1<<53), "unattributedRequests": contracts.Int(0, 1<<53),
 		"previousTotal": contracts.Int(0, 1<<53), "runOrigin": contracts.Text(), "runScene": contracts.Text(), "runModel": contracts.Text(), "outcomes": contracts.Text(),
 	}, "bucket", "dimension", "version", "runs", "requests", "measured", "inputMeasured", "outputMeasured", "reported", "failures", "inputTokens", "outputTokens", "totalTokens", "failedTokens", "averageRunTokens", "p95RunTokens", "measuredRuns")
 	item := contracts.Object(map[string]*contracts.Schema{
 		"id": contracts.Text(), "agent": contracts.Text(), "version": contracts.Text(), "origin": contracts.Text(),
-		"scene": contracts.Text(), "runRef": contracts.Text(), "invocationId": contracts.Text(), "provider": contracts.Text(),
+		"agentName": contracts.Text(), "agentNameStatus": nameStatus,
+		"agentSource": contracts.Enum("manual", "default", "binding", "pinned", "builtin", "workflow", "direct"),
+		"purpose":     contracts.Enum("generation", "correction", "continuation", "retry"),
+		"scene":       contracts.Text(), "runRef": contracts.Text(), "invocationId": contracts.Text(), "provider": contracts.Text(),
 		"model": contracts.Text(), "modelConfiguration": contracts.Text(), "startedAt": contracts.Text(),
 		"finishedAt": contracts.Text(), "sessionRef": contracts.Text(), "status": contracts.Text(), "usageStatus": contracts.Enum("reported", "partial", "unknown"),
 		"inputTokens": contracts.Int(0, 1<<53), "outputTokens": contracts.Int(0, 1<<53), "totalTokens": contracts.Int(0, 1<<53),
@@ -61,7 +68,7 @@ func Entries(core *governance.Core) []registry.Entry {
 		{"series", "Read AI usage over time", series}, {"breakdown", "Compare AI usage by dimension", series},
 		{"list", "List AI model requests", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 100), "nextCursor": contracts.Text()}, "items")},
 		{"get", "Read one AI model request", requestDetailSchema(item)},
-		{"options", "Search AI usage filter options", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(contracts.Object(map[string]*contracts.Schema{"value": contracts.Text(), "label": contracts.Text()}, "value", "label"), 0, 40)}, "items")},
+		{"options", "Search AI usage filter options", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(contracts.Object(map[string]*contracts.Schema{"value": contracts.Text(), "label": contracts.Text(), "agentNameStatus": nameStatus}, "value", "label"), 0, 40)}, "items")},
 		{"export", "Export AI model usage", contracts.Object(map[string]*contracts.Schema{"csv": contracts.Text(), "rows": contracts.Int(0, maxExport)}, "csv", "rows")},
 	}
 	entries := make([]registry.Entry, 0, len(entrySpecs))
@@ -122,6 +129,7 @@ func usageInput(action string) *contracts.Schema {
 		props["limit"] = contracts.Int(1, 100)
 		props["offset"] = contracts.Int(0, 100000)
 	case "list":
+		props["unverifiedOnly"] = contracts.Bool()
 		props["limit"] = contracts.Int(1, 100)
 		props["cursor"] = contracts.Str(1, 500)
 		props["sort"] = contracts.Enum("time", "tokens", "sequence")
@@ -286,9 +294,17 @@ func query(ctx context.Context, core *governance.Core, permission, action string
 				priorTotals[[2]string{item.Dimension, item.Version}] = item.TotalTokens
 			}
 		}
+		var names usageNames
+		attribute := q.GroupMode == "run" || q.GroupMode == "agent" || q.GroupMode == "version"
+		if attribute && len(rows) > 0 {
+			names = loadNames(ctx, core, p)
+		}
 		items := make([]map[string]any, 0, len(rows))
 		for _, row := range rows {
 			item := bucketOutput(row)
+			if attribute {
+				names.bucket(item, row, q.GroupMode)
+			}
 			if previous, ok := priorTotals[[2]string{row.Dimension, row.Version}]; ok {
 				item["previousTotal"] = previous
 			}
@@ -299,6 +315,9 @@ func query(ctx context.Context, core *governance.Core, permission, action string
 		field := str(in, "field")
 		if field == "" {
 			return nil, contracts.Invalid("required", "field", "")
+		}
+		if field == "agent" {
+			return agentOptions(ctx, core, p, q, in)
 		}
 		items, err := core.Q.AIModelUsageOptions(ctx, dbgen.AIModelUsageOptionsParams{
 			FieldName: field, Keyword: str(in, "keyword"), SelectedValue: str(in, "selected"), Tenant: q.Tenant, TenantWide: q.TenantWide, Account: q.Account,
@@ -422,16 +441,31 @@ func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.P
 			p.CursorAt, p.CursorTokens = timestamp(cursor.At), cursor.Tokens
 		}
 	}
+	var names usageNames
+	if unverified, _ := in["unverifiedOnly"].(bool); unverified {
+		names = loadNames(ctx, core, principal)
+		if names.err != nil {
+			return nil, governance.PublicError(names.err)
+		}
+		if names.status == "restricted" {
+			return nil, contracts.Problem("forbidden")
+		}
+		p.UnverifiedOnly = true
+		p.ExcludedAgentRefs = names.excludedRefs()
+	}
 	rows, err := core.Q.AIModelUsageRows(ctx, p)
 	if err != nil {
 		return nil, err
+	}
+	if len(rows) > 0 && !p.UnverifiedOnly {
+		names = loadNames(ctx, core, principal)
 	}
 	if action == "get" {
 		if len(rows) == 0 {
 			return nil, contracts.Problem("not_found")
 		}
 		row := rows[0]
-		out := rowOutput(row)
+		out := names.rowOutput(row)
 		if row.AccountID == filter.Account && row.IdentityBindingID == filter.Binding && row.OrganizationID == filter.Organization && row.Portal == filter.Portal {
 			if row.SessionRef != "" {
 				out["sessionRef"] = row.SessionRef
@@ -450,7 +484,7 @@ func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.P
 			return nil, contracts.Problem("ai_usage_export_too_large")
 		}
 		zone, _ := time.LoadLocation(filter.Zone)
-		return exportRows(rows, zone)
+		return names.exportRows(rows, zone)
 	}
 	out := map[string]any{}
 	if len(rows) > int(limit) {
@@ -471,7 +505,7 @@ func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.P
 	}
 	items := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, rowOutput(row))
+		items = append(items, names.rowOutput(row))
 	}
 	out["items"] = items
 	return out, nil
@@ -506,7 +540,7 @@ func addExchange(ctx context.Context, core *governance.Core, row dbgen.AiModelUs
 	return nil
 }
 
-func rowOutput(row dbgen.AiModelUsage) map[string]any {
+func (n usageNames) rowOutput(row dbgen.AiModelUsage) map[string]any {
 	status := "unknown"
 	known := 0
 	counts := map[string]pgtype.Int8{"inputTokens": row.InputTokens, "outputTokens": row.OutputTokens, "totalTokens": row.TotalTokens}
@@ -524,6 +558,13 @@ func rowOutput(row dbgen.AiModelUsage) map[string]any {
 	out := map[string]any{"id": row.ID.String(), "agent": row.Agent, "version": row.AgentVersion, "origin": row.Origin, "scene": row.Scene,
 		"runRef": row.RunRef, "invocationId": row.InvocationID, "provider": row.Provider, "model": row.Model, "modelConfiguration": row.ModelConfiguration,
 		"startedAt": row.StartedAt.Time.UTC().Format(time.RFC3339Nano), "status": row.Status, "usageStatus": status}
+	n.project(out, row.Agent, row.AgentVersion, row.Origin, row.AgentSource)
+	if row.AgentSource != "" {
+		out["agentSource"] = row.AgentSource
+	}
+	if row.Purpose != "" {
+		out["purpose"] = row.Purpose
+	}
 	for key, count := range counts {
 		if count.Valid {
 			out[key] = count.Int64
@@ -539,7 +580,7 @@ func rowOutput(row dbgen.AiModelUsage) map[string]any {
 	return out
 }
 
-func exportRows(rows []dbgen.AiModelUsage, zone *time.Location) (map[string]any, error) {
+func (n usageNames) exportRows(rows []dbgen.AiModelUsage, zone *time.Location) (map[string]any, error) {
 	keys := []string{"id", "startedAt", "finishedAt", "agent", "version", "origin", "scene", "runRef", "invocationId", "provider", "model", "status", "usageStatus", "inputTokens", "outputTokens", "totalTokens", "cachedTokens", "reasoningTokens", "durationMs", "httpStatus"}
 	var buffer bytes.Buffer
 	writer := csv.NewWriter(&buffer)
@@ -547,7 +588,7 @@ func exportRows(rows []dbgen.AiModelUsage, zone *time.Location) (map[string]any,
 		return nil, err
 	}
 	for _, row := range rows {
-		item := rowOutput(row)
+		item := n.rowOutput(row)
 		item["startedAt"] = row.StartedAt.Time.In(zone).Format(time.RFC3339Nano)
 		if row.FinishedAt.Valid {
 			item["finishedAt"] = row.FinishedAt.Time.In(zone).Format(time.RFC3339Nano)

@@ -1842,6 +1842,11 @@ export type aiRunResponse404 = {
   status: 404;
 };
 
+export type aiRunResponse409 = {
+  data: IAMProblem;
+  status: 409;
+};
+
 export type aiRunResponse422 = {
   data: IAMProblem;
   status: 422;
@@ -1865,6 +1870,7 @@ export type aiRunResponseError = (
   | aiRunResponse401
   | aiRunResponse403
   | aiRunResponse404
+  | aiRunResponse409
   | aiRunResponse422
   | aiRunResponse500
   | aiRunResponse503
@@ -2013,6 +2019,16 @@ export type aiRunStreamResponse404 = {
   status: 404;
 };
 
+export type aiRunStreamResponse409 = {
+  data: IAMProblem;
+  status: 409;
+};
+
+export type aiRunStreamResponse422 = {
+  data: IAMProblem;
+  status: 422;
+};
+
 export type aiRunStreamResponse500 = {
   data: IAMProblem;
   status: 500;
@@ -2031,6 +2047,8 @@ export type aiRunStreamResponseError = (
   | aiRunStreamResponse401
   | aiRunStreamResponse403
   | aiRunStreamResponse404
+  | aiRunStreamResponse409
+  | aiRunStreamResponse422
   | aiRunStreamResponse500
   | aiRunStreamResponse503
 ) & {
@@ -3157,6 +3175,11 @@ export type assistantAgentResponse403 = {
   status: 403;
 };
 
+export type assistantAgentResponse422 = {
+  data: IAMProblem;
+  status: 422;
+};
+
 export type assistantAgentResponse500 = {
   data: IAMProblem;
   status: 500;
@@ -3174,6 +3197,7 @@ export type assistantAgentResponseError = (
   | assistantAgentResponse400
   | assistantAgentResponse401
   | assistantAgentResponse403
+  | assistantAgentResponse422
   | assistantAgentResponse500
   | assistantAgentResponse503
 ) & {
@@ -3317,6 +3341,11 @@ export type assistantChatResponse403 = {
   status: 403;
 };
 
+export type assistantChatResponse422 = {
+  data: IAMProblem;
+  status: 422;
+};
+
 export type assistantChatResponse500 = {
   data: IAMProblem;
   status: 500;
@@ -3334,6 +3363,7 @@ export type assistantChatResponseError = (
   | assistantChatResponse400
   | assistantChatResponse401
   | assistantChatResponse403
+  | assistantChatResponse422
   | assistantChatResponse500
   | assistantChatResponse503
 ) & {
@@ -4038,6 +4068,11 @@ export type assistantWorkflowResponse403 = {
   status: 403;
 };
 
+export type assistantWorkflowResponse422 = {
+  data: IAMProblem;
+  status: 422;
+};
+
 export type assistantWorkflowResponse500 = {
   data: IAMProblem;
   status: 500;
@@ -4055,6 +4090,7 @@ export type assistantWorkflowResponseError = (
   | assistantWorkflowResponse400
   | assistantWorkflowResponse401
   | assistantWorkflowResponse403
+  | assistantWorkflowResponse422
   | assistantWorkflowResponse500
   | assistantWorkflowResponse503
 ) & {

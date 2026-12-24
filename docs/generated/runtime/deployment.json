@@ -339,7 +339,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.1",
-    "digest": "f5370ec1616ea457c9bae8e6c3e91b16546290a4c0dfecd6a98dd22ad199509f",
+    "digest": "1ae5e92ef984368e5ccbcd7a23b4b645dc331adc5392c0d499cce1641e0dbe1f",
     "applications": [
       "ai-settings"
     ],
@@ -353,7 +353,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.2",
-    "digest": "e44498a6afcce5414049ed565b3a82f91cd7bcaf71fd11aea06222eececd1255",
+    "digest": "35eeb545315628f570817d58591b3698c2f4a64ec43fcf99aa4177f78f6c3ec8",
     "applications": [
       "ai-settings"
     ],
@@ -367,7 +367,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.3",
-    "digest": "8dbca228152e1405ab809d7dd39023dec0b0140df72281e72905c2fcf974e721",
+    "digest": "3c754c34554c1d60a03ead42634bb8179fcc45a57b0889cd1381ecd8104308f3",
     "applications": [
       "ai-settings"
     ],
@@ -381,7 +381,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.4",
-    "digest": "a75118bb4058562dd58d47ebf67252318c5fde780c0ceda7207581d7871b6768",
+    "digest": "074f218f3fcca3318bb61c65547935017f3befa569782a6a5e5821c3a69840a1",
     "applications": [
       "ai-settings"
     ],
@@ -395,7 +395,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.5",
-    "digest": "e8c8a92b6113ac0de82dca6600d57cdfd101202bea656522f31dd8c40c443227",
+    "digest": "41a620c50ee7254761386760b5457ed31c929c01b6aea63924db50782e66b960",
     "applications": [
       "ai-settings"
     ],
@@ -409,7 +409,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.6",
-    "digest": "fccb190bf6cf168d5813b7b4d131a4a9e034c6b7e63015a831fc50220fcfd486",
+    "digest": "06001541ec8f5a033227d66cbd112cb539ac1036f4cd01543c90776183bfa29d",
     "applications": [
       "ai-settings"
     ],
@@ -423,7 +423,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.7",
-    "digest": "ef3552df217c02cbc16ea5e339f4d9cbd012ab19a9e84685d695ad9f2e2e4618",
+    "digest": "11e90076a85453efe937b505a275878b271c75641347248d0ae35b355b899824",
     "applications": [
       "ai-settings"
     ],
@@ -437,7 +437,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.8",
-    "digest": "860e0515fd0245bfd9844cf4ce0d8d55369d6c9a167ea7890ebea4aecca4b68b",
+    "digest": "d25830a6fc9813e16f3c1b900d09aef7a29506678fcb333ad2aefa50da999545",
     "applications": [
       "ai-settings"
     ],
@@ -451,7 +451,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-settings",
     "version": "1.0.9",
-    "digest": "8b1ab4e8a4592784ff82d84578f5c8730984dcd1e3cfe64758b8073ab710b0b7",
+    "digest": "2972b24c294b03dcae47fb1b098307c1f3a35b01c0b3c8bff001250ec6ad04c2",
     "applications": [
       "ai-settings"
     ],
@@ -479,7 +479,21 @@
     "dependencyVersions": [],
     "pluginId": "builtin:ai-usage",
     "version": "1.0.1",
-    "digest": "24da4c081c31ba10837963656102515afe0f395912f47334b12634d6d3cdcef3",
+    "digest": "17f17b1f35edc04c250fc7ac86f0083f38516771a79df6e7fe392e21177271f6",
+    "applications": [
+      "ai-usage"
+    ],
+    "dependencies": [],
+    "base": true,
+    "labelKeys": {
+      "ai-usage": "ai:usage.title"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "builtin:ai-usage",
+    "version": "1.0.2",
+    "digest": "e949dc8daa0a6ed21ae4ee259d9ac6280dd3bf6ab10072cfc22ad8eda0069017",
     "applications": [
       "ai-usage"
     ],

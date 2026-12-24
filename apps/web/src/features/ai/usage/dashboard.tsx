@@ -86,10 +86,7 @@ function UsageDashboard() {
     baseKey,
     setRunPage,
   } = queries;
-  const agentLabel = useUsageAgentLabel(
-    can("options") || can("breakdown") || can("list"),
-  );
-  const rankLabel = (row: UsageBucket) => agentLabel(row.dimension);
+  const agentLabel = useUsageAgentLabel();
   const download = useMutation({
     mutationFn: async (signal: AbortSignal) =>
       (await runtimeRead(
@@ -128,6 +125,7 @@ function UsageDashboard() {
       ? (totals.totalTokens - previous.totalTokens) / previous.totalTokens
       : undefined;
   const selectAgent = (row: UsageBucket) =>
+    row.dimension &&
     update({
       view: "runsTab",
       agent: row.dimension,
@@ -214,7 +212,7 @@ function UsageDashboard() {
                     })
                 : undefined
             }
-            agentLabel={rankLabel}
+            agentLabel={agentLabel}
             origin={origin}
           />
         </TabsContent>
@@ -222,10 +220,10 @@ function UsageDashboard() {
           {can("breakdown") && (
             <UsageRankings
               ranking={ranking}
+              agentLabel={agentLabel}
               format={format}
               percent={(value) => percent.format(value)}
               onAgent={selectAgent}
-              agentLabel={rankLabel}
             />
           )}
         </TabsContent>
@@ -245,7 +243,6 @@ function UsageDashboard() {
                       update({ view: "requestsTab", runRef: row.dimension })
                   : undefined
               }
-              agentLabel={agentLabel}
             />
           )}
         </TabsContent>
@@ -256,7 +253,6 @@ function UsageDashboard() {
               base={base}
               formatTime={formatTime}
               format={format}
-              agentLabel={agentLabel}
             />
           )}
         </TabsContent>

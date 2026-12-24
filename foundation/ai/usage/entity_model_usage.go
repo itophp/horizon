@@ -14,6 +14,7 @@ func Entities() []contracts.Entity {
 			system("accountId", contracts.TypeInteger, true), system("departmentId", contracts.TypeInteger, true),
 			system("identityBindingId", contracts.TypeString, true), system("organizationId", contracts.TypeInteger, true), system("portal", contracts.TypeString, true),
 			system("agent", contracts.TypeString, true), system("agentVersion", contracts.TypeString, true),
+			system("agentSource", contracts.TypeString, true), system("purpose", contracts.TypeString, true),
 			system("origin", contracts.TypeString, true), system("scene", contracts.TypeString, true),
 			system("runRef", contracts.TypeString, true), system("sessionRef", contracts.TypeString, true), system("invocationId", contracts.TypeString, true),
 			system("provider", contracts.TypeString, true), system("model", contracts.TypeString, true),

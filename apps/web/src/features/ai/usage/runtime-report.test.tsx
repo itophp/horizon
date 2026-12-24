@@ -43,7 +43,6 @@ const latestVersion = runtimeDeploymentCandidates
 const application = catalog.find(
   (app) => app.id === "ai-usage" && app.version === latestVersion,
 )!.protocol!;
-const page = application.pages.find((entry) => entry.route === "/ai/usage")!;
 const totals: AiUsageSummaryOutput["current"] = {
   requests: 3,
   runs: 2,
@@ -99,7 +98,7 @@ beforeEach(async () => {
   });
 });
 
-function mount(path: string, readOnly = false) {
+function mount(path: string, readOnly = false, definition = application) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -108,8 +107,10 @@ function mount(path: string, readOnly = false) {
       <QueryClientProvider client={client}>
         <I18nextProvider i18n={i18n}>
           <ProtocolPage
-            application={application}
-            page={page}
+            application={definition}
+            page={definition.pages.find(
+              (entry) => entry.route === "/ai/usage",
+            )!}
             readOnly={readOnly}
           />
         </I18nextProvider>
@@ -304,6 +305,56 @@ it("opens the selected run in request order, loads one exchange at a time and cl
       .mock.calls.filter(([name]) => name === "ai.usage.get")
       .map(([, input]) => input.id),
   ).toEqual([first.id, second.id]);
+});
+
+it("keeps the 1.0.1 request provider usable without offering an unsupported name filter", async () => {
+  session.permissions.push("assistant:use", "ai.usage.list");
+  // The web catalog contains only the latest definition. Reproduce the old
+  // request provider's input mapping, also asserted in the Go catalog test.
+  const prior = structuredClone(application);
+  prior.version = "1.0.1";
+  const requests = prior.providers.find(
+    (provider) => provider.id === "requests",
+  )!;
+  requests.input = requests.input.filter(
+    (binding) => binding.target !== "unverifiedOnly",
+  );
+  mount(
+    "/ai/usage?view=requestsTab&zone=UTC&from=2026-01-01&to=2026-01-03",
+    false,
+    prior,
+  );
+  await screen.findByRole("row", { name: /first-page-model/ });
+  expect(
+    screen.queryByRole("checkbox", { name: /Only historical names/ }),
+  ).toBeNull();
+  const request = vi
+    .mocked(runtimeRead)
+    .mock.calls.find(([name]) => name === "ai.usage.list");
+  expect(request?.[1]).not.toHaveProperty("unverifiedOnly");
+});
+
+it("filters unverified names before pagination and resets the request cursor without changing totals", async () => {
+  session.permissions.push("assistant:use", "ai.usage.list");
+  const user = userEvent.setup();
+  mount(
+    "/ai/usage?view=requestsTab&zone=UTC&from=2026-01-01&to=2026-01-03&requestCursors=next-request",
+  );
+  await screen.findByRole("row", { name: /second-page-model/ });
+  await user.click(
+    await screen.findByRole("checkbox", { name: /Only historical names/ }),
+  );
+  await screen.findByRole("row", { name: /first-page-model/ });
+  const calls = vi.mocked(runtimeRead).mock.calls;
+  expect(
+    calls.filter(([name]) => name === "ai.usage.list").at(-1)?.[1],
+  ).toMatchObject({ unverifiedOnly: true });
+  expect(
+    calls
+      .filter(([name]) => name === "ai.usage.summary")
+      .every(([, input]) => !("unverifiedOnly" in input)),
+  ).toBe(true);
+  expect(screen.getByText(/Reports and CSV exports/)).toBeVisible();
 });
 
 it("recovers a custom date range with an invalid end date in a shared link", async () => {

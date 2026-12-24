@@ -16,7 +16,13 @@ import {
   type UsageMeasure,
 } from "./charts";
 import { usageRateFormat } from "./cache-usage";
-import { QueryState, SelectField, UsageCard, usageLabel } from "./controls";
+import {
+  AgentNameRetry,
+  QueryState,
+  SelectField,
+  UsageCard,
+  usageLabel,
+} from "./controls";
 
 type OverviewProps = {
   summary?: AiUsageSummaryOutput;
@@ -231,6 +237,9 @@ export function UsageTopAgents({
         empty={ranking.isSuccess && !rankingRows.length}
         retry={() => void ranking.refetch()}
       />
+      {rankingRows.some((row) => row.agentNameStatus === "error") && (
+        <AgentNameRetry retry={ranking.refetch} />
+      )}
       {rankingRows.length > 0 && (
         <>
           <UsageChart

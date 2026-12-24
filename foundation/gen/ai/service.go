@@ -218,11 +218,13 @@ type AIStreamEvent struct {
 	Run        *AIRun
 }
 
-// Latest published version of a workbench Agent in the caller's tenant.
+// Selectable published workbench Agent version in the caller's tenant.
 type AIWorkbenchAgent struct {
-	Ref     string
-	Name    string
-	Version int
+	// Explicit workspace binding for new turns.
+	IsDefault *bool
+	Ref       string
+	Name      string
+	Version   int
 }
 
 // One audited capability call. Input is the redacted projection; the digest
@@ -293,9 +295,11 @@ type RunPayload struct {
 	Question   string
 	Attachment *AIAttachment
 	SessionID  *string
-	// Published tenant Agent version. Omit to use the workspace Agent.
+	// Published tenant Agent version.
 	AgentRef *string
-	Page     *AIPage
+	// Validate the selected version against the workspace binding.
+	UseDefault *bool
+	Page       *AIPage
 }
 
 // RunStreamPayload is the payload type of the ai service runStream method.
@@ -304,9 +308,11 @@ type RunStreamPayload struct {
 	Question   string
 	Attachment *AIAttachment
 	SessionID  *string
-	// Published tenant Agent version. Omit to use the workspace Agent.
+	// Published tenant Agent version.
 	AgentRef *string
-	Page     *AIPage
+	// Validate the selected version against the workspace binding.
+	UseDefault *bool
+	Page       *AIPage
 }
 
 // RunsPayload is the payload type of the ai service runs method.

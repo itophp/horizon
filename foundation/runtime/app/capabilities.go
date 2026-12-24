@@ -97,7 +97,7 @@ func (m CapabilityModules) Entries() []registry.Entry {
 			}
 		}
 		return registry.Entry{}, false
-	}, m.AgentTools)...)
+	}, m.AgentTools, runtime.AgentSlots(m.Registration.WorkflowDefinitions(), m.Registration.Graphs))...)
 	entries = append(entries, harness.Entries()...)
 	entries = append(entries, usage.Entries(m.Core)...)
 	entries = append(entries, dictionaries.New(m.Core).Entries()...)

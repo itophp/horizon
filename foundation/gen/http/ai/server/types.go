@@ -20,9 +20,11 @@ type RunRequestBody struct {
 	Question   *string                  `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	Attachment *AIAttachmentRequestBody `form:"attachment,omitempty" json:"attachment,omitempty" xml:"attachment,omitempty"`
 	SessionID  *string                  `form:"sessionId,omitempty" json:"sessionId,omitempty" xml:"sessionId,omitempty"`
-	// Published tenant Agent version. Omit to use the workspace Agent.
-	AgentRef *string            `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
-	Page     *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
+	// Published tenant Agent version.
+	AgentRef *string `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
+	// Validate the selected version against the workspace binding.
+	UseDefault *bool              `form:"useDefault,omitempty" json:"useDefault,omitempty" xml:"useDefault,omitempty"`
+	Page       *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
 }
 
 // RunStreamRequestBody is the type of the "ai" service "runStream" endpoint
@@ -31,9 +33,11 @@ type RunStreamRequestBody struct {
 	Question   *string                  `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	Attachment *AIAttachmentRequestBody `form:"attachment,omitempty" json:"attachment,omitempty" xml:"attachment,omitempty"`
 	SessionID  *string                  `form:"sessionId,omitempty" json:"sessionId,omitempty" xml:"sessionId,omitempty"`
-	// Published tenant Agent version. Omit to use the workspace Agent.
-	AgentRef *string            `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
-	Page     *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
+	// Published tenant Agent version.
+	AgentRef *string `form:"agentRef,omitempty" json:"agentRef,omitempty" xml:"agentRef,omitempty"`
+	// Validate the selected version against the workspace binding.
+	UseDefault *bool              `form:"useDefault,omitempty" json:"useDefault,omitempty" xml:"useDefault,omitempty"`
+	Page       *AIPageRequestBody `form:"page,omitempty" json:"page,omitempty" xml:"page,omitempty"`
 }
 
 // UpdateConversationRequestBody is the type of the "ai" service
@@ -228,6 +232,20 @@ type StatusInternalResponseBody struct {
 	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// RunConflictResponseBody is the type of the "ai" service "run" endpoint HTTP
+// response body for the "conflict" error.
+type RunConflictResponseBody struct {
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// RunAiAgentUnboundResponseBody is the type of the "ai" service "run" endpoint
+// HTTP response body for the "ai_agent_unbound" error.
+type RunAiAgentUnboundResponseBody struct {
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // RunAiModelImageUnsupportedResponseBody is the type of the "ai" service "run"
 // endpoint HTTP response body for the "ai_model_image_unsupported" error.
 type RunAiModelImageUnsupportedResponseBody struct {
@@ -273,6 +291,20 @@ type RunUnavailableResponseBody struct {
 // RunInternalResponseBody is the type of the "ai" service "run" endpoint HTTP
 // response body for the "internal" error.
 type RunInternalResponseBody struct {
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// RunStreamConflictResponseBody is the type of the "ai" service "runStream"
+// endpoint HTTP response body for the "conflict" error.
+type RunStreamConflictResponseBody struct {
+	Code  string           `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// RunStreamAiAgentUnboundResponseBody is the type of the "ai" service
+// "runStream" endpoint HTTP response body for the "ai_agent_unbound" error.
+type RunStreamAiAgentUnboundResponseBody struct {
 	Code  string           `form:"code" json:"code" xml:"code"`
 	Issue *ValidationIssue `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -621,9 +653,11 @@ type UpdateConversationInternalResponseBody struct {
 
 // AIWorkbenchAgentResponseBody is used to define fields on response body types.
 type AIWorkbenchAgentResponseBody struct {
-	Ref     string `form:"ref" json:"ref" xml:"ref"`
-	Name    string `form:"name" json:"name" xml:"name"`
-	Version int    `form:"version" json:"version" xml:"version"`
+	// Explicit workspace binding for new turns.
+	IsDefault *bool  `form:"isDefault,omitempty" json:"isDefault,omitempty" xml:"isDefault,omitempty"`
+	Ref       string `form:"ref" json:"ref" xml:"ref"`
+	Name      string `form:"name" json:"name" xml:"name"`
+	Version   int    `form:"version" json:"version" xml:"version"`
 }
 
 // ValidationIssue is used to define fields on response body types.
@@ -1003,6 +1037,30 @@ func NewStatusInternalResponseBody(res *ai.IAMProblem) *StatusInternalResponseBo
 	return body
 }
 
+// NewRunConflictResponseBody builds the HTTP response body from the result of
+// the "run" endpoint of the "ai" service.
+func NewRunConflictResponseBody(res *ai.IAMProblem) *RunConflictResponseBody {
+	body := &RunConflictResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
+	return body
+}
+
+// NewRunAiAgentUnboundResponseBody builds the HTTP response body from the
+// result of the "run" endpoint of the "ai" service.
+func NewRunAiAgentUnboundResponseBody(res *ai.IAMProblem) *RunAiAgentUnboundResponseBody {
+	body := &RunAiAgentUnboundResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
+	return body
+}
+
 // NewRunAiModelImageUnsupportedResponseBody builds the HTTP response body from
 // the result of the "run" endpoint of the "ai" service.
 func NewRunAiModelImageUnsupportedResponseBody(res *ai.IAMProblem) *RunAiModelImageUnsupportedResponseBody {
@@ -1079,6 +1137,30 @@ func NewRunUnavailableResponseBody(res *ai.IAMProblem) *RunUnavailableResponseBo
 // the "run" endpoint of the "ai" service.
 func NewRunInternalResponseBody(res *ai.IAMProblem) *RunInternalResponseBody {
 	body := &RunInternalResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
+	return body
+}
+
+// NewRunStreamConflictResponseBody builds the HTTP response body from the
+// result of the "runStream" endpoint of the "ai" service.
+func NewRunStreamConflictResponseBody(res *ai.IAMProblem) *RunStreamConflictResponseBody {
+	body := &RunStreamConflictResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAiValidationIssueToValidationIssue(res.Issue)
+	}
+	return body
+}
+
+// NewRunStreamAiAgentUnboundResponseBody builds the HTTP response body from
+// the result of the "runStream" endpoint of the "ai" service.
+func NewRunStreamAiAgentUnboundResponseBody(res *ai.IAMProblem) *RunStreamAiAgentUnboundResponseBody {
+	body := &RunStreamAiAgentUnboundResponseBody{
 		Code: res.Code,
 	}
 	if res.Issue != nil {
@@ -1677,9 +1759,10 @@ func NewStatusPayload(cookie string) *ai.StatusPayload {
 // NewRunPayload builds a ai service run endpoint payload.
 func NewRunPayload(body *RunRequestBody, cookie string) *ai.RunPayload {
 	v := &ai.RunPayload{
-		Question:  *body.Question,
-		SessionID: body.SessionID,
-		AgentRef:  body.AgentRef,
+		Question:   *body.Question,
+		SessionID:  body.SessionID,
+		AgentRef:   body.AgentRef,
+		UseDefault: body.UseDefault,
 	}
 	if body.Attachment != nil {
 		v.Attachment = unmarshalAIAttachmentRequestBodyToAiAIAttachment(body.Attachment)
@@ -1695,9 +1778,10 @@ func NewRunPayload(body *RunRequestBody, cookie string) *ai.RunPayload {
 // NewRunStreamPayload builds a ai service runStream endpoint payload.
 func NewRunStreamPayload(body *RunStreamRequestBody, cookie string) *ai.RunStreamPayload {
 	v := &ai.RunStreamPayload{
-		Question:  *body.Question,
-		SessionID: body.SessionID,
-		AgentRef:  body.AgentRef,
+		Question:   *body.Question,
+		SessionID:  body.SessionID,
+		AgentRef:   body.AgentRef,
+		UseDefault: body.UseDefault,
 	}
 	if body.Attachment != nil {
 		v.Attachment = unmarshalAIAttachmentRequestBodyToAiAIAttachment(body.Attachment)

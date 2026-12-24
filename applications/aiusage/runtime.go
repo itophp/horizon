@@ -20,6 +20,12 @@ func runtimeApplication(manifest plugin.Manifest) ar.ApplicationV2 {
 	filters := component("usage-filters", "ai-usage-filters", "", nil,
 		ar.EventBinding{Event: "change", Action: "setData", Target: inputData},
 		ar.EventBinding{Event: "export", Action: "invoke", Target: "ai.usage.export@1.0.0"})
+	reset := []string{"bucketFrom", "bucketTo", "runRef", "runPage", "requestCursors", "requestSort"}
+	requests := provider("requests", "list", "id", ar.Const("limit", "30"), input("sort", "sort"), input("cursor", "cursor"))
+	if manifest.Version != "1.0.1" {
+		reset = append(reset, "unverifiedOnly")
+		requests.Input = append(requests.Input, input("unverifiedOnly", "unverifiedOnly"))
+	}
 	tabs := component("usage-views", "layout-tabs", "", map[string]any{
 		"param": "view", "labelKey": title,
 		"tabs": []map[string]any{
@@ -28,7 +34,7 @@ func runtimeApplication(manifest plugin.Manifest) ar.ApplicationV2 {
 			{"id": "runsTab", "labelKey": "ai:usage.runsTab", "permission": "ai.usage.breakdown"},
 			{"id": "requestsTab", "labelKey": "ai:usage.requestsTab", "permission": "ai.usage.list"},
 		},
-		"resetParams": []string{"bucketFrom", "bucketTo", "runRef", "runPage", "requestCursors", "requestSort"},
+		"resetParams": reset,
 	})
 	trend := section("trend", "_series", "ai.usage.series")
 	topAgents := section("top-agents", "_ranking", "ai.usage.breakdown")
@@ -70,7 +76,7 @@ func runtimeApplication(manifest plugin.Manifest) ar.ApplicationV2 {
 			provider("ranking", "breakdown", "dimension", input("group", "rankGroup"), ar.Const("limit", "50")),
 			provider("distribution", "breakdown", "dimension", input("group", "distribution"), ar.Const("limit", "50")),
 			provider("runs", "breakdown", "dimension", ar.Const("group", `"run"`), ar.Const("limit", "30"), input("offset", "offset")),
-			provider("requests", "list", "id", ar.Const("limit", "30"), input("sort", "sort"), input("cursor", "cursor")),
+			requests,
 		},
 		Pages: []ar.PageV3{{SchemaVersion: "3.0", ID: pageID, Route: route, TitleKey: title, Permission: summaryPermission, Root: root}},
 	}

@@ -16,16 +16,18 @@ UPDATE orch_checkpoints c SET lease_token = 'claimed', lease_until = now() + int
 FROM ai_runs r WHERE c.tenant_id = $1 AND c.run_id = $4 AND c.checkpoint_key = 'embedded:manifest'
 AND c.lease_token = $5::text AND c.lease_token <> 'claimed' AND c.lease_until > now()
 AND r.tenant_id = c.tenant_id AND r.id = c.run_id AND r.account_id = $2 AND r.department_id = $3
-AND r.agent = 'workspace_agent' AND r.status = 'running'
+AND r.agent = $6 AND r.instruction_version = $7 AND r.status = 'running'
 RETURNING c.payload
 `
 
 type AIClaimPageToolParams struct {
-	TenantID     string
-	AccountID    int64
-	DepartmentID int64
-	RunID        int64
-	Token        string
+	TenantID           string
+	AccountID          int64
+	DepartmentID       int64
+	RunID              int64
+	Token              string
+	Agent              string
+	InstructionVersion string
 }
 
 func (q *Queries) AIClaimPageTool(ctx context.Context, arg AIClaimPageToolParams) (string, error) {
@@ -35,6 +37,8 @@ func (q *Queries) AIClaimPageTool(ctx context.Context, arg AIClaimPageToolParams
 		arg.DepartmentID,
 		arg.RunID,
 		arg.Token,
+		arg.Agent,
+		arg.InstructionVersion,
 	)
 	var payload string
 	err := row.Scan(&payload)
@@ -182,7 +186,7 @@ const aIExpirePageTools = `-- name: AIExpirePageTools :exec
 UPDATE ai_runs r SET status = 'failed', error_code = 'timeout', finished_at = now()
 FROM orch_checkpoints c WHERE r.tenant_id = $1 AND r.account_id = $2
 AND c.tenant_id = r.tenant_id AND c.run_id = r.id AND c.checkpoint_key = 'embedded:manifest'
-AND c.lease_until < now() AND c.lease_token <> '' AND r.agent = 'workspace_agent' AND r.status = 'running'
+AND c.lease_until < now() AND c.lease_token <> '' AND r.status = 'running'
 `
 
 type AIExpirePageToolsParams struct {
@@ -830,18 +834,20 @@ const aIWaitForPageTool = `-- name: AIWaitForPageTool :execrows
 INSERT INTO orch_checkpoints(tenant_id, run_id, checkpoint_key, payload, lease_token, lease_until)
 SELECT r.tenant_id, r.id, 'embedded:manifest', $5::text, $6::text, now() + interval '15 minutes'
 FROM ai_runs r WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.department_id = $3
-AND r.id = $4 AND r.agent = 'workspace_agent' AND r.status = 'running'
+AND r.id = $4 AND r.agent = $7 AND r.instruction_version = $8 AND r.status = 'running'
 ON CONFLICT (tenant_id, run_id, checkpoint_key) DO UPDATE
 SET payload = EXCLUDED.payload, lease_token = EXCLUDED.lease_token, lease_until = EXCLUDED.lease_until, updated_at = now()
 `
 
 type AIWaitForPageToolParams struct {
-	TenantID     string
-	AccountID    int64
-	DepartmentID int64
-	ID           int64
-	Payload      string
-	Token        string
+	TenantID           string
+	AccountID          int64
+	DepartmentID       int64
+	ID                 int64
+	Payload            string
+	Token              string
+	Agent              string
+	InstructionVersion string
 }
 
 func (q *Queries) AIWaitForPageTool(ctx context.Context, arg AIWaitForPageToolParams) (int64, error) {
@@ -852,6 +858,8 @@ func (q *Queries) AIWaitForPageTool(ctx context.Context, arg AIWaitForPageToolPa
 		arg.ID,
 		arg.Payload,
 		arg.Token,
+		arg.Agent,
+		arg.InstructionVersion,
 	)
 	if err != nil {
 		return 0, err

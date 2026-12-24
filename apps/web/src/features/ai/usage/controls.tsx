@@ -13,6 +13,22 @@ import { Spinner } from "@/components/ui/spinner";
 
 export const usageLabel = (key: string) => `ai:usage.${key}`;
 
+export function AgentNameRetry({ retry }: { retry: () => void }) {
+  const { t } = useTranslation("ai");
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="w-fit"
+      onClick={retry}
+    >
+      <RotateCcw aria-hidden />
+      {t("usage.retryName")}
+    </Button>
+  );
+}
+
 export function UsageCard({
   titleKey,
   children,

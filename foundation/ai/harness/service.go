@@ -78,6 +78,8 @@ func New(core *governance.Core, capabilities *registry.Registry, invocations *ga
 // RunInput is one user initiated task.
 type RunInput struct {
 	AgentRef   string
+	UseDefault bool
+	Assistant  bool
 	Attachment *attachment.Upload
 	Question   string
 	SessionID  string
@@ -168,7 +170,7 @@ func (s *Service) Run(ctx context.Context, in RunInput) (*Run, error) {
 	}
 	history := s.history(ctx, p, in.SessionID)
 	return s.startAndRun(ctx, p, governance.ModelWorkspace, StartInput{
-		AgentRef: in.AgentRef,
+		AgentRef: in.AgentRef, UseDefault: in.UseDefault, Assistant: in.Assistant,
 		Question: question, SessionID: in.SessionID, Origin: origin,
 		TraceID: traceID(), Block: block, Source: source, Attachment: in.Attachment,
 	}, history)
@@ -254,6 +256,8 @@ const automationSessionPrefix = "automation:"
 
 type StartInput struct {
 	AgentSlot         string
+	UseDefault        bool
+	Assistant         bool
 	AgentRef          string
 	Agent             *configuration.Agent
 	ConversationTitle string
@@ -272,20 +276,49 @@ type StartInput struct {
 }
 
 func (s *Service) startAndRun(ctx context.Context, p *identity.Principal, use governance.AIModelUse, in StartInput, history []adk.Message) (*Run, error) {
-	profile, bound, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, in.AgentSlot, in.AgentRef)
+	ref := in.AgentRef
+	manual := ref != "" && !in.UseDefault
+	if in.AgentSlot == "" && !manual && p.MachineCredentialID() == "" {
+		in.AgentSlot = configuration.WorkbenchSlot
+		if in.Assistant {
+			in.AgentSlot = configuration.BrowserSlot
+		}
+	}
+	if in.UseDefault {
+		ref = ""
+	}
+	profile, bound, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, in.AgentSlot, ref)
 	if err != nil {
 		return nil, err
 	}
+	if in.UseDefault && (!bound || in.AgentRef != "" && in.AgentRef != profile.Ref()) {
+		return nil, contracts.Problem("conflict")
+	}
+	source := "builtin"
 	if bound {
+		source = "binding"
+		if manual {
+			source = "manual"
+		} else if in.AgentSlot == configuration.WorkbenchSlot {
+			source = "default"
+		}
+		if profile.SceneOnly && (manual || in.AgentSlot == configuration.WorkbenchSlot) {
+			return nil, contracts.Problem("forbidden")
+		}
 		in.Agent = &profile
 	}
+	ctx = usage.WithAgentSource(ctx, source)
 	cfg, err := s.ResolveAgentModel(ctx, p, use, profile.ModelProfile)
 	if err != nil {
 		return nil, err
 	}
 	page := memoryPage(in.Block)
 	if in.Agent != nil {
-		in.Block, err = s.managedContext(ctx, in.Block, *in.Agent, in.Origin)
+		contextOrigin := in.Origin
+		if in.Assistant {
+			contextOrigin = contracts.OriginAgent
+		}
+		in.Block, err = s.managedContext(ctx, in.Block, *in.Agent, contextOrigin)
 		if err != nil {
 			return nil, err
 		}
@@ -299,7 +332,7 @@ func (s *Service) startAndRun(ctx context.Context, p *identity.Principal, use go
 		return nil, err
 	}
 	emitProgress(ctx, Progress{Kind: "started", Run: run})
-	return s.loop(ctx, p, cfg, run, in.Source, in.Block, page, in.Depth, history, in.Agent)
+	return s.loop(ctx, p, cfg, run, in.Source, in.Block, page, in.Depth, history, in.Agent, in.Assistant)
 }
 
 func (s *Service) start(ctx context.Context, p *identity.Principal, cfg governance.AIModel, in StartInput) (*Run, error) {
@@ -335,16 +368,23 @@ func newRun(p *identity.Principal, cfg governance.AIModel, in StartInput) Run {
 	}
 }
 
-func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governance.AIModel, run *Run, source *schema.Message, block aicontext.Context, page aicontext.Page, depth int, history []adk.Message, profile *configuration.Agent) (*Run, error) {
+func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governance.AIModel, run *Run, source *schema.Message, block aicontext.Context, page aicontext.Page, depth int, history []adk.Message, profile *configuration.Agent, assistant bool) (*Run, error) {
 	started := time.Now()
-	origin := run.Origin
-	if origin == string(contracts.OriginHumanUI) {
-		origin = "workbench"
+	origin, scene := run.Origin, run.TriggerPolicy
+	if assistant {
+		origin, scene = "assistant", configuration.BrowserSlot
+	} else if origin == string(contracts.OriginHumanUI) {
+		origin, scene = "workbench", "workbench"
 	}
 	if strings.HasPrefix(run.CausationID, approvalContinuationPrefix) {
-		origin = "approval"
+		origin, scene = "approval", "approval"
+		source := "builtin"
+		if profile != nil {
+			source = "pinned"
+		}
+		ctx = usage.WithPurpose(usage.WithAgentSource(ctx, source), "continuation")
 	}
-	ctx = usage.WithRecorder(usage.WithRun(usage.WithOrigin(ctx, origin), run.Agent, run.InstructionVersion, run.TriggerPolicy,
+	ctx = usage.WithRecorder(usage.WithRun(usage.WithOrigin(ctx, origin), run.Agent, run.InstructionVersion, scene,
 		"ai:"+strconv.FormatInt(run.ID, 10), run.SessionID), s.Core.Q)
 	authority, stampErr := s.authorityStamp(ctx)
 	if stampErr != nil {
@@ -369,7 +409,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 			emitProgress(ctx, Progress{Kind: kind, Capability: capability, Status: status})
 		},
 	}
-	available, release, err := s.runTools(ctx, adapter, run, profile)
+	available, release, err := s.runTools(ctx, adapter, run, profile, assistant)
 	if err != nil {
 		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_tools_setup"), started)
 	}
@@ -475,17 +515,20 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	return run, nil
 }
 
-func (s *Service) runTools(ctx context.Context, adapter *tools.Adapter, run *Run, profile *configuration.Agent) ([]tool.BaseTool, func(), error) {
+func (s *Service) runTools(ctx context.Context, adapter *tools.Adapter, run *Run, profile *configuration.Agent, assistant bool) ([]tool.BaseTool, func(), error) {
 	if profile == nil {
 		return s.agentTools(ctx, adapter, run)
 	}
 	if !profile.AllTools {
 		adapter.Refs = append([]string{}, profile.Tools...)
 	}
-	allowWorkbenchWrites := run.Origin == string(contracts.OriginHumanUI)
+	allowWorkbenchWrites := !assistant && run.Origin == string(contracts.OriginHumanUI)
 	adapter.Task.WorkbenchAgent = allowWorkbenchWrites
 	adapter.Allow = func(definition contracts.Definition) bool {
 		return s.managedToolAllowed(definition, allowWorkbenchWrites)
+	}
+	if assistant {
+		return s.agentTools(ctx, adapter, run)
 	}
 	available, err := adapter.Tools(ctx)
 	return available, nil, err
@@ -550,16 +593,17 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelWorkspace)
-	if err != nil {
-		return nil, err
-	}
 	var agents []configuration.PublishedAgentOption
+	var profile string
 	if p.MachineCredentialID() == "" {
-		agents, err = configuration.WorkbenchAgents(ctx, s.Core, p.TenantID)
+		agents, profile, err = configuration.WorkbenchAgents(ctx, s.Core, p.TenantID)
 		if err != nil {
 			return nil, err
 		}
+	}
+	cfg, err := s.ResolveAgentModel(ctx, p, governance.ModelWorkspace, profile)
+	if err != nil {
+		return nil, err
 	}
 	definitions, err := s.gateway.AgentDefinitions(ctx)
 	if err != nil {
@@ -726,7 +770,7 @@ func (s *Service) RunDetail(ctx context.Context, id int64) (*Run, error) {
 
 // Ask keeps the embedded assistant contract while running the capability agent.
 func (s *Service) Ask(ctx context.Context, question string) (*Reply, error) {
-	run, err := s.Run(usage.WithOrigin(ctx, "assistant"), RunInput{Question: question, Origin: contracts.OriginHumanUI})
+	run, err := s.Run(ctx, RunInput{Question: question, Origin: contracts.OriginHumanUI, Assistant: true})
 	if err != nil {
 		return nil, err
 	}
@@ -753,7 +797,11 @@ func (s *Service) Answer(ctx context.Context, question string) (*Reply, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelKnowledge)
+	profile, bound, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, configuration.KnowledgeSlot, "")
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := s.ResolveAgentModel(ctx, p, governance.ModelKnowledge, profile.ModelProfile)
 	if err != nil {
 		return nil, err
 	}
@@ -770,12 +818,16 @@ func (s *Service) Answer(ctx context.Context, question string) (*Reply, error) {
 	if s.knowledge == nil || s.knowledge.Q == nil {
 		return nil, governance.Problem("unavailable")
 	}
-	ctx = usage.WithRecorder(usage.WithAttribution(ctx, usage.Attribution{Origin: "knowledge"}), s.Core.Q)
+	attr := usage.Attribution{Origin: "knowledge", Scene: configuration.KnowledgeSlot, AgentSource: "direct"}
+	if bound {
+		attr.Agent, attr.Version, attr.AgentSource = profile.ID, strconv.Itoa(profile.Version), "binding"
+	}
+	ctx = usage.WithRecorder(usage.WithAttribution(ctx, attr), s.Core.Q)
 	cm, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {
 		return nil, governance.Problem("unavailable")
 	}
-	content, err := workflow.Answer(ctx, cm, &knowledge.Retriever{Store: s.knowledge}, question)
+	content, err := workflow.AnswerWithInstruction(ctx, cm, &knowledge.Retriever{Store: s.knowledge}, question, profile.Instruction)
 	if err != nil || strings.TrimSpace(content) == "" {
 		return nil, governance.Problem("unavailable")
 	}

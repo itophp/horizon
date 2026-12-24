@@ -232,6 +232,8 @@ func EncodeRunRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Re
 // endpoint. restoreBody controls whether the response body should be restored
 // after having been read.
 // DecodeRunResponse may return the following errors:
+//   - "conflict" (type *ai.IAMProblem): http.StatusConflict
+//   - "ai_agent_unbound" (type *ai.IAMProblem): http.StatusUnprocessableEntity
 //   - "ai_model_image_unsupported" (type *ai.IAMProblem): http.StatusUnprocessableEntity
 //   - "unauthenticated" (type *ai.IAMProblem): http.StatusUnauthorized
 //   - "forbidden" (type *ai.IAMProblem): http.StatusForbidden
@@ -276,20 +278,58 @@ func DecodeRunResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody
 			}
 			res := NewRunAIRunCreated(&body)
 			return res, nil
-		case http.StatusUnprocessableEntity:
+		case http.StatusConflict:
 			var (
-				body RunAiModelImageUnsupportedResponseBody
+				body RunConflictResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
 				return nil, goahttp.ErrDecodingError("ai", "run", err)
 			}
-			err = ValidateRunAiModelImageUnsupportedResponseBody(&body)
+			err = ValidateRunConflictResponseBody(&body)
 			if err != nil {
 				return nil, goahttp.ErrValidationError("ai", "run", err)
 			}
-			return nil, NewRunAiModelImageUnsupported(&body)
+			return nil, NewRunConflict(&body)
+		case http.StatusUnprocessableEntity:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "ai_agent_unbound":
+				var (
+					body RunAiAgentUnboundResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("ai", "run", err)
+				}
+				err = ValidateRunAiAgentUnboundResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("ai", "run", err)
+				}
+				return nil, NewRunAiAgentUnbound(&body)
+			case "ai_model_image_unsupported":
+				var (
+					body RunAiModelImageUnsupportedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("ai", "run", err)
+				}
+				err = ValidateRunAiModelImageUnsupportedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("ai", "run", err)
+				}
+				return nil, NewRunAiModelImageUnsupported(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("ai", "run", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("ai", "run", resp.StatusCode, string(body))
+			}
 		case http.StatusUnauthorized:
 			var (
 				body RunUnauthenticatedResponseBody
@@ -423,6 +463,8 @@ func EncodeRunStreamRequest(encoder func(*http.Request) goahttp.Encoder) func(*h
 // runStream endpoint. restoreBody controls whether the response body should be
 // restored after having been read.
 // DecodeRunStreamResponse may return the following errors:
+//   - "conflict" (type *ai.IAMProblem): http.StatusConflict
+//   - "ai_agent_unbound" (type *ai.IAMProblem): http.StatusUnprocessableEntity
 //   - "unauthenticated" (type *ai.IAMProblem): http.StatusUnauthorized
 //   - "forbidden" (type *ai.IAMProblem): http.StatusForbidden
 //   - "invalid" (type *ai.IAMProblem): http.StatusBadRequest
@@ -466,6 +508,34 @@ func DecodeRunStreamResponse(decoder func(*http.Response) goahttp.Decoder, resto
 			}
 			res := NewRunStreamAIStreamEventOK(&body)
 			return res, nil
+		case http.StatusConflict:
+			var (
+				body RunStreamConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runStream", err)
+			}
+			err = ValidateRunStreamConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runStream", err)
+			}
+			return nil, NewRunStreamConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body RunStreamAiAgentUnboundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("ai", "runStream", err)
+			}
+			err = ValidateRunStreamAiAgentUnboundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("ai", "runStream", err)
+			}
+			return nil, NewRunStreamAiAgentUnbound(&body)
 		case http.StatusUnauthorized:
 			var (
 				body RunStreamUnauthenticatedResponseBody
@@ -1865,9 +1935,10 @@ func DecodeUpdateConversationResponse(decoder func(*http.Response) goahttp.Decod
 // type *ai.AIWorkbenchAgent from a value of type *AIWorkbenchAgentResponseBody.
 func unmarshalAIWorkbenchAgentResponseBodyToAiAIWorkbenchAgent(v *AIWorkbenchAgentResponseBody) *ai.AIWorkbenchAgent {
 	res := &ai.AIWorkbenchAgent{
-		Ref:     *v.Ref,
-		Name:    *v.Name,
-		Version: *v.Version,
+		IsDefault: v.IsDefault,
+		Ref:       *v.Ref,
+		Name:      *v.Name,
+		Version:   *v.Version,
 	}
 
 	return res

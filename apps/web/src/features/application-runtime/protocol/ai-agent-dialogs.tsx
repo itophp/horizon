@@ -1,6 +1,9 @@
 import { ApiError } from "@/api/client/request";
 import { errorText } from "@/features/identity/shared";
 import { useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAiKey } from "@/features/ai/shared";
+import { AgentChangePreview } from "./ai-agent-preview";
 import { ChartColumn } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -21,11 +24,13 @@ type Agent = NonNullable<AiConfigReadOutput["agents"]>[number];
 
 export function AgentPublishForm({
   agent,
+  workspace,
   models,
   publish,
   close,
 }: {
   agent?: Agent;
+  workspace: AiConfigReadOutput;
   models: { id: string; label: string }[];
   publish: (
     input: Omit<AiConfigAgentPublishInput, "baseRevision">,
@@ -36,6 +41,15 @@ export function AgentPublishForm({
   const { t } = useTranslation("governance");
   const tr = (key: string) => t(`aiSettings.agents.${key}`);
   const id = useId();
+  const statusKey = useAiKey("status");
+  const client = useQueryClient();
+  const [name, setName] = useState(agent?.name ?? "");
+  const [instruction, setInstruction] = useState(agent?.instruction ?? "");
+  const [maxIterations, setMaxIterations] = useState(
+    String(agent?.maxIterations ?? 5),
+  );
+  const [sources, setSources] = useState(agent?.contextSources ?? []);
+  const [sceneOnly, setSceneOnly] = useState(agent?.sceneOnly ?? false);
   const [model, setModel] = useState(agent?.modelProfile ?? "");
   const [tools, setTools] = useState(agent?.tools ?? []);
   const [mode, setMode] = useState<ToolScope>(
@@ -43,10 +57,19 @@ export function AgentPublishForm({
   );
   const [error, setError] = useState<string | ApiError>();
 
-  async function submit(form: FormData) {
-    const name = String(form.get("name") ?? "").trim();
-    const instruction = String(form.get("instruction") ?? "").trim();
-    if (!name || !instruction) {
+  const draft: Omit<AiConfigAgentPublishInput, "baseRevision"> = {
+    ...(agent ? { id: agent.id } : {}),
+    name: name.trim(),
+    instruction: instruction.trim(),
+    tools: mode === "selected" ? tools : [],
+    allTools: mode === "all",
+    modelProfile: model,
+    contextSources: sources,
+    maxIterations: Number(maxIterations),
+    sceneOnly,
+  };
+  async function submit() {
+    if (!draft.name || !draft.instruction) {
       setError("requiredFields");
       return false;
     }
@@ -55,28 +78,17 @@ export function AgentPublishForm({
       return false;
     }
     setError(undefined);
-    const result = await publish(
-      {
-        ...(agent ? { id: agent.id } : {}),
-        name,
-        instruction,
-        tools: mode === "selected" ? tools : [],
-        allTools: mode === "all",
-        modelProfile: model,
-        contextSources: (["workspace", "entities", "memory"] as const).filter(
-          (source) => form.get(source) === "on",
-        ),
-        maxIterations: Number(form.get("maxIterations")),
-      },
-      (code, cause) =>
-        setError(
-          code === "conflict" && !cause?.issue
-            ? "conflict"
-            : (cause ?? new ApiError(code, 400)),
-        ),
+    const result = await publish(draft, (code, cause) =>
+      setError(
+        code === "conflict" && !cause?.issue
+          ? "conflict"
+          : (cause ?? new ApiError(code, 400)),
+      ),
     );
-    if (result === true) close();
-    else setError((previous) => previous ?? "error");
+    if (result === true) {
+      close();
+      await client.invalidateQueries({ queryKey: statusKey });
+    } else setError((previous) => previous ?? "error");
     return result === true;
   }
 
@@ -87,7 +99,8 @@ export function AgentPublishForm({
         <Input
           id={`${id}-name`}
           name="name"
-          defaultValue={agent?.name || agent?.id}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
           required
           maxLength={100}
         />
@@ -97,11 +110,23 @@ export function AgentPublishForm({
         <Textarea
           id={`${id}-instruction`}
           name="instruction"
-          defaultValue={agent?.instruction}
+          value={instruction}
+          onChange={(e) => setInstruction(e.target.value)}
           required
           maxLength={4000}
           rows={4}
         />
+      </div>
+      <div className="grid gap-1">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={id + "-scene"}
+            checked={sceneOnly}
+            onCheckedChange={setSceneOnly}
+          />
+          <Label htmlFor={id + "-scene"}>{tr("sceneOnly")}</Label>
+        </div>
+        <p className="text-xs text-muted-foreground">{tr("sceneOnlyHint")}</p>
       </div>
       <Choice
         label={tr("model")}
@@ -123,7 +148,14 @@ export function AgentPublishForm({
               id={`${id}-${source}`}
               name={source}
               value="on"
-              defaultChecked={agent?.contextSources?.includes(source)}
+              checked={sources.includes(source)}
+              onCheckedChange={(checked) =>
+                setSources((prev) =>
+                  checked
+                    ? [...prev, source]
+                    : prev.filter((item) => item !== source),
+                )
+              }
             />
             <Label htmlFor={`${id}-${source}`}>{tr(source)}</Label>
           </div>
@@ -138,9 +170,11 @@ export function AgentPublishForm({
           min={1}
           max={12}
           required
-          defaultValue={agent?.maxIterations ?? 5}
+          value={maxIterations}
+          onChange={(e) => setMaxIterations(e.target.value)}
         />
       </div>
+      <AgentChangePreview before={agent} after={draft} workspace={workspace} />
       {error && (
         <Alert variant="destructive">
           {error instanceof ApiError ? errorText(error, t) : tr(error)}
@@ -182,11 +216,11 @@ export function AgentVersionDetails({
       <dl className="grid gap-3 text-sm">
         <div>
           <dt className="text-muted-foreground">{tr("name")}</dt>
-          <dd>{version.name || version.id}</dd>
+          <dd>{version.name || tr("unnamed")}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">{tr("id")}</dt>
-          <dd className="break-all font-mono">{version.id}</dd>
+          <dt className="text-muted-foreground">{tr("visibility")}</dt>
+          <dd>{tr(version.sceneOnly ? "sceneOnly" : "workbenchEligible")}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{tr("instruction")}</dt>

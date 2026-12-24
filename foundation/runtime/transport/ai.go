@@ -54,7 +54,7 @@ func (a *aiAdapter) Status(ctx context.Context, _ *genai.StatusPayload) (*genai.
 	}
 	agents := make([]*genai.AIWorkbenchAgent, 0, len(status.Agents))
 	for _, agent := range status.Agents {
-		agents = append(agents, &genai.AIWorkbenchAgent{Ref: agent.Ref, Name: agent.Name, Version: agent.Version})
+		agents = append(agents, &genai.AIWorkbenchAgent{Ref: agent.Ref, Name: agent.Name, Version: agent.Version, IsDefault: &agent.IsDefault})
 	}
 	return &genai.AIStatus{
 		Agents:  agents,
@@ -68,7 +68,7 @@ func (a *aiAdapter) Status(ctx context.Context, _ *genai.StatusPayload) (*genai.
 }
 
 func (a *aiAdapter) Run(ctx context.Context, payload *genai.RunPayload) (*genai.AIRun, error) {
-	input := harness.RunInput{Question: payload.Question, AgentRef: valueString(payload.AgentRef), Origin: contracts.OriginHumanUI}
+	input := harness.RunInput{Question: payload.Question, AgentRef: valueString(payload.AgentRef), UseDefault: payload.UseDefault != nil && *payload.UseDefault, Origin: contracts.OriginHumanUI}
 	if payload.Attachment != nil {
 		input.Attachment = &attachment.Upload{Name: payload.Attachment.Name, Content: payload.Attachment.Content}
 	}

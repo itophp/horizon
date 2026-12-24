@@ -1,3 +1,4 @@
+import { useUsageAgentLabel } from "./agent-names";
 import type { UsageResult } from "./usage-result";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +9,8 @@ import type {
   AiUsageGetOutput,
 } from "@/api/generated/capability-ai-config";
 import { ChoiceSelect } from "@/components/shared/choice-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldLabel } from "@/components/ui/field";
 import { TablePanelComponent } from "@/features/application-runtime/protocol/admin-workbench";
 import { useSession } from "@/features/identity/auth";
 import { runtimeRead } from "@/lib/capabilities";
@@ -17,7 +20,13 @@ import {
   requestCacheUsage,
   usageRateFormat,
 } from "./cache-usage";
-import { Pager, QueryState, UsageCard, usageTableProps } from "./controls";
+import {
+  AgentNameRetry,
+  Pager,
+  QueryState,
+  UsageCard,
+  usageTableProps,
+} from "./controls";
 import { RequestSheet } from "./request-sheet";
 
 type Range = AiUsageSummaryInput;
@@ -26,7 +35,6 @@ type RequestViewProps = {
   base: Range;
   formatTime: (value: string) => string;
   format: (value: number) => string;
-  agentLabel?: (id?: string) => string;
 };
 
 function useRequestKey() {
@@ -44,19 +52,25 @@ export function UsageRequests(props: RequestViewProps) {
   const key = useRequestKey();
   const [sort, setSort] = useState(base.runRef ? "sequence" : "time");
   const [cursors, setCursors] = useState<string[]>([]);
+  const [unverifiedOnly, setUnverifiedOnly] = useState(false);
   const cursor = cursors.at(-1);
   const list = useQuery({
-    queryKey: [...key, base, sort, cursor],
+    queryKey: [...key, base, sort, cursor, unverifiedOnly],
     queryFn: async ({ signal }) =>
       (await runtimeRead(
         "ai.usage.list",
-        { ...base, limit: pageSize, cursor, sort },
+        { ...base, limit: pageSize, cursor, sort, unverifiedOnly },
         signal,
       )) as AiUsageListOutput,
   });
   return (
     <UsageRequestList
       {...props}
+      unverifiedOnly={unverifiedOnly}
+      setUnverifiedOnly={(checked) => {
+        setUnverifiedOnly(checked);
+        setCursors([]);
+      }}
       list={list}
       sort={sort}
       cursors={cursors}
@@ -70,6 +84,8 @@ export function UsageRequests(props: RequestViewProps) {
 }
 
 type RequestListProps = RequestViewProps & {
+  unverifiedOnly: boolean;
+  setUnverifiedOnly?: (checked: boolean) => void;
   list: UsageResult<AiUsageListOutput>;
   sort: string;
   cursors: string[];
@@ -92,9 +108,10 @@ export function UsageRequestList(props: RequestListProps) {
 
 function RequestTable({
   base,
+  unverifiedOnly,
+  setUnverifiedOnly,
   formatTime,
   format,
-  agentLabel,
   list,
   sort,
   cursors,
@@ -107,6 +124,7 @@ function RequestTable({
   canView: boolean;
 }) {
   const { t, i18n } = useTranslation("ai");
+  const { permissions } = useSession();
   const startField = canView ? "requestStart" : "firstAt";
   const [selected, setSelected] = useState<string>();
   const detail = useQuery({
@@ -120,6 +138,11 @@ function RequestTable({
         signal,
       )) as AiUsageGetOutput,
   });
+  const agentLabel = useUsageAgentLabel();
+  const source = (row: AiUsageGetOutput) =>
+    t(`usage.sources.${row.agentSource ?? "unrecorded"}`);
+  const purpose = (row: AiUsageGetOutput) =>
+    t(`usage.purposes.${row.purpose ?? "unrecorded"}`);
   const text = (label: string) => t(`usage.${label}`);
   const unknown = text("unknown");
   const token = (value: number | undefined) =>
@@ -139,6 +162,27 @@ function RequestTable({
   }));
   return (
     <>
+      {setUnverifiedOnly &&
+        (permissions.includes("assistant:use") ||
+          permissions.includes("ai.config.read")) && (
+          <div className="flex flex-wrap items-center gap-3">
+            <FieldLabel>
+              <Checkbox
+                checked={unverifiedOnly}
+                onCheckedChange={(value) => setUnverifiedOnly(value === true)}
+              />
+              {text("unverifiedOnly")}
+            </FieldLabel>
+            {unverifiedOnly && (
+              <span className="text-xs text-muted-foreground">
+                {text("unverifiedScope")}
+              </span>
+            )}
+          </div>
+        )}
+      {rows.some((row) => row.agentNameStatus === "error") && (
+        <AgentNameRetry retry={list.refetch} />
+      )}
       {list.isLoading || list.isError ? (
         <UsageCard>
           <QueryState
@@ -171,13 +215,10 @@ function RequestTable({
                 field: startField,
                 cell: (row) => formatTime(row.startedAt),
               },
-              {
-                field: "agent",
-                cell: (row) =>
-                  agentLabel?.(row.agent) ??
-                  text(row.agent ? "unknown" : "unattributed"),
-              },
+              { field: "agent", cell: (row) => agentLabel(row) },
               { field: "version", cell: (row) => row.version || unknown },
+              { field: "agentSource", cell: (row) => source(row) },
+              { field: "purpose", cell: (row) => purpose(row) },
               { field: "origin", cell: (row) => origin(row.origin) },
               { field: "scene", cell: (row) => row.scene || unknown },
               { field: "provider", cell: (row) => row.provider || unknown },
@@ -226,46 +267,51 @@ function RequestTable({
         detail={detail}
       >
         {detailRow && (
-          <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 text-sm">
-            {[
-              ["requestID", detailRow.id],
-              [
-                "agent",
-                agentLabel?.(detailRow.agent) ??
-                  text(detailRow.agent ? "unknown" : "unattributed"),
-              ],
-              ["version", detailRow.version],
-              ["firstAt", formatTime(detailRow.startedAt)],
-              [
-                "finishedAt",
-                detailRow.finishedAt
-                  ? formatTime(detailRow.finishedAt)
-                  : undefined,
-              ],
-              ["origin", origin(detailRow.origin)],
-              ["scene", detailRow.scene],
-              ["provider", detailRow.provider],
-              ["model", detailRow.model],
-              ["input", token(detailRow.inputTokens)],
-              ["cached", token(detailRow.cachedTokens)],
-              ["uncached", token(detailCache?.uncachedTokens)],
-              ["cacheRate", rate(detailCache?.cacheRate)],
-              ["output", token(detailRow.outputTokens)],
-              ["total", token(detailRow.totalTokens)],
-              ["reasoning", token(detailRow.reasoningTokens)],
-              ["status", status(detailRow.status)],
-              ["usageStatus", status(detailRow.usageStatus)],
-              ["httpStatus", detailRow.httpStatus],
-              ["runRef", detailRow.runRef],
-              ["invocation", detailRow.invocationId],
-              ["modelConfig", detailRow.modelConfiguration],
-            ].map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="text-muted-foreground">{text(String(label))}</dt>
-                <dd className="min-w-0 break-all">{value || unknown}</dd>
-              </div>
-            ))}
-          </dl>
+          <>
+            {detailRow.agentNameStatus === "error" && (
+              <AgentNameRetry retry={() => void detail.refetch()} />
+            )}
+            <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 text-sm">
+              {[
+                ["requestID", detailRow.id],
+                ["agent", agentLabel(detailRow)],
+                ["version", detailRow.version],
+                ["agentSource", source(detailRow)],
+                ["purpose", purpose(detailRow)],
+                ["firstAt", formatTime(detailRow.startedAt)],
+                [
+                  "finishedAt",
+                  detailRow.finishedAt
+                    ? formatTime(detailRow.finishedAt)
+                    : undefined,
+                ],
+                ["origin", origin(detailRow.origin)],
+                ["scene", detailRow.scene],
+                ["provider", detailRow.provider],
+                ["model", detailRow.model],
+                ["input", token(detailRow.inputTokens)],
+                ["cached", token(detailRow.cachedTokens)],
+                ["uncached", token(detailCache?.uncachedTokens)],
+                ["cacheRate", rate(detailCache?.cacheRate)],
+                ["output", token(detailRow.outputTokens)],
+                ["total", token(detailRow.totalTokens)],
+                ["reasoning", token(detailRow.reasoningTokens)],
+                ["status", status(detailRow.status)],
+                ["usageStatus", status(detailRow.usageStatus)],
+                ["httpStatus", detailRow.httpStatus],
+                ["runRef", detailRow.runRef],
+                ["invocation", detailRow.invocationId],
+                ["modelConfig", detailRow.modelConfiguration],
+              ].map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-muted-foreground">
+                    {text(String(label))}
+                  </dt>
+                  <dd className="min-w-0 break-all">{value || unknown}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
         )}
       </RequestSheet>
     </>

@@ -1,10 +1,17 @@
+import { useUsageAgentLabel } from "./agent-names";
 import type { UsageResult } from "./usage-result";
 import { useTranslation } from "react-i18next";
 import type { AiUsageBreakdownOutput } from "@/api/generated/capability-ai-config";
 import { TablePanelComponent } from "@/features/application-runtime/protocol/admin-workbench";
 import type { UsageBucket } from "./charts";
 import { cacheUsageColumns, usageRateFormat } from "./cache-usage";
-import { Pager, QueryState, UsageCard, usageTableProps } from "./controls";
+import {
+  AgentNameRetry,
+  Pager,
+  QueryState,
+  UsageCard,
+  usageTableProps,
+} from "./controls";
 
 export function UsageRankings({
   ranking,
@@ -88,14 +95,19 @@ export function UsageRankings({
     );
   }
   return (
-    <TablePanelComponent
-      {...usageTableProps({
-        rows,
-        columns: [{ field: "agent", cell: agentLabel }, ...metrics],
-        openField: "agent",
-        onOpenRow: onAgent,
-      })}
-    />
+    <>
+      {rows.some((row) => row.agentNameStatus === "error") && (
+        <AgentNameRetry retry={ranking.refetch} />
+      )}
+      <TablePanelComponent
+        {...usageTableProps({
+          rows,
+          columns: [{ field: "agent", cell: agentLabel }, ...metrics],
+          openField: "agent",
+          onOpenRow: onAgent,
+        })}
+      />
+    </>
   );
 }
 
@@ -108,7 +120,6 @@ export function UsageRuns({
   origin,
   status,
   onRun,
-  agentLabel,
 }: {
   runs: UsageResult<AiUsageBreakdownOutput>;
   page: number;
@@ -118,9 +129,9 @@ export function UsageRuns({
   origin: (value: string) => string;
   status: (value: string) => string;
   onRun?: (row: UsageBucket) => void;
-  agentLabel: (id?: string) => string;
 }) {
   const { t, i18n } = useTranslation("ai");
+  const agentLabel = useUsageAgentLabel();
   const unknown = t("usage.unknown");
   const rateFormat = usageRateFormat(i18n.resolvedLanguage);
   const cacheColumns = cacheUsageColumns(
@@ -141,77 +152,87 @@ export function UsageRuns({
     );
   }
   return (
-    <TablePanelComponent
-      footer={
-        (page > 0 || rows.length > 0) && (
-          <Pager
-            page={page}
-            next={runs.data?.hasMore === true}
-            onPage={onPage}
-          />
-        )
-      }
-      {...usageTableProps({
-        rows,
-        openField: startField,
-        onOpenRow: onRun,
-        columns: [
-          {
-            field: startField,
-            cell: (row) => (row.firstAt ? formatTime(row.firstAt) : unknown),
-          },
-          { field: "agent", cell: (row) => agentLabel(row.runAgent) },
-          { field: "version", cell: (row) => row.runVersion || unknown },
-          { field: "origin", cell: (row) => origin(row.runOrigin ?? "") },
-          { field: "scene", cell: (row) => row.runScene || unknown },
-          {
-            field: "runOutcome",
-            cell: (row) =>
-              row.outcomes
-                ?.split(",")
-                .filter(Boolean)
-                .map(status)
-                .join(" · ") || unknown,
-          },
-          { field: "requests", cell: (row) => format(row.requests) },
-          {
-            field: "input",
-            cell: (row) =>
-              row.inputMeasured ? format(row.inputTokens) : unknown,
-          },
-          ...cacheColumns,
-          {
-            field: "output",
-            cell: (row) =>
-              row.outputMeasured ? format(row.outputTokens) : unknown,
-          },
-          {
-            field: "total",
-            cell: (row) => (row.measured ? format(row.totalTokens) : unknown),
-          },
-          {
-            field: "duration",
-            cell: (row) =>
-              row.finishedAt && row.firstAt
-                ? t("usage.durationValue", {
-                    value: format(
-                      Date.parse(row.finishedAt) - Date.parse(row.firstAt),
-                    ),
-                  })
-                : unknown,
-          },
-          {
-            field: "usageStatus",
-            prefixKey: "ai:usage.statuses.",
-            cell: (row) =>
-              row.reported === row.requests
-                ? "reported"
-                : row.measured
-                  ? "partial"
-                  : "unknown",
-          },
-        ],
-      })}
-    />
+    <>
+      {rows.some((row) => row.agentNameStatus === "error") && (
+        <AgentNameRetry retry={runs.refetch} />
+      )}
+      <TablePanelComponent
+        footer={
+          (page > 0 || rows.length > 0) && (
+            <Pager
+              page={page}
+              next={runs.data?.hasMore === true}
+              onPage={onPage}
+            />
+          )
+        }
+        {...usageTableProps({
+          rows,
+          openField: startField,
+          onOpenRow: onRun,
+          columns: [
+            {
+              field: startField,
+              cell: (row) => (row.firstAt ? formatTime(row.firstAt) : unknown),
+            },
+            { field: "agent", cell: agentLabel },
+            {
+              field: "version",
+              cell: (row) =>
+                row.runVersion ||
+                (row.agentNameStatus === "multiple" ? "—" : unknown),
+            },
+            { field: "origin", cell: (row) => origin(row.runOrigin ?? "") },
+            { field: "scene", cell: (row) => row.runScene || unknown },
+            {
+              field: "runOutcome",
+              cell: (row) =>
+                row.outcomes
+                  ?.split(",")
+                  .filter(Boolean)
+                  .map(status)
+                  .join(" · ") || unknown,
+            },
+            { field: "requests", cell: (row) => format(row.requests) },
+            {
+              field: "input",
+              cell: (row) =>
+                row.inputMeasured ? format(row.inputTokens) : unknown,
+            },
+            ...cacheColumns,
+            {
+              field: "output",
+              cell: (row) =>
+                row.outputMeasured ? format(row.outputTokens) : unknown,
+            },
+            {
+              field: "total",
+              cell: (row) => (row.measured ? format(row.totalTokens) : unknown),
+            },
+            {
+              field: "duration",
+              cell: (row) =>
+                row.finishedAt && row.firstAt
+                  ? t("usage.durationValue", {
+                      value: format(
+                        Date.parse(row.finishedAt) - Date.parse(row.firstAt),
+                      ),
+                    })
+                  : unknown,
+            },
+            {
+              field: "usageStatus",
+              prefixKey: "ai:usage.statuses.",
+              cell: (row) =>
+                row.reported === row.requests
+                  ? "reported"
+                  : row.measured
+                    ? "partial"
+                    : "unknown",
+            },
+          ],
+        })}
+      />
+    </>
   );
 }

@@ -82,13 +82,24 @@ export function PromptInput({
                     )
                   : agentSelectionChanged
                     ? t("workbench.chooseAgentAgain")
-                    : undefined
+                    : t("workbench.chooseAgent")
               }
               disabled={busy || !agents?.length}
               onChange={onAgentChange}
               options={(agents ?? []).map((agent) => ({
                 value: agent.ref,
-                label: agent.name,
+                label: t(
+                  agent.isDefault
+                    ? "workbench.defaultVersion"
+                    : "workbench.agentVersion",
+                  {
+                    name:
+                      agent.name && agent.name !== agent.ref.split("@")[0]
+                        ? agent.name
+                        : t("workbench.unnamedAgent"),
+                    version: agent.version,
+                  },
+                ),
               }))}
             />
             {busy ? (

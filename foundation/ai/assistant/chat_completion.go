@@ -10,11 +10,23 @@ import (
 	genassistant "horizon/foundation/gen/assistant"
 	"horizon/foundation/system/governance"
 
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	einoschema "github.com/eino-contrib/jsonschema"
 )
 
-func chatCompletion(ctx context.Context, cfg governance.AIModel, payload *genassistant.ChatPayload) (*genassistant.AssistantReply, error) {
+// This protocol returns client tool requests. It never grants server tools.
+func chatInstructions(client, managed string) string {
+	if managed == "" {
+		return client
+	}
+	if client == defaultInstructions {
+		return managed + "\n\n" + defaultInstructions
+	}
+	return managed + "\n\n" + defaultInstructions + "\n\nClient guidance:\n" + client
+}
+
+func chatCompletion(ctx context.Context, cfg governance.AIModel, payload *genassistant.ChatPayload, managed string) (*genassistant.AssistantReply, error) {
 	instructions := defaultInstructions
 	messages := []*schema.Message{}
 	for _, message := range payload.Messages {
@@ -63,11 +75,14 @@ func chatCompletion(ctx context.Context, cfg governance.AIModel, payload *genass
 	if err != nil {
 		return nil, governance.Problem("unavailable")
 	}
-	bound, err := chat.WithTools(tools)
-	if err != nil {
-		return nil, contracts.Invalid("agent_tool_unavailable", "tools", "")
+	var bound model.ToolCallingChatModel = chat
+	if len(tools) > 0 {
+		bound, err = chat.WithTools(tools)
+		if err != nil {
+			return nil, contracts.Invalid("agent_tool_unavailable", "tools", "")
+		}
 	}
-	reply, err := bound.Generate(ctx, append([]*schema.Message{schema.SystemMessage(instructions)}, messages...))
+	reply, err := bound.Generate(ctx, append([]*schema.Message{schema.SystemMessage(chatInstructions(instructions, managed))}, messages...))
 	if err != nil || reply == nil {
 		return nil, governance.Problem("unavailable")
 	}

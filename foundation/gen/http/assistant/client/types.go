@@ -137,6 +137,13 @@ type StatusInternalResponseBody struct {
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// ChatAiAgentUnboundResponseBody is the type of the "assistant" service "chat"
+// endpoint HTTP response body for the "ai_agent_unbound" error.
+type ChatAiAgentUnboundResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // ChatUnauthenticatedResponseBody is the type of the "assistant" service
 // "chat" endpoint HTTP response body for the "unauthenticated" error.
 type ChatUnauthenticatedResponseBody struct {
@@ -172,6 +179,13 @@ type ChatInternalResponseBody struct {
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// AgentAiAgentUnboundResponseBody is the type of the "assistant" service
+// "agent" endpoint HTTP response body for the "ai_agent_unbound" error.
+type AgentAiAgentUnboundResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // AgentUnauthenticatedResponseBody is the type of the "assistant" service
 // "agent" endpoint HTTP response body for the "unauthenticated" error.
 type AgentUnauthenticatedResponseBody struct {
@@ -203,6 +217,13 @@ type AgentUnavailableResponseBody struct {
 // AgentInternalResponseBody is the type of the "assistant" service "agent"
 // endpoint HTTP response body for the "internal" error.
 type AgentInternalResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// WorkflowAiAgentUnboundResponseBody is the type of the "assistant" service
+// "workflow" endpoint HTTP response body for the "ai_agent_unbound" error.
+type WorkflowAiAgentUnboundResponseBody struct {
 	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -539,6 +560,19 @@ func NewChatAssistantReplyOK(body *ChatResponseBody) *assistant.AssistantReply {
 	return v
 }
 
+// NewChatAiAgentUnbound builds a assistant service chat endpoint
+// ai_agent_unbound error.
+func NewChatAiAgentUnbound(body *ChatAiAgentUnboundResponseBody) *assistant.IAMProblem {
+	v := &assistant.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
 // NewChatUnauthenticated builds a assistant service chat endpoint
 // unauthenticated error.
 func NewChatUnauthenticated(body *ChatUnauthenticatedResponseBody) *assistant.IAMProblem {
@@ -628,6 +662,19 @@ func NewAgentAssistantAgentReplyOK(body *AgentResponseBody) *assistant.Assistant
 	return v
 }
 
+// NewAgentAiAgentUnbound builds a assistant service agent endpoint
+// ai_agent_unbound error.
+func NewAgentAiAgentUnbound(body *AgentAiAgentUnboundResponseBody) *assistant.IAMProblem {
+	v := &assistant.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
 // NewAgentUnauthenticated builds a assistant service agent endpoint
 // unauthenticated error.
 func NewAgentUnauthenticated(body *AgentUnauthenticatedResponseBody) *assistant.IAMProblem {
@@ -712,6 +759,19 @@ func NewWorkflowAssistantAgentReplyOK(body *WorkflowResponseBody) *assistant.Ass
 	}
 	if body.PageCall != nil {
 		v.PageCall = unmarshalAssistantToolCallResponseBodyToAssistantAssistantToolCall(body.PageCall)
+	}
+
+	return v
+}
+
+// NewWorkflowAiAgentUnbound builds a assistant service workflow endpoint
+// ai_agent_unbound error.
+func NewWorkflowAiAgentUnbound(body *WorkflowAiAgentUnboundResponseBody) *assistant.IAMProblem {
+	v := &assistant.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
 	}
 
 	return v
@@ -1106,6 +1166,20 @@ func ValidateStatusInternalResponseBody(body *StatusInternalResponseBody) (err e
 	return
 }
 
+// ValidateChatAiAgentUnboundResponseBody runs the validations defined on
+// ChatAiAgentUnboundResponseBody
+func ValidateChatAiAgentUnboundResponseBody(body *ChatAiAgentUnboundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateChatUnauthenticatedResponseBody runs the validations defined on
 // ChatUnauthenticatedResponseBody
 func ValidateChatUnauthenticatedResponseBody(body *ChatUnauthenticatedResponseBody) (err error) {
@@ -1176,6 +1250,20 @@ func ValidateChatInternalResponseBody(body *ChatInternalResponseBody) (err error
 	return
 }
 
+// ValidateAgentAiAgentUnboundResponseBody runs the validations defined on
+// AgentAiAgentUnboundResponseBody
+func ValidateAgentAiAgentUnboundResponseBody(body *AgentAiAgentUnboundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateAgentUnauthenticatedResponseBody runs the validations defined on
 // AgentUnauthenticatedResponseBody
 func ValidateAgentUnauthenticatedResponseBody(body *AgentUnauthenticatedResponseBody) (err error) {
@@ -1235,6 +1323,20 @@ func ValidateAgentUnavailableResponseBody(body *AgentUnavailableResponseBody) (e
 // ValidateAgentInternalResponseBody runs the validations defined on
 // AgentInternalResponseBody
 func ValidateAgentInternalResponseBody(body *AgentInternalResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateWorkflowAiAgentUnboundResponseBody runs the validations defined on
+// WorkflowAiAgentUnboundResponseBody
+func ValidateWorkflowAiAgentUnboundResponseBody(body *WorkflowAiAgentUnboundResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

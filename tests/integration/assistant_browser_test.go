@@ -218,12 +218,12 @@ func TestBrowserAgentResumeLeaseIsScopedSingleUseAndExpiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := q.AIWaitForPageTool(ctx, dbgen.AIWaitForPageToolParams{TenantID: "tenant-a", AccountID: root.ID, DepartmentID: root.DepartmentID, ID: run.ID, Payload: "encrypted-payload", Token: "single-use"})
+	rows, err := q.AIWaitForPageTool(ctx, dbgen.AIWaitForPageToolParams{Agent: run.Agent, InstructionVersion: run.InstructionVersion, TenantID: "tenant-a", AccountID: root.ID, DepartmentID: root.DepartmentID, ID: run.ID, Payload: "encrypted-payload", Token: "single-use"})
 	if err != nil || rows != 1 {
 		t.Fatalf("wait: %d %v", rows, err)
 	}
-	owner := dbgen.AIClaimPageToolParams{TenantID: "tenant-a", AccountID: root.ID, DepartmentID: root.DepartmentID, RunID: run.ID, Token: "single-use"}
-	for _, change := range []func(*dbgen.AIClaimPageToolParams){func(p *dbgen.AIClaimPageToolParams) { p.TenantID = "other" }, func(p *dbgen.AIClaimPageToolParams) { p.AccountID++ }, func(p *dbgen.AIClaimPageToolParams) { p.DepartmentID++ }, func(p *dbgen.AIClaimPageToolParams) { p.Token = "wrong" }} {
+	owner := dbgen.AIClaimPageToolParams{Agent: run.Agent, InstructionVersion: run.InstructionVersion, TenantID: "tenant-a", AccountID: root.ID, DepartmentID: root.DepartmentID, RunID: run.ID, Token: "single-use"}
+	for _, change := range []func(*dbgen.AIClaimPageToolParams){func(p *dbgen.AIClaimPageToolParams) { p.Agent = "other" }, func(p *dbgen.AIClaimPageToolParams) { p.InstructionVersion = "other" }, func(p *dbgen.AIClaimPageToolParams) { p.TenantID = "other" }, func(p *dbgen.AIClaimPageToolParams) { p.AccountID++ }, func(p *dbgen.AIClaimPageToolParams) { p.DepartmentID++ }, func(p *dbgen.AIClaimPageToolParams) { p.Token = "wrong" }} {
 		other := owner
 		change(&other)
 		if _, err = q.AIClaimPageTool(ctx, other); !errors.Is(err, pgx.ErrNoRows) {

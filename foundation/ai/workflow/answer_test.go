@@ -37,6 +37,21 @@ func (m *stubModel) Stream(_ context.Context, _ []*schema.Message, _ ...model.Op
 	return nil, errors.New("stream is not used here")
 }
 
+func TestAnswerWithInstructionKeepsRetrievalAndGrounding(t *testing.T) {
+	docs, llm := &stubRetriever{}, &stubModel{}
+	const instruction = "Use concise examples."
+	const question = "How do I connect?"
+	answer, err := AnswerWithInstruction(t.Context(), llm, docs, question, instruction)
+	if err != nil || answer != "grounded answer" || docs.query != question {
+		t.Fatalf("answer=%q query=%q error=%v", answer, docs.query, err)
+	}
+	if len(llm.seen) != 2 || llm.seen[0].Role != schema.System ||
+		llm.seen[0].Content != instruction+"\n\n"+GroundingInstruction ||
+		!strings.Contains(llm.seen[1].Content, "corporate VPN") {
+		t.Fatal("agent instruction changed the grounding or retrieval contract")
+	}
+}
+
 // The graph is wired by dependency, so this also proves the field mapping from
 // the workflow input into the retriever node.
 func TestAnswerRunsTheGroundedWorkflow(t *testing.T) {

@@ -13,7 +13,7 @@ import type { AIPage } from "./aIPage";
  */
 export interface RunRequestBody {
   /**
-   * Published tenant Agent version. Omit to use the workspace Agent.
+   * Published tenant Agent version.
    * @minLength 1
    * @maxLength 75
    */
@@ -24,4 +24,6 @@ export interface RunRequestBody {
   question: string;
   /** @maxLength 80 */
   sessionId?: string;
+  /** Validate the selected version against the workspace binding. */
+  useDefault?: boolean;
 }

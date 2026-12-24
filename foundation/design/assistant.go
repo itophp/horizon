@@ -104,7 +104,12 @@ var _ = Service("assistant", func() {
 			Required("messages")
 		})
 		Result(AssistantReply)
-		HTTP(func() { POST("/api/assistant/chat"); Response(StatusOK) })
+		Error("ai_agent_unbound", IAMProblem)
+		HTTP(func() {
+			POST("/api/assistant/chat")
+			Response(StatusOK)
+			Response("ai_agent_unbound", StatusUnprocessableEntity)
+		})
 	})
 	Method("agent", func() {
 		Description("Run the Eino agent for one question. The agent decides whether to search the knowledge base.")
@@ -121,7 +126,12 @@ var _ = Service("assistant", func() {
 			Required("question")
 		})
 		Result(AssistantAgentReply)
-		HTTP(func() { POST("/api/assistant/agent"); Response(StatusOK) })
+		Error("ai_agent_unbound", IAMProblem)
+		HTTP(func() {
+			POST("/api/assistant/agent")
+			Response(StatusOK)
+			Response("ai_agent_unbound", StatusUnprocessableEntity)
+		})
 	})
 	Method("workflow", func() {
 		Description("Run the retrieval workflow: retrieve, ground the prompt, then answer. Always grounded.")
@@ -131,7 +141,12 @@ var _ = Service("assistant", func() {
 			Required("question")
 		})
 		Result(AssistantAgentReply)
-		HTTP(func() { POST("/api/assistant/workflow"); Response(StatusOK) })
+		Error("ai_agent_unbound", IAMProblem)
+		HTTP(func() {
+			POST("/api/assistant/workflow")
+			Response(StatusOK)
+			Response("ai_agent_unbound", StatusUnprocessableEntity)
+		})
 	})
 	Method("knowledge", func() {
 		Description("List indexed knowledge documents for the current tenant.")

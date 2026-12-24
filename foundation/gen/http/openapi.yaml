@@ -716,6 +716,12 @@ paths:
                         $ref: '#/definitions/IAMProblem'
                         required:
                             - code
+                "409":
+                    description: 'conflict: Conflict response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
                 "422":
                     description: 'ai_model_image_unsupported: The selected model does not accept image input.'
                     schema:
@@ -1065,6 +1071,18 @@ paths:
                         $ref: '#/definitions/IAMProblem'
                         required:
                             - code
+                "409":
+                    description: 'conflict: Conflict response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
                 "500":
                     description: 'internal: Internal Server Error response.'
                     schema:
@@ -1189,6 +1207,12 @@ paths:
                         $ref: '#/definitions/IAMProblem'
                         required:
                             - code
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
                 "500":
                     description: 'internal: Internal Server Error response.'
                     schema:
@@ -1243,6 +1267,12 @@ paths:
                             - code
                 "403":
                     description: 'forbidden: Forbidden response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
                     schema:
                         $ref: '#/definitions/IAMProblem'
                         required:
@@ -1457,6 +1487,12 @@ paths:
                             - code
                 "403":
                     description: 'forbidden: Forbidden response.'
+                    schema:
+                        $ref: '#/definitions/IAMProblem'
+                        required:
+                            - code
+                "422":
+                    description: 'ai_agent_unbound: Unprocessable Entity response.'
                     schema:
                         $ref: '#/definitions/IAMProblem'
                         required:
@@ -3525,16 +3561,20 @@ definitions:
                 items:
                     $ref: '#/definitions/AIWorkbenchAgent'
                 example:
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - isDefault: true
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
             averageDurationMs:
@@ -3584,16 +3624,20 @@ definitions:
         description: Runtime availability and quality snapshot. Credentials and endpoints are never returned.
         example:
             agents:
-                - name: Sit earum doloremque est quas ratione.
+                - isDefault: true
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
-                - name: Sit earum doloremque est quas ratione.
+                - isDefault: true
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
-                - name: Sit earum doloremque est quas ratione.
+                - isDefault: true
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
-                - name: Sit earum doloremque est quas ratione.
+                - isDefault: true
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
             averageDurationMs: 5753823574465384931
@@ -3741,6 +3785,10 @@ definitions:
         title: AIWorkbenchAgent
         type: object
         properties:
+            isDefault:
+                type: boolean
+                description: Explicit workspace binding for new turns.
+                example: true
             name:
                 type: string
                 example: Sit earum doloremque est quas ratione.
@@ -3753,8 +3801,9 @@ definitions:
                 example: 6928536924589438539
                 format: int64
                 minimum: 1
-        description: Latest published version of a workbench Agent in the caller's tenant.
+        description: Selectable published workbench Agent version in the caller's tenant.
         example:
+            isDefault: true
             name: Sit earum doloremque est quas ratione.
             ref: 6c3
             version: 6928536924589438539
@@ -4569,7 +4618,7 @@ definitions:
         properties:
             agentRef:
                 type: string
-                description: Published tenant Agent version. Omit to use the workspace Agent.
+                description: Published tenant Agent version.
                 example: 90n
                 minLength: 1
                 maxLength: 75
@@ -4585,6 +4634,10 @@ definitions:
                 type: string
                 example: 2vr
                 maxLength: 80
+            useDefault:
+                type: boolean
+                description: Validate the selected version against the workspace binding.
+                example: false
         example:
             agentRef: 90n
             attachment:
@@ -4603,6 +4656,7 @@ definitions:
                     - 8292885423084348597
             question: q1k
             sessionId: 2vr
+            useDefault: false
         required:
             - question
     AiRunStreamRequestBody:
@@ -4611,7 +4665,7 @@ definitions:
         properties:
             agentRef:
                 type: string
-                description: Published tenant Agent version. Omit to use the workspace Agent.
+                description: Published tenant Agent version.
                 example: "2"
                 minLength: 1
                 maxLength: 75
@@ -4627,6 +4681,10 @@ definitions:
                 type: string
                 example: i6d
                 maxLength: 80
+            useDefault:
+                type: boolean
+                description: Validate the selected version against the workspace binding.
+                example: true
         example:
             agentRef: "2"
             attachment:
@@ -4645,6 +4703,7 @@ definitions:
                     - 8292885423084348597
             question: smi
             sessionId: i6d
+            useDefault: true
         required:
             - question
     AiUpdateConversationRequestBody:

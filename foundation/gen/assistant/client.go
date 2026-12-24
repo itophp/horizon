@@ -54,6 +54,7 @@ func (c *Client) Status(ctx context.Context, p *StatusPayload) (res *AssistantSt
 
 // Chat calls the "chat" endpoint of the "assistant" service.
 // Chat may return the following errors:
+//   - "ai_agent_unbound" (type *IAMProblem)
 //   - "unauthenticated" (type *IAMProblem)
 //   - "forbidden" (type *IAMProblem)
 //   - "invalid" (type *IAMProblem)
@@ -71,6 +72,7 @@ func (c *Client) Chat(ctx context.Context, p *ChatPayload) (res *AssistantReply,
 
 // Agent calls the "agent" endpoint of the "assistant" service.
 // Agent may return the following errors:
+//   - "ai_agent_unbound" (type *IAMProblem)
 //   - "unauthenticated" (type *IAMProblem)
 //   - "forbidden" (type *IAMProblem)
 //   - "invalid" (type *IAMProblem)
@@ -88,6 +90,7 @@ func (c *Client) Agent(ctx context.Context, p *AgentPayload) (res *AssistantAgen
 
 // Workflow calls the "workflow" endpoint of the "assistant" service.
 // Workflow may return the following errors:
+//   - "ai_agent_unbound" (type *IAMProblem)
 //   - "unauthenticated" (type *IAMProblem)
 //   - "forbidden" (type *IAMProblem)
 //   - "invalid" (type *IAMProblem)

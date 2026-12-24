@@ -30,7 +30,7 @@ type saveInput struct {
 	Changes      []change `json:"changes"`
 }
 
-func Entries(core *governance.Core, lookup func(string, string) (registry.Entry, bool), discover func(context.Context, []string) ([]contracts.Definition, error)) []registry.Entry {
+func Entries(core *governance.Core, lookup func(string, string) (registry.Entry, bool), discover func(context.Context, []string) ([]contracts.Definition, error), workflowSlots []string) []registry.Entry {
 	revision := contracts.Int(0, 1<<40)
 	entry := contracts.Object(map[string]*contracts.Schema{
 		"key": {Type: "string"}, "value": {Type: "string"}, "configured": {Type: "boolean"}, "overridden": {Type: "boolean"},
@@ -61,6 +61,7 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 					"embeddingModels":  {Type: "array", Items: option},
 					"agents":           {Type: "array", Items: agentSchema()},
 					"agentBindings":    {Type: "array", Items: bindingSchema()},
+					"agentScenes":      {Type: "array", Items: sceneSchema()},
 					"agentToolOptions": {Type: "array", Items: agentToolOptionSchema()},
 					"agentToolLimit":   contracts.Int(1, agentToolLimit),
 					"agentOptions": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
@@ -98,8 +99,15 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 				out := readable(snapshot)
 				bindings := make([]map[string]string, 0, len(catalog.Bindings))
 				for _, slot := range slices.Sorted(maps.Keys(catalog.Bindings)) {
-					bindings = append(bindings, map[string]string{"slot": slot, "ref": catalog.Bindings[slot]})
+					if ref := catalog.Bindings[slot]; ref != "" {
+						bindings = append(bindings, map[string]string{"slot": slot, "ref": ref})
+					}
 				}
+				scenes, err := catalog.sceneInventory(ctx, core.Q, p, workflowSlots)
+				if err != nil {
+					return contracts.Output{}, governance.PublicError(err)
+				}
+				out.Data.(map[string]any)["agentScenes"] = scenes
 				out.Data.(map[string]any)["agents"] = catalog.Agents
 				out.Data.(map[string]any)["agentBindings"] = bindings
 				return out, nil
