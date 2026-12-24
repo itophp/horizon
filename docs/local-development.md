@@ -126,7 +126,7 @@ pnpm --filter @baseline/web exec playwright install chromium
 ./horizon-cli ci                # 所有门禁，含 DB 和 E2E
 ```
 
-Go 模块位于仓库根目录，平台代码在 `foundation/`，网盘、项目、文章和示例应用在 `applications/`。`scripts/go.sh` 从 `foundation/` 执行，工具链与缓存隔离在 `.tools/`。同时检查平台和应用可运行 `./scripts/go.sh test ./... ../applications/...`，或使用系统 Go 从仓库根目录运行 `go test ./foundation/... ./applications/...`。
+Go 模块位于仓库根目录，平台代码在 `foundation/`，项目、邮件和示例等应用在 `applications/`。`scripts/go.sh` 从 `foundation/` 执行，工具链与缓存隔离在 `.tools/`。同时检查平台和应用可运行 `./scripts/go.sh test ./... ../applications/...`，或使用系统 Go 从仓库根目录运行 `go test ./foundation/... ./applications/...`。
 
 `./horizon-cli commands` 列出工程子命令。`./horizon-cli build-cli` 重新构建当前平台的可执行文件；没有二进制时，从仓库根用 `go run ./cmd/horizon-cli build-cli` 构建。
 

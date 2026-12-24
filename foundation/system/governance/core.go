@@ -118,13 +118,15 @@ type StorageValidator interface {
 	ValidateStorage(context.Context, string, map[string]Value) error
 }
 type Core struct {
-	Storage     StorageValidator
-	Definitions []Definition
-	Logos       LogoValidator
-	Pool        *pgxpool.Pool
-	Q           *dbgen.Queries
-	Identity    *identity.Service
-	Options     Options
+	// RetiredSettings names historical overrides retained for audit only.
+	RetiredSettings map[string]bool
+	Storage         StorageValidator
+	Definitions     []Definition
+	Logos           LogoValidator
+	Pool            *pgxpool.Pool
+	Q               *dbgen.Queries
+	Identity        *identity.Service
+	Options         Options
 }
 
 func New(pool *pgxpool.Pool, iam *identity.Service, options Options) *Core {
@@ -446,7 +448,7 @@ func (c *Core) ValuesWith(ctx context.Context, q *dbgen.Queries, tenant string, 
 	}
 	for _, key := range chain {
 		for _, row := range rows {
-			if row.ScopeKey != key || IsAISetting(row.ConfigKey) {
+			if row.ScopeKey != key || IsAISetting(row.ConfigKey) || c.RetiredSettings[row.ConfigKey] {
 				continue
 			}
 			d := c.Definition(row.ConfigKey)

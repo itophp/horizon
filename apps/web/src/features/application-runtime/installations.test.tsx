@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
@@ -7,8 +7,15 @@ import { MemoryRouter } from "react-router";
 import { changeLanguage, i18n } from "@/i18n";
 import { InstallationsPage } from "./installations";
 
-const api = vi.hoisted(() => ({ read: vi.fn(), execute: vi.fn() }));
+const api = vi.hoisted(() => ({
+  read: vi.fn(),
+  execute: vi.fn(),
+  workspace: vi.fn(),
+  draft: vi.fn(),
+}));
 vi.mock("@/lib/capabilities", () => ({
+  settingsWorkspace: api.workspace,
+  settingsDraft: api.draft,
   runtimeRead: api.read,
   runtimeExecute: api.execute,
 }));
@@ -21,6 +28,7 @@ vi.mock("@/features/identity/auth", () => ({
   }),
 }));
 vi.mock("@/features/governance/runtime", () => ({
+  governanceKey: "governance",
   useConfiguration: () => ({
     value: (_key: string, fallback: unknown) => fallback,
   }),
@@ -75,7 +83,7 @@ beforeEach(async () => {
   await changeLanguage("en", false);
 });
 
-it("hides platform core applications from application management", async () => {
+it("lists managed applications without tenant lifecycle or design commands", async () => {
   api.read.mockResolvedValue({
     candidates: [
       {
@@ -102,6 +110,10 @@ it("hides platform core applications from application management", async () => {
     applications: [
       {
         applicationId: "system-settings",
+        tenantCreated: false,
+        configurable: false,
+        labelEn: "",
+        labelZhCN: "",
         pluginId: "builtin:system-settings",
         enabled: true,
         revision: 2,
@@ -118,12 +130,16 @@ it("hides platform core applications from application management", async () => {
     </I18nextProvider>,
   );
   expect(
-    await screen.findByRole("heading", { name: "Business applications" }),
+    await screen.findByRole("heading", { name: "All applications" }),
   ).toBeVisible();
   expect(
     screen.queryByRole("heading", { name: "Core applications" }),
   ).toBeNull();
-  expect(screen.queryByRole("cell", { name: "System settings" })).toBeNull();
+  expect(screen.getByRole("cell", { name: "System settings" })).toBeVisible();
+  expect(
+    screen.getByText("Platform upgrades · Cannot uninstall"),
+  ).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Design" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
   expect(screen.getByRole("button", { name: "New application" })).toBeVisible();
 });
@@ -171,6 +187,10 @@ it.each([
               ? [
                   {
                     applicationId: "projects",
+                    tenantCreated: false,
+                    configurable: false,
+                    labelEn: "",
+                    labelZhCN: "",
                     pluginId,
                     enabled: true,
                     revision: 1,
@@ -194,7 +214,7 @@ it.each([
 
     const cells = await screen.findAllByRole("cell", { name: "Projects" });
     expect(cells).toHaveLength(1);
-    expect(screen.getByText("Business applications")).toBeVisible();
+    expect(screen.getByText("All applications")).toBeVisible();
     expect(
       screen.getByRole("cell", { name: installed ? "2.0.1" : "—" }),
     ).toBeVisible();
@@ -246,7 +266,16 @@ it("offers only the lifecycle commands the account holds", async () => {
     candidates,
     items: [installation],
     applications: [
-      { applicationId: "projects", pluginId, enabled: true, revision: 1 },
+      {
+        applicationId: "projects",
+        tenantCreated: false,
+        configurable: false,
+        labelEn: "",
+        labelZhCN: "",
+        pluginId,
+        enabled: true,
+        revision: 1,
+      },
     ],
   });
   const user = userEvent.setup();
@@ -302,4 +331,151 @@ it("hides version changes when on the latest version and the previous version is
       name: "Return to previous version",
     }),
   ).toBeNull();
+});
+
+it("opens plugin settings on a managed application and scopes the draft to its owner", async () => {
+  const user = userEvent.setup();
+  auth.permissions = [
+    readApplications,
+    "settings.workspace.read",
+    "settings.draft.create",
+    ...manageApplications,
+  ];
+  const pluginId = "builtin:mail";
+  api.read.mockResolvedValue({
+    candidates: [
+      {
+        ...candidates[1],
+        pluginId,
+        base: true,
+        applications: ["mail"],
+        labelKeys: { mail: "mail:heading" },
+      },
+    ],
+    items: [{ ...installation, pluginId }],
+    applications: [
+      {
+        applicationId: "mail",
+        pluginId,
+        revision: 1,
+        enabled: true,
+        tenantCreated: false,
+        configurable: true,
+        labelEn: "",
+        labelZhCN: "",
+      },
+    ],
+  });
+  const target = { kind: "workspace", id: 0 };
+  const key = "mail.syncBatch";
+  api.workspace.mockResolvedValue({
+    status: 200,
+    data: {
+      target,
+      revision: 9,
+      definitions: [
+        {
+          key,
+          group: "mail",
+          kind: "integer",
+          min: 1,
+          max: 100,
+          defaultValue: "20",
+          secret: false,
+          sensitive: false,
+          choices: [],
+          scopes: ["workspace"],
+        },
+      ],
+      entries: [{ key, value: "12", overridden: true }],
+      drafts: [],
+      history: [],
+    },
+  });
+  api.draft.mockResolvedValue({ status: 200 });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <InstallationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Configure" }));
+  const field = await screen.findByRole("spinbutton", {
+    name: "Messages per sync batch",
+  });
+  expect(api.workspace).toHaveBeenCalledWith({
+    targetKind: "workspace",
+    targetId: 0,
+    applicationId: "mail",
+  });
+  expect(field).toHaveValue(12);
+  expect(
+    screen.getByText(/Local override · Allowed range 1–100/),
+  ).toBeVisible();
+  expect(field).toHaveAttribute("max", "100");
+  await user.clear(field);
+  await user.type(field, "15");
+  await user.type(screen.getByLabelText("Change reason"), "Change batch size");
+  await user.click(screen.getByRole("button", { name: "Save draft" }));
+  await waitFor(() =>
+    expect(api.draft).toHaveBeenCalledWith({
+      applicationId: "mail",
+      target,
+      baseRevision: 9,
+      reason: "Change batch size",
+      changes: [{ key, operation: "set", value: "15" }],
+    }),
+  );
+});
+
+it("lists every application in a shared package and tenant-created applications without granting settings access", async () => {
+  auth.permissions = [readApplications];
+  const state = {
+    pluginId,
+    revision: 1,
+    enabled: true,
+    configurable: true,
+    tenantCreated: false,
+    labelEn: "",
+    labelZhCN: "",
+  };
+  const host = "builtin:runtime-host";
+  api.read.mockResolvedValue({
+    candidates: candidates.map((c) => ({
+      ...c,
+      applications: ["projects", "system-settings"],
+      labelKeys: { ...c.labelKeys, "system-settings": "governance:settings" },
+    })),
+    items: [installation, { ...installation, pluginId: host }],
+    applications: [
+      { ...state, applicationId: "projects" },
+      { ...state, applicationId: "system-settings" },
+      {
+        ...state,
+        applicationId: "custom",
+        pluginId: host,
+        tenantCreated: true,
+        labelEn: "Team directory",
+        labelZhCN: "团队目录",
+        configurable: false,
+      },
+    ],
+  });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <InstallationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  expect(await screen.findByText("Team directory")).toBeVisible();
+  expect(screen.getByText("System settings")).toBeVisible();
+  expect(screen.getAllByText("Access restricted")).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Configure" })).toBeNull();
+  expect(api.workspace).not.toHaveBeenCalled();
 });

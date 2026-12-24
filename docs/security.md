@@ -122,10 +122,6 @@ SMTP 主机由部署白名单约束、证书验证不关闭，测试发送仅本
 
 外部凭证使用治理根密钥 AES-GCM 加密，AAD 绑定租户、邮箱、用途和版本；能力 DTO、审计、事件和日志只出现 fingerprint/版本，不出现明文或密文。发送只允许 mailbox 地址作为 From，拒绝 raw MIME、任意 header 和 CRLF 注入；正文 Markdown 在服务端生成 HTML 后经 allowlist 清理，入站 HTML 同样清理并只在前端 sandboxed iframe 渲染。附件复用私有文件存储并以消息绑定校验下载，不放宽全局 files:read。收件后台只复制邮件，按 UID 去重。外部 SMTP 后台只执行已提交的队列记录，发起发送的权限和自动化审批由 `mail.message.send` 处理。外部 SMTP 是至少一次投递，provider 超时进入 ambiguous，不得伪装成确定失败或成功。
 
-## 云盘空间（开发中）
-
-空间基础能力使用 `drive:use` 和 `drive:create`；旧权限不自动授予新权限。个人空间按可信租户和账号隔离。共享空间按可信账号的直接授权，以及该账号在同租户启用组织和启用部门内的任职过滤。云盘写能力使用统一 Gateway 授权和范围检查。云盘对象使用 `cloud_drive` 用途并排除在通用文件读取、列表和删除查询之外；云盘下载必须验证空间授权且使用非持久化结果。上传分块及存储键不能进入调用审计。云盘一期尚未交付，完整目标和待验收条件见 [云盘 PRD](cloud-drive-prd.md)。
-
 ## 远程 MCP 动态能力目录（现行）
 
 远程 MCP Token 绑定租户、本人和可选身份绑定。每次请求重建正式 Principal 并按当前权限发现工具。业务调用统一走 Gateway，校验来源、租户、数据范围、Schema、幂等、风险和审批。系统任务和限定父能力的内部步骤按其能力契约处理。模型工具排除凭证与一次性证明字段，受保护的参数和返回值通过客户端表单交换。
@@ -162,19 +158,13 @@ AI 工作台把已校验的单个原始附件（最多 2 MiB）与任务记录�
 
 编排使用 Eino Workflow/Graph/ADK，业务节点仍经 Gateway。嵌套来源强制 OriginCapability，继承父调用/深度，事务内互调拒绝。恢复及节点前重建原账号/部门身份；Agent 工具固定版本白名单与当前权限取交集，禁止递归编排。run/read/cancel 权限独立，查询/取消强制 tenant+account；MCP Token 不自动获得新工具。检查点加密绑定 tenant/run/key，不进入明文审计或运行摘要。取消撤销尚未执行的流程审批，已在执行/已提交动作不回滚；审批恢复读取原 invocation，独立动作不因载荷相同共用审批。详情见 docs/orchestration-plan.md（从仓库根解析）。
 
-## 文章评审
+## 已移除应用
 
-文章管理已从默认部署移除。下文记录保留模块的安全契约，适用于显式装配该模块的隔离测试。部署目录不再注册文章权限、能力、流程或 MCP 工具。
-
-文章通过 article.* 能力管理。articles:read/write 仅访问本人文章，articles:review 可读取本租户待审核内容并决定发布；审核按权限和风险策略处理，禁止作者自审。发布后内容不可变，草稿/驳回修改递增 revision；所有评审落库按 revision 与原状态条件更新。article.record-review 只在 pending_ai 下写入 verdict、只接受 OriginWorkflow，并返回归一化 decision 供流程分叉；article.publish 声明 high + confirm，自动化来源只能产生审批卡，必须由人在审批队列确认后才公开（多人部署可换成 four-eyes，要求另一名具备 capability:approve 的账号批准）；article.reject 只接受 OriginWorkflow 或 OriginApproval 且要求 review_code 为 blocked|suspected。两者都要求 review_code 与状态、版本同时匹配，页面、Agent、API、MCP 直接调用无法绕过。评审 Agent 使用 article.get 读取待评审正文，正文作为不可信数据。正文不进入事件、调用输入审计、调用结果或 AI 轨迹。敏感读取使用 TransientResult，禁用幂等结果重放并省略持久化数据。
-
-articles.blockedWords 为租户设置（系统设置 → 文章审核分组），以换行或逗号分词，复用设置草稿/发布/审计。已发布词库是确定性的：命中而结论不是 blocked 时 record-review 冲突失败，任何模型转述都不能覆盖。未配置或空词库视为"没有确定性规则"——发布仍由另一名审批人放行，因此不再阻断流程；设置读取失败按 unavailable 失败而不是静默跳过。评审使用投稿时的当前正文版本及评审时已发布词库，不追溯已发布文章。投稿事务写 Outbox；旧的 article-moderation 事件策略已移除，评审只由 article-publish 流程执行，避免同一次投稿被两条路径重复评审。待 AI 状态可由作者重新发起流程。AI 运行独立记录，失败不会回滚投稿。远程 MCP 显式开放文章列表、详情、创建草稿与投稿；Token 固化工具集合与当前 articles 权限取交集，不开放人工审核、评审结论写入与发布分支。页面 Agent 工具未开放。
-
-插件权限策略：内置插件在注册阶段声明的 `permissions` 是其能力策略组（范围可配置、临时可申请），身份服务在处理请求前将其校验合并到本服务实例；与内核策略组或其它插件的声明冲突则启动失败。可授予的权限点由能力注册表派生，插件声明的策略组本身不可授予。声明不等于授权，未知权限默认拒绝；会话、部门切换及后台重建的 Principal 使用该实例的同一目录快照，显式 deny 仍优先，撤权后重建立即生效。目录不是客户端授权来源，也不改变租户和记录范围。
+文章与网盘不再提供页面、权限、能力、流程或 MCP 工具。历史安装和版本记录不进入应用管理。原屏蔽词、网盘额度、单文件上限和扩展名限制由部署层标识为退役键，保留数据库值和审计历史，排除在设置读取、导出和发布之外。未识别的其他配置键仍按错误处理。平台公共安全策略和 AI 核心能力见[配置归属](application-settings.md)。
 
 ## Application Runtime
 
-文章 Runtime 的 application/page resolve 复用 articles:read；写绑定按 articles:write 裁剪，不授予权限。元数据仅描述字段，SQL 继续强制 tenant + 本人/审核人范围，分页总数使用相同谓词；列表投影拒绝 body 等非白名单字段。UI Context 不含正文或会话秘密，元数据不输出 Table/Column/Via。页面、保存、审核与发布均继续经过原 Capability Gateway；Runtime 不新增 MCP/WebMCP 写工具。Query 按租户、账号、部门、权限、语言和元数据版本隔离。详情路由 ID 是不可信输入，服务端重新执行记录范围检查。
+UI Context 不含正文或会话秘密，元数据不输出 Table/Column/Via。页面、保存、审核与发布均继续经过原 Capability Gateway；Runtime 不新增 MCP/WebMCP 写工具。Query 按租户、账号、部门、权限、语言和元数据版本隔离。详情路由 ID 是不可信输入，服务端重新执行记录范围检查。
 
 Runtime v2 的空 permission 目录能力只允许已认证身份进入，具体应用、页面、Provider、创建/编辑命令和扩展在服务端按自身权限裁剪，未知对象不可见；记录读取与写入仍走各业务能力。字段只读/隐藏是呈现规则，不能替代能力 I/O、SQL 或业务授权。派生字段只允许来自已声明输出且不能提交；引用选项沿用项目成员范围。映射不执行代码，拒绝未知路径、原型访问与错误类型；语义快照只输出授权引用和可用动作。
 

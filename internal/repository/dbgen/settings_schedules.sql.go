@@ -36,7 +36,7 @@ type GovClaimSettingsScheduleRow struct {
 	TenantID           string
 	DraftID            int64
 	ActorID            int64
-	DepartmentID       int64
+	DepartmentID       pgtype.Int8
 	BaseRevision       int64
 	DraftHash          string
 	SensitiveConfirmed bool
@@ -62,7 +62,7 @@ func (q *Queries) GovClaimSettingsSchedule(ctx context.Context) (GovClaimSetting
 
 const govCreateSettingsSchedule = `-- name: GovCreateSettingsSchedule :one
 INSERT INTO gov_settings_schedules(tenant_id,draft_id,actor_id,department_id,base_revision,draft_hash,sensitive_confirmed,scheduled_at,identity_binding_id)
-SELECT $1,$2,$3,$4,$5,$6,$7::boolean,$8::timestamptz,NULLIF($9::text, '')::uuid WHERE $8::timestamptz>clock_timestamp()+interval '1 minute' AND $8::timestamptz<=clock_timestamp()+interval '8760 hours' RETURNING id
+SELECT $1,$2,$3,NULLIF($4::bigint,0),$5,$6,$7::boolean,$8::timestamptz,NULLIF($9::text, '')::uuid WHERE $8::timestamptz>clock_timestamp()+interval '1 minute' AND $8::timestamptz<=clock_timestamp()+interval '8760 hours' RETURNING id
 `
 
 type GovCreateSettingsScheduleParams struct {
@@ -134,13 +134,14 @@ func (q *Queries) GovHasPendingSettingsSchedule(ctx context.Context, arg GovHasP
 }
 
 const govSettingsSchedule = `-- name: GovSettingsSchedule :one
-SELECT s.id,s.draft_id,s.actor_id,s.department_id,s.base_revision,s.scheduled_at,s.status,s.error_code,s.version_id,s.created_at,s.finished_at,d.reason
-FROM gov_settings_schedules s JOIN gov_drafts d ON d.tenant_id=s.tenant_id AND d.id=s.draft_id WHERE s.tenant_id=$1 AND s.id=$2
+SELECT s.id,s.draft_id,s.actor_id,COALESCE(s.department_id,0)::bigint AS department_id,s.base_revision,s.scheduled_at,s.status,s.error_code,s.version_id,s.created_at,s.finished_at,d.reason
+FROM gov_settings_schedules s JOIN gov_drafts d ON d.tenant_id=s.tenant_id AND d.id=s.draft_id WHERE s.tenant_id=$1 AND s.id=$2 AND d.resource_key=$3
 `
 
 type GovSettingsScheduleParams struct {
-	TenantID string
-	ID       int64
+	TenantID    string
+	ID          int64
+	ResourceKey string
 }
 
 type GovSettingsScheduleRow struct {
@@ -159,7 +160,7 @@ type GovSettingsScheduleRow struct {
 }
 
 func (q *Queries) GovSettingsSchedule(ctx context.Context, arg GovSettingsScheduleParams) (GovSettingsScheduleRow, error) {
-	row := q.db.QueryRow(ctx, govSettingsSchedule, arg.TenantID, arg.ID)
+	row := q.db.QueryRow(ctx, govSettingsSchedule, arg.TenantID, arg.ID, arg.ResourceKey)
 	var i GovSettingsScheduleRow
 	err := row.Scan(
 		&i.ID,
@@ -179,9 +180,14 @@ func (q *Queries) GovSettingsSchedule(ctx context.Context, arg GovSettingsSchedu
 }
 
 const govSettingsSchedules = `-- name: GovSettingsSchedules :many
-SELECT s.id,s.draft_id,s.actor_id,s.department_id,s.base_revision,s.scheduled_at,s.status,s.error_code,s.version_id,s.created_at,s.finished_at,d.reason
-FROM gov_settings_schedules s JOIN gov_drafts d ON d.tenant_id=s.tenant_id AND d.id=s.draft_id WHERE s.tenant_id=$1 ORDER BY (s.status='pending') DESC,s.id DESC LIMIT 200
+SELECT s.id,s.draft_id,s.actor_id,COALESCE(s.department_id,0)::bigint AS department_id,s.base_revision,s.scheduled_at,s.status,s.error_code,s.version_id,s.created_at,s.finished_at,d.reason
+FROM gov_settings_schedules s JOIN gov_drafts d ON d.tenant_id=s.tenant_id AND d.id=s.draft_id WHERE s.tenant_id=$1 AND d.resource_key=$2 ORDER BY (s.status='pending') DESC,s.id DESC LIMIT 200
 `
+
+type GovSettingsSchedulesParams struct {
+	TenantID    string
+	ResourceKey string
+}
 
 type GovSettingsSchedulesRow struct {
 	ID           int64
@@ -198,8 +204,8 @@ type GovSettingsSchedulesRow struct {
 	Reason       string
 }
 
-func (q *Queries) GovSettingsSchedules(ctx context.Context, tenantID string) ([]GovSettingsSchedulesRow, error) {
-	rows, err := q.db.Query(ctx, govSettingsSchedules, tenantID)
+func (q *Queries) GovSettingsSchedules(ctx context.Context, arg GovSettingsSchedulesParams) ([]GovSettingsSchedulesRow, error) {
+	rows, err := q.db.Query(ctx, govSettingsSchedules, arg.TenantID, arg.ResourceKey)
 	if err != nil {
 		return nil, err
 	}

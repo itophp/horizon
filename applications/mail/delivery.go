@@ -52,12 +52,16 @@ func (m *Module) retryDelivery(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 	if err != nil {
 		return contracts.Output{}, err
 	}
+	limits, err := m.limits(ctx, tx, p.TenantID)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	payload := DeliveryAction{}
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
 	rows, err := dbgen.New(tx).MailDeliveryRetry(ctx, dbgen.MailDeliveryRetryParams{
-		TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID, Attempts: int32(m.options.RetryMax),
+		TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID, Attempts: int32(limits.RetryMax),
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -115,6 +119,10 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 	if err != nil {
 		return contracts.Output{}, err
 	}
+	limits, err := m.limits(ctx, tx, system.TenantID)
+	if err != nil {
+		return contracts.Output{}, err
+	}
 	payload := DeliveryAction{}
 	if err := contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
@@ -159,7 +167,7 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 	for _, attachment := range attachmentRows {
 		attachmentIDs = append(attachmentIDs, attachment.FileID)
 	}
-	attachments, _, err := m.outboundAttachments(ctx, q, row.TenantID, row.OwnerAccountID, row.MessageID, attachmentIDs)
+	attachments, _, err := m.outboundAttachments(ctx, limits, q, row.TenantID, row.OwnerAccountID, row.MessageID, attachmentIDs)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -180,7 +188,7 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 			mailEvent(MessageDeliveredEvent, "mail_outbound_delivery", row.DeliveryID, map[string]any{"deliveryId": row.DeliveryID, "status": "sent"}),
 		}}, nil
 	}
-	status, code, eventType := deliveryOutcome(err, int(row.Attempts), m.options.RetryMax)
+	status, code, eventType := deliveryOutcome(err, int(row.Attempts), limits.RetryMax)
 	delay := time.Duration(1<<uint(row.Attempts)) * time.Minute
 	if delay > 30*time.Minute {
 		delay = 30 * time.Minute

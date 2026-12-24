@@ -4,7 +4,8 @@
 
 | 能力 | 前端消费入口 | 后端/扩展源 |
 |---|---|---|
-| 系统设置 | features/governance/runtime.tsx 的 useConfiguration；管理页不能代替普通消费接口 | system/governance/registry.go 注册键；Core.Setting + String/Number/Bool 解码；注入已有共享 Core |
+| 平台公共设置 | 系统设置维护公共项，普通页面用 `useConfiguration` 读取允许展示的值 | `system/governance/registry.go` 注册平台键，复用 `Core.Setting` 及相应解码器 |
+| 应用专属设置 | 只在「应用管理 → 对应应用 → 配置」维护，见[接入目标和现状](application-settings.md) | 所属插件 `plugin.yaml` 的 `settings` 扩展声明，注册到共享服务，按租户读取生效值 |
 | 本人偏好 | 生成 settingsPreferences，统一 changeLanguage / ThemeProvider | settings.Preferences，注册项的 account 白名单 |
 | 选项与历史解析 | 生成 dictionariesOptions；DictionaryOptions 组件；历史 ids 参数 | dictionaries.Options；受控来源复用 identity.ReferenceOptions |
 | 持久化字典引用 | 业务表单保存稳定 ID/代码，不保存临时显示标签作为身份 | 原业务范围查询 → 同事务 ReplaceReferences；旧引用从数据库获得 |

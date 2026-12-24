@@ -185,7 +185,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.1",
-    digest: "ce13cce20d31d51d131253fc083d565adb6f0d72bbe4fb30c671f4a0ae8fc387",
+    digest: "ece893a4cc2bfda2d3773fc51100696dffcfe5fe0a3f6f37a1833b7b6a5cf862",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -197,7 +197,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.2",
-    digest: "683d1e92ac1438b0ba799e9db81e4bab075f1990eec426ab73cd2ebe946edbbf",
+    digest: "ac208082ea458e70882fece6a956221f6a5a708bb55dce39e54b5c015a013838",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -209,7 +209,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.3",
-    digest: "c53fb5d6db6953413be1a1b0c8e5c1415500b5f16413dfbe5625dda3ddfd58bc",
+    digest: "e27933a6965fc03b415854df49b910e6cd55c74244d82b382574804214e5f4c0",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -221,7 +221,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.4",
-    digest: "c6322c0b8fe6b9a2708f8a20977fe6b69528d6b99cabab35415419a157a21f5d",
+    digest: "855fbdf102d53c1b37732e643fc79ad0e42c39c6078fe9d81d02ccf361755ffa",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -233,7 +233,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.5",
-    digest: "1a7fc3cff5704ea1fa502e5b710bc58c105300ebaff73eb710894e99d6046fde",
+    digest: "54a39ad42db3f0a8542a63a89e32047687da6ea10502faf447914827b231d206",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -245,7 +245,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.6",
-    digest: "5868cc0892742963a1ebe12b548ac4441659af19a98028eeaac2c0d142add93f",
+    digest: "33aad60cf5779d4e3e1e5f3fb26da073c605ebd2e00607a53a1e633075a44db9",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -257,7 +257,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.7",
-    digest: "3ce367b237c72179ade89a26945a8418e79c3939a490cb00ea7157508f73a92e",
+    digest: "6baa914cc22201d1a4d1603e96b2ef143d8bf58c72144b0d791ca939da732534",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -281,7 +281,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.0",
-    digest: "ae89c3c40c8e7c1cc2e445f511bb877f064794aaf23286ff7a0c59f8d87a0c9f",
+    digest: "83c569329752e3ca4ab2b48606d3cd186ff92dad32a990763224c1c5b8ee672a",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -3756,6 +3756,10 @@ export interface RuntimeInstallationCatalog {
   candidates: RuntimeCandidate[];
 }
 export interface RuntimeApplicationState {
+  tenantCreated: boolean;
+  configurable: boolean;
+  labelEn: string;
+  labelZhCN: string;
   applicationId: string;
   pluginId: string;
   enabled: boolean;
@@ -4565,6 +4569,10 @@ export const runtimeInstallationCatalogSchema: z.ZodType<RuntimeInstallationCata
 export const runtimeApplicationStateSchema: z.ZodType<RuntimeApplicationState> =
   z
     .object({
+      tenantCreated: z.boolean(),
+      configurable: z.boolean(),
+      labelEn: z.string(),
+      labelZhCN: z.string(),
       applicationId: z.string(),
       pluginId: z.string(),
       enabled: z.boolean(),

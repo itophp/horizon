@@ -23,6 +23,10 @@ type Candidate struct {
 	LabelKeys map[string]string `json:"labelKeys"`
 }
 type ApplicationState struct {
+	TenantCreated bool   `json:"tenantCreated"`
+	Configurable  bool   `json:"configurable"`
+	LabelEn       string `json:"labelEn"`
+	LabelZhCN     string `json:"labelZhCN"`
 	ApplicationID string `json:"applicationId"`
 	PluginID      string `json:"pluginId"`
 	Enabled       bool   `json:"enabled"`

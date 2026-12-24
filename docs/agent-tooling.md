@@ -24,7 +24,7 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 | 新建/修改完整功能 | 业务状态/角色→条件澄清→能力/事务/引擎决策→源契约→生成与实现→入口/页面→行为验证 | baseline-feature-development，再选以下相关项 | [开发步骤与问题矩阵](agent-workflow.md)、根到目标路径的 AGENTS | 对照架构决策检查实际入口；按批次累计待验项；阶段验收 ci-fast，按风险追加 SQL/安全；浏览器按现行规则 |
 | 应用标准功能、Runtime 页面和配置生命周期 | Schema 组合、注册组件、现有能力、绑定与已发布版本 | baseline-application-runtime、baseline-ui-design；按层加载 web/security/i18n 等 | [应用标准功能](application-feature-standards.md)、[Runtime 规范](application-runtime-development.md)、目标目录规则 | 对照各功能的行为用例；配置校验/差异/预览/生效验证，徽标跑 `check-badge-providers`，代码按阶段 fast 与相关专项 |
 | Memory 采集、来源、作用域、经验及 Agent 上下文 | 复用现有采集；区分事件、长期记忆、工程经验和业务事实，核对模型可见材料 | baseline-memory-integration；按层加载 composition/security/database | [Memory 规范](memory-center-development.md)、[当前边界](memory-center-ai-handoff.md)、security | 接入代码验证最小投影、去重、来源授权、跨租户/撤权/纠正/过期；仅规范跑 rules |
-| 业务配置、字典选项、附件上传/读取/下载、消息通知 | 复用共享治理服务、注册表、生成 SDK 和受控存储 | baseline-shared-capabilities，再按层加载 web/security/database/Goa | docs/shared-capabilities.md、目标目录规则 | 消费者生效、来源越权、历史引用和文件授权；跨层 ci-fast 加相关集成/安全 |
+| 应用配置、公共设置、字典选项、附件、通知 | 应用专属项通过插件 `settings` 声明，仅在应用管理维护。平台公共项留在系统设置。复用共享治理服务、生成 SDK 和受控存储 | baseline-shared-capabilities，涉及应用管理加 baseline-application-runtime，按层加载 security/web/database/Goa | [应用配置](application-settings.md)、[共享能力](shared-capabilities.md)、目标目录规则 | 应用归属、消费者生效、越权拒绝、回退隔离、历史引用和文件授权。跨层 ci-fast 加相关集成/安全 |
 | 页面、路由、共享布局 | 业务页面按[容器布局协议](application-runtime-development.md#容器布局-11)组合，React 实现公共布局和注册组件 | baseline-application-runtime、baseline-ui-design；React 代码加 baseline-web-development | 应用所属目录、apps/web | 使用同一布局样例核对 CLI、设计器和真实路由，按根规则验证几何边界和换行 |
 | 表单、校验、提交 | React Hook Form + Zod；服务端 Goa 校验；TanStack Query mutation/失效 | baseline-web-development；有新文案加 internationalization | apps/web、涉及 API 时 foundation/design | 无效/有效输入、pending/error/success、相关 HTTP 测试 |
 | 列表、表格、筛选 | TanStack Table 9 管表格；Router 管可分享筛选；Query 管远程数据 | baseline-web-development | apps/web | 相关交互、排序/筛选/分页语义；服务端范围测试 |
@@ -100,7 +100,7 @@ AI 工作台与内嵌助手共用 Gateway 的 Agent 能力目录及外部 MCP �
 
 流程规格与未来生成器的边界见 [Schema 路线](agent-generation-plan.md)；先使用 [完整生命周期示例](orchestration-example.md) 和生成的结构契约，不把自然语言规则或 Schema 校验当成业务安全证明。
 
-Application Runtime 页面先检查 `applications/articles/runtime_v3.go` 的贡献示例和 `kernel/applicationruntime` Adapter。公共 Go 契约经 `cmd/runtimespec` 生成 TypeScript/Zod；运行 `./horizon-cli generate`，禁止修改 `apps/web/src/api/generated/runtime.ts`。页面绑定现有能力，不新增通用 SQL CRUD。实现与边界见 [Runtime 开发规范](application-runtime-development.md)。
+Application Runtime 页面先检查 `applications/projects/runtime_v3.go` 的贡献示例和 `kernel/applicationruntime` Adapter。公共 Go 契约经 `cmd/runtimespec` 生成 TypeScript/Zod；运行 `./horizon-cli generate`，禁止修改 `apps/web/src/api/generated/runtime.ts`。页面绑定现有能力，不新增通用 SQL CRUD。实现与边界见 [Runtime 开发规范](application-runtime-development.md)。
 
 Runtime v2 任务同时核对装配语义、Provider/创建编辑绑定、表达式类型和真实入口；生成示例与 TS/Zod 都通过 cmd/runtimespec 更新。新业务优先贡献定义，不在通用渲染器增加业务字段/权限常量。批量组合使用 Gateway 与独立子事务，验证逐项范围和幂等。参见 [M1/M2 实施说明](application-runtime-phase-2.md) 和 [ADR 018](decisions/018-runtime-v2-and-action-dispatch.md)。
 

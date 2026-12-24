@@ -98,11 +98,7 @@
     "workflows_list": "流程目录",
     "workflows_get": "流程状态",
     "workflows_run": "启动流程（需审批）",
-    "workflows_cancel": "取消流程（需审批）",
-    "articles_list": "查询文章列表",
-    "articles_get": "查询文章详情",
-    "articles_create": "新建文章草稿",
-    "articles_submit": "投稿并触发评审"
+    "workflows_cancel": "取消流程（需审批）"
   },
   "tokens": "个人 Token",
   "tokenLimits": "最多 20 个有效令牌；默认有效期 30 天，最长 90 天。流程启动和取消需人工审批。",

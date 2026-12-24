@@ -9,7 +9,6 @@
     "apps/web/e2e/AGENTS.md",
     "foundation/AGENTS.md",
     "applications/AGENTS.md",
-    "applications/articles/AGENTS.md",
     "foundation/design/AGENTS.md",
     "foundation/db/AGENTS.md",
     "tests/integration/AGENTS.md",
@@ -87,6 +86,8 @@
     "README.md",
     "docs/development-rules.md",
     "docs/application-feature-standards.md",
+    "docs/application-plugin-boundaries.md",
+    "docs/application-settings.md",
     "docs/agent-tooling.md",
     "docs/agent-workflow.md",
     "docs/testing.md",
@@ -175,11 +176,12 @@
       "skills": ["baseline-shared-capabilities", "baseline-security"],
       "instructions": [
         "AGENTS.md",
+        "applications/AGENTS.md",
         "apps/web/AGENTS.md",
         "foundation/AGENTS.md"
       ],
       "tools": [
-        "Registered settings",
+        "Plugin-declared application settings and shared platform settings",
         "Dictionary options and references",
         "Generated file SDK",
         "Shared governance services"

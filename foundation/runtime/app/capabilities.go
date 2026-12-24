@@ -159,6 +159,7 @@ func (m CapabilityModules) Entries() []registry.Entry {
 		}
 	}
 	m.Runtime.BasePlugins = base
+	m.Runtime.RetiredInstallations = m.Registration.RetiredInstallations
 	m.Runtime.Definitions = map[string]contracts.Definition{}
 	for _, entry := range entries {
 		m.Runtime.Definitions[entry.Definition.Key()] = entry.Definition

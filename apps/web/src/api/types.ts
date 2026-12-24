@@ -39,6 +39,8 @@ export interface ChangeRecord {
 }
 
 export interface ConfigDefinition {
+  min?: number;
+  max?: number;
   choices: string[];
   defaultValue: string;
   group: string;

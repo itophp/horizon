@@ -103,7 +103,7 @@
 
 settings/dictionaries/files/notifications 共用的基础设施 Core：
 
-- **配置注册表**（~65 键）：branding.\*、display.\*（language/theme/timezone/pageSize 等）、security.\*（密码策略/锁定/会话时长）、temporary.\*、smtp.\*（password 为 secret）、notifications.\*、templates.\*（审批邮件模板，占位符白名单）、storage.\*、assistant.\*、agent.\*、knowledge.embedding/vector.\*、files.\*、drive.\*、articles.blockedWords。
+- **配置注册表**：branding.\*、display.\*（language/theme/timezone/pageSize 等）、security.\*（密码策略/锁定/会话时长）、temporary.\*、smtp.\*（password 为 secret）、notifications.\*、templates.\*（审批邮件模板，占位符白名单）、storage.\*、assistant.\*、agent.\*、knowledge.embedding/vector.\*、files.\*、mail.\*（由邮件插件管理）。
 - **严格 Validate**：JSON/枚举/分钟集校验；SMTP 字段禁 CR/LF/NUL（防头注入）；storage.directory 必须相对本地路径；baseUrl 仅 https（http 仅回环）；secret 值 AES-GCM 密封存储，不进 DTO/日志。
 - **版本锁 + 同事务快照**（Lock/CommitVersion/Revision）、单次绑定重认证消费（Consume proof）、范围链解析（ALL/ORG/DEPT 树/OWN/CUSTOM）、密封秘钥、Audit(detail) 辅助。
 
@@ -256,42 +256,7 @@ settings/dictionaries/files/notifications 共用的基础设施 Core：
 | project.task.assign | 指派任务给项目成员；事件驱动 AI brief 生成 | projects:write | project.task.assigned（触发 AI） |
 | project.task.brief.record | 落库 AI 交接 brief；仅 agent/workflow 来源可调（人工不能伪造模型结论）；summary 不进审计 | projects:write（执行端 Origin 校验） | project.task.brief.recorded；Entities: project_task_brief+project_task |
 
-### 5.2 articles — 受审核的版本化发布
-
-权限：articles:read / articles:write / articles:review（仅 decide）；所有写带乐观版本 revision。
-状态机：draft→pending_ai→(publish/reject)；pending_review→(decide)。
-
-| 功能名称 | 功能描述 | 权限/角色 | 依赖/事件 |
-|---|---|---|---|
-| article.list / get | 列/读文章；按作者可见，持 articles:review 者额外可见待审 | articles:read（只读） | — |
-| article.create / update | 建稿（初始 draft）/ 作者改稿（draft/rejected→draft）；标题+正文 ≤20000 trim 非空 | articles:write | article.created / updated |
-| article.submit | draft→pending_ai（pending_ai 可重提交），触发 AI 审核 workflow | articles:write | article.submitted |
-| article.record-review | 落库 AI 审核结论 safe/blocked/suspected，归一化输出 decision；仅 OriginWorkflow；blockedWords 确定性策略优先于模型结论 | articles:write + OriginWorkflow | article.reviewed；依赖 settings articles.blockedWords |
-| article.publish | pending_ai→published；自动化只能发起，发布须人工确认 | articles:write，high，Confirm；仅 OriginWorkflow/OriginApproval | article.published |
-| article.reject | pending_ai→rejected | articles:write；仅 OriginWorkflow/OriginApproval | article.rejected |
-| article.decide | pending_review→published/rejected；仅人工审核（OriginHumanUI） | articles:review | article.decided |
-
-### 5.3 drive — 云盘（空间/成员/文件夹/文件/分块上传/回收站/保留清理）
-
-权限：drive:use（交互，写一律 requireHuman=仅 OriginHumanUI，一期不给自动化）/ drive:cleanup（内部，仅 OriginEvent+系统 Principal）。
-
-| 功能名称 | 功能描述 | 权限/角色 | 依赖/事件 |
-|---|---|---|---|
-| drive.space.personal.ensure | 幂等确保个人空间 | drive:use+human | drive.space.personal.ensured |
-| drive.space.create / list / usage | 建共享空间（创建者成为成员）/ 列可访问空间及自身角色 / 空间用量 | drive:use | drive.space.created |
-| drive.member.list / add / change / remove | 空间授权管理（account/department × admin/editor/viewer）；事务内 requireEffectiveAdmin 用 PrincipalForTaskInTx 重建候选身份校验 drive:use，保证"至少一名有效管理员"不变量 | drive:use+human（写） | drive.member.added/changed/removed；依赖 identity.PrincipalForTaskInTx |
-| drive.folder.create/list/path/rename/move | 文件夹建/列/读授权父链/改名/移动 | drive:use（写需 human） | folder.created/renamed/moved；DriveSpaceWriteLock |
-| drive.folder.trash | 文件夹整树入回收站：建 trash_batch→标记 folder→标记其文件 | drive:use+human | drive.folder.trashed；Entities: drive_folder+drive_file+drive_trash_batch |
-| drive.trash.list / restore / file.restore | 列可恢复删除批次（含过期时间）/ 恢复整棵文件夹树或单文件到指定位置 | drive:use（恢复需 human） | drive.folder.restored / drive.file.restored |
-| drive.upload.start / status / chunk / complete / cancel | 分块上传会话：≤1GB、drive.maxBytes/quotaBytes/blockedExtensions 配额校验；分块写临时对象校验 sha256；complete 复检设置/配额→拼装校验→GovCreateFile→置 completed；对象已存在可重试复用；cancel 调度临时对象清理 | drive:use+human | drive.upload.started / drive.file.uploaded / drive.upload.cancelled；Entities: drive_upload+drive_upload_chunk+drive_file+file；依赖 files.Service、governance 设置 |
-| drive.file.list / chunk.read | 列文件 / 按偏移读有界区间（≤~5.3MB，base64） | drive:use（只读） | — |
-| drive.file.rename / move / trash | 改名/移动/单文件入回收站批次 | drive:use+human（trash） | file.renamed/moved / drive.file.trashed |
-| drive.trash.purge.request | 请求不可逆清除一个批次 | drive:use+human，high | drive.trash.purge.requested |
-| drive.cleanup.claim / batch / upload | 事件驱动 worker：认领过期回收批次 / 逐个删存储对象+关联行（有剩余则部分完成，清完才 detach+删批次）/ 清理上传会话临时对象置 cleaned（终态） | drive:cleanup + OriginEvent（系统账号） | drive.cleanup.claim.completed / batch.processed / upload.completed |
-
-上传会话状态机：open→completed/cancelled→cleaned（终态）。
-
-### 5.4 example — 平台参考模块（最小闭环示例）
+### 5.2 example — 平台参考模块（最小闭环示例）
 
 权限：example:read / example:create / example:archive；执行器内显式 p.Can 双重校验。
 
@@ -409,8 +374,6 @@ settings/dictionaries/files/notifications 共用的基础设施 Core：
 | mcp | /mcp（?tab=remote\|page\|skills） | 远程 MCP Token 管理、WebMCP 连接配对（显式开启、身份变化撤销）、WebSkills 白名单工具注册 |
 | knowledge | /knowledge | 知识库页（路由保留，菜单暂隐藏） |
 | projects | 项目列表/详情 | tasks/plans/members 子标签；项目作为内置插件接入路由/权限 |
-| drive | 云盘页 | 文件列表、上传进度（分片）、回收站、成员管理、移动/改名对话框 |
-| articles | 文章页 | 含审核流转（草稿→AI 审核→人工发布/驳回） |
 | example | /foundation | 技术示例（不作视觉基准） |
 
 ---
@@ -425,18 +388,17 @@ settings/dictionaries/files/notifications 共用的基础设施 Core：
               │                               │                              │
    memory.project/entity → project.get   cap_outbox → Relay → Event Hub ──▶ ai/triggers → harness.RunTrigger
    memory.entity → example.record.get    (tenant,event 去重, depth≤8)          → ai_runs → tools → Gateway（回到入口）
-   orchestration 步骤 → 原子能力          EventHub → drive.cleanup.*            → PrincipalForTask 重建身份执行
+   orchestration 步骤 → 原子能力
 ```
 
 关键依赖链：
 1. **记忆 ↔ 项目/示例**：memory.project.\* 依赖 project.get 授权；memory.entity.\* 依赖 example.record.get 授权（读取返回前二次复检）。
-2. **AI 闭环**：project.task.assign / example.record.create / article.submit 等发事件 → Trigger/Workflow → Agent 经 tools.Adapter 回调 Gateway（如 project.task.brief.record、article.record-review）。
-3. **云盘清理闭环**：drive.trash.purge.request / 过期批次 → 事件 → drive.cleanup.claim/batch/upload（系统账号）。
-4. **设置/字典发布**：依赖 settings.password.verify 出具 proof（单次消费重认证）。
-5. **知识检索**：harness.Answer 与 Agent 工具共用 knowledge.Store；控制台写入 Agent 立即可检索。
-6. **审批**：所有自动化来源的 high 能力调用 → 审批卡 → 人工 Decide → PrincipalForTask 重建申请人身份 → 重查权限后执行。
-7. **编排引擎**：依赖 registry 冻结 Definition 与编译缓存；运行记录复用 ai_runs；审批/取消与审批队列联动。
+2. **AI 闭环**：project.task.assign / example.record.create 等发事件 → Trigger/Workflow → Agent 经 tools.Adapter 回调 Gateway（如 project.task.brief.record）。
+3. **设置/字典发布**：依赖 settings.password.verify 出具 proof（单次消费重认证）。
+4. **知识检索**：harness.Answer 与 Agent 工具共用 knowledge.Store；控制台写入 Agent 立即可检索。
+5. **审批**：所有自动化来源的 high 能力调用 → 审批卡 → 人工 Decide → PrincipalForTask 重建申请人身份 → 重查权限后执行。
+6. **编排引擎**：依赖 registry 冻结 Definition 与编译缓存；运行记录复用 ai_runs；审批/取消与审批队列联动。
 
 ---
 
-*统计：能力级功能约 49(memory)+12(identity)+11(settings)+11(dictionary)+5(files)+12(notifications)+5(orchestration)+24(projects)+9(articles)+33(drive)+4(example)+5(knowledge)+8(mcp) ≈ **190 个注册能力**，另有 kernel 审批/事件/策略、AI 运行时（tools/harness/triggers/context/evaluation/workflow/assistant）、runtime 装配与 12 个前端功能模块等平台级功能。*
+部署目录以 `horizon-cli capability` 和 `horizon-cli application` 为准。应用参数见[配置归属](application-settings.md)。

@@ -15,11 +15,12 @@ import (
 )
 
 type Definition struct {
-	Key, Group, Kind, Default string
-	Scopes, Choices           []string
-	Sensitive, Secret         bool
-	Min, Max                  int64
-	UI                        bool
+	ApplicationID, Installation, InstallationVersion string
+	Key, Group, Kind, Default                        string
+	Scopes, Choices                                  []string
+	Sensitive, Secret                                bool
+	Min, Max                                         int64
+	UI                                               bool
 }
 
 var Registry = buildRegistry()
@@ -30,7 +31,7 @@ func buildRegistry() []Definition {
 	display := []string{"workspace", "account"}
 	out := []Definition{}
 	add := func(key, group, kind, def string, scopes []string, sensitive, secret, ui bool, min, max int64, choices ...string) {
-		out = append(out, Definition{key, group, kind, def, scopes, choices, sensitive, secret, min, max, ui})
+		out = append(out, Definition{Key: key, Group: group, Kind: kind, Default: def, Scopes: scopes, Choices: choices, Sensitive: sensitive, Secret: secret, Min: min, Max: max, UI: ui})
 	}
 	add("branding.name", "branding", "string", `"Horizon"`, branding, false, false, true, 1, 100)
 	add("branding.tagline", "branding", "string", `"Administration workspace"`, branding, false, false, true, 0, 200)

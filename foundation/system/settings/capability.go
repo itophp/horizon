@@ -72,13 +72,15 @@ func scopeFields() map[string]*contracts.Schema {
 }
 
 func (s *Service) workspaceDefinition() contracts.Definition {
+	fields := scopeFields()
+	fields["applicationId"] = contracts.Str(1, 100)
 	return contracts.Definition{Layer: contracts.LayerAtomic,
 		Name: "settings.workspace.read", Version: version, Title: "Read the settings workspace",
 		Description: "Return the configuration definitions, effective entries, drafts and history of one scope.",
 		Domain:      "settings", Entity: "settings", Permission: "settings:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:settings.workspace", Tags: []string{"settings", "read", "agent"},
-		Input: contracts.Object(scopeFields()),
+		Input: contracts.Object(fields),
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"target": contracts.FreeObject(), "revision": {Type: "integer"},
 			"definitions": {Type: "array", Items: contracts.FreeObject()},
@@ -135,13 +137,14 @@ func (s *Service) draftDefinition() contracts.Definition {
 		SuccessEvents: []string{DraftCreated}, Executor: "go:settings.draft",
 		Tags: []string{"settings", "write"},
 		Input: contracts.Object(map[string]*contracts.Schema{
-			"target":       targetSchema(),
-			"baseRevision": contracts.Int(0, 1<<40),
-			"reason":       contracts.Str(5, 500),
-			"changes":      contracts.Array(changeSchema(), 1, 100),
+			"applicationId": contracts.Str(1, 100),
+			"target":        targetSchema(),
+			"baseRevision":  contracts.Int(0, 1<<40),
+			"reason":        contracts.Str(5, 500),
+			"changes":       contracts.Array(changeSchema(), 1, 100),
 		}, "target", "baseRevision", "changes"),
 		Output:   contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "status": {Type: "string"}}),
-		Loggable: []string{"target", "baseRevision", "reason"},
+		Loggable: []string{"applicationId", "target", "baseRevision", "reason"},
 	}
 }
 
@@ -158,12 +161,13 @@ func (s *Service) publishDefinition() contracts.Definition {
 		SuccessEvents: []string{Published}, Executor: "go:settings.publish",
 		Tags: []string{"settings", "write"},
 		Input: contracts.Object(map[string]*contracts.Schema{
-			"id":           contracts.Int(1, 1<<40),
-			"baseRevision": contracts.Int(0, 1<<40),
-			"proof":        contracts.Str(0, 200),
+			"applicationId": contracts.Str(1, 100),
+			"id":            contracts.Int(1, 1<<40),
+			"baseRevision":  contracts.Int(0, 1<<40),
+			"proof":         contracts.Str(0, 200),
 		}, "id", "baseRevision", "proof"),
 		Output:   contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "revision": {Type: "integer"}}),
-		Loggable: []string{"id", "baseRevision"},
+		Loggable: []string{"applicationId", "id", "baseRevision"},
 	}
 }
 
@@ -177,13 +181,14 @@ func (s *Service) rollbackDefinition() contracts.Definition {
 		SuccessEvents: []string{RolledBack}, Executor: "go:settings.rollback",
 		Tags: []string{"settings", "write"},
 		Input: contracts.Object(map[string]*contracts.Schema{
-			"id":           contracts.Int(1, 1<<40),
-			"baseRevision": contracts.Int(0, 1<<40),
-			"proof":        contracts.Str(0, 200),
-			"reason":       contracts.Str(5, 500),
+			"applicationId": contracts.Str(1, 100),
+			"id":            contracts.Int(1, 1<<40),
+			"baseRevision":  contracts.Int(0, 1<<40),
+			"proof":         contracts.Str(0, 200),
+			"reason":        contracts.Str(5, 500),
 		}, "id", "baseRevision", "proof", "reason"),
 		Output:   contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "revision": {Type: "integer"}}),
-		Loggable: []string{"id", "baseRevision", "reason"},
+		Loggable: []string{"applicationId", "id", "baseRevision", "reason"},
 	}
 }
 
@@ -194,7 +199,8 @@ func (s *Service) schedulesDefinition() contracts.Definition {
 		Domain:      "settings", Entity: "settings_schedule", Permission: "settings:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:settings.schedules", Tags: []string{"settings", "read"},
-		Input:  contracts.Object(map[string]*contracts.Schema{}),
+		Input: contracts.Object(map[string]*contracts.Schema{
+			"applicationId": contracts.Str(1, 100)}),
 		Output: &contracts.Schema{Type: "array", Items: contracts.FreeObject()},
 	}
 }
@@ -209,13 +215,14 @@ func (s *Service) scheduleDefinition() contracts.Definition {
 		SuccessEvents: []string{Scheduled}, Executor: "go:settings.schedule",
 		Tags: []string{"settings", "write"},
 		Input: contracts.Object(map[string]*contracts.Schema{
-			"id":           contracts.Int(1, 1<<40),
-			"baseRevision": contracts.Int(0, 1<<40),
-			"proof":        contracts.Str(0, 200),
-			"scheduledAt":  contracts.Str(1, 40),
+			"applicationId": contracts.Str(1, 100),
+			"id":            contracts.Int(1, 1<<40),
+			"baseRevision":  contracts.Int(0, 1<<40),
+			"proof":         contracts.Str(0, 200),
+			"scheduledAt":   contracts.Str(1, 40),
 		}, "id", "baseRevision", "proof", "scheduledAt"),
 		Output:   contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "status": {Type: "string"}}),
-		Loggable: []string{"id", "scheduledAt"},
+		Loggable: []string{"applicationId", "id", "scheduledAt"},
 	}
 }
 
@@ -227,10 +234,11 @@ func (s *Service) cancelScheduleDefinition() contracts.Definition {
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+schedule+key"},
 		SuccessEvents: []string{ScheduleCancelled}, Executor: "go:settings.cancel_schedule",
-		Tags:     []string{"settings", "write"},
-		Input:    contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<40)}, "id"),
+		Tags: []string{"settings", "write"},
+		Input: contracts.Object(map[string]*contracts.Schema{
+			"applicationId": contracts.Str(1, 100), "id": contracts.Int(1, 1<<40)}, "id"),
 		Output:   contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}}),
-		Loggable: []string{"id"},
+		Loggable: []string{"applicationId", "id"},
 	}
 }
 
@@ -266,10 +274,11 @@ func (s *Service) verifyDefinition() contracts.Definition {
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:settings.reauthenticate", Tags: []string{"settings", "auth"},
 		Input: contracts.Object(map[string]*contracts.Schema{
-			"password":   contracts.Str(1, 128),
-			"operation":  contracts.Enum("settings.publish", "settings.schedule", "settings.rollback", "dictionaries.rollback"),
-			"resourceId": contracts.Int(1, 1<<40),
-			"revision":   contracts.Int(0, 1<<40),
+			"applicationId": contracts.Str(1, 100),
+			"password":      contracts.Str(1, 128),
+			"operation":     contracts.Enum("settings.publish", "settings.schedule", "settings.rollback", "dictionaries.rollback"),
+			"resourceId":    contracts.Int(1, 1<<40),
+			"revision":      contracts.Int(0, 1<<40),
 		}, "password", "operation", "resourceId", "revision"),
 		Output: contracts.Object(map[string]*contracts.Schema{"proof": {Type: "string"}, "expiresAt": {Type: "string"}}, "proof"),
 	}
@@ -363,10 +372,11 @@ func (s *Service) rollbackVersion(ctx context.Context, in contracts.Input) (cont
 }
 
 func (s *Service) listSchedules(ctx context.Context, in contracts.Input) (contracts.Output, error) {
-	if err := contracts.Bind(in, &SchedulesPayload{}); err != nil {
+	payload := SchedulesPayload{}
+	if err := contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
-	out, err := s.Schedules(ctx, &SchedulesPayload{})
+	out, err := s.Schedules(ctx, &payload)
 	if err != nil {
 		return contracts.Output{}, err
 	}

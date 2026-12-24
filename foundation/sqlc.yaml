@@ -13,6 +13,7 @@ sql:
       - ../deployment/database/ai_model_usage.sql
       - ../deployment/database/ai_usage_attribution.sql
       - ../deployment/database/notification_sender_scope.sql
+      - ../deployment/database/settings_schedule_department.sql
     gen:
       go:
         package: dbgen

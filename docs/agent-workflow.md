@@ -141,29 +141,6 @@ Workflow 不代表 Graph 和 ADK 必须同时存在。`Layer=orchestration` 也�
 
 当前编排器已有 Gateway 审批中断与恢复、声明式条件分叉（`when`）与结构化 Agent 输出（`agent.output`）。这不证明已支持任意业务人工任务或外部信号：先读 spec、适配器及测试；不足时按需求扩展 Eino 集成与严格规格，或者明确说明尚未完成，不能造假节点/滥用风险审批顶替业务审核。恢复发布动作仍需原作者授权；审核决定使用审核人自己的身份记录，两者不能互相冒充。
 
-## 文章发布评审：已实现的流程
-
-`article-publish@1.0.0` 是当前实现，也是条件分叉的参考流程。
-
-```text
-作者提交指定版本 → article-publish 流程
-  → save：article.submit（进入审核中 pending_ai，清空旧结论）
-  → review：受限 ADK 评审（工具仅 article.get@1.0.0），输出结构化 code
-  → record：article.record-review 落库结论，并返回归一化 decision
-      ├─ decision=approve → article.publish
-      │     → 高风险 four-eyes：流程停在待审批，另一位具备 capability:approve 的人批准后才公开
-      └─ decision=reject  → article.reject  → 已驳回 → 流程结束
-```
-
-要点：
-
-- 分叉读的是 `record` 落库后归一化的 `decision`，不是模型原文；模型只提供原因码，不能自己选择分支。`code=safe` 是唯一映射到 approve 的取值。
-- **人工闸门**：`article.publish` 声明 `RiskHigh` + `ApprovalConfirm`，自动化来源只能得到审批卡片，流程保存检查点转为 awaiting_approval，人点了批准才公开；`Decide` 用 `PrincipalForTask` 重建申请人身份执行。因此「AI 通过」只等于「提请发布」。需要职责分离的部署把 `Approval` 换成 `ApprovalFourEyes`（必须由另一名具备 `capability:approve` 的账号批准）。`article.reject` 是收敛动作（内容不公开、可改稿重提），保持 auto。
-- `article.record-review` 只接受 `OriginWorkflow`：人工或 Agent 不能直接写一条 verdict 来绕过评审；`publish/reject` 只接受 `OriginWorkflow` 或 `OriginApproval`（闸门放行），且要求 `review_code='safe'` / `blocked|suspected`，与状态、版本一起条件更新。
-- 已发布的屏蔽词策略优先于模型：命中而结论不是 blocked 时 `record-review` 直接冲突失败。未配置或空词库等于没有确定性规则，流程照常走，但发布仍需另一位审批人；设置读取失败按 `unavailable` 处理，不静默跳过。节点失败保留在审核中，不会自动发布。
-- 上游 `pending_review` / `article.decide` 保留给需要更细人工兜底的部署：给分支组再加一个 `equals` 用例即可把可疑内容送人工，属于声明式扩展。
-- 已知边界：驳回原因目前只有原因码（i18n 文案），自由文本原因需要新增列。
-
 ## 交付前需要证明的行为
 
 - 功能的真实入口到达所选引擎，实际业务定义已注册；事件重投和用户重试不会重复创建流程或发布。

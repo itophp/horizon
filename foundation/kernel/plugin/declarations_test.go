@@ -195,3 +195,40 @@ func TestInstallationKeyAndManagedClassification(t *testing.T) {
 		t.Fatal("accepted an application published under a foreign installation key")
 	}
 }
+
+func TestSettingApplicationOwnership(t *testing.T) {
+	apps := []ar.ApplicationV2{{ID: "one", Version: "1.0.1", Source: "legacy:widget"}, {ID: "two", Version: "1.0.2", Source: "legacy:widget"}}
+	for _, tc := range []struct {
+		name, owner, want string
+		count             int
+	}{
+		{"sole application", "", "one", 1},
+		{"explicit owner", "two", "two", 2},
+		{"ambiguous", "", "", 2},
+		{"foreign", "other", "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			manifest := declaredManifest(Manifest{
+				Extensions:   []string{"permission", "application", "settings", "capability"},
+				Installation: "legacy:widget",
+				Permissions:  []Permission{{Code: "widget:read", Module: "test", Function: "widget", Action: "read"}},
+				Settings:     []Setting{{ApplicationID: tc.owner, Key: "test.limit", Kind: "integer", Group: "test", Scopes: []string{"workspace"}, Default: "5"}},
+			})
+			manager := New(declPlugin{manifest: manifest, apps: apps[:tc.count], entries: []registry.Entry{readOnlyEntry("widget.read", "widget:read")}})
+			err := manager.Register(context.Background())
+			if tc.want == "" {
+				if err == nil || !strings.Contains(err.Error(), "registered application owner") {
+					t.Fatalf("expected ownership error, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := manager.Catalog.Settings[0]
+			if got.ApplicationID != tc.want || got.Installation != manifest.Installation || got.InstallationVersion != manifest.Version {
+				t.Fatalf("wrong setting owner: %+v", got)
+			}
+		})
+	}
+}

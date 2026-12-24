@@ -56,6 +56,7 @@ export function useGovKey(...parts: (string | number)[]) {
     session.tenantId,
     session.account.id,
     session.identityBindingId,
+    session.authorizationVersion,
     i18n.resolvedLanguage,
     ...parts,
   ];
@@ -77,6 +78,7 @@ const changePermissions = {
   },
 } as const;
 export function ChangeHistory({
+  applicationId,
   drafts,
   history,
   domain,
@@ -86,6 +88,7 @@ export function ChangeHistory({
 }: {
   drafts: ChangeRecord[];
   history: ChangeRecord[];
+  applicationId?: string;
   domain: "settings" | "dictionaries";
   revision: number;
   overrideRevision?: number;
@@ -102,8 +105,8 @@ export function ChangeHistory({
   } | null>(null);
   const client = useQueryClient();
   const queue = useQuery({
-    queryKey: useGovKey("settings-schedules"),
-    queryFn: () => settingsSchedules(),
+    queryKey: useGovKey("settings-schedules", applicationId ?? ""),
+    queryFn: () => settingsSchedules(applicationId),
     enabled:
       pageActive &&
       domain === "settings" &&
@@ -166,7 +169,13 @@ export function ChangeHistory({
           <Button
             variant="outline"
             disabled={task.isPending}
-            onClick={() => task.mutate(() => settingsCancelSchedule(r.id))}
+            onClick={() =>
+              task.mutate(() =>
+                applicationId
+                  ? settingsCancelSchedule(r.id, applicationId)
+                  : settingsCancelSchedule(r.id),
+              )
+            }
           >
             {t("cancelSchedule")}
           </Button>
@@ -310,6 +319,7 @@ export function ChangeHistory({
       )}
       {!readOnly && action && (
         <PublishDialog
+          applicationId={applicationId}
           record={action.record}
           domain={domain}
           rollback={action.rollback}
@@ -328,6 +338,7 @@ export function ChangeHistory({
   );
 }
 function PublishDialog({
+  applicationId,
   record,
   domain,
   rollback,
@@ -336,6 +347,7 @@ function PublishDialog({
   onClose,
 }: {
   record: ChangeRecord;
+  applicationId?: string;
   domain: "settings" | "dictionaries";
   rollback: boolean;
   schedule?: boolean;
@@ -415,6 +427,7 @@ function PublishDialog({
             let proof = "";
             if (reauth) {
               const r = await settingsReauthenticate({
+                ...(applicationId && { applicationId }),
                 password: data.password,
                 operation: rollback
                   ? domain === "settings"
@@ -431,18 +444,21 @@ function PublishDialog({
             if (domain === "settings") {
               if (schedule && scheduledAt)
                 await settingsSchedule(record.id, {
+                  ...(applicationId && { applicationId }),
                   baseRevision: revision,
                   proof,
                   scheduledAt,
                 });
               else if (rollback)
                 await settingsRollback(record.id, {
+                  ...(applicationId && { applicationId }),
                   baseRevision: revision,
                   proof,
                   reason: data.reason,
                 });
               else
                 await settingsPublish(record.id, {
+                  ...(applicationId && { applicationId }),
                   baseRevision: revision,
                   proof,
                 });

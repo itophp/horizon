@@ -8,7 +8,6 @@ import (
 	"errors"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
-	"horizon/applications/articles"
 	"horizon/applications/example"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
@@ -104,7 +103,6 @@ func TestOrchestrationDurableApprovalGraphAndADK(t *testing.T) {
 	e.Observations = observations
 	entries := append(example.New(pool).Entries(), (&orchmodule.Module{Engine: e}).Entries()...)
 	entries = append(entries, pollEntry)
-	entries = append(entries, (&articles.Module{Pool: pool}).Entries()...)
 	catalog := registry.New(entries)
 	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {

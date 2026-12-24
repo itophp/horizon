@@ -500,7 +500,10 @@ func TestMailIMAPConfigurationAndWorker(t *testing.T) {
 		t.Fatalf("unexpected persisted IMAP connection: protocol=%s port=%d TLS=%s username=%s", row.Protocol, row.Port, row.TlsMode, row.Username)
 	}
 	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{
+			{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"},
+			{Permission: "mail.inbox.imap.sync", Effect: "allow", Scope: "ALL"},
+		})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,7 +579,10 @@ func TestMailWorkersProcessSubmittedDeliveryAndCopyPOP3(t *testing.T) {
 		t.Fatalf("formatted mail was not stored with a safe HTML body and alternative text: text=%q html=%q err=%v", bodyText, bodyHTML, err)
 	}
 	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{
+			{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"},
+			{Permission: "mail.outbound.process", Effect: "allow", Scope: "ALL"},
+		})
 	if err != nil {
 		t.Fatal(err)
 	}

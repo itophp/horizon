@@ -56,7 +56,9 @@ func TestPlatformBaseApplicationsAreManagedByDeployment(t *testing.T) {
 				t.Fatalf("platform package %s must be classified as base", pluginID)
 			}
 			baseSeen[pluginID] = true
-		case "builtin:articles", "com.horizon.projects":
+		case "builtin:articles", "com.horizon.drive":
+			t.Fatalf("retired application candidate %s", pluginID)
+		case "com.horizon.projects":
 			if base {
 				t.Fatalf("business package %s must stay installable", pluginID)
 			}

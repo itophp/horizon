@@ -631,7 +631,7 @@ type GovSettingsSchedule struct {
 	TenantID           string
 	DraftID            int64
 	ActorID            int64
-	DepartmentID       int64
+	DepartmentID       pgtype.Int8
 	BaseRevision       int64
 	DraftHash          string
 	SensitiveConfirmed bool

@@ -38,15 +38,16 @@ Business Capability → Business Event → AI Behavior → Business Capability
 
 - 可独立触发的业务动作由所属模块在 `Entries()` 注册一次；页面、API、Agent、Workflow 和事件共用 Gateway。能力之间也只经 Gateway 调用，事务执行器内禁止互调。判据见 [能力拆分与组合](docs/capability-composition.md)。
 - 业务入口共用权限和数据范围。工作台与 AI 助手共享能力及外部 MCP 目录。调用来源用于审计、审批和可信协议校验。
-- 业务模块维护实体、关系和状态转移。新增表、字段、能力或修改状态须同步声明并运行 `./horizon-cli check-entities`。原子写入与 Outbox 同事务。既有提交后写事件须说明一致性边界。[实体模型](docs/entity-model.md) · [底座规则](foundation/AGENTS.md)
+- 业务模块维护[实体、关系和状态转移](docs/entity-model.md)。新增表、字段、能力或修改状态须同步声明并运行 `./horizon-cli check-entities`。原子写入与 Outbox 同事务。既有提交后写事件须说明一致性边界。
 - 服务端以可信身份执行授权和租户、账号范围检查。各入口的审批、幂等与敏感数据保护遵循同一契约。调用、事件和 AI 任务通过关联标识追踪。
 - 校验失败须返回具体原因与相关字段或业务条件，所有入口保留原因。[错误契约](docs/development-rules.md#错误契约与验收)
 - 改动契约或生成输入后运行 `./horizon-cli generate` 与 `./horizon-cli check-generated`。禁止手改生成物、关闭检查、吞异常、删断言或伪造结果。
-- **内核边界与授权**。应用开发不动内核，内核相关业务由插件 manifest/plugin.yaml 的 Schema 声明。`foundation/` 内核文件禁止写入业务名称。应用迁移随 `applications/<module>/migrations/` 由应用安装、升级、卸载流程执行，禁止写入 `foundation/db/migrations/`。**修改 `foundation/` 下任何文件（包括代码、迁移、规则文档和 AGENTS.md）须先获用户明确授权**。详见 [baseline-database-change](.agents/skills/baseline-database-change/SKILL.md)。
+- 应用管理列出所有应用。应用专属配置由插件 `plugin.yaml` 的 `settings` 声明，仅在应用管理维护。系统设置只留平台公共项。
+- 应用开发不动内核，业务扩展按插件 Schema 声明，内核禁写业务名。[应用迁移](.agents/skills/baseline-database-change/SKILL.md)放在 `applications/<module>/migrations/`，随安装、升级、卸载执行，禁止写入 `foundation/db/migrations/`。**修改 `foundation/` 下任何文件（包括代码、迁移、规则文档和 AGENTS.md）须先获用户明确授权**。
 
 ## 目录规则
 
-Go 模块 `horizon`。业务逻辑、实体、能力及 Runtime 贡献归属 `applications/<module>/`。共享 sqlc 生成物 `internal/repository/dbgen/` 见 [SQL 规则](foundation/db/AGENTS.md)。
+Go 模块 `horizon`。业务逻辑、实体、能力及 Runtime 贡献归属 `applications/<module>/`。[共享 sqlc 生成物](foundation/db/AGENTS.md)位于 `internal/repository/dbgen/`。
 
 [应用](applications/AGENTS.md) · [Web](apps/web/AGENTS.md) · [底座](foundation/AGENTS.md) · [脚本](scripts/AGENTS.md) · [文档](docs/AGENTS.md) · [Skills](.agents/skills/AGENTS.md)
 
