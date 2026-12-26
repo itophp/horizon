@@ -3,13 +3,78 @@
 package tests
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"horizon/deployment"
 	genidentity "horizon/foundation/gen/identity"
+	ar "horizon/foundation/kernel/applicationruntime"
+	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/runtime/app"
+	"horizon/foundation/system/applicationruntime"
 	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 )
+
+func TestRuntimeBaselinesWithRetainedSnapshot(t *testing.T) {
+	var oldDigest string
+	handler, pool, _ := iamFixture(t, func(_ *identity.Service, pool *pgxpool.Pool, _ *genidentity.AccountRecord) {
+		// The previous deployment compiled the same package with different
+		// capability metadata. Reconciliation must keep that immutable row.
+		module := &applicationruntime.Module{}
+		(app.CapabilityModules{Registration: deployment.Register(nil), Runtime: module}).Entries()
+		for _, source := range module.Versions {
+			if source.ID != "projects" || source.PluginVersion != "2.0.7" {
+				continue
+			}
+			source.MetadataVersion = contracts.Digest(contracts.Input{"catalog": "previous"})
+			oldDigest = contracts.Digest(contracts.Input{"definition": source})
+			raw, err := json.Marshal(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			n, err := dbgen.New(pool).RuntimeRegisterSnapshot(t.Context(), dbgen.RuntimeRegisterSnapshotParams{
+				Digest: oldDigest, PluginID: source.Source, PluginVersion: source.PluginVersion,
+				ApplicationID: source.ID, BaseVersion: source.Version, Definition: raw, ContractsDigest: source.MetadataVersion,
+			})
+			if err != nil || n != 1 {
+				t.Fatalf("register prior snapshot: %d, %v", n, err)
+			}
+			return
+		}
+		t.Fatal("missing historical package")
+	})
+	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	input := map[string]any{"applicationId": "projects"}
+	list := decodeData[ar.DefinitionBaselineList](t, client.invoke(t, "application.runtime.definition.baselines", input, true))
+	var target string
+	for _, item := range list.Items {
+		if item.Digest == oldDigest || item.PluginVersion == "2.0.7" {
+			t.Fatal("offered a retained snapshot as a trusted rebase target")
+		}
+		if item.PluginVersion == "2.0.8" {
+			target = item.Digest
+		}
+	}
+	if target == "" {
+		t.Fatal("missing current baseline")
+	}
+	input["targetDigest"] = target
+	checkSucceeded(t, client.invoke(t, "application.runtime.definition.rebase.check", input, true))
+	input["targetDigest"] = oldDigest
+	input["revision"] = 1
+	for _, name := range []string{"application.runtime.definition.rebase.check", "application.runtime.definition.rebase"} {
+		result := invokeCapability(t, client, name, map[string]any{"input": input, "idempotencyKey": "untrusted-" + name})
+		if result.Status != "failed" || result.ErrorCode != "unavailable" {
+			t.Fatalf("%s accepted or lost the retained snapshot: %+v", name, result)
+		}
+	}
+	if _, err := dbgen.New(pool).RuntimeDefinitionSnapshot(t.Context(), oldDigest); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestRuntimePackageHistory(t *testing.T) {
 	for _, probe := range []string{"upgrade_then_rollback", "uninstall_then_install_latest"} {

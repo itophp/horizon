@@ -308,11 +308,15 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		items := []map[string]any{}
 		for _, source := range m.contributions() {
 			if source.ID == id && source.Source == head.PluginID {
-				snapshot, e := lookupDeploymentSnapshot(ctx, q, deploymentDigest(source))
+				snapshot, e := lookupDeploymentSnapshot(ctx, q, source)
 				if e != nil {
 					return contracts.Output{}, e
 				}
-				items = append(items, map[string]any{"digest": snapshot.Digest, "pluginVersion": snapshot.PluginVersion, "version": snapshot.BaseVersion})
+				// An immutable snapshot can still be a tenant's original base
+				// without being a trusted target for a new rebase.
+				if matchesDeploymentDigest(source, snapshot.Digest) {
+					items = append(items, map[string]any{"digest": snapshot.Digest, "pluginVersion": source.PluginVersion, "version": source.Version})
+				}
 			}
 		}
 		return contracts.Output{Data: map[string]any{"items": items}}, nil
