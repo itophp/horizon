@@ -1,0 +1,10 @@
+package {{.Module}}
+
+import "horizon/foundation/kernel/capability/contracts"
+
+// Review these proposed definitions before integrating them in Entries.
+func proposedDefinitions() []contracts.Definition {
+ return []contracts.Definition{
+ {{range .New}}{Name:{{printf "%q" .Name}},Version:{{printf "%q" .Version}},Entity:"{{.Entity}}",ReadOnly:{{.ReadOnly}}},
+ {{end}}}
+}

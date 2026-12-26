@@ -1,0 +1,21 @@
+package {{.Module}}
+
+import (
+ "github.com/jackc/pgx/v5/pgxpool"
+ "horizon/foundation/kernel/capability/registry"
+ {{if .New}}"horizon/foundation/kernel/capability/contracts"{{end}}
+)
+
+type Module struct{pool *pgxpool.Pool}
+func New(pool *pgxpool.Pool)*Module{return &Module{pool:pool}}
+{{if .New}}
+// These declarations are incomplete and deliberately excluded from Entries.
+// Supply the exact schema, policy, events and implementation before registration.
+func plannedDefinitions()[]contracts.Definition{
+ return []contracts.Definition{
+ {{range .New}}{Name:{{printf "%q" .Name}},Version:{{printf "%q" .Version}},Domain:"{{$.Module}}",Entity:"{{.Entity}}",ReadOnly:{{.ReadOnly}}},
+ {{end}}}
+}
+{{end}}
+// Reused queries stay registered by their owning modules.
+func (m *Module) Entries() []registry.Entry{return nil}

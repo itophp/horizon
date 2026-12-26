@@ -21,6 +21,12 @@
 
 人工通知使用 `notificationsAudience` → `notificationsPreview` → `notificationsSend`，再通过 `notificationsSent` 查看。分别核对 `notification.audience.read`、`notification.preview.read`、`notification.send` 和 `notification.sent.read`。[服务内部](../foundation/system/notifications/announcements.go)另校验正式 `notification.send` 及受众范围。通知中心管理站内及 SMTP 投递，SMTP 参数仍在系统设置。Markdown 用 `NotificationMarkdown`，上传后保存附件 ID 并插入 `file:ID`。收件人经 `notificationsAttachment` 读取绑定附件，不要求全局文件管理权。见 [ADR 008](decisions/008-notification-center.md)。
 
+## 选项与文件读取
+
+`dictionary.options.read` 使用当前身份的消费授权。没有部门任职时，以工作空间核对范围，不能因此把受限授权扩大到租户全量。读取已发布字典时识别当前定义的 `visibility` 与历史 Goa 定义的 `Visibility`。共享定义仍检查消费者权限，动态选项另查来源资源权限与范围。
+
+`file.content.read`、`settings.logo.read`、`notification.attachment.read`、`mail.attachment.read` 和 `document.artifact.download` 默认返回完整文件。文档的 `metadataOnly` 仍只返回元数据。工具需要小份内容时，在原参数中加 `"contentPage":{"bytes":6000}`。分别解码每页的 Base64 `content`，按顺序拼接字节。后续请求将 `nextContentPage` 作为 `contentPage` 传回同一资源，直至没有下一页。每次都按原入口重新授权并校验完整文件，游标只记录内容摘要与字节偏移。文件内容变化时返回 `conflict`，从头读取。
+
 ## 设置定时发布
 
 前端复用 `settingsSchedules`、`settingsSchedule`、`settingsCancelSchedule` 和现有草稿。消费者只读取已发布设置。按[排期实现](../foundation/system/settings/schedules.go)区分下列步骤。

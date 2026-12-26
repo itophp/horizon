@@ -142,6 +142,9 @@ beforeEach(async () => {
         aiStatus: "completed",
         aiPolicy: "example-record-review",
         aiRunId: 3,
+        deliveryProtocol: 1,
+        deliveries: [],
+        executions: [],
       },
     ],
   });
@@ -212,6 +215,166 @@ it("renders events with AI status and the catalog", async () => {
   // The entity tag renders the localized label, not the raw identifier.
   expect(screen.getAllByText("Example record").length).toBeGreaterThan(0);
   expect(screen.queryByText("example_record")).toBeNull();
+});
+
+it("separates policy progress and actual brief receipts", async () => {
+  const policy = {
+    policy: "project-task-brief",
+    version: 1,
+    status: "completed",
+    runStatus: "completed",
+    runId: 7,
+    attempts: 1,
+    errorCode: "",
+    reviewReason: "",
+    invocations: [],
+  };
+  const event = {
+    eventId: "evt_2",
+    aggregateType: "project_task",
+    aggregateId: "8",
+    depth: 0,
+    createdAt: "2026-10-31T02:00:00Z",
+    type: "project.task.assigned",
+    deliveryProtocol: 2,
+    deliveries: [],
+    aiPolicy: "project-task-brief",
+    aiStatus: "completed",
+  };
+  const approval = {
+    invocationId: "i_1",
+    capability: "project.task.brief.record",
+    version: "1.0.0",
+    status: "awaiting_approval",
+    approvalId: 8,
+    approvalStatus: "pending",
+    receipts: [],
+    errorCode: "",
+    issueReason: "",
+  };
+  api.events.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...event,
+        executions: [
+          policy,
+          {
+            ...policy,
+            policy: "follow-on",
+            status: "running",
+            runStatus: "running",
+            reviewReason: "run_unconfirmed",
+            runId: 9,
+          },
+        ],
+      },
+      {
+        ...event,
+        eventId: "evt_3",
+        executions: [
+          {
+            ...policy,
+            runStatus: "awaiting_approval",
+            invocations: [approval],
+          },
+        ],
+      },
+      {
+        ...event,
+        eventId: "evt_4",
+        executions: [
+          {
+            ...policy,
+            invocations: [
+              {
+                ...approval,
+                status: "succeeded",
+                approvalStatus: "executed",
+                receipts: ["project.task.brief.recorded"],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        ...event,
+        eventId: "evt_5",
+        executions: [
+          {
+            ...policy,
+            invocations: [
+              {
+                ...approval,
+                status: "failed",
+                issueReason: "assignmentSuperseded",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        ...event,
+        eventId: "evt_6",
+        executions: [
+          { ...policy, invocations: [{ ...approval, status: "succeeded" }] },
+        ],
+      },
+    ],
+  });
+  const user = userEvent.setup();
+  show();
+  expect(await screen.findByText("No brief recorded")).toBeTruthy();
+  expect(screen.getAllByText("Brief recorded")).toHaveLength(1);
+  expect(screen.getByText("Brief pending")).toBeTruthy();
+  expect(screen.getByText("Earlier assignment superseded")).toBeTruthy();
+  expect(screen.getByText("Brief not verified")).toBeTruthy();
+  await user.click(
+    screen.getByRole("button", { name: "Delivery details (2)" }),
+  );
+  expect(await screen.findByText("follow-on · v1")).toBeTruthy();
+  expect(screen.getByText("Review required · run_unconfirmed")).toBeTruthy();
+  await user.click(
+    screen.getAllByRole("button", { name: "Delivery details (1)" })[0],
+  );
+  expect(await screen.findByText("Approval #8 · Pending")).toBeTruthy();
+});
+
+it("leaves a completed policy unverified when its source run cannot be matched", async () => {
+  api.events.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        eventId: "evt_missing_run",
+        type: "project.task.assigned",
+        aggregateType: "project_task",
+        aggregateId: "8",
+        depth: 0,
+        createdAt: "2026-10-31T02:00:00Z",
+        deliveryProtocol: 2,
+        deliveries: [],
+        aiPolicy: "project-task-brief",
+        aiStatus: "completed",
+        executions: [
+          {
+            policy: "project-task-brief",
+            version: 1,
+            status: "completed",
+            runStatus: "",
+            runId: 0,
+            attempts: 1,
+            errorCode: "",
+            reviewReason: "",
+            invocations: [],
+          },
+        ],
+      },
+    ],
+  });
+  show();
+  expect(await screen.findByText("Brief not verified")).toBeTruthy();
+  expect(screen.queryByText("No brief recorded")).toBeNull();
+  expect(screen.queryByText("Brief recorded")).toBeNull();
 });
 
 it("displays capability metadata when optional translations are absent", async () => {

@@ -28,6 +28,8 @@ V3 应用以 `ApplicationV2.protocol: ApplicationV3` 随部署定义发布，外
 
 装配时 V3 Provider 使用同一能力目录绑定权限、输入/输出 Schema 和版本；事件里的 Capability 调用同样必须是已注册版本。目录投影按应用、页面、Provider 和事件权限移除不可见声明，前端只做展示控制，实际读写仍由 Gateway 授权。`schemaVersion` / `runtimeCompatibility` 不是 `3.0` 或缺少 `protocol` 的页面定义会被装配与前端校验拒绝，不再提供 V2 页面兼容路径。当前内置 `/runtime-protocol` 是使用真实 `identity.accounts.admin.read` 的 V3 冒烟页，用于验证目录、路由、Schema 渲染与授权数据链路。
 
+应用候选校验与页面引用查询共用[能力引用解析](../foundation/kernel/applicationruntime/protocol.go)。除 Provider、表单和事件目标外，还需核对表格的 `detailCapability` 与 `detailVersion`、删除配置的 `capability` 与 `version`。重新认证证明由使用它的动作校验，页面调用保留证明的固定引用。[用户投影](../foundation/system/applicationruntime/protocol_projection.go)按能力授权点筛选命令。编辑需要详情时，无详情读取权限的账号不会收到这项编辑入口。
+
 ### 菜单数量徽标
 
 全局菜单可通过 `navigation[].badge` 声明数量徽标。`provider` 引用本应用的 Provider，并绑定固定版本的**低风险、只读、自动审批**能力，输入使用空对象或静态映射。浏览器可按当前会话权限调用该能力，已授权 Agent 等入口也可经 Gateway 复用同一计数能力。

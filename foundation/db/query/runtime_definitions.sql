@@ -72,3 +72,13 @@ WHERE h.tenant_id=$1 ORDER BY h.application_id;
 
 -- name: RuntimeSnapshotByIdentity :one
 SELECT digest,definition FROM runtime_deployment_snapshots WHERE plugin_id=$1 AND plugin_version=$2 AND application_id=$3;
+
+-- name: RuntimeDesignCandidates :many
+-- Ambiguity must remain observable. Two matches are enough to reject a receipt.
+SELECT application_id,version,parent_version,digest,correlation_id,definition
+FROM runtime_application_versions
+WHERE tenant_id=$1 AND created_by=$2 AND agent_run_id=sqlc.arg(run_id)::bigint
+ORDER BY application_id,version LIMIT 2;
+
+-- name: RuntimeRouteExists :one
+SELECT EXISTS(SELECT 1 FROM runtime_application_heads WHERE tenant_id=$1 AND route_root=$2);

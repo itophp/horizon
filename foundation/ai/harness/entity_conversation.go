@@ -14,5 +14,5 @@ func Entities() []contracts.Entity {
 			{Name: "archivedAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp},
 			{Name: "deletedAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp},
 		},
-	}}
+	}, taskTurnEntity(), taskWaitEntity()}
 }

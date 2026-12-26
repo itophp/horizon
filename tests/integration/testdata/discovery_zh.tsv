@@ -1,0 +1,131 @@
+# Expected primary capability followed by the user request. No record data.
+project.create	帮我新建一个研发项目
+project.list	我参与的项目有哪些
+project.get	看一下这个项目的概况
+project.update	更新项目的名称和说明
+project.owner.transfer	我想把项目负责人换成小周
+project.status.change	变更当前项目的状态
+project.member.list	谁在这个项目的成员名单里
+project.member.add	添加项目成员
+project.member.remove	把离组的同事移出项目
+project.member.search	帮忙搜索可加入的项目成员
+project.plan.create	给当前项目新增一条计划
+project.plan.get	查看项目计划详情
+project.plan.list	把项目计划列出来
+project.plan.update	移交计划给另一位同事
+project.plan.status.change	变更计划状态
+project.import.extract	从上传的文件提取项目导入信息
+project.import.commit	提交这次项目导入
+project.task.list	帮我看看这个项目还有哪些任务没有完成
+project.task.list	今天还有什么待办
+project.task.get	查看项目任务详情
+project.task.create	帮我建一条新的项目任务
+project.task.update	编辑任务描述
+project.task.assign	这个任务交给小李负责
+project.task.assign	能把当前任务改派给别人吗
+project.task.assign.batch	把这三条任务交给张三
+project.task.assign.batch	统一分配这几个任务
+project.task.assign.batch	将选中的任务批量指派给同一个项目成员
+project.task.status.change	把任务标为完成
+project.task.brief.record	记录一下这次任务的简报
+mail.mailbox.onboard	帮我接入公司邮箱
+mail.mailbox.onboard	绑定一个新的 IMAP 账户
+mail.mailbox.connection.test	测试邮箱连接是否正常
+mail.mailbox.list	现在有哪些邮箱
+mail.mailbox.update	修改邮箱显示名
+mail.mailbox.disable	停用这个邮箱
+mail.mailbox.enable	启用之前的邮箱
+mail.message.list	打开收件箱看看新邮件
+mail.message.unread.count	还有多少封未读邮件
+mail.message.get	查看这封邮件的正文
+mail.message.send	给客户发封邮件
+mail.message.suggest-draft	为这封邮件生成回复草稿
+mail.message.translate	把邮件翻译成中文
+mail.message.analyze	帮我分析一下邮件
+mail.message.flag.update	更新邮件标记
+mail.attachment.read	读取那封邮件的附件
+mail.delivery.list	列出邮件投递记录
+mail.delivery.retry	重试投递失败的邮件
+mail.delivery.cancel	取消邮件投递
+knowledge.query	查询知识库里的请假制度
+knowledge.search	帮我搜索知识库文档
+knowledge.read	读一下这篇知识库文档原文
+knowledge.list	列出团队知识库的文档
+knowledge.create	新建一篇知识库文档
+knowledge.update	修改知识库里的制度文档
+knowledge.reindex	给知识库重建索引
+knowledge.delete	删除过期的知识库文档
+notification.send	向项目成员发送一条通知
+notification.sent.read	我已发送过哪些公告
+notification.inbox.read	帮我查看通知收件箱
+notification.inbox.mark_read	将通知标记已读
+notification.preview.read	发送前先预览通知
+notification.delivery.retry	重试失败的通知投递
+notification.attachment.read	查看通知里面的附件
+notification.smtp.test	测试通知服务的 SMTP 配置
+automation.task.create	新建自动化任务
+automation.task.list	我有哪些自动化任务
+automation.task.update	修改自动化任务的执行时间
+automation.task.disable	先停用这个自动化任务
+automation.task.enable	重新启用自动化任务
+automation.task.delete	删除旧的自动化任务
+automation.run.now	立即执行这条自动化
+automation.run.list	查看自动化执行记录列表
+file.upload	帮忙上传这个文件
+file.delete	删除这份临时文件
+file.content.read	读取文件内容
+file.list.read	有哪些文件可以查看
+file.drivers.read	查看可用的文件存储驱动
+document.excel.parse	解析 Excel 中的表格
+document.excel.generate	生成一份 Excel 文件
+document.artifact.download	下载生成的文档
+dictionary.detail.read	查看字典详情
+dictionary.options.read	读取字典选项
+dictionary.draft.create	新建一个字典草稿
+dictionary.export.read	导出这份字典
+dictionary.import.preview	预览字典导入结果
+dictionary.delete	删除废弃字典
+identity.accounts.read	查一下账号列表
+identity.role.create	给团队创建一个角色
+identity.role.copy	复制现有角色
+identity.role.delete	删除角色
+identity.role.update	调整角色并更新权限
+identity.role.preview	预览角色权限
+identity.department.create	新建部门
+identity.department.delete	删除这条部门记录
+identity.department.update	编辑部门名称
+identity.audit.list	查询审计记录
+identity.session.list	列出现有登录会话
+identity.contact.list	查看联系人列表
+identity.policy.simulate	帮我模拟一下权限策略
+mcp.connection.create	新增一个外部 MCP 连接
+mcp.connection.probe	测试外部 MCP 连接
+mcp.connection.list	有多少外部 MCP 连接，列出来看看
+mcp.connection.publish	发布 MCP 连接的新版本
+mcp.connection.setCredential	给外部 MCP 连接设置凭证
+mcp.connection.tools	列出连接发布的 MCP 工具
+mcp.connection.rollback	回滚这个 MCP 连接
+mcp.connection.disable	停用外部 MCP 连接
+mcp.audit.list	查询 MCP 审计记录
+ai.usage.series	看一下最近的 AI 消耗趋势
+ai.usage.export	导出模型消耗统计
+ai.usage.summary	生成 AI 消耗统计摘要
+memory.project.sources	这些项目记忆来源于哪里
+memory.project.list	展示项目记忆列表
+memory.project.correct	更正项目记忆
+memory.project.archive	归档这条项目记忆
+memory.project.events	查看项目的记忆事件
+execution.plan.validate	校验执行方案
+execution.plan.preflight	执行方案上线前预检
+execution.plan.publish	发布这个执行方案
+execution.plan.references	查询执行方案引用
+execution.plan.rollback	回滚执行方案绑定
+orchestration.workflow.cancel	取消运行中的工作流
+orchestration.workflow.list	有哪些工作流运行记录
+application.runtime.installation.upgrade	升级已经安装的应用
+application.runtime.definition.preview	预览应用定义
+application.runtime.definition.publish	发布应用定义
+application.runtime.definition.rollback	回滚应用定义到上个版本
+application.runtime.page.resolve	解析当前应用页面
+settings.preferences.update	修改个人偏好
+settings.schedule.cancel	取消计划中的设置变更

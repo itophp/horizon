@@ -71,6 +71,9 @@ func Entries(core *governance.Core) []registry.Entry {
 			Domain:      "aiUsage", Entity: "ai_model_usage", Permission: permission, ReadOnly: true, TransientResult: true,
 			Layer: contracts.LayerAtomic, Kind: contracts.KindSQL, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
 			Executor: "go:" + name, Input: usageInput(spec.action), Output: spec.output}
+		if spec.action == "series" {
+			d.Discovery.Keywords = []string{"用量变化", "用量趋势", "按日统计", "消耗走势"}
+		}
 		entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 			data, err := query(ctx, core, name, spec.action, in)
 			return contracts.Output{Data: data}, err
@@ -89,6 +92,7 @@ func usageInput(action string) *contracts.Schema {
 		"usageStatus": contracts.Enum("reported", "partial", "unknown"), "runRef": contracts.Str(0, 160),
 		"organizationId": contracts.Int(1, 1<<53), "departmentId": contracts.Int(1, 1<<53), "accountId": contracts.Int(1, 1<<53),
 	}
+	required := []string{"from", "to", "zone"}
 	switch action {
 	case "series":
 		props["grain"] = contracts.Enum("hour", "day", "week", "month")
@@ -101,13 +105,15 @@ func usageInput(action string) *contracts.Schema {
 		props["cursor"] = contracts.Str(1, 500)
 		props["sort"] = contracts.Enum("time", "tokens", "sequence")
 	case "get":
+		required = append(required, "id")
 		props["id"] = contracts.Str(36, 36)
 	case "options":
+		required = append(required, "field")
 		props["field"] = contracts.Enum("agent", "version", "model", "provider", "scene", "origin", "account", "department", "organization")
 		props["keyword"] = contracts.Str(0, 120)
 		props["selected"] = contracts.Str(0, 500)
 	}
-	return contracts.Object(props, "from", "to", "zone")
+	return contracts.Object(props, required...)
 }
 
 func str(in contracts.Input, key string) string {
@@ -272,9 +278,6 @@ func query(ctx context.Context, core *governance.Core, permission, action string
 		return map[string]any{"items": items, "hasMore": more}, nil
 	case "options":
 		field := str(in, "field")
-		if field == "" {
-			return nil, contracts.Invalid("required", "field", "")
-		}
 		items, err := core.Q.AIModelUsageOptions(ctx, dbgen.AIModelUsageOptionsParams{
 			FieldName: field, Keyword: str(in, "keyword"), SelectedValue: str(in, "selected"), Tenant: q.Tenant, TenantWide: q.TenantWide, Account: q.Account,
 			Binding: q.Binding, Organization: q.Organization, Portal: q.Portal, FromAt: q.FromAt, ToAt: q.ToAt, AgentFilter: q.AgentFilter,

@@ -101,6 +101,7 @@ func Code(err error) string {
 }
 
 type Options struct {
+	TaskResumeTenants                       []string
 	KnowledgeRedisURL                       string
 	EncryptionKey                           []byte
 	AuditSigningSeed                        []byte

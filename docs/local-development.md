@@ -163,11 +163,14 @@ CLI 直接启动 Go API 和本地 Vite。第一次启动前运行 `pnpm install 
 
 ## 生成和验证
 
+开发内置应用时先用 `./horizon-cli scaffold plan --spec internal/scaffold/testdata/readonly.json` 在标准输出审阅只读样例。指定 `--out` 时只创建新计划文件。`scaffold apply --plan <文件>` 只写新模块，跨目录补丁单独评审。`scaffold verify --plan <文件> [--evidence <文件>]` 读取当前部署和测试声明，缺接入或证据会非零退出。详见[脚手架与覆盖检查](ai-native-p1-p2-implementation.md)。
+
 下列命令按需选择。先读[测试执行节奏](testing.md#测试执行节奏)及[生成范围](development-rules.md#执行检查)。`generate`、`check-generated`、`ci-fast` 和 `ci` 会在当前目录写文件，包括 `foundation/gen`。
 
 ```sh
 ./horizon-cli generate           # 按当前生成器处理 Goa、sqlc、Orval、能力、Runtime 与流程
 ./horizon-cli check-generated    # 重新生成并比较前后文件摘要
+./horizon-cli check-capability-coverage --json  # 静态目录、固定动作槽和 Web 调用差异
 ./horizon-cli format
 ./horizon-cli format-check
 pnpm lint

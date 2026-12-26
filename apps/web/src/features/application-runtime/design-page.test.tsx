@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { changeLanguage, i18n } from "@/i18n";
+import { ApiError } from "@/api/client/request";
+import { chooseOption } from "@/test/choose-option";
 import type {
   RuntimeApplicationV2,
   RuntimeDefinitionView,
@@ -95,6 +97,7 @@ it("discovers a versioned layout and clears its detail when switching to compone
 });
 
 it("opens design for the application selected from its row", async () => {
+  let revoked = false;
   const application = applications.find((app) => app.id === "projects")!;
   const view: RuntimeDefinitionView = {
     application,
@@ -123,6 +126,7 @@ it("opens design for the application selected from its row", async () => {
           ],
         };
       case "application.runtime.definition.get":
+        if (revoked) throw new ApiError("forbidden", 403);
         return view;
       case "application.runtime.installation.get":
         return {
@@ -177,4 +181,24 @@ it("opens design for the application selected from its row", async () => {
   ).toBeVisible();
   expect(screen.getByText("Application overview")).toBeVisible();
   expect(screen.queryByRole("combobox", { name: "Application" })).toBeNull();
+  const user = userEvent.setup();
+  await chooseOption(
+    user,
+    screen.getByRole("combobox", { name: "Design workflow" }),
+    /Controlled change/,
+  );
+  expect(screen.getByText(/Parent 2\.0\.0\.1/)).toBeVisible();
+  // Only the list grant remains effective. A failed refresh must invalidate
+  // the old overview, activation controls and the reviewed parent.
+  revoked = true;
+  await user.click(screen.getByRole("button", { name: "Refresh version" }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("tab", { name: "Candidate & publish" }),
+    ).toBeNull(),
+  );
+  expect(screen.queryByText("Application overview")).toBeNull();
+  expect(screen.queryByText(/Parent 2\.0\.0\.1/)).toBeNull();
+  expect(generate).toBeDisabled();
+  expect(api.execute).not.toHaveBeenCalled();
 });

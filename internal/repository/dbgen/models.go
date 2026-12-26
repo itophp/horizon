@@ -109,18 +109,127 @@ type AiRunEvent struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-type AiTriggerExecution struct {
-	ID            int64
+type AiTaskApproval struct {
+	TenantID          string
+	RunID             int64
+	InvocationID      string
+	Capability        string
+	CapabilityVersion string
+	ApprovalID        int64
+	Status            string
+	ErrorCode         string
+	ExpiresAt         pgtype.Timestamptz
+	ApprovalStatus    string
+	Approval          string
+	Protected         interface{}
+}
+
+type AiTaskInbox struct {
+	TenantID          string
+	RunID             int64
+	RootRunID         int64
+	ParentRunID       pgtype.Int8
+	SubjectID         string
+	OrganizationID    int64
+	Portal            string
+	Status            string
+	Revision          int64
+	ErrorCode         string
+	AccountID         int64
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	SessionID         string
+	CorrelationID     string
+	CreatedAt         pgtype.Timestamptz
+	RunStatus         string
+	PageExpiry        pgtype.Timestamptz
+	PageClaimed       bool
+}
+
+type AiTaskOwner struct {
+	TenantID          string
+	RunID             int64
+	RootRunID         int64
+	ParentRunID       pgtype.Int8
+	SubjectID         string
+	OrganizationID    int64
+	Portal            string
+	Status            string
+	Revision          int64
+	ErrorCode         string
+	AccountID         int64
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	SessionID         string
+	CorrelationID     string
+	CreatedAt         pgtype.Timestamptz
+	RunStatus         string
+}
+
+type AiTaskTurn struct {
+	TenantID       string
+	RunID          int64
+	RootRunID      int64
+	ParentRunID    pgtype.Int8
+	SubjectID      string
+	OrganizationID int64
+	Portal         string
+	Status         string
+	Revision       int64
+	LeaseUntil     pgtype.Timestamptz
+	Attempts       int32
+	ErrorCode      string
+}
+
+type AiTaskWait struct {
+	TenantID          string
+	Ref               pgtype.UUID
+	RunID             int64
+	Kind              string
+	SourceInvocation  string
+	ResourceRef       string
+	Capability        string
+	CapabilityVersion string
+	Status            string
+	Revision          int64
+	ChoiceID          pgtype.Int8
+	ProofInvocation   pgtype.Text
+	ExpiresAt         pgtype.Timestamptz
+}
+
+type AiTaskWorkflow struct {
 	TenantID      string
-	PolicyID      string
-	PolicyVersion int32
-	EventID       string
-	RunID         pgtype.Int8
+	RunID         int64
+	WorkflowRunID int64
+	InvocationID  string
 	Status        string
 	ErrorCode     string
-	CreatedAt     pgtype.Timestamptz
-	StartedAt     pgtype.Timestamptz
-	FinishedAt    pgtype.Timestamptz
+}
+
+type AiTriggerExecution struct {
+	ID                  int64
+	TenantID            string
+	PolicyID            string
+	PolicyVersion       int32
+	EventID             string
+	RunID               pgtype.Int8
+	Status              string
+	ErrorCode           string
+	CreatedAt           pgtype.Timestamptz
+	StartedAt           pgtype.Timestamptz
+	FinishedAt          pgtype.Timestamptz
+	DeliveryProtocol    int32
+	PolicyTenant        string
+	PolicyDigest        string
+	AgentMode           string
+	AgentRef            string
+	AgentDigest         string
+	LeaseEpoch          int64
+	LeaseUntil          pgtype.Timestamptz
+	AvailableAt         pgtype.Timestamptz
+	Attempts            int32
+	DispositionRevision int64
+	ReviewReason        string
 }
 
 type AiTriggerPolicy struct {
@@ -226,6 +335,21 @@ type CapEvent struct {
 	TriggerDepth      int32
 	CreatedAt         pgtype.Timestamptz
 	IdentityBindingID pgtype.UUID
+	DeliveryProtocol  int32
+}
+
+type CapEventDelivery struct {
+	TenantID        string
+	EventID         string
+	ConsumerKey     string
+	ConsumerVersion int32
+	Status          string
+	Attempts        int32
+	AvailableAt     pgtype.Timestamptz
+	LeaseUntil      pgtype.Timestamptz
+	LeaseEpoch      int64
+	LastErrorCode   string
+	FinishedAt      pgtype.Timestamptz
 }
 
 type CapExecutionBinding struct {
@@ -629,7 +753,7 @@ type GovSettingsSchedule struct {
 	TenantID           string
 	DraftID            int64
 	ActorID            int64
-	DepartmentID       int64
+	DepartmentID       pgtype.Int8
 	BaseRevision       int64
 	DraftHash          string
 	SensitiveConfirmed bool

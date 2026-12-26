@@ -59,6 +59,8 @@ type Agent struct {
 	// Output declares the structured result the node must return. Without it an
 	// agent step only produces prose, which no branch condition can safely use.
 	Output *contracts.Schema `json:"output,omitempty"`
+	// StrictOutput requires one complete object, without extraction or repair.
+	StrictOutput bool `json:"strictOutput,omitempty"`
 }
 type Definition struct {
 	FreshContext       bool                 `json:"freshContext,omitempty"`
@@ -191,6 +193,9 @@ func (d Definition) ValidateWithGraphs(r *registry.Registry, graphs []GraphDefin
 		if s.Agent != nil {
 			if s.Capability != "" || s.Poll != nil || len(s.Agent.Tools) == 0 || s.Agent.MaxIterations < 1 || s.Agent.MaxIterations > MaxAgentIterations || s.Agent.Instruction == "" {
 				return fmt.Errorf("invalid agent %s", s.ID)
+			}
+			if s.Agent.StrictOutput && s.Agent.Output == nil {
+				return fmt.Errorf("agent %s requires a structured output", s.ID)
 			}
 			if s.Agent.Output != nil && (s.Agent.Output.Type != "object" || len(s.Agent.Output.Properties) == 0) {
 				return fmt.Errorf("agent %s output must be an object schema", s.ID)

@@ -1,8 +1,7 @@
 {
   "freshContext": true,
-  "resultStep": "design",
   "name": "application-runtime-designer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "input": {
     "type": "object",
     "properties": {
@@ -12,16 +11,30 @@
         "maxLength": 100,
         "additionalProperties": false
       },
+      "baseVersion": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 50,
+        "additionalProperties": false
+      },
       "request": {
         "type": "string",
         "minLength": 1,
         "maxLength": 4000,
         "additionalProperties": false
+      },
+      "revision": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740992,
+        "additionalProperties": false
       }
     },
     "required": [
       "applicationId",
-      "request"
+      "baseVersion",
+      "request",
+      "revision"
     ],
     "additionalProperties": false
   },
@@ -33,23 +46,274 @@
           "from": "input",
           "field": "applicationId"
         },
+        "baseVersion": {
+          "from": "input",
+          "field": "baseVersion"
+        },
         "request": {
           "from": "input",
           "field": "request"
+        },
+        "revision": {
+          "from": "input",
+          "field": "revision"
         }
       },
       "agent": {
-        "instruction": "Design an ApplicationRuntime Schema v3 change for the supplied applicationId. Before proposing, state a compact design brief: user task, data providers, primary identifying fields and supporting information, primary versus secondary actions, Layout/Data/Component mapping, and empty/error/loading/narrow-screen review cases. Set layoutVersion to 1.1 on new pages and on pages whose layout changes. Inspect the exact grid@1.1 or stack@1.1 layout contract before selecting properties. Use a grid for columns and a stack for a row or column of siblings. For a Space group, emit a stack with gap. Put gap on their common layout, padding on the container owning the edge, and use the declared spacing scale for base and breakpoint values. A layout contains one component or child layouts. Specify a gap, including zero, for multiple child layouts. Let hidden items collapse and verify wrapped controls fit their container. Data nodes reference only authorized read providers and components reference only registered kind@version contracts. Preserve the deployed semantic tokens and shell; never author arbitrary CSS, custom views, scripts, SQL, code URLs, permissions or capability implementations. Group filters separately from commands, prioritize identifying columns, keep settings and pagination secondary, and avoid decorative cards or invented statistics. After proposing, validate and inspect the diff; report unsupported design needs. Tool validation proves structure, not rendered visual quality: explicitly mark browser, keyboard, responsive and theme checks as unverified without actual evidence. Discover authorized contracts with definition.contracts: list names by kind, then inspect an exact name (capabilities use name@version). If applicationId is new, create a disabled V3 protocol candidate with definition.create, using only registered contracts. Otherwise inspect its current summary, then inspect only the relevant page or provider; forms are component properties, not a separate legacy section. Preserve immutable identity and deployment ownership, then use stable-ID changes to propose the user's request. Reuse trusted deployed translation keys or declare new local labels as $app:key with matching en and zhCN message resources; never invent global translation keys. Do not publish or claim publication: the proposal requires human review. If unsupported or missing evidence, explain the limitation instead of inventing contracts. Return the actual candidate version and diagnostics from tools.",
+        "instruction": "Inspect the exact parent and relevant page and providers. Add one independent read view or, only when explicitly requested, one manual form to this page. Preserve every existing action. Read authorized metadata using definition.contracts with kind capability, query, offset, exact name@version or fragment. Return only one JSON object {\"intent\":{...}}. The intent has operation add_read_view or add_form, pageId, provider (for lists), capabilityRef (exact name@version), inputs [{target,from:provider,source,field} or {target,from:constant,value}], fields [names], label {en,zhCN}, and labels [{field,label:{en,zhCN}}]. A form has only manually entered fields and no provider or inputs. Never infer IDs, scope or a write from a read. For ambiguity return only operation clarify and reason ambiguous_scope or ambiguous_target. For a gap return only operation needs_capability and reason missing_read, missing_write, missing_template, unsupported_layout or missing_workflow. Do not emit scripts, credentials, application identity, authorization decisions, receipts or publication instructions.",
         "tools": [
           "application.runtime.definition.contracts@1.0.0",
-          "application.runtime.definition.create@1.0.0",
           "application.runtime.definition.list@1.0.0",
-          "application.runtime.definition.inspect@1.0.0",
-          "application.runtime.definition.propose@1.0.0",
-          "application.runtime.definition.validate@1.0.0",
-          "application.runtime.definition.diff@1.0.0"
+          "application.runtime.definition.inspect@1.0.0"
         ],
-        "maxIterations": 8
+        "maxIterations": 8,
+        "output": {
+          "type": "object",
+          "properties": {
+            "intent": {
+              "type": "object",
+              "properties": {
+                "capabilityRef": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "additionalProperties": false
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "additionalProperties": false
+                },
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "additionalProperties": false
+                      },
+                      "from": {
+                        "type": "string",
+                        "enum": [
+                          "provider",
+                          "constant"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "additionalProperties": false
+                      },
+                      "target": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "additionalProperties": false
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "target"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 100,
+                  "additionalProperties": false
+                },
+                "label": {
+                  "type": "object",
+                  "properties": {
+                    "en": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "additionalProperties": false
+                    },
+                    "zhCN": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "en",
+                    "zhCN"
+                  ],
+                  "additionalProperties": false
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "additionalProperties": false
+                      },
+                      "label": {
+                        "type": "object",
+                        "properties": {
+                          "en": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "additionalProperties": false
+                          },
+                          "zhCN": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "en",
+                          "zhCN"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "additionalProperties": false
+                },
+                "operation": {
+                  "type": "string",
+                  "enum": [
+                    "add_read_view",
+                    "add_form",
+                    "clarify",
+                    "needs_capability"
+                  ],
+                  "additionalProperties": false
+                },
+                "pageId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "additionalProperties": false
+                },
+                "provider": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "additionalProperties": false
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "ambiguous_scope",
+                    "ambiguous_target",
+                    "missing_read",
+                    "missing_write",
+                    "missing_template",
+                    "unsupported_layout",
+                    "missing_workflow"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "operation"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "intent"
+          ],
+          "additionalProperties": false
+        },
+        "strictOutput": true
+      }
+    },
+    {
+      "id": "compile",
+      "capability": "application.runtime.definition.compile",
+      "version": "1.0.0",
+      "input": {
+        "applicationId": {
+          "from": "input",
+          "field": "applicationId"
+        },
+        "baseVersion": {
+          "from": "input",
+          "field": "baseVersion"
+        },
+        "intent": {
+          "from": "design",
+          "field": "intent"
+        },
+        "revision": {
+          "from": "input",
+          "field": "revision"
+        }
+      }
+    },
+    {
+      "id": "save",
+      "capability": "application.runtime.definition.propose",
+      "version": "1.0.0",
+      "input": {
+        "applicationId": {
+          "from": "input",
+          "field": "applicationId"
+        },
+        "baseVersion": {
+          "from": "input",
+          "field": "baseVersion"
+        },
+        "changes": {
+          "from": "compile",
+          "field": "changes"
+        },
+        "revision": {
+          "from": "input",
+          "field": "revision"
+        }
+      }
+    },
+    {
+      "id": "validate",
+      "capability": "application.runtime.definition.validate",
+      "version": "1.0.0",
+      "input": {
+        "applicationId": {
+          "from": "save",
+          "field": "applicationId"
+        },
+        "version": {
+          "from": "save",
+          "field": "version"
+        }
       }
     }
   ]

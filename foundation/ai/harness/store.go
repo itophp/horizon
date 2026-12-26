@@ -9,9 +9,11 @@ import (
 
 	"horizon/foundation/kernel/audit"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -34,6 +36,35 @@ func (s *Store) Start(ctx context.Context, run Run) (*Run, error) {
 	return createRun(ctx, dbgen.New(s.pool), run)
 }
 
+// StartTrigger links the queued claim before any model or tool can run.
+// A lost claim rolls back the task header as well.
+func (s *Store) StartTrigger(ctx context.Context, executionID int64, run Run) (*Run, error) {
+	if !s.Available() {
+		return nil, contracts.Problem("unavailable")
+	}
+	var started *Run
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		var err error
+		started, err = createRun(ctx, q, run)
+		if err != nil {
+			return err
+		}
+		n, err := q.AITriggerExecutionStart(ctx, dbgen.AITriggerExecutionStartParams{
+			TenantID: run.TenantID, ID: executionID, PolicyID: run.TriggerPolicy, EventID: run.EventID,
+			RunID: pgtype.Int8{Int64: started.ID, Valid: true},
+		})
+		if err == nil && n != 1 {
+			return contracts.Problem("conflict")
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return started, nil
+}
+
 func createRun(ctx context.Context, queries *dbgen.Queries, run Run) (*Run, error) {
 	contextDocument := run.Context
 	if len(contextDocument) == 0 {
@@ -41,6 +72,7 @@ func createRun(ctx context.Context, queries *dbgen.Queries, run Run) (*Run, erro
 	}
 	row, err := queries.AICreateRun(ctx, dbgen.AICreateRunParams{
 		TenantID: run.TenantID, AccountID: run.AccountID, DepartmentID: run.DepartmentID,
+		SubjectID: run.taskSubject, OrganizationID: run.taskOrganization, Portal: run.taskPortal, RootRunID: run.taskRoot, ParentRunID: run.taskParent,
 		IdentityBindingID: run.IdentityBindingID,
 		SessionID:         run.SessionID, ConversationTitle: run.ConversationTitle, Agent: run.Agent, Model: run.Model,
 		InstructionVersion: run.InstructionVersion, Question: run.Question,
@@ -61,7 +93,7 @@ func createRun(ctx context.Context, queries *dbgen.Queries, run Run) (*Run, erro
 	return &run, nil
 }
 
-func (s *Store) reserveApprovalContinuation(ctx context.Context, parent *Run, params dbgen.AIFindApprovalContinuationParams, next Run) (*Run, int64, error) {
+func (s *Store) reserveApprovalContinuation(ctx context.Context, p *identity.Principal, plan *taskPlan, parent *Run, params dbgen.AIFindApprovalContinuationParams, next Run) (*Run, int64, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -80,6 +112,9 @@ func (s *Store) reserveApprovalContinuation(ctx context.Context, parent *Run, pa
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, 0, err
 	}
+	if err = s.bindTaskChild(ctx, q, p, parent, &next, plan); err != nil {
+		return nil, 0, err
+	}
 	run, err := createRun(ctx, q, next)
 	if err != nil {
 		return nil, 0, err
@@ -91,9 +126,9 @@ func (s *Store) reserveApprovalContinuation(ctx context.Context, parent *Run, pa
 }
 
 func (s *Store) failStalledApprovalContinuation(ctx context.Context, run *Run, auditStore *audit.Store) (*Run, error) {
-	err := s.Finish(ctx, run.TenantID, run.ID, Result{
+	err := s.finish(ctx, run.TenantID, run.ID, Result{
 		Status: StatusFailed, ErrorCode: "unavailable", Duration: time.Since(run.CreatedAt),
-	})
+	}, true)
 	if err != nil {
 		return nil, err
 	}
@@ -107,10 +142,15 @@ func (s *Store) failStalledApprovalContinuation(ctx context.Context, run *Run, a
 
 // Finish closes a task.
 func (s *Store) Finish(ctx context.Context, tenant string, id int64, result Result) error {
+	return s.finish(ctx, tenant, id, result, false)
+}
+
+func (s *Store) finish(ctx context.Context, tenant string, id int64, result Result, stalled bool) error {
 	if !s.Available() {
 		return contracts.Problem("unavailable")
 	}
 	params := dbgen.AIFinishRunParams{
+		Stalled:  stalled,
 		TenantID: tenant, ID: id, Status: result.Status, Answer: result.Answer,
 		ErrorCode: result.ErrorCode, ToolCalls: int32(result.ToolCalls),
 		PromptTokens: int32(result.PromptTokens), CompletionTokens: int32(result.CompletionTokens),
@@ -170,17 +210,23 @@ func (s *Store) List(ctx context.Context, tenant string, accountID int64, limit 
 	return out, nil
 }
 
-// ListConversations groups the caller's tasks by session, newest first.
-func (s *Store) ListConversations(ctx context.Context, tenant string, accountID int64, limit int) ([]Conversation, error) {
+func conversationScope(p *identity.Principal, sessionID string, limit int) dbgen.AIListConversationsParams {
+	return dbgen.AIListConversationsParams{
+		TenantID: p.TenantID, AccountID: p.Account.ID, SessionID: sessionID, MaxRows: int32(limit),
+		DepartmentID: p.Account.DepartmentID, BindingID: p.IdentityBindingID, SubjectID: p.SubjectID,
+		OrganizationID: p.ActingOrganization.OrganizationID, Portal: p.ActingOrganization.Portal,
+	}
+}
+
+// ListConversations groups visible runs by session, newest first.
+func (s *Store) ListConversations(ctx context.Context, p *identity.Principal, limit int) ([]Conversation, error) {
 	if !s.Available() {
 		return nil, contracts.Problem("unavailable")
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
-	rows, err := dbgen.New(s.pool).AIListConversations(ctx, dbgen.AIListConversationsParams{
-		TenantID: tenant, AccountID: accountID, MaxRows: int32(limit),
-	})
+	rows, err := dbgen.New(s.pool).AIListConversations(ctx, conversationScope(p, "", limit))
 	if err != nil {
 		return nil, err
 	}
@@ -191,26 +237,23 @@ func (s *Store) ListConversations(ctx context.Context, tenant string, accountID 
 	return out, nil
 }
 
-// Conversation returns one of the caller's conversations. The caller's own runs
-// are the authority: a session id that belongs to another account or tenant is
-// reported as missing rather than updated.
-func (s *Store) Conversation(ctx context.Context, tenant string, accountID int64, sessionID string) (Conversation, error) {
-	if !s.Available() {
-		return Conversation{}, contracts.Problem("unavailable")
-	}
-	row, err := dbgen.New(s.pool).AIGetConversation(ctx, dbgen.AIGetConversationParams{
-		TenantID: tenant, AccountID: accountID, SessionID: sessionID,
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Conversation{}, contracts.Problem("not_found")
-	}
+// Session-wide changes cannot affect another binding's private handoffs.
+func ownedConversation(ctx context.Context, q *dbgen.Queries, p *identity.Principal, sessionID string) (Conversation, error) {
+	rows, err := q.AIListConversations(ctx, conversationScope(p, sessionID, 1))
 	if err != nil {
 		return Conversation{}, err
 	}
-	return Conversation{
-		SessionID: row.SessionID, Title: row.Title, AutomationAt: row.AutomationAt.Time,
-		MessageCount: int(row.MessageCount), UpdatedAt: row.UpdatedAt.Time, Archived: row.Archived,
-	}, nil
+	if len(rows) == 0 {
+		return Conversation{}, contracts.Problem("not_found")
+	}
+	return conversationFromListRow(rows[0]), nil
+}
+
+func (s *Store) Conversation(ctx context.Context, p *identity.Principal, sessionID string) (Conversation, error) {
+	if !s.Available() {
+		return Conversation{}, contracts.Problem("unavailable")
+	}
+	return ownedConversation(ctx, dbgen.New(s.pool), p, sessionID)
 }
 
 // Rename stores the owner's title for a conversation. The first run keeps

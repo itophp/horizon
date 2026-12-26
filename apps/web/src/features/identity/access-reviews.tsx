@@ -222,12 +222,14 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
   );
 }
 
-function ReviewDialog({
+export function ReviewDialog({
   operation,
+  handoff,
   onClose,
   onSaved,
 }: {
   operation: Operation;
+  handoff?: { handoffRef: string; handoffRevision: number };
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -308,6 +310,7 @@ function ReviewDialog({
                   )
                 : identityReviewDecide(
                     {
+                      ...handoff,
                       id: operation.row.id,
                       decision: operation.decision,
                       reason: value,

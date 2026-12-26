@@ -11,6 +11,7 @@ Horizon 为单仓库、单 Go 服务的能力中心框架：独立业务动作�
 概念主线与 README 保持一致：**交互与触发 → 任务与编排 → Gateway → 能力体系 → 业务执行 → 业务事实与运行记忆 → 事件反馈**。简单动作可直达 Gateway，不强制经过编排。
 
 - 任务与编排层使用 Eino Workflow、Graph、ADK，分别组织业务主干、局部循环与受限决策。
+- 工作台与助手先从 Gateway 取得当前授权目录，再按[页面语义和任务意图加载工具](agent-capability-discovery.md)。模型可以在授权范围内继续搜索，个人远程 MCP 保留完整的授权目录。
 - Capability Orchestration Center 管理能力版本的 Execution Plan 与 Binding，复用 Registry 契约、Gateway 管理入口和现有 Eino 引擎；运行时由 Gateway 解析并固定方案，不要求每次调用先访问管理页面。
 - Gateway 是统一执行边界；能力体系在其后展开为模型、注册和触发。模型描述契约，注册使能力可发现并绑定执行者，触发将当前调用关联到已注册动作。
 - Entity 与 Schema 是这套能力语言的核心：实体声明对象字段、关系与状态，Schema 描述能力输入输出和流程结构。实体需要对照迁移校验，操作参数按具体动作投影；结构校验不替代权限与业务规则。README 的关系图、任务闭环、调用时序和审核分支图分别解释这些概念如何协作。
@@ -67,7 +68,7 @@ flowchart TD
     NEXT --> GW
 ```
 
-业务数据与 Outbox 只有在实际同一事务路径才保证原子，既有自持事务模块仍有 best-effort 窗口。知识检索、文件和外部系统是具体能力的存储/集成路径，不构成绕过 Gateway 的另一个业务入口。
+[Gateway](../foundation/kernel/capability/gateway/execute.go) 在 Direct 的事务型执行路径中共同提交幂等占位、业务写入、Outbox 和成功回执。处理器失败时回滚业务保存点并记录失败。自行提交的服务与外部系统仍有独立的提交窗口。Relay 持久化事件并更新发布状态后才通知进程内订阅者，消费进度和后续 AI 任务状态另行跟踪。
 
 ## 3. 每一层包含哪些子流程
 
@@ -91,7 +92,7 @@ flowchart TD
 
 - **查询/同步写入**：访问 → Gateway / 契约解析与准入 → 原子或同步组合 → 结果返回，当前请求结束。
 - **拒绝**：准入失败 → 稳定错误 → 结束，不执行业务；幂等命中可在执行前返回原结果。
-- **风险确认**：保存待审批并返回 → 人工决定 → 重建申请人身份、重新授权 → 原动作执行或终止。此时原 HTTP 请求已经结束。
+- **风险确认**。保存待审批调用与审批卡后结束当前请求。由服务端核对决定者的权限，再以原申请人和已固定的执行方案继续。拒绝、超时和流程取消会同时关闭对应的等待记录。
 - **持久化流程**由工作器运行 Eino，节点回到 Gateway。区分返回 `runId` 的独立流程和返回 `executing`、`invocationId` 的具名能力。受理、等待、恢复、终态分别核实。
 - **业务事件**：成功写入后的异步事件 → Trigger → 下一轮调用，与原请求的返回和业务成功状态分开。
 
@@ -133,11 +134,17 @@ Gateway 风险确认与业务人工审核分别设计。前者允许执行一个
 
 ## 7. 当前能力与待完成项
 
+[按需发现](agent-capability-discovery.md)已接入运行入口。统一[人机协作与任务恢复](agent-task-handoff-design.md)和[端到端任务评测](agent-task-evaluation-design.md)为设计方案。现有审批、浏览器恢复和运行统计的证据范围分别见对应方案。
+
 框架已提供版本化 Workflow、Graph、ADK、操作审批中断恢复、补偿、流程规格生成和完整生命周期参考；实际装配见[部署注册](../deployment/register.go)和[传输装配](../foundation/runtime/transport/governance.go)。支持这些机制不等于所有业务已使用它们。
+
+[部署注册](../deployment/register.go)汇集已启用插件贡献的 Graph。CLI 列目录、流程校验与运行端从同一装配读取 Graph，固定引用仍须匹配版本和摘要。跨入口核对见[能力发现与执行](security.md#远程-mcp-动态能力目录现行)。
 
 用[项目创建](capability-invocation-walkthrough.md#项目创建的两个版本)追踪已注册的自有流程及旧版入口。文章发布仅作为[隔离示例](agent-workflow.md#文章发布评审隔离示例)，默认部署未注册该应用。
 
-**现存传输例外**。`POST /api/assistant/knowledge` 的 [Goa 声明](../foundation/design/assistant.go)限制正文 40,000，适配器直接调用 [Ingest](../foundation/ai/knowledge/service.go)，仍检查身份和 `knowledge.create`。同名[能力定义](../foundation/ai/knowledge/management.go)声明上限 100,000、幂等和成功事件。两路的治理范围不同。改动时核对[调用方](../foundation/runtime/transport/assistant.go)和两路测试，新业务动作仍按能力契约接入。
+核对各入口时要分清业务能力与会话操作。登录、临时授权和会话快照保留 [IAM 接口](decisions/015-capability-centric-platform.md)。操作审批决定、任务继续和浏览器配对各自验证原身份或会话。账号远程 MCP 使用个人令牌，WebMCP 只提供当前页面声明的工具。不能用一个入口的目录推断另一个入口的操作权限。见[跨入口验证](testing.md#账号远程-mcp)。
+
+[助手知识接口](../foundation/runtime/transport/assistant.go)的列表和入库请求分别经 Gateway 调用 `knowledge.list@1.0.0` 和 `knowledge.create@1.0.0`。[Goa 路由](../foundation/design/assistant.go)保留 40,000 字符的正文上限，[创建能力](../foundation/ai/knowledge/management.go)允许 100,000 字符。需要跨请求重试时传入相同的 `Idempotency-Key`。省略该头时使用本次请求的关联标识，不能据此合并不同请求。
 
 当前不提供远程任意流程上传/发布、通用可视化设计器、任意 SQL/命令执行器或 exactly-once 保证。业务人工任务与外部信号仍须逐项验证或扩展；条件分支与结构化 ADK 输出已由 `when` / `agent.output` 支持，不能仅按目标图宣称其余能力。
 

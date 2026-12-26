@@ -1,0 +1,177 @@
+{
+  "api/client/ai-stream.ts:openResponse:234cc12f741d491b2e7e046fd4382a224b44fe9e09f2fcdb33a5bfceb3635eed": "ai_stream",
+  "api/client/request.ts:fetch:f064619c8b18f93b0ac3921469176dc2134f84299f9c9a8dcf4fa09c6ccd8fc6": "sdk_transport",
+  "features/application-runtime/protocol/admin-workbench.tsx:runtimeExecute:66dd37f8aa107f370da6f598348006756de7423f07ef00ab544e17fa4caf6bb7": "runtime_delete",
+  "features/application-runtime/protocol/admin-workbench.tsx:runtimeExecute:78c53baa7e9b8bbdf45b08f41df8a42bbb20ea87b9de48adf1db3088f830a484": "runtime_delete",
+  "features/application-runtime/protocol/admin-workbench.tsx:runtimeExecute:d28bb2161af998a46eb5c00024871e0d1c23ca299e75b02fc9ef1a50f3987062": "runtime_form",
+  "features/application-runtime/protocol/admin-workbench.tsx:runtimeRead:3dec873ac6e77148414e02ae1ee4637bda94dc38e3a31d8416254aef19572639": "runtime_provider_or_detail",
+  "features/application-runtime/protocol/admin-workbench.tsx:runtimeRead:4d44e2feacb0122d9f68e34606fa9e8d05d10a259c094cdfcad7cf8a375475b7": "runtime_provider_or_detail",
+  "features/application-runtime/protocol/data-resolver.ts:runtimeRead:bdd172283e3999e1d7fd0dead0566d3b5815259fbcced4645e3b9a0bfdfbdb3c": "runtime_provider_or_detail",
+  "features/application-runtime/protocol/protocol-page.tsx:runtimeExecute:d84d9064c317cab63b64a07362663930e9d8891df42270c6751806948a9cef0c": "runtime_event",
+  "features/application-runtime/protocol/protocol-page.tsx:runtimeExecute:db24a956d2f5bae7355c9000a1cfd59b5a6c75a815f86e18f5d0d318780fc10f": "runtime_proof",
+  "features/identity/application-authentication.ts:request:0540d748a366de10aba416542c6d0a4b0034b461d8c09cb1842c0f2cd4c647c8": "application_auth",
+  "features/identity/console-menu-link.tsx:runtimeRead:e98c27745c4cdbc3ed401355ba865657e57c51e98dfffb80ee4c3003c51d490b": "reviewed_badge_provider",
+  "lib/capabilities.ts:capabilityInvoke:87a7c40e48554deea398a465f290d870e15c518fdbb21c11e8e5ff2349a6af1c": "gateway_adapter",
+  "lib/capabilities.ts:capabilityInvoke:c9fe4f1f78c818a28aeeb09f50e464f5bbf7d353dff59f9baecd6434f811761b": "gateway_adapter",
+  "lib/capabilities.ts:capabilityInvoke:d60ca1cb8a51e0b56a295ca1e44d829198da2dbcf78badd0056b50e8a1e6f005": "gateway_adapter",
+  "lib/capabilities.ts:capabilityInvoke:fa77abb2816e19eb4571971783bfe74b648c64d83093baa7ef85d3b58c34a493": "gateway_adapter",
+  "lib/capabilities.ts:invoke:drive.file.chunk.read:bdd2ea8393f697ff9ecaf0bf6f74fbec3874f75aa4010bb652ed27b58fb1765b": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.file.list:6fb6e7de9b1b0bb04a9a9d5eaf600169b97a2216d84749dcf0d931522130bafa": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.file.move:aa962e66af958651ef99ea3a5587808839e90af1ae055252994b0535788c6164": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.file.rename:f29279b4977adf6b10b7750ff4058c4229f8f1e28370675ccc0405332458454e": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.file.trash:fa607ab5eba0959ff6dd34e1953a14c091bf67eaa06e4f92b96694c2d2448636": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.folder.create:8fa9837bf5fd514be3061376b9e4529c2f005ac90d1adac7e3797cb7673138e4": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.folder.list:6d8d898b8497c88796837a5feb22e97bbf07c7fc38845bd817eea777e2429b13": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.folder.move:6790d073d685d8a058ef4f8040d478be79376cb12515f261d909c852fc6b8e17": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.folder.path:74ae27993b22957b0b22d63121dda2a13838c1fd5cf284611992bc9dea0f1b54": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.folder.rename:91ca9c8d49f9f96bc6eb8ab042dead5cfdc4a322ea721b4a3911727181c8ed11": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.folder.trash:ec03846398962f5a116839e4df6ca81868dfa29df81186d1654767c781b856f6": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.member.add:c11309c27c511d22417126bd64391afcfe589767bd8a9df4a2976b114f557732": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.member.change:b91fd55d5f214ac7ed066d05772ffe18db955dedc4e92b048e27114fc4d096b5": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.member.list:36165ca714cbd716877a285e77e38a04c9d49c6832b0c45df0c8a9dfa1a91a48": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.member.remove:96ae6a6cd11b72fe14e181364b531b56ebb3504216c3a7ab9f503c17c51fd5ac": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.space.create:4e0a5665d9215216c2c4dd8c3a751f7b539a2c6a052e27a6e9877d06db6425c9": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.space.list:996a2539ad52f9f75c81caa780402c02b1bfeb3c99373185075f0f9a0aae8b0d": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.space.personal.ensure:401f12a79501f1a18a793ba3d3eb5e8a2190921247406114849bd6940b723e45": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.space.usage:c80ef774dea09e3dc2aa0417dc62e6495c1c3bd04880baf614f5ff626ed07462": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.trash.file.restore:f36c420654cceefc1271dae458021d2d99c5cf0c1e0f031eb1873004e0ecafd0": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.trash.list:e06c0923dfb3399ae1a31511dfadca0286b554a7c2076b796d73764232e78d74": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.trash.purge.request:c6a0ca90f389867e89b39999140a6f8ef213b0c395e4be3b22a16f2d8b05fc6b": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.trash.restore:561769b87fba164347d3e3ebdbf58398138567aebd98c6a1cfe900c23674a59e": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.upload.cancel:0399824b1356ceb57945522138d38dc2970016037e760b9aaab02186b0135daa": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.upload.chunk:09622036254a9a2af7ac84b3eb51e36c6826c22c3093e8b017cb7a5c39f9591c": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.upload.complete:00f17814a39532bc1c1a5cbbfb2d35583f2f952ac8a4823ea4d20c2c5055b274": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.upload.start:c228e8de94f0db481bb0183a50b374c6a599436824d1a1a090418a30524f6704": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invoke:drive.upload.status:bc8b9f22f6cff2d64dc70e4dd68d819ee7c03cd00b478bb09a209c58e1fea40e": {
+    "version": "1.0.0",
+    "reason": "optional_module_not_deployed"
+  },
+  "lib/capabilities.ts:invokeCapability:4feed9da5e932f398f884ee399ac1da2f290bc0cb3925263e461a962119959ff": "gateway_adapter",
+  "lib/mcp/connection.ts:fetch:0d85d84e586ec14448034abd2b289106b3ee74b7c8799f02dc84cce82d98aac4": "local_client_connection",
+  "lib/webmcp/connection.ts:fetch:05954a86664b8dc508485ab008b07ad578cf09aecc53bd1cfb1ad07416a70304": "local_client_connection",
+  "lib/webmcp/connection.ts:fetch:237a74cdbf6ba4f684cff2d8e397d2922d3bc9497fe9639302abcacc166bbb5b": "local_client_connection",
+  "lib/webmcp/connection.ts:fetch:6c0a8e19472396cd70c319a80c6d9cf0817f2bea400febdd470bc26fe296cde9": "local_client_connection",
+  "transport:aiContinueAfterApprovals": "ai_session",
+  "transport:aiConversations": "ai_session",
+  "transport:aiRunAttachment": "ai_session",
+  "transport:aiRunDetail": "ai_session",
+  "transport:aiRuns": "ai_session",
+  "transport:aiStatus": "ai_session",
+  "transport:aiUpdateConversation": "legacy_conversation_transport",
+  "transport:assistantAgent": "assistant_transport",
+  "transport:assistantStatus": "assistant_transport",
+  "transport:brandingGet": "branding",
+  "transport:brandingLogo": "branding",
+  "transport:capabilityApprovals": "gateway_catalog_or_receipt",
+  "transport:capabilityDecide": "gateway_approval",
+  "transport:capabilityDefinitions": "gateway_catalog_or_receipt",
+  "transport:capabilityEvents": "gateway_catalog_or_receipt",
+  "transport:capabilityInvocation": "gateway_catalog_or_receipt",
+  "transport:capabilityInvocations": "gateway_catalog_or_receipt",
+  "transport:getAiRunEventsUrl": "ai_stream",
+  "transport:getAiRunStreamUrl": "ai_stream",
+  "transport:getCapabilityInvocationUrl": "gateway_catalog_or_receipt",
+  "transport:getIdentityListSignInIdentitiesQueryKey": "local_cache",
+  "transport:getIdentityMeQueryKey": "local_cache",
+  "transport:getIdentitySnapshotQueryKey": "local_cache",
+  "transport:getIdentityTemporaryAccessQueryKey": "local_cache",
+  "transport:identityCancelTemporaryAccess": "iam_temporary_access",
+  "transport:identityCompleteFederation": "identity_session",
+  "transport:identityCompleteSaml": "identity_session",
+  "transport:identityListSignInIdentities": "identity_session",
+  "transport:identityLogout": "identity_session",
+  "transport:identityMe": "identity_session",
+  "transport:identityRedeemSignInInvitation": "identity_session",
+  "transport:identityRefreshSession": "identity_session",
+  "transport:identityRequestTemporaryAccess": "iam_temporary_access",
+  "transport:identityReviewTemporaryAccess": "iam_temporary_access",
+  "transport:identityRevokeTemporaryAccess": "iam_temporary_access",
+  "transport:identitySelectSignInIdentity": "identity_session",
+  "transport:identityStartFederation": "identity_session",
+  "transport:useIdentityFederationProviders": "identity_session",
+  "transport:useIdentitySnapshot": "identity_session",
+  "transport:useIdentityTemporaryAccess": "iam_temporary_access",
+  "transport:useSystemEcho": "system_probe",
+  "transport:useSystemHealth": "system_probe"
+}

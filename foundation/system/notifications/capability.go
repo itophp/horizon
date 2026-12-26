@@ -6,6 +6,7 @@ import (
 
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/system/files"
 )
 
 // Event types published by the notifications module.
@@ -27,7 +28,7 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: s.previewDefinition(), Handler: contracts.Handler{Execute: s.previewRecipients}},
 		{Definition: s.sendDefinition(), Handler: contracts.Handler{Execute: s.sendAnnouncement}},
 		{Definition: s.sentDefinition(), Handler: contracts.Handler{Execute: s.readSent}},
-		{Definition: s.attachmentDefinition(), Handler: contracts.Handler{Execute: s.readAttachment}},
+		{Definition: files.WithContentPaging(s.attachmentDefinition()), Handler: contracts.Handler{Execute: s.readAttachment}},
 		{Definition: s.messageDefinition(), Handler: contracts.Handler{Execute: s.readMessage}},
 		{Definition: s.inboxDefinition(), Handler: contracts.Handler{Execute: s.readInbox}},
 		{Definition: s.markReadDefinition(), Handler: contracts.Handler{Execute: s.markRead}},
@@ -54,17 +55,26 @@ func targetsSchema() *contracts.Schema {
 	return schema
 }
 
-func fileNameSchema() *contracts.Schema {
+func attachmentListSchema() *contracts.Schema {
+	return &contracts.Schema{Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
+		"id": {Type: "integer"}, "name": contracts.Text(), "mime": contracts.Text(),
+	}, "id", "name", "mime")}
+}
+
+func sentMessageSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{
-		"name": {Type: "string"}, "mime": {Type: "string"},
-	}, "name", "mime")
+		"id": {Type: "integer"}, "title": contracts.Text(), "markdown": contracts.Text(),
+		"recipientCount": {Type: "integer"}, "createdAt": contracts.Text(), "attachments": attachmentListSchema(),
+	}, "id", "title", "markdown", "recipientCount", "createdAt", "attachments")
 }
 
 func messageSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{
-		"id": {Type: "integer"}, "title": {Type: "string"}, "event": {Type: "string"},
-		"status": {Type: "string"}, "read": {Type: "boolean"}, "createdAt": {Type: "string"},
-	}, "id", "title", "event", "read", "createdAt")
+		"id": {Type: "integer"}, "title": contracts.Text(), "markdown": contracts.Text(),
+		"attachments": attachmentListSchema(), "event": contracts.Text(), "requestId": {Type: "integer"},
+		"applicantName": contracts.Text(), "departmentName": contracts.Text(),
+		"status": contracts.Text(), "read": contracts.Bool(), "createdAt": contracts.Text(),
+	}, "id", "title", "markdown", "attachments", "event", "requestId", "applicantName", "departmentName", "status", "read", "createdAt")
 }
 
 func (s *Service) audienceDefinition() contracts.Definition {
@@ -75,18 +85,16 @@ func (s *Service) audienceDefinition() contracts.Definition {
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:notification.audience", Tags: []string{"notification", "read"},
 		Input: contracts.Object(map[string]*contracts.Schema{}),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"audiences": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
-				"kind": {Type: "string"}, "id": {Type: "integer"},
-				"name": {Type: "string"}, "recipients": {Type: "integer"},
-			}, "kind", "id", "name", "recipients")},
-		}),
+		Output: &contracts.Schema{Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
+			"kind": contracts.Text(), "id": {Type: "integer"}, "name": contracts.Text(), "recipients": {Type: "integer"},
+		}, "kind", "id", "name", "recipients")},
 	}
 }
 
 func (s *Service) previewDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "notification.preview.read", Version: version, Title: "Preview recipients",
+		Discovery: contracts.Discovery{Keywords: []string{"预览接收人", "通知接收人数", "预览通知对象", "通知接收范围", "通知草稿的接收人", "站内信接收人数", "发送提醒的范围"}},
+		Name:      "notification.preview.read", Version: version, Title: "Preview recipients",
 		Description: "Count the recipients of a target list without sending anything. Rejects targets the caller may not address.",
 		Domain:      "notification", Entity: "notification", Permission: "notifications:send",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
@@ -101,7 +109,8 @@ func (s *Service) previewDefinition() contracts.Definition {
 
 func (s *Service) sendDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "notification.send", Version: version, Title: "Send an announcement",
+		Discovery: contracts.Discovery{Keywords: []string{"发通知", "发公告", "群发通知", "通知成员", "发送公告", "推送通知"}},
+		Name:      "notification.send", Version: version, Title: "Send an announcement",
 		Description: "Send an in-app announcement, optionally duplicated by email, to the given audiences. Emits notification.sent.",
 		Domain:      "notification", Entity: "announcement", Permission: "notifications:send",
 		Entities: []string{"announcement", "file", "notification_delivery"},
@@ -120,38 +129,28 @@ func (s *Service) sendDefinition() contracts.Definition {
 			"email":     contracts.Bool(),
 			"clientKey": contracts.Str(0, 64),
 		}, "targets", "title", "markdown"),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"id": {Type: "integer"}, "title": {Type: "string"},
-			"recipientCount": {Type: "integer"}, "createdAt": {Type: "string"},
-		}, "id", "title", "recipientCount", "createdAt"),
-		// The body is not logged: it may contain personal data.
+		Output:   sentMessageSchema(),
 		Loggable: []string{"title", "targets", "fileIds", "email"},
 	}
 }
 
 func (s *Service) sentDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "notification.sent.read", Version: version, Title: "List sent announcements",
+		Discovery: contracts.Discovery{Keywords: []string{"已发公告", "发出的通知", "发过的公告", "发送历史"}},
+		Name:      "notification.sent.read", Version: version, Title: "List sent announcements",
 		Description: "List the announcements the caller has sent, newest first, with recipient counts and attachments.",
 		Domain:      "notification", Entity: "announcement", Permission: "notifications:send",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:notification.sent", Tags: []string{"notification", "read"},
-		Input: contracts.Object(map[string]*contracts.Schema{}),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"messages": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
-				"id": {Type: "integer"}, "title": {Type: "string"}, "recipientCount": {Type: "integer"},
-				"createdAt": {Type: "string"},
-				"attachments": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
-					"id": {Type: "integer"}, "name": {Type: "string"}, "mime": {Type: "string"},
-				}, "id", "name", "mime")},
-			}, "id", "title", "recipientCount", "createdAt")},
-		}),
+		Input:  contracts.Object(map[string]*contracts.Schema{}),
+		Output: &contracts.Schema{Type: "array", Items: sentMessageSchema()},
 	}
 }
 
 func (s *Service) attachmentDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "notification.attachment.read", Version: version, Title: "Read an announcement attachment",
+		Discovery: contracts.Discovery{Keywords: []string{"公告附件", "通知附件"}},
+		Name:      "notification.attachment.read", Version: version, Title: "Read an announcement attachment",
 		Description: "Return one attachment of a message the caller received, as base64 with its name and mime type.",
 		Domain:      "notification", Entity: "notification", Permission: "notifications:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
@@ -160,7 +159,9 @@ func (s *Service) attachmentDefinition() contracts.Definition {
 			"id":     resourceIDSchema(),
 			"fileId": resourceIDSchema(),
 		}, "id", "fileId"),
-		Output:   fileNameSchema(),
+		Output: contracts.Object(map[string]*contracts.Schema{
+			"name": contracts.Text(), "mime": contracts.Text(), "content": contracts.Text(),
+		}, "name", "mime", "content"),
 		Loggable: []string{"id", "fileId"},
 	}
 }
@@ -172,29 +173,22 @@ func (s *Service) messageDefinition() contracts.Definition {
 		Domain:      "notification", Entity: "notification", Permission: "notifications:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:notification.message", Tags: []string{"notification", "read"},
-		Input: contracts.Object(map[string]*contracts.Schema{"id": resourceIDSchema()}, "id"),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"message": messageSchema(),
-			"attachments": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
-				"id": {Type: "integer"}, "name": {Type: "string"}, "mime": {Type: "string"},
-			}, "id", "name", "mime")},
-		}, "message"),
+		Input:    contracts.Object(map[string]*contracts.Schema{"id": resourceIDSchema()}, "id"),
+		Output:   messageSchema(),
 		Loggable: []string{"id"},
 	}
 }
 
 func (s *Service) inboxDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "notification.inbox.read", Version: version, Title: "Read my inbox",
-		Description: "Read the caller's own in-app notifications, newest first, with the unread count.",
+		Discovery: contracts.Discovery{Keywords: []string{"收到通知", "系统通知", "未读通知", "站内信", "消息中心"}},
+		Name:      "notification.inbox.read", Version: version, Title: "Read my inbox",
+		Description: "Read the caller's own in-app notifications, newest first, including each message's read status.",
 		Domain:      "notification", Entity: "notification",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:notification.inbox", Tags: []string{"notification", "read", "agent"},
-		Input: contracts.Object(map[string]*contracts.Schema{}),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"unread":   {Type: "integer"},
-			"messages": {Type: "array", Items: messageSchema()},
-		}),
+		Input:  contracts.Object(map[string]*contracts.Schema{}),
+		Output: &contracts.Schema{Type: "array", Items: messageSchema()},
 	}
 }
 
@@ -217,19 +211,18 @@ func (s *Service) markReadDefinition() contracts.Definition {
 
 func (s *Service) deliveriesDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "notification.delivery.read", Version: version, Title: "List email deliveries",
+		Discovery: contracts.Discovery{Keywords: []string{"公告投递", "通知投递", "投递状态"}},
+		Name:      "notification.delivery.read", Version: version, Title: "List email deliveries",
 		Description: "List the email delivery attempts of the tenant with their status, attempt count and error code.",
 		Domain:      "notification", Entity: "notification_delivery", Permission: "notifications:send",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:notification.deliveries", Tags: []string{"notification", "read"},
 		Input: contracts.Object(map[string]*contracts.Schema{}),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"deliveries": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
-				"id": {Type: "integer"}, "messageId": {Type: "integer"}, "channel": {Type: "string"},
-				"status": {Type: "string"}, "attempts": {Type: "integer"},
-				"errorCode": {Type: "string"}, "createdAt": {Type: "string"},
-			}, "id", "messageId", "channel", "status", "attempts", "createdAt")},
-		}),
+		Output: &contracts.Schema{Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
+			"id": {Type: "integer"}, "title": contracts.Text(), "recipientName": contracts.Text(),
+			"messageId": {Type: "integer"}, "channel": contracts.Text(), "status": contracts.Text(),
+			"attempts": {Type: "integer"}, "errorCode": contracts.Text(), "createdAt": contracts.Text(), "nextAttemptAt": contracts.Text(),
+		}, "id", "title", "recipientName", "messageId", "channel", "status", "attempts", "errorCode", "createdAt", "nextAttemptAt")},
 	}
 }
 
@@ -330,7 +323,11 @@ func (s *Service) readAttachment(ctx context.Context, in contracts.Input) (contr
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	return contracts.Output{Data: out, Summary: fmt.Sprintf("file=%d", payload.FileID)}, nil
+	summary := fmt.Sprintf("file=%d", payload.FileID)
+	if in["contentPage"] != nil {
+		return files.ContentPage(in, out.Content, map[string]any{"name": out.Name, "mime": out.Mime}, summary)
+	}
+	return contracts.Output{Data: out, Summary: summary}, nil
 }
 
 func (s *Service) readMessage(ctx context.Context, in contracts.Input) (contracts.Output, error) {

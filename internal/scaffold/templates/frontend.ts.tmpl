@@ -1,0 +1,13 @@
+import type { FrontendPlugin } from "@/app/plugins/registry";
+import en from "@/i18n/locales/en/{{.Module}}.json";
+import zhCN from "@/i18n/locales/zh-CN/{{.Module}}.json";
+
+export const {{.Module}}FrontendPlugin: FrontendPlugin = {
+  id: "{{.Plugin.ID}}",
+  routes: [],
+  menus: [],
+  translations: {
+    en: { "{{.Module}}": en },
+    "zh-CN": { "{{.Module}}": zhCN },
+  },
+};

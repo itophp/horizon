@@ -6,6 +6,7 @@ package deployment
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,8 +17,10 @@ import (
 	"horizon/applications/knowledge"
 	"horizon/applications/mail"
 	"horizon/applications/projects"
+	"horizon/deployment/generated"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/plugin"
 	workflow "horizon/foundation/kernel/workflow/spec"
 	"horizon/foundation/runtime/app"
@@ -44,6 +47,7 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 	}
 	signIns, defaultSignIn := applicationSignIns(plugins)
 	registration := app.Registration{
+		ToolLabels:         generated.ToolLabels,
 		Plugins:            plugins,
 		Applications:       []ar.ApplicationV2{app.CapabilityRuntimeApplication()},
 		SignInApplications: signIns,
@@ -57,12 +61,18 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 
 		// Application-domain wiring for platform services; see the
 		// Registration field docs. The names are deployment composition data.
-		MemoryActivityPages:    []string{"projects"},
-		MemoryProjectWrite:     "project.update",
-		MemoryProjectAuthority: "project.get@1.0.0",
+		MemoryActivityPages: []string{"projects"},
 		MemoryEntityScopes: []app.MemoryEntityScope{{
 			Resource: "example_record", Permission: "example.record.get", AggregateType: "example_record", Authority: "example.record.get@1.0.0",
 		}},
+	}
+	// Memory scopes use platform policy groups, with queries and authority
+	// supplied only by installed application code. Runtime and offline tools
+	// consume the same assembled entries.
+	for _, instance := range plugins.Plugins() {
+		if scope, ok := instance.(interface{ MemoryEntries() []registry.Entry }); ok {
+			registration.Entries = append(registration.Entries, scope.MemoryEntries()...)
+		}
 	}
 	if err := ValidatePageLayouts(app.RuntimeContributions(registration)); err != nil {
 		panic(err)
@@ -186,7 +196,17 @@ func WorkflowDefinitions() []workflow.Definition {
 }
 
 // GraphDefinitions is the shared deployment graph catalog for offline tools.
-func GraphDefinitions() []workflow.GraphDefinition { return example.Graphs() }
+func GraphDefinitions() []workflow.GraphDefinition { return Register(nil).Graphs }
+
+// ValidateWorkflow checks offline candidates against the same registration as the workers.
+func ValidateWorkflow(d workflow.Definition) error {
+	registration := Register(nil)
+	catalog := registry.New((app.CapabilityModules{Registration: registration}).Entries())
+	if err := catalog.Err(); err != nil {
+		return fmt.Errorf("capability registry: %w", err)
+	}
+	return d.ValidateWithGraphs(catalog, registration.Graphs)
+}
 
 // ProvisionIdentityTenant initializes the identity application's records within
 // IAM's tenant provisioning transaction. The schema provisions the organization

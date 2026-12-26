@@ -7,6 +7,7 @@ import (
 
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 )
 
 // Service is the authorized facade over the knowledge store. Retrieval itself is
@@ -23,9 +24,9 @@ type Document struct {
 	CreatedAt string `json:"createdAt"`
 }
 
-// Ingest stores one document. It requires knowledge:create because whatever is
+// ingest stores one document. It requires knowledge.create because whatever is
 // written here becomes material every grounded answer may cite.
-func (s *Service) Ingest(ctx context.Context, title, content string) (int64, error) {
+func (s *Service) ingest(ctx context.Context, q *dbgen.Queries, title, content string) (int64, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return 0, governance.Problem("unauthenticated")
@@ -47,7 +48,9 @@ func (s *Service) Ingest(ctx context.Context, title, content string) (int64, err
 	if s == nil || s.Store == nil || s.Store.Q == nil {
 		return 0, governance.Problem("unavailable")
 	}
-	return s.Store.Index(ctx, p, title, "manual", content)
+	store := *s.Store
+	store.Q = q
+	return store.Index(ctx, p, title, "manual", content)
 }
 
 // Documents lists indexed documents for the tenant.

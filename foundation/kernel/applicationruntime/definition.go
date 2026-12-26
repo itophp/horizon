@@ -68,3 +68,31 @@ type DefinitionMergeReport struct {
 	TargetDigest string   `json:"targetDigest"`
 	Conflicts    []string `json:"conflicts"`
 }
+
+// DefinitionReceipt separates historical validation from the mutable head.
+// It contains no checkpoint bodies, model text or application definitions.
+type DefinitionReceipt struct {
+	RunID             int64              `json:"runId"`
+	Target            string             `json:"target"`
+	Status            string             `json:"status"`
+	Diagnostic        string             `json:"diagnostic"`
+	Validation        string             `json:"validation"`
+	ApplicationID     string             `json:"applicationId"`
+	Version           string             `json:"version"`
+	Digest            string             `json:"digest"`
+	ParentVersion     string             `json:"parentVersion"`
+	Revision          int64              `json:"revision"`
+	IsCurrentProposal bool               `json:"isCurrentProposal"`
+	PublishedVersion  string             `json:"publishedVersion"`
+	Enabled           bool               `json:"enabled"`
+	Changes           []DefinitionImpact `json:"changes"`
+	Additions         []DefinitionImpact `json:"additions"`
+	Bindings          []DesignBinding    `json:"bindings"`
+}
+
+type DesignBinding struct {
+	Ref        string `json:"ref"`
+	Permission string `json:"permission"`
+	ReadOnly   bool   `json:"readOnly"`
+	Available  bool   `json:"available"`
+}

@@ -26,6 +26,7 @@ import (
 const CookieName = "baseline_session"
 
 type Service struct {
+	taskCompletion                  TaskCompletion
 	repo                            *Repository
 	SecureCookies                   bool
 	Policies                        PolicyProvider
@@ -35,6 +36,7 @@ type Service struct {
 	pluginConfigured                bool
 	capabilityPermissions           []*genidentity.PermissionDefinition
 	capabilityDefinitions           []contracts.Definition
+	explicitGrants                  map[string]bool
 	platformOperators               map[string]bool
 	resourceAttributes              map[string]ResourceAttributeProvider
 	authorizationCatalog            *registry.Registry

@@ -16,6 +16,7 @@ func projectTaskBriefEntity() contracts.Entity {
 		Attributes: []contracts.Attribute{
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "tenantId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
+			{Name: "assignmentRevision", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "taskId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
 			{Name: "runId", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true,
 				Description: "AI run that produced the brief, 0 when unknown."},

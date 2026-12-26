@@ -259,6 +259,10 @@ func (e *Engine) stepBody(ctx context.Context, s Step, values map[string]any, it
 		}
 	}
 	origin := contracts.OriginWorkflow
+	if iteration == 0 && !state.AgentTools {
+		state.fixedStep = s.ID
+		ctx = context.WithValue(ctx, executionKey{}, state)
+	}
 	if state.AgentTools {
 		origin = contracts.OriginAgent
 	}

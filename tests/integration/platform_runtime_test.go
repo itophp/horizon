@@ -31,8 +31,9 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	routes := map[string]string{
-		"system-settings": "/settings", "ai-settings": "/ai-settings", "personal-preferences": "/preferences", "agent-collaboration": "/mcp",
+	routes := map[string][]string{
+		"system-settings": {"/settings", "/ai-settings"}, "ai-settings": {"/ai-settings"},
+		"personal-preferences": {"/preferences"}, "agent-collaboration": {"/mcp"},
 	}
 	protocol := func(client iamClient, id string) map[string]any {
 		t.Helper()
@@ -43,9 +44,8 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 	for _, tenant := range []string{existing, fresh} {
 		handler := newHandler(tenant)
 		root := loginTenantIAM(t, handler, tenant, tenant)
-		for id, route := range routes {
+		for id, expected := range routes {
 			pages := protocol(root, id)["pages"].([]any)
-			expected := []string{route}
 			if len(pages) != len(expected) {
 				t.Fatalf("%s %s returned %d pages, want %d", tenant, id, len(pages), len(expected))
 			}

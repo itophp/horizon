@@ -90,7 +90,8 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 		}
 		return dispatcher.AgentDefinitionsFor(ctx, refs)
 	}
-	entries := (app.CapabilityModules{Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, OutboundMCP: outboundMCP, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule, Navigation: navigationModule, AgentTools: agentTools}).Entries()
+	tasks := &harness.TaskModule{Core: core}
+	entries := (app.CapabilityModules{Tasks: tasks, Runtime: runtimeModule, Automation: automationModule, Registration: registration, Core: core, MCP: mcpService, OutboundMCP: outboundMCP, Orchestration: orchestrator, Documents: documents, Knowledge: knowledgeService, Memory: memoryModule, Navigation: navigationModule, AgentTools: agentTools}).Entries()
 	catalog := registry.New(entries)
 	if err := catalog.Err(); err != nil {
 		panic("capability catalog is invalid: " + err.Error())
@@ -119,10 +120,6 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	for _, attach := range registration.AttachGateway {
 		attach(dispatcher)
 	}
-	memorysystem.RegisterActivityPages(registration.MemoryActivityPages...)
-	if registration.MemoryProjectWrite != "" {
-		memoryModule.AttachProjectWritePermission(registration.MemoryProjectWrite)
-	}
 	for _, scope := range registration.MemoryEntityScopes {
 		resource, permission, aggregate := scope.Resource, scope.Permission, scope.AggregateType
 		name, version := splitCapabilityReference(scope.Authority)
@@ -140,22 +137,6 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 				}
 				return nil
 			}})
-	}
-	if registration.MemoryProjectAuthority != "" {
-		name, version := splitCapabilityReference(registration.MemoryProjectAuthority)
-		memoryModule.AttachProjectAuthority(func(ctx context.Context, projectID int64) error {
-			result, err := dispatcher.Invoke(ctx, gateway.Request{Name: name, Version: version, Input: contracts.Input{"id": projectID}, Origin: contracts.OriginCapability})
-			if err != nil {
-				return err
-			}
-			if result.Status != contracts.StatusSucceeded {
-				if result.ErrorCode == "" {
-					return contracts.Problem("unavailable")
-				}
-				return result.Problem()
-			}
-			return nil
-		})
 	}
 
 	core.Identity.AttachAnalyticsGateway(func(ctx context.Context, name, version string, input contracts.Input) (*contracts.Result, error) {
@@ -187,6 +168,8 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 		}
 	}
 	mcpService.AttachGateway(dispatcher)
+	tasks.Catalog, tasks.Gateway = catalog, dispatcher
+	core.Identity.SetTaskCompletion(tasks.Complete)
 	agentService := harness.New(core, catalog, dispatcher, runs, auditStore, documents)
 	agentService.ToolProvider = outbound.AgentTools
 	runtimeModule.GenerateAI = agentService.GenerateRuntimeAI
@@ -199,20 +182,34 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	orchestrator.AgentModel = agentService.WorkflowModel
 	engine := triggers.NewEngine(triggers.NewStore(core.Pool), hub, agentService, core.Identity)
 	relay := outbox.NewRelay(core.Pool, hub)
+	var deliveries *triggers.Queue
+	if registration.Delivery != nil {
+		queue, err := triggers.NewQueue(*registration.Delivery, core.Pool, core.Identity, agentService, documents)
+		if err != nil {
+			panic(err)
+		}
+		deliveries = queue
+		hub.Subscribe(queue.Wake)
+		relay = outbox.NewDurableRelay(core.Pool, hub, triggers.Registrar{})
+	}
 	memoryConsumer := memorysystem.NewConsumer(core.Pool)
 
 	capabilityhttp.Mount(mux, capabilityhttp.New(gencapability.NewEndpoints(newCapability(dispatcher, catalog)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
 	aihttp.Mount(mux, aihttp.New(genai.NewEndpoints(newAI(agentService)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
-	assistanthttp.Mount(mux, assistanthttp.New(genassistant.NewEndpoints(newAssistant(assistantservice.New(core), agentService, knowledgeService)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
+	assistanthttp.Mount(mux, assistanthttp.New(genassistant.NewEndpoints(newAssistant(assistantservice.New(core), agentService, dispatcher)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
 
 	workers := append(app.PlatformWorkers(core), registration.Workers...)
 	var once sync.Once
 	return func(ctx context.Context) {
 		once.Do(func() {
 			engine.Start(ctx)
+			if deliveries != nil {
+				deliveries.Run(ctx)
+			}
 			for _, worker := range workers {
 				go worker(ctx, dispatcher, agentService)
 			}
+			go agentService.RunTaskResumptions(ctx)
 			go orchestrator.Run(ctx)
 			go relay.Run(ctx)
 			go core.Identity.RunBindingReconciliation(ctx)

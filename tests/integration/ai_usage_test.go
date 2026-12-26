@@ -62,6 +62,14 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 		checkSucceeded(t, response)
 		return decodeData[map[string]any](t, response)
 	}
+	for action, field := range map[string]string{"get": "id", "options": "field"} {
+		response := root.invoke(t, "ai.usage."+action, filter, true)
+		checkStatus(t, response, http.StatusBadRequest)
+		missing := decodeBody[gencapability.IAMProblem](t, response)
+		if missing.Code != "invalid" || missing.Issue == nil || missing.Issue.Reason != "required" || missing.Issue.Field == nil || *missing.Issue.Field != "input."+field {
+			t.Fatalf("missing %s in %s: %s", field, action, response.Body)
+		}
+	}
 	summary := call(root, "summary", nil)
 	current := summary["current"].(map[string]any)
 	if current["totalTokens"] != float64(18) || current["requests"] != float64(1) || current["runs"] != float64(1) || current["reported"] != float64(1) {

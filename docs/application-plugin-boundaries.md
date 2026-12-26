@@ -207,7 +207,7 @@ Runtime V3 组件的服务端契约由插件调用 `applicationruntime.RegisterU
 | 业务设置 | manifest `settings` 声明，governance 经 `RegisterDefinitions` 聚合；内核无业务键。 |
 | 业务工作流/图 | 由插件 `Workflows()`/`Graphs()` 贡献，内核只保留类型、校验与通用构造器。 |
 | 内存实体作用域 | 部署经 `MemoryEntityScopes` 注入资源、权限与存在性校验能力。 |
-| 记忆页面白名单/项目写权限 | 部署注入，内核不硬编码业务页面与权限名。 |
+| 记忆页面与项目作用域 | 部署为每个实例注入可采集页面。[项目应用](../applications/projects/memory.go)贡献作用域能力与[查询](../applications/projects/query/memory.sql)，通过 `MemoryEntries()` 注册并复用平台记忆策略组。 |
 | Runtime 页面业务区块 | 迁回所属应用（示例应用 playground）；控制台只保留平台视角。 |
 | 可信 UI 组件 | 插件注册（`RegisterUIContracts`），内核无业务组件名。 |
 | 文件用途 | 插件声明 purpose，Files 合并可信用途。 |

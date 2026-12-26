@@ -314,3 +314,31 @@ func TestRegisterEntitiesKeepsMultiEntityCapabilitiesReachable(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscoverNewestEligibleVersion(t *testing.T) {
+	older := definition("example.record.read", "1.9.0")
+	newer := definition(older.Name, "1.10.0")
+	newer.Permission = "example:read"
+	r := New([]Entry{{Definition: older, Handler: handler()}, {Definition: newer, Handler: handler()}})
+	for _, discover := range []func(contracts.Caller) []contracts.Definition{r.Discover, r.DiscoverAutomated} {
+		got := discover(contracts.Caller{Grants: []string{older.Name}})
+		if len(got) != 1 || got[0].Key() != newer.Key() {
+			t.Fatalf("expected %s, got %v", newer.Key(), got)
+		}
+		if len(discover(contracts.Caller{})) != 0 {
+			t.Fatal("discovery must not downgrade after permission denial")
+		}
+	}
+}
+
+func TestUnboundCapabilityHasNoEmptyResource(t *testing.T) {
+	d := definition("example.parse", "1.0.0")
+	d.Entity = ""
+	r := New([]Entry{{Definition: d, Handler: handler()}})
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.UndeclaredEntities()) != 0 || len(r.All()[0].Reads) != 0 {
+		t.Fatal("empty entity name appeared as an undeclared resource")
+	}
+}

@@ -19,6 +19,8 @@ import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { ErrorBanner, errorText } from "@/features/identity/shared";
 import { capabilityLabel } from "@/lib/capability";
 import { useAiKey } from "./shared";
+import { AssistantMarkdown } from "./assistant-markdown";
+import { taskReady, TaskTimeline, useTaskDetail } from "./task-inbox";
 
 type ApprovalResult = Pick<
   CapabilityResult,
@@ -220,6 +222,36 @@ function ApprovalReceipt({
   );
 }
 
+// Localize a terminal choice only when this continuation carries its own
+// matching Gateway receipt. A model message alone never creates a receipt.
+export function RunAnswer({ run, content }: { run?: AIRun; content: string }) {
+  const { t } = useTranslation("ai");
+  if (run && approvalParentId(run) && run.answer === content) {
+    const receipt = run.invocations.find(
+      (call) =>
+        call.origin === "agent" &&
+        call.causationId === "run:" + run.id &&
+        content === call.capability + "@" + call.version + " · " + call.status,
+    );
+    if (
+      receipt?.status === "succeeded" &&
+      run.status === "completed" &&
+      !receipt.approvalId
+    ) {
+      return (
+        <ApprovalReceipt
+          reference={receipt}
+          outcome={fromInvocation(receipt)}
+        />
+      );
+    }
+    if (receipt?.status === "awaiting_approval" && receipt.approvalId) {
+      return <p>{t("handoff.state.awaiting_approval")}</p>;
+    }
+  }
+  return <AssistantMarkdown content={content} />;
+}
+
 export function ApprovalResultMessages({
   run,
   followUp,
@@ -242,12 +274,17 @@ export function ApprovalResultMessages({
   const outcomes = invocations.map((invocation, index) =>
     currentResult(invocation, results[index]?.data),
   );
+  const handoff = run?.invocations?.some(
+    (item) =>
+      item.capability === "ai.task.request" && item.status === "succeeded",
+  );
+  const task = useTaskDetail(handoff ? run?.id : undefined);
   const key = useAiKey("approval-continuation", run?.id ?? 0);
   const enabled = Boolean(
     onContinuation &&
     run?.origin === "human-ui" &&
     run.status !== "running" &&
-    invocations.length > 0 &&
+    (handoff ? taskReady(task.data) : invocations.length > 0) &&
     outcomes.every((outcome) => settled(outcome?.status)) &&
     (!followUp || followUp.status === "running"),
   );
@@ -262,8 +299,7 @@ export function ApprovalResultMessages({
     enabled,
     staleTime: Infinity,
     refetchInterval: (query) =>
-      query.state.status === "success" &&
-      (!query.state.data || query.state.data.status === "running")
+      query.state.status === "success" && query.state.data?.status === "running"
         ? 2500
         : false,
     retry: false,
@@ -275,6 +311,10 @@ export function ApprovalResultMessages({
 
   return (
     <>
+      {handoff && task.error && (
+        <ErrorBanner error={task.error} onRetry={() => void task.refetch()} />
+      )}
+      {handoff && task.data && <TaskTimeline task={task.data} inline />}
       {invocations.map((invocation, index) => (
         <ApprovalReceipt
           key={invocation.invocationId}
@@ -290,7 +330,7 @@ export function ApprovalResultMessages({
       )}
       {enabled &&
         !continuation.isError &&
-        (!next || next.status === "running") && (
+        (continuation.isPending || next?.status === "running") && (
           <div
             role="status"
             className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"

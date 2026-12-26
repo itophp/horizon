@@ -46,6 +46,7 @@ var anonymousKeyPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]
 // Request is one invocation request. Security fields are not part of it: the
 // principal comes from the trusted context, the origin from the adapter.
 type Request struct {
+	decision            *approvalDecision
 	executionBinding    contracts.ExecutionBinding
 	authorizationOrigin contracts.Origin
 	authorization       *identity.AuthorizationDecision
@@ -281,6 +282,10 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		g.observeDenied(ctx, p, request, definition.Name, "policy")
 		return nil, contracts.Problem(decision.Code)
 	}
+	if request.Origin == contracts.OriginAgent && !agentSessionAvailable(p, definition, decision.Approval, request.secureSession != "") {
+		g.observeDenied(ctx, p, request, definition.Name, "session")
+		return nil, contracts.Problem("forbidden")
+	}
 	if request.secureSession != "" && decision.Approval != contracts.ApprovalConfirm {
 		return nil, contracts.Problem("forbidden")
 	}
@@ -288,19 +293,8 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		return nil, contracts.Problem("forbidden")
 	}
 	if decision.Approval != contracts.ApprovalAuto {
-		// Reuse the open card for the same reviewed payload instead of booking a
-		// second invocation that could never be resumed.
-		if existing, e := dbgen.New(g.pool).CapPendingApprovalFor(ctx, dbgen.CapPendingApprovalForParams{
-			TenantID: p.TenantID, Capability: definition.Name,
-			AccountID: p.Account.ID, ArgumentsDigest: digest, ActionKey: approvalActionKey(request),
-			IdentityBindingID:   p.IdentityBindingID,
-			MachineCredentialID: p.MachineCredentialID(),
-			AgentDelegationID:   p.AgentDelegationID(),
-		}); e == nil {
-			return &contracts.Result{
-				InvocationID: existing.InvocationID, Status: contracts.StatusAwaitingApproval,
-				ApprovalID: existing.ID, TraceID: existing.TraceID, EventIDs: []string{},
-			}, nil
+		if existing, err := g.pendingApproval(ctx, p, definition, request, digest); err != nil || existing != nil {
+			return existing, err
 		}
 	}
 	if selection != nil {
@@ -347,7 +341,7 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		}
 		return result, e
 	}
-	return g.run(ctx, p, entry, request, invocationID, traceID, digest, redacted, false)
+	return g.run(ctx, p, entry, request, invocationID, traceID, digest, redacted)
 }
 
 func (g *Gateway) validateRequest(request *Request) error {
@@ -382,7 +376,9 @@ func (g *Gateway) validateRequest(request *Request) error {
 
 // replay returns a stored idempotent outcome.
 func (g *Gateway) replay(ctx context.Context, p *identity.Principal, definition contracts.Definition, key string, digest string) (*contracts.Result, bool, error) {
-	row, err := dbgen.New(g.pool).CapFindIdempotent(ctx, dbgen.CapFindIdempotentParams{TenantID: p.TenantID, Capability: definition.Name, IdempotencyKey: key})
+	q := dbgen.New(g.pool)
+	lookup := dbgen.CapFindIdempotentParams{TenantID: p.TenantID, Capability: definition.Name, IdempotencyKey: key}
+	row, err := q.CapFindIdempotent(ctx, lookup)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -396,6 +392,15 @@ func (g *Gateway) replay(ctx context.Context, p *identity.Principal, definition 
 	if row.MembershipRevokedSinceInvocation {
 		return nil, true, contracts.Problem("forbidden")
 	}
+	if contracts.Status(row.Status) == contracts.StatusAwaitingApproval {
+		if err := g.approvals.Expire(ctx, p.TenantID); err != nil {
+			return nil, true, err
+		}
+		row, err = q.CapFindIdempotent(ctx, lookup)
+		if err != nil {
+			return nil, true, err
+		}
+	}
 	result := &contracts.Result{
 		InvocationID: row.InvocationID, TraceID: row.TraceID, ApprovalID: row.ApprovalID,
 		Status: contracts.Status(row.Status), Replayed: true,
@@ -404,7 +409,9 @@ func (g *Gateway) replay(ctx context.Context, p *identity.Principal, definition 
 	case contracts.StatusSucceeded:
 		stored := storedResult{}
 		if len(row.Result) > 0 {
-			_ = json.Unmarshal(row.Result, &stored)
+			if err := json.Unmarshal(row.Result, &stored); err != nil {
+				return nil, true, err
+			}
 		}
 		if !definition.TransientResult && !p.IsAnonymous() {
 			result.Data, err = projectOutput(p, definition, stored.Data)
@@ -462,6 +469,21 @@ func isConflict(err error) bool {
 	return errors.As(err, &coded) && coded.Code == "conflict"
 }
 
+func (g *Gateway) pendingApproval(ctx context.Context, p *identity.Principal, d contracts.Definition, r Request, digest string) (*contracts.Result, error) {
+	row, err := dbgen.New(g.pool).CapPendingApprovalFor(ctx, dbgen.CapPendingApprovalForParams{
+		TenantID: p.TenantID, Capability: d.Name, CapabilityVersion: d.Version,
+		AccountID: p.Account.ID, ArgumentsDigest: digest, ActionKey: approvalActionKey(r),
+		IdentityBindingID: p.IdentityBindingID, MachineCredentialID: p.MachineCredentialID(), AgentDelegationID: p.AgentDelegationID(),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &contracts.Result{InvocationID: row.InvocationID, Status: contracts.StatusAwaitingApproval, ApprovalID: row.ID, TraceID: row.TraceID, EventIDs: []string{}}, nil
+}
+
 // requestApproval books the invocation and the confirmation card in one
 // transaction, so a pending call never exists without its approval.
 func (g *Gateway) requestApproval(ctx context.Context, p *identity.Principal, entry registry.Entry, request Request, invocationID, traceID, digest string, redacted json.RawMessage, kind contracts.Approval) (*contracts.Result, error) {
@@ -487,29 +509,11 @@ func (g *Gateway) requestApproval(ctx context.Context, p *identity.Principal, en
 	if err = g.checkEntry(ctx, q, p, entry, request, true); err != nil {
 		return nil, err
 	}
-	if _, err = q.CapCreateInvocation(ctx, dbgen.CapCreateInvocationParams{
-		ActingOrganizationID: p.ActingOrganization.OrganizationID, ActorPortal: p.ActingOrganization.Portal,
-		TenantID: p.TenantID, AccountID: p.Account.ID,
-		IdentityBindingID:   p.IdentityBindingID,
-		MachineCredentialID: p.MachineCredentialID(),
-		AgentDelegationID:   p.AgentDelegationID(),
-		InvocationID:        invocationID, Capability: entry.Definition.Name, CapabilityVersion: entry.Definition.Version,
-		Origin: string(request.Origin), IdempotencyKey: request.IdempotencyKey,
-		Status: string(contracts.StatusAwaitingApproval), Input: redacted, InputDigest: digest,
-		CorrelationID: traceID, CausationID: request.CausationID, TriggerDepth: int32(request.TriggerDepth),
-		TraceID: traceID, ExecutionBinding: bindingJSON(request.executionBinding),
-	}); err != nil {
-		if isUnique(err) && request.IdempotencyKey != "" {
-			if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
-				return nil, rollbackErr
-			}
-			if replay, found, replayErr := g.replayWait(ctx, p, entry.Definition, request.IdempotencyKey, digest); replayErr != nil {
-				return nil, replayErr
-			} else if found {
-				return replay, nil
-			}
-		}
+	if err = q.CapExpireApprovals(ctx, p.TenantID); err != nil {
 		return nil, err
+	}
+	if replay, err := g.bookInvocation(ctx, tx, p, entry.Definition, request, invocationID, traceID, digest, redacted, contracts.StatusAwaitingApproval); err != nil || replay != nil {
+		return replay, err
 	}
 	refs, sourceErr := entrySources(entry, request.Input)
 	if sourceErr != nil {
@@ -526,14 +530,30 @@ func (g *Gateway) requestApproval(ctx context.Context, p *identity.Principal, en
 		Capability:        entry.Definition.Name, Version: entry.Definition.Version, InvocationID: invocationID,
 		Risk: string(entry.Definition.Risk), Kind: string(kind), Arguments: arguments, Digest: digest, ActionKey: approvalActionKey(request),
 	}, ApprovalTTL)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A competing booking won the pending-card index. Discard all our
+		// invocation records before looking up the winner under the same authority.
+		if err = tx.Rollback(ctx); err != nil {
+			return nil, err
+		}
+		existing, err := g.pendingApproval(ctx, p, entry.Definition, request, digest)
+		if err == nil && existing == nil {
+			return nil, contracts.Problem("conflict")
+		}
+		return existing, err
+	}
 	if err != nil {
 		return nil, err
 	}
-	if err = q.CapSetInvocationStatus(ctx, dbgen.CapSetInvocationStatusParams{
+	changed, err := q.CapSetInvocationStatus(ctx, dbgen.CapSetInvocationStatusParams{
 		TenantID: p.TenantID, InvocationID: invocationID,
 		Status: string(contracts.StatusAwaitingApproval), ApprovalID: approvalID,
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
+	}
+	if changed != 1 {
+		return nil, contracts.Problem("conflict")
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
@@ -589,38 +609,53 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 		}
 	}
 	if !card.ExpiresAt.IsZero() && g.now().After(card.ExpiresAt) {
-		_ = g.approvals.Expire(ctx, p.TenantID)
+		if err := g.approvals.Expire(ctx, p.TenantID); err != nil {
+			return nil, err
+		}
 		return nil, contracts.Problem("conflict")
 	}
 	secureInput, err := g.confirmSecureInput(card, p, approve, note, values)
 	if err != nil {
 		return nil, err
 	}
-	decided, err := g.approvals.Decide(ctx, p.TenantID, id, p.Account.ID, approve, strings.TrimSpace(note))
+	q := dbgen.New(g.pool)
+	trace, err := q.CapInvocationTrace(ctx, dbgen.CapInvocationTraceParams{TenantID: p.TenantID, InvocationID: card.InvocationID})
 	if err != nil {
 		return nil, err
 	}
-	if !decided {
-		return nil, contracts.Problem("conflict")
-	}
-	trace, err := dbgen.New(g.pool).CapInvocationTrace(ctx, dbgen.CapInvocationTraceParams{TenantID: p.TenantID, InvocationID: card.InvocationID})
-	if err != nil {
-		return nil, err
-	}
+	decision := &approvalDecision{id: id, reviewer: p.Account.ID, note: strings.TrimSpace(note)}
 	if !approve {
-		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusCancelled, nil, "rejected", 0)
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Rejected, "rejected")
+		decided, err := g.approvals.Decide(ctx, q, p.TenantID, id, decision.reviewer, false, decision.note)
+		if err != nil {
+			return nil, err
+		}
+		if !decided {
+			return nil, contracts.Problem("conflict")
+		}
 		return &contracts.Result{InvocationID: card.InvocationID, Status: contracts.StatusCancelled, ErrorCode: "rejected", TraceID: trace.TraceID, EventIDs: []string{}}, nil
+	}
+
+	// If authorization or validation changed while the card waited, record the
+	// approved but failed attempt atomically. A concurrent decision wins once.
+	fail := func(cause error) (*contracts.Result, error) {
+		if err := pgx.BeginFunc(ctx, g.pool, func(tx pgx.Tx) error {
+			queries := dbgen.New(tx)
+			decided, err := g.approvals.Decide(ctx, queries, p.TenantID, id, decision.reviewer, true, decision.note)
+			if err != nil || !decided {
+				return err
+			}
+			return finishFailure(ctx, queries, p.TenantID, card.InvocationID, cause, 0)
+		}); err != nil {
+			return nil, err
+		}
+		return nil, cause
 	}
 	entry, ok := g.registry.Resolve(card.Capability, card.Version)
 	if !ok {
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "unavailable")
-		return nil, contracts.Problem("unavailable")
+		return fail(contracts.Problem("unavailable"))
 	}
 	if entry.Definition.TransientResult && !entry.Definition.ReadOnly {
-		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "forbidden", 0)
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "forbidden")
-		return nil, contracts.Problem("forbidden")
+		return fail(contracts.Problem("forbidden"))
 	}
 	input := secureInput
 	if input == nil {
@@ -630,11 +665,7 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 		err = entry.Definition.Input.Validate(input)
 	}
 	if err != nil {
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "invalid")
-		if finishErr := g.finishFailure(ctx, p.TenantID, card.InvocationID, err, 0); finishErr != nil {
-			return nil, finishErr
-		}
-		return nil, err
+		return fail(err)
 	}
 	var requester *identity.Principal
 	if secureInput != nil {
@@ -645,62 +676,68 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 		requester, err = g.identity.PrincipalForBoundTask(ctx, p.TenantID, card.AccountID, card.IdentityBindingID)
 	}
 	if err != nil {
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "forbidden")
-		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "forbidden", 0)
-		return nil, contracts.Problem("forbidden")
+		return fail(contracts.Problem("forbidden"))
 	}
 	resumed := requestFrom(card, trace, input)
+	resumed.decision = decision
 	if secureInput == nil && resumed.authorizationOrigin == contracts.OriginAgent {
 		ctx = WithModelContext(ctx)
 	}
 	ctx, err = g.restoreOwnedWorkflowStep(ctx, requester, card.InvocationID, trace.CausationID)
 	if err == nil {
-		err = g.checkEntry(ctx, dbgen.New(g.pool), requester, entry, resumed, false)
+		err = g.checkEntry(ctx, q, requester, entry, resumed, false)
 	}
 	if err != nil {
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, contracts.Code(err))
-		if finishErr := g.finishFailure(ctx, p.TenantID, card.InvocationID, err, 0); finishErr != nil {
-			return nil, finishErr
-		}
-		return nil, err
+		return fail(err)
 	}
 	if err = checkInputAccess(requester, entry.Definition, input); err != nil {
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "forbidden")
-		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "forbidden", 0)
-		return nil, err
+		return fail(err)
 	}
 	if !requester.MayInvoke(entry.Definition) || !callerOf(requester).Allowed(entry.Definition.Authority()) {
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, "forbidden")
-		_ = g.finish(ctx, p.TenantID, card.InvocationID, contracts.StatusFailed, nil, "forbidden", 0)
-		return nil, contracts.Problem("forbidden")
+		return fail(contracts.Problem("forbidden"))
 	}
 	// A workflow cancelled while this card waited must not execute afterwards.
-	if runStatus, e := dbgen.New(g.pool).OrchRunForInvocation(ctx, dbgen.OrchRunForInvocationParams{TenantID: p.TenantID, AccountID: card.AccountID, InvocationID: card.InvocationID}); e == nil {
+	if runStatus, e := q.OrchRunForInvocation(ctx, dbgen.OrchRunForInvocationParams{TenantID: p.TenantID, AccountID: card.AccountID, InvocationID: card.InvocationID}); e == nil {
 		if runStatus != "running" && runStatus != "awaiting_approval" {
-			return nil, contracts.Problem("conflict")
+			return fail(contracts.Problem("conflict"))
 		}
 	} else if !errors.Is(e, pgx.ErrNoRows) {
 		return nil, e
 	}
-	result, err := g.run(identity.WithPrincipal(ctx, requester), requester, entry, resumed, card.InvocationID, trace.TraceID, card.Digest, nil, true)
+	result, err := g.run(identity.WithPrincipal(ctx, requester), requester, entry, resumed, card.InvocationID, trace.TraceID, card.Digest, nil)
 	if err != nil {
-		_ = g.approvals.Complete(ctx, p.TenantID, id, approval.Failed, contracts.Code(err))
-		return nil, err
+		return fail(err)
 	}
-	status := approval.Executed
-	if result.Status != contracts.StatusSucceeded && result.Status != contracts.StatusExecuting {
-		status = approval.Failed
-	}
-	_ = g.approvals.Complete(ctx, p.TenantID, id, status, result.ErrorCode)
 	if trace.MachineCredentialID != "" {
 		result.Data = nil
 	}
 	return result, nil
 }
 
+type approvalDecision struct {
+	id, reviewer int64
+	note         string
+}
+
+// resume must run in the same transaction as the invocation transition.
+func (g *Gateway) resume(ctx context.Context, q *dbgen.Queries, tenant, id string, decision *approvalDecision) error {
+	ok, err := g.approvals.Decide(ctx, q, tenant, decision.id, decision.reviewer, true, decision.note)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return contracts.Problem("conflict")
+	}
+	n, err := q.CapResumeInvocation(ctx, dbgen.CapResumeInvocationParams{TenantID: tenant, InvocationID: id})
+	if err == nil && n != 1 {
+		return contracts.Problem("conflict")
+	}
+	return err
+}
+
 func requestFrom(card *approval.Approval, trace dbgen.CapInvocationTraceRow, input contracts.Input) Request {
 	return Request{
-		Name: card.Capability, Version: card.Version, Input: input,
+		Name: card.Capability, Version: card.Version, Input: input, IdempotencyKey: trace.IdempotencyKey,
 		Origin: contracts.OriginApproval, CorrelationID: trace.TraceID,
 		authorizationOrigin: contracts.Origin(trace.Origin),
 		CausationID:         trace.CausationID, TriggerDepth: int(trace.TriggerDepth),
@@ -731,7 +768,7 @@ func (g *Gateway) AgentDefinitionsFor(ctx context.Context, refs []string) ([]con
 			continue
 		}
 		d := entry.Definition
-		if d.AllowsAnonymous() || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
+		if !registry.Discoverable(d, contracts.OriginAgent) {
 			continue
 		}
 		candidates = append(candidates, d)
@@ -743,6 +780,14 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
+	}
+	// An interactive session can contain temporary grants. Agents execute
+	// with formal grants, so discovery must use that same projection.
+	if agent && g.identity != nil && p.TokenHash != "" {
+		p, err = g.identity.PrincipalForSessionInvocation(ctx, p, false)
+		if err != nil {
+			return nil, err
+		}
 	}
 	disabled, err := g.disabledResources(ctx, p)
 	if err != nil {
@@ -765,7 +810,8 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 	availability := map[availabilityKey]bool{}
 	out := []contracts.Definition{}
 	for _, d := range definitions {
-		if disabled[d.Entity] || (agent && !g.allowsAgent(p, caller, d)) {
+		if !p.MayInvoke(d) || disabled[d.Entity] || (slices.Contains(d.Tags, identity.PlatformOperatorTag) && (g.identity == nil || !g.identity.IsPlatformOperator(p))) ||
+			(agent && !allowsAgent(ctx, p, caller, d)) {
 			continue
 		}
 		key := availabilityKey{d.Installation, d.Application, slices.Contains(d.Tags, contracts.OrganizationScopedTag)}
@@ -789,11 +835,33 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 	return out, nil
 }
 
-func (g *Gateway) allowsAgent(p *identity.Principal, caller contracts.Caller, d contracts.Definition) bool {
-	return !p.IsAnonymous() && !p.IsDedicatedWorker() && d.AllowsOrigin(contracts.OriginAgent) &&
-		!slices.Contains(d.Tags, "durable-system") &&
-		(!slices.Contains(d.Tags, identity.PlatformOperatorTag) || (g.identity != nil && g.identity.IsPlatformOperator(p))) &&
-		policy.Admit(d, caller, contracts.OriginAgent).Allowed
+// Approval resumption reconstructs the requester as a task principal.
+// Only an explicitly bound secure form preserves the original session.
+func agentSessionAvailable(p *identity.Principal, d contracts.Definition, approval contracts.Approval, secureForm bool) bool {
+	if !slices.Contains(d.Tags, contracts.TagSessionRequired) {
+		return true
+	}
+	return p.TokenHash != "" && (approval == contracts.ApprovalAuto || (approval == contracts.ApprovalConfirm && secureForm))
+}
+
+// Discovery must not advertise a call that always fails at the model boundary.
+// Optional protected fields are omitted from ModelInput, leaving the action usable.
+func allowsAgent(ctx context.Context, p *identity.Principal, caller contracts.Caller, d contracts.Definition) bool {
+	decision := policy.Admit(d, caller, contracts.OriginAgent)
+	if p.IsAnonymous() || p.IsDedicatedWorker() || !decision.Allowed || d.Output.HasConfidentialFields() ||
+		(d.TransientResult && !d.ReadOnly && decision.Approval != contracts.ApprovalAuto) {
+		return false
+	}
+	if !agentSessionAvailable(p, d, decision.Approval, supportsSecureInput(p, d)) {
+		return false
+	}
+	if !d.Input.NeedsConfidentialInput(contracts.Input{}) {
+		return true
+	}
+	// Configuration can list available secure forms before a task exists.
+	// An executing adapter must have a matching task and browser session.
+	task, running := CurrentTaskReference(ctx)
+	return supportsSecureInput(p, d) && (!running || secureTaskMatches(task, p, d))
 }
 
 // Entities is the metadata projection for the caller.

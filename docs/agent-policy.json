@@ -89,6 +89,10 @@
     "docs/application-feature-standards.md",
     "docs/agent-tooling.md",
     "docs/agent-workflow.md",
+    "docs/agent-capability-discovery.md",
+    "docs/agent-task-handoff-design.md",
+    "docs/agent-task-evaluation-design.md",
+    "docs/ai-native-p1-p2-implementation.md",
     "docs/testing.md",
     "docs/local-development.md",
     "docs/security.md",
@@ -138,6 +142,7 @@
     "rule-inventory": "check-rule-inventory",
     "change-scope": "check-change-scope",
     "badge-providers": "check-badge-providers",
+    "capability-coverage": "check-capability-coverage",
     "fast": "ci-fast",
     "integration": "test-integration",
     "security": "test-security",
@@ -174,6 +179,7 @@
         "Capability and engine decisions",
         "Schema sources and behavior evidence",
         "Existing capability discovery and reuse",
+        "Scaffold plan, new directory apply and source-bound verification",
         "Runtime configuration, code or hybrid selection",
         "Separate code and application configuration delivery",
         "Version default (handler or owned Workflow), optional execution plan and authorized Binding changes"
@@ -309,6 +315,8 @@
         "Personal token lifecycle",
         "Scoped application services",
         "Shared authorized capability discovery and published outbound MCP tools",
+        "Account MCP keeps its complete authorized directory when Agent tools load on demand",
+        "TestCapabilityChannelParity for web, interactive Agent and account MCP discovery, schema and execution",
         "Client onboarding",
         "E2E paused by default. Map with --dry-run and select one relevant spec per docs/testing.md"
       ],
@@ -329,7 +337,7 @@
       ],
       "tools": [
         "Capability contracts",
-        "Invocation gateway",
+        "Invocation gateway, idempotent receipts and approval recovery",
         "Transactional outbox",
         "Event hub",
         "AI trigger engine",
@@ -340,6 +348,7 @@
         "Separate business commit, event publication and consumer outcome"
       ],
       "gates": [
+        "capability-coverage",
         "rules",
         "generate",
         "generated",
@@ -379,9 +388,10 @@
         "Cross-platform local environment checks and Go/Vite processes",
         "Service readiness, status, redacted logs and JSON output",
         "Horizon CLI project initialization from a Git repository",
+        "scaffold plan/apply/verify and check-capability-coverage --json",
         "Horizon CLI project commands for generation, quality gates and CI"
       ],
-      "gates": ["rules", "change-scope", "workflows"]
+      "gates": ["capability-coverage", "rules", "change-scope", "workflows"]
     },
     {
       "id": "orchestration",
@@ -403,6 +413,11 @@
         "Eino ADK Runner",
         "Generated JSON Schema",
         "Shared capability catalog",
+        "Per-run discovery index, Runtime context, Eino tool_search, active tool checks and sealed browser resume",
+        "Owner-bound task inbox, verified human handoffs, expiring waits and tenant-scoped resumption",
+        "Opt-in durable event delivery, fenced trigger startup and reconciliation against the original run",
+        "go run ./cmd/ai-task-eval validate, run and compare for isolated controlled tasks and paired reports",
+        "Separate authorized retrieval, controlled task results and real provider metering",
         "Business human tasks versus risk approval",
         "Explicit engine selection and resume evidence",
         "Version default (handler or owned Workflow), optional execution plan and authorized Binding changes"
@@ -434,9 +449,16 @@
         "Published database definitions versus deployment baselines",
         "Application feature standards and registered workspace components",
         "Exact candidate validation, diff, isolated preview and human publication",
+        "Controlled authoring workflows, owner-bound receipts and independent runtime-design-zh-v1 evaluation",
         "Code gates only for affected source changes; configuration checks for online changes"
       ],
-      "gates": ["rules", "fast", "generated", "badge-providers"]
+      "gates": [
+        "capability-coverage",
+        "rules",
+        "fast",
+        "generated",
+        "badge-providers"
+      ]
     },
     {
       "id": "memory-integration",
@@ -453,6 +475,7 @@
       "tools": [
         "Independent collection, ingestion, retrieval and memory governance",
         "Source authorization, scope, freshness and correction",
+        "Application-owned project memory entries and scoped queries",
         "Gateway authorization and confidential exchanges",
         "Agent memory access only through implemented authorized interfaces"
       ],

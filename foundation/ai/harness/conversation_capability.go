@@ -60,6 +60,9 @@ func deleteConversation(ctx context.Context, tx pgx.Tx, in contracts.Input) (con
 		return contracts.Output{}, err
 	}
 	// Read run state in a fresh statement after acquiring the conversation lock.
+	if _, err = ownedConversation(ctx, q, p, sessionID); err != nil {
+		return contracts.Output{}, err
+	}
 	rows, err := q.AIDeleteConversation(ctx, dbgen.AIDeleteConversationParams{
 		TenantID: p.TenantID, AccountID: p.Account.ID, ID: id,
 	})

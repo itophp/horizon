@@ -1,4 +1,10 @@
 {
+  "ai_task_turn": {
+    "label": "Task continuation"
+  },
+  "ai_task_wait": {
+    "label": "Human task"
+  },
   "ai_conversation": {
     "label": "AI conversation"
   },
@@ -405,5 +411,28 @@
   },
   "mcp_connection_grant": {
     "label": "MCP connection grant"
+  },
+  "cap_event": {
+    "label": "Business event"
+  },
+  "cap_event_delivery": {
+    "label": "Event delivery",
+    "states": {
+      "pending": "Pending",
+      "leased": "Leased",
+      "retry": "Retry scheduled",
+      "completed": "Completed",
+      "quarantined": "Quarantined"
+    }
+  },
+  "ai_trigger_execution": {
+    "label": "AI trigger execution",
+    "states": {
+      "queued": "Queued",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "skipped": "Skipped"
+    }
   }
 }

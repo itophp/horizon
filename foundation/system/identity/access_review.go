@@ -65,7 +65,11 @@ func (s *Service) accessReviewEntries() []registry.Entry {
 		contracts.Object(map[string]*contracts.Schema{"id": id, "decision": {Type: "string", Enum: []string{"retain", "revoke"}}, "reason": contracts.Str(5, 500)}, "id", "decision", "reason"),
 		contracts.Object(map[string]*contracts.Schema{"id": id, "status": {Type: "string"}}, "id", "status"),
 		"id", "decision", "reason")
+	allowTaskHandoff(&decision)
 	decision.Entities = []string{reviewEntity, "tenant_membership", "context_role_grant"}
+	for _, d := range []*contracts.Definition{&list, &configure, &start, &decision} {
+		d.Tags = append(d.Tags, contracts.TagSessionRequired)
+	}
 	return []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.listAccessReviews}},
 		{Definition: configure, Handler: contracts.Handler{ExecuteTx: s.configureAccessReview}},
@@ -237,6 +241,9 @@ func (s *Service) decideAccessReview(ctx context.Context, tx pgx.Tx, input contr
 		NextStatus: status, ReviewerID: actor.Account.ID, Reason: strings.TrimSpace(request.Reason)})
 	if err != nil {
 		return contracts.Output{}, safe(err)
+	}
+	if err = s.completeTask(ctx, tx, input, "identity.review.decide", strconv.FormatInt(row.ID, 10)); err != nil {
+		return contracts.Output{}, err
 	}
 	return contracts.Output{Data: map[string]any{"id": row.ID, "status": status}, Events: []contracts.Event{{
 		Type: "identity.review.decided", AggregateType: reviewEntity, AggregateID: strconv.FormatInt(row.ID, 10),

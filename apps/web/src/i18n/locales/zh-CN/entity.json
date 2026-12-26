@@ -1,4 +1,10 @@
 {
+  "ai_task_turn": {
+    "label": "任务续跑"
+  },
+  "ai_task_wait": {
+    "label": "人工办理项"
+  },
   "ai_conversation": {
     "label": "AI 会话"
   },
@@ -405,5 +411,28 @@
   },
   "mcp_connection_grant": {
     "label": "MCP 连接授权"
+  },
+  "cap_event": {
+    "label": "业务事件"
+  },
+  "cap_event_delivery": {
+    "label": "事件投递",
+    "states": {
+      "pending": "待处理",
+      "leased": "处理中",
+      "retry": "等待重试",
+      "completed": "已完成",
+      "quarantined": "已隔离"
+    }
+  },
+  "ai_trigger_execution": {
+    "label": "AI 触发执行",
+    "states": {
+      "queued": "排队中",
+      "running": "执行中",
+      "completed": "已完成",
+      "failed": "失败",
+      "skipped": "已跳过"
+    }
   }
 }

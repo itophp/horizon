@@ -10,7 +10,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { i18n, changeLanguage } from "@/i18n";
 import { DynamicApplicationRoute } from "../route";
 import { ApplicationPage } from "../page";
-import type { ApplicationV3 } from "./types";
+import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 
 const api = vi.hoisted(() => ({
   application: vi.fn(),
@@ -43,8 +43,10 @@ vi.mock("@/features/governance/runtime", () => ({
 
 const applications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
-) as { id: string; protocol: ApplicationV3 }[];
+) as RuntimeApplicationV2[];
 const dashboard = applications.find(({ id }) => id === "analytics");
+if (!dashboard?.protocol)
+  throw new Error("Missing analytics deployment definition");
 
 const data = {
   accounts: { active: 1, total: 1 },
@@ -97,7 +99,6 @@ beforeEach(async () => {
   vi.resetAllMocks();
   api.permissions = ["identity.accounts.admin.read"];
   await changeLanguage("en", false);
-  if (!dashboard) throw new Error("Missing analytics deployment definition");
   api.application.mockResolvedValue(dashboard);
   api.read.mockImplementation(async (name: string) =>
     name === "navigation.menu.read"

@@ -102,6 +102,45 @@ var CapabilityApproval = Type("CapabilityApproval", func() {
 	Required("id", "invocationId", "capability", "version", "risk", "approval", "status", "arguments", "requestedAt", "expiresAt", "decidedAt", "decisionNote", "executionCode", "mine")
 })
 
+var EventDelivery = Type("EventDelivery", func() {
+	Description("Persistent delivery progress without event contents or handler exceptions.")
+	Attribute("consumer", String)
+	Attribute("version", Int)
+	Attribute("status", String)
+	Attribute("attempts", Int)
+	Attribute("errorCode", String)
+	Required("consumer", "version", "status", "attempts", "errorCode")
+})
+
+var EventInvocation = Type("EventInvocation", func() {
+	Description("Original call, approval progress and committed success event types, without arguments or results.")
+	Attribute("invocationId", String)
+	Attribute("capability", String)
+	Attribute("version", String)
+	Attribute("status", String)
+	Attribute("errorCode", String)
+	Attribute("issueReason", String)
+	Attribute("approvalId", Int64)
+	Attribute("approvalStatus", String)
+	Attribute("approvalExpiresAt", String, func() { Format(FormatDateTime) })
+	Attribute("receipts", ArrayOf(String))
+	Required("invocationId", "capability", "version", "status", "errorCode", "issueReason", "approvalId", "approvalStatus", "receipts")
+})
+
+var EventExecution = Type("EventExecution", func() {
+	Description("One policy execution. Run completion does not imply a business write.")
+	Attribute("policy", String)
+	Attribute("version", Int)
+	Attribute("status", String)
+	Attribute("attempts", Int)
+	Attribute("errorCode", String)
+	Attribute("reviewReason", String)
+	Attribute("runId", Int64)
+	Attribute("runStatus", String)
+	Attribute("invocations", ArrayOf(EventInvocation))
+	Required("policy", "version", "status", "attempts", "errorCode", "reviewReason", "runId", "runStatus", "invocations")
+})
+
 var CapabilityEvent = Type("CapabilityEvent", func() {
 	Description("A business event with the outcome of its AI trigger, when a policy matched.")
 	Attribute("eventId", String)
@@ -117,6 +156,10 @@ var CapabilityEvent = Type("CapabilityEvent", func() {
 	Attribute("aiStatus", String)
 	Attribute("aiPolicy", String)
 	Attribute("aiRunId", Int64)
+	Attribute("deliveryProtocol", Int)
+	Attribute("deliveries", ArrayOf(EventDelivery))
+	Attribute("executions", ArrayOf(EventExecution))
+	Required("deliveryProtocol", "deliveries", "executions")
 	Required("eventId", "type", "aggregateType", "aggregateId", "payload", "invocationId", "correlationId", "causationId", "depth", "createdAt", "aiStatus", "aiPolicy", "aiRunId")
 })
 

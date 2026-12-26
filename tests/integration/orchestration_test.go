@@ -345,21 +345,17 @@ func TestOrchestrationRetryLimitsAndCompensation(t *testing.T) {
 	})
 	exampleEntries := example.New(pool).Entries()
 	create, undo := exampleEntries[1], exampleEntries[2]
-	create.Definition.Name = "test.create"
 	create.Definition.Effect = contracts.EffectCompensable
-	undo.Definition.Name = "test.undo"
 	undo.Definition.Risk = contracts.RiskLow
 	undo.Definition.Approval = contracts.ApprovalAuto
 	definitions := []runtime.Definition{
 		{Name: "retry", Version: "1", Input: contracts.Object(nil), Steps: []runtime.Step{{ID: "flaky", Capability: "test.flaky", Version: "1", MaxAttempts: 3}}},
 		{Name: "limit", Version: "1", Input: contracts.Object(nil), Steps: []runtime.Step{{ID: "never", Capability: "test.never", Version: "1", Poll: &runtime.Poll{DoneField: "done", MaxSteps: 3}}}},
 		{Name: "saga", Version: "1", Input: contracts.Object(nil), Steps: []runtime.Step{
-			{ID: "create", Capability: "test.create", Version: "1", Constants: map[string]any{"title": "compensated"}, Compensation: &runtime.Compensation{Capability: "test.undo", Version: "1.0.0", Input: map[string]runtime.Mapping{"id": {From: "create", Field: "id"}}}},
+			{ID: "create", Capability: create.Definition.Name, Version: create.Definition.Version, Constants: map[string]any{"title": "compensated"}, Compensation: &runtime.Compensation{Capability: undo.Definition.Name, Version: undo.Definition.Version, Input: map[string]runtime.Mapping{"id": {From: "create", Field: "id"}}}},
 			{ID: "fail", Capability: "test.failure", Version: "1", DependsOn: []string{"create"}},
 		}},
 	}
-	// Keep the reused create capability's original version explicit.
-	definitions[2].Steps[0].Version = "1.0.0"
 	e := runtime.NewWithGraphs(core, definitions, example.Graphs())
 	entries := append([]registry.Entry{flaky, never, failure, create, undo}, (&orchmodule.Module{Engine: e}).Entries()...)
 	catalog := registry.New(entries)

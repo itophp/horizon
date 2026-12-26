@@ -47,15 +47,53 @@
     "aggregate": "{{type}} #{{id}}",
     "depth": "depth {{depth}}",
     "aiStatus": {
+      "awaiting_approval": "AI awaiting approval",
       "queued": "AI queued",
       "running": "AI running",
       "completed": "AI reviewed",
       "failed": "AI failed",
       "skipped": "AI skipped",
-      "none": "No AI trigger"
+      "none": "No AI trigger",
+      "needs_review": "Review required"
     },
     "meta": "{{time}} · {{depth}}{{policy}}",
-    "policySuffix": " · {{policy}}"
+    "policySuffix": " · {{policy}}",
+    "progress": {
+      "component": "{{name}} · v{{version}}",
+      "ref": "{{name}}@{{version}}",
+      "details": "Delivery details ({{total}})",
+      "delivery": "{{status}} · Claims {{attempts}}",
+      "run": "Run #{{id}} · {{status}}",
+      "review": "Review required · {{code}}",
+      "reason": "Reason code {{code}}",
+      "approval": "Approval #{{id}} · {{status}}",
+      "receipt": "Recorded · {{type}}",
+      "unknown": "Unknown",
+      "state": {
+        "pending": "Pending",
+        "leased": "Leased",
+        "retry": "Retry scheduled",
+        "completed": "Completed",
+        "quarantined": "Quarantined",
+        "queued": "Queued",
+        "running": "Running",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "awaiting_approval": "Awaiting approval",
+        "cancelled": "Cancelled",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "executed": "Executed",
+        "expired": "Expired"
+      },
+      "brief": {
+        "written": "Brief recorded",
+        "absent": "No brief recorded",
+        "pending": "Brief pending",
+        "superseded": "Earlier assignment superseded",
+        "unknown": "Brief not verified"
+      }
+    }
   },
   "invocations": {
     "title": "Recent invocations",
@@ -115,6 +153,30 @@
     "forbidden": "Closed to agents"
   },
   "definitions": {
+    "ai_task_list": {
+      "title": "List my tasks",
+      "description": "See handoffs and progress for your current identity."
+    },
+    "ai_task_get": {
+      "title": "View task progress",
+      "description": "See the status of your task and what to do next."
+    },
+    "ai_task_choose": {
+      "title": "Select a task option",
+      "description": "Select an option from the current authorized results."
+    },
+    "ai_task_cancel": {
+      "title": "Stop remaining steps",
+      "description": "Withdraw pending requests and keep completed actions."
+    },
+    "ai_task_request": {
+      "title": "Request a human action",
+      "description": "Ask the original requester to make a selection or complete a signed-in action."
+    },
+    "ai_task_selection_record": {
+      "title": "Record a verified selection",
+      "description": "Link a verified selection to the original task."
+    },
     "ai_conversation_delete": {
       "title": "Delete an archived conversation",
       "description": "Remove a settled archived conversation from its owner's AI workbench."
@@ -150,6 +212,22 @@
     "notification_send": {
       "title": "Send announcement",
       "description": "Send an in-app announcement, optionally by email, to people your role may reach."
+    },
+    "project_member_add": {
+      "title": "Add project member",
+      "description": "Add the selected account to the project."
+    },
+    "project_member_search": {
+      "title": "Find project members",
+      "description": "Find accounts that can be added to this project."
+    },
+    "identity_session_revoke": {
+      "title": "Sign out a device",
+      "description": "Sign out the selected session after verifying your identity."
+    },
+    "identity_review_decide": {
+      "title": "Review access",
+      "description": "Record your decision on an assigned access review."
     },
     "example_record_list": {
       "title": "List example records",

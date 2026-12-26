@@ -32,6 +32,7 @@ type projectStep struct {
 }
 
 var projectTasks = map[string]projectTask{
+	"scaffold":  {run: project.scaffold, acceptArgs: true, skipLocalEnv: true},
 	"install":   fixed(rootTool("pnpm", "install", "--frozen-lockfile")),
 	"tools":     fixed(project.installTools),
 	"build-cli": fixed(project.buildCLI),
@@ -57,6 +58,7 @@ var projectTasks = map[string]projectTask{
 	),
 	"check-generated":            fixed(project.checkGenerated),
 	"check-entities":             fixed(goTool("run", "../cmd/entitycheck")),
+	"check-capability-coverage":  withoutLocalEnv(project.checkCoverage),
 	"check-badge-providers":      fixed(project.checkBadgeProviders),
 	"check-change-scope":         {run: project.checkChangeScope, acceptArgs: true},
 	"test-orchestration-example": fixed(goTool("test", "-tags=integration", "-count=1", "-run", "TestExampleLifecycle", "-v", "../tests/integration")),
@@ -71,17 +73,19 @@ var projectTasks = map[string]projectTask{
 	),
 	"lint": sequence(
 		projectStep{"pnpm lint", rootTool("pnpm", "lint")},
-		projectStep{"go vet", goTool("vet", "./...", "../applications/...", "../cmd/...", "../deployment/...")},
+		projectStep{"go vet", goTool("vet", "./...", "../applications/...", "../cmd/...", "../deployment/...", "../internal/...")},
 	),
 	"typecheck": fixed(rootTool("pnpm", "typecheck")),
 	"test": sequence(
+		projectStep{"Read-only scaffold", goTool("test", "../internal/scaffold/testdata/recordview")},
+		projectStep{"Web coverage analyzer", rootTool("node", "--test", "scripts/capability-coverage.test.mjs")},
 		projectStep{"pnpm test", rootTool("pnpm", "test")},
-		projectStep{"go test", goTool("test", "./...", "../applications/...", "../cmd/...", "../deployment/...")},
+		projectStep{"go test", goTool("test", "./...", "../applications/...", "../cmd/...", "../deployment/...", "../internal/...")},
 		projectStep{"pnpm i18n:check", rootTool("pnpm", "i18n:check")},
 	),
 	"build": sequence(
 		projectStep{"pnpm build", rootTool("pnpm", "build")},
-		projectStep{"go build", goTool("build", "./...", "../applications/...", "../cmd/...", "../deployment/...")},
+		projectStep{"go build", goTool("build", "./...", "../applications/...", "../cmd/...", "../deployment/...", "../internal/...")},
 	),
 	"test-integration":     fixed(goTool("test", "-tags=integration", "-count=1", "-timeout=60m", "-v", "../tests/integration/...")),
 	"test-e2e":             {run: project.testE2E, acceptArgs: true},
@@ -118,6 +122,8 @@ func runProjectTask(task projectTask, name string, args []string, out output) er
 	if slices.Equal(args, []string{"--help"}) || slices.Equal(args, []string{"-h"}) {
 		suffix := ""
 		switch name {
+		case "scaffold":
+			suffix = " plan --spec spec.json [--out plan.json] | apply --plan plan.json | verify --plan plan.json [--evidence evidence.json]"
 		case "test-e2e", "ci":
 			suffix = " [Playwright arguments...]"
 		case "test-e2e-changed":
@@ -279,6 +285,7 @@ func (p project) generateSQL() error {
 	if err != nil {
 		return err
 	}
+	configs = append(configs, filepath.Join(p.root, "internal/scaffold/testdata/sample/sqlc.yaml"))
 	for _, config := range configs {
 		if err := runChild(p.command("", sqlc, "generate", "-f", config)); err != nil {
 			return err
@@ -359,7 +366,7 @@ func (p project) testChangedE2E(args []string) error {
 }
 
 func (p project) fastCI() error {
-	return p.runTasks(nil, "check-rules", "format-check", "lint", "typecheck", "test", "check-generated", "check-entities", "check-workflows", "build")
+	return p.runTasks(nil, "check-rules", "check-capability-coverage", "format-check", "lint", "typecheck", "test", "check-generated", "check-entities", "check-workflows", "build")
 }
 
 func (p project) testSecurity() error {

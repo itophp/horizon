@@ -12,20 +12,31 @@ import (
 	"testing"
 
 	genai "horizon/foundation/gen/ai"
+	genassistant "horizon/foundation/gen/assistant"
 	gencapability "horizon/foundation/gen/capability"
+	genidentity "horizon/foundation/gen/identity"
 	"horizon/internal/repository/dbgen"
 )
 
 func TestKnowledgeUpdatePermissionsAndFailedIndex(t *testing.T) {
 	handler, pool, admin := iamFixture(t)
 	root := loginTenantIAM(t, handler, "root-admin", "tenant-a")
-	checkSucceeded(t, root.invoke(t, "identity.account.create", map[string]any{
-		"username": "reader", "fullName": "Reader", "organizationId": admin.OrganizationID,
-		"departmentId": admin.DepartmentID, "initialStatus": "active", "roleIds": []int64{},
-		"overrides": []map[string]any{{"permission": "knowledge.read", "effect": "allow", "scope": "ALL"}},
-		"password":  "TestOnly!2026Secure",
+	account := decodeData[genidentity.AccountRecord](t, root.invoke(t, "identity.account.create", map[string]any{
+		"username": "reader", "fullName": "Reader", "initialStatus": "active", "password": "TestOnly!2026Secure",
 	}, true))
+	seedTenantRole(t, pool, "tenant-a", "knowledge-read-only", admin.ID, account.ID, []*genidentity.PermissionGrant{{Permission: "knowledge.read", Effect: "allow", Scope: "ALL"}})
 	reader := loginIAM(t, handler, "reader")
+	checkStatus(t, reader.request(t, "POST", "/api/assistant/knowledge", map[string]any{"title": "Unauthorized", "content": "text"}, true), http.StatusForbidden)
+	checkStatus(t, root.request(t, "POST", "/api/assistant/knowledge", map[string]any{"title": "Too long", "content": strings.Repeat("长", 40001)}, true), http.StatusBadRequest)
+	unconfigured := root.request(t, "POST", "/api/assistant/knowledge", map[string]any{"title": "No vector store", "content": "content"}, true)
+	checkStatus(t, unconfigured, http.StatusServiceUnavailable)
+	if got := decodeBody[genassistant.IAMProblem](t, unconfigured); got.Code != "ai_embedding_incomplete" {
+		t.Fatalf("unexpected knowledge error %q", got.Code)
+	}
+	var failed int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM cap_invocations WHERE tenant_id='tenant-a' AND capability='knowledge.create' AND status='failed' AND idempotency_key<>''`).Scan(&failed); err != nil || failed != 1 {
+		t.Fatalf("legacy write missed capability audit: %d %v", failed, err)
+	}
 	q := dbgen.New(pool)
 	insert := func(tenant string) int64 {
 		t.Helper()
@@ -126,6 +137,8 @@ func TestKnowledgeUpdateReplacesIndex(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM cap_outbox WHERE event_type = 'knowledge.document_updated'").Scan(&eventCount); err != nil || eventCount != 1 {
 		t.Fatalf("expected one committed update event: count=%d err=%v", eventCount, err)
 	}
+	verifyKnowledgeDelivery(t, pool, redisURL, created.ID, updated.Version)
+	search("Updated", "Updated text", 1)
 	checkKnowledgeUpdateFailure(t, root.invoke(t, "knowledge.update", input, true), "conflict")
 	input["expectedVersion"], input["content"] = updated.Version, "Rejected text"
 	failed := decodeBody[gencapability.CapabilityResult](t, root.invoke(t, "knowledge.update", input, true))
@@ -163,6 +176,56 @@ func TestKnowledgeUpdateReplacesIndex(t *testing.T) {
 		t.Fatal("approval did not apply the exact replacement")
 	}
 	search("Updated", proposedText, 1)
+	t.Run("assistant HTTP and capability share receipts", func(t *testing.T) {
+		const path = "/api/assistant/knowledge"
+		const key = "shared-knowledge-key"
+		submit := func(title, body string) *httptest.ResponseRecorder {
+			t.Helper()
+			raw, err := json.Marshal(map[string]string{"title": title, "content": body})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := httptest.NewRequest("POST", "http://console.test"+path, strings.NewReader(string(raw)))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Origin", "http://console.test")
+			r.Header.Set("X-CSRF-Token", root.csrf)
+			r.Header.Set("Idempotency-Key", key)
+			r.AddCookie(root.cookie)
+			w := httptest.NewRecorder()
+			root.handler.ServeHTTP(w, r)
+			return w
+		}
+		first := submit("Ingest", "Indexed text")
+		checkStatus(t, first, http.StatusCreated)
+		id := decodeBody[genassistant.KnowledgeIngested](t, first).ID
+		second := submit("Ingest", "Indexed text")
+		checkStatus(t, second, http.StatusCreated)
+		if id < 1 || decodeBody[genassistant.KnowledgeIngested](t, second).ID != id {
+			t.Fatal("legacy retry returned a different document")
+		}
+		replay := invokeCapability(t, root, "knowledge.create", map[string]any{"input": map[string]any{"title": "Ingest", "content": "Indexed text"}, "idempotencyKey": key})
+		if replay.Status != "succeeded" || int64(replay.Data.(map[string]any)["id"].(float64)) != id {
+			t.Fatal("cross-entry replay failed")
+		}
+		checkStatus(t, submit("Ingest", "Changed text"), http.StatusConflict)
+		var docs, events int
+		if err := pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM kb_documents WHERE tenant_id='tenant-a' AND title='Ingest'),count(*) FROM cap_outbox WHERE tenant_id='tenant-a' AND invocation_id=$1 AND event_type='knowledge.document_indexed'`, replay.InvocationID).Scan(&docs, &events); err != nil || docs != 1 || events != 1 {
+			t.Fatalf("duplicate indexing: %d documents %d events %v", docs, events, err)
+		}
+		list := root.request(t, "GET", path, nil, false)
+		checkStatus(t, list, http.StatusOK)
+		rows := decodeBody[[]genassistant.KnowledgeDocument](t, list)
+		if len(rows) != 2 || rows[0].ID != id {
+			t.Fatalf("unexpected legacy list: %+v", rows)
+		}
+		failed := decodeBody[gencapability.CapabilityResult](t, root.invoke(t, "knowledge.create", map[string]any{"title": "Refused", "content": "Rejected text"}, true))
+		if failed.Status != "failed" {
+			t.Fatalf("unexpected index status %s", failed.Status)
+		}
+		if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM kb_documents WHERE tenant_id='tenant-a' AND title='Refused'`).Scan(&docs); err != nil || docs != 0 {
+			t.Fatalf("failed index left %d documents: %v", docs, err)
+		}
+	})
 }
 
 func requestAIKnowledgeChange(t *testing.T, root iamClient, id int64, version, proposed string) int64 {
@@ -240,7 +303,7 @@ func requestAIKnowledgeChange(t *testing.T, root iamClient, id int64, version, p
 		"agent.enabled": true, "aiModels.deepseek.baseUrl": chat.URL + "/v1", "aiModels.deepseek.token": "test-only-chat",
 	})
 	response := root.request(t, "POST", "/api/ai/runs", map[string]any{"question": "Edit one exact passage in the test document."}, true)
-	checkStatus(t, response, http.StatusOK)
+	checkStatus(t, response, http.StatusCreated)
 	run := decodeBody[genai.AIRun](t, response)
 	if run.Status != "awaiting_approval" || calls.Load() != 4 {
 		t.Fatalf("expected a complete AI run waiting for confirmation: status=%s turns=%d", run.Status, calls.Load())

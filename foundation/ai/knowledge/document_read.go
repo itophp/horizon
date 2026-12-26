@@ -43,7 +43,7 @@ func documentReadDefinition(name, title, description string, input, output *cont
 }
 
 func queryDefinition() contracts.Definition {
-	return documentReadDefinition("knowledge.query", "Query knowledge documents",
+	d := documentReadDefinition("knowledge.query", "Query knowledge documents",
 		"Find workspace documents by a literal keyword in their title or stored text. Returns document identifiers and metadata. Agent calls return at most eight results per page. Use nextBeforeId to continue.",
 		contracts.Object(map[string]*contracts.Schema{
 			"keyword": contracts.Str(0, 200), "beforeId": contracts.Int(1, maxDocumentID), "limit": contracts.Int(1, 100),
@@ -55,13 +55,17 @@ func queryDefinition() contracts.Definition {
 		contracts.Object(map[string]*contracts.Schema{
 			"documents": {Type: "array", Items: documentSchema(false)}, "nextBeforeId": contracts.Int(1, maxDocumentID),
 		}, "documents"))
+	d.Discovery = contracts.Discovery{Keywords: []string{"关键字", "关键词", "文档包含", "字面匹配", "按标题查找文档", "查找规范"}}
+	return d
 }
 
 func readDefinition() contracts.Definition {
-	return documentReadDefinition("knowledge.read", "Read a knowledge document",
+	d := documentReadDefinition("knowledge.read", "Read a knowledge document",
 		"Read a workspace document and its current version. Agent calls return the text in pages: use nextOffset as offset for the next page. Use version as expectedVersion when submitting an edit.",
 		contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, maxDocumentID), "offset": contracts.Int(0, 100000)}, "id"),
 		documentSchema(true))
+	d.Discovery = contracts.Discovery{Keywords: []string{"文档原文", "文档正文", "全文", "文档版本", "规范原文", "文档段落"}}
+	return d
 }
 
 // readPrincipal re-checks the authority of the executing read capability.

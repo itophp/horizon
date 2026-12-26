@@ -167,10 +167,8 @@ func (s *Service) capabilitiesDefinition() contracts.Definition {
 		Domain:      "mcp", Entity: "mcp_token", Permission: "",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:mcp.capability.list", Tags: []string{"mcp", "read", "agent", contracts.OrganizationScopedTag},
-		Input: contracts.Object(map[string]*contracts.Schema{}),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"tools": stringListSchema(),
-		}),
+		Input:  contracts.Object(map[string]*contracts.Schema{}),
+		Output: stringListSchema(),
 	}
 }
 

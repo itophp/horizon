@@ -668,19 +668,58 @@ type CapabilityApprovalResponse struct {
 
 // CapabilityEventResponse is used to define fields on response body types.
 type CapabilityEventResponse struct {
-	EventID       string `form:"eventId" json:"eventId" xml:"eventId"`
-	Type          string `form:"type" json:"type" xml:"type"`
-	AggregateType string `form:"aggregateType" json:"aggregateType" xml:"aggregateType"`
-	AggregateID   string `form:"aggregateId" json:"aggregateId" xml:"aggregateId"`
-	Payload       any    `form:"payload" json:"payload" xml:"payload"`
-	InvocationID  string `form:"invocationId" json:"invocationId" xml:"invocationId"`
-	CorrelationID string `form:"correlationId" json:"correlationId" xml:"correlationId"`
-	CausationID   string `form:"causationId" json:"causationId" xml:"causationId"`
-	Depth         int    `form:"depth" json:"depth" xml:"depth"`
-	CreatedAt     string `form:"createdAt" json:"createdAt" xml:"createdAt"`
-	AiStatus      string `form:"aiStatus" json:"aiStatus" xml:"aiStatus"`
-	AiPolicy      string `form:"aiPolicy" json:"aiPolicy" xml:"aiPolicy"`
-	AiRunID       int64  `form:"aiRunId" json:"aiRunId" xml:"aiRunId"`
+	EventID          string                    `form:"eventId" json:"eventId" xml:"eventId"`
+	Type             string                    `form:"type" json:"type" xml:"type"`
+	AggregateType    string                    `form:"aggregateType" json:"aggregateType" xml:"aggregateType"`
+	AggregateID      string                    `form:"aggregateId" json:"aggregateId" xml:"aggregateId"`
+	Payload          any                       `form:"payload" json:"payload" xml:"payload"`
+	InvocationID     string                    `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	CorrelationID    string                    `form:"correlationId" json:"correlationId" xml:"correlationId"`
+	CausationID      string                    `form:"causationId" json:"causationId" xml:"causationId"`
+	Depth            int                       `form:"depth" json:"depth" xml:"depth"`
+	CreatedAt        string                    `form:"createdAt" json:"createdAt" xml:"createdAt"`
+	AiStatus         string                    `form:"aiStatus" json:"aiStatus" xml:"aiStatus"`
+	AiPolicy         string                    `form:"aiPolicy" json:"aiPolicy" xml:"aiPolicy"`
+	AiRunID          int64                     `form:"aiRunId" json:"aiRunId" xml:"aiRunId"`
+	DeliveryProtocol int                       `form:"deliveryProtocol" json:"deliveryProtocol" xml:"deliveryProtocol"`
+	Deliveries       []*EventDeliveryResponse  `form:"deliveries" json:"deliveries" xml:"deliveries"`
+	Executions       []*EventExecutionResponse `form:"executions" json:"executions" xml:"executions"`
+}
+
+// EventDeliveryResponse is used to define fields on response body types.
+type EventDeliveryResponse struct {
+	Consumer  string `form:"consumer" json:"consumer" xml:"consumer"`
+	Version   int    `form:"version" json:"version" xml:"version"`
+	Status    string `form:"status" json:"status" xml:"status"`
+	Attempts  int    `form:"attempts" json:"attempts" xml:"attempts"`
+	ErrorCode string `form:"errorCode" json:"errorCode" xml:"errorCode"`
+}
+
+// EventExecutionResponse is used to define fields on response body types.
+type EventExecutionResponse struct {
+	Policy       string                     `form:"policy" json:"policy" xml:"policy"`
+	Version      int                        `form:"version" json:"version" xml:"version"`
+	Status       string                     `form:"status" json:"status" xml:"status"`
+	Attempts     int                        `form:"attempts" json:"attempts" xml:"attempts"`
+	ErrorCode    string                     `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	ReviewReason string                     `form:"reviewReason" json:"reviewReason" xml:"reviewReason"`
+	RunID        int64                      `form:"runId" json:"runId" xml:"runId"`
+	RunStatus    string                     `form:"runStatus" json:"runStatus" xml:"runStatus"`
+	Invocations  []*EventInvocationResponse `form:"invocations" json:"invocations" xml:"invocations"`
+}
+
+// EventInvocationResponse is used to define fields on response body types.
+type EventInvocationResponse struct {
+	InvocationID      string   `form:"invocationId" json:"invocationId" xml:"invocationId"`
+	Capability        string   `form:"capability" json:"capability" xml:"capability"`
+	Version           string   `form:"version" json:"version" xml:"version"`
+	Status            string   `form:"status" json:"status" xml:"status"`
+	ErrorCode         string   `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	IssueReason       string   `form:"issueReason" json:"issueReason" xml:"issueReason"`
+	ApprovalID        int64    `form:"approvalId" json:"approvalId" xml:"approvalId"`
+	ApprovalStatus    string   `form:"approvalStatus" json:"approvalStatus" xml:"approvalStatus"`
+	ApprovalExpiresAt *string  `form:"approvalExpiresAt,omitempty" json:"approvalExpiresAt,omitempty" xml:"approvalExpiresAt,omitempty"`
+	Receipts          []string `form:"receipts" json:"receipts" xml:"receipts"`
 }
 
 // RuntimeInvocationReferenceRequestBody is used to define fields on request

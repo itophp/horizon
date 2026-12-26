@@ -52,3 +52,19 @@ func TestLegacyFilterConditionAndRequiredInput(t *testing.T) {
 		t.Fatal("accepted a legacy condition outside the configured conditions")
 	}
 }
+
+func TestFilterSchemaSupportsBoundedExpressions(t *testing.T) {
+	schema := contracts.Object(map[string]*contracts.Schema{"filter": FilterSchema()}, "filter")
+	leaf := map[string]any{"kind": "condition", "field": "name", "operator": "eq", "value": `"Sam"`}
+	group := func(child any) map[string]any { return map[string]any{"kind": "and", "children": []any{child}} }
+	for _, value := range []any{leaf, group(leaf), group(group(leaf))} {
+		if err := schema.Validate(contracts.Input{"filter": value}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, value := range []any{group(group(group(leaf))), map[string]any{}, map[string]any{"kind": "or", "children": []any{}}, map[string]any{"kind": "condition", "unknown": true}} {
+		if err := schema.Validate(contracts.Input{"filter": value}); err == nil {
+			t.Fatalf("invalid filter accepted: %v", value)
+		}
+	}
+}

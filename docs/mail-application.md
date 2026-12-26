@@ -15,10 +15,11 @@
 
 ## 安全与一致性边界
 
-- 权限：`mail:read`、`mail:send`、`mail:configure` 仅本人；`mail:sync` 为系统 worker 专用，不临时授予。
+- 按能力名授予权限，例如 `mail.message.get`、`mail.message.send` 和 `mail.mailbox.update`。`mail:read`、`mail:send`、`mail:configure` 与 `mail:sync` 是策略组。用户操作仍核对本人范围。后台同步和投递受系统来源及专用身份限制，详见[安全规则](security.md)。
 - 凭证：AES-GCM 密文，AAD 绑定租户、邮箱、用途和版本；仅 fingerprint/版本可投影。
 - 网络使用 `MAIL_ALLOWED_ENDPOINTS` 精确匹配主机和端口，并校验证书。SMTP 和 IMAP 支持 TLS/STARTTLS，POP3 使用直连 TLS。
-- 外部发送按至少一次处理；provider 超时标记 ambiguous。POP3 和 IMAP 本地导入按远端 UID 去重。
+- [自动领取](../foundation/db/query/mail.sql)同时核对租户、编号、`queued` 状态、到期时间和启用邮箱。旧扫描结果不能重新领取退避中、已失败或结果不明的投递。[用户重试](../applications/mail/delivery.go)独立检查提交人、状态和既有重试上限。
+- SMTP 按至少一次处理。超时标记为 `ambiguous`。远端接收后本地事务仍可能失败，重发前需要核对供应商投递记录。POP3 和 IMAP 本地导入按远端 UID 去重。
 
 ## 界面实施
 

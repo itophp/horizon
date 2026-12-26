@@ -80,7 +80,7 @@ func (m *Module) AIEntries() []registry.Entry {
 			}, "suggestions")
 		}
 		d := contracts.Definition{
-			Name: name, Version: "1.0.0", Title: name, Description: "Run a published Runtime AI action with authorized inputs. Supply the published page reference in runtime when it is not included by the caller. Read the current versions and digest with application_runtime_resolve.",
+			Name: name, Version: "1.0.0", Title: name, Description: "Run a published Runtime AI action with authorized inputs. Supply the published page reference in runtime when it is not included by the caller. Resolve the authorized application to obtain its current versions and digest.",
 			Domain: "runtime", Entity: "runtime_application_head", Layer: contracts.LayerOrchestration, Kind: contracts.KindExternal,
 			Permission: aiPermission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 			Executor: "go:" + name, Input: contracts.Object(properties, required...), Output: output,

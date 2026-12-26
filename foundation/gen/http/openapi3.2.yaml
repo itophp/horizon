@@ -3339,8 +3339,17 @@ paths:
             tags:
                 - assistant
             summary: ingest assistant
-            description: Index one knowledge document. Requires settings:update and is tenant scoped.
+            description: Index one tenant document via knowledge.create. Supply Idempotency-Key to replay a submission.
             operationId: assistant#ingest
+            parameters:
+                - name: Idempotency-Key
+                  in: header
+                  schema:
+                    type: string
+                    example: qa2
+                    minLength: 1
+                    maxLength: 120
+                  example: qa2
             requestBody:
                 description: Request body for ingest.
                 required: true
@@ -3392,6 +3401,18 @@ paths:
                                 $ref: '#/components/schemas/IAMProblem'
                             example:
                                 code: Cum dignissimos eaque qui error autem.
+                                issue:
+                                    constraint: Fugiat deleniti.
+                                    field: Voluptatem placeat quo.
+                                    reason: Et eum rem amet.
+                "409":
+                    description: 'conflict: Conflict response.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IAMProblem'
+                            example:
+                                code: Quia aut impedit minima officia molestiae sapiente.
                                 issue:
                                     constraint: Fugiat deleniti.
                                     field: Voluptatem placeat quo.
@@ -5762,8 +5783,174 @@ paths:
                                       causationId: Et rem.
                                       correlationId: Eum laboriosam dolorem aut.
                                       createdAt: Laborum sint sequi omnis consequatur quisquam ad.
+                                      deliveries:
+                                        - attempts: 1739231913361211869
+                                          consumer: Aperiam eum ratione.
+                                          errorCode: Est nisi.
+                                          status: Quia labore eum dignissimos molestiae.
+                                          version: 7672018860554754821
+                                        - attempts: 1739231913361211869
+                                          consumer: Aperiam eum ratione.
+                                          errorCode: Est nisi.
+                                          status: Quia labore eum dignissimos molestiae.
+                                          version: 7672018860554754821
+                                      deliveryProtocol: 3888019376069037819
                                       depth: 637509337688693182
                                       eventId: Autem id aut quas.
+                                      executions:
+                                        - attempts: 8939643492438898415
+                                          errorCode: Voluptatem iure incidunt cum.
+                                          invocations:
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                          policy: Est at quis ducimus fugiat dolorem.
+                                          reviewReason: Esse libero voluptate.
+                                          runId: 2295615289477679019
+                                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                          status: Laudantium cum enim enim debitis repudiandae.
+                                          version: 5671405737151771533
+                                        - attempts: 8939643492438898415
+                                          errorCode: Voluptatem iure incidunt cum.
+                                          invocations:
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                          policy: Est at quis ducimus fugiat dolorem.
+                                          reviewReason: Esse libero voluptate.
+                                          runId: 2295615289477679019
+                                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                          status: Laudantium cum enim enim debitis repudiandae.
+                                          version: 5671405737151771533
+                                        - attempts: 8939643492438898415
+                                          errorCode: Voluptatem iure incidunt cum.
+                                          invocations:
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                          policy: Est at quis ducimus fugiat dolorem.
+                                          reviewReason: Esse libero voluptate.
+                                          runId: 2295615289477679019
+                                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                          status: Laudantium cum enim enim debitis repudiandae.
+                                          version: 5671405737151771533
                                       invocationId: Voluptatem id ipsa perferendis neque distinctio ad.
                                       payload: Illum repellendus recusandae.
                                       type: Enim consequatur et itaque.
@@ -5775,8 +5962,174 @@ paths:
                                       causationId: Et rem.
                                       correlationId: Eum laboriosam dolorem aut.
                                       createdAt: Laborum sint sequi omnis consequatur quisquam ad.
+                                      deliveries:
+                                        - attempts: 1739231913361211869
+                                          consumer: Aperiam eum ratione.
+                                          errorCode: Est nisi.
+                                          status: Quia labore eum dignissimos molestiae.
+                                          version: 7672018860554754821
+                                        - attempts: 1739231913361211869
+                                          consumer: Aperiam eum ratione.
+                                          errorCode: Est nisi.
+                                          status: Quia labore eum dignissimos molestiae.
+                                          version: 7672018860554754821
+                                      deliveryProtocol: 3888019376069037819
                                       depth: 637509337688693182
                                       eventId: Autem id aut quas.
+                                      executions:
+                                        - attempts: 8939643492438898415
+                                          errorCode: Voluptatem iure incidunt cum.
+                                          invocations:
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                          policy: Est at quis ducimus fugiat dolorem.
+                                          reviewReason: Esse libero voluptate.
+                                          runId: 2295615289477679019
+                                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                          status: Laudantium cum enim enim debitis repudiandae.
+                                          version: 5671405737151771533
+                                        - attempts: 8939643492438898415
+                                          errorCode: Voluptatem iure incidunt cum.
+                                          invocations:
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                          policy: Est at quis ducimus fugiat dolorem.
+                                          reviewReason: Esse libero voluptate.
+                                          runId: 2295615289477679019
+                                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                          status: Laudantium cum enim enim debitis repudiandae.
+                                          version: 5671405737151771533
+                                        - attempts: 8939643492438898415
+                                          errorCode: Voluptatem iure incidunt cum.
+                                          invocations:
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                              approvalId: 4349246314044143721
+                                              approvalStatus: Eum voluptates.
+                                              capability: Occaecati eos consequatur illo nulla quidem.
+                                              errorCode: Et dicta facilis non et magnam quis.
+                                              invocationId: Ex minus voluptas.
+                                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                              receipts:
+                                                - Voluptatem et minima recusandae a quae recusandae.
+                                                - Ex quo nisi excepturi.
+                                                - Velit aut veritatis numquam omnis.
+                                                - Sint molestiae ipsam non aut dolor doloremque.
+                                              status: Omnis ea vel.
+                                              version: Voluptatem ratione rerum odit.
+                                          policy: Est at quis ducimus fugiat dolorem.
+                                          reviewReason: Esse libero voluptate.
+                                          runId: 2295615289477679019
+                                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                          status: Laudantium cum enim enim debitis repudiandae.
+                                          version: 5671405737151771533
                                       invocationId: Voluptatem id ipsa perferendis neque distinctio ad.
                                       payload: Illum repellendus recusandae.
                                       type: Enim consequatur et itaque.
@@ -5789,8 +6142,174 @@ paths:
                                   causationId: Et rem.
                                   correlationId: Eum laboriosam dolorem aut.
                                   createdAt: Laborum sint sequi omnis consequatur quisquam ad.
+                                  deliveries:
+                                    - attempts: 1739231913361211869
+                                      consumer: Aperiam eum ratione.
+                                      errorCode: Est nisi.
+                                      status: Quia labore eum dignissimos molestiae.
+                                      version: 7672018860554754821
+                                    - attempts: 1739231913361211869
+                                      consumer: Aperiam eum ratione.
+                                      errorCode: Est nisi.
+                                      status: Quia labore eum dignissimos molestiae.
+                                      version: 7672018860554754821
+                                  deliveryProtocol: 3888019376069037819
                                   depth: 637509337688693182
                                   eventId: Autem id aut quas.
+                                  executions:
+                                    - attempts: 8939643492438898415
+                                      errorCode: Voluptatem iure incidunt cum.
+                                      invocations:
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                      policy: Est at quis ducimus fugiat dolorem.
+                                      reviewReason: Esse libero voluptate.
+                                      runId: 2295615289477679019
+                                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                      status: Laudantium cum enim enim debitis repudiandae.
+                                      version: 5671405737151771533
+                                    - attempts: 8939643492438898415
+                                      errorCode: Voluptatem iure incidunt cum.
+                                      invocations:
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                      policy: Est at quis ducimus fugiat dolorem.
+                                      reviewReason: Esse libero voluptate.
+                                      runId: 2295615289477679019
+                                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                      status: Laudantium cum enim enim debitis repudiandae.
+                                      version: 5671405737151771533
+                                    - attempts: 8939643492438898415
+                                      errorCode: Voluptatem iure incidunt cum.
+                                      invocations:
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                      policy: Est at quis ducimus fugiat dolorem.
+                                      reviewReason: Esse libero voluptate.
+                                      runId: 2295615289477679019
+                                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                      status: Laudantium cum enim enim debitis repudiandae.
+                                      version: 5671405737151771533
                                   invocationId: Voluptatem id ipsa perferendis neque distinctio ad.
                                   payload: Illum repellendus recusandae.
                                   type: Enim consequatur et itaque.
@@ -5802,8 +6321,174 @@ paths:
                                   causationId: Et rem.
                                   correlationId: Eum laboriosam dolorem aut.
                                   createdAt: Laborum sint sequi omnis consequatur quisquam ad.
+                                  deliveries:
+                                    - attempts: 1739231913361211869
+                                      consumer: Aperiam eum ratione.
+                                      errorCode: Est nisi.
+                                      status: Quia labore eum dignissimos molestiae.
+                                      version: 7672018860554754821
+                                    - attempts: 1739231913361211869
+                                      consumer: Aperiam eum ratione.
+                                      errorCode: Est nisi.
+                                      status: Quia labore eum dignissimos molestiae.
+                                      version: 7672018860554754821
+                                  deliveryProtocol: 3888019376069037819
                                   depth: 637509337688693182
                                   eventId: Autem id aut quas.
+                                  executions:
+                                    - attempts: 8939643492438898415
+                                      errorCode: Voluptatem iure incidunt cum.
+                                      invocations:
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                      policy: Est at quis ducimus fugiat dolorem.
+                                      reviewReason: Esse libero voluptate.
+                                      runId: 2295615289477679019
+                                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                      status: Laudantium cum enim enim debitis repudiandae.
+                                      version: 5671405737151771533
+                                    - attempts: 8939643492438898415
+                                      errorCode: Voluptatem iure incidunt cum.
+                                      invocations:
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                      policy: Est at quis ducimus fugiat dolorem.
+                                      reviewReason: Esse libero voluptate.
+                                      runId: 2295615289477679019
+                                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                      status: Laudantium cum enim enim debitis repudiandae.
+                                      version: 5671405737151771533
+                                    - attempts: 8939643492438898415
+                                      errorCode: Voluptatem iure incidunt cum.
+                                      invocations:
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                                          approvalId: 4349246314044143721
+                                          approvalStatus: Eum voluptates.
+                                          capability: Occaecati eos consequatur illo nulla quidem.
+                                          errorCode: Et dicta facilis non et magnam quis.
+                                          invocationId: Ex minus voluptas.
+                                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                                          receipts:
+                                            - Voluptatem et minima recusandae a quae recusandae.
+                                            - Ex quo nisi excepturi.
+                                            - Velit aut veritatis numquam omnis.
+                                            - Sint molestiae ipsam non aut dolor doloremque.
+                                          status: Omnis ea vel.
+                                          version: Voluptatem ratione rerum odit.
+                                      policy: Est at quis ducimus fugiat dolorem.
+                                      reviewReason: Esse libero voluptate.
+                                      runId: 2295615289477679019
+                                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                                      status: Laudantium cum enim enim debitis repudiandae.
+                                      version: 5671405737151771533
                                   invocationId: Voluptatem id ipsa perferendis neque distinctio ad.
                                   payload: Illum repellendus recusandae.
                                   type: Enim consequatur et itaque.
@@ -8836,6 +9521,25 @@ components:
                 createdAt:
                     type: string
                     example: Laborum sint sequi omnis consequatur quisquam ad.
+                deliveries:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EventDelivery'
+                    example:
+                        - attempts: 1739231913361211869
+                          consumer: Aperiam eum ratione.
+                          errorCode: Est nisi.
+                          status: Quia labore eum dignissimos molestiae.
+                          version: 7672018860554754821
+                        - attempts: 1739231913361211869
+                          consumer: Aperiam eum ratione.
+                          errorCode: Est nisi.
+                          status: Quia labore eum dignissimos molestiae.
+                          version: 7672018860554754821
+                deliveryProtocol:
+                    type: integer
+                    example: 3888019376069037819
+                    format: int64
                 depth:
                     type: integer
                     example: 637509337688693182
@@ -8843,6 +9547,164 @@ components:
                 eventId:
                     type: string
                     example: Autem id aut quas.
+                executions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EventExecution'
+                    example:
+                        - attempts: 8939643492438898415
+                          errorCode: Voluptatem iure incidunt cum.
+                          invocations:
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                          policy: Est at quis ducimus fugiat dolorem.
+                          reviewReason: Esse libero voluptate.
+                          runId: 2295615289477679019
+                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                          status: Laudantium cum enim enim debitis repudiandae.
+                          version: 5671405737151771533
+                        - attempts: 8939643492438898415
+                          errorCode: Voluptatem iure incidunt cum.
+                          invocations:
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                          policy: Est at quis ducimus fugiat dolorem.
+                          reviewReason: Esse libero voluptate.
+                          runId: 2295615289477679019
+                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                          status: Laudantium cum enim enim debitis repudiandae.
+                          version: 5671405737151771533
+                        - attempts: 8939643492438898415
+                          errorCode: Voluptatem iure incidunt cum.
+                          invocations:
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                            - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                              approvalId: 4349246314044143721
+                              approvalStatus: Eum voluptates.
+                              capability: Occaecati eos consequatur illo nulla quidem.
+                              errorCode: Et dicta facilis non et magnam quis.
+                              invocationId: Ex minus voluptas.
+                              issueReason: Illo labore distinctio est fugiat odit temporibus.
+                              receipts:
+                                - Voluptatem et minima recusandae a quae recusandae.
+                                - Ex quo nisi excepturi.
+                                - Velit aut veritatis numquam omnis.
+                                - Sint molestiae ipsam non aut dolor doloremque.
+                              status: Omnis ea vel.
+                              version: Voluptatem ratione rerum odit.
+                          policy: Est at quis ducimus fugiat dolorem.
+                          reviewReason: Esse libero voluptate.
+                          runId: 2295615289477679019
+                          runStatus: Est delectus inventore ducimus consequatur voluptate.
+                          status: Laudantium cum enim enim debitis repudiandae.
+                          version: 5671405737151771533
                 invocationId:
                     type: string
                     example: Voluptatem id ipsa perferendis neque distinctio ad.
@@ -8861,12 +9723,181 @@ components:
                 causationId: Et rem.
                 correlationId: Eum laboriosam dolorem aut.
                 createdAt: Laborum sint sequi omnis consequatur quisquam ad.
+                deliveries:
+                    - attempts: 1739231913361211869
+                      consumer: Aperiam eum ratione.
+                      errorCode: Est nisi.
+                      status: Quia labore eum dignissimos molestiae.
+                      version: 7672018860554754821
+                    - attempts: 1739231913361211869
+                      consumer: Aperiam eum ratione.
+                      errorCode: Est nisi.
+                      status: Quia labore eum dignissimos molestiae.
+                      version: 7672018860554754821
+                deliveryProtocol: 3888019376069037819
                 depth: 637509337688693182
                 eventId: Autem id aut quas.
+                executions:
+                    - attempts: 8939643492438898415
+                      errorCode: Voluptatem iure incidunt cum.
+                      invocations:
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                      policy: Est at quis ducimus fugiat dolorem.
+                      reviewReason: Esse libero voluptate.
+                      runId: 2295615289477679019
+                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                      status: Laudantium cum enim enim debitis repudiandae.
+                      version: 5671405737151771533
+                    - attempts: 8939643492438898415
+                      errorCode: Voluptatem iure incidunt cum.
+                      invocations:
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                      policy: Est at quis ducimus fugiat dolorem.
+                      reviewReason: Esse libero voluptate.
+                      runId: 2295615289477679019
+                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                      status: Laudantium cum enim enim debitis repudiandae.
+                      version: 5671405737151771533
+                    - attempts: 8939643492438898415
+                      errorCode: Voluptatem iure incidunt cum.
+                      invocations:
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                      policy: Est at quis ducimus fugiat dolorem.
+                      reviewReason: Esse libero voluptate.
+                      runId: 2295615289477679019
+                      runStatus: Est delectus inventore ducimus consequatur voluptate.
+                      status: Laudantium cum enim enim debitis repudiandae.
+                      version: 5671405737151771533
                 invocationId: Voluptatem id ipsa perferendis neque distinctio ad.
                 payload: Illum repellendus recusandae.
                 type: Enim consequatur et itaque.
             required:
+                - deliveryProtocol
+                - deliveries
+                - executions
                 - eventId
                 - type
                 - aggregateType
@@ -9500,6 +10531,247 @@ components:
             required:
                 - entries
                 - revision
+        EventDelivery:
+            type: object
+            properties:
+                attempts:
+                    type: integer
+                    example: 1739231913361211869
+                    format: int64
+                consumer:
+                    type: string
+                    example: Aperiam eum ratione.
+                errorCode:
+                    type: string
+                    example: Est nisi.
+                status:
+                    type: string
+                    example: Quia labore eum dignissimos molestiae.
+                version:
+                    type: integer
+                    example: 7672018860554754821
+                    format: int64
+            description: Persistent delivery progress without event contents or handler exceptions.
+            example:
+                attempts: 1739231913361211869
+                consumer: Aperiam eum ratione.
+                errorCode: Est nisi.
+                status: Quia labore eum dignissimos molestiae.
+                version: 7672018860554754821
+            required:
+                - consumer
+                - version
+                - status
+                - attempts
+                - errorCode
+        EventExecution:
+            type: object
+            properties:
+                attempts:
+                    type: integer
+                    example: 8939643492438898415
+                    format: int64
+                errorCode:
+                    type: string
+                    example: Voluptatem iure incidunt cum.
+                invocations:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EventInvocation'
+                    example:
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                        - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                          approvalId: 4349246314044143721
+                          approvalStatus: Eum voluptates.
+                          capability: Occaecati eos consequatur illo nulla quidem.
+                          errorCode: Et dicta facilis non et magnam quis.
+                          invocationId: Ex minus voluptas.
+                          issueReason: Illo labore distinctio est fugiat odit temporibus.
+                          receipts:
+                            - Voluptatem et minima recusandae a quae recusandae.
+                            - Ex quo nisi excepturi.
+                            - Velit aut veritatis numquam omnis.
+                            - Sint molestiae ipsam non aut dolor doloremque.
+                          status: Omnis ea vel.
+                          version: Voluptatem ratione rerum odit.
+                policy:
+                    type: string
+                    example: Est at quis ducimus fugiat dolorem.
+                reviewReason:
+                    type: string
+                    example: Esse libero voluptate.
+                runId:
+                    type: integer
+                    example: 2295615289477679019
+                    format: int64
+                runStatus:
+                    type: string
+                    example: Est delectus inventore ducimus consequatur voluptate.
+                status:
+                    type: string
+                    example: Laudantium cum enim enim debitis repudiandae.
+                version:
+                    type: integer
+                    example: 5671405737151771533
+                    format: int64
+            description: One policy execution. Run completion does not imply a business write.
+            example:
+                attempts: 8939643492438898415
+                errorCode: Voluptatem iure incidunt cum.
+                invocations:
+                    - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                      approvalId: 4349246314044143721
+                      approvalStatus: Eum voluptates.
+                      capability: Occaecati eos consequatur illo nulla quidem.
+                      errorCode: Et dicta facilis non et magnam quis.
+                      invocationId: Ex minus voluptas.
+                      issueReason: Illo labore distinctio est fugiat odit temporibus.
+                      receipts:
+                        - Voluptatem et minima recusandae a quae recusandae.
+                        - Ex quo nisi excepturi.
+                        - Velit aut veritatis numquam omnis.
+                        - Sint molestiae ipsam non aut dolor doloremque.
+                      status: Omnis ea vel.
+                      version: Voluptatem ratione rerum odit.
+                    - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                      approvalId: 4349246314044143721
+                      approvalStatus: Eum voluptates.
+                      capability: Occaecati eos consequatur illo nulla quidem.
+                      errorCode: Et dicta facilis non et magnam quis.
+                      invocationId: Ex minus voluptas.
+                      issueReason: Illo labore distinctio est fugiat odit temporibus.
+                      receipts:
+                        - Voluptatem et minima recusandae a quae recusandae.
+                        - Ex quo nisi excepturi.
+                        - Velit aut veritatis numquam omnis.
+                        - Sint molestiae ipsam non aut dolor doloremque.
+                      status: Omnis ea vel.
+                      version: Voluptatem ratione rerum odit.
+                    - approvalExpiresAt: "2007-02-03T15:41:44Z"
+                      approvalId: 4349246314044143721
+                      approvalStatus: Eum voluptates.
+                      capability: Occaecati eos consequatur illo nulla quidem.
+                      errorCode: Et dicta facilis non et magnam quis.
+                      invocationId: Ex minus voluptas.
+                      issueReason: Illo labore distinctio est fugiat odit temporibus.
+                      receipts:
+                        - Voluptatem et minima recusandae a quae recusandae.
+                        - Ex quo nisi excepturi.
+                        - Velit aut veritatis numquam omnis.
+                        - Sint molestiae ipsam non aut dolor doloremque.
+                      status: Omnis ea vel.
+                      version: Voluptatem ratione rerum odit.
+                policy: Est at quis ducimus fugiat dolorem.
+                reviewReason: Esse libero voluptate.
+                runId: 2295615289477679019
+                runStatus: Est delectus inventore ducimus consequatur voluptate.
+                status: Laudantium cum enim enim debitis repudiandae.
+                version: 5671405737151771533
+            required:
+                - policy
+                - version
+                - status
+                - attempts
+                - errorCode
+                - reviewReason
+                - runId
+                - runStatus
+                - invocations
+        EventInvocation:
+            type: object
+            properties:
+                approvalExpiresAt:
+                    type: string
+                    example: "2007-02-03T15:41:44Z"
+                    format: date-time
+                approvalId:
+                    type: integer
+                    example: 4349246314044143721
+                    format: int64
+                approvalStatus:
+                    type: string
+                    example: Eum voluptates.
+                capability:
+                    type: string
+                    example: Occaecati eos consequatur illo nulla quidem.
+                errorCode:
+                    type: string
+                    example: Et dicta facilis non et magnam quis.
+                invocationId:
+                    type: string
+                    example: Ex minus voluptas.
+                issueReason:
+                    type: string
+                    example: Illo labore distinctio est fugiat odit temporibus.
+                receipts:
+                    type: array
+                    items:
+                        type: string
+                        example: Voluptatem et minima recusandae a quae recusandae.
+                    example:
+                        - Voluptatem et minima recusandae a quae recusandae.
+                        - Ex quo nisi excepturi.
+                        - Velit aut veritatis numquam omnis.
+                        - Sint molestiae ipsam non aut dolor doloremque.
+                status:
+                    type: string
+                    example: Omnis ea vel.
+                version:
+                    type: string
+                    example: Voluptatem ratione rerum odit.
+            description: Original call, approval progress and committed success event types, without arguments or results.
+            example:
+                approvalExpiresAt: "2007-02-03T15:41:44Z"
+                approvalId: 4349246314044143721
+                approvalStatus: Eum voluptates.
+                capability: Occaecati eos consequatur illo nulla quidem.
+                errorCode: Et dicta facilis non et magnam quis.
+                invocationId: Ex minus voluptas.
+                issueReason: Illo labore distinctio est fugiat odit temporibus.
+                receipts:
+                    - Voluptatem et minima recusandae a quae recusandae.
+                    - Ex quo nisi excepturi.
+                    - Velit aut veritatis numquam omnis.
+                    - Sint molestiae ipsam non aut dolor doloremque.
+                status: Omnis ea vel.
+                version: Voluptatem ratione rerum odit.
+            required:
+                - invocationId
+                - capability
+                - version
+                - status
+                - errorCode
+                - issueReason
+                - approvalId
+                - approvalStatus
+                - receipts
         FederationCompleteResult:
             type: object
             properties:

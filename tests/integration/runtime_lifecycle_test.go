@@ -5,14 +5,16 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
 
 	gencap "horizon/foundation/gen/capability"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
@@ -27,12 +29,18 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 		return result.Data.(map[string]any)
 	}
 	catalog := invoke("application.runtime.installation.list", map[string]any{})
-	installed := map[string]bool{}
+	var installedVersion string
 	for _, raw := range catalog["items"].([]any) {
-		installed[raw.(map[string]any)["pluginId"].(string)] = true
+		item := raw.(map[string]any)
+		switch item["pluginId"] {
+		case "builtin:articles":
+			t.Fatal("retired article plugin should not be installed")
+		case "com.horizon.projects":
+			installedVersion = item["version"].(string)
+		}
 	}
-	if !installed["builtin:articles"] || !installed["com.horizon.projects"] {
-		t.Fatal(catalog)
+	if installedVersion == "" {
+		t.Fatal("projects must be installed")
 	}
 	project := createProjectFixture(t, root, map[string]any{"code": "LIFE", "name": "Lifecycle"}, "lifecycle-project").Data.(map[string]any)
 	id := project["id"]
@@ -57,7 +65,7 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM projects WHERE tenant_id='tenant-a' AND code='LIFE'").Scan(&count); err != nil || count != 1 {
 		t.Fatal(count, err)
 	}
-	invoke("application.runtime.installation.install", map[string]any{"pluginId": "com.horizon.projects", "version": "2.0.0"})
+	invoke("application.runtime.installation.install", map[string]any{"pluginId": "com.horizon.projects", "version": installedVersion})
 	checkStatus(t, root.invoke(t, "project.get", map[string]any{"id": id}, true), 503)
 	invoke("application.runtime.installation.enable", map[string]any{"pluginId": "com.horizon.projects", "revision": 7})
 	invoke("project.get", map[string]any{"id": id})
@@ -69,7 +77,7 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 	// its package cannot silently re-enable an administrator-disabled application.
 	invoke("application.runtime.application.disable", map[string]any{"pluginId": "com.horizon.projects", "applicationId": "projects", "revision": 8})
 	invoke("application.runtime.installation.uninstall", map[string]any{"pluginId": "com.horizon.projects", "revision": 9})
-	reinstalled := invokeCapability(t, root, "application.runtime.installation.install", map[string]any{"input": map[string]any{"pluginId": "com.horizon.projects", "version": "2.0.0"}, "idempotencyKey": "second-reinstall"})
+	reinstalled := invokeCapability(t, root, "application.runtime.installation.install", map[string]any{"input": map[string]any{"pluginId": "com.horizon.projects", "version": installedVersion}, "idempotencyKey": "second-reinstall"})
 	if reinstalled.Status != "succeeded" {
 		t.Fatal(reinstalled)
 	}
@@ -80,7 +88,7 @@ func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
 }
 
 func TestRuntimeContextAndStaleUIReference(t *testing.T) {
-	handler, _, _ := iamFixture(t)
+	handler, _, _ := articleFixture(t)
 	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	call := func(name string, input map[string]any) map[string]any {
 		t.Helper()
@@ -90,7 +98,8 @@ func TestRuntimeContextAndStaleUIReference(t *testing.T) {
 		}
 		return r.Data.(map[string]any)
 	}
-	article := call("article.create", map[string]any{"title": "Safe title", "body": "Private article body"})
+	created := call("article.create", map[string]any{"title": "Safe title", "body": "Private article body"})
+	article := call("article.get", map[string]any{"id": created["id"]})
 	definition := call("application.runtime.resolve", map[string]any{"applicationId": "articles"})
 	context := call("application.runtime.context.resolve", map[string]any{"applicationId": "articles", "pageId": "article.detail", "recordId": article["id"], "metadataVersion": definition["metadataVersion"]})
 	raw, err := json.Marshal(context)
@@ -102,16 +111,24 @@ func TestRuntimeContextAndStaleUIReference(t *testing.T) {
 	}
 	call("application.runtime.installation.disable", map[string]any{"pluginId": "builtin:articles", "revision": 1})
 	call("application.runtime.installation.enable", map[string]any{"pluginId": "builtin:articles", "revision": 2})
-	response := client.request(t, "POST", "/api/capabilities/article.update", map[string]any{"version": "2.0.0", "input": map[string]any{"id": article["id"], "revision": article["revision"], "title": "Stale save", "body": "Private article body"}, "idempotencyKey": "stale-save", "runtime": map[string]any{"applicationId": "articles", "pageId": "article.detail", "metadataVersion": definition["metadataVersion"], "installationRevision": 1}}, true)
-	if response.Code == 200 {
-		r := decodeBody[gencap.CapabilityResult](t, response)
-		if r.Status == "succeeded" {
-			t.Fatal("stale form write accepted", r)
-		}
+	update := func(snapshot map[string]any, title string) *httptest.ResponseRecorder {
+		t.Helper()
+		return client.request(t, "POST", "/api/capabilities/article.update", map[string]any{
+			"version": "1.0.0", "idempotencyKey": "article-" + title,
+			"input": map[string]any{"id": article["id"], "revision": article["revision"], "title": title, "body": "Private article body"},
+			"runtime": map[string]any{"applicationId": "articles", "pageId": "article.edit-page",
+				"metadataVersion": snapshot["metadataVersion"], "installationRevision": snapshot["installationRevision"]},
+		}, true)
 	}
+	checkStatus(t, update(definition, "Stale"), http.StatusConflict)
 	current := call("article.get", map[string]any{"id": article["id"]})
 	if current["title"] != "Safe title" {
 		t.Fatal(current)
+	}
+	fresh := call("application.runtime.resolve", map[string]any{"applicationId": "articles"})
+	checkSucceeded(t, update(fresh, "Fresh"))
+	if call("article.get", map[string]any{"id": article["id"]})["title"] != "Fresh" {
+		t.Fatal("freshly resolved form failed to save")
 	}
 }
 

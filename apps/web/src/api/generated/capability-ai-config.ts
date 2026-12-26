@@ -67,6 +67,96 @@ export type AiConfigSaveInput = {
 };
 export type AiConfigSaveOutput = { revision: number };
 
+export type AiTaskCancelInput = { revision: number; runId: number };
+export type AiTaskCancelOutput = {
+  expiresAt?: string;
+  revision: number;
+  runId: number;
+  status: string;
+};
+
+export type AiTaskChooseInput = {
+  choiceId: number;
+  ref: string;
+  revision: number;
+  runId: number;
+};
+export type AiTaskChooseOutput = {
+  expiresAt?: string;
+  revision: number;
+  runId: number;
+  status: string;
+};
+
+export type AiTaskGetInput = { ref?: string; runId?: number };
+export type AiTaskGetOutput = {
+  canCancel: boolean;
+  childRunId?: number;
+  createdAt: string;
+  errorCode?: string;
+  items: Array<{
+    approvalId?: number;
+    canAct: boolean;
+    capability?: string;
+    choiceId?: number;
+    choices?: Array<{ hint?: string; id: number; label: string }>;
+    decision?: string;
+    errorCode?: string;
+    expiresAt?: string;
+    invocationId?: string;
+    kind: string;
+    proofId?: string;
+    ref?: string;
+    resourceRef?: string;
+    revision?: number;
+    status: string;
+    workflowRunId?: number;
+  }>;
+  parentRunId?: number;
+  revision: number;
+  rootRunId: number;
+  runId: number;
+  runStatus: string;
+  sessionId?: string;
+  status: string;
+};
+
+export type AiTaskListInput = { beforeId?: number; limit?: number };
+export type AiTaskListOutput = {
+  items: Array<{
+    canCancel: boolean;
+    childRunId?: number;
+    createdAt: string;
+    errorCode?: string;
+    items: Array<{
+      approvalId?: number;
+      canAct: boolean;
+      capability?: string;
+      choiceId?: number;
+      choices?: Array<{ hint?: string; id: number; label: string }>;
+      decision?: string;
+      errorCode?: string;
+      expiresAt?: string;
+      invocationId?: string;
+      kind: string;
+      proofId?: string;
+      ref?: string;
+      resourceRef?: string;
+      revision?: number;
+      status: string;
+      workflowRunId?: number;
+    }>;
+    parentRunId?: number;
+    revision: number;
+    rootRunId: number;
+    runId: number;
+    runStatus: string;
+    sessionId?: string;
+    status: string;
+  }>;
+  nextBeforeId?: number;
+};
+
 export type AiUsageBreakdownInput = {
   accountId?: number;
   agent?: string;
@@ -156,7 +246,7 @@ export type AiUsageGetInput = {
   agentVersion?: string;
   departmentId?: number;
   from: string;
-  id?: string;
+  id: string;
   model?: string;
   organizationId?: number;
   origin?: string;
@@ -250,7 +340,7 @@ export type AiUsageOptionsInput = {
   agentOnly?: boolean;
   agentVersion?: string;
   departmentId?: number;
-  field?:
+  field:
     | "agent"
     | "version"
     | "model"

@@ -13,6 +13,7 @@ import (
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/navigation"
 	"horizon/internal/layoutschema"
+	"horizon/internal/runtimelabels"
 	"os"
 	"reflect"
 	"strings"
@@ -47,12 +48,16 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	if err = validateLabels(versions); err != nil {
+	labels := labelCatalog{}
+	if err = runtimelabels.Catalog(labels).Validate("..", versions); err != nil {
 		panic(err)
 	}
 	if *check {
 		fmt.Println("Runtime contribution contracts valid:", len(versions))
 		return
+	}
+	if err = labels.writeToolLabels(defs, versions); err != nil {
+		panic(err)
 	}
 	if err = os.MkdirAll("../docs/generated/runtime", 0755); err != nil {
 		panic(err)
@@ -85,7 +90,7 @@ func main() {
 			collect(t.Field(i).Type)
 		}
 	}
-	for _, v := range []any{ar.UIContract{}, ar.TableColumnPolicy{}, ar.AIColumn{}, ar.AIAnalysisPanelProps{}, ar.AIResultProps{}, ar.AIResult{}, ar.AISuggestions{}, ar.Relation{}, ar.ReferenceFilter{}, ar.ApplicationV2{}, ar.SemanticContext{}, ar.InstallationCatalog{}, ar.CompatibilityReport{}, ar.DefinitionView{}, ar.DefinitionList{}, ar.DefinitionChange{}, ar.DefinitionBaselineList{}, ar.DefinitionHistory{}, ar.DefinitionDiff{}, ar.DefinitionMergeReport{}, ar.DefinitionValidation{}} {
+	for _, v := range []any{ar.UIContract{}, ar.TableColumnPolicy{}, ar.AIColumn{}, ar.AIAnalysisPanelProps{}, ar.AIResultProps{}, ar.AIResult{}, ar.AISuggestions{}, ar.Relation{}, ar.ReferenceFilter{}, ar.ApplicationV2{}, ar.SemanticContext{}, ar.InstallationCatalog{}, ar.CompatibilityReport{}, ar.DefinitionView{}, ar.DefinitionList{}, ar.DefinitionChange{}, ar.DefinitionBaselineList{}, ar.DefinitionHistory{}, ar.DefinitionDiff{}, ar.DefinitionMergeReport{}, ar.DefinitionValidation{}, ar.DefinitionReceipt{}} {
 		collect(reflect.TypeOf(v))
 	}
 	collect(reflect.TypeOf(contracts.ListFilter{}))

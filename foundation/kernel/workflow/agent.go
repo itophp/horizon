@@ -12,8 +12,10 @@ import (
 	"horizon/foundation/ai/usage"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/kernel/workflow/spec"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
+	"horizon/internal/strictjson"
 	"log/slog"
 	"slices"
 	"strings"
@@ -119,8 +121,14 @@ func (e *Engine) agent(ctx context.Context, s Step, args contracts.Input, onInte
 	}
 	out := map[string]any{"answer": answer}
 	if s.Agent.Output != nil {
-		parsed, parseErr := structured(s.Agent.Output, answer)
-		if parseErr != nil {
+		var parsed map[string]any
+		var parseErr error
+		if s.Agent.StrictOutput {
+			parsed, parseErr = strictObject(s.Agent.Output, answer)
+		} else {
+			parsed, parseErr = structured(s.Agent.Output, answer)
+		}
+		if parseErr != nil && !s.Agent.StrictOutput {
 			// One corrective turn. Models routinely wrap the verdict in prose or
 			// add fields; failing the run after every business step committed is
 			// a worse outcome than asking again with a narrow instruction.
@@ -175,6 +183,16 @@ func shape(output *contracts.Schema) string {
 		fields = append(fields, `"`+name+`":`+value)
 	}
 	return "{" + strings.Join(fields, ",") + "}"
+}
+
+func strictObject(output *contracts.Schema, answer string) (map[string]any, error) {
+	var value map[string]any
+	if len(answer) > spec.MaxDefinitionBytes || strictjson.Decode([]byte(answer), &value) != nil ||
+		output.ValidateValue(value) != nil {
+		// The model controls both field names and contents. Never echo either in diagnostics.
+		return nil, contracts.Invalid("type", "result", "declared JSON object")
+	}
+	return value, nil
 }
 
 // structured reads the declared result object out of the model answer and

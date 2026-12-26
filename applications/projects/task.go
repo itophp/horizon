@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"horizon/foundation/kernel/capability/gateway"
+	"horizon/internal/repository/dbgen/projectdb"
+	"strconv"
 	"strings"
 
 	"horizon/foundation/kernel/capability/contracts"
@@ -22,7 +25,7 @@ var taskTransitions = map[string][]string{
 	"cancelled":   {"todo", "in_progress"},
 }
 
-func (m *Module) createTask(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
+func (m *Module) createTask(ctx context.Context, q *dbgen.Queries, writes *projectdb.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	projectID := integer(in, "projectId")
 	title := text(in, "title")
 	if projectID < 1 {
@@ -52,7 +55,7 @@ func (m *Module) createTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if err = m.checkAssignee(ctx, q, p, projectID, assigneeID); err != nil {
 		return contracts.Output{}, err
 	}
-	id, err := q.ProjectTaskCreate(ctx, dbgen.ProjectTaskCreateParams{
+	created, err := writes.ProjectTaskCreate(ctx, projectdb.ProjectTaskCreateParams{
 		TenantID: p.TenantID, ProjectID: projectID, PlanID: planID, Title: title,
 		Description: text(in, "description"), Priority: priority, AssigneeID: assigneeID,
 		DueDate: due, CreatedBy: p.Account.ID,
@@ -64,11 +67,12 @@ func (m *Module) createTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
+	id := created.ID
 	return contracts.Output{
 		Data:    map[string]any{"id": id},
 		Summary: fmt.Sprintf("task=%d project=%d", id, projectID),
 		Events: event(TaskCreatedEvent, "project_task", id, map[string]any{
-			"taskId": id, "projectId": projectID, "title": title,
+			"taskId": id, "projectId": projectID, "title": title, "assignmentRevision": created.AssignmentRevision,
 		}),
 	}, nil
 }
@@ -132,7 +136,7 @@ func (m *Module) listTasks(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 	return contracts.Output{Data: map[string]any{"items": items, "total": total, "page": page, "pageSize": size}, Summary: fmt.Sprintf("tasks=%d", len(items))}, nil
 }
 
-func (m *Module) updateTask(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
+func (m *Module) updateTask(ctx context.Context, q *dbgen.Queries, writes *projectdb.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, title := integer(in, "id"), text(in, "title")
 	if id < 1 {
 		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
@@ -162,22 +166,22 @@ func (m *Module) updateTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if err = m.checkAssignee(ctx, q, p, current.ProjectID, assigneeID); err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := q.ProjectTaskUpdate(ctx, dbgen.ProjectTaskUpdateParams{
+	revision, err := writes.ProjectTaskUpdate(ctx, projectdb.ProjectTaskUpdateParams{
 		PlanID: planID, Title: title, Description: text(in, "description"), Priority: priority,
 		AssigneeID: assigneeID, DueDate: due,
 		TenantID: p.TenantID, ID: id, ActorID: p.Account.ID,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return contracts.Output{}, contracts.Problem("conflict")
+	}
 	if err != nil {
 		return contracts.Output{}, err
-	}
-	if rows != 1 {
-		return contracts.Output{}, contracts.Problem("conflict")
 	}
 	return contracts.Output{
 		Data:    map[string]any{"id": id},
 		Summary: fmt.Sprintf("task=%d", id),
 		Events: event(TaskUpdatedEvent, "project_task", id, map[string]any{
-			"taskId": id, "projectId": current.ProjectID, "title": title,
+			"taskId": id, "projectId": current.ProjectID, "title": title, "assignmentRevision": revision,
 		}),
 	}, nil
 }
@@ -220,7 +224,7 @@ func (m *Module) changeTaskStatus(ctx context.Context, q *dbgen.Queries, p *iden
 	}, nil
 }
 
-func (m *Module) assignTask(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
+func (m *Module) assignTask(ctx context.Context, q *dbgen.Queries, writes *projectdb.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	id, assigneeID := integer(in, "id"), integer(in, "assigneeId")
 	if id < 1 {
 		return contracts.Output{}, contracts.Invalid("minimum", "id", "1")
@@ -241,32 +245,26 @@ func (m *Module) assignTask(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if !member {
 		return contracts.Output{}, contracts.Invalid("projectMember", "assigneeId", "")
 	}
-	if idText(current.AssigneeID) == assigneeID {
-		// Assigning the same person changes nothing, so it cannot report
-		// success: that would demand a second assignment event and therefore a
-		// second AI brief.
-		return contracts.Output{}, contracts.Problem("conflict")
-	}
-	rows, err := q.ProjectTaskAssign(ctx, dbgen.ProjectTaskAssignParams{
+	revision, err := writes.ProjectTaskAssign(ctx, projectdb.ProjectTaskAssignParams{
 		AssigneeID: pgtype.Int8{Int64: assigneeID, Valid: true}, TenantID: p.TenantID, ID: id, ActorID: p.Account.ID,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return contracts.Output{}, contracts.Problem("conflict")
+	}
 	if err != nil {
 		return contracts.Output{}, err
-	}
-	if rows != 1 {
-		return contracts.Output{}, contracts.Problem("conflict")
 	}
 	return contracts.Output{
 		Data:    map[string]any{"id": id, "assigneeId": assigneeID},
 		Summary: fmt.Sprintf("task=%d assignee=%d", id, assigneeID),
 		Events: event(TaskAssignedEvent, "project_task", id, map[string]any{
-			"taskId": id, "projectId": current.ProjectID, "assigneeId": assigneeID, "title": current.Title,
+			"taskId": id, "projectId": current.ProjectID, "assigneeId": assigneeID, "title": current.Title, "assignmentRevision": revision,
 		}),
 	}, nil
 }
 
 // recordBrief saves the handover brief for a task visible to the caller.
-func (m *Module) recordBrief(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
+func (m *Module) recordBrief(ctx context.Context, q *projectdb.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	taskID, summary := integer(in, "taskId"), text(in, "summary")
 	if taskID < 1 {
 		return contracts.Output{}, contracts.Invalid("minimum", "taskId", "1")
@@ -274,11 +272,16 @@ func (m *Module) recordBrief(ctx context.Context, q *dbgen.Queries, p *identity.
 	if summary == "" {
 		return contracts.Output{}, contracts.Invalid("required", "summary", "")
 	}
-	if _, err := q.ProjectTaskGet(ctx, dbgen.ProjectTaskGetParams{TenantID: p.TenantID, ID: taskID, AccountID: p.Account.ID}); err != nil {
+	revision, err := q.ProjectBriefLockTask(ctx, projectdb.ProjectBriefLockTaskParams{TenantID: p.TenantID, TaskID: taskID, AccountID: p.Account.ID})
+	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
-	id, err := q.ProjectTaskBriefUpsert(ctx, dbgen.ProjectTaskBriefUpsertParams{
-		TenantID: p.TenantID, TaskID: taskID, RunID: integer(in, "runId"),
+	runID, err := briefSource(ctx, q, p, taskID, revision, integer(in, "runId"))
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	id, err := q.ProjectTaskBriefUpsert(ctx, projectdb.ProjectTaskBriefUpsertParams{
+		TenantID: p.TenantID, TaskID: taskID, RunID: runID, AccountID: p.Account.ID, AssignmentRevision: revision,
 		Summary: summary, Model: text(in, "model"),
 	})
 	if err != nil {
@@ -288,9 +291,42 @@ func (m *Module) recordBrief(ctx context.Context, q *dbgen.Queries, p *identity.
 		Data:    map[string]any{"id": id},
 		Summary: fmt.Sprintf("brief=%d task=%d", id, taskID),
 		Events: event(TaskBriefRecordEvent, "project_task_brief", id, map[string]any{
-			"briefId": id, "taskId": taskID,
+			"briefId": id, "taskId": taskID, "assignmentRevision": revision,
 		}),
 	}, nil
+}
+
+// Only Gateway metadata and its original stored invocation can establish a
+// task's provenance, including when an approval is resumed without a runner.
+// A manual runId remains descriptive and is never proof of event delivery.
+func briefSource(ctx context.Context, q *projectdb.Queries, p *identity.Principal, taskID, revision, reported int64) (int64, error) {
+	meta, ok := gateway.CurrentInvocation(ctx)
+	if !ok {
+		return 0, contracts.Problem("forbidden")
+	}
+	task, attached := gateway.CurrentTaskReference(ctx)
+	if !(meta.Origin == contracts.OriginAgent || meta.Origin == contracts.OriginApproval) || (!attached && !strings.HasPrefix(meta.CausationID, "run:")) {
+		return reported, nil
+	}
+	source, err := q.ProjectBriefSource(ctx, projectdb.ProjectBriefSourceParams{TenantID: p.TenantID, AccountID: p.Account.ID, Binding: p.IdentityBindingID, InvocationID: meta.InvocationID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, contracts.Problem("forbidden")
+	}
+	if err != nil {
+		return 0, err
+	}
+	if attached && (task.RunID != source.ID || task.TenantID != p.TenantID || task.AccountID != p.Account.ID || task.IdentityBindingID != p.IdentityBindingID) {
+		return 0, contracts.Problem("forbidden")
+	}
+	if source.Origin == string(contracts.OriginEvent) {
+		if source.TaskRef != strconv.FormatInt(taskID, 10) {
+			return 0, contracts.Problem("forbidden")
+		}
+		if source.AssignmentRef != strconv.FormatInt(revision, 10) || revision == 0 {
+			return 0, &contracts.Error{Code: "conflict", Issue: &contracts.ValidationIssue{Reason: "assignmentSuperseded", Field: "taskId"}}
+		}
+	}
+	return source.ID, nil
 }
 
 // checkPlan rejects a plan reference that belongs to another project.

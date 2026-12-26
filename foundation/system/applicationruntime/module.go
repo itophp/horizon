@@ -12,11 +12,12 @@ import (
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
+	orchestration "horizon/foundation/kernel/workflow"
 	"horizon/foundation/system/identity"
-	"horizon/internal/repository/dbgen"
 )
 
 type Module struct {
+	Workflow            *orchestration.Engine
 	Entities            []contracts.Entity
 	Applications        []ar.ApplicationV2
 	Versions            []ar.ApplicationV2
@@ -64,21 +65,25 @@ func (m *Module) Entries() []registry.Entry {
 			props["pageId"] = contracts.Str(1, 100)
 			required = append(required, "pageId")
 		}
-		d := contracts.Definition{Name: name, Version: "1.0.0", Title: name, Description: "Authorized runtime definition projection; contains no business records.", Domain: "runtime", Entity: primary, Entities: entities, Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true, Executor: "go:" + name, Input: contracts.Object(props, required...), Output: ar.Schema(ar.ApplicationV2{})}
+		d := contracts.Definition{Name: name, Version: "1.0.0", Title: name, Description: "Authorized runtime definition projection; contains no business records.", Domain: "runtime", Entity: primary, Entities: entities, Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true, Executor: "go:" + name, Input: contracts.Object(props, required...), Output: ar.ResultSchema[ar.ApplicationV2]()}
 		d.Tags = append(d.Tags, contracts.OrganizationScopedTag)
-		if name == "application.runtime.page.resolve" {
-			d.Output = ar.Schema(ar.PageV3{})
+		switch name {
+		case "application.runtime.resolve":
+			d.Discovery.Keywords = []string{"应用配置", "应用当前版本", "应用定义"}
+		case "application.runtime.page.resolve":
+			d.Output = ar.ResultSchema[ar.PageV3]()
+		case "application.runtime.list":
+			d.Discovery.Keywords = []string{"已安装应用", "可用应用列表"}
+			d.Input.Properties["summaryOnly"] = &contracts.Schema{Type: "boolean", Description: "Return application metadata without page definitions, navigation, components or localized assets."}
+			d.Output = contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: ar.ResultSchema[ar.ApplicationV2]()}}, "items")
 		}
-		if name == "application.runtime.list" {
-			d.Output = contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: ar.Schema(ar.ApplicationV2{})}}, "items")
-		}
-		entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+		entry := registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 			p, err := identity.Current(ctx)
 			if err != nil {
 				return contracts.Output{}, err
 			}
 			apps := []ar.ApplicationV2{}
-			sources, err := m.publishedCatalog(ctx)
+			sources, err := m.enabledCatalog(ctx, p)
 			if err != nil {
 				return contracts.Output{}, err
 			}
@@ -89,31 +94,12 @@ func (m *Module) Entries() []registry.Entry {
 				if !canOpenRuntime(p, source.Permission) {
 					continue
 				}
-				if m.Pool != nil {
-					row, e := dbgen.New(m.Pool).RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: source.Source})
-					state, se := dbgen.New(m.Pool).RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: source.ID})
-					if e != nil || se != nil || row.Status != "enabled" || row.Version != source.PluginVersion || !state.Enabled {
-						continue
-					}
-				}
 				app := ar.Canonical(source)
-				if m.Pool != nil {
-					r, e := dbgen.New(m.Pool).RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: source.Source})
-					if e != nil {
-						return contracts.Output{}, e
-					}
-					app.InstallationRevision = r.Revision
-					state, e := dbgen.New(m.Pool).RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: source.ID})
-					if e != nil {
-						return contracts.Output{}, e
-					}
-					app.ApplicationRevision = state.Revision
-				}
 				if app.Protocol == nil {
 					continue
 				}
 				app.Protocol = m.projectProtocol(*app.Protocol, p)
-				if p.ActingOrganization.OrganizationID != 0 && len(app.Protocol.Pages) == 0 {
+				if len(app.Protocol.Pages) == 0 {
 					continue
 				}
 				app.Navigation = app.Protocol.Navigation
@@ -122,6 +108,10 @@ func (m *Module) Entries() []registry.Entry {
 				app.Extensions = []ar.ExtensionV2{}
 				app = ar.Canonical(ar.WithPageGrid(app))
 				if name == "application.runtime.list" {
+					if in["summaryOnly"] == true {
+						app.Protocol, app.Navigation, app.Components = nil, nil, nil
+						app.Messages, app.Theme = nil, nil
+					}
 					apps = append(apps, app)
 					continue
 				}
@@ -144,11 +134,21 @@ func (m *Module) Entries() []registry.Entry {
 				return projection(map[string]any{"items": apps})
 			}
 			return contracts.Output{}, contracts.Problem("not_found")
-		}}})
+		}}}
+		if name == "application.runtime.list" {
+			entry = entry.WithListPaging()
+		} else {
+			entry = withMetadataFragments(entry)
+		}
+		entries = append(entries, entry)
 	}
 	entries = append(entries, m.tableColumnEntries()...)
 	entries = append(entries, m.aiObservationEntries()...)
-	return append(append(append(append(entries, m.lifecycleEntries()...), m.dataEntries()...), m.reconcileEntry()), append(m.definitionEntries(), m.createDefinitionEntry())...)
+	entries = append(entries, m.lifecycleEntries()...)
+	entries = append(entries, m.dataEntries()...)
+	entries = append(entries, m.reconcileEntry())
+	entries = append(entries, m.definitionEntries()...)
+	return append(entries, m.createDefinitionEntry(), m.compileEntry(), m.receiptEntry())
 }
 func projection(value any) (contracts.Output, error) {
 	raw, err := json.Marshal(value)

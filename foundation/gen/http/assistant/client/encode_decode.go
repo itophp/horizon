@@ -850,6 +850,10 @@ func EncodeIngestRequest(encoder func(*http.Request) goahttp.Encoder) func(*http
 			head := p.Cookie
 			req.Header.Set("Cookie", head)
 		}
+		if p.IdempotencyKey != nil {
+			head := *p.IdempotencyKey
+			req.Header.Set("Idempotency-Key", head)
+		}
 		body := NewIngestRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("assistant", "ingest", err)
@@ -862,10 +866,12 @@ func EncodeIngestRequest(encoder func(*http.Request) goahttp.Encoder) func(*http
 // assistant ingest endpoint. restoreBody controls whether the response body
 // should be restored after having been read.
 // DecodeIngestResponse may return the following errors:
+//   - "conflict" (type *assistant.IAMProblem): http.StatusConflict
+//   - "ai_embedding_incomplete" (type *assistant.IAMProblem): http.StatusServiceUnavailable
+//   - "unavailable" (type *assistant.IAMProblem): http.StatusServiceUnavailable
 //   - "unauthenticated" (type *assistant.IAMProblem): http.StatusUnauthorized
 //   - "forbidden" (type *assistant.IAMProblem): http.StatusForbidden
 //   - "invalid" (type *assistant.IAMProblem): http.StatusBadRequest
-//   - "unavailable" (type *assistant.IAMProblem): http.StatusServiceUnavailable
 //   - "internal" (type *assistant.IAMProblem): http.StatusInternalServerError
 //   - error: internal error
 func DecodeIngestResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -904,6 +910,58 @@ func DecodeIngestResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 			}
 			res := NewIngestKnowledgeIngestedCreated(&body)
 			return res, nil
+		case http.StatusConflict:
+			var (
+				body IngestConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("assistant", "ingest", err)
+			}
+			err = ValidateIngestConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("assistant", "ingest", err)
+			}
+			return nil, NewIngestConflict(&body)
+		case http.StatusServiceUnavailable:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "ai_embedding_incomplete":
+				var (
+					body IngestAiEmbeddingIncompleteResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("assistant", "ingest", err)
+				}
+				err = ValidateIngestAiEmbeddingIncompleteResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("assistant", "ingest", err)
+				}
+				return nil, NewIngestAiEmbeddingIncomplete(&body)
+			case "unavailable":
+				var (
+					body IngestUnavailableResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("assistant", "ingest", err)
+				}
+				err = ValidateIngestUnavailableResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("assistant", "ingest", err)
+				}
+				return nil, NewIngestUnavailable(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("assistant", "ingest", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("assistant", "ingest", resp.StatusCode, string(body))
+			}
 		case http.StatusUnauthorized:
 			var (
 				body IngestUnauthenticatedResponseBody
@@ -946,20 +1004,6 @@ func DecodeIngestResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 				return nil, goahttp.ErrValidationError("assistant", "ingest", err)
 			}
 			return nil, NewIngestInvalid(&body)
-		case http.StatusServiceUnavailable:
-			var (
-				body IngestUnavailableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("assistant", "ingest", err)
-			}
-			err = ValidateIngestUnavailableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("assistant", "ingest", err)
-			}
-			return nil, NewIngestUnavailable(&body)
 		case http.StatusInternalServerError:
 			var (
 				body IngestInternalResponseBody

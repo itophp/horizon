@@ -1,7 +1,10 @@
 package files
 
 import (
+	"bytes"
 	"context"
+	"image"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -101,6 +104,18 @@ func TestLocalRangeAndInterruptedTemporaryWrite(t *testing.T) {
 		t.Fatalf("final object changed: %q read=%v close=%v", data, readErr, closeErr)
 	}
 }
+func TestCorruptLogoReportsTheInvalidField(t *testing.T) {
+	var raw bytes.Buffer
+	if err := png.Encode(&raw, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	// The header is intact but the image data ends prematurely.
+	_, _, err := detect("logo.png", "logo", raw.Bytes()[:raw.Len()-14])
+	if issue := contracts.IssueOf(err); contracts.Code(err) != "invalid" || issue == nil || issue.Field != "content" || issue.Reason != "imageContent" {
+		t.Fatal("expected a public content validation issue", err)
+	}
+}
+
 func TestFileTypesAreCheckedAgainstBytes(t *testing.T) {
 	for _, test := range []struct{ name, purpose, bytes string }{{"fake.png", "logo", "not an image"}, {"fake.pdf", "attachment", "not pdf"}, {"fake.docx", "attachment", "PK"}, {"../file.txt", "attachment", "text"}, {"script.html", "attachment", "<script>"}, {"nul.txt", "attachment", "a\x00b"}} {
 		if _, _, err := detect(test.name, test.purpose, []byte(test.bytes)); err == nil {

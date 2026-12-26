@@ -77,18 +77,17 @@ func TestMachineWorkflowPlanRevalidatesEachNode(t *testing.T) {
 		}},
 	}
 	entries = append(entries, read)
-	// Every plan node is authorized by its own capability under ADR 019, so the
-	// machine account needs grants for the probe, read and target capabilities.
-	machineGrants, err := json.Marshal([]map[string]any{
-		{"permission": target.Definition.Name, "scope": "OWN", "effect": "allow"},
+	// Add the test-only capabilities to the issued account. Replacing the
+	// original grants would drop assistant:use and reject every Agent step.
+	nodeGrants, err := json.Marshal([]map[string]any{
 		{"permission": probe.Definition.Name, "scope": "OWN", "effect": "allow"},
 		{"permission": read.Definition.Name, "scope": "OWN", "effect": "allow"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = pool.Exec(ctx, `UPDATE iam_accounts SET overrides=$1::jsonb WHERE tenant_id='tenant-a' AND id=$2`,
-		string(machineGrants), machine["id"]); err != nil {
+	if _, err = pool.Exec(ctx, `UPDATE iam_accounts SET overrides=overrides || $1::jsonb WHERE tenant_id='tenant-a' AND id=$2`,
+		string(nodeGrants), machine["id"]); err != nil {
 		t.Fatal(err)
 	}
 	engine := runtime.New(core, []runtime.Definition{{
@@ -145,6 +144,11 @@ func TestMachineWorkflowPlanRevalidatesEachNode(t *testing.T) {
 		principal, err := iam.AuthenticateMachine(ctx, credential["secret"].(string), "")
 		if err != nil {
 			t.Fatal(err)
+		}
+		for _, permission := range []string{"assistant:use", target.Definition.Name, probe.Definition.Name, read.Definition.Name} {
+			if !principal.Can(permission) {
+				t.Fatalf("machine account missing %s before credential scope check", permission)
+			}
 		}
 		return principal
 	}

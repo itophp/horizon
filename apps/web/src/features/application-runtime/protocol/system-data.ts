@@ -5,6 +5,7 @@ import {
   capabilityEvents,
   capabilityInvocations,
 } from "@/api/generated/baseline";
+import { EventProgress } from "@/features/capabilities/event-progress";
 import { ApiError } from "@/api/client/request";
 
 function project<T, R>(
@@ -90,27 +91,17 @@ export async function readSystemData(
         response,
         response.status === 200 ? response.data : undefined,
         (rows) =>
-          rows.map(
-            ({
-              eventId,
-              type,
-              aggregateType,
-              aggregateId,
-              createdAt,
-              depth,
-              aiPolicy,
-              aiStatus,
-            }) => ({
-              eventId,
-              type,
-              aggregateType,
-              aggregateId,
-              createdAt,
-              depth,
-              aiPolicy,
-              aiStatus,
-            }),
-          ),
+          rows.map((row) => ({
+            eventId: row.eventId,
+            type: row.type,
+            aggregateType: row.aggregateType,
+            aggregateId: row.aggregateId,
+            createdAt: row.createdAt,
+            depth: row.depth,
+            aiPolicy: row.executions.length > 1 ? "" : row.aiPolicy,
+            aiStatus: row.executions.length > 1 ? "" : row.aiStatus,
+            progress: new EventProgress(row),
+          })),
       );
     }
     case "system.capability-invocations": {

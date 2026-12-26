@@ -1,0 +1,8 @@
+package {{.Module}}
+
+import "horizon/foundation/kernel/capability/contracts"
+
+// Bind Table, Key, attributes and relations to reviewed forward SQL.
+func entity_{{.Name}}()contracts.Entity{
+ return contracts.Entity{Name:"{{.Name}}",Domain:"{{.Module}}"}
+}

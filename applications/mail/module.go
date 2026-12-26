@@ -4,6 +4,7 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/system/files"
 	"horizon/foundation/system/governance"
 )
 
@@ -42,7 +43,7 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: messageFlagDefinition(), Handler: contracts.Handler{ExecuteTx: m.updateMessageFlag}},
 		{Definition: draftSuggestionDefinition(), Handler: contracts.Handler{Execute: m.suggestDraft}},
 		{Definition: messageSendDefinition(), Handler: contracts.Handler{ExecuteTx: m.sendMessage}},
-		{Definition: attachmentReadDefinition(), Handler: contracts.Handler{Execute: m.readAttachment}},
+		{Definition: files.WithContentPaging(attachmentReadDefinition()), Handler: contracts.Handler{Execute: m.readAttachment}},
 		{Definition: deliveryListDefinition(), Handler: contracts.Handler{Execute: m.listDeliveries}},
 		{Definition: deliveryRetryDefinition(), Handler: contracts.Handler{ExecuteTx: m.retryDelivery}},
 		{Definition: deliveryCancelDefinition(), Handler: contracts.Handler{ExecuteTx: m.cancelDelivery}},

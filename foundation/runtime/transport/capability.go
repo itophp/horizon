@@ -262,7 +262,25 @@ func (a *capabilityAdapter) Events(ctx context.Context, payload *gen.EventsPaylo
 	out := make([]*gen.CapabilityEvent, 0, len(items))
 	for i := range items {
 		event := &items[i]
+		deliveries := make([]*gen.EventDelivery, 0, len(event.Deliveries))
+		for _, d := range event.Deliveries {
+			deliveries = append(deliveries, &gen.EventDelivery{Consumer: d.Consumer, Version: d.Version, Status: d.Status, Attempts: d.Attempts, ErrorCode: d.ErrorCode})
+		}
+		executions := make([]*gen.EventExecution, 0, len(event.Executions))
+		for _, x := range event.Executions {
+			calls := make([]*gen.EventInvocation, 0, len(x.Invocations))
+			for _, i := range x.Invocations {
+				call := &gen.EventInvocation{InvocationID: i.InvocationID, Capability: i.Capability, Version: i.Version, Status: i.Status, ErrorCode: i.ErrorCode, IssueReason: i.IssueReason, ApprovalID: i.ApprovalID, ApprovalStatus: i.ApprovalStatus, Receipts: i.Receipts}
+				if i.ApprovalExpiresAt != nil {
+					expiry := stamp(*i.ApprovalExpiresAt)
+					call.ApprovalExpiresAt = &expiry
+				}
+				calls = append(calls, call)
+			}
+			executions = append(executions, &gen.EventExecution{Policy: x.Policy, Version: x.Version, Status: x.Status, Attempts: x.Attempts, ErrorCode: x.ErrorCode, ReviewReason: x.ReviewReason, RunID: x.RunID, RunStatus: x.RunStatus, Invocations: calls})
+		}
 		out = append(out, &gen.CapabilityEvent{
+			DeliveryProtocol: event.DeliveryProtocol, Deliveries: deliveries, Executions: executions,
 			EventID: event.EventID, Type: event.Type, AggregateType: event.AggregateType,
 			AggregateID: event.AggregateID, Payload: event.Payload, InvocationID: event.InvocationID,
 			CorrelationID: event.CorrelationID, CausationID: event.CausationID, Depth: event.Depth,

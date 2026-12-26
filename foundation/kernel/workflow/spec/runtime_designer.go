@@ -2,7 +2,7 @@ package spec
 
 import "horizon/foundation/kernel/capability/contracts"
 
-// RuntimeDesigner returns the current authoring workflow. Runs pinned to the
+// RuntimeDesigner returns the original interactive authoring workflow. Runs pinned to the
 // previous prompt remain available through RuntimeDesigners.
 func RuntimeDesigner() Definition {
 	return runtimeDesigner("1.1.0", "Set layoutVersion to 1.1 on new pages and on pages whose layout changes. Inspect the exact grid@1.1 or stack@1.1 layout contract before selecting properties. Use a grid for columns and a stack for a row or column of siblings. For a Space group, emit a stack with gap. Put gap on their common layout, padding on the container owning the edge, and use the declared spacing scale for base and breakpoint values. A layout contains one component or child layouts. Specify a gap, including zero, for multiple child layouts. Let hidden items collapse and verify wrapped controls fit their container.")
@@ -11,7 +11,7 @@ func RuntimeDesigner() Definition {
 func RuntimeDesigners() []Definition {
 	return []Definition{
 		runtimeDesigner("1.0.0", "Use nestable Grid Layout nodes; a Layout may contain exactly one Component or multiple child Layouts, never both."),
-		RuntimeDesigner(),
+		RuntimeDesigner(), ControlledRuntimeDesigner(), RuntimeCreator(),
 	}
 }
 

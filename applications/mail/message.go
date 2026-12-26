@@ -385,6 +385,9 @@ func (m *Module) readAttachment(ctx context.Context, in contracts.Input) (contra
 		if err != nil {
 			return contracts.Output{}, problem(err)
 		}
+		if in["contentPage"] != nil {
+			return files.ContentPage(in, data, map[string]any{"name": file.Name, "mime": file.Mime}, "")
+		}
 		return contracts.Output{Data: map[string]any{"name": file.Name, "mime": file.Mime, "content": data}}, nil
 	}
 	return contracts.Output{}, contracts.Problem("not_found")

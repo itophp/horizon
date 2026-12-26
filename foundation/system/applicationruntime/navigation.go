@@ -2,50 +2,41 @@ package applicationruntime
 
 import (
 	"context"
+	"slices"
 
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/system/identity"
 	"horizon/foundation/system/navigation"
-	"horizon/internal/repository/dbgen"
 )
 
 // NavigationCatalog is the read model used by navigation.menu.read. It shares
 // the Runtime visibility rules and never projects page layouts or actions.
 func (m *Module) NavigationCatalog(ctx context.Context, principal *identity.Principal) (navigation.Bootstrap, error) {
 	result := navigation.Bootstrap{Items: []navigation.MenuItem{}, Routes: []navigation.Route{}}
-	sources, err := m.publishedCatalog(ctx)
+	sources, err := m.enabledCatalog(ctx, principal)
 	if err != nil {
 		return result, err
 	}
-	installedVersions := map[string]string{}
-	enabled := map[string]bool{}
-	if m.Pool != nil {
-		q := dbgen.New(m.Pool)
-		installations, err := q.RuntimeInstallations(ctx, principal.TenantID)
-		if err != nil {
-			return result, err
-		}
-		for _, installation := range installations {
-			if installation.Status == "enabled" {
-				installedVersions[installation.PluginID] = installation.Version
-			}
-		}
-		states, err := q.RuntimeApplications(ctx, principal.TenantID)
-		if err != nil {
-			return result, err
-		}
-		for _, state := range states {
-			enabled[state.ApplicationID] = state.Enabled
-		}
-	}
 	for _, source := range sources {
-		version, installed := installedVersions[source.Source]
-		if m.Pool != nil && (!enabled[source.ID] || !installed || version != source.PluginVersion) {
-			continue
-		}
 		m.appendNavigation(&result, source, principal)
 	}
 	return result, nil
+}
+
+// A platform page with independently authorized tabs uses the same any-of
+// rule as its menu. A page with a specific permission keeps that permission.
+func canOpenRuntimePage(principal *identity.Principal, page ar.PageV3) bool {
+	if !canOpenRuntime(principal, page.Permission) {
+		return false
+	}
+	if page.Permission == ar.AuthenticatedPermission {
+		for _, menu := range navigation.PlatformMenus() {
+			if menu.RequiresRuntimePage && menu.Route == page.Route {
+				return slices.ContainsFunc(menu.Permissions, principal.Can)
+			}
+		}
+	}
+	return true
 }
 
 func (m *Module) appendNavigation(result *navigation.Bootstrap, source ar.ApplicationV2, principal *identity.Principal) {
@@ -66,7 +57,7 @@ func (m *Module) appendNavigation(result *navigation.Bootstrap, source ar.Applic
 	}
 	routes := map[string]string{}
 	for _, page := range source.Protocol.Pages {
-		if !canOpenRuntime(principal, page.Permission) || !protocolLayoutAccessible(page.Root, allowedProviders) {
+		if !canOpenRuntimePage(principal, page) || !protocolLayoutAccessible(page.Root, allowedProviders) {
 			continue
 		}
 		routes[page.ID] = page.Route

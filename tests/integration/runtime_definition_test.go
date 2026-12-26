@@ -288,8 +288,12 @@ func TestRuntimeDesignContractDiscovery(t *testing.T) {
 		return invokeCapability(t, client, "application.runtime.definition.contracts", map[string]any{"input": input})
 	}
 	result := get(map[string]any{"kind": "capability", "name": "project.create@1.0.0"})
-	if result.Status != "succeeded" || result.Data.(map[string]any)["contract"].(map[string]any)["input"] == nil {
+	if result.Status != "succeeded" {
 		t.Fatal(result)
+	}
+	contract := result.Data.(map[string]any)["contract"].(map[string]any)
+	if contract["input"] == nil || contract["authority"] != "project.create" || contract["permission"] == contract["authority"] {
+		t.Fatalf("design contract must distinguish grant and policy group: %v", contract)
 	}
 	for _, name := range []string{"application.runtime.catalog.reconcile@1.0.0", "application.runtime.definition.publish@1.0.0"} {
 		if r := get(map[string]any{"kind": "capability", "name": name}); r.Status != "failed" || r.ErrorCode != "not_found" {

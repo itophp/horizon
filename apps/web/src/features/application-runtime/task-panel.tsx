@@ -12,7 +12,20 @@ import { ErrorBanner } from "@/features/identity/shared";
 import { RunFailure } from "@/features/ai/shared";
 import { useSession } from "@/features/identity/auth";
 import { useWorkspaceActive } from "./workspace";
-export function TaskPanel({ runId }: { runId: number }) {
+import { DesignReceipt } from "./design-receipt";
+
+export function TaskPanel({
+  runId,
+  controlled,
+}: {
+  runId: number;
+  controlled?: boolean;
+}) {
+  if (controlled) return <DesignReceipt runId={runId} />;
+  return <LegacyTask runId={runId} />;
+}
+
+function LegacyTask({ runId }: { runId: number }) {
   const { t } = useTranslation("runtime");
   const session = useSession();
   const client = useQueryClient();

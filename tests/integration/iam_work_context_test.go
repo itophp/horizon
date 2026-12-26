@@ -32,29 +32,26 @@ import (
 func TestIAMContextRoleAuthority(t *testing.T) {
 	handler, pool, home := iamFixture(t)
 	root := loginIAM(t, handler, home.Username)
-	grant := func(permission, scope string) map[string]any {
-		return map[string]any{"permission": permission, "effect": "allow", "scope": scope}
-	}
-	createAccount := func(username string, grants ...map[string]any) genidentity.AccountRecord {
-		t.Helper()
-		if grants == nil {
-			grants = []map[string]any{}
-		}
-		response := root.invoke(t, "identity.account.create", map[string]any{
-			"username": username, "fullName": username, "initialStatus": "active", "organizationId": home.OrganizationID,
-			"departmentId": home.DepartmentID, "roleIds": []int64{}, "overrides": grants, "password": "TestOnly!2026Secure",
-		}, true)
-		checkStatus(t, response, 200)
-		return decodeData[genidentity.AccountRecord](t, response)
-	}
-	managerAccount := createAccount("iam-grant-manager", grant("access:manage", "ALL"), grant("identity.role.create", "ALL"), grant("identity.accounts.read", "DEPARTMENT"))
-	memberAccount := createAccount("iam-bound-member", grant("example.record.list", "ALL"), grant("example.record.create", "ALL"))
-	manager := loginIAM(t, handler, managerAccount.Username)
-	member := loginIAM(t, handler, memberAccount.Username)
-	role := map[string]any{"name": "Context role", "code": "context-role", "description": "", "status": "active", "grants": []map[string]any{grant("identity.accounts.read", "ALL")}}
+	managerID := createIAMGovernanceUser(t, root, "iam-grant-manager")
+	memberID := createIAMGovernanceUser(t, root, "iam-bound-member")
+	seedTenantRole(t, pool, "tenant-a", "limited-grant-manager", home.ID, managerID, []*genidentity.PermissionGrant{
+		{Permission: "access:manage", Effect: "allow", Scope: "ALL"},
+		{Permission: "identity.role.create", Effect: "allow", Scope: "ALL"},
+		{Permission: "identity.roleGrant.create", Effect: "allow", Scope: "ALL"},
+		{Permission: "identity.accounts.read", Effect: "allow", Scope: "OWN"},
+	})
+	seedTenantRole(t, pool, "tenant-a", "member-reference", home.ID, memberID, []*genidentity.PermissionGrant{
+		{Permission: "example.record.list", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.create", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.get", Effect: "allow", Scope: "ALL"},
+	})
+	manager := loginTenantIAM(t, handler, "iam-grant-manager", "tenant-a")
+	member := loginTenantIAM(t, handler, "iam-bound-member", "tenant-a")
+	role := map[string]any{"name": "Context role", "code": "context-role", "description": "", "status": "active",
+		"grants": []map[string]any{{"permission": "identity.accounts.read", "effect": "allow", "scope": "ALL"}}}
 	checkStatus(t, manager.invoke(t, "identity.role.create", role, true), 403)
 	created := checkIAMInvocation(t, root.invoke(t, "identity.role.create", role, true))
-	assign := map[string]any{"accountId": memberAccount.ID, "roleId": created["id"], "minutes": 15, "reason": "Scoped membership review"}
+	assign := map[string]any{"accountId": memberID, "roleId": created["id"], "minutes": 15, "reason": "Scoped membership review"}
 	deniedGrant := manager.request(t, "POST", "/api/capabilities/identity.roleGrant.create", map[string]any{
 		"input": assign, "idempotencyKey": "over-ceiling-grant",
 	}, true)
@@ -67,18 +64,18 @@ func TestIAMContextRoleAuthority(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), `SELECT invocation_id, trace_id FROM cap_invocations
 WHERE tenant_id='tenant-a' AND account_id=$1 AND capability='identity.roleGrant.create'
 AND idempotency_key='over-ceiling-grant' AND status='failed' AND error_code='forbidden'
-AND input->>'accountId'=$2 AND input->>'roleId'=$3`, managerAccount.ID,
-		fmt.Sprint(memberAccount.ID), fmt.Sprint(created["id"])).Scan(&invocationID, &traceID); err != nil {
+AND input->>'accountId'=$2 AND input->>'roleId'=$3`, managerID,
+		fmt.Sprint(memberID), fmt.Sprint(created["id"])).Scan(&invocationID, &traceID); err != nil {
 		t.Fatal("failed grant lost target/role or failure record", err)
 	}
 	if requestID := deniedGrant.Header().Get("X-Request-ID"); requestID == "" || traceID != "req_"+requestID {
 		t.Fatalf("failed grant lost the request correlation: %q", traceID)
 	}
 	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM iam_security_events
-WHERE tenant_id='tenant-a' AND account_id=$1 AND department_id=$2
+WHERE tenant_id='tenant-a' AND account_id=$1 AND binding_id IS NULL
 AND action='identity.roleGrant.create' AND outcome='failed' AND reason='forbidden'
-AND resource_type='invocation' AND resource_id=$3 AND correlation_id=$4`, managerAccount.ID,
-		managerAccount.DepartmentID, invocationID, traceID).Scan(&auditMatches); err != nil || auditMatches != 1 {
+AND resource_type='invocation' AND resource_id=$2 AND correlation_id=$3`, managerID,
+		invocationID, traceID).Scan(&auditMatches); err != nil || auditMatches != 1 {
 		t.Fatalf("failed grant has no unique correlated audit: %d %v", auditMatches, err)
 	}
 	auditRows := checkIAMInvocation(t, manager.invoke(t, "identity.audit.list", map[string]any{"limit": 50}, true))["items"].([]any)
@@ -86,18 +83,31 @@ AND resource_type='invocation' AND resource_id=$3 AND correlation_id=$4`, manage
 	for _, raw := range auditRows {
 		row := raw.(map[string]any)
 		if row["resourceId"] == invocationID && row["outcome"] == "failed" {
-			foundDenial = row["accountId"] == float64(managerAccount.ID) && row["reason"] == "forbidden" && row["correlationId"] == traceID
+			foundDenial = row["accountId"] == float64(managerID) && row["reason"] == "forbidden" && row["correlationId"] == traceID
 		}
 	}
 	if !foundDenial {
 		t.Fatal("failed grant audit cannot be queried by its actor")
 	}
-	assign["roleId"] = home.RoleIds[0]
+	var protectedRole int64
+	if err := pool.QueryRow(t.Context(), `SELECT id FROM iam_roles WHERE tenant_id='tenant-a' AND template_key='tenant-admin'`).Scan(&protectedRole); err != nil {
+		t.Fatal(err)
+	}
+	assign["roleId"] = protectedRole
 	checkStatus(t, root.invoke(t, "identity.roleGrant.create", assign, true), 403)
 	assign["roleId"] = created["id"]
 	ref := checkIAMInvocation(t, member.invoke(t, "example.record.create", map[string]any{"title": "Supplier contact reference"}, true))
 	binding := checkIAMInvocation(t, member.invoke(t, "identity.binding.claim", map[string]any{
 		"identityType": "com.horizon.example.supplier-contact", "version": "1.0.0", "entityId": ref["id"],
+	}, true))
+	// Keep the binding active after the test grant is revoked. A base
+	// identity role must never leak into this separate identity.
+	keepRole := checkIAMInvocation(t, root.invoke(t, "identity.role.create", map[string]any{
+		"name": "Binding access", "code": "binding-access", "description": "", "status": "active",
+		"grants": []map[string]any{{"permission": "example.record.get", "effect": "allow", "scope": "ALL"}},
+	}, true))
+	checkIAMInvocation(t, root.invoke(t, "identity.roleGrant.create", map[string]any{
+		"accountId": memberID, "bindingId": binding["id"], "roleId": keepRole["id"], "minutes": 15, "reason": "Keep the identity available",
 	}, true))
 	assign["bindingId"] = binding["id"]
 	assigned := checkIAMInvocation(t, root.invoke(t, "identity.roleGrant.create", assign, true))
@@ -110,8 +120,9 @@ AND resource_type='invocation' AND resource_id=$3 AND correlation_id=$4`, manage
 	if readsAccounts(member) {
 		t.Fatal("binding role reached the account's base context")
 	}
+	base := loginTenantIAM(t, handler, "iam-bound-member", "tenant-a")
 	selected := member.request(t, "POST", "/api/auth/identity", map[string]any{
-		"tenantId": "tenant-a", "departmentId": memberAccount.DepartmentID, "identityBindingId": binding["id"],
+		"identityBindingId": binding["id"],
 	}, true)
 	checkStatus(t, selected, 200)
 	member.csrf = decodeBody[genidentity.SessionProfile](t, selected).CsrfToken
@@ -124,14 +135,14 @@ AND resource_type='invocation' AND resource_id=$3 AND correlation_id=$4`, manage
 	}
 	delete(assign, "bindingId")
 	assigned = checkIAMInvocation(t, root.invoke(t, "identity.roleGrant.create", assign, true))
-	if !readsAccounts(member) {
-		t.Fatal("tenant grant missing from bound context")
+	if !readsAccounts(base) || readsAccounts(member) {
+		t.Fatal("tenant grant must be visible only in the base identity")
 	}
 	if _, err := pool.Exec(context.Background(), `UPDATE iam_context_role_grants
 SET created_at = now() - interval '15 minutes', expires_at = now() - interval '1 minute' WHERE id = $1::uuid`, assigned["id"]); err != nil {
 		t.Fatal(err)
 	}
-	if readsAccounts(member) {
+	if readsAccounts(base) || readsAccounts(member) {
 		t.Fatal("expired contextual role remained effective")
 	}
 }
@@ -169,13 +180,40 @@ func TestIAMIdentityBindingLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := loginIAM(t, handler, home.Username)
+	admin := loginTenantIAM(t, handler, home.Username, "tenant-a")
+	const username = "iam-binding-lifecycle"
+	accountID := createIAMGovernanceUser(t, admin, username)
+	seedTenantRole(t, pool, "tenant-a", "binding-lifecycle-base", home.ID, accountID, []*genidentity.PermissionGrant{
+		{Permission: "example.record.create", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.get", Effect: "allow", Scope: "ALL"},
+		{Permission: "example.record.archive", Effect: "allow", Scope: "ALL"},
+		{Permission: "orchestration.workflow.get", Effect: "allow", Scope: "ALL"},
+		{Permission: "automation.task.get", Effect: "allow", Scope: "ALL"},
+		{Permission: "capability:approve", Effect: "allow", Scope: "ALL"},
+	})
+	owner := loginTenantIAM(t, handler, username, "tenant-a")
 	record := checkIAMInvocation(t, owner.invoke(t, "example.record.create", map[string]any{"title": "Employee reference"}, true))
 	input := map[string]any{"identityType": "com.horizon.example.employee", "version": "1.0.0", "entityId": record["id"]}
 	checkStatus(t, owner.invoke(t, "identity.binding.record", input, true), 403)
 	binding := checkIAMInvocation(t, owner.invoke(t, "identity.binding.claim", input, true))
-	target := map[string]any{"tenantId": "tenant-a", "departmentId": home.DepartmentID, "identityBindingId": binding["id"]}
-	bound := loginIAM(t, handler, home.Username)
+	target := map[string]any{"identityBindingId": binding["id"]}
+	bound := loginTenantIAM(t, handler, username, "tenant-a")
+	checkStatus(t, bound.request(t, "POST", "/api/auth/identity", target, true), 403)
+	var grants []map[string]string
+	for _, name := range []string{
+		"example.record.create", "example.record.archive", "example.record.get", "orchestration.workflow.run",
+		"automation.task.create", "automation.run.now", "automation.task.get", "settings.workspace.read",
+		"settings.draft.create", "settings.draft.publish", "settings.schedule.create", "capability:approve", "access:manage",
+		"identity.membership.list", "identity.membership.invite", "identity.governance.report",
+	} {
+		grants = append(grants, map[string]string{"permission": name, "effect": "allow", "scope": "ALL"})
+	}
+	role := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", map[string]any{
+		"name": "Binding lifecycle", "code": "binding-lifecycle", "status": "active", "description": "", "grants": grants,
+	}, true))
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", map[string]any{
+		"accountId": accountID, "bindingId": binding["id"], "roleId": role["id"], "reason": "Test binding revocation", "minutes": 30,
+	}, true))
 	selected := bound.request(t, "POST", "/api/auth/identity", target, true)
 	checkStatus(t, selected, 200)
 	profile := decodeBody[genidentity.SessionProfile](t, selected)
@@ -185,8 +223,8 @@ func TestIAMIdentityBindingLifecycle(t *testing.T) {
 	bound.csrf = profile.CsrfToken
 	checkStatus(t, bound.invoke(t, "identity.membership.list", map[string]any{}, true), 403)
 	checkStatus(t, bound.invoke(t, "identity.governance.report", map[string]any{}, true), 403)
-	other := loginIAM(t, handler, guest.Username)
-	foreignTarget := map[string]any{"tenantId": "tenant-b", "departmentId": guest.DepartmentID, "identityBindingId": binding["id"]}
+	other := loginTenantIAM(t, handler, guest.Username, "tenant-b")
+	foreignTarget := map[string]any{"identityBindingId": binding["id"]}
 	checkStatus(t, other.request(t, "POST", "/api/auth/identity", foreignTarget, true), 403)
 	started := bound.invoke(t, "orchestration.workflow.run", map[string]any{
 		"flow": "example-create-archive", "version": "1.0.0", "input": map[string]any{"title": "Workflow after binding revocation"},
@@ -225,10 +263,12 @@ func TestIAMIdentityBindingLifecycle(t *testing.T) {
 		"id": draft.ID, "baseRevision": workspace.Revision, "proof": proof.Proof,
 		"scheduledAt": time.Now().UTC().Add(5 * time.Minute).Format(time.RFC3339),
 	}, true))
-	invitation := checkIAMInvocation(t, bound.invoke(t, "identity.membership.invite", map[string]any{
-		"username": guest.Username, "organizationId": home.OrganizationID, "departmentId": home.DepartmentID,
-	}, true))
-	checkBindingExecutionContexts(t, owner, bound, home.DepartmentID, record["id"])
+	// A bound identity cannot issue workspace invitations, even when the
+	// role grants the permission. A valid invitation is tenant-scoped.
+	invite := map[string]any{"username": guest.Username}
+	checkStatus(t, bound.invoke(t, "identity.membership.invite", invite, true), 403)
+	invitation := checkIAMInvocation(t, admin.invoke(t, "identity.membership.invite", invite, true))
+	checkBindingExecutionContexts(t, owner, bound, record["id"])
 	checkStatus(t, other.invoke(t, "identity.membership.accept", map[string]any{"code": invitation["code"]}, true), 403)
 	checkStatus(t, bound.request(t, "GET", "/api/auth/me", nil, false), 401)
 	checkStatus(t, owner.request(t, "GET", "/api/auth/me", nil, false), 200)
@@ -288,7 +328,7 @@ func TestIAMDeviceSessionRevocation(t *testing.T) {
 	}
 	primary := loginIAM(t, handler, account.Username)
 	secondary := loginIAM(t, handler, account.Username)
-	other := loginIAM(t, handler, otherAccount.Username)
+	other := loginTenantIAM(t, handler, otherAccount.Username, "other-tenant")
 	list := func(client iamClient) []map[string]any {
 		t.Helper()
 		response := client.invoke(t, "identity.session.list", map[string]any{}, true)
@@ -451,7 +491,7 @@ SELECT 1 FROM cap_invocations WHERE capability LIKE 'identity.mfa.%' AND
 	}
 }
 
-func checkBindingExecutionContexts(t *testing.T, base, bound iamClient, departmentID int64, bindingEntityID any) {
+func checkBindingExecutionContexts(t *testing.T, base, bound iamClient, bindingEntityID any) {
 	t.Helper()
 	write := map[string]any{"input": map[string]any{"title": "Bound invocation"}, "idempotencyKey": "iam-bound-invocation"}
 	created := checkIAMInvocation(t, bound.request(t, "POST", "/api/capabilities/example.record.create", write, true))
@@ -462,10 +502,10 @@ func checkBindingExecutionContexts(t *testing.T, base, bound iamClient, departme
 		t.Fatal("same-context retry did not replay")
 	}
 	checkStatus(t, bound.invoke(t, "mcp.token.create", map[string]any{
-		"name": "bound client", "password": "incorrect password", "days": 1, "departmentId": departmentID,
+		"name": "bound client", "password": "incorrect password", "days": 1,
 	}, true), 403)
 	token := decodeData[businessmcp.MCPTokenCreated](t, bound.invoke(t, "mcp.token.create", map[string]any{
-		"name": "bound client", "password": "TestOnly!2026Secure", "days": 1, "departmentId": departmentID,
+		"name": "bound client", "password": "TestOnly!2026Secure", "days": 1,
 	}, true))
 	server := httptest.NewServer(bound.handler)
 	defer server.Close()

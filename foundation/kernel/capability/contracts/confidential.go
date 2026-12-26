@@ -19,6 +19,12 @@ func confidentialField(key string, field *Schema) bool {
 		key == "secret" || key == "token" || key == "recoverycode" || key == "recoverycodes"
 }
 
+// RequiresWorkbenchForm identifies a protected input that a published Agent
+// can request in a human workbench session. The default Agent has no such form.
+func (d Definition) RequiresWorkbenchForm() bool {
+	return len(d.SecureInputFields) > 0 && slices.Contains(d.Tags, TagWorkbenchWrite)
+}
+
 func (d Definition) validSecureInput() bool {
 	if d.Input == nil || d.Input.Type != "object" || d.Input.AdditionalProperties || d.ReadOnly || d.Layer != LayerAtomic || !d.Idempotency.Required ||
 		d.TransientResult || d.Output == nil || d.Output.HasConfidentialFields() || d.Risk != RiskHigh ||
@@ -48,7 +54,7 @@ func (s *Schema) ModelInput() *Schema {
 	out.Properties = maps.Clone(s.Properties)
 	out.Required = slices.Clone(s.Required)
 	for key, field := range s.Properties {
-		if confidentialField(key, field) {
+		if confidentialField(key, field) || field.UIOnly {
 			delete(out.Properties, key)
 			out.Required = slices.DeleteFunc(out.Required, func(required string) bool { return required == key })
 			continue

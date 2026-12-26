@@ -185,7 +185,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.1",
-    digest: "62ddc0cb8d73d15eace8d4563777f806351aff327b4310db96cff062bdc896f8",
+    digest: "b1fefb6fc48f0bb9b83f6d39e2810f6a7f94002579afbd0b517ded14f5b5d37c",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -197,7 +197,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.2",
-    digest: "06f7b9bd8a9cef829a60f5545abe5f793a0712f0c571e54f3c1fbc387982ac35",
+    digest: "36068e9c09ef7cc3afe643aaae1fd7c0c4cfa590f2966bcbff5b2a595534ba15",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -209,7 +209,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.3",
-    digest: "9334af345c37484b0360264bf58a00d870b4bdb6095fc4913735d719da570206",
+    digest: "f393de612ce4cb6cfd1cc54754ee0011b65992f89a2966d98491d79ff82f4a95",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -221,7 +221,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.4",
-    digest: "8fafa0ea4b5cac8714b0f64360636b0740c8e02d2085269ebdb11fc009bd3b03",
+    digest: "fdab5cf3d215e6c0fd55027208c1925acb331280f2b49a0534b2774d10f71628",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -233,7 +233,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.5",
-    digest: "4fd2b39f39119bdb520f5dc10e2de690c6abe5cf8f4979813016fe275ada3644",
+    digest: "3acd221e9c56bab411dd2ee3f96ebfbf7820b06c6418a209bf3200db2f3fc43b",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -245,7 +245,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.6",
-    digest: "19e3dedcff1e285a250755a4abaf84c533ec22a38ba61a606d593c02e34e9d26",
+    digest: "40e26b4a2f7e49d587c8a976630eec82d97911f7c538b8722f84d1bf2d15b3bd",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -257,7 +257,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.7",
-    digest: "ba5542ce44dc422f267a152170f464c186305892fe56c958aacc88e5eebd3c04",
+    digest: "6c68f9809250102a82c170c10409a45e3507dcd92860011ef73a7d5552c631de",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -281,7 +281,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.0",
-    digest: "ae89c3c40c8e7c1cc2e445f511bb877f064794aaf23286ff7a0c59f8d87a0c9f",
+    digest: "1a4cade2e9ecc29d8dc6253c5905fbf9f42e8f08f821f7c0fde44cd597719e10",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -293,7 +293,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.1",
-    digest: "baccfb365f483d7ca7f6cce046cfda5a963aad20b2f487fd721c39ae1fc548ab",
+    digest: "5f50bafda110615b8486cbd00826851d7206d84d7a0cc4d9fff83a94ac8c42ae",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -305,7 +305,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.2",
-    digest: "5e5f61d72b040d4c34c725dd2422fb6e8548492ed82edce1670c0cd5297ecbda",
+    digest: "632e0428ebd448bdaf0ae5de75a7dd5f82e6dc3c0652e794e3d9fd6d9fc1c86c",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -317,7 +317,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.3",
-    digest: "5f4d1caed086d0bd9381b0aa2a947bc315533ae43ee151919c594010f1f17d1e",
+    digest: "babf5e88e14c031e198430fcd0ef7ef90b1edfab7f340321136978e293dfa79e",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -329,7 +329,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.4",
-    digest: "f9275bb6011ed128a5f0958b2d982ed3e32c9cd13e741ad0cf6a5d672d12c015",
+    digest: "d2e6b563264d885e873aaf14492073536abc6768ab56908a886615b9622b583c",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -341,7 +341,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.5",
-    digest: "7b1884237e53a424f6be81dbc969b98b3f4e1809009f3e969300e100a03dec80",
+    digest: "f2481c2084bb017d7ee4805e92ae98ebf9b06a5e6be48514b61da702e5f9dbab",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -353,7 +353,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.6",
-    digest: "cb78dd63a468797bf97b5e2dc25e33286020a48db242e7c13da54ef9a6c4367b",
+    digest: "78767870fafcb5a4b9039df80860b37049a1b937822250e22b5ab100bd2de2e8",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -365,7 +365,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.7",
-    digest: "6714648d287b4d0583fa904cc048475045539f580ed07aea55d48cec70f201b8",
+    digest: "5db22d3e471ef73e0e548acbc309f7300a119221d9b9cf0cae77f6f3ecd715c1",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -377,7 +377,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.8",
-    digest: "404ffeff208af2e85f75e81945745b79f48016fca9278750aa43f38955023400",
+    digest: "b91ec570a04cd4691180e9768519bbe451c063b1ebfaaa38776d7509f2b6d3d7",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -389,7 +389,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.9",
-    digest: "e623ec3f2fbd040e5d298da2c4e3bbb51be641ea24d7398e4bc51f1a517b460d",
+    digest: "a06620d95a434970e6678713f6b72ae1c65f64d0661d9a5eb5038b62ce620021",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -449,14 +449,20 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "system.identity",
     version: "2.3.5",
-    digest: "dcd4a0bf1f7218cfea078b8f67691f91946108d462f4529a1b58acb8c9ac7d25",
-    applications: ["accounts", "organizations", "permissions"],
+    digest: "5af0ca76d5b7bd87e389a783379bacc2fbc05e529570e96aceab3fa889b86e25",
+    applications: [
+      "accounts",
+      "organizations",
+      "permissions",
+      "runtime-protocol",
+    ],
     dependencies: [],
     base: true,
     labelKeys: {
       accounts: "admin:accounts.title",
       organizations: "admin:organizations.title",
       permissions: "admin:permissions.title",
+      "runtime-protocol": "runtime:protocol.heading",
     },
   },
   {
@@ -3825,6 +3831,30 @@ export interface RuntimeValidationIssue {
   field?: string;
   constraint?: string;
 }
+export interface RuntimeDefinitionReceipt {
+  runId: number;
+  target: string;
+  status: string;
+  diagnostic: string;
+  validation: string;
+  applicationId: string;
+  version: string;
+  digest: string;
+  parentVersion: string;
+  revision: number;
+  isCurrentProposal: boolean;
+  publishedVersion: string;
+  enabled: boolean;
+  changes: RuntimeDefinitionImpact[];
+  additions: RuntimeDefinitionImpact[];
+  bindings: RuntimeDesignBinding[];
+}
+export interface RuntimeDesignBinding {
+  ref: string;
+  permission: string;
+  readOnly: boolean;
+  available: boolean;
+}
 export interface RuntimeListFilter {
   key: string;
   condition: string;
@@ -4656,6 +4686,35 @@ export const runtimeValidationIssueSchema: z.ZodType<RuntimeValidationIssue> = z
     reason: z.string(),
     field: z.string().optional(),
     constraint: z.string().optional(),
+  })
+  .strict();
+export const runtimeDefinitionReceiptSchema: z.ZodType<RuntimeDefinitionReceipt> =
+  z
+    .object({
+      runId: z.number().int(),
+      target: z.string(),
+      status: z.string(),
+      diagnostic: z.string(),
+      validation: z.string(),
+      applicationId: z.string(),
+      version: z.string(),
+      digest: z.string(),
+      parentVersion: z.string(),
+      revision: z.number().int(),
+      isCurrentProposal: z.boolean(),
+      publishedVersion: z.string(),
+      enabled: z.boolean(),
+      changes: z.array(z.lazy(() => runtimeDefinitionImpactSchema)),
+      additions: z.array(z.lazy(() => runtimeDefinitionImpactSchema)),
+      bindings: z.array(z.lazy(() => runtimeDesignBindingSchema)),
+    })
+    .strict();
+export const runtimeDesignBindingSchema: z.ZodType<RuntimeDesignBinding> = z
+  .object({
+    ref: z.string(),
+    permission: z.string(),
+    readOnly: z.boolean(),
+    available: z.boolean(),
   })
   .strict();
 export const runtimeListFilterSchema: z.ZodType<RuntimeListFilter> = z

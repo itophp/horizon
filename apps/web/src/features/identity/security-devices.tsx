@@ -118,28 +118,49 @@ export function SecurityDevices({
         />
       )}
       {selected && (
-        <SecurityConfirm
-          title={t("admin:security.revokeDevice")}
-          description={t("admin:security.revokeDeviceHelp", {
-            device: selected.device,
-          })}
+        <RevokeDeviceDialog
+          selected={selected}
           onClose={() => setSelected(undefined)}
-          onConfirm={async (password, key, signal) => {
-            const proof = await identitySessionReauthenticate(
-              { id: selected.id, password },
-              key + ":reauth",
-              signal,
-            );
-            if (signal.aborted) return;
-            await identitySessionRevoke(
-              { id: selected.id, proof: proof.data.proof },
-              key + ":revoke",
-              signal,
-            );
-            if (!signal.aborted) await sessions.refetch();
-          }}
+          onSaved={() => sessions.refetch()}
         />
       )}
     </div>
+  );
+}
+
+export function RevokeDeviceDialog({
+  selected,
+  onClose,
+  onSaved,
+  handoff,
+}: {
+  selected: { id: string; device: string };
+  onClose: () => void;
+  onSaved: () => Promise<unknown>;
+  handoff?: { handoffRef: string; handoffRevision: number };
+}) {
+  const { t } = useTranslation();
+  return (
+    <SecurityConfirm
+      title={t("admin:security.revokeDevice")}
+      description={t("admin:security.revokeDeviceHelp", {
+        device: selected.device,
+      })}
+      onClose={onClose}
+      onConfirm={async (password, key, signal) => {
+        const proof = await identitySessionReauthenticate(
+          { id: selected.id, password },
+          key + ":reauth",
+          signal,
+        );
+        if (signal.aborted) return;
+        await identitySessionRevoke(
+          { ...handoff, id: selected.id, proof: proof.data.proof },
+          key + ":revoke",
+          signal,
+        );
+        if (!signal.aborted) await onSaved();
+      }}
+    />
   );
 }

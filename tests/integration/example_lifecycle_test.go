@@ -44,7 +44,7 @@ func (l *lifecycleLauncher) RunTrigger(ctx context.Context, in harness.TriggerIn
 	if err != nil {
 		return nil, err
 	}
-	run, err = l.runs.Start(ctx, harness.Run{TenantID: p.TenantID, AccountID: p.Account.ID, DepartmentID: p.Account.DepartmentID, Agent: "lifecycle-event-review", Model: "deterministic-test-model", Question: "Inspect archived reference record", TraceID: in.Event.CorrelationID, CorrelationID: in.Event.CorrelationID, CausationID: in.Event.EventID, Origin: string(contracts.OriginEvent), TriggerDepth: in.Event.Depth + 1, TriggerPolicy: in.PolicyID, EventID: in.Event.EventID})
+	run, err = l.runs.StartTrigger(ctx, in.ExecutionID, harness.Run{TenantID: p.TenantID, AccountID: p.Account.ID, DepartmentID: p.Account.DepartmentID, Agent: "lifecycle-event-review", Model: "deterministic-test-model", Question: "Inspect archived reference record", TraceID: in.Event.CorrelationID, CorrelationID: in.Event.CorrelationID, CausationID: in.Event.EventID, Origin: string(contracts.OriginEvent), TriggerDepth: in.Event.Depth + 1, TriggerPolicy: in.PolicyID, EventID: in.Event.EventID})
 	if err != nil {
 		return nil, err
 	}

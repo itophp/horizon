@@ -44,8 +44,11 @@ func BindApplicationMessages(app ApplicationV2) (ApplicationV2, error) {
 	if err != nil {
 		return app, err
 	}
-	err = json.Unmarshal(raw, &app)
-	return app, err
+	// Decoding into app would reuse its slices and Protocol pointer, binding
+	// the caller's original blueprint to a provisional validation ID.
+	var bound ApplicationV2
+	err = json.Unmarshal(raw, &bound)
+	return bound, err
 }
 func validatePresentation(app ApplicationV2) error {
 	if len(app.Messages) > 500 || len(app.Theme) > 50 {

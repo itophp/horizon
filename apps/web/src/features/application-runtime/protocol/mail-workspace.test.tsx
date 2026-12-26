@@ -229,7 +229,16 @@ function mailMenu() {
           applicationId: "mail",
           metadataVersion: mailDefinition.metadataVersion,
           badge,
-          provider,
+          provider: {
+            id: provider.id,
+            capability: provider.capability,
+            permission: provider.permission,
+            resultPath: provider.resultPath,
+            input: provider.input.map(({ target, value }) => ({
+              target,
+              literal: value.literal,
+            })),
+          },
         },
       }}
       primary

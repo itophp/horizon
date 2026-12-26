@@ -234,6 +234,20 @@ func (m *Module) searchAccounts(ctx context.Context, q *dbgen.Queries, p *identi
 	return contracts.Output{Data: map[string]any{"items": items}, Summary: fmt.Sprintf("accounts=%d", len(items))}, nil
 }
 
+func lockOwnedProject(ctx context.Context, q *dbgen.Queries, p *identity.Principal, projectID int64) error {
+	project, err := q.ProjectLockMembership(ctx, dbgen.ProjectLockMembershipParams{TenantID: p.TenantID, ID: projectID, ActorID: p.Account.ID})
+	if err != nil {
+		return problem(err)
+	}
+	if project.Status == "archived" {
+		return contracts.Problem("conflict")
+	}
+	if project.OwnerID != p.Account.ID {
+		return contracts.Problem("forbidden")
+	}
+	return nil
+}
+
 func (m *Module) addMember(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	projectID, accountID := integer(in, "projectId"), integer(in, "accountId")
 	if projectID < 1 {
@@ -242,31 +256,8 @@ func (m *Module) addMember(ctx context.Context, q *dbgen.Queries, p *identity.Pr
 	if accountID < 1 {
 		return contracts.Output{}, contracts.Invalid("minimum", "accountId", "1")
 	}
-	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	owner, err := q.ProjectOwnerGet(ctx, dbgen.ProjectOwnerGetParams{TenantID: p.TenantID, ID: projectID})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	if owner.Status == "archived" {
-		return contracts.Output{}, contracts.Problem("conflict")
-	}
-	if owner.OwnerID != p.Account.ID {
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
-	exists, err := q.ProjectMemberExists(ctx, dbgen.ProjectMemberExistsParams{
-		TenantID: p.TenantID, ProjectID: projectID, AccountID: accountID,
-	})
-	if err != nil {
+	if err := lockOwnedProject(ctx, q, p, projectID); err != nil {
 		return contracts.Output{}, err
-	}
-	if exists {
-		// A write that changes nothing cannot report success: the platform
-		// requires every successful write to produce a fact, and a second
-		// "member added" event would be a duplicate. Retrying the same request
-		// is handled by the idempotency key, not here.
-		return contracts.Output{}, contracts.Problem("conflict")
 	}
 	rows, err := q.ProjectMemberAdd(ctx, dbgen.ProjectMemberAddParams{
 		TenantID: p.TenantID, ProjectID: projectID, AccountID: accountID, ActorID: p.Account.ID,
@@ -292,23 +283,22 @@ func (m *Module) removeMember(ctx context.Context, q *dbgen.Queries, p *identity
 	if accountID < 1 {
 		return contracts.Output{}, contracts.Invalid("minimum", "accountId", "1")
 	}
-	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
-		return contracts.Output{}, problem(err)
+	if err := lockOwnedProject(ctx, q, p, projectID); err != nil {
+		return contracts.Output{}, err
 	}
-	owner, err := q.ProjectOwnerGet(ctx, dbgen.ProjectOwnerGetParams{TenantID: p.TenantID, ID: projectID})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	if owner.Status == "archived" {
-		return contracts.Output{}, contracts.Problem("conflict")
-	}
-	if owner.OwnerID != p.Account.ID {
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
-	if owner.OwnerID == accountID {
+	if p.Account.ID == accountID {
 		// The owner must hand over before leaving; otherwise the project would
 		// have no owner and no member able to fix it.
 		return contracts.Output{}, contracts.Problem("conflict")
+	}
+	ownsPlan, err := q.ProjectMemberOwnsPlan(ctx, dbgen.ProjectMemberOwnsPlanParams{
+		TenantID: p.TenantID, ProjectID: projectID, AccountID: accountID,
+	})
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if ownsPlan {
+		return contracts.Output{}, contracts.Invalid("projectPlanOwner", "accountId", "")
 	}
 	rows, err := q.ProjectMemberRemove(ctx, dbgen.ProjectMemberRemoveParams{
 		TenantID: p.TenantID, ProjectID: projectID, AccountID: accountID, ActorID: p.Account.ID,
@@ -334,20 +324,10 @@ func (m *Module) transferOwner(ctx context.Context, q *dbgen.Queries, p *identit
 	if accountID < 1 {
 		return contracts.Output{}, contracts.Invalid("minimum", "accountId", "1")
 	}
-	if _, err := q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
-		return contracts.Output{}, problem(err)
+	if err := lockOwnedProject(ctx, q, p, projectID); err != nil {
+		return contracts.Output{}, err
 	}
-	owner, err := q.ProjectOwnerGet(ctx, dbgen.ProjectOwnerGetParams{TenantID: p.TenantID, ID: projectID})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	if owner.Status == "archived" {
-		return contracts.Output{}, contracts.Problem("conflict")
-	}
-	if owner.OwnerID != p.Account.ID {
-		return contracts.Output{}, contracts.Problem("forbidden")
-	}
-	if owner.OwnerID == accountID {
+	if p.Account.ID == accountID {
 		return contracts.Output{}, contracts.Invalid("sameOwner", "accountId", "")
 	}
 	rows, err := q.ProjectOwnerSet(ctx, dbgen.ProjectOwnerSetParams{
@@ -364,7 +344,7 @@ func (m *Module) transferOwner(ctx context.Context, q *dbgen.Queries, p *identit
 		Data:    map[string]any{"projectId": projectID, "ownerId": accountID},
 		Summary: fmt.Sprintf("project=%d owner=%d", projectID, accountID),
 		Events: event(OwnerTransferred, "project", projectID, map[string]any{
-			"projectId": projectID, "ownerId": accountID, "previousOwnerId": owner.OwnerID,
+			"projectId": projectID, "ownerId": accountID, "previousOwnerId": p.Account.ID,
 		}),
 	}, nil
 }

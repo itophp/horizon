@@ -47,15 +47,53 @@
     "aggregate": "{{type}} #{{id}}",
     "depth": "深度 {{depth}}",
     "aiStatus": {
+      "awaiting_approval": "AI 等待审批",
       "queued": "AI 已排队",
       "running": "AI 执行中",
       "completed": "AI 已评审",
       "failed": "AI 失败",
       "skipped": "AI 已跳过",
-      "none": "无 AI 触发"
+      "none": "无 AI 触发",
+      "needs_review": "需要核对"
     },
     "meta": "{{time}} · {{depth}}{{policy}}",
-    "policySuffix": " · {{policy}}"
+    "policySuffix": " · {{policy}}",
+    "progress": {
+      "component": "{{name}} · v{{version}}",
+      "ref": "{{name}}@{{version}}",
+      "details": "投递明细（{{total}}）",
+      "delivery": "执行状态 {{status}} · {{attempts}} 次认领",
+      "run": "运行 #{{id}} · {{status}}",
+      "review": "需要核对 · {{code}}",
+      "reason": "原因码 {{code}}",
+      "approval": "审批 #{{id}} · {{status}}",
+      "receipt": "已写入 · {{type}}",
+      "unknown": "未知",
+      "state": {
+        "pending": "待处理",
+        "leased": "处理中",
+        "retry": "等待重试",
+        "completed": "已完成",
+        "quarantined": "已隔离",
+        "queued": "排队中",
+        "running": "执行中",
+        "failed": "失败",
+        "skipped": "已跳过",
+        "awaiting_approval": "等待审批",
+        "cancelled": "已取消",
+        "approved": "已批准",
+        "rejected": "已驳回",
+        "executed": "已执行",
+        "expired": "已过期"
+      },
+      "brief": {
+        "written": "简报已写入",
+        "absent": "简报未写入",
+        "pending": "简报待处理",
+        "superseded": "指派已变更，旧简报未写入",
+        "unknown": "简报写入未核实"
+      }
+    }
   },
   "invocations": {
     "title": "最近调用",
@@ -115,6 +153,30 @@
     "forbidden": "禁止智能体执行"
   },
   "definitions": {
+    "ai_task_list": {
+      "title": "查看我的待办",
+      "description": "查看当前身份的交接任务与执行进度。"
+    },
+    "ai_task_get": {
+      "title": "查看待办详情",
+      "description": "查看本人的任务状态与办理要求。"
+    },
+    "ai_task_choose": {
+      "title": "选择办理对象",
+      "description": "从仍可访问的候选项中选择一个对象。"
+    },
+    "ai_task_cancel": {
+      "title": "停止后续步骤",
+      "description": "撤回尚未处理的申请并保留已提交的操作。"
+    },
+    "ai_task_request": {
+      "title": "发起人工办理",
+      "description": "请原发起人选择对象或在登录后办理。"
+    },
+    "ai_task_selection_record": {
+      "title": "记录本人选择",
+      "description": "将验证通过的选择关联到原任务。"
+    },
     "ai_conversation_delete": {
       "title": "删除已归档会话",
       "description": "从 AI 工作台移除本人已处理完毕的归档会话。"
@@ -150,6 +212,22 @@
     "notification_send": {
       "title": "发送通知",
       "description": "向当前角色有权触达的对象发送站内通知，可选邮件投递。"
+    },
+    "project_member_add": {
+      "title": "添加项目成员",
+      "description": "将选中的账号加入当前项目。"
+    },
+    "project_member_search": {
+      "title": "搜索候选成员",
+      "description": "查找可加入项目的账号。"
+    },
+    "identity_session_revoke": {
+      "title": "退出设备",
+      "description": "验证本人身份后退出选中的登录会话。"
+    },
+    "identity_review_decide": {
+      "title": "复核访问权限",
+      "description": "为分配给你的访问复核提交决定。"
     },
     "example_record_list": {
       "title": "查询示例记录",

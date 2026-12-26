@@ -1,0 +1,14 @@
+version: "2"
+sql:
+  - engine: postgresql
+    queries: query
+    schema:
+      - migrations/001_records.sql
+    gen:
+      go:
+        package: sampledb
+        out: ../../../repository/dbgen/sampledb
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        omit_unused_structs: true
+        emit_json_tags: true

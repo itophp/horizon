@@ -1,5 +1,6 @@
 import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
+import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   render,
@@ -251,7 +252,7 @@ const page: PageV3 = {
 
 const deploymentApplications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
-) as Array<{ id: string; protocol?: ApplicationV3 }>;
+) as RuntimeApplicationV2[];
 
 const application: ApplicationV3 = {
   schemaVersion: "3.0",
@@ -305,6 +306,7 @@ beforeEach(async () => {
   const fixture = deploymentApplications.find(
     (item) => item.id === "runtime-protocol",
   );
+  if (!fixture?.protocol) throw new Error("Missing generated Runtime protocol");
   api.application.mockResolvedValue(fixture);
   api.read.mockImplementation(async (name: string) =>
     name === "navigation.menu.read"

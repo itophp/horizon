@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"horizon/foundation/ai/discovery"
 	"horizon/foundation/system/governance"
 
 	"github.com/cloudwego/eino/adk"
@@ -79,7 +80,7 @@ func TestBrowserToolsResumeNativeEinoWithoutRepeatingBusinessCalls(t *testing.T)
 	backend := &readCounter{}
 	store := &memoryBrowserCheckpoint{values: map[string][]byte{}}
 	definitions := []BrowserTool{{Name: "baseline_page_context", Description: "Current page", Parameters: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)}}
-	answer, pending, err := browserIteration(ctx, chat, []tool.BaseTool{backend}, definitions, store, []adk.Message{schema.UserMessage("Read the record and tell me where I am")}, nil, "")
+	answer, pending, err := browserIteration(ctx, chat, []tool.BaseTool{backend}, definitions, store, []adk.Message{schema.UserMessage("Read the record and tell me where I am")}, nil, "", discovery.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestBrowserToolsResumeNativeEinoWithoutRepeatingBusinessCalls(t *testing.T)
 	if backend.count != 1 || chat.stage != 2 {
 		t.Fatalf("unexpected pre-interrupt execution: %d %d", backend.count, chat.stage)
 	}
-	answer, pending, err = browserIteration(ctx, chat, []tool.BaseTool{backend}, definitions, store, nil, &BrowserCall{ID: "page1", Name: "baseline_page_context", Arguments: `{"route":"/accounts"}`}, "")
+	answer, pending, err = browserIteration(ctx, chat, []tool.BaseTool{backend}, definitions, store, nil, &BrowserCall{ID: "page1", Name: "baseline_page_context", Arguments: `{"route":"/accounts"}`}, "", discovery.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

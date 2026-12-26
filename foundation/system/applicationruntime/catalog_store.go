@@ -19,6 +19,48 @@ import (
 	"horizon/internal/repository/dbgen"
 )
 
+// enabledCatalog uses the same installation and application records for menu
+// discovery, Runtime projection and the revisions returned to the caller.
+func (m *Module) enabledCatalog(ctx context.Context, principal *identity.Principal) ([]ar.ApplicationV2, error) {
+	sources, err := m.publishedCatalog(ctx)
+	if err != nil || m.Pool == nil {
+		return sources, err
+	}
+	q := dbgen.New(m.Pool)
+	installations, err := q.RuntimeInstallations(ctx, principal.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	installed := make(map[string]dbgen.RuntimeInstallationsRow, len(installations))
+	for _, row := range installations {
+		if row.Status == "enabled" {
+			installed[row.PluginID] = row
+		}
+	}
+	states, err := q.RuntimeApplications(ctx, principal.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	enabled := make(map[string]dbgen.RuntimeApplicationsRow, len(states))
+	for _, row := range states {
+		if row.Enabled {
+			enabled[row.ApplicationID] = row
+		}
+	}
+	apps := make([]ar.ApplicationV2, 0, len(sources))
+	for _, app := range sources {
+		plugin, ok := installed[app.Source]
+		state, active := enabled[app.ID]
+		if !ok || !active || plugin.Version != app.PluginVersion || state.PluginID != app.Source {
+			continue
+		}
+		app.InstallationRevision = plugin.Revision
+		app.ApplicationRevision = state.Revision
+		apps = append(apps, app)
+	}
+	return apps, nil
+}
+
 // publishedCatalog is the only effective-definition reader. Deployment data is
 // not a fallback for a missing or unavailable tenant catalog.
 func (m *Module) publishedCatalog(ctx context.Context) ([]ar.ApplicationV2, error) {

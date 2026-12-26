@@ -15,7 +15,12 @@ func (p Plugin) AttachCapabilities(invoke func(context.Context, string, string, 
 func (m *Module) batchEntry() registry.Entry {
 	max, min := 100, 1
 	d := writeBase("project.task.assign.batch", "Assign selected tasks", "Bounded non-atomic task assignment through the Gateway.", "project_task", WritePermission, "project.task.assignment_batch.completed")
+	d.Discovery = contracts.Discovery{
+		Keywords: []string{"分配", "改派", "交给", "转给", "批量指派", "批量分配", "多选任务", "bulk assignment", "一并指派"},
+		Examples: []string{"把选中的任务交给同一位成员", "把多条任务一起分配给同事"},
+	}
 	d.Layer = contracts.LayerOrchestration
+	d.Reads = taskAssignDefinition().Reads
 	d.Input = contracts.Object(map[string]*contracts.Schema{"ids": {Type: "array", Items: projectIDSchema(), MinItems: &min, MaxItems: &max}, "assigneeId": contracts.Int(0, 1<<53), "operationId": contracts.Str(1, 100)}, "ids", "assigneeId", "operationId")
 	item := contracts.Object(map[string]*contracts.Schema{
 		"id": {Type: "integer"}, "status": contracts.Text(), "errorCode": contracts.Text(), "invocationId": contracts.Text(),

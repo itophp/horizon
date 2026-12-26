@@ -216,7 +216,7 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 		if purpose == "logo" {
 			img, _, err := image.Decode(bytes.NewReader(content))
 			if err != nil {
-				return "", nil, err
+				return "", nil, contracts.Invalid("imageContent", "content", "")
 			}
 			var b bytes.Buffer
 			if ext == "png" {

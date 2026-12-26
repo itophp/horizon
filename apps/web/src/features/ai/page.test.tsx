@@ -584,6 +584,65 @@ it("shows each approval result and then adds one Agent reply to the same turn", 
   expect(api.run).toHaveBeenCalledTimes(1);
 });
 
+it("localizes only the verified action for a restored choice", async () => {
+  const answer = "project.member.add@1.0.0 · succeeded";
+  const child: AIRun = {
+    ...run,
+    id: 10,
+    answer,
+    status: "completed",
+    causationId: "approval-continuation:9",
+    invocations: [
+      {
+        ...run.invocations[0],
+        capability: "project.member.add",
+        causationId: "run:10",
+        input: { projectId: 42, accountId: 11 },
+        status: "succeeded",
+        approvalId: 0,
+        errorCode: "",
+      },
+    ],
+  };
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      { ...run, status: "completed", invocations: [] },
+      child,
+      { ...child, id: 11, causationId: "approval-continuation:10" },
+    ],
+  });
+  show("/ai?session=session-1");
+  expect(
+    await screen.findByText("Add project member completed."),
+  ).toBeVisible();
+  expect(screen.getAllByText(answer)).toHaveLength(1);
+});
+
+it("ends the follow-up indicator when the server has no remaining step", async () => {
+  const cancelled = { ...run.invocations[0], status: "cancelled" };
+  api.run.mockResolvedValue({
+    status: 201,
+    data: { ...run, status: "completed", invocations: [cancelled] },
+  });
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  api.invocation.mockResolvedValue({ status: 200, data: cancelled });
+  api.continueAfterApprovals.mockResolvedValue({ status: 200, data: {} });
+  show();
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Ask the agent"), run.question);
+  await user.click(screen.getByRole("button", { name: /^Send$/ }));
+  await waitFor(() =>
+    expect(api.continueAfterApprovals).toHaveBeenCalledTimes(1),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByText("The agent is following up on these results…"),
+    ).toBeNull(),
+  );
+  expect(screen.getByText(/was cancelled/)).toBeVisible();
+});
+
 it("shows the saved validation reason when reopening a failed conversation", async () => {
   api.runs.mockResolvedValue({
     status: 200,
@@ -1325,4 +1384,128 @@ it("lists a running conversation immediately and keeps its stream alive across c
   expect(
     screen.queryByRole("button", { name: "Stop waiting" }),
   ).not.toBeInTheDocument();
+});
+
+it("confirms a current candidate by stable reference and refreshes the source", async () => {
+  const user = userEvent.setup();
+  const ref = "9028ca77-0d24-44c2-aa12-f4f185b4edb7";
+  const card = {
+    rootRunId: 42,
+    runId: 42,
+    revision: 2,
+    status: "waiting",
+    runStatus: "completed",
+    canCancel: true,
+    createdAt: "2026-01-01T12:00:00Z",
+    sessionId: "a & b",
+    items: [
+      {
+        kind: "clarification",
+        ref,
+        revision: 1,
+        status: "waiting",
+        canAct: true,
+        choices: [
+          { id: 10, label: "Lin", hint: "one@example.test" },
+          { id: 11, label: "Lin", hint: "two@example.test" },
+        ],
+      },
+    ],
+  };
+  let selected = false;
+  api.invoke.mockImplementation(async (name: string) => {
+    const result =
+      name === "ai.task.list"
+        ? { items: [card] }
+        : name === "ai.task.get"
+          ? selected
+            ? {
+                ...card,
+                items: [
+                  { ...card.items[0], status: "resolved", canAct: false },
+                ],
+              }
+            : card
+          : { status: "resolved" };
+    if (name === "ai.task.choose") selected = true;
+    return { status: 200, data: { status: "succeeded", data: result } };
+  });
+  show("/ai?view=tasks");
+  await user.click(
+    await screen.findByRole("button", { name: /two@example.test/ }),
+  );
+  expect(selected).toBe(false);
+  expect(
+    screen.getByRole("button", { name: "Open conversation" }),
+  ).toHaveAttribute("href", "/ai?session=a%20%26%20b");
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  expect(await screen.findByText("Resolved")).toBeInTheDocument();
+  expect(screen.queryByText("one@example.test")).toBeNull();
+  const selectedCalls = api.invoke.mock.calls.filter(
+    ([name]) => name === "ai.task.choose",
+  );
+  expect(selectedCalls).toHaveLength(1);
+  expect(selectedCalls[0][1].input).toEqual({
+    runId: 42,
+    ref,
+    revision: 1,
+    choiceId: 11,
+  });
+  expect(JSON.stringify(selectedCalls)).not.toContain("@example.test");
+});
+
+it("uses only the opaque reference in a handoff link and requires explicit cancellation", async () => {
+  const user = userEvent.setup();
+  const ref = "a8aff11c-72db-48a6-b302-65077222a431";
+  let stopped = false;
+  api.invoke.mockImplementation(async (name: string) => {
+    if (name === "ai.task.cancel") stopped = true;
+    const task = {
+      rootRunId: 17,
+      runId: 17,
+      revision: 3,
+      status: stopped ? "cancelled" : "waiting",
+      runStatus: "completed",
+      canCancel: !stopped,
+      createdAt: "2026-01-01T12:00:00Z",
+      items: [
+        {
+          kind: "device_sign_out",
+          ref,
+          revision: 1,
+          status: stopped ? "cancelled" : "waiting",
+          canAct: !stopped,
+          resourceRef: "private-session-identifier",
+        },
+      ],
+    };
+    return {
+      status: 200,
+      data: {
+        status: "succeeded",
+        data: name === "ai.task.list" ? { items: [task] } : task,
+      },
+    };
+  });
+  show("/ai?view=tasks");
+  expect(
+    await screen.findByRole("button", { name: "Complete in workbench" }),
+  ).toHaveAttribute("href", "/ai?handoff=" + ref);
+  expect(document.body.textContent).not.toContain("private-session-identifier");
+  await user.click(
+    screen.getByRole("button", { name: "Stop remaining steps" }),
+  );
+  expect(stopped).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Stop remaining steps" }),
+    ).toBeNull(),
+  );
+  expect(
+    api.invoke.mock.calls
+      .filter(([name]) => name === "ai.task.cancel")
+      .map((call) => call[1].input),
+  ).toEqual([{ runId: 17, revision: 3 }]);
+  expect(api.continueAfterApprovals).not.toHaveBeenCalled();
 });

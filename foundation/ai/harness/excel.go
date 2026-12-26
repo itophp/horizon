@@ -16,7 +16,8 @@ func ExcelParseEntry() registry.Entry {
 	}, "address", "value", "type")
 	return registry.Entry{
 		Definition: contracts.Definition{
-			Name: workbook.ParseCapability, Version: "1.0.0", Title: "Parse Excel workbook",
+			Discovery: contracts.Discovery{Keywords: []string{"读取表格", "导入表格", "解析表格", "读取 Excel", "电子表格"}},
+			Name:      workbook.ParseCapability, Version: "1.0.0", Title: "Parse Excel workbook",
 			Description: "Extract values and coordinates from one sheet of an uploaded workbook.",
 			Domain:      "documents", Layer: contracts.LayerAtomic, ReadOnly: true, TransientResult: true,
 			Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Executor: "go:" + workbook.ParseCapability,

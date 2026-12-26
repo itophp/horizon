@@ -10,7 +10,7 @@ func projectMemberEntity() contracts.Entity {
 		Name:        "project_member",
 		Domain:      "projects",
 		Table:       "project_members",
-		Description: "Membership that grants read and write access to one project.",
+		Description: "Membership grants access to one project. Project and plan owners must transfer ownership before removal.",
 		Key:         "id",
 		Attributes: []contracts.Attribute{
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},

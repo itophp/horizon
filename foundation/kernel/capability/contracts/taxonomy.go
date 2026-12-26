@@ -6,6 +6,10 @@ type Kind string
 type Layer string
 type Effect string
 
+// ExplicitGrantTag keeps a permission out of the implicit tenant administrator
+// grant. It remains a catalog permission that can be assigned independently.
+const ExplicitGrantTag = "explicit-grant"
+
 // AuthenticatedProviderTag allows a trusted built-in Runtime application to bind
 // an authenticated capability which authorizes its own output sections.
 const AuthenticatedProviderTag = "authenticated-provider"

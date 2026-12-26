@@ -1,27 +1,94 @@
 package deployment
 
 import (
+	"encoding/json"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
 	"horizon/applications/articles"
 	"horizon/applications/projects"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/runtime/app"
-	"slices"
-	"strings"
-	"testing"
+	"horizon/foundation/system/navigation"
 )
 
 func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
+	// Handoff controls prove who is interacting. They cannot stand in for
+	// any of the business actions being requested, approved or resumed.
+	type handoffPolicy struct {
+		origins  []contracts.Origin
+		readOnly bool
+	}
+	handoffs := map[string]handoffPolicy{
+		"ai.task.list@1.0.0":             {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, true},
+		"ai.task.get@1.0.0":              {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, true},
+		"ai.task.request@1.0.0":          {[]contracts.Origin{contracts.OriginAgent}, false},
+		"ai.task.choose@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
+		"ai.task.cancel@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
+		"ai.task.selection.record@1.0.0": {[]contracts.Origin{contracts.OriginCapability}, false},
+	}
+	// Authoring controls transport an intent or prove the original candidate.
+	// Neither can be used to perform a business action or to publish a design.
+	design := map[string]contracts.Origin{
+		"application.runtime.definition.compile@1.0.0": contracts.OriginWorkflow,
+		"application.runtime.definition.receipt@1.0.0": contracts.OriginHumanUI,
+	}
 	for _, entry := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
 		d := entry.Definition
 		if slices.Contains(d.Tags, "manual-only") || slices.Contains(d.Tags, "runtime-tool-only") {
 			t.Errorf("%s declares an entry-point-specific catalog tag", d.Name)
+		}
+		if origin, ok := design[d.Key()]; ok || slices.Contains(d.Tags, contracts.ExplicitGrantTag) {
+			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
+				!slices.Equal(d.Tags, []string{contracts.ExplicitGrantTag}) || d.Permission != "applications:design" ||
+				d.Authority() != d.Name || !d.ReadOnly || !d.TransientResult || d.Layer != contracts.LayerAtomic ||
+				d.Idempotency.Required || len(d.SuccessEvents) != 0 {
+				t.Errorf("unreviewed or changed authoring control %s", d.Key())
+			}
+			delete(design, d.Key())
+			continue
+		}
+		if strings.HasPrefix(d.Name, "ai.task.") {
+			want, ok := handoffs[d.Key()]
+			if !ok {
+				t.Errorf("unreviewed or duplicate handoff control %s", d.Key())
+				continue
+			}
+			delete(handoffs, d.Key())
+			internal := d.Name == "ai.task.selection.record"
+			if !slices.Equal(d.AllowedOrigins, want.origins) || d.ReadOnly != want.readOnly ||
+				d.TransientResult != want.readOnly || d.Idempotency.Required == want.readOnly ||
+				!slices.Contains(d.Tags, contracts.TagAssistantRequired) ||
+				!slices.Contains(d.Tags, contracts.OrganizationScopedTag) ||
+				slices.Contains(d.Tags, contracts.TagSessionRequired) == want.readOnly ||
+				slices.Contains(d.Tags, "internal-only") != internal ||
+				(internal && !slices.Contains(d.Tags, "parent:ai.task.choose@1.0.0")) {
+				t.Errorf("unexpected handoff policy for %s", d.Key())
+			}
+			continue
+		}
+		// The signed-in console's route index is a UI bootstrap projection.
+		// The management capability of the same name still follows the shared contract.
+		if d.Name == "navigation.menu.read" && d.Version == navigation.BootstrapVersion {
+			if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) {
+				t.Errorf("unexpected bootstrap policy for %s", d.Key())
+			}
+			continue
 		}
 		for _, origin := range []contracts.Origin{contracts.OriginAgent, contracts.OriginAPI, contracts.OriginWorkflow, contracts.OriginCapability} {
 			if d.AllowsOrigin(contracts.OriginHumanUI) != d.AllowsOrigin(origin) && !slices.Contains(d.Tags, "internal-only") {
 				t.Errorf("%s exposes different business actions through the page and %s", d.Name, origin)
 			}
 		}
+	}
+	for ref := range handoffs {
+		t.Errorf("missing handoff control %s", ref)
+	}
+	for ref := range design {
+		t.Errorf("missing design control %s", ref)
 	}
 }
 
@@ -188,5 +255,42 @@ func TestCatalogRejectsUnsafeProtocolDefinitions(t *testing.T) {
 				t.Fatal("invalid contribution accepted")
 			}
 		})
+	}
+}
+
+// Every adapter must be able to publish the declared input, including pinned
+// versions and recursive runtime filters that are absent from default examples.
+func TestCapabilitySchemasReachToolAdapters(t *testing.T) {
+	for _, e := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
+		d := e.Definition
+		if d.Input == nil || d.Output == nil {
+			t.Errorf("missing input or output schema for %s", d.Key())
+			continue
+		}
+		for _, schema := range []*contracts.Schema{d.Input, d.Output} {
+			raw, err := json.Marshal(schema)
+			if err != nil || strings.Contains(string(raw), `"type":""`) {
+				t.Errorf("invalid schema for %s: %v", d.Key(), err)
+			}
+		}
+		model := d.Input.ModelInput()
+		document, err := model.Document()
+		if err != nil {
+			t.Fatalf("%s: %v", d.Key(), err)
+		}
+		normalized := func(v any) any {
+			raw, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result any
+			if err = json.Unmarshal(raw, &result); err != nil {
+				t.Fatal(err)
+			}
+			return result
+		}
+		if !reflect.DeepEqual(normalized(model), normalized(document)) {
+			t.Errorf("Eino cannot represent %s input", d.Key())
+		}
 	}
 }

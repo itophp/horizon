@@ -119,19 +119,22 @@ type CapabilityContract struct {
 
 // A business event with the outcome of its AI trigger, when a policy matched.
 type CapabilityEvent struct {
-	EventID       string
-	Type          string
-	AggregateType string
-	AggregateID   string
-	Payload       any
-	InvocationID  string
-	CorrelationID string
-	CausationID   string
-	Depth         int
-	CreatedAt     string
-	AiStatus      string
-	AiPolicy      string
-	AiRunID       int64
+	EventID          string
+	Type             string
+	AggregateType    string
+	AggregateID      string
+	Payload          any
+	InvocationID     string
+	CorrelationID    string
+	CausationID      string
+	Depth            int
+	CreatedAt        string
+	AiStatus         string
+	AiPolicy         string
+	AiRunID          int64
+	DeliveryProtocol int
+	Deliveries       []*EventDelivery
+	Executions       []*EventExecution
 }
 
 // CapabilityInvocation is the result type of the capability service invocation
@@ -183,6 +186,43 @@ type DecidePayload struct {
 // method.
 type DefinitionsPayload struct {
 	Cookie string
+}
+
+// Persistent delivery progress without event contents or handler exceptions.
+type EventDelivery struct {
+	Consumer  string
+	Version   int
+	Status    string
+	Attempts  int
+	ErrorCode string
+}
+
+// One policy execution. Run completion does not imply a business write.
+type EventExecution struct {
+	Policy       string
+	Version      int
+	Status       string
+	Attempts     int
+	ErrorCode    string
+	ReviewReason string
+	RunID        int64
+	RunStatus    string
+	Invocations  []*EventInvocation
+}
+
+// Original call, approval progress and committed success event types, without
+// arguments or results.
+type EventInvocation struct {
+	InvocationID      string
+	Capability        string
+	Version           string
+	Status            string
+	ErrorCode         string
+	IssueReason       string
+	ApprovalID        int64
+	ApprovalStatus    string
+	ApprovalExpiresAt *string
+	Receipts          []string
 }
 
 // EventsPayload is the payload type of the capability service events method.

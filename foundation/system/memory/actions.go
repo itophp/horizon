@@ -16,7 +16,7 @@ import (
 	"horizon/internal/repository/dbgen"
 )
 
-func valueInt(v any) int64 {
+func ValueInt(v any) int64 {
 	switch n := v.(type) {
 	case float64:
 		return int64(n)
@@ -33,7 +33,7 @@ func valueInt(v any) int64 {
 }
 
 // listFilters treats an omitted status as active and never exposes deleted rows.
-func listFilters(in contracts.Input) (string, pgtype.Timestamptz, pgtype.Timestamptz, error) {
+func ListFilters(in contracts.Input) (string, pgtype.Timestamptz, pgtype.Timestamptz, error) {
 	status, _ := in["status"].(string)
 	if status == "" {
 		status = "active"
@@ -57,7 +57,7 @@ func listFilters(in contracts.Input) (string, pgtype.Timestamptz, pgtype.Timesta
 	return status, from, before, nil
 }
 
-func validity(in contracts.Input) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
+func Validity(in contracts.Input) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
 	var from, to pgtype.Timestamptz
 	for key, target := range map[string]*pgtype.Timestamptz{"validFrom": &from, "validTo": &to} {
 		if raw, ok := in[key].(string); ok {
@@ -74,7 +74,7 @@ func validity(in contracts.Input) (pgtype.Timestamptz, pgtype.Timestamptz, error
 	return from, to, nil
 }
 
-func itemProjection(id int64, partition, kind, title, summary, status, verification string, version int64, sensitivity string, from, to pgtype.Timestamptz) map[string]any {
+func ItemProjection(id int64, partition, kind, title, summary, status, verification string, version int64, sensitivity string, from, to pgtype.Timestamptz) map[string]any {
 	validTo := ""
 	if to.Valid {
 		validTo = to.Time.UTC().Format(time.RFC3339Nano)
@@ -104,9 +104,9 @@ func (m *Module) read(ctx context.Context, name string, in contracts.Input) (con
 		for _, row := range rows {
 			policies = append(policies, map[string]any{"partition": row.Partition, "retentionDays": row.RetentionDays, "revision": row.Revision})
 		}
-		return auditedRead(ctx, q, p, name, 0, map[string]any{"policies": policies})
+		return AuditedRead(ctx, q, p, name, 0, map[string]any{"policies": policies})
 	case "memory.ingestion.failures":
-		limit := valueInt(in["limit"])
+		limit := ValueInt(in["limit"])
 		if limit == 0 {
 			limit = 30
 		}
@@ -118,37 +118,37 @@ func (m *Module) read(ctx context.Context, name string, in contracts.Input) (con
 		for _, row := range rows {
 			failures = append(failures, map[string]any{"sourceEventId": row.SourceEventID, "eventId": row.EventID, "attempts": row.Attempts, "errorCode": row.ErrorCode, "deadAt": row.DeadAt.Time.UTC().Format(time.RFC3339Nano)})
 		}
-		return auditedRead(ctx, q, p, name, 0, map[string]any{"failures": failures})
+		return AuditedRead(ctx, q, p, name, 0, map[string]any{"failures": failures})
 	case "memory.item.get":
-		row, err := q.MemoryGetPersonal(ctx, dbgen.MemoryGetPersonalParams{TenantID: p.TenantID, OwnerID: p.Account.ID, ScopeID: scope, ID: valueInt(in["id"])})
+		row, err := q.MemoryGetPersonal(ctx, dbgen.MemoryGetPersonalParams{TenantID: p.TenantID, OwnerID: p.Account.ID, ScopeID: scope, ID: ValueInt(in["id"])})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contracts.Output{}, contracts.Problem("not_found")
 		}
 		if err != nil {
 			return contracts.Output{}, err
 		}
-		return auditedRead(ctx, q, p, name, row.ID, itemProjection(row.ID, row.Partition, row.MemoryType, row.Title, row.Summary, row.Status, row.VerificationStatus, row.Version, row.Sensitivity, row.ValidFrom, row.ValidTo))
+		return AuditedRead(ctx, q, p, name, row.ID, ItemProjection(row.ID, row.Partition, row.MemoryType, row.Title, row.Summary, row.Status, row.VerificationStatus, row.Version, row.Sensitivity, row.ValidFrom, row.ValidTo))
 	case "memory.item.list":
-		limit := valueInt(in["limit"])
+		limit := ValueInt(in["limit"])
 		if limit == 0 {
 			limit = 30
 		}
 		partition, _ := in["partition"].(string)
-		status, from, before, err := listFilters(in)
+		status, from, before, err := ListFilters(in)
 		if err != nil {
 			return contracts.Output{}, err
 		}
-		rows, err := q.MemoryListPersonal(ctx, dbgen.MemoryListPersonalParams{TenantID: p.TenantID, OwnerID: p.Account.ID, OwnerFilter: valueInt(in["ownerId"]), ScopeID: scope, PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit)})
+		rows, err := q.MemoryListPersonal(ctx, dbgen.MemoryListPersonalParams{TenantID: p.TenantID, OwnerID: p.Account.ID, OwnerFilter: ValueInt(in["ownerId"]), ScopeID: scope, PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: ValueInt(in["beforeId"]), MaxRows: int32(limit)})
 		if err != nil {
 			return contracts.Output{}, err
 		}
 		items := make([]map[string]any, 0, len(rows))
 		for _, r := range rows {
-			items = append(items, itemProjection(r.ID, r.Partition, r.MemoryType, r.Title, r.Summary, r.Status, r.VerificationStatus, r.Version, r.Sensitivity, r.ValidFrom, r.ValidTo))
+			items = append(items, ItemProjection(r.ID, r.Partition, r.MemoryType, r.Title, r.Summary, r.Status, r.VerificationStatus, r.Version, r.Sensitivity, r.ValidFrom, r.ValidTo))
 		}
-		return auditedRead(ctx, q, p, name, 0, map[string]any{"items": items})
+		return AuditedRead(ctx, q, p, name, 0, map[string]any{"items": items})
 	case "memory.item.sources":
-		id := valueInt(in["id"])
+		id := ValueInt(in["id"])
 		_, err := q.MemoryGetPersonal(ctx, dbgen.MemoryGetPersonalParams{TenantID: p.TenantID, OwnerID: p.Account.ID, ScopeID: scope, ID: id})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return contracts.Output{}, contracts.Problem("not_found")
@@ -164,9 +164,9 @@ func (m *Module) read(ctx context.Context, name string, in contracts.Input) (con
 		for _, row := range rows {
 			sources = append(sources, map[string]any{"eventId": row.EventID, "eventType": row.EventType, "occurredAt": row.OccurredAt.Time.UTC().Format(time.RFC3339Nano), "correlationId": row.CorrelationID})
 		}
-		return auditedRead(ctx, q, p, name, id, map[string]any{"sources": sources})
+		return AuditedRead(ctx, q, p, name, id, map[string]any{"sources": sources})
 	case "memory.event.list":
-		limit := valueInt(in["limit"])
+		limit := ValueInt(in["limit"])
 		if limit == 0 {
 			limit = 30
 		}
@@ -188,7 +188,7 @@ func (m *Module) read(ctx context.Context, name string, in contracts.Input) (con
 		if from.Valid && before.Valid && !from.Time.Before(before.Time) {
 			return contracts.Output{}, contracts.Invalid("dateWindow", "occurredBefore", "")
 		}
-		rows, err := q.MemoryListOwnEvents(ctx, dbgen.MemoryListOwnEventsParams{TenantID: p.TenantID, ActorID: scope, AccountID: p.Account.ID, EventType: eventType, EventID: eventID, ResourceType: resourceType, ResourceID: resourceID, CorrelationID: correlation, OccurredFrom: from, OccurredBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit)})
+		rows, err := q.MemoryListOwnEvents(ctx, dbgen.MemoryListOwnEventsParams{TenantID: p.TenantID, ActorID: scope, AccountID: p.Account.ID, EventType: eventType, EventID: eventID, ResourceType: resourceType, ResourceID: resourceID, CorrelationID: correlation, OccurredFrom: from, OccurredBefore: before, BeforeID: ValueInt(in["beforeId"]), MaxRows: int32(limit)})
 		if err != nil {
 			return contracts.Output{}, err
 		}
@@ -200,13 +200,13 @@ func (m *Module) read(ctx context.Context, name string, in contracts.Input) (con
 			}
 			events = append(events, map[string]any{"id": row.ID, "eventId": row.EventID, "eventType": row.EventType, "occurredAt": row.OccurredAt.Time.UTC().Format(time.RFC3339Nano), "sourceType": row.SourceType, "sourceId": row.SourceID, "resourceType": row.ResourceType, "resourceId": row.ResourceID, "actionName": row.ActionName, "result": row.Result, "traceId": row.TraceID, "correlationId": row.CorrelationID, "causationId": row.CausationID, "sessionId": row.SessionID, "taskId": row.TaskID, "workflowInstanceId": row.WorkflowInstanceID, "candidatePartitions": row.CandidatePartitions, "payload": payload})
 		}
-		return auditedRead(ctx, q, p, name, 0, map[string]any{"events": events})
+		return AuditedRead(ctx, q, p, name, 0, map[string]any{"events": events})
 	default:
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
 }
 
-func auditedRead(ctx context.Context, q *dbgen.Queries, p *identity.Principal, action string, id int64, data any) (contracts.Output, error) {
+func AuditedRead(ctx context.Context, q *dbgen.Queries, p *identity.Principal, action string, id int64, data any) (contracts.Output, error) {
 	meta, ok := gateway.CurrentInvocation(ctx)
 	if !ok {
 		return contracts.Output{}, contracts.Problem("forbidden")
@@ -239,13 +239,13 @@ func (m *Module) write(ctx context.Context, tx pgx.Tx, name string, in contracts
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	q, scope := dbgen.New(tx), strconv.FormatInt(p.Account.ID, 10)
-	id, version, status := valueInt(in["id"]), valueInt(in["version"]), "active"
+	id, version, status := ValueInt(in["id"]), ValueInt(in["version"]), "active"
 	if name == "memory.item.create" {
 		partition, _ := in["partition"].(string)
 		kind, _ := in["memoryType"].(string)
 		title, _ := in["title"].(string)
 		summary, _ := in["summary"].(string)
-		from, to, err := validity(in)
+		from, to, err := Validity(in)
 		if err != nil {
 			return contracts.Output{}, err
 		}

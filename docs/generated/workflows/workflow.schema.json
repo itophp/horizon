@@ -108,6 +108,9 @@
               }
             }
           ]
+        },
+        "strictOutput": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -225,6 +228,9 @@
           ]
         },
         "x-confidential": {
+          "type": "boolean"
+        },
+        "x-ui-only": {
           "type": "boolean"
         }
       },

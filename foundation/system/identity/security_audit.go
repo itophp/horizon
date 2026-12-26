@@ -36,12 +36,13 @@ func (s *Service) securityAuditEntries() []registry.Entry {
 		"security_audit_event", "", page)
 	list.Input = auditFilterSchema()
 	export := list
+	list.Discovery = contracts.Discovery{Keywords: []string{"审计记录", "审计日志", "操作日志"}}
 	export.Name, export.Title, export.Executor = "identity.audit.export", "Export security audit events", "go:identity.audit.export"
 	export.Input = auditFilterSchema()
 	export.Input.Properties["requestId"] = contracts.Str(36, 36)
 	for _, definition := range []*contracts.Definition{&list, &export} {
 
-		definition.Tags = []string{"identity", contracts.AuthenticatedActionTag}
+		definition.Tags = []string{"identity", contracts.AuthenticatedActionTag, contracts.TagSessionRequired}
 	}
 	return append([]registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.securityAuditList}},

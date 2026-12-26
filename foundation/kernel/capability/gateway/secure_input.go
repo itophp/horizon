@@ -15,13 +15,18 @@ func secureSessionKey(p *identity.Principal) string {
 	return contracts.Digest(contracts.Input{"session": p.TokenHash, "organization": p.ActingOrganization.OrganizationID, "portal": p.ActingOrganization.Portal})
 }
 
+func secureTaskMatches(task TaskReference, p *identity.Principal, d contracts.Definition) bool {
+	return task.RunID > 0 && task.AccountID == p.Account.ID && task.TenantID == p.TenantID &&
+		task.IdentityBindingID == p.IdentityBindingID && (!d.RequiresWorkbenchForm() || task.WorkbenchAgent)
+}
+
+func supportsSecureInput(p *identity.Principal, d contracts.Definition) bool {
+	return len(d.SecureInputFields) > 0 && p.TokenHash != "" && p.MachineCredentialID() == ""
+}
+
 func secureInputSession(ctx context.Context, p *identity.Principal, r Request, d contracts.Definition) string {
 	task, ok := CurrentTaskReference(ctx)
-	if len(d.SecureInputFields) == 0 || r.Origin != contracts.OriginAgent || p.TokenHash == "" || p.MachineCredentialID() != "" ||
-		!ok || task.RunID <= 0 || task.AccountID != p.Account.ID || task.TenantID != p.TenantID || task.IdentityBindingID != p.IdentityBindingID {
-		return ""
-	}
-	if slices.Contains(d.Tags, contracts.TagWorkbenchWrite) && !task.WorkbenchAgent {
+	if r.Origin != contracts.OriginAgent || !supportsSecureInput(p, d) || !ok || !secureTaskMatches(task, p, d) {
 		return ""
 	}
 	public := d.Input.ModelInput()

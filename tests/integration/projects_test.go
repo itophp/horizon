@@ -52,9 +52,14 @@ type projectActor struct {
 	ctx  context.Context
 }
 
-func newProjectHarness(t *testing.T) *projectHarness {
+func newProjectHarness(t *testing.T, extra ...registry.Entry) *projectHarness {
 	t.Helper()
 	_, pool, rootAccount := iamFixture(t)
+	return projectHarnessForPool(t, pool, rootAccount, extra...)
+}
+
+func projectHarnessForPool(t *testing.T, pool *pgxpool.Pool, rootAccount *genidentity.AccountRecord, extra ...registry.Entry) *projectHarness {
+	t.Helper()
 	iam := identity.New(pool, false)
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
 	plugins := deployment.BuiltinPlugins(core)
@@ -62,6 +67,7 @@ func newProjectHarness(t *testing.T) *projectHarness {
 		t.Fatal(err)
 	}
 	registration := deployment.WithPlugins(core, plugins)
+	registration.Entries = append(registration.Entries, extra...)
 	engine := orchestration.NewWithGraphs(core, registration.WorkflowDefinitions(), registration.Graphs)
 	catalog := registry.New((app.CapabilityModules{Core: core, Registration: registration, Orchestration: engine}).Entries())
 	if err := catalog.Err(); err != nil {
@@ -554,8 +560,8 @@ func TestProjectImportIsAtomicAndIdempotent(t *testing.T) {
 	if _, err := h.call(t, member, "project.import.commit", batch("NEW-2")); contracts.Code(err) != "forbidden" {
 		t.Fatalf("non-admin commit: %v", err)
 	}
-	if _, err := h.callWith(t, admin, "project.import.commit", batch("NEW-2"), "agent-import", contracts.OriginAgent); contracts.Code(err) != "forbidden" {
-		t.Fatalf("Agent commit: %v", err)
+	if _, err := h.callWith(t, member, "project.import.commit", batch("NEW-2"), "agent-import", contracts.OriginAgent); contracts.Code(err) != "forbidden" {
+		t.Fatalf("non-admin Agent commit: %v", err)
 	}
 	if _, err := h.call(t, admin, "project.import.commit", batch("TAKEN")); contracts.Code(err) != "conflict" {
 		t.Fatalf("existing code: %v", err)
@@ -581,10 +587,11 @@ func TestProjectImportIsAtomicAndIdempotent(t *testing.T) {
 			t.Fatalf("unexpected replay: %+v", results[i])
 		}
 	}
-	replay, err := h.callWith(t, admin, "project.import.commit", input, "same-import", contracts.OriginHumanUI)
+	// A permitted Agent shares the completed human invocation and cannot import it twice.
+	replay, err := h.callWith(t, admin, "project.import.commit", input, "same-import", contracts.OriginAgent)
 	succeeded(t, replay, err)
-	if !replay.Replayed {
-		t.Fatal("completed import did not replay")
+	if !replay.Replayed || replay.InvocationID != results[0].InvocationID {
+		t.Fatal("completed import did not replay across channels")
 	}
 	count(projectsQuery, 2)
 	count(eventsQuery, 3)

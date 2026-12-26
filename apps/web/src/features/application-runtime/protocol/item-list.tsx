@@ -1,3 +1,7 @@
+import {
+  EventDetails,
+  EventProgress,
+} from "@/features/capabilities/event-progress";
 import { EmptyDescription } from "@/components/ui/empty";
 import { ArrowUpRight } from "lucide-react";
 import { Fragment } from "react";
@@ -46,6 +50,7 @@ export function ItemListComponent({
             const href = rowHref?.kind
               ? evaluate(rowHref, scope(item))
               : undefined;
+            const progress = pathValue(item, "progress");
             const content = (
               <>
                 {LeadingIcon && (
@@ -57,6 +62,9 @@ export function ItemListComponent({
                   {fields.map((config, position) => (
                     <Fragment key={position}>{field(config, item)}</Fragment>
                   ))}
+                  {progress instanceof EventProgress && (
+                    <EventDetails progress={progress} />
+                  )}
                 </div>
                 {tail.map((config, position) => (
                   <Fragment key={position}>{field(config, item)}</Fragment>

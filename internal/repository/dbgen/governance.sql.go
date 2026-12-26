@@ -633,7 +633,7 @@ func (q *Queries) GovDepartmentPath(ctx context.Context, arg GovDepartmentPathPa
 }
 
 const govDictionary = `-- name: GovDictionary :one
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND id=$2 AND scope_key=ANY($3::text[]) AND (scope_key=$4 OR (revision>0 AND ($5::boolean OR spec->>'Visibility'='shared')))
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND id=$2 AND scope_key=ANY($3::text[]) AND (scope_key=$4 OR (revision>0 AND ($5::boolean OR (CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared')))
 `
 
 type GovDictionaryParams struct {
@@ -747,7 +747,7 @@ func (q *Queries) GovDictionaryItems(ctx context.Context, arg GovDictionaryItems
 }
 
 const govDictionaryList = `-- name: GovDictionaryList :many
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND scope_key=ANY($2::text[]) AND (scope_key=$3 OR (revision>0 AND ($4::boolean OR spec->>'Visibility'='shared'))) ORDER BY code LIMIT 1000
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND scope_key=ANY($2::text[]) AND (scope_key=$3 OR (revision>0 AND ($4::boolean OR (CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared'))) ORDER BY code LIMIT 1000
 `
 
 type GovDictionaryListParams struct {
@@ -765,6 +765,7 @@ type GovDictionaryListRow struct {
 	Revision int64
 }
 
+// Current dictionary specs use JSON tags. Previously published Goa rows use Visibility.
 func (q *Queries) GovDictionaryList(ctx context.Context, arg GovDictionaryListParams) ([]GovDictionaryListRow, error) {
 	rows, err := q.db.Query(ctx, govDictionaryList,
 		arg.TenantID,
@@ -1700,7 +1701,7 @@ func (q *Queries) GovRevision(ctx context.Context, arg GovRevisionParams) (int64
 }
 
 const govRuntimeDictionary = `-- name: GovRuntimeDictionary :one
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND code=$2 AND scope_key=ANY($3::text[]) AND revision>0 AND (spec->>'Visibility'='shared' OR $4::boolean OR scope_key=ANY($5::text[]))
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND code=$2 AND scope_key=ANY($3::text[]) AND revision>0 AND ((CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared' OR $4::boolean OR scope_key=ANY($5::text[]))
 `
 
 type GovRuntimeDictionaryParams struct {

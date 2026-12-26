@@ -3,6 +3,7 @@ package applicationruntime_test
 import (
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -408,4 +409,38 @@ func TestValidNestedLayoutWithComponentPerLevel(t *testing.T) {
 	if err := ar.ValidateProtocol(app); err != nil {
 		t.Fatal("valid nested layout rejected:", err)
 	}
+}
+
+func TestProtocolCapabilityReferencesUsePinnedComponentVersions(t *testing.T) {
+	app := validApp()
+	table := app.Pages[0].Root.Layout.Children[0].Component
+	table.Props["detailCapability"] = "record.get"
+	table.Props["detailVersion"] = "1.3.0"
+	table.Props["delete"] = map[string]any{"capability": "record.remove", "version": "1.0.1"}
+	table.Props["form"] = map[string]any{"capability": ar.Ref("record.create")}
+	table.Events = []ar.EventBinding{
+		{Action: "navigate", Target: "ignored.route@1.0.0"},
+		{Action: "invoke", Target: "record.create@1.0.0"},
+		{Action: "invoke", Target: "record.publish@2.0.0",
+			Reauthenticate: &ar.Reauthentication{Capability: ar.Ref("record.verify")}},
+	}
+	shared := []ar.CapabilityRef{
+		{Name: "record.get", Version: "1.3.0"}, {Name: "record.remove", Version: "1.0.1"},
+		ar.Ref("record.create"), {Name: "record.publish", Version: "2.0.0"},
+	}
+	check := func(got []ar.CapabilityRef, extra ar.CapabilityRef) {
+		t.Helper()
+		if len(got) != len(shared)+1 {
+			t.Fatalf("unexpected or duplicate references: %v", got)
+		}
+		for _, ref := range append(shared, extra) {
+			if !slices.Contains(got, ref) {
+				t.Errorf("missing %v from %v", ref, got)
+			}
+		}
+	}
+	// A consuming action owns its proof during candidate validation. A live
+	// page also needs the proof reference to submit the bound form.
+	check(ar.ProtocolCapabilityRefs(app), ar.Ref("test.capability"))
+	check(ar.ProtocolPageCapabilityRefs(app.Pages[0]), ar.Ref("record.verify"))
 }

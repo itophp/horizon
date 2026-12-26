@@ -59,7 +59,12 @@ SELECT r.invocation_id,r.binding,r.run_id,COALESCE(a.status,'')::text AS run_sta
 FROM cap_execution_records r JOIN cap_invocations i USING(tenant_id,invocation_id)
 LEFT JOIN ai_runs a ON a.tenant_id=r.tenant_id AND a.id=r.run_id AND a.account_id=r.account_id
 WHERE r.tenant_id=$1 AND r.account_id=$2 AND (sqlc.arg(capability)::text='' OR (i.capability=sqlc.arg(capability)::text AND i.capability_version=sqlc.arg(capability_version)::text))
-ORDER BY i.id DESC LIMIT 100;
+AND (sqlc.arg(before_invocation_id)::text='' OR i.id < (
+  SELECT cursor_row.id FROM cap_invocations cursor_row
+  WHERE cursor_row.tenant_id=r.tenant_id AND cursor_row.account_id=r.account_id
+    AND cursor_row.invocation_id=sqlc.arg(before_invocation_id)::text
+))
+ORDER BY i.id DESC LIMIT sqlc.arg(max_rows)::int;
 
 -- name: ExecutionPlanIdentity :one
 SELECT capability,capability_version FROM cap_execution_plans WHERE tenant_id=$1 AND plan_id=$2 ORDER BY version DESC LIMIT 1;

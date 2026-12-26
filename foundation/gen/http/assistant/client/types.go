@@ -277,6 +277,28 @@ type KnowledgeInternalResponseBody struct {
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// IngestConflictResponseBody is the type of the "assistant" service "ingest"
+// endpoint HTTP response body for the "conflict" error.
+type IngestConflictResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// IngestAiEmbeddingIncompleteResponseBody is the type of the "assistant"
+// service "ingest" endpoint HTTP response body for the
+// "ai_embedding_incomplete" error.
+type IngestAiEmbeddingIncompleteResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// IngestUnavailableResponseBody is the type of the "assistant" service
+// "ingest" endpoint HTTP response body for the "unavailable" error.
+type IngestUnavailableResponseBody struct {
+	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // IngestUnauthenticatedResponseBody is the type of the "assistant" service
 // "ingest" endpoint HTTP response body for the "unauthenticated" error.
 type IngestUnauthenticatedResponseBody struct {
@@ -294,13 +316,6 @@ type IngestForbiddenResponseBody struct {
 // IngestInvalidResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "invalid" error.
 type IngestInvalidResponseBody struct {
-	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
-}
-
-// IngestUnavailableResponseBody is the type of the "assistant" service
-// "ingest" endpoint HTTP response body for the "unavailable" error.
-type IngestUnavailableResponseBody struct {
 	Code  *string                      `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -872,6 +887,44 @@ func NewIngestKnowledgeIngestedCreated(body *IngestResponseBody) *assistant.Know
 	return v
 }
 
+// NewIngestConflict builds a assistant service ingest endpoint conflict error.
+func NewIngestConflict(body *IngestConflictResponseBody) *assistant.IAMProblem {
+	v := &assistant.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewIngestAiEmbeddingIncomplete builds a assistant service ingest endpoint
+// ai_embedding_incomplete error.
+func NewIngestAiEmbeddingIncomplete(body *IngestAiEmbeddingIncompleteResponseBody) *assistant.IAMProblem {
+	v := &assistant.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
+// NewIngestUnavailable builds a assistant service ingest endpoint unavailable
+// error.
+func NewIngestUnavailable(body *IngestUnavailableResponseBody) *assistant.IAMProblem {
+	v := &assistant.IAMProblem{
+		Code: *body.Code,
+	}
+	if body.Issue != nil {
+		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
+	}
+
+	return v
+}
+
 // NewIngestUnauthenticated builds a assistant service ingest endpoint
 // unauthenticated error.
 func NewIngestUnauthenticated(body *IngestUnauthenticatedResponseBody) *assistant.IAMProblem {
@@ -900,19 +953,6 @@ func NewIngestForbidden(body *IngestForbiddenResponseBody) *assistant.IAMProblem
 
 // NewIngestInvalid builds a assistant service ingest endpoint invalid error.
 func NewIngestInvalid(body *IngestInvalidResponseBody) *assistant.IAMProblem {
-	v := &assistant.IAMProblem{
-		Code: *body.Code,
-	}
-	if body.Issue != nil {
-		v.Issue = unmarshalValidationIssueResponseBodyToAssistantValidationIssue(body.Issue)
-	}
-
-	return v
-}
-
-// NewIngestUnavailable builds a assistant service ingest endpoint unavailable
-// error.
-func NewIngestUnavailable(body *IngestUnavailableResponseBody) *assistant.IAMProblem {
 	v := &assistant.IAMProblem{
 		Code: *body.Code,
 	}
@@ -1386,6 +1426,48 @@ func ValidateKnowledgeInternalResponseBody(body *KnowledgeInternalResponseBody) 
 	return
 }
 
+// ValidateIngestConflictResponseBody runs the validations defined on
+// IngestConflictResponseBody
+func ValidateIngestConflictResponseBody(body *IngestConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateIngestAiEmbeddingIncompleteResponseBody runs the validations defined
+// on IngestAiEmbeddingIncompleteResponseBody
+func ValidateIngestAiEmbeddingIncompleteResponseBody(body *IngestAiEmbeddingIncompleteResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateIngestUnavailableResponseBody runs the validations defined on
+// IngestUnavailableResponseBody
+func ValidateIngestUnavailableResponseBody(body *IngestUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Issue != nil {
+		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateIngestUnauthenticatedResponseBody runs the validations defined on
 // IngestUnauthenticatedResponseBody
 func ValidateIngestUnauthenticatedResponseBody(body *IngestUnauthenticatedResponseBody) (err error) {
@@ -1417,20 +1499,6 @@ func ValidateIngestForbiddenResponseBody(body *IngestForbiddenResponseBody) (err
 // ValidateIngestInvalidResponseBody runs the validations defined on
 // IngestInvalidResponseBody
 func ValidateIngestInvalidResponseBody(body *IngestInvalidResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Issue != nil {
-		if err2 := validateValidationIssueResponseBody(body.Issue, "body.issue"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateIngestUnavailableResponseBody runs the validations defined on
-// IngestUnavailableResponseBody
-func ValidateIngestUnavailableResponseBody(body *IngestUnavailableResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

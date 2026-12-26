@@ -6,9 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"horizon/deployment"
-	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/workflow/spec"
-	"horizon/foundation/runtime/app"
 	"os"
 )
 
@@ -32,11 +30,7 @@ func run(file string) error {
 	if err != nil {
 		return err
 	}
-	catalog := registry.New((app.CapabilityModules{Registration: deployment.Register(nil)}).Entries())
-	if catalog.Err() != nil {
-		return fmt.Errorf("capability catalog invalid")
-	}
-	if err = d.ValidateWithGraphs(catalog, deployment.GraphDefinitions()); err != nil {
+	if err = deployment.ValidateWorkflow(d); err != nil {
 		return err
 	}
 	fmt.Printf("workflow valid: %s@%s (not executed or authorized)\n", d.Name, d.Version)

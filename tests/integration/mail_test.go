@@ -115,6 +115,12 @@ func TestMailUnreadCountAndMenuAuthorization(t *testing.T) {
 	checkCount(loginTenantIAM(t, handler, other.Username, "tenant-b"), 1)
 	checkIAMInvocation(t, reader.invoke(t, "mail.message.flag.update", map[string]any{"id": readID, "read": true}, true))
 	checkCount(reader, 51)
+	// Discovering a flag action does not authorize the reverse transition.
+	unsupported := reader.invoke(t, "mail.message.flag.update", map[string]any{"id": readID, "read": false}, true)
+	if result := decodeBody[contracts.Result](t, unsupported); result.ErrorCode != "invalid" {
+		t.Fatalf("marking mail unread must be rejected, got %q", result.ErrorCode)
+	}
+	checkCount(reader, 51)
 
 	if _, err := pool.Exec(t.Context(), `
 		UPDATE iam_context_role_grants AS grants SET revoked_at=now()
@@ -499,7 +505,7 @@ func TestMailIMAPConfigurationAndWorker(t *testing.T) {
 		t.Fatalf("unexpected persisted IMAP connection: protocol=%s port=%d TLS=%s username=%s", row.Protocol, row.Port, row.TlsMode, row.Username)
 	}
 	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"}})
+		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.imap.sync", Effect: "allow", Scope: "ALL"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,16 +580,19 @@ func TestMailWorkersProcessSubmittedDeliveryAndCopyPOP3(t *testing.T) {
 		bodyText != "Isolated test message" || bodyHTML != "<p><strong>Isolated test message</strong></p>" {
 		t.Fatalf("formatted mail was not stored with a safe HTML body and alternative text: text=%q html=%q err=%v", bodyText, bodyHTML, err)
 	}
-	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"}})
-	if err != nil {
-		t.Fatal(err)
+	workerActor := func(permission string) projectActor {
+		t.Helper()
+		worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
+			[]*genidentity.PermissionGrant{{Permission: permission, Effect: "allow", Scope: "ALL"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return projectActor{ctx: identity.WithPrincipal(ctx, worker)}
 	}
-	workerActor := projectActor{ctx: identity.WithPrincipal(ctx, worker)}
 	process := map[string]any{"id": delivery.DeliveryID}
 	result, err := h.call(t, owner, "mail.outbound.process", process)
 	rejected(t, result, err, "forbidden")
-	result, err = h.callWith(t, workerActor, "mail.outbound.process", process, "mail-worker-delivery", contracts.OriginEvent)
+	result, err = h.callWith(t, workerActor("mail.outbound.process"), "mail.outbound.process", process, "mail-worker-delivery", contracts.OriginEvent)
 	succeeded(t, result, err)
 	var attempts int
 	var code string
@@ -603,7 +612,7 @@ func TestMailWorkersProcessSubmittedDeliveryAndCopyPOP3(t *testing.T) {
 	if err != nil || len(channels) != 1 || channels[0].Protocol != "pop3" {
 		t.Fatalf("expected one due POP3 channel: channels=%+v err=%v", channels, err)
 	}
-	result, err = h.callWith(t, workerActor, "mail.inbox.sync", map[string]any{"channelId": channels[0].ID},
+	result, err = h.callWith(t, workerActor("mail.inbox.sync"), "mail.inbox.sync", map[string]any{"channelId": channels[0].ID},
 		"mail-worker-pop3", contracts.OriginEvent)
 	rejected(t, result, err, "unavailable") // The system action reached the endpoint allowlist.
 	if _, err := dbgen.New(h.pool).MailMessageCreate(ctx, dbgen.MailMessageCreateParams{

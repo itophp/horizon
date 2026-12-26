@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "mode": "new-module",
+  "module": "followup",
+  "plugin": {"id":"com.horizon.followup","version":"1.0.0"},
+  "application":{"id":"followup","route":"/followup"},
+  "entities":[{"name":"followup_record"}],
+  "actions":[
+    {"ref":"followup.record.list@1.0.0","entity":"followup_record","kind":"query"},
+    {"ref":"followup.record.create@1.0.0","entity":"followup_record","kind":"command"}
+  ],
+  "locales":["zh-CN","en"]
+}

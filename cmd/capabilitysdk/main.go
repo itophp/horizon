@@ -141,7 +141,7 @@ func main() {
 	aiConfig.WriteString("// Code generated from AI configuration capability definitions. DO NOT EDIT.\n\n")
 	for _, entry := range entries {
 		d := entry.Definition
-		if strings.HasPrefix(d.Name, "ai.config.") || strings.HasPrefix(d.Name, "ai.usage.") {
+		if strings.HasPrefix(d.Name, "ai.config.") || strings.HasPrefix(d.Name, "ai.usage.") || (strings.HasPrefix(d.Name, "ai.task.") && d.AllowsOrigin(contracts.OriginHumanUI)) {
 			fmt.Fprintf(&aiConfig, "export type %sInput = %s;\n", nameOf(d.Name), tsType(d.Input))
 			fmt.Fprintf(&aiConfig, "export type %sOutput = %s;\n\n", nameOf(d.Name), tsType(d.Output))
 		}

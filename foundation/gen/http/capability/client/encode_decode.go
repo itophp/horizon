@@ -1973,19 +1973,98 @@ func unmarshalCapabilityApprovalResponseToCapabilityCapabilityApproval(v *Capabi
 // *CapabilityEventResponse.
 func unmarshalCapabilityEventResponseToCapabilityCapabilityEvent(v *CapabilityEventResponse) *capability.CapabilityEvent {
 	res := &capability.CapabilityEvent{
-		EventID:       *v.EventID,
-		Type:          *v.Type,
-		AggregateType: *v.AggregateType,
-		AggregateID:   *v.AggregateID,
-		Payload:       v.Payload,
-		InvocationID:  *v.InvocationID,
-		CorrelationID: *v.CorrelationID,
-		CausationID:   *v.CausationID,
-		Depth:         *v.Depth,
-		CreatedAt:     *v.CreatedAt,
-		AiStatus:      *v.AiStatus,
-		AiPolicy:      *v.AiPolicy,
-		AiRunID:       *v.AiRunID,
+		EventID:          *v.EventID,
+		Type:             *v.Type,
+		AggregateType:    *v.AggregateType,
+		AggregateID:      *v.AggregateID,
+		Payload:          v.Payload,
+		InvocationID:     *v.InvocationID,
+		CorrelationID:    *v.CorrelationID,
+		CausationID:      *v.CausationID,
+		Depth:            *v.Depth,
+		CreatedAt:        *v.CreatedAt,
+		AiStatus:         *v.AiStatus,
+		AiPolicy:         *v.AiPolicy,
+		AiRunID:          *v.AiRunID,
+		DeliveryProtocol: *v.DeliveryProtocol,
+	}
+	res.Deliveries = make([]*capability.EventDelivery, len(v.Deliveries))
+	for i, val := range v.Deliveries {
+		if val == nil {
+			res.Deliveries[i] = nil
+			continue
+		}
+		res.Deliveries[i] = unmarshalEventDeliveryResponseToCapabilityEventDelivery(val)
+	}
+	res.Executions = make([]*capability.EventExecution, len(v.Executions))
+	for i, val := range v.Executions {
+		if val == nil {
+			res.Executions[i] = nil
+			continue
+		}
+		res.Executions[i] = unmarshalEventExecutionResponseToCapabilityEventExecution(val)
+	}
+
+	return res
+}
+
+// unmarshalEventDeliveryResponseToCapabilityEventDelivery builds a value of
+// type *capability.EventDelivery from a value of type *EventDeliveryResponse.
+func unmarshalEventDeliveryResponseToCapabilityEventDelivery(v *EventDeliveryResponse) *capability.EventDelivery {
+	res := &capability.EventDelivery{
+		Consumer:  *v.Consumer,
+		Version:   *v.Version,
+		Status:    *v.Status,
+		Attempts:  *v.Attempts,
+		ErrorCode: *v.ErrorCode,
+	}
+
+	return res
+}
+
+// unmarshalEventExecutionResponseToCapabilityEventExecution builds a value of
+// type *capability.EventExecution from a value of type *EventExecutionResponse.
+func unmarshalEventExecutionResponseToCapabilityEventExecution(v *EventExecutionResponse) *capability.EventExecution {
+	res := &capability.EventExecution{
+		Policy:       *v.Policy,
+		Version:      *v.Version,
+		Status:       *v.Status,
+		Attempts:     *v.Attempts,
+		ErrorCode:    *v.ErrorCode,
+		ReviewReason: *v.ReviewReason,
+		RunID:        *v.RunID,
+		RunStatus:    *v.RunStatus,
+	}
+	res.Invocations = make([]*capability.EventInvocation, len(v.Invocations))
+	for i, val := range v.Invocations {
+		if val == nil {
+			res.Invocations[i] = nil
+			continue
+		}
+		res.Invocations[i] = unmarshalEventInvocationResponseToCapabilityEventInvocation(val)
+	}
+
+	return res
+}
+
+// unmarshalEventInvocationResponseToCapabilityEventInvocation builds a value
+// of type *capability.EventInvocation from a value of type
+// *EventInvocationResponse.
+func unmarshalEventInvocationResponseToCapabilityEventInvocation(v *EventInvocationResponse) *capability.EventInvocation {
+	res := &capability.EventInvocation{
+		InvocationID:      *v.InvocationID,
+		Capability:        *v.Capability,
+		Version:           *v.Version,
+		Status:            *v.Status,
+		ErrorCode:         *v.ErrorCode,
+		IssueReason:       *v.IssueReason,
+		ApprovalID:        *v.ApprovalID,
+		ApprovalStatus:    *v.ApprovalStatus,
+		ApprovalExpiresAt: v.ApprovalExpiresAt,
+	}
+	res.Receipts = make([]string, len(v.Receipts))
+	for i, val := range v.Receipts {
+		res.Receipts[i] = val
 	}
 
 	return res

@@ -122,6 +122,8 @@ func (c *Client) Knowledge(ctx context.Context, p *KnowledgePayload) (res []*Kno
 
 // Ingest calls the "ingest" endpoint of the "assistant" service.
 // Ingest may return the following errors:
+//   - "conflict" (type *IAMProblem)
+//   - "ai_embedding_incomplete" (type *IAMProblem)
 //   - "unauthenticated" (type *IAMProblem)
 //   - "forbidden" (type *IAMProblem)
 //   - "invalid" (type *IAMProblem)

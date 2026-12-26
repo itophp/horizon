@@ -44,23 +44,32 @@ func (q *Queries) AIClaimPageTool(ctx context.Context, arg AIClaimPageToolParams
 const aICreateRun = `-- name: AICreateRun :one
 WITH conversation AS (
     INSERT INTO ai_conversations (tenant_id, account_id, session_id, title)
-    SELECT $1::text, $2::bigint, $4::text, left($18::text, 200)
-    WHERE $4::text <> ''
+    SELECT $1::text, $2::bigint, $3::text, left($4::text, 200)
+    WHERE $3::text <> ''
     ON CONFLICT (tenant_id, account_id, session_id)
     DO UPDATE SET title = ai_conversations.title WHERE ai_conversations.deleted_at IS NULL
     RETURNING id
-)
+), created AS (
 INSERT INTO ai_runs (tenant_id, account_id, department_id, session_id, agent, model, instruction_version, question, trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id, identity_binding_id)
-SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF($17::text, '')::uuid
-WHERE $4::text = '' OR EXISTS (SELECT 1 FROM conversation)
-RETURNING id, created_at
+SELECT $1, $2, $5, $3, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULLIF($18::text, '')::uuid
+WHERE $3::text = '' OR EXISTS (SELECT 1 FROM conversation)
+RETURNING id, tenant_id, origin, created_at
+), tracked AS (
+    INSERT INTO ai_task_turns(tenant_id,run_id,root_run_id,parent_run_id,subject_id,organization_id,portal)
+    SELECT tenant_id,id,COALESCE(NULLIF($19::bigint,0),id),
+           NULLIF($20::bigint,0),$21::text,
+           $22::bigint,$23::text
+    FROM created WHERE origin='human-ui' AND $21::text <> ''
+)
+SELECT id,created_at FROM created
 `
 
 type AICreateRunParams struct {
 	TenantID           string
 	AccountID          int64
-	DepartmentID       int64
 	SessionID          string
+	ConversationTitle  string
+	DepartmentID       int64
 	Agent              string
 	Model              string
 	InstructionVersion string
@@ -74,7 +83,11 @@ type AICreateRunParams struct {
 	TriggerPolicy      string
 	EventID            string
 	IdentityBindingID  string
-	ConversationTitle  string
+	RootRunID          int64
+	ParentRunID        int64
+	SubjectID          string
+	OrganizationID     int64
+	Portal             string
 }
 
 type AICreateRunRow struct {
@@ -88,8 +101,9 @@ func (q *Queries) AICreateRun(ctx context.Context, arg AICreateRunParams) (AICre
 	row := q.db.QueryRow(ctx, aICreateRun,
 		arg.TenantID,
 		arg.AccountID,
-		arg.DepartmentID,
 		arg.SessionID,
+		arg.ConversationTitle,
+		arg.DepartmentID,
 		arg.Agent,
 		arg.Model,
 		arg.InstructionVersion,
@@ -103,7 +117,11 @@ func (q *Queries) AICreateRun(ctx context.Context, arg AICreateRunParams) (AICre
 		arg.TriggerPolicy,
 		arg.EventID,
 		arg.IdentityBindingID,
-		arg.ConversationTitle,
+		arg.RootRunID,
+		arg.ParentRunID,
+		arg.SubjectID,
+		arg.OrganizationID,
+		arg.Portal,
 	)
 	var i AICreateRunRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
@@ -117,7 +135,13 @@ WHERE c.tenant_id = $1 AND c.account_id = $2 AND c.id = $3
   AND NOT EXISTS (
     SELECT 1 FROM ai_runs r
     WHERE r.tenant_id = c.tenant_id AND r.account_id = c.account_id AND r.session_id = c.session_id
-      AND (r.status = 'running' OR (r.status = 'awaiting_approval' AND EXISTS (
+      AND (r.status = 'running' OR EXISTS (
+          SELECT 1 FROM ai_task_turns t WHERE t.tenant_id=r.tenant_id AND t.run_id=r.id
+          AND t.status='waiting' AND EXISTS (
+              SELECT 1 FROM ai_task_waits w WHERE w.tenant_id=t.tenant_id AND w.run_id=t.run_id
+                AND w.status='waiting' AND w.expires_at > now()
+          )
+      ) OR (r.status = 'awaiting_approval' AND EXISTS (
         SELECT 1 FROM cap_invocations i
         WHERE i.tenant_id = r.tenant_id AND i.account_id = r.account_id
           AND i.correlation_id = COALESCE(NULLIF(r.correlation_id, ''), r.trace_id)
@@ -221,12 +245,27 @@ func (q *Queries) AIFindApprovalContinuation(ctx context.Context, arg AIFindAppr
 }
 
 const aIFinishRun = `-- name: AIFinishRun :execrows
+WITH tracked AS (
+    UPDATE ai_task_turns t
+    SET status = CASE
+           WHEN $10::boolean AND t.parent_run_id IS NOT NULL THEN 'needs_review'
+           WHEN $3::text IN ('failed','cancelled') THEN 'blocked'
+           WHEN EXISTS (SELECT 1 FROM ai_task_waits w WHERE w.tenant_id=t.tenant_id AND w.run_id=t.run_id)
+             OR EXISTS (SELECT 1 FROM ai_task_approvals a WHERE a.tenant_id=t.tenant_id AND a.run_id=t.run_id)
+             OR EXISTS (SELECT 1 FROM ai_task_workflows f WHERE f.tenant_id=t.tenant_id AND f.run_id=t.run_id
+                  AND f.status IN ('running','awaiting_approval'))
+             THEN 'waiting'
+           ELSE 'settled' END,
+        error_code=CASE WHEN $10::boolean THEN $5::text ELSE t.error_code END,
+        revision=revision+1
+    WHERE t.tenant_id=$1 AND t.run_id=$2 AND t.status='running'
+)
 UPDATE ai_runs
 SET status = $3, answer = $4, error_code = $5,
     tool_calls = $6, prompt_tokens = $7,
     completion_tokens = $8, duration_ms = $9,
     finished_at = now()
-WHERE tenant_id = $1 AND id = $2 AND status IN ('running', 'awaiting_approval')
+WHERE ai_runs.tenant_id = $1 AND ai_runs.id = $2 AND ai_runs.status IN ('running', 'awaiting_approval')
 `
 
 type AIFinishRunParams struct {
@@ -239,6 +278,7 @@ type AIFinishRunParams struct {
 	PromptTokens     int32
 	CompletionTokens int32
 	DurationMs       int32
+	Stalled          bool
 }
 
 func (q *Queries) AIFinishRun(ctx context.Context, arg AIFinishRunParams) (int64, error) {
@@ -252,58 +292,12 @@ func (q *Queries) AIFinishRun(ctx context.Context, arg AIFinishRunParams) (int64
 		arg.PromptTokens,
 		arg.CompletionTokens,
 		arg.DurationMs,
+		arg.Stalled,
 	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const aIGetConversation = `-- name: AIGetConversation :one
-SELECT r.session_id,
-       COALESCE(NULLIF(c.title, ''), (array_agg(r.question ORDER BY r.id))[1])::text AS title,
-       max(r.created_at)::timestamptz AS updated_at,
-       count(*)::int AS message_count,
-       min(r.created_at) FILTER (WHERE r.origin = 'automation')::timestamptz AS automation_at,
-       (c.archived_at IS NOT NULL)::boolean AS archived
-FROM ai_runs r
-LEFT JOIN ai_conversations c
-       ON c.tenant_id = r.tenant_id
-      AND c.account_id = r.account_id
-      AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id = $3 AND c.deleted_at IS NULL
-GROUP BY r.session_id, c.title, c.archived_at
-`
-
-type AIGetConversationParams struct {
-	TenantID  string
-	AccountID int64
-	SessionID string
-}
-
-type AIGetConversationRow struct {
-	SessionID    string
-	Title        string
-	UpdatedAt    pgtype.Timestamptz
-	MessageCount int32
-	AutomationAt pgtype.Timestamptz
-	Archived     bool
-}
-
-// One conversation of the caller, used to confirm ownership before a rename or
-// an archive and to return the refreshed list entry.
-func (q *Queries) AIGetConversation(ctx context.Context, arg AIGetConversationParams) (AIGetConversationRow, error) {
-	row := q.db.QueryRow(ctx, aIGetConversation, arg.TenantID, arg.AccountID, arg.SessionID)
-	var i AIGetConversationRow
-	err := row.Scan(
-		&i.SessionID,
-		&i.Title,
-		&i.UpdatedAt,
-		&i.MessageCount,
-		&i.AutomationAt,
-		&i.Archived,
-	)
-	return i, err
 }
 
 const aIGetRun = `-- name: AIGetRun :one
@@ -426,8 +420,18 @@ func (q *Queries) AIGetRunAttachment(ctx context.Context, arg AIGetRunAttachment
 }
 
 const aIListConversations = `-- name: AIListConversations :many
+WITH hidden AS (
+    SELECT o.run_id,o.session_id FROM ai_task_inbox o
+    WHERE o.tenant_id=$1::text AND o.account_id=$2::bigint
+      AND ($3::text='' OR o.session_id=$3)
+      AND (o.department_id<>$5::bigint
+        OR o.identity_binding_id IS DISTINCT FROM NULLIF($6::text,'')::uuid
+        OR o.subject_id<>$7::text OR o.organization_id<>$8::bigint
+        OR o.portal<>$9::text)
+)
 SELECT r.session_id,
-       COALESCE(NULLIF(c.title, ''), (array_agg(r.question ORDER BY r.id))[1])::text AS title,
+       COALESCE(CASE WHEN NOT EXISTS (SELECT 1 FROM hidden h WHERE h.session_id=r.session_id)
+                     THEN NULLIF(c.title, '') END, (array_agg(r.question ORDER BY r.id))[1])::text AS title,
        max(r.created_at)::timestamptz AS updated_at,
        count(*)::int AS message_count,
        min(r.created_at) FILTER (WHERE r.origin = 'automation')::timestamptz AS automation_at,
@@ -437,16 +441,25 @@ LEFT JOIN ai_conversations c
        ON c.tenant_id = r.tenant_id
       AND c.account_id = r.account_id
       AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id <> '' AND c.deleted_at IS NULL
+WHERE r.tenant_id=$1 AND r.account_id=$2 AND r.session_id<>'' AND c.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM hidden h WHERE h.run_id=r.id)
+  AND ($3::text='' OR (r.session_id=$3::text
+      AND NOT EXISTS (SELECT 1 FROM hidden h WHERE h.session_id=r.session_id)))
 GROUP BY r.session_id, c.title, c.archived_at
 ORDER BY max(r.created_at) DESC
-LIMIT $3::int
+LIMIT $4::int
 `
 
 type AIListConversationsParams struct {
-	TenantID  string
-	AccountID int64
-	MaxRows   int32
+	TenantID       string
+	AccountID      int64
+	SessionID      string
+	MaxRows        int32
+	DepartmentID   int64
+	BindingID      string
+	SubjectID      string
+	OrganizationID int64
+	Portal         string
 }
 
 type AIListConversationsRow struct {
@@ -462,8 +475,21 @@ type AIListConversationsRow struct {
 // belong to, so a task list can be reopened and continued. A renamed title wins
 // over the derived first question; an archived session stays in the result so
 // the owner can still find and restore it.
+// A handoff question may also be the stored conversation title. With mixed
+// bindings, list only visible turns and derive the title from those turns.
+// Whole-session operations require access to every handoff in the session.
 func (q *Queries) AIListConversations(ctx context.Context, arg AIListConversationsParams) ([]AIListConversationsRow, error) {
-	rows, err := q.db.Query(ctx, aIListConversations, arg.TenantID, arg.AccountID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, aIListConversations,
+		arg.TenantID,
+		arg.AccountID,
+		arg.SessionID,
+		arg.MaxRows,
+		arg.DepartmentID,
+		arg.BindingID,
+		arg.SubjectID,
+		arg.OrganizationID,
+		arg.Portal,
+	)
 	if err != nil {
 		return nil, err
 	}

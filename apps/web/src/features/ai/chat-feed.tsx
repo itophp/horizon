@@ -34,9 +34,12 @@ import { RunProgress } from "./run-progress";
 import { MessageAttachment } from "./message-attachment";
 import { RestoredMessageAttachment } from "./restored-message-attachment";
 import { AIRecordCards } from "./record-cards";
-import { approvalParentId, ApprovalResultMessages } from "./approval-results";
+import {
+  RunAnswer,
+  approvalParentId,
+  ApprovalResultMessages,
+} from "./approval-results";
 import type { AIRun } from "@/api/generated/models";
-import { AssistantMarkdown } from "./assistant-markdown";
 
 export function ChatFeed({
   messages,
@@ -164,7 +167,10 @@ export function ChatFeed({
                             </div>
                           ) : (
                             <div className="ai-markdown">
-                              <AssistantMarkdown content={turn.content} />
+                              <RunAnswer
+                                run={turn.run}
+                                content={turn.content}
+                              />
                             </div>
                           )}
                         </BubbleContent>
@@ -196,7 +202,10 @@ export function ChatFeed({
                         </p>
                       )}
                     {turn.run?.invocations.some(
-                      (item) => item.approvalId > 0,
+                      (item) =>
+                        item.approvalId > 0 ||
+                        (item.capability === "ai.task.request" &&
+                          item.status === "succeeded"),
                     ) && (
                       <ApprovalResultMessages
                         run={turn.run}

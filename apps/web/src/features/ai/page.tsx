@@ -3,7 +3,8 @@ import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
-import { Activity, ChartColumn, Clock } from "lucide-react";
+import { TaskInbox } from "./task-inbox";
+import { Activity, ChartColumn, Clock, Inbox } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,12 +63,14 @@ export function AiPage() {
   const allowed = session.permissions.includes("assistant:use");
   const canObserve =
     allowed && session.permissions.includes(componentObservationsCapability);
+  const focusRef = params.get("handoff") || undefined;
+  const inbox = Boolean(focusRef || params.get("view") === "tasks");
   const observing = canObserve && params.get("view") === "components";
   const status = useQuery({
     queryKey: useAiKey("status"),
     queryFn: ({ signal }) => aiStatus({ signal }),
     retry: false,
-    enabled: allowed && !observing,
+    enabled: allowed && !observing && !inbox,
     staleTime: 60000,
     refetchOnMount: "always",
   });
@@ -77,7 +80,7 @@ export function AiPage() {
     queryKey: conversationsKey,
     queryFn: () => aiConversations({ limit: 100 }),
     retry: false,
-    enabled: pageActive && allowed && !observing,
+    enabled: pageActive && allowed && !observing && !inbox,
     refetchInterval: 15000,
   });
   const snapshot = status.data?.status === 200 ? status.data.data : undefined;
@@ -180,6 +183,7 @@ export function AiPage() {
     );
   }
 
+  if (inbox) return <TaskInbox focusRef={focusRef} />;
   if (observing) return <ComponentObservations />;
 
   return (
@@ -195,6 +199,14 @@ export function AiPage() {
             {t("ai:runtime.capabilities", { total: snapshot.capabilityCount })}
           </Badge>
         )}
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/ai?view=tasks" />}
+        >
+          <Inbox aria-hidden />
+          {t("ai:handoff.title")}
+        </Button>
         {canObserve && (
           <Button
             variant="outline"

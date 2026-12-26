@@ -42,7 +42,7 @@ func (m *Module) projectProtocol(source ar.ApplicationV3, principal *identity.Pr
 	pages := []ar.PageV3{}
 	visible := map[string]bool{}
 	for _, page := range protocol.Pages {
-		visible[page.ID] = canOpenRuntime(principal, page.Permission) && protocolLayoutAccessible(page.Root, allowedProviders)
+		visible[page.ID] = canOpenRuntimePage(principal, page) && protocolLayoutAccessible(page.Root, allowedProviders)
 		if visible[page.ID] {
 			pages = append(pages, page)
 		}
@@ -126,6 +126,23 @@ func projectProtocolNode(
 	if node.Type != "layout" || node.Layout == nil {
 		return
 	}
+	// Project standalone permission-gated panels as a unit. A hidden panel
+	// must not expose the provider ID or leave a form with no commands.
+	node.Layout.Children = slices.DeleteFunc(node.Layout.Children, func(child ar.Node) bool {
+		if child.Layout == nil || len(child.Layout.Children) != 1 || child.Layout.Children[0].Component == nil {
+			return false
+		}
+		guard := child.Layout.Visible
+		if guard == nil || guard.Kind != "in" || len(guard.Items) != 2 || guard.Items[0].Kind != "literal" ||
+			guard.Items[1].Kind != "path" || guard.Items[1].Path != "context.permissions" {
+			return false
+		}
+		var permission string
+		if json.Unmarshal([]byte(guard.Items[0].Literal), &permission) != nil || permission == "" {
+			return false
+		}
+		return !principal.Can(permission)
+	})
 	for _, child := range node.Layout.Children {
 		projectProtocolNode(child, pages, providers, events, principal, module)
 		if child.Component == nil {
@@ -134,6 +151,7 @@ func projectProtocolNode(
 		if content := child.Component.Content; content != nil {
 			projectProtocolNode(ar.Node{Type: "layout", Layout: content}, pages, providers, events, principal, module)
 		}
+		projectTableCommands(child.Component.Props, events)
 		module.projectProtocolFormProps(child.Component.Props, principal)
 		bindings := []ar.EventBinding{}
 		for _, event := range child.Component.Events {
@@ -151,6 +169,34 @@ func projectProtocolNode(
 			}
 		}
 		child.Component.Events = bindings
+	}
+}
+
+// Tables and trees can pin commands in props as well as in EventBinding.
+// A missing detail read must not turn edit into a partial-row edit.
+func projectTableCommands(props map[string]any, allowed map[string]bool) {
+	remove, _ := props["delete"].(map[string]any)
+	name, _ := remove["capability"].(string)
+	version, _ := remove["version"].(string)
+	noDelete := name != "" && !allowed[name+"@"+version]
+	if noDelete {
+		delete(props, "delete")
+	}
+	detail, _ := props["detailCapability"].(string)
+	detailVersion, _ := props["detailVersion"].(string)
+	noDetail := detail != "" && !allowed[detail+"@"+detailVersion]
+	if noDetail {
+		delete(props, "detailCapability")
+		delete(props, "detailVersion")
+		delete(props, "detailInput")
+		forms, _ := props["forms"].(map[string]any)
+		delete(forms, "edit")
+	}
+	if actions, ok := props["rowActions"].([]any); ok && (noDelete || noDetail) {
+		props["rowActions"] = slices.DeleteFunc(actions, func(item any) bool {
+			action, _ := item.(map[string]any)
+			return noDelete && action["mode"] == "delete" || noDetail && action["mode"] == "edit"
+		})
 	}
 }
 
@@ -189,11 +235,11 @@ func (m *Module) projectProtocolForm(
 	}
 	if form.Create.Permission == "" {
 		definition := m.Definitions[form.Create.Capability.Name+"@"+form.Create.Capability.Version]
-		form.Create.Permission = definition.Permission
+		form.Create.Permission = definition.Authority()
 	}
 	if form.Edit.Permission == "" {
 		definition := m.Definitions[form.Edit.Capability.Name+"@"+form.Edit.Capability.Version]
-		form.Edit.Permission = definition.Permission
+		form.Edit.Permission = definition.Authority()
 	}
 	if form.Create.Permission != "" && !p.Can(form.Create.Permission) {
 		form.Create = ar.Command{}

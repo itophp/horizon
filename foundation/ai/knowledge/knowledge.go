@@ -88,7 +88,9 @@ func (s *Store) Index(ctx context.Context, p *identity.Principal, title, source 
 	if err != nil {
 		return 0, err
 	}
-	if err = vector.storeDocuments(ctx, documentFragments(p.TenantID, id, title, "", chunks)); err != nil {
+	docs := documentFragments(p.TenantID, id, title, "", chunks)
+	if err = vector.storeDocuments(ctx, docs); err != nil {
+		vector.discardFragments(ctx, docs)
 		return 0, err
 	}
 	return id, nil

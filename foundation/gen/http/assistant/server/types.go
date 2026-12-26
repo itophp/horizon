@@ -281,6 +281,28 @@ type KnowledgeInternalResponseBody struct {
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
 
+// IngestConflictResponseBody is the type of the "assistant" service "ingest"
+// endpoint HTTP response body for the "conflict" error.
+type IngestConflictResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// IngestAiEmbeddingIncompleteResponseBody is the type of the "assistant"
+// service "ingest" endpoint HTTP response body for the
+// "ai_embedding_incomplete" error.
+type IngestAiEmbeddingIncompleteResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
+// IngestUnavailableResponseBody is the type of the "assistant" service
+// "ingest" endpoint HTTP response body for the "unavailable" error.
+type IngestUnavailableResponseBody struct {
+	Code  string                       `form:"code" json:"code" xml:"code"`
+	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
+}
+
 // IngestUnauthenticatedResponseBody is the type of the "assistant" service
 // "ingest" endpoint HTTP response body for the "unauthenticated" error.
 type IngestUnauthenticatedResponseBody struct {
@@ -298,13 +320,6 @@ type IngestForbiddenResponseBody struct {
 // IngestInvalidResponseBody is the type of the "assistant" service "ingest"
 // endpoint HTTP response body for the "invalid" error.
 type IngestInvalidResponseBody struct {
-	Code  string                       `form:"code" json:"code" xml:"code"`
-	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
-}
-
-// IngestUnavailableResponseBody is the type of the "assistant" service
-// "ingest" endpoint HTTP response body for the "unavailable" error.
-type IngestUnavailableResponseBody struct {
 	Code  string                       `form:"code" json:"code" xml:"code"`
 	Issue *ValidationIssueResponseBody `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 }
@@ -790,6 +805,42 @@ func NewKnowledgeInternalResponseBody(res *assistant.IAMProblem) *KnowledgeInter
 	return body
 }
 
+// NewIngestConflictResponseBody builds the HTTP response body from the result
+// of the "ingest" endpoint of the "assistant" service.
+func NewIngestConflictResponseBody(res *assistant.IAMProblem) *IngestConflictResponseBody {
+	body := &IngestConflictResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
+// NewIngestAiEmbeddingIncompleteResponseBody builds the HTTP response body
+// from the result of the "ingest" endpoint of the "assistant" service.
+func NewIngestAiEmbeddingIncompleteResponseBody(res *assistant.IAMProblem) *IngestAiEmbeddingIncompleteResponseBody {
+	body := &IngestAiEmbeddingIncompleteResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
+// NewIngestUnavailableResponseBody builds the HTTP response body from the
+// result of the "ingest" endpoint of the "assistant" service.
+func NewIngestUnavailableResponseBody(res *assistant.IAMProblem) *IngestUnavailableResponseBody {
+	body := &IngestUnavailableResponseBody{
+		Code: res.Code,
+	}
+	if res.Issue != nil {
+		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
+	}
+	return body
+}
+
 // NewIngestUnauthenticatedResponseBody builds the HTTP response body from the
 // result of the "ingest" endpoint of the "assistant" service.
 func NewIngestUnauthenticatedResponseBody(res *assistant.IAMProblem) *IngestUnauthenticatedResponseBody {
@@ -818,18 +869,6 @@ func NewIngestForbiddenResponseBody(res *assistant.IAMProblem) *IngestForbiddenR
 // of the "ingest" endpoint of the "assistant" service.
 func NewIngestInvalidResponseBody(res *assistant.IAMProblem) *IngestInvalidResponseBody {
 	body := &IngestInvalidResponseBody{
-		Code: res.Code,
-	}
-	if res.Issue != nil {
-		body.Issue = marshalAssistantValidationIssueToValidationIssueResponseBody(res.Issue)
-	}
-	return body
-}
-
-// NewIngestUnavailableResponseBody builds the HTTP response body from the
-// result of the "ingest" endpoint of the "assistant" service.
-func NewIngestUnavailableResponseBody(res *assistant.IAMProblem) *IngestUnavailableResponseBody {
-	body := &IngestUnavailableResponseBody{
 		Code: res.Code,
 	}
 	if res.Issue != nil {
@@ -931,12 +970,13 @@ func NewKnowledgePayload(cookie string) *assistant.KnowledgePayload {
 }
 
 // NewIngestPayload builds a assistant service ingest endpoint payload.
-func NewIngestPayload(body *IngestRequestBody, cookie string) *assistant.IngestPayload {
+func NewIngestPayload(body *IngestRequestBody, cookie string, idempotencyKey *string) *assistant.IngestPayload {
 	v := &assistant.IngestPayload{
 		Title:   *body.Title,
 		Content: *body.Content,
 	}
 	v.Cookie = cookie
+	v.IdempotencyKey = idempotencyKey
 
 	return v
 }

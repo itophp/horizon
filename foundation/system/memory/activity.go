@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -31,12 +32,10 @@ var activityPages = map[string]bool{
 	"mcp": true, "webmcp": true,
 }
 
-// RegisterActivityPages lets the deployment declare application pages that may
-// appear in captured activity. The kernel never hardcodes business domains.
-func RegisterActivityPages(pages ...string) {
-	for _, page := range pages {
-		activityPages[page] = true
-	}
+// AttachActivityPages isolates the deployment's additional pages from
+// other module instances, including independent tenant and plugin fixtures.
+func (m *Module) AttachActivityPages(pages []string) {
+	m.activityPages = slices.Clone(pages)
 }
 
 func (m *Module) collectActivity(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
@@ -69,7 +68,7 @@ func (m *Module) collectActivity(ctx context.Context, tx pgx.Tx, in contracts.In
 		action, _ := entry["action"].(string)
 		at, _ := entry["occurredAt"].(string)
 		occurred, parseErr := time.Parse(time.RFC3339Nano, at)
-		if !activityID.MatchString(id) || !activityPages[page] || parseErr != nil || occurred.Before(now.Add(-24*time.Hour)) || occurred.After(now.Add(5*time.Minute)) {
+		if !activityID.MatchString(id) || (!activityPages[page] && !slices.Contains(m.activityPages, page)) || parseErr != nil || occurred.Before(now.Add(-24*time.Hour)) || occurred.After(now.Add(5*time.Minute)) {
 			return contracts.Output{}, contracts.Invalid("activityIdentity", "events[]", "")
 		}
 		eventType := "activity.interaction.recorded"

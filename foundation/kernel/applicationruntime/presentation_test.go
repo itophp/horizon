@@ -15,6 +15,9 @@ func TestProtocolLocalMessagesRequireCompleteResources(t *testing.T) {
 	if err != nil || validatePresentation(bound) != nil {
 		t.Fatal(bound, err)
 	}
+	if app.Messages[0].Key != "$app:title" || app.Protocol.Pages[0].TitleKey != "$app:title" {
+		t.Fatal("binding a preview rewrote the authored blueprint")
+	}
 	bound.Protocol.Pages[0].TitleKey = "app_test_local:missing"
 	if validatePresentation(bound) == nil {
 		t.Fatal("undefined local label accepted")

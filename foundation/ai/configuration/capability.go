@@ -42,6 +42,11 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 		"key": contracts.Str(1, 100), "operation": contracts.Enum("set", "reset", "clear"),
 		"value": contracts.ConfidentialField(contracts.Str(0, 4096)),
 	}, "key", "operation")
+	toolSearch := agentToolSearchSchema()
+	agentSearch := contracts.Object(map[string]*contracts.Schema{
+		"keyword": contracts.Str(0, 120), "selected": contracts.Str(1, 75),
+	})
+	toolSearch.UIOnly, agentSearch.UIOnly = true, true
 	entries := []registry.Entry{
 		{
 			Definition: contracts.Definition{
@@ -51,10 +56,7 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 				Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 				Executor: "go:ai.config.read", TransientResult: true,
 				Input: contracts.Object(map[string]*contracts.Schema{
-					"toolSearch": agentToolSearchSchema(),
-					"agentSearch": contracts.Object(map[string]*contracts.Schema{
-						"keyword": contracts.Str(0, 120), "selected": contracts.Str(1, 75),
-					}),
+					"toolSearch": toolSearch, "agentSearch": agentSearch,
 				}),
 				Output: contracts.Object(map[string]*contracts.Schema{
 					"revision": revision, "entries": {Type: "array", Items: entry},

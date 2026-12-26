@@ -262,7 +262,7 @@ func BuildKnowledgePayload(assistantKnowledgeCookie *string) (*assistant.Knowled
 
 // BuildIngestPayload builds the payload for the assistant ingest endpoint from
 // CLI flags.
-func BuildIngestPayload(assistantIngestBody *string, assistantIngestCookie *string) (*assistant.IngestPayload, error) {
+func BuildIngestPayload(assistantIngestBody *string, assistantIngestCookie *string, assistantIngestIdempotencyKey *string) (*assistant.IngestPayload, error) {
 	var err error
 	var body IngestRequestBody
 	{
@@ -296,11 +296,27 @@ func BuildIngestPayload(assistantIngestBody *string, assistantIngestCookie *stri
 		}
 		cookie = *assistantIngestCookie
 	}
+	var idempotencyKey *string
+	{
+		if assistantIngestIdempotencyKey != nil {
+			idempotencyKey = assistantIngestIdempotencyKey
+			if utf8.RuneCountInString(*assistantIngestIdempotencyKey) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("idempotencyKey", *assistantIngestIdempotencyKey, utf8.RuneCountInString(*assistantIngestIdempotencyKey), 1, true))
+			}
+			if utf8.RuneCountInString(*assistantIngestIdempotencyKey) > 120 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("idempotencyKey", *assistantIngestIdempotencyKey, utf8.RuneCountInString(*assistantIngestIdempotencyKey), 120, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	v := &assistant.IngestPayload{
 		Title:   body.Title,
 		Content: body.Content,
 	}
 	v.Cookie = cookie
+	v.IdempotencyKey = idempotencyKey
 
 	return v, nil
 }

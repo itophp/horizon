@@ -23,6 +23,18 @@ import { DesignValidation } from "./design-validation";
 import { DesignPreview } from "./design-preview";
 import { useWorkspaceActive } from "./workspace";
 
+function publicationAction(
+  definition: RuntimeDefinitionView,
+  installation: RuntimeInstallation,
+) {
+  const target = definition.application.pluginVersion;
+  if (target === installation.version)
+    return "application.runtime.definition.publish";
+  return installation.previousVersion === target
+    ? "application.runtime.installation.rollback"
+    : "application.runtime.installation.upgrade";
+}
+
 export function DesignVersion({
   applicationId,
   identity,
@@ -81,6 +93,11 @@ export function DesignVersion({
   if (query.isError) return <ErrorBanner error={query.error} />;
   const current = query.data;
   const candidate = current.version !== current.publishedVersion;
+  const installed = installation.data?.installation;
+  const reviewedAction =
+    reviewed &&
+    reviewedInstallation &&
+    publicationAction(reviewed, reviewedInstallation);
   return (
     <div className="design-candidate">
       <div className="design-candidate-head">
@@ -106,15 +123,15 @@ export function DesignVersion({
             <Button
               type="button"
               disabled={
-                !installation.data ||
+                !installed ||
                 !session.permissions.includes(
-                  "application.runtime.definition.publish",
+                  publicationAction(current, installed),
                 )
               }
               onClick={() => {
                 setReviewed(current);
                 setPublicationKey(crypto.randomUUID());
-                setReviewedInstallation(installation.data?.installation);
+                setReviewedInstallation(installed);
                 setConfirm(true);
                 setError(undefined);
               }}
@@ -177,27 +194,21 @@ export function DesignVersion({
         </dl>
         <Button
           type="button"
-          disabled={pending}
+          disabled={
+            pending ||
+            !reviewedAction ||
+            !session.permissions.includes(reviewedAction)
+          }
           onClick={async () => {
             setPending(true);
             setError(undefined);
             try {
-              if (!reviewed || !reviewedInstallation)
+              if (!reviewed || !reviewedInstallation || !reviewedAction)
                 throw new ApiError("conflict", 409);
-              const packageChange =
-                reviewed.application.pluginVersion !==
-                reviewedInstallation.version;
-              const lifecycleAction =
-                reviewedInstallation.previousVersion ===
-                reviewed.application.pluginVersion
-                  ? "rollback"
-                  : "upgrade";
               const result = await runtimeExecute(
-                packageChange
-                  ? `application.runtime.installation.${lifecycleAction}`
-                  : "application.runtime.definition.publish",
+                reviewedAction,
                 "1.0.0",
-                packageChange
+                reviewedAction !== "application.runtime.definition.publish"
                   ? {
                       pluginId: reviewed.application.source,
                       version: reviewed.application.pluginVersion,

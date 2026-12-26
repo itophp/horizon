@@ -5,6 +5,7 @@ import (
 
 	"horizon/foundation/ai/automation"
 	"horizon/foundation/ai/harness"
+	"horizon/foundation/ai/triggers"
 	genidentity "horizon/foundation/gen/identity"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
@@ -20,6 +21,11 @@ type Worker func(context.Context, *gateway.Gateway, *harness.Service)
 
 // Registration holds application contributions for one deployment instance.
 type Registration struct {
+	// Delivery is set only by explicit deployment composition. Nil preserves
+	// the original subscribers and never starts the durable workers.
+	Delivery *triggers.DeliverySettings
+	// ToolLabels comes from the deployment's compiled locale resources.
+	ToolLabels    map[string][]string
 	Plugins       *plugin.Manager
 	Entries       []registry.Entry
 	Entities      []contracts.Entity
@@ -37,9 +43,7 @@ type Registration struct {
 	// Application-domain wiring declared by the deployment for platform
 	// services. Values are deployment composition data; the kernel only
 	// carries the references and never hardcodes business names.
-	MemoryActivityPages    []string
-	MemoryProjectWrite     string
-	MemoryProjectAuthority string
+	MemoryActivityPages []string
 
 	// MemoryEntityScopes declares the application resource types memory may
 	// reference, with the guarding permission and existence capability.

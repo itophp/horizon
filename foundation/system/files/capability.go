@@ -24,7 +24,7 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: s.listDefinition(), Handler: contracts.Handler{Execute: s.listFiles}},
 		{Definition: s.driversDefinition(), Handler: contracts.Handler{Execute: s.readDrivers}},
 		{Definition: s.uploadDefinition(), Handler: contracts.Handler{Execute: s.uploadFile}},
-		{Definition: s.contentDefinition(), Handler: contracts.Handler{Execute: s.readContent}},
+		{Definition: WithContentPaging(s.contentDefinition()), Handler: contracts.Handler{Execute: s.readContent}},
 		{Definition: s.removeDefinition(), Handler: contracts.Handler{Execute: s.removeFile}},
 	}
 }
@@ -58,12 +58,9 @@ func (s *Service) driversDefinition() contracts.Definition {
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:file.drivers", Tags: []string{"files", "read"},
 		Input: contracts.Object(map[string]*contracts.Schema{}),
-		Output: contracts.Object(map[string]*contracts.Schema{
-			"drivers": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
-				"code": {Type: "string"}, "writable": {Type: "boolean"},
-				"configKeys": {Type: "array", Items: &contracts.Schema{Type: "string"}},
-			}, "code", "writable", "configKeys")},
-		}),
+		Output: &contracts.Schema{Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
+			"code": contracts.Text(), "writable": contracts.Bool(), "configKeys": {Type: "array", Items: contracts.Text()},
+		}, "code", "writable", "configKeys")},
 	}
 }
 
@@ -100,8 +97,8 @@ func (s *Service) contentDefinition() contracts.Definition {
 		Executor: "go:file.content", Tags: []string{"files", "read"},
 		Input: contracts.Object(map[string]*contracts.Schema{"id": fileIDSchema()}, "id"),
 		Output: contracts.Object(map[string]*contracts.Schema{
-			"name": {Type: "string"}, "mime": {Type: "string"},
-		}, "name", "mime"),
+			"name": contracts.Text(), "mime": contracts.Text(), "content": contracts.Text(),
+		}, "name", "mime", "content"),
 		Loggable: []string{"id"},
 	}
 }
@@ -169,7 +166,11 @@ func (s *Service) readContent(ctx context.Context, in contracts.Input) (contract
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	return contracts.Output{Data: out, Summary: fmt.Sprintf("file=%d", payload.ID)}, nil
+	summary := fmt.Sprintf("file=%d", payload.ID)
+	if in["contentPage"] != nil {
+		return ContentPage(in, out.Content, map[string]any{"name": out.Name, "mime": out.Mime}, summary)
+	}
+	return contracts.Output{Data: out, Summary: summary}, nil
 }
 
 func (s *Service) removeFile(ctx context.Context, in contracts.Input) (contracts.Output, error) {

@@ -73,8 +73,14 @@ func TestPersonalMemoryGatewayIsolationAndLifecycle(t *testing.T) {
 	if _, err = h.call(t, noPermission, "memory.item.list", map[string]any{}); err == nil {
 		t.Fatal("read without permission succeeded")
 	}
-	if _, err = h.callWith(t, h.root, "memory.item.get", map[string]any{"id": id}, "", contracts.OriginAgent); err == nil {
-		t.Fatal("agent access is not yet authorized")
+	agent, err := h.callWith(t, h.root, "memory.item.get", map[string]any{"id": id}, "", contracts.OriginAgent)
+	if err != nil || rowID(t, agent) != id {
+		t.Fatalf("Agent could not read the caller's own memory: %v", err)
+	}
+	for _, unauthorized := range []projectActor{other, noPermission} {
+		if _, err = h.callWith(t, unauthorized, "memory.item.get", map[string]any{"id": id}, "", contracts.OriginAgent); err == nil {
+			t.Fatal("Agent exceeded the caller's personal memory access")
+		}
 	}
 	corrected, err := h.call(t, h.root, "memory.item.correct", map[string]any{"id": id, "version": version, "title": "Corrected", "summary": "Private revision"})
 	if err != nil {
@@ -157,10 +163,8 @@ func TestMemoryValidityAndSafeProjection(t *testing.T) {
 
 func TestActivityCollectionUsesTrustedIdentityAndAllowlist(t *testing.T) {
 	h := newProjectHarness(t)
-	h.gw = gateway.New(gateway.Options{Registry: registry.New(memory.New(h.pool).Entries()), Identity: h.iam, Pool: h.pool,
-		Approvals: approval.NewStore(h.pool), Audit: audit.NewStore(h.pool), Events: eventhub.NewStore(h.pool)})
 	other := h.account(t, "activity-other", "memory:read", "memory:write", "memory:collect")
-	event := map[string]any{"id": "client-id", "kind": "page_view", "page": "drive", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
+	event := map[string]any{"id": "client-id", "kind": "page_view", "page": "projects", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
 	if _, err := h.call(t, h.root, "memory.activity.collect", map[string]any{"events": []any{event}}); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +175,7 @@ func TestActivityCollectionUsesTrustedIdentityAndAllowlist(t *testing.T) {
 	if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FROM memory_events WHERE tenant_id='tenant-a' AND event_id=$1`, fmt.Sprintf("web:%d:client-id", h.root.id)).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("activity deduplication: %d %v", count, err)
 	}
-	bad := map[string]any{"id": "bad", "kind": "page_view", "page": "drive/secret", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
+	bad := map[string]any{"id": "bad", "kind": "page_view", "page": "projects/secret", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
 	if _, err := h.call(t, h.root, "memory.activity.collect", map[string]any{"events": []any{bad}}); err == nil {
 		t.Fatal("unregistered page accepted")
 	}

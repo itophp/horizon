@@ -29,7 +29,7 @@ type Module struct{ core *governance.Core }
 func (m *Module) Entries() []registry.Entry {
 	return []registry.Entry{
 		{Definition: generateDefinition(), Handler: contracts.Handler{ExecuteTx: m.generate}},
-		{Definition: downloadDefinition(), Handler: contracts.Handler{Execute: m.download}},
+		{Definition: files.WithContentPaging(downloadDefinition()), Handler: contracts.Handler{Execute: m.download}},
 	}
 }
 
@@ -165,6 +165,9 @@ func (m *Module) download(ctx context.Context, input contracts.Input) (contracts
 	data, err := service.ReadBound(ctx, p.TenantID, row)
 	if err != nil {
 		return contracts.Output{}, err
+	}
+	if input["contentPage"] != nil {
+		return files.ContentPage(input, data, result, "")
 	}
 	result["content"] = base64.StdEncoding.EncodeToString(data)
 	return contracts.Output{Data: result}, nil

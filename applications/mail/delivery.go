@@ -120,20 +120,13 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 		return contracts.Output{}, err
 	}
 	q := dbgen.New(tx)
-	row, err := q.MailOutboundGet(ctx, dbgen.MailOutboundGetParams{TenantID: system.TenantID, ID: payload.ID})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
 	lease, err := governance.Token()
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	started, err := q.MailOutboundStart(ctx, dbgen.MailOutboundStartParams{LeaseOwner: lease, TenantID: row.TenantID, ID: row.DeliveryID})
+	row, err := q.MailOutboundClaim(ctx, dbgen.MailOutboundClaimParams{LeaseOwner: lease, TenantID: system.TenantID, ID: payload.ID})
 	if err != nil {
-		return contracts.Output{}, err
-	}
-	if started != 1 {
-		return contracts.Output{}, contracts.Problem("conflict")
+		return contracts.Output{}, problem(err)
 	}
 	password, err := openCredential(m.Core, row.TenantID, row.MailboxID, "smtp", row.Version, row.Ciphertext)
 	if err != nil {
@@ -180,8 +173,8 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 			mailEvent(MessageDeliveredEvent, "mail_outbound_delivery", row.DeliveryID, map[string]any{"deliveryId": row.DeliveryID, "status": "sent"}),
 		}}, nil
 	}
-	status, code, eventType := deliveryOutcome(err, int(row.Attempts), m.options.RetryMax)
-	delay := time.Duration(1<<uint(row.Attempts)) * time.Minute
+	status, code, eventType := deliveryOutcome(err, int(row.PreviousAttempts), m.options.RetryMax)
+	delay := time.Duration(1<<uint(row.PreviousAttempts)) * time.Minute
 	if delay > 30*time.Minute {
 		delay = 30 * time.Minute
 	}

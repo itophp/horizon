@@ -77,3 +77,71 @@ func TestAuthenticatedActionsRequireTrustedBuiltInAudience(t *testing.T) {
 		t.Fatal("a tenant-owned application received a built-in action")
 	}
 }
+
+func TestProtocolComponentCommandsUseCurrentCapabilityGrants(t *testing.T) {
+	const read, detail, edit, remove = "widget.list", "widget.get", "widget.update", "widget.remove"
+	defs := []contracts.Definition{
+		{Name: read, Version: "1.0.0", ReadOnly: true, Permission: "widgets:read"},
+		{Name: detail, Version: "1.0.0", ReadOnly: true, Permission: "widgets:read"},
+		{Name: edit, Version: "1.0.0", Permission: "widgets:write", Input: contracts.Object(nil)},
+		{Name: remove, Version: "1.0.0", Permission: "widgets:write", Input: contracts.Object(nil)},
+	}
+	m := &Module{Definitions: map[string]contracts.Definition{}}
+	for _, d := range defs {
+		m.Definitions[d.Key()] = d
+	}
+	node := ar.Node{Type: "component", Component: &ar.ComponentSpec{ID: "grid", Kind: "data-table", Props: map[string]any{
+		"delete":           map[string]any{"capability": remove, "version": "1.0.0"},
+		"detailCapability": detail, "detailVersion": "1.0.0",
+		"forms":      map[string]any{"edit": ar.FormV2{ID: "edit", Edit: ar.Command{Capability: ar.Ref(edit)}}},
+		"rowActions": []map[string]any{{"mode": "edit", "permission": edit}, {"mode": "delete", "permission": remove}},
+	}}}
+	source := ar.ApplicationV3{Pages: []ar.PageV3{{
+		ID: "table", Permission: read, Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{Children: []ar.Node{node}}},
+	}}}
+	for _, tc := range []struct {
+		action, mode  string
+		canReadDetail bool
+	}{{edit, "edit", true}, {remove, "delete", false}, {"", "read", true}, {edit, "edit without detail", false}} {
+		grants := []*genidentity.PermissionGrant{{Permission: read, Effect: "allow", Scope: "ALL"}}
+		if tc.canReadDetail {
+			grants = append(grants, &genidentity.PermissionGrant{Permission: detail, Effect: "allow", Scope: "ALL"})
+		}
+		if tc.action != "" {
+			grants = append(grants, &genidentity.PermissionGrant{Permission: tc.action, Effect: "allow", Scope: "ALL"})
+		}
+		p := permissionPrincipal(t, &genidentity.AccountRecord{ID: 1}, "tenant", grants, defs...)
+		projected := m.projectProtocol(source, p)
+		if len(projected.Pages) != 1 {
+			t.Fatal("readable page hidden")
+		}
+		props := projected.Pages[0].Root.Layout.Children[0].Component.Props
+		if _, ok := props["delete"]; ok != (tc.action == remove) {
+			t.Errorf("%s delete projection=%t", tc.mode, ok)
+		}
+		if _, ok := props["detailCapability"]; ok != tc.canReadDetail {
+			t.Errorf("%s detail projection=%t", tc.mode, ok)
+		}
+		for _, item := range props["rowActions"].([]any) {
+			mode := item.(map[string]any)["mode"]
+			if mode == "delete" && tc.action != remove || mode == "edit" && !tc.canReadDetail {
+				t.Errorf("%s retained %s without its target", tc.mode, mode)
+			}
+		}
+		forms, _ := props["forms"].(map[string]any)
+		if _, ok := forms["edit"]; ok != (tc.action == edit && tc.canReadDetail) {
+			t.Errorf("%s edit projection=%t", tc.mode, ok)
+		}
+		if tc.action == edit && forms["edit"] != nil {
+			command := forms["edit"].(map[string]any)["edit"].(map[string]any)
+			if command["permission"] != edit {
+				t.Errorf("policy group used as authorization point: %v", command["permission"])
+			}
+		}
+		for _, ref := range ar.ProtocolPageCapabilityRefs(projected.Pages[0]) {
+			if ref.Name != detail && ref.Name != tc.action {
+				t.Errorf("projected unavailable capability %s for %q", ref.Name, tc.action)
+			}
+		}
+	}
+}

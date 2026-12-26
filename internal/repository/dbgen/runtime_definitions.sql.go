@@ -401,6 +401,56 @@ func (q *Queries) RuntimeDefinitionTenants(ctx context.Context) ([]string, error
 	return items, nil
 }
 
+const runtimeDesignCandidates = `-- name: RuntimeDesignCandidates :many
+SELECT application_id,version,parent_version,digest,correlation_id,definition
+FROM runtime_application_versions
+WHERE tenant_id=$1 AND created_by=$2 AND agent_run_id=$3::bigint
+ORDER BY application_id,version LIMIT 2
+`
+
+type RuntimeDesignCandidatesParams struct {
+	TenantID  string
+	CreatedBy int64
+	RunID     int64
+}
+
+type RuntimeDesignCandidatesRow struct {
+	ApplicationID string
+	Version       string
+	ParentVersion string
+	Digest        string
+	CorrelationID string
+	Definition    []byte
+}
+
+// Ambiguity must remain observable. Two matches are enough to reject a receipt.
+func (q *Queries) RuntimeDesignCandidates(ctx context.Context, arg RuntimeDesignCandidatesParams) ([]RuntimeDesignCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, runtimeDesignCandidates, arg.TenantID, arg.CreatedBy, arg.RunID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RuntimeDesignCandidatesRow{}
+	for rows.Next() {
+		var i RuntimeDesignCandidatesRow
+		if err := rows.Scan(
+			&i.ApplicationID,
+			&i.Version,
+			&i.ParentVersion,
+			&i.Digest,
+			&i.CorrelationID,
+			&i.Definition,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const runtimeDesignDefinitions = `-- name: RuntimeDesignDefinitions :many
 SELECT h.application_id,h.revision,v.version,v.definition,v.digest
 FROM runtime_application_heads h JOIN runtime_application_versions v ON v.tenant_id=h.tenant_id AND v.application_id=h.application_id
@@ -543,6 +593,22 @@ func (q *Queries) RuntimeRegisterSnapshot(ctx context.Context, arg RuntimeRegist
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const runtimeRouteExists = `-- name: RuntimeRouteExists :one
+SELECT EXISTS(SELECT 1 FROM runtime_application_heads WHERE tenant_id=$1 AND route_root=$2)
+`
+
+type RuntimeRouteExistsParams struct {
+	TenantID  string
+	RouteRoot string
+}
+
+func (q *Queries) RuntimeRouteExists(ctx context.Context, arg RuntimeRouteExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, runtimeRouteExists, arg.TenantID, arg.RouteRoot)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const runtimeSnapshotByIdentity = `-- name: RuntimeSnapshotByIdentity :one

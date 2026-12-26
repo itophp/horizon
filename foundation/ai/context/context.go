@@ -70,7 +70,7 @@ type EntityContext struct {
 	Fields      []string
 	State       string
 	Transitions []string
-	Relations   []string
+	Relations   []contracts.Relation
 	SystemCount int
 }
 
@@ -235,7 +235,15 @@ func renderEntity(entity EntityContext) string {
 		parts = append(parts, "transitions: "+strings.Join(entity.Transitions, "; "))
 	}
 	if len(entity.Relations) > 0 {
-		parts = append(parts, "relations: "+strings.Join(entity.Relations, ", "))
+		relations := make([]string, 0, len(entity.Relations))
+		for _, relation := range entity.Relations {
+			label := relation.Name
+			if relation.Target != relation.Name {
+				label += "->" + relation.Target
+			}
+			relations = append(relations, label)
+		}
+		parts = append(parts, "relations: "+strings.Join(relations, ", "))
 	}
 	if entity.SystemCount > 0 {
 		parts = append(parts, fmt.Sprintf("+%d system", entity.SystemCount))

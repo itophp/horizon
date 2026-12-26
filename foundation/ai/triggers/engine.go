@@ -6,9 +6,12 @@ package triggers
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
+	"horizon/foundation/ai/configuration"
 	"horizon/foundation/ai/harness"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/eventhub"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -29,16 +32,7 @@ const (
 )
 
 // Policy is one event → agent rule.
-type Policy struct {
-	ID          string
-	Version     int
-	TenantID    string
-	EventType   string
-	Agent       string
-	Mode        string
-	Instruction string
-	MaxDepth    int
-}
+type Policy = configuration.TriggerPolicy
 
 // Launcher runs an event triggered task and returns its task id.
 type Launcher interface {
@@ -57,7 +51,11 @@ func (s *Store) PoliciesForEvent(ctx context.Context, tenant, eventType string) 
 	if s == nil || s.pool == nil {
 		return nil, nil
 	}
-	rows, err := dbgen.New(s.pool).AITriggerPoliciesForEvent(ctx, dbgen.AITriggerPoliciesForEventParams{TenantID: tenant, EventType: eventType})
+	return policiesForEvent(ctx, dbgen.New(s.pool), tenant, eventType)
+}
+
+func policiesForEvent(ctx context.Context, q *dbgen.Queries, tenant, eventType string) ([]Policy, error) {
+	rows, err := q.AITriggerPoliciesForEvent(ctx, dbgen.AITriggerPoliciesForEventParams{TenantID: tenant, EventType: eventType})
 	if err != nil {
 		return nil, err
 	}
@@ -95,25 +93,20 @@ func (s *Store) Claim(ctx context.Context, tenant string, policy Policy, eventID
 	return id, true, nil
 }
 
-// Started marks the execution running.
-func (s *Store) Started(ctx context.Context, tenant string, id int64, runID int64) {
+// Finish uses a separate, bounded write window even after the model deadline.
+func (s *Store) Finish(ctx context.Context, tenant string, id int64, status, code string, runID int64) error {
 	if s == nil || s.pool == nil {
-		return
+		return contracts.Problem("unavailable")
 	}
-	_ = dbgen.New(s.pool).AITriggerExecutionStart(ctx, dbgen.AITriggerExecutionStartParams{
-		TenantID: tenant, ID: id, RunID: int8(runID),
-	})
-}
-
-// Finish closes the execution with its own status, independent of the event and
-// of the business invocation that produced it.
-func (s *Store) Finish(ctx context.Context, tenant string, id int64, status, code string, runID int64) {
-	if s == nil || s.pool == nil {
-		return
-	}
-	_ = dbgen.New(s.pool).AITriggerExecutionFinish(ctx, dbgen.AITriggerExecutionFinishParams{
+	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	n, err := dbgen.New(s.pool).AITriggerExecutionFinish(write, dbgen.AITriggerExecutionFinishParams{
 		TenantID: tenant, ID: id, Status: status, ErrorCode: code, RunID: int8(runID),
 	})
+	if err == nil && n != 1 {
+		return contracts.Problem("conflict")
+	}
+	return err
 }
 
 // Engine dispatches events to policies.
@@ -131,43 +124,65 @@ func NewEngine(policies *Store, hub *eventhub.Hub, launcher Launcher, iam *ident
 }
 
 // Start subscribes to the event hub.
-func (e *Engine) Start(context.Context) {
+func (e *Engine) Start(ctx context.Context) {
 	if e.hub != nil {
 		e.hub.Subscribe(e.Handle)
+	}
+	if e.policies != nil && e.policies.pool != nil {
+		go e.reconcile(ctx)
+	}
+}
+
+// Recover a lost final status only when the exact linked run has finished.
+// A queued claim alone never authorizes another model or tool invocation.
+func (e *Engine) reconcile(ctx context.Context) {
+	ticker := time.NewTicker(e.timeout)
+	defer ticker.Stop()
+	q := dbgen.New(e.policies.pool)
+	for {
+		if _, err := q.AITriggerReconcileRuns(ctx, int32(e.timeout.Seconds())); err != nil && ctx.Err() == nil {
+			slog.Error("trigger status reconciliation failed", "code", governance.Code(err))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
 	}
 }
 
 // Handle evaluates every matching policy for an event.
 func (e *Engine) Handle(ctx context.Context, event eventhub.Event) {
-	if e.policies == nil || event.TenantID == "" || event.AccountID == 0 {
+	if event.DeliveryProtocol == eventhub.DurableProtocol || e.policies == nil || event.TenantID == "" || event.AccountID == 0 {
 		return
 	}
 	policies, err := e.policies.PoliciesForEvent(ctx, event.TenantID, event.Type)
 	if err != nil {
+		slog.Error("trigger policy lookup failed", "event", event.EventID, "code", governance.Code(err))
 		return
 	}
 	for _, policy := range policies {
 		policy := policy
-		if event.Depth >= policy.MaxDepth {
-			e.skip(ctx, event, policy, "depth_exceeded")
+		executionID, claimed, err := e.policies.Claim(ctx, event.TenantID, policy, event.EventID)
+		if err != nil {
+			slog.Error("trigger claim failed", "event", event.EventID, "policy", policy.ID, "code", governance.Code(err))
 			continue
 		}
-		executionID, claimed, err := e.policies.Claim(ctx, event.TenantID, policy, event.EventID)
-		if err != nil || !claimed {
+		if !claimed {
+			continue
+		}
+		if event.Depth >= policy.MaxDepth {
+			e.finish(ctx, event, executionID, Skipped, "depth_exceeded", 0)
 			continue
 		}
 		go e.run(event, policy, executionID)
 	}
 }
 
-// skip records a policy that matched but was not allowed to run, so operators
-// can distinguish "no policy" from "blocked by depth".
-func (e *Engine) skip(ctx context.Context, event eventhub.Event, policy Policy, code string) {
-	id, claimed, err := e.policies.Claim(ctx, event.TenantID, policy, event.EventID)
-	if err != nil || !claimed {
-		return
+func (e *Engine) finish(ctx context.Context, event eventhub.Event, executionID int64, status, code string, runID int64) {
+	if err := e.policies.Finish(ctx, event.TenantID, executionID, status, code, runID); err != nil {
+		slog.Error("trigger finalization failed", "event", event.EventID, "execution", executionID, "run", runID, "code", governance.Code(err))
 	}
-	e.policies.Finish(ctx, event.TenantID, id, Skipped, code, 0)
 }
 
 func (e *Engine) run(event eventhub.Event, policy Policy, executionID int64) {
@@ -175,25 +190,43 @@ func (e *Engine) run(event eventhub.Event, policy Policy, executionID int64) {
 	defer cancel()
 	principal, err := e.identity.PrincipalForBoundTask(ctx, event.TenantID, event.AccountID, event.IdentityBindingID)
 	if err != nil {
-		e.policies.Finish(ctx, event.TenantID, executionID, Skipped, "forbidden", 0)
+		if ctx.Err() != nil {
+			e.finish(ctx, event, executionID, Failed, "timeout", 0)
+		} else {
+			e.finish(ctx, event, executionID, Skipped, "forbidden", 0)
+		}
 		return
 	}
 	ctx = identity.WithPrincipal(ctx, principal)
 	run, err := e.launcher.RunTrigger(ctx, harness.TriggerInput{
-		PolicyID: policy.ID, PolicyVersion: policy.Version,
+		ExecutionID: executionID, PolicyID: policy.ID, PolicyVersion: policy.Version,
 		Instruction: policy.Instruction, Event: event,
 	})
+	var runID int64
+	if run != nil {
+		runID = run.ID
+	}
 	if err != nil {
-		code := governance.Code(err)
-		status := Failed
-		if code == "unavailable" || code == "forbidden" || code == "unauthenticated" {
+		code, status := governance.Code(err), Failed
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			code = "timeout"
+		} else if runID == 0 && (code == "unavailable" || code == "forbidden" || code == "unauthenticated") {
 			status = Skipped
 		}
-		e.policies.Finish(ctx, event.TenantID, executionID, status, code, 0)
+		e.finish(ctx, event, executionID, status, code, runID)
 		return
 	}
-	e.policies.Started(ctx, event.TenantID, executionID, run.ID)
-	e.policies.Finish(ctx, event.TenantID, executionID, Completed, run.ErrorCode, run.ID)
+	if run == nil || run.ID == 0 {
+		e.finish(ctx, event, executionID, Failed, "internal", 0)
+		return
+	}
+	// A trigger can hand off to an approval. The event list presents the
+	// linked task's awaiting_approval status until that decision is made.
+	if run.Status != harness.StatusCompleted && run.Status != harness.StatusAwaitingApproval {
+		e.finish(ctx, event, executionID, Failed, run.ErrorCode, run.ID)
+		return
+	}
+	e.finish(ctx, event, executionID, Completed, run.ErrorCode, run.ID)
 }
 
 func int8(value int64) pgtype.Int8 {

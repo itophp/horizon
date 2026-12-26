@@ -98,6 +98,7 @@ var deliveryStatuses = []string{"queued", "sending", "sent", "failed", "ambiguou
 func mailboxListDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Name: "mail.mailbox.list", Version: version, Title: "List mailboxes",
+		Discovery:   contracts.Discovery{Keywords: []string{"邮箱清单", "已配置邮箱"}},
 		Description: "List the caller's own external mailbox configurations without credentials.",
 		Domain:      "mail", Entity: "mail_mailbox", Permission: "mail:configure",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
@@ -121,7 +122,9 @@ func mailboxGetDefinition() contracts.Definition {
 }
 
 func mailboxOnboardDefinition() contracts.Definition {
-	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindExternal,
+	return contracts.Definition{
+		Discovery: contracts.Discovery{Keywords: []string{"添加邮箱", "接入邮箱", "配置邮箱", "绑定邮箱", "连接邮箱", "工作邮箱", "公司邮箱", "connect mailbox", "IMAP", "POP3", "邮箱开户", "通过安全表单添加邮箱"}},
+		Layer:     contracts.LayerAtomic, Kind: contracts.KindExternal,
 		Name: "mail.mailbox.onboard", Version: version, Title: "Connect a mailbox",
 		Description: "Create and verify one SMTP mailbox with POP3 or IMAP for the caller, then activate it after both connections pass.",
 		Domain:      "mail", Entity: "mail_mailbox", Entities: []string{"mail_mailbox", "mail_channel", "mail_credential"},
@@ -205,7 +208,8 @@ func statusDefinition(name, title, event string) contracts.Definition {
 
 func connectionTestDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindExternal,
-		Name: "mail.mailbox.connection.test", Version: version, Title: "Test mailbox connections",
+		Discovery: contracts.Discovery{Keywords: []string{"邮箱连通性", "连得上", "收发测试", "检查邮箱连接"}},
+		Name:      "mail.mailbox.connection.test", Version: version, Title: "Test mailbox connections",
 		Description: "Authenticate one configured external endpoint and record only a stable verification result.",
 		Domain:      "mail", Entity: "mail_channel", Entities: []string{"mail_channel", "mail_credential"},
 		Permission: "mail:configure", Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
@@ -218,7 +222,9 @@ func connectionTestDefinition() contracts.Definition {
 }
 
 func messageListDefinition() contracts.Definition {
-	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
+	return contracts.Definition{
+		Discovery: contracts.Discovery{Keywords: []string{"收件箱", "查收邮件", "查看邮件", "查找邮件", "收到的邮件", "新邮件", "inbox"}},
+		Layer:     contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Name: "mail.message.list", Version: version, Title: "List messages",
 		Description: "List the caller's own inbound or sent messages.",
 		Domain:      "mail", Entity: "mail_message", Permission: "mail:read",
@@ -242,6 +248,7 @@ func messageListDefinition() contracts.Definition {
 
 func messageGetDefinition() contracts.Definition {
 	d := messageListDefinition()
+	d.Discovery = contracts.Discovery{Keywords: []string{"查看邮件正文", "读取邮件", "邮件详情", "完整内容", "邮件全文", "查看来信", "来信正文", "打开邮件"}}
 	d.Name, d.Title, d.Executor = "mail.message.get", "Read a message", "go:mail.message.get"
 	d.Input = contracts.Object(map[string]*contracts.Schema{"id": idSchema()}, "id")
 	d.Output = messageDetailSchema()
@@ -252,7 +259,8 @@ const unreadCountCapability = "mail.message.unread.count"
 
 func unreadCountDefinition() contracts.Definition {
 	return contracts.Definition{
-		Name: unreadCountCapability, Version: version, Title: "Count unread inbox messages",
+		Discovery: contracts.Discovery{Keywords: []string{"多少封未读", "未读数", "收件箱未读", "没读", "没看", "未看", "几封", "未读数量"}},
+		Name:      unreadCountCapability, Version: version, Title: "Count unread inbox messages",
 		Description: "Count unread inbox messages across the caller's own mailboxes.",
 		Domain:      "mail", Entity: "mail_message", Permission: "mail:read",
 		Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
@@ -265,7 +273,8 @@ func unreadCountDefinition() contracts.Definition {
 
 func messageFlagDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
-		Name: "mail.message.flag.update", Version: version, Title: "Mark a message read",
+		Discovery: contracts.Discovery{Keywords: []string{"标为已读", "标记邮件已读"}},
+		Name:      "mail.message.flag.update", Version: version, Title: "Mark a message read",
 		Description: "Mark one unread message of the caller as read.",
 		Domain:      "mail", Entity: "mail_message", Permission: "mail:read", Risk: contracts.RiskLow,
 		Approval: contracts.ApprovalAuto, Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
@@ -278,7 +287,9 @@ func messageFlagDefinition() contracts.Definition {
 }
 
 func messageSendDefinition() contracts.Definition {
-	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindService,
+	return contracts.Definition{
+		Discovery: contracts.Discovery{Keywords: []string{"发邮件", "发封邮件", "写信", "写邮件", "发送邮件", "回信", "send email"}},
+		Layer:     contracts.LayerAtomic, Kind: contracts.KindService,
 		Name: "mail.message.send", Version: version, Title: "Queue an email",
 		Description: "Create an outbound message and durable SMTP delivery job for the caller's mailbox.",
 		Domain:      "mail", Entity: "mail_message",

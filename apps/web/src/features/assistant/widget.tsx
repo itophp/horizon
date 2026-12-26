@@ -19,9 +19,8 @@ import { useTranslation } from "react-i18next";
 import { ArrowUp, Bot, Eraser, Square, X } from "lucide-react";
 import { useAssistant, type AssistantTurn } from "./provider";
 import { AssistantApprovals } from "./secure-approvals";
-import { approvalParentId } from "@/features/ai/approval-results";
+import { RunAnswer, approvalParentId } from "@/features/ai/approval-results";
 import { AssistantRecordCards } from "@/features/ai/record-cards";
-import { AssistantMarkdown } from "@/features/ai/assistant-markdown";
 import "./assistant.css";
 
 function Turn({ turn }: { turn: AssistantTurn }) {
@@ -51,7 +50,7 @@ function Turn({ turn }: { turn: AssistantTurn }) {
             <p>{turn.content}</p>
           ) : turn.content ? (
             <div className="assistant-markdown">
-              <AssistantMarkdown content={turn.content} />
+              <RunAnswer run={turn.run} content={turn.content} />
             </div>
           ) : turn.run?.status === "failed" ? (
             <Alert variant="destructive" className="text-sm text-destructive">
@@ -209,7 +208,15 @@ export function AssistantLauncher() {
                     tools={turn.tools}
                   />
                 )}
-                {Boolean(turn.approvalIds?.length) && (
+                {Boolean(
+                  turn.approvalIds?.length ||
+                  turn.tools?.includes("ai.task.request") ||
+                  turn.run?.invocations?.some(
+                    (item) =>
+                      item.capability === "ai.task.request" &&
+                      item.status === "succeeded",
+                  ),
+                ) && (
                   <AssistantApprovals
                     ids={turn.approvalIds ?? []}
                     run={turn.run}

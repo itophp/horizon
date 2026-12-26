@@ -100,6 +100,12 @@ func (m *Module) createDefinitionEntry() registry.Entry {
 		if err = q.RuntimeTenantLock(ctx, "runtime-installation:"+p.TenantID); err != nil {
 			return contracts.Output{}, err
 		}
+		if err = m.checkDesignWrite(ctx, q, p, "create", in); err != nil {
+			return contracts.Output{}, err
+		}
+		if err = m.verifyDesignBindings(ctx, q, p, app, nil); err != nil {
+			return contracts.Output{}, err
+		}
 		existing, err := m.publishedCatalogWith(ctx, q, p.TenantID)
 		if err != nil {
 			return contracts.Output{}, err

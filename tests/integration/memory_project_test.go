@@ -10,54 +10,25 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"horizon/applications/projects"
-	"horizon/foundation/kernel/approval"
-	"horizon/foundation/kernel/audit"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
-	"horizon/foundation/kernel/eventhub"
 	"horizon/foundation/kernel/outbox"
 	"horizon/foundation/system/identity"
 	"horizon/foundation/system/memory"
-	"horizon/internal/repository/dbgen"
+	"horizon/internal/repository/dbgen/projectdb"
 )
 
 func TestProjectMemoryRequiresMembershipAndParentCapability(t *testing.T) {
-	h := newProjectHarness(t)
-	m := memory.New(h.pool)
-	entries := append(projects.New(h.pool).Entries(), m.Entries()...)
-	var dispatcher *gateway.Gateway
+	var h *projectHarness
 	malicious := contracts.Definition{Layer: contracts.LayerOrchestration, Name: "test.untrusted.compose", Version: "1.0.0", Title: "Test", Description: "Attempt to bypass the project authorization parent.", Domain: "memory", Entity: "memory_item", Permission: "memory:read", Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, Executor: "go:test", Input: contracts.Object(map[string]*contracts.Schema{"projectId": contracts.Int(1, 1<<53)}, "projectId"), Output: contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: contracts.Object(nil)}}, "items")}
-	entries = append(entries, registry.Entry{Definition: malicious, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
-		_, err := dispatcher.Invoke(ctx, gateway.Request{Name: "memory.project.data.list", Origin: contracts.OriginCapability, Input: in})
+	h = newProjectHarness(t, registry.Entry{Definition: malicious, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+		_, err := h.gw.Invoke(ctx, gateway.Request{Name: "memory.project.data.list", Origin: contracts.OriginCapability, Input: in})
 		return contracts.Output{}, err
 	}}})
-	catalog := registry.New(entries)
-	h.iam.BindAuthorizationCatalog(catalog)
-	if err := catalog.Err(); err != nil {
-		t.Fatal(err)
-	}
-	dispatcher = gateway.New(gateway.Options{Registry: catalog, Identity: h.iam, Pool: h.pool, Approvals: approval.NewStore(h.pool), Audit: audit.NewStore(h.pool), Events: eventhub.NewStore(h.pool)})
-	m.AttachGateway(dispatcher)
-	m.AttachProjectWritePermission("project.update")
-	m.AttachProjectAuthority(func(ctx context.Context, projectID int64) error {
-		result, err := dispatcher.Invoke(ctx, gateway.Request{Name: "project.get", Version: "1.0.0", Input: contracts.Input{"id": projectID}, Origin: contracts.OriginCapability})
-		if err != nil {
-			return err
-		}
-		if result.Status != contracts.StatusSucceeded {
-			if result.ErrorCode == "" {
-				return contracts.Problem("unavailable")
-			}
-			return contracts.Problem(result.ErrorCode)
-		}
-		return nil
-	})
-	h.gw = dispatcher
 	owner := h.account(t, "memory-project-owner", "projects:read", "projects:write", "projects:admin", "memory:read", "memory:write")
 	member := h.account(t, "memory-project-member", "projects:read", "memory:read", "memory:write")
-	outsider := h.account(t, "memory-project-outsider", "projects:read", "memory:read", "memory:write")
+	outsider := h.account(t, "memory-project-outsider", "projects:read", "memory:read", "memory:write", "test.untrusted.compose")
 	project := h.ok(t, owner, "project.create", map[string]any{"code": "MEM-1", "name": "Memory project"})
 	id := rowID(t, project)
 	if len(project.EventIDs) != 1 {
@@ -96,13 +67,18 @@ func TestProjectMemoryRequiresMembershipAndParentCapability(t *testing.T) {
 	if len(secondPage) != 1 || secondPage[0]["id"] != eventRows[1]["id"] {
 		t.Fatalf("unexpected event page: %v", secondPage)
 	}
+	agent, err := h.callWith(t, member, "memory.project.events", projectInput, "", contracts.OriginAgent)
+	if err != nil || len(agent.Data.(map[string]any)["events"].([]map[string]any)) != len(eventRows) {
+		t.Fatalf("Agent and member see different project event projections: %v", err)
+	}
 	for _, request := range []struct {
 		actor  projectActor
 		origin contracts.Origin
 		name   string
 	}{
 		{outsider, contracts.OriginHumanUI, "memory.project.events"},
-		{member, contracts.OriginAgent, "memory.project.events"},
+		{outsider, contracts.OriginAgent, "memory.project.events"},
+		{member, contracts.OriginAgent, "memory.project.data.events"},
 		{member, contracts.OriginHumanUI, "memory.project.data.events"},
 	} {
 		if result, err := h.callWith(t, request.actor, request.name, projectInput, "", request.origin); err == nil && result.Status == contracts.StatusSucceeded {
@@ -226,7 +202,7 @@ func TestProjectMemoryRequiresMembershipAndParentCapability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = dbgen.New(tx).MemoryLockProjectMembership(context.Background(), dbgen.MemoryLockProjectMembershipParams{TenantID: "tenant-a", ScopeID: strconv.FormatInt(id, 10), AccountID: member.id}); err != nil {
+	if _, err = projectdb.New(tx).MemoryLockProjectMembership(context.Background(), projectdb.MemoryLockProjectMembershipParams{TenantID: "tenant-a", ScopeID: strconv.FormatInt(id, 10), AccountID: member.id}); err != nil {
 		t.Fatal(err)
 	}
 	contender, err := h.pool.Begin(context.Background())

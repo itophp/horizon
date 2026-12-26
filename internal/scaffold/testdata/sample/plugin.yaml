@@ -1,0 +1,8 @@
+id: com.horizon.scaffoldsample
+version: 1.0.0
+apiVersion: "1.0"
+mode: builtin
+extensions: [application, capability, entity, permission, event]
+permissions:
+  - {code: scaffoldsample:read, module: scaffoldsample, function: scaffoldsample, action: read}
+  - {code: scaffoldsample:create, module: scaffoldsample, function: scaffoldsample, action: create}

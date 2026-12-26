@@ -3,24 +3,47 @@
 -- a concurrently inserted run nor allow a deleted session to be reopened.
 WITH conversation AS (
     INSERT INTO ai_conversations (tenant_id, account_id, session_id, title)
-    SELECT $1::text, $2::bigint, $4::text, left(sqlc.arg(conversation_title)::text, 200)
-    WHERE $4::text <> ''
+    SELECT sqlc.arg(tenant_id)::text, sqlc.arg(account_id)::bigint, sqlc.arg(session_id)::text, left(sqlc.arg(conversation_title)::text, 200)
+    WHERE sqlc.arg(session_id)::text <> ''
     ON CONFLICT (tenant_id, account_id, session_id)
     DO UPDATE SET title = ai_conversations.title WHERE ai_conversations.deleted_at IS NULL
     RETURNING id
-)
+), created AS (
 INSERT INTO ai_runs (tenant_id, account_id, department_id, session_id, agent, model, instruction_version, question, trace_id, context, origin, correlation_id, causation_id, trigger_depth, trigger_policy, event_id, identity_binding_id)
-SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
-WHERE $4::text = '' OR EXISTS (SELECT 1 FROM conversation)
-RETURNING id, created_at;
+SELECT sqlc.arg(tenant_id), sqlc.arg(account_id), sqlc.arg(department_id), sqlc.arg(session_id), sqlc.arg(agent), sqlc.arg(model), sqlc.arg(instruction_version), sqlc.arg(question), sqlc.arg(trace_id), sqlc.arg(context), sqlc.arg(origin), sqlc.arg(correlation_id), sqlc.arg(causation_id), sqlc.arg(trigger_depth), sqlc.arg(trigger_policy), sqlc.arg(event_id), NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
+WHERE sqlc.arg(session_id)::text = '' OR EXISTS (SELECT 1 FROM conversation)
+RETURNING id, tenant_id, origin, created_at
+), tracked AS (
+    INSERT INTO ai_task_turns(tenant_id,run_id,root_run_id,parent_run_id,subject_id,organization_id,portal)
+    SELECT tenant_id,id,COALESCE(NULLIF(sqlc.arg(root_run_id)::bigint,0),id),
+           NULLIF(sqlc.arg(parent_run_id)::bigint,0),sqlc.arg(subject_id)::text,
+           sqlc.arg(organization_id)::bigint,sqlc.arg(portal)::text
+    FROM created WHERE origin='human-ui' AND sqlc.arg(subject_id)::text <> ''
+)
+SELECT id,created_at FROM created;
 
 -- name: AIFinishRun :execrows
+WITH tracked AS (
+    UPDATE ai_task_turns t
+    SET status = CASE
+           WHEN sqlc.arg(stalled)::boolean AND t.parent_run_id IS NOT NULL THEN 'needs_review'
+           WHEN sqlc.arg(status)::text IN ('failed','cancelled') THEN 'blocked'
+           WHEN EXISTS (SELECT 1 FROM ai_task_waits w WHERE w.tenant_id=t.tenant_id AND w.run_id=t.run_id)
+             OR EXISTS (SELECT 1 FROM ai_task_approvals a WHERE a.tenant_id=t.tenant_id AND a.run_id=t.run_id)
+             OR EXISTS (SELECT 1 FROM ai_task_workflows f WHERE f.tenant_id=t.tenant_id AND f.run_id=t.run_id
+                  AND f.status IN ('running','awaiting_approval'))
+             THEN 'waiting'
+           ELSE 'settled' END,
+        error_code=CASE WHEN sqlc.arg(stalled)::boolean THEN sqlc.arg(error_code)::text ELSE t.error_code END,
+        revision=revision+1
+    WHERE t.tenant_id=$1 AND t.run_id=$2 AND t.status='running'
+)
 UPDATE ai_runs
 SET status = sqlc.arg(status), answer = sqlc.arg(answer), error_code = sqlc.arg(error_code),
     tool_calls = sqlc.arg(tool_calls), prompt_tokens = sqlc.arg(prompt_tokens),
     completion_tokens = sqlc.arg(completion_tokens), duration_ms = sqlc.arg(duration_ms),
     finished_at = now()
-WHERE tenant_id = $1 AND id = $2 AND status IN ('running', 'awaiting_approval');
+WHERE ai_runs.tenant_id = $1 AND ai_runs.id = $2 AND ai_runs.status IN ('running', 'awaiting_approval');
 
 -- A status transition creates the terminal event in a database trigger. Record
 -- its public issue in the same transaction, before any reader can see the run.
@@ -88,8 +111,21 @@ WHERE tenant_id = $1;
 -- over the derived first question; an archived session stays in the result so
 -- the owner can still find and restore it.
 -- name: AIListConversations :many
+-- A handoff question may also be the stored conversation title. With mixed
+-- bindings, list only visible turns and derive the title from those turns.
+-- Whole-session operations require access to every handoff in the session.
+WITH hidden AS (
+    SELECT o.run_id,o.session_id FROM ai_task_inbox o
+    WHERE o.tenant_id=sqlc.arg(tenant_id)::text AND o.account_id=sqlc.arg(account_id)::bigint
+      AND (sqlc.arg(session_id)::text='' OR o.session_id=sqlc.arg(session_id))
+      AND (o.department_id<>sqlc.arg(department_id)::bigint
+        OR o.identity_binding_id IS DISTINCT FROM NULLIF(sqlc.arg(binding_id)::text,'')::uuid
+        OR o.subject_id<>sqlc.arg(subject_id)::text OR o.organization_id<>sqlc.arg(organization_id)::bigint
+        OR o.portal<>sqlc.arg(portal)::text)
+)
 SELECT r.session_id,
-       COALESCE(NULLIF(c.title, ''), (array_agg(r.question ORDER BY r.id))[1])::text AS title,
+       COALESCE(CASE WHEN NOT EXISTS (SELECT 1 FROM hidden h WHERE h.session_id=r.session_id)
+                     THEN NULLIF(c.title, '') END, (array_agg(r.question ORDER BY r.id))[1])::text AS title,
        max(r.created_at)::timestamptz AS updated_at,
        count(*)::int AS message_count,
        min(r.created_at) FILTER (WHERE r.origin = 'automation')::timestamptz AS automation_at,
@@ -99,27 +135,13 @@ LEFT JOIN ai_conversations c
        ON c.tenant_id = r.tenant_id
       AND c.account_id = r.account_id
       AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id <> '' AND c.deleted_at IS NULL
+WHERE r.tenant_id=sqlc.arg(tenant_id) AND r.account_id=sqlc.arg(account_id) AND r.session_id<>'' AND c.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM hidden h WHERE h.run_id=r.id)
+  AND (sqlc.arg(session_id)::text='' OR (r.session_id=sqlc.arg(session_id)::text
+      AND NOT EXISTS (SELECT 1 FROM hidden h WHERE h.session_id=r.session_id)))
 GROUP BY r.session_id, c.title, c.archived_at
 ORDER BY max(r.created_at) DESC
 LIMIT sqlc.arg(max_rows)::int;
-
--- One conversation of the caller, used to confirm ownership before a rename or
--- an archive and to return the refreshed list entry.
--- name: AIGetConversation :one
-SELECT r.session_id,
-       COALESCE(NULLIF(c.title, ''), (array_agg(r.question ORDER BY r.id))[1])::text AS title,
-       max(r.created_at)::timestamptz AS updated_at,
-       count(*)::int AS message_count,
-       min(r.created_at) FILTER (WHERE r.origin = 'automation')::timestamptz AS automation_at,
-       (c.archived_at IS NOT NULL)::boolean AS archived
-FROM ai_runs r
-LEFT JOIN ai_conversations c
-       ON c.tenant_id = r.tenant_id
-      AND c.account_id = r.account_id
-      AND c.session_id = r.session_id
-WHERE r.tenant_id = $1 AND r.account_id = $2 AND r.session_id = $3 AND c.deleted_at IS NULL
-GROUP BY r.session_id, c.title, c.archived_at;
 
 -- name: AIRenameConversation :exec
 INSERT INTO ai_conversations (tenant_id, account_id, session_id, title)
@@ -145,7 +167,13 @@ WHERE c.tenant_id = $1 AND c.account_id = $2 AND c.id = $3
   AND NOT EXISTS (
     SELECT 1 FROM ai_runs r
     WHERE r.tenant_id = c.tenant_id AND r.account_id = c.account_id AND r.session_id = c.session_id
-      AND (r.status = 'running' OR (r.status = 'awaiting_approval' AND EXISTS (
+      AND (r.status = 'running' OR EXISTS (
+          SELECT 1 FROM ai_task_turns t WHERE t.tenant_id=r.tenant_id AND t.run_id=r.id
+          AND t.status='waiting' AND EXISTS (
+              SELECT 1 FROM ai_task_waits w WHERE w.tenant_id=t.tenant_id AND w.run_id=t.run_id
+                AND w.status='waiting' AND w.expires_at > now()
+          )
+      ) OR (r.status = 'awaiting_approval' AND EXISTS (
         SELECT 1 FROM cap_invocations i
         WHERE i.tenant_id = r.tenant_id AND i.account_id = r.account_id
           AND i.correlation_id = COALESCE(NULLIF(r.correlation_id, ''), r.trace_id)

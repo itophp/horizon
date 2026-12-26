@@ -10,6 +10,7 @@ import {
   LocalBoundary,
   Diagnostic,
 } from "./definition-validation";
+import { ApplicationMessages } from "./application-messages";
 import { ProtocolPage } from "./protocol";
 import type { RuntimePageHeading } from "./protocol/protocol-page";
 import { useWorkspaceActive } from "./workspace";
@@ -108,7 +109,7 @@ function DefinitionView({
   if (!protocol || !protocolPage)
     return <Alert variant="destructive">{t("denied")}</Alert>;
   return (
-    <>
+    <ApplicationMessages application={application}>
       {readOnly && (
         <Alert variant="destructive">{t("definitionExpired")}</Alert>
       )}
@@ -127,6 +128,6 @@ function DefinitionView({
           pageId: protocolPage.id,
         }}
       />
-    </>
+    </ApplicationMessages>
   );
 }

@@ -24,7 +24,8 @@
 | ./horizon-cli check-rule-inventory | 使用 Git 查规则文件，解析 Skill 元数据、Markdown 本地链接和章节锚点，核对 CLI 命令路由 | 需要独立验证规则清单时执行 |
 | ./horizon-cli check-change-scope | 根据选定的 Git 范围识别 `foundation/` 改动 | 交付范围单独审核，支持工作区、暂存区和已提交差异。[用法](development-rules.md#执行检查) |
 | ./horizon-cli check-badge-providers | 部署定义组装及徽标计数能力的 Agent 来源资格 | 改徽标定义或计数能力时单独执行。运行时授权、聚合范围和渲染行为另测。[功能验收](application-feature-standards.md#检查命令与证据) |
-| ./horizon-cli ci-fast | check-rules、格式、ESLint/Go vet、TypeScript、Vitest/Go/HTTP、i18n keys、生成一致性、实体、流程和构建 | 代码批次阶段验收统一执行一次；不需要 DB/浏览器。`check-generated` 会在当前工作树重新生成，需保护原文件时使用隔离副本 |
+| ./horizon-cli check-capability-coverage --json | 部署中每个固定能力版本、Runtime 动作槽和 TypeScript 调用点，对照独立的渠道预期 | 新增动作或改变契约、策略、页面引用和封装时复核。授权和执行另用真实入口测试 |
+| ./horizon-cli ci-fast | check-rules、静态能力覆盖、格式、ESLint/Go vet、TypeScript、Vitest/Go/HTTP、i18n keys、生成一致性、实体、流程和构建 | 代码批次阶段验收统一执行一次，无需数据库或浏览器。`check-generated` 会在当前工作树重新生成，需保护原文件时使用隔离副本 |
 | ./horizon-cli test-integration | 隔离真实 PostgreSQL、迁移、约束、scope、事务与并发，完整集成测试包超时为 60 分钟 | SQL、Repository、事务或权限范围改动 |
 | ./horizon-cli test-security | 认证/授权/config/scope/HTTP 单元负向用例 + 数据库范围/字段投影/撤销 | 受保护端点、身份、权限、租户、敏感字段及配置边界变更 |
 | ./horizon-cli test-iam-migration-drill | 隔离 schema 的旧库备份、升级、恢复、数据/序列对比与再次升级 | IAM 发布前演练；需匹配 PostgreSQL 版本的客户端或显式指定本地容器 |
@@ -137,7 +138,25 @@ IAM 备份恢复使用 `./horizon-cli test-iam-migration-drill`，独立于默�
 
 WebMCP 专项 E2E 还验证 `notifications/tools/list_changed` 从浏览器经过官方代理、stdio 到达真实 MCP Client，确保动态页面工具的目录变化可被客户端发现。
 
+## Agent 按需发现
+
+- [渠道预期](../tests/integration/testdata/channels-v1.tsv)按具体版本维护。策略或 Schema 摘要变化须逐条复核。由 `test-security` 内的 `TestCapabilityChannelParity` 和 `TestCapabilityCoverageModelLoad` 比对可见集合与下一轮模型请求。目录命中、实际加载和业务写入分别取证。
+- [持久投递和设计验证](ai-native-p1-p2-implementation.md)使用独立 PostgreSQL 与一次性 Redis Stack。新设计评测带 `integration,designeval` 标签，单独运行，保留原任务评测的题集和比较口径。
+
+- `go test -race ./foundation/ai/discovery ./foundation/ai/harness ./foundation/ai/context ./cmd/runtimespec` 覆盖索引、语言词表、页面和关系投影、精确版本、搜索分页、并发与预算、流式与非流式执行、浏览器恢复。
+- 在[隔离测试环境](#失败处理和环境)执行 `go test -tags=integration -count=1 -v ./tests/integration -run '^TestCapabilityChannelParity$/^discovery$'`，用真实 Gateway 目录对照本机 Chat Completions 请求。[中文业务表达](../tests/integration/testdata/discovery_zh.tsv)至少 100 项，[口语表达](../tests/integration/testdata/discovery_spoken_zh.tsv)至少 40 项。每组前 5、前 10、首轮实际加载的命中率分别不低于 95%、99%、99%。这两组完整目录样本的首轮均加载 5 至 15 个工具，工具数组字节至少减少 80%。小目录、精确查询和弱匹配输入不强制凑足 5 项。
+- `test-security` 中核对 `TestDiscoveryAuthorityRevokedDuringTurn`、`TestWorkspaceAgentEntrypointsDiscoverAuthorizedMailFromGateway`、`TestEmbeddedWorkspaceAgentUsesBrowserToolAndResumesSameTask`、`TestWorkbenchPublishedAgentConfirmsWritesAndResumesPinnedVersion`、`TestAgentMailboxSecureFormResumesOriginalInvocation` 和 `TestKnowledgeUpdateReplacesIndex`。验证撤权、下架、两种恢复、秘密字段及必要的版本读取。知识库用例需要隔离 Redis Stack。
+- 字节数、计费 Token、检索命中率和任务完成率各自报告。详见[已实现的发现机制](agent-capability-discovery.md)和[独立任务评测](agent-task-evaluation-design.md)。可控模型测试不会请求真实模型。
+
+## Agent 任务恢复与评测
+
+- `go test ./foundation/ai/evaluation ./internal/taskeval ./cmd/ai-task-eval` 和 `go run ./cmd/ai-task-eval validate` 离线核对 120 个固定用例、配额、合成资源、校验规则和比较器。
+- 配置本机 `TEST_DATABASE_URL` 后，`go test -tags=integration -count=1 ./tests/integration -run '^Test(AITask|AgentMailbox|EmbeddedWorkspaceAgent|CapabilityChannelParity)'` 核验身份与绑定、原会话、恢复、真实 MCP 目录和并发回执。`apps/web` 中执行 `pnpm exec vitest run src/features/ai/page.test.tsx` 验证待办和取消交互。
+- [运行与对照命令](agent-task-evaluation-design.md#复现)使用独立的 `integration,taskeval` 构建，临时 PostgreSQL schema 和本机回环模型。该套件按需单独运行，未包含在 `ci-fast` 或默认集成测试内。检查安全、业务终态、调用、回答及清理，区分全量与按需目录、真实模型计量和受控回归结果。
+
 ## 账号远程 MCP
+
+[跨入口回归](../tests/integration/capability_channels_test.go) `TestCapabilityChannelParity` 对照同一账号的网页 HTTP 目录、Eino 工具与远程 MCP SDK 的 `tools/list`。测试分别检查租户管理员和受限账号，校验版本、输入结构、工作台工具数、已发布 Agent 的场景约束、目录分页、跨入口拼接授权页面和文件、文件归属隔离、实际读写、审批、流程受理、幂等重试、会话限制和撤权后的旧工具。另用真实临时授权验证网页仅能读取本人账号，动态和指定版本的 Agent 工具及个人 MCP 都不继承该授权，撤销后网页请求也必须失败。完整用例由 `test-security` 的数据库集合执行。工具目录相同不能证明所有参数组合或每个资源都允许执行。
 
 `./horizon-cli test-mcp` 执行本机助手、Go 协议和真实隔离数据库专项；`./horizon-cli test-mcp-e2e` 运行精确 e2e/mcp.spec.ts 文件，验证真实 Go+浏览器、同源代理、Token/诊断、实际 Codex CLI 配置合并及安装后 stdio 独立调用。`./horizon-cli ci-fast` 包含本机助手测试，`./horizon-cli test-security` 包含 MCP 单元和完整数据库集合；生成一致性检查先于浏览器。真实桌面客户端互通须独立记录，不能用已安装配置或通用 SDK 客户端通过代替。
 

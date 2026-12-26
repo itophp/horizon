@@ -19,9 +19,9 @@ func groupDefinitions() []contracts.Definition {
 	scopeID := contracts.Int(1, 1<<53)
 	partition := &contracts.Schema{Type: "string", Enum: []string{"agent", "activity", "exception", "business", "knowledge", "execution"}}
 	create := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "partition": partition, "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "scopeType", "scopeId", "partition", "memoryType", "title", "summary")
-	addValiditySchema(create)
+	AddValiditySchema(create)
 	list := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "partition": partition, "beforeId": contracts.Int(0, 1<<53), "limit": contracts.Int(1, 100)}, "scopeType", "scopeId")
-	addListFilterSchema(list)
+	AddListFilterSchema(list)
 	get := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "id": contracts.Int(1, 1<<53)}, "scopeType", "scopeId", "id")
 	change := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "id": contracts.Int(1, 1<<53), "version": contracts.Int(1, 1<<53)}, "scopeType", "scopeId", "id", "version")
 	correct := contracts.Object(map[string]*contracts.Schema{"scopeType": scopeType, "scopeId": scopeID, "id": contracts.Int(1, 1<<53), "version": contracts.Int(1, 1<<53), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000)}, "scopeType", "scopeId", "id", "version", "title", "summary")
@@ -31,7 +31,7 @@ func groupDefinitions() []contracts.Definition {
 		input, output *contracts.Schema
 		read          bool
 	}
-	ops := []operation{{"create", create, mutationSchema(), false}, {"list", list, contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: itemSchema()}}, "items"), true}, {"get", get, itemSchema(), true}, {"sources", get, contracts.Object(map[string]*contracts.Schema{"sources": {Type: "array", Items: source}}, "sources"), true}, {"correct", correct, mutationSchema(), false}, {"archive", change, mutationSchema(), false}, {"delete", change, mutationSchema(), false}}
+	ops := []operation{{"create", create, MutationSchema(), false}, {"list", list, contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: ItemSchema()}}, "items"), true}, {"get", get, ItemSchema(), true}, {"sources", get, contracts.Object(map[string]*contracts.Schema{"sources": {Type: "array", Items: source}}, "sources"), true}, {"correct", correct, MutationSchema(), false}, {"archive", change, MutationSchema(), false}, {"delete", change, MutationSchema(), false}}
 	out := make([]contracts.Definition, 0, len(ops))
 	for _, op := range ops {
 		name := "memory.group." + op.name
@@ -76,11 +76,11 @@ func (m *Module) groupScope(ctx context.Context, tx pgx.Tx, p *identity.Principa
 		if !ok || scope.Permission == "" || !p.Can(scope.Permission) {
 			return groupScope{}, contracts.Problem("forbidden")
 		}
-		return groupScope{kind: kind, id: resource + ":" + strconv.FormatInt(valueInt(in["scopeId"]), 10), read: identity.Scope{All: true}, write: identity.Scope{All: true}}, nil
+		return groupScope{kind: kind, id: resource + ":" + strconv.FormatInt(ValueInt(in["scopeId"]), 10), read: identity.Scope{All: true}, write: identity.Scope{All: true}}, nil
 	}
-	resource := "departments"
+	readAction, writeAction := "identity.departments.read", "identity.department.update"
 	if kind == "organization" {
-		resource = "organizations"
+		readAction, writeAction = "identity.organizations.read", "identity.organization.update"
 	} else if kind != "department" {
 		return groupScope{}, contracts.Invalid("enum", "scopeType", "organization, department, business_entity")
 	}
@@ -90,18 +90,18 @@ func (m *Module) groupScope(ctx context.Context, tx pgx.Tx, p *identity.Principa
 		}
 		return m.identity.ScopeFor(ctx, p, permission, true)
 	}
-	read, err := resolve(resource + ":read")
+	read, err := resolve(readAction)
 	if err != nil {
 		return groupScope{}, err
 	}
 	allowed := read
 	if write {
-		allowed, err = resolve(resource + ":update")
+		allowed, err = resolve(writeAction)
 		if err != nil {
 			return groupScope{}, err
 		}
 	}
-	return groupScope{read: read, write: allowed, kind: kind, id: strconv.FormatInt(valueInt(in["scopeId"]), 10)}, nil
+	return groupScope{read: read, write: allowed, kind: kind, id: strconv.FormatInt(ValueInt(in["scopeId"]), 10)}, nil
 }
 
 func (m *Module) readGroup(ctx context.Context, name string, in contracts.Input) (contracts.Output, error) {
@@ -123,7 +123,7 @@ func (m *Module) readGroup(ctx context.Context, name string, in contracts.Input)
 		return contracts.Output{}, err
 	}
 	q := dbgen.New(m.pool)
-	base := dbgen.MemoryGetGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: valueInt(in["id"]), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID}
+	base := dbgen.MemoryGetGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: ValueInt(in["id"]), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID}
 	op := strings.Replace(name, "memory.entity.data.", "memory.group.", 1)
 	if op == "memory.group.get" || op == "memory.group.sources" {
 		row, err := q.MemoryGetGroup(ctx, base)
@@ -134,7 +134,7 @@ func (m *Module) readGroup(ctx context.Context, name string, in contracts.Input)
 			return contracts.Output{}, err
 		}
 		if op == "memory.group.get" {
-			return auditedRead(ctx, q, p, name, row.ID, itemProjection(row.ID, row.Partition, row.MemoryType, row.Title, row.Summary, row.Status, row.VerificationStatus, row.Version, row.Sensitivity, row.ValidFrom, row.ValidTo))
+			return AuditedRead(ctx, q, p, name, row.ID, ItemProjection(row.ID, row.Partition, row.MemoryType, row.Title, row.Summary, row.Status, row.VerificationStatus, row.Version, row.Sensitivity, row.ValidFrom, row.ValidTo))
 		}
 		rows, err := q.MemoryGroupSources(ctx, dbgen.MemoryGroupSourcesParams(base))
 		if err != nil {
@@ -144,29 +144,29 @@ func (m *Module) readGroup(ctx context.Context, name string, in contracts.Input)
 		for _, r := range rows {
 			sources = append(sources, map[string]any{"eventId": r.EventID, "eventType": r.EventType, "occurredAt": r.OccurredAt.Time.UTC().Format(time.RFC3339Nano), "correlationId": r.CorrelationID})
 		}
-		return auditedRead(ctx, q, p, name, row.ID, map[string]any{"sources": sources})
+		return AuditedRead(ctx, q, p, name, row.ID, map[string]any{"sources": sources})
 	}
 	if op != "memory.group.list" {
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
-	limit := valueInt(in["limit"])
+	limit := ValueInt(in["limit"])
 	if limit == 0 {
 		limit = 30
 	}
 	partition, _ := in["partition"].(string)
-	status, from, before, err := listFilters(in)
+	status, from, before, err := ListFilters(in)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := q.MemoryListGroup(ctx, dbgen.MemoryListGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, OwnerFilter: valueInt(in["ownerId"]), PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: valueInt(in["beforeId"]), MaxRows: int32(limit), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
+	rows, err := q.MemoryListGroup(ctx, dbgen.MemoryListGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, OwnerFilter: ValueInt(in["ownerId"]), PartitionFilter: partition, StatusFilter: status, CreatedFrom: from, CreatedBefore: before, BeforeID: ValueInt(in["beforeId"]), MaxRows: int32(limit), ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, err
 	}
 	items := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, itemProjection(r.ID, r.Partition, r.MemoryType, r.Title, r.Summary, r.Status, r.VerificationStatus, r.Version, r.Sensitivity, r.ValidFrom, r.ValidTo))
+		items = append(items, ItemProjection(r.ID, r.Partition, r.MemoryType, r.Title, r.Summary, r.Status, r.VerificationStatus, r.Version, r.Sensitivity, r.ValidFrom, r.ValidTo))
 	}
-	return auditedRead(ctx, q, p, name, 0, map[string]any{"items": items})
+	return AuditedRead(ctx, q, p, name, 0, map[string]any{"items": items})
 }
 
 func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in contracts.Input) (contracts.Output, error) {
@@ -188,7 +188,7 @@ func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in cont
 	if err := lockGroupResource(ctx, q, p, s); err != nil {
 		return contracts.Output{}, err
 	}
-	id, version := valueInt(in["id"]), valueInt(in["version"])
+	id, version := ValueInt(in["id"]), ValueInt(in["version"])
 	status := "active"
 	base := dbgen.MemoryGetGroupParams{TenantID: p.TenantID, ScopeType: s.kind, ScopeID: s.id, ID: id, ReadAll: s.read.All, ReadOrgs: s.read.OrgIDs, ReadDepts: s.read.DeptIDs, WriteAll: s.write.All, WriteOrgs: s.write.OrgIDs, WriteDepts: s.write.DeptIDs, ActorID: p.Account.ID}
 	op := strings.Replace(name, "memory.entity.data.", "memory.group.", 1)
@@ -197,7 +197,7 @@ func (m *Module) writeGroup(ctx context.Context, tx pgx.Tx, name string, in cont
 		kind, _ := in["memoryType"].(string)
 		title, _ := in["title"].(string)
 		summary, _ := in["summary"].(string)
-		from, to, err := validity(in)
+		from, to, err := Validity(in)
 		if err != nil {
 			return contracts.Output{}, err
 		}

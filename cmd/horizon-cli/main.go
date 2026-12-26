@@ -26,6 +26,8 @@ Services
 Project
   init [--repo <url-or-path>] [directory]
   commands [--json]
+  scaffold plan --spec file [--out file] | apply --plan file | verify --plan file [--evidence file]
+  check-capability-coverage [--json]
   check-change-scope [--staged | --base <ref>] [--allow-foundation]
   test-e2e|ci [Playwright arguments...]
   test-e2e-changed [--dry-run]
@@ -108,7 +110,7 @@ func run(args []string) error {
 		if !task.acceptArgs {
 			rest = slices.DeleteFunc(rest, out.option)
 		}
-		if out.json {
+		if out.json && name != "check-capability-coverage" {
 			return fmt.Errorf("%s streams tool output and does not support --json", name)
 		}
 		return runProjectTask(task, name, rest, out)

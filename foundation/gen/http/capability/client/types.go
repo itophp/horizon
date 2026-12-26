@@ -652,19 +652,58 @@ type CapabilityApprovalResponse struct {
 
 // CapabilityEventResponse is used to define fields on response body types.
 type CapabilityEventResponse struct {
-	EventID       *string `form:"eventId,omitempty" json:"eventId,omitempty" xml:"eventId,omitempty"`
-	Type          *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
-	AggregateType *string `form:"aggregateType,omitempty" json:"aggregateType,omitempty" xml:"aggregateType,omitempty"`
-	AggregateID   *string `form:"aggregateId,omitempty" json:"aggregateId,omitempty" xml:"aggregateId,omitempty"`
-	Payload       any     `form:"payload,omitempty" json:"payload,omitempty" xml:"payload,omitempty"`
-	InvocationID  *string `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
-	CorrelationID *string `form:"correlationId,omitempty" json:"correlationId,omitempty" xml:"correlationId,omitempty"`
-	CausationID   *string `form:"causationId,omitempty" json:"causationId,omitempty" xml:"causationId,omitempty"`
-	Depth         *int    `form:"depth,omitempty" json:"depth,omitempty" xml:"depth,omitempty"`
-	CreatedAt     *string `form:"createdAt,omitempty" json:"createdAt,omitempty" xml:"createdAt,omitempty"`
-	AiStatus      *string `form:"aiStatus,omitempty" json:"aiStatus,omitempty" xml:"aiStatus,omitempty"`
-	AiPolicy      *string `form:"aiPolicy,omitempty" json:"aiPolicy,omitempty" xml:"aiPolicy,omitempty"`
-	AiRunID       *int64  `form:"aiRunId,omitempty" json:"aiRunId,omitempty" xml:"aiRunId,omitempty"`
+	EventID          *string                   `form:"eventId,omitempty" json:"eventId,omitempty" xml:"eventId,omitempty"`
+	Type             *string                   `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	AggregateType    *string                   `form:"aggregateType,omitempty" json:"aggregateType,omitempty" xml:"aggregateType,omitempty"`
+	AggregateID      *string                   `form:"aggregateId,omitempty" json:"aggregateId,omitempty" xml:"aggregateId,omitempty"`
+	Payload          any                       `form:"payload,omitempty" json:"payload,omitempty" xml:"payload,omitempty"`
+	InvocationID     *string                   `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
+	CorrelationID    *string                   `form:"correlationId,omitempty" json:"correlationId,omitempty" xml:"correlationId,omitempty"`
+	CausationID      *string                   `form:"causationId,omitempty" json:"causationId,omitempty" xml:"causationId,omitempty"`
+	Depth            *int                      `form:"depth,omitempty" json:"depth,omitempty" xml:"depth,omitempty"`
+	CreatedAt        *string                   `form:"createdAt,omitempty" json:"createdAt,omitempty" xml:"createdAt,omitempty"`
+	AiStatus         *string                   `form:"aiStatus,omitempty" json:"aiStatus,omitempty" xml:"aiStatus,omitempty"`
+	AiPolicy         *string                   `form:"aiPolicy,omitempty" json:"aiPolicy,omitempty" xml:"aiPolicy,omitempty"`
+	AiRunID          *int64                    `form:"aiRunId,omitempty" json:"aiRunId,omitempty" xml:"aiRunId,omitempty"`
+	DeliveryProtocol *int                      `form:"deliveryProtocol,omitempty" json:"deliveryProtocol,omitempty" xml:"deliveryProtocol,omitempty"`
+	Deliveries       []*EventDeliveryResponse  `form:"deliveries,omitempty" json:"deliveries,omitempty" xml:"deliveries,omitempty"`
+	Executions       []*EventExecutionResponse `form:"executions,omitempty" json:"executions,omitempty" xml:"executions,omitempty"`
+}
+
+// EventDeliveryResponse is used to define fields on response body types.
+type EventDeliveryResponse struct {
+	Consumer  *string `form:"consumer,omitempty" json:"consumer,omitempty" xml:"consumer,omitempty"`
+	Version   *int    `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	Status    *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	Attempts  *int    `form:"attempts,omitempty" json:"attempts,omitempty" xml:"attempts,omitempty"`
+	ErrorCode *string `form:"errorCode,omitempty" json:"errorCode,omitempty" xml:"errorCode,omitempty"`
+}
+
+// EventExecutionResponse is used to define fields on response body types.
+type EventExecutionResponse struct {
+	Policy       *string                    `form:"policy,omitempty" json:"policy,omitempty" xml:"policy,omitempty"`
+	Version      *int                       `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	Status       *string                    `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	Attempts     *int                       `form:"attempts,omitempty" json:"attempts,omitempty" xml:"attempts,omitempty"`
+	ErrorCode    *string                    `form:"errorCode,omitempty" json:"errorCode,omitempty" xml:"errorCode,omitempty"`
+	ReviewReason *string                    `form:"reviewReason,omitempty" json:"reviewReason,omitempty" xml:"reviewReason,omitempty"`
+	RunID        *int64                     `form:"runId,omitempty" json:"runId,omitempty" xml:"runId,omitempty"`
+	RunStatus    *string                    `form:"runStatus,omitempty" json:"runStatus,omitempty" xml:"runStatus,omitempty"`
+	Invocations  []*EventInvocationResponse `form:"invocations,omitempty" json:"invocations,omitempty" xml:"invocations,omitempty"`
+}
+
+// EventInvocationResponse is used to define fields on response body types.
+type EventInvocationResponse struct {
+	InvocationID      *string  `form:"invocationId,omitempty" json:"invocationId,omitempty" xml:"invocationId,omitempty"`
+	Capability        *string  `form:"capability,omitempty" json:"capability,omitempty" xml:"capability,omitempty"`
+	Version           *string  `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	Status            *string  `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	ErrorCode         *string  `form:"errorCode,omitempty" json:"errorCode,omitempty" xml:"errorCode,omitempty"`
+	IssueReason       *string  `form:"issueReason,omitempty" json:"issueReason,omitempty" xml:"issueReason,omitempty"`
+	ApprovalID        *int64   `form:"approvalId,omitempty" json:"approvalId,omitempty" xml:"approvalId,omitempty"`
+	ApprovalStatus    *string  `form:"approvalStatus,omitempty" json:"approvalStatus,omitempty" xml:"approvalStatus,omitempty"`
+	ApprovalExpiresAt *string  `form:"approvalExpiresAt,omitempty" json:"approvalExpiresAt,omitempty" xml:"approvalExpiresAt,omitempty"`
+	Receipts          []string `form:"receipts,omitempty" json:"receipts,omitempty" xml:"receipts,omitempty"`
 }
 
 // RuntimeInvocationReferenceRequestBody is used to define fields on request
@@ -3307,6 +3346,15 @@ func validateCapabilityApprovalResponse(body *CapabilityApprovalResponse, path s
 // ValidateCapabilityEventResponse runs the validations defined on
 // CapabilityEvent
 func ValidateCapabilityEventResponse(body *CapabilityEventResponse) (err error) {
+	if body.DeliveryProtocol == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliveryProtocol", "body"))
+	}
+	if body.Deliveries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliveries", "body"))
+	}
+	if body.Executions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("executions", "body"))
+	}
 	if body.EventID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("eventId", "body"))
 	}
@@ -3346,12 +3394,35 @@ func ValidateCapabilityEventResponse(body *CapabilityEventResponse) (err error) 
 	if body.AiRunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("aiRunId", "body"))
 	}
+	for _, e := range body.Deliveries {
+		if e != nil {
+			if err2 := validateEventDeliveryResponse(e, "body.deliveries[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Executions {
+		if e != nil {
+			if err2 := validateEventExecutionResponse(e, "body.executions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
 // validateCapabilityEventResponse checks CapabilityEvent and reports errors
 // using the path supplied by its caller
 func validateCapabilityEventResponse(body *CapabilityEventResponse, path string) (err error) {
+	if body.DeliveryProtocol == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliveryProtocol", path))
+	}
+	if body.Deliveries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliveries", path))
+	}
+	if body.Executions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("executions", path))
+	}
 	if body.EventID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("eventId", path))
 	}
@@ -3390,6 +3461,212 @@ func validateCapabilityEventResponse(body *CapabilityEventResponse, path string)
 	}
 	if body.AiRunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("aiRunId", path))
+	}
+	for _, e := range body.Deliveries {
+		if e != nil {
+			if err2 := validateEventDeliveryResponse(e, path+".deliveries[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Executions {
+		if e != nil {
+			if err2 := validateEventExecutionResponse(e, path+".executions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateEventDeliveryResponse runs the validations defined on EventDelivery
+func ValidateEventDeliveryResponse(body *EventDeliveryResponse) (err error) {
+	if body.Consumer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("consumer", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Attempts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempts", "body"))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", "body"))
+	}
+	return
+}
+
+// validateEventDeliveryResponse checks EventDelivery and reports errors using
+// the path supplied by its caller
+func validateEventDeliveryResponse(body *EventDeliveryResponse, path string) (err error) {
+	if body.Consumer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("consumer", path))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Attempts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempts", path))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", path))
+	}
+	return
+}
+
+// ValidateEventExecutionResponse runs the validations defined on EventExecution
+func ValidateEventExecutionResponse(body *EventExecutionResponse) (err error) {
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Attempts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempts", "body"))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", "body"))
+	}
+	if body.ReviewReason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewReason", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("runId", "body"))
+	}
+	if body.RunStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("runStatus", "body"))
+	}
+	if body.Invocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("invocations", "body"))
+	}
+	for _, e := range body.Invocations {
+		if e != nil {
+			if err2 := validateEventInvocationResponse(e, "body.invocations[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateEventExecutionResponse checks EventExecution and reports errors
+// using the path supplied by its caller
+func validateEventExecutionResponse(body *EventExecutionResponse, path string) (err error) {
+	if body.Policy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("policy", path))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Attempts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("attempts", path))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", path))
+	}
+	if body.ReviewReason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewReason", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("runId", path))
+	}
+	if body.RunStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("runStatus", path))
+	}
+	if body.Invocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("invocations", path))
+	}
+	for _, e := range body.Invocations {
+		if e != nil {
+			if err2 := validateEventInvocationResponse(e, path+".invocations[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateEventInvocationResponse runs the validations defined on
+// EventInvocation
+func ValidateEventInvocationResponse(body *EventInvocationResponse) (err error) {
+	if body.InvocationID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("invocationId", "body"))
+	}
+	if body.Capability == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capability", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", "body"))
+	}
+	if body.IssueReason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("issueReason", "body"))
+	}
+	if body.ApprovalID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approvalId", "body"))
+	}
+	if body.ApprovalStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approvalStatus", "body"))
+	}
+	if body.Receipts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("receipts", "body"))
+	}
+	if body.ApprovalExpiresAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approvalExpiresAt", *body.ApprovalExpiresAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateEventInvocationResponse checks EventInvocation and reports errors
+// using the path supplied by its caller
+func validateEventInvocationResponse(body *EventInvocationResponse, path string) (err error) {
+	if body.InvocationID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("invocationId", path))
+	}
+	if body.Capability == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("capability", path))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.ErrorCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("errorCode", path))
+	}
+	if body.IssueReason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("issueReason", path))
+	}
+	if body.ApprovalID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approvalId", path))
+	}
+	if body.ApprovalStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approvalStatus", path))
+	}
+	if body.Receipts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("receipts", path))
+	}
+	if body.ApprovalExpiresAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".approvalExpiresAt", *body.ApprovalExpiresAt, goa.FormatDateTime))
 	}
 	return
 }

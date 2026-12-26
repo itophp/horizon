@@ -11,6 +11,8 @@ import (
 	"horizon/internal/repository/dbgen"
 )
 
+const maxCheckpointBytes = 4 << 20
+
 type executionKey struct{}
 type execution struct {
 	ID         int64
@@ -18,6 +20,7 @@ type execution struct {
 	Account    int64
 	Manifest   manifest
 	AgentTools bool
+	fixedStep  string
 }
 type manifest struct {
 	RunKind             runKind        `json:"runKind,omitempty"`
@@ -72,7 +75,7 @@ func (s checkpointStore) Set(ctx context.Context, key string, data []byte) error
 	if err != nil {
 		return err
 	}
-	if len(data) > 4<<20 {
+	if len(data) > maxCheckpointBytes {
 		return contracts.Invalid("maxBytes", "checkpoint", "4194304")
 	}
 	key = s.prefix + key

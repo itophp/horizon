@@ -217,23 +217,28 @@ JOIN mail_mailboxes m ON m.tenant_id=d.tenant_id AND m.id=d.mailbox_id
 WHERE d.tenant_id=$1 AND d.status='queued' AND d.next_attempt_at<=now() AND m.status='active'
 ORDER BY d.next_attempt_at,d.id LIMIT $2;
 
--- name: MailOutboundGet :one
-SELECT d.id AS delivery_id,d.tenant_id,d.mailbox_id,d.message_id,d.attempts,
+-- name: MailOutboundClaim :one
+WITH claimed AS (
+ UPDATE mail_outbound_deliveries d
+ SET lease_owner=sqlc.arg(lease_owner), status='sending', attempts=d.attempts+1,
+     lease_until=now()+interval '5 minutes', error_code='', updated_at=now()
+ WHERE d.tenant_id=sqlc.arg(tenant_id) AND d.id=sqlc.arg(id)
+   AND d.status='queued' AND d.next_attempt_at<=now()
+   AND EXISTS (
+     SELECT 1 FROM mail_mailboxes b WHERE b.tenant_id=d.tenant_id
+       AND b.id=d.mailbox_id AND b.status='active' FOR SHARE OF b)
+ RETURNING d.id,d.tenant_id,d.mailbox_id,d.message_id,(d.attempts-1)::int AS previous_attempts
+)
+SELECT d.id AS delivery_id,d.tenant_id,d.mailbox_id,d.message_id,d.previous_attempts,
  m.owner_account_id,m.provider_uid,m.rfc_message_id,m.subject,m.from_address,m.reply_to,m.body_text,m.body_html,
  ch.host,ch.port,ch.tls_mode,ch.username,cr.ciphertext,cr.version
-FROM mail_outbound_deliveries d JOIN mail_messages m ON m.tenant_id=d.tenant_id AND m.id=d.message_id
+FROM claimed d JOIN mail_messages m ON m.tenant_id=d.tenant_id AND m.id=d.message_id
 JOIN mail_channels ch ON ch.tenant_id=d.tenant_id AND ch.mailbox_id=d.mailbox_id AND ch.direction='send'
-JOIN mail_credentials cr ON cr.tenant_id=ch.tenant_id AND cr.id=ch.credential_id
-WHERE d.tenant_id=$1 AND d.id=$2 AND d.status IN ('queued','failed','ambiguous');
+JOIN mail_credentials cr ON cr.tenant_id=ch.tenant_id AND cr.id=ch.credential_id;
 
 -- name: MailOutboundRecipients :many
 SELECT kind,address FROM mail_message_recipients
 WHERE tenant_id=$1 AND message_id=$2 AND kind=ANY($3::text[]);
-
--- name: MailOutboundStart :execrows
-UPDATE mail_outbound_deliveries SET lease_owner=$1,status='sending',attempts=attempts+1,
- lease_until=now()+interval '5 minutes',error_code='',updated_at=now()
-WHERE tenant_id=$2 AND id=$3 AND status IN ('queued','failed','ambiguous');
 
 -- name: MailOutboundFinishSent :execrows
 UPDATE mail_outbound_deliveries SET status='sent',error_code='',sent_at=now(),lease_until=NULL,lease_owner='',

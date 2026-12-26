@@ -10,14 +10,17 @@
 |---|---|---|---|---|
 | 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 用 `--jsonl` 逐条筛选目录，用 `get` 按版本读取定义，用 `schema` 查类型结构。检测本地环境，管理 Go/Vite 进程，用 `status` 和 `logs` 排障 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 多版本筛选、字段投影、JSON/JSONL/表格、启动/重启/停止、HTTP 就绪、外部进程隔离与日志脱敏 |
 | 新功能、业务行为调整 | 先还原入口、角色、状态与副作用，记录复用和缺口 | baseline-feature-development | [应用](../applications/AGENTS.md)、[工作流](agent-workflow.md) | 按影响选下列专项，代码阶段验收跑 `ci-fast` |
-| 独立动作、能力复用、审批或事件 | 版本、Gateway、事务、Outbox 与消费者 | baseline-capability-composition，涉及权限加 baseline-security | [能力拆分](capability-composition.md)、[调用实例](capability-invocation-walkthrough.md) | 版本、允许与拒绝、幂等、状态、事件发布和消费分别核实 |
+| 生成应用骨架、核对动作入口 | `scaffold plan/apply/verify` 分开预览、新目录写入和取证。静态覆盖按固定版本比对独立预期 | baseline-feature-development、baseline-capability-composition、baseline-quality-gates | [脚手架与覆盖检查](ai-native-p1-p2-implementation.md)、[数据库约定](database-conventions.md) | `check-capability-coverage --json`、模板逐文件比对、授权与受限身份分别跑 Web、Agent 和个人 MCP |
+| 持久投递和受控设计 | 分清 Outbox、投递、运行和业务回执。核对工作流版本、父版本、作用域、运行身份与校验证据 | baseline-capability-composition、baseline-security、baseline-application-runtime | [本地验证](ai-native-p1-p2-implementation.md)、[安全边界](security.md) | `test-security` 验证故障恢复和候选审阅。独立运行设计评测和原任务回归 |
+| 独立动作、能力复用、审批或事件 | 版本、Gateway、事务、Outbox 与消费者 | baseline-capability-composition，涉及权限加 baseline-security | [能力拆分](capability-composition.md)、[调用实例](capability-invocation-walkthrough.md) | 核对版本、允许与拒绝、并发幂等和审批。分别验证业务回执、发布、消费和任务终态 |
+| Agent 工具发现、交接与评测 | 核对注册目录、本次授权、本轮加载、原身份办理和逐项回执 | baseline-capability-composition、baseline-security、baseline-quality-gates | [按需发现](agent-capability-discovery.md)、[任务恢复](agent-task-handoff-design.md)、[端到端评测](agent-task-evaluation-design.md) | [发现测试](testing.md#agent-按需发现)核对中文召回、猜名、撤销、恢复、模型载荷与个人 MCP 完整目录。`ai-task-eval` 核验合成任务、审批、重放与配对证据 |
 | Workflow、Graph、ADK、执行方案 | 默认执行、节点依赖、等待、恢复、版本与 Binding | baseline-capability-composition | [执行方式](agent-workflow.md#能力与执行方案开发闭环)、[编排](orchestration-plan.md) | `check-workflows`、生成一致性、真实引擎的失败与恢复 |
 | 应用、菜单、Runtime 页面、徽标 | 查插件贡献、页面绑定和安装快照，区分代码与在线配置 | baseline-application-runtime | [应用标准](application-feature-standards.md)、[Runtime](application-runtime-development.md) | 配置按候选、差异、隔离预览、授权发布及生效分开验。徽标另查 `check-badge-providers` |
 | 布局、视觉、可访问性 | 先选[页面模板](page-templates.md)和[组件](ui-component-guidelines.md) | baseline-ui-design | [Web](../apps/web/AGENTS.md)、[设计系统](design-system.md) | 按改动范围验几何、长文本、键盘和状态。实景受[浏览器执行范围](testing.md#浏览器执行范围)约束 |
 | React 路由、组件、表单、表格、请求 | Router、TanStack Query/Table、shadcn、RHF、Zod、SDK | baseline-web-development | [Web](../apps/web/AGENTS.md)，改原语再读 [UI](../apps/web/src/components/ui/AGENTS.md) | 相关 Vitest、真实请求与错误反馈、类型 |
 | 文案、翻译、格式化 | 找到插件或共享命名空间，核对 i18next、Intl | baseline-internationalization | [i18n](../apps/web/src/i18n/AGENTS.md) | 两种语言键、变量、格式及相关显示 |
 | IAM、授权、审计和敏感字段 | 可信 Principal、授权点、调用来源、资源范围 | baseline-security | [身份边界](iam-application-boundary.md)、[授权决策](decisions/019-capability-permissions.md) | 允许、拒绝、跨租户、撤销、投影。`test-security` 已含集成 |
-| MCP 接口或工具 | 区分账号远程入口、出站连接与页面桥接 | baseline-security、baseline-quality-gates | [安全](security.md)、[操作](mcp-operations.md)、[互通证据](mcp-verification.md) | 发现、猜测调用、权限变更、客户端接入各自留证 |
+| MCP 接口或工具 | 区分账号远程入口、出站连接与页面桥接 | baseline-security、baseline-quality-gates | [安全](security.md)、[操作](mcp-operations.md)、[互通证据](mcp-verification.md) | [对照三个入口](testing.md#账号远程-mcp)的版本、参数和真实调用，另查猜测调用、撤销和客户端接入 |
 | 设置、字典、附件、通知 | 复用注册表、受控服务和已有消费者 | baseline-shared-capabilities | [共享能力](shared-capabilities.md) | 生效、版本、历史引用、真实来源和目标范围 |
 | 明确涉及记忆采集、检索、来源、生命周期 | 区分业务事实、经验与模型可见材料 | baseline-memory-integration | [Memory](memory-center-development.md) | 最小投影、去重、撤销、纠正与过期 |
 | 表、列、查询、事务、种子或升级 | PostgreSQL、pgx、sqlc，查空库和存量执行点 | baseline-database-change | [数据库约定](database-conventions.md)、[SQL](../foundation/db/AGENTS.md)、[集成](../tests/integration/AGENTS.md) | 隔离库升级、约束、范围、并发与回滚，按输入生成 |

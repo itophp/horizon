@@ -9,9 +9,12 @@ sql:
       - ../deployment/database/runtime_menu_orders.sql
       - ../deployment/database/mcp_outbound.sql
       - ../deployment/database/storage_file_department.sql
+      - ../deployment/database/settings_schedule_department.sql
       - ../deployment/database/workbench_conversation_deletion.sql
       - ../deployment/database/ai_model_usage.sql
       - ../deployment/database/notification_sender_scope.sql
+      - ../deployment/database/workbench_tasks.sql
+      - ../deployment/database/runtime_event_delivery.sql
     gen:
       go:
         package: dbgen

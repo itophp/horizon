@@ -47,6 +47,10 @@ const (
 	TagSealedApprovalInput       = "sealed-approval-input"
 	TagSeparatePrincipalApproval = "separate-principal-approval"
 	TagWorkbenchWrite            = "workbench-write"
+	// TagSessionRequired describes an executor that checks the active browser
+	// session, not just a durable account or role grant.
+	TagSessionRequired   = "session-required"
+	TagAssistantRequired = "assistant-required"
 )
 
 const (
@@ -93,7 +97,24 @@ type FieldAccess struct {
 // acting organization in its data access, or exposes only that caller.
 const OrganizationScopedTag = "organization-scoped"
 
+// Discovery contains optional search vocabulary owned by the capability.
+// It is never part of a public schema, policy, workflow hash or model prompt.
+type Discovery struct {
+	Keywords []string
+	Examples []string
+}
+
+// ChoiceProjection opts a read into interactive disambiguation. Only these
+// public item fields can be shown, after repeating the original authorized read.
+type ChoiceProjection struct {
+	Key, Label, Hint string
+	// Target pins a dependent action and Scope binds it to the original resource.
+	Target, Scope string
+}
+
 type Definition struct {
+	Choice    ChoiceProjection `json:"-"`
+	Discovery Discovery        `json:"-"`
 	// Installation/Application are deployment-owned activation references, never client authority.
 	AllowedOrigins    []Origin
 	Installation      string
@@ -418,6 +439,9 @@ func (d Definition) Problems() []string {
 		// A write that cannot be replayed safely must not be exposed as a tool.
 		out = append(out, "write capabilities require an idempotency key")
 	}
+	if d.Choice != (ChoiceProjection{}) && !d.validChoiceProjection() {
+		out = append(out, "choice projection requires a public, replayable low risk read with an integer key and string label")
+	}
 	if len(d.SuccessEvents) == 0 && !d.ReadOnly {
 		out = append(out, "write capabilities must declare at least one success event")
 	}
@@ -432,6 +456,9 @@ func (d Definition) Problems() []string {
 // EntityNames returns every entity the capability touches.
 func (d Definition) EntityNames() []string {
 	if len(d.Entities) == 0 {
+		if d.Entity == "" {
+			return nil
+		}
 		return []string{d.Entity}
 	}
 	return d.Entities
@@ -466,4 +493,27 @@ func (d Definition) AllowsAnonymous() bool {
 // AllowsOrigin is a declaration filter, never a replacement for Gateway policy.
 func (d Definition) AllowsOrigin(origin Origin) bool {
 	return slices.Contains(d.AllowedOrigins, origin) || (origin != OriginAnonymous && len(d.AllowedOrigins) == 0)
+}
+
+func (d Definition) validChoiceProjection() bool {
+	if !d.ReadOnly || d.Risk != RiskLow || d.Approval != ApprovalAuto || d.Input == nil || d.Output == nil || d.Input.HasConfidentialFields() || d.Output.HasConfidentialFields() || !strings.Contains(d.Choice.Target, "@") || !slices.Contains(d.Input.Required, d.Choice.Scope) {
+		return false
+	}
+	items := d.Output.Properties["items"]
+	if items == nil || items.Type != "array" || items.Items == nil {
+		return false
+	}
+	fields := items.Items.Properties
+	if fields[d.Choice.Key] == nil || fields[d.Choice.Key].Type != "integer" || fields[d.Choice.Label] == nil || fields[d.Choice.Label].Type != "string" {
+		return false
+	}
+	if d.Choice.Hint != "" && (fields[d.Choice.Hint] == nil || fields[d.Choice.Hint].Type != "string") {
+		return false
+	}
+	for name := range d.Input.Properties {
+		if !slices.Contains(d.Loggable, name) {
+			return false
+		}
+	}
+	return true
 }

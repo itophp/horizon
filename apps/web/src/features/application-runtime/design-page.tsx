@@ -37,13 +37,17 @@ export function ApplicationDesignPage() {
     session.identityBindingId,
     session.authorizationVersion,
   ]);
-  // The design page is gated by its proposal capability, as the design entry
-  // points are; generating a proposal runs the designer workflow.
-  const canDesign = session.permissions.includes(
+  // Creating without proposal authority still requires a reviewer who can
+  // read the unpublished candidate. Each flow checks the remaining grants.
+  const canPropose = session.permissions.includes(
     "application.runtime.definition.propose",
   );
+  const canDesign =
+    canPropose ||
+    (session.permissions.includes("application.runtime.definition.create") &&
+      session.permissions.includes("application.runtime.definition.publish"));
   const canGenerate =
-    canDesign &&
+    canPropose &&
     session.permissions.includes("assistant:use") &&
     session.permissions.includes("orchestration.workflow.run");
   const list = useQuery({
@@ -68,7 +72,16 @@ export function ApplicationDesignPage() {
     enabled: canDesign && !isNew,
     retry: false,
   });
-  const [runId, setRunId] = useState<number>();
+  const parent = current.isSuccess ? current.data : undefined;
+  const [legacyRun, setLegacyRun] = useState<number>();
+  const selectedRun = params.get("designRun");
+  const controlledRun =
+    selectedRun &&
+    /^[1-9][0-9]*$/.test(selectedRun) &&
+    Number.isSafeInteger(Number(selectedRun))
+      ? Number(selectedRun)
+      : undefined;
+  const runId = controlledRun ?? legacyRun;
   const entry = list.data?.items.find(
     (item) => item.applicationId === applicationId,
   );
@@ -158,17 +171,35 @@ export function ApplicationDesignPage() {
             <DesignRequest
               applicationId={isNew ? "new" : applicationId}
               canGenerate={canGenerate}
-              onStarted={setRunId}
+              key={identity + applicationId}
+              parent={parent}
+              refresh={() => {
+                void list.refetch();
+                if (!isNew) void current.refetch();
+              }}
+              onStarted={(id, controlled) => {
+                const next = new URLSearchParams(params);
+                if (controlled) next.set("designRun", String(id));
+                else next.delete("designRun");
+                setLegacyRun(controlled ? undefined : id);
+                setParams(next, { replace: true });
+              }}
             />
           </Card>
-          {runId && <TaskPanel key={runId} runId={runId} />}
+          {runId && (
+            <TaskPanel
+              key={identity + runId}
+              runId={runId}
+              controlled={!!controlledRun}
+            />
+          )}
           {!isNew &&
             (current.isPending ? (
               <Loading />
             ) : current.isError ? (
               <ErrorBanner error={current.error} />
             ) : (
-              current.data && (
+              parent && (
                 <Card
                   render={<section />}
                   variant="flush"
@@ -207,10 +238,7 @@ export function ApplicationDesignPage() {
                     </TabsContent>
                     <TabsContent value="history">
                       {tab === "history" && (
-                        <DesignHistory
-                          current={current.data}
-                          identity={identity}
-                        />
+                        <DesignHistory current={parent} identity={identity} />
                       )}
                     </TabsContent>
                     <TabsContent value="baseline">
@@ -218,7 +246,7 @@ export function ApplicationDesignPage() {
                         <DesignBaseline
                           applicationId={applicationId}
                           identity={identity}
-                          revision={current.data.revision}
+                          revision={parent.revision}
                         />
                       )}
                     </TabsContent>
@@ -232,12 +260,12 @@ export function ApplicationDesignPage() {
               )
             ))}
         </div>
-        {!isNew && current.data && (
+        {!isNew && parent && (
           <DesignOverview
             applicationId={applicationId}
             identity={identity}
             label={label}
-            view={current.data}
+            view={parent}
           />
         )}
       </div>

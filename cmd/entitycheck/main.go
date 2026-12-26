@@ -21,17 +21,9 @@ func main() {
 	}
 }
 
-// acceptedGaps lists entity names that stay undeclared on purpose. They are
-// reported separately so the to-do list keeps meaning "needs work".
-var acceptedGaps = map[string]string{
-	"dictionary_version": "shares gov_versions with settings_version; modelled as one entity",
-	"dictionary_draft":   "shares gov_drafts with settings_draft; rows differ only by domain",
-	"settings_account":   "per-account rows of gov_values; settings already models the table",
-}
-
 func run() error {
 	registration := deployment.Register(nil)
-	tables, err := metadata.Load()
+	tables, err := metadata.Load(deployment.SchemaSources(registration.Plugins)...)
 	if err != nil {
 		return fmt.Errorf("parse initialization schema: %w", err)
 	}
@@ -83,6 +75,15 @@ func run() error {
 			issues = append(issues, issue)
 		}
 	}
+	var unbound []string
+	for _, d := range catalog.All() {
+		if len(d.EntityNames()) == 0 {
+			unbound = append(unbound, d.Key())
+		}
+	}
+	if len(unbound) > 0 {
+		fmt.Printf("capabilities without an entity reference (%d): %s\n", len(unbound), strings.Join(unbound, ", "))
+	}
 	undeclared := catalog.UndeclaredEntities()
 	fmt.Printf("entity check: %d declared, %d tables, %d columns, %d declaration problems, %d contract problems, %d schema issues\n",
 		len(declared), len(tables), columns, structural, contracts, len(issues))
@@ -91,7 +92,7 @@ func run() error {
 	}
 	var missing, accepted []string
 	for _, name := range undeclared {
-		if reason, ok := acceptedGaps[name]; ok {
+		if reason, ok := deployment.SharedEntityReason(name); ok {
 			accepted = append(accepted, fmt.Sprintf("%s (%s)", name, reason))
 			continue
 		}

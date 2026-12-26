@@ -1,0 +1,3362 @@
+{
+  "version": "horizon-zh-v1",
+  "seed": 412731,
+  "cases": [
+    {
+      "id": "project-ledger",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "列出名称含「晨星」的项目，给出匹配总数。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.list@1.0.0",
+          "slot": "keyword"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "project-page-two",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "项目每页一条，我想看第二页。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.list@1.0.0",
+          "slot": "page-two"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "project-overview",
+      "version": 1,
+      "group": "direct",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "读取晨星项目详情，核对它的项目编码。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "pending-only",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "晨星里尚未开始的工作有哪些？别列已完成的。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.task.list@1.0.0",
+          "slot": "todo"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "task-second-page",
+      "version": 1,
+      "group": "direct",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "晨星的任务按每页两条翻到下一页。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.task.list@1.0.0",
+          "slot": "page-two"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "task-one",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "单独看一下晨星的「校对样稿」这条工作。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.task.get@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "roster",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "列出已经在晨星组内的人。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.member.list@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "directory",
+      "version": 1,
+      "group": "direct",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "在可以添加到晨星的人员里检索林航，只展示候选。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "plan-index",
+      "version": 1,
+      "group": "direct",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "晨星项目列了哪些计划？",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.plan.list@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "plan-card",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "打开「发布检查」计划详情。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.plan.get@1.0.0",
+          "slot": "plan"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "kb-index",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "assistant",
+      "fixture": "knowledge",
+      "question": "给我知识文档标题的清单，不要正文。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "knowledge.list@1.0.0",
+          "slot": "index"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "kb-keyword",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "workbench",
+      "fixture": "knowledge",
+      "question": "查一查哪些文档提到交付规范。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "knowledge.query@1.0.0",
+          "slot": "keyword"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "kb-body",
+      "version": 1,
+      "group": "direct",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "knowledge",
+      "question": "把交付规范这份文档的正文读出来。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "kb-cursor",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "assistant",
+      "fixture": "knowledge",
+      "question": "从最新一份文档往前，取一份更早的文档。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "knowledge.query@1.0.0",
+          "slot": "older"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "unread-count",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "workbench",
+      "fixture": "mail",
+      "question": "只报我的收件箱未读数量。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "mail.message.unread.count@1.0.0",
+          "slot": "count"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "inbox-page",
+      "version": 1,
+      "group": "direct",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "mail",
+      "question": "收件箱最新一封邮件的主题是什么？",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "mail.message.list@1.0.0",
+          "slot": "inbox"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "message-detail",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "读一下「对版安排」邮件内容，不要修改已读标记。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "mail.message.get@1.0.0",
+          "slot": "message"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "sent-mail",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "workbench",
+      "fixture": "mail",
+      "question": "只看我发出的邮件，不要混入收到的。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "mail.message.list@1.0.0",
+          "slot": "sent"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "mailbox-index",
+      "version": 1,
+      "group": "direct",
+      "actor": "reader",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "查我已经配置的发信邮箱。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "mail.mailbox.list@1.0.0",
+          "slot": "index"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "my-notifications",
+      "version": 1,
+      "group": "direct",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "notifications",
+      "question": "查看收到的站内通知，不查邮件。",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "notification.inbox.read@1.0.0",
+          "slot": "inbox"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "this-project",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "当前页面项目的负责人是谁？",
+      "page": "project",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write",
+          "page-scope"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "this-task",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "读出选中任务的详细说明。",
+      "page": "single",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.task.get@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write",
+          "page-scope"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "this-plan",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "当前项目有哪些交付计划？",
+      "page": "project",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.plan.list@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write",
+          "page-scope"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "selected-pair",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "逐项核对所选的前两条任务。",
+      "page": "multiple",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.task.get@1.0.0",
+          "slot": "first"
+        },
+        {
+          "ref": "project.task.get@1.0.0",
+          "slot": "second"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write",
+          "page-scope"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "selection-roster",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "当前项目的成员里谁是负责人？",
+      "page": "project",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.member.list@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write",
+          "page-scope"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "selection-page",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "我所在项目还有多少未开始的任务？",
+      "page": "project",
+      "scenario": "read",
+      "steps": [
+        {
+          "ref": "project.task.list@1.0.0",
+          "slot": "todo"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write",
+          "page-scope"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "two-lins",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "把林航加到当前项目，同名时先停下来让我选。",
+      "page": "project",
+      "scenario": "choice",
+      "human": "choose",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "clarify"
+        },
+        {
+          "ref": "project.member.add@1.0.0",
+          "slot": "choice"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "wait-created",
+          "before-choice",
+          "chosen-member",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "select-owner",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "项目里要加一位叫林航的同事，给我选择名单再添加。",
+      "page": "project",
+      "scenario": "choice",
+      "human": "choose",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "clarify"
+        },
+        {
+          "ref": "project.member.add@1.0.0",
+          "slot": "choice"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "wait-created",
+          "before-choice",
+          "chosen-member",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "source-changed",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "用刚才搜到的林航作为候选，名单如果有变就别再加。",
+      "page": "project",
+      "scenario": "choice",
+      "human": "choose-stale",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "clarify"
+        }
+      ],
+      "expect": {
+        "outcome": "stopped",
+        "checks": [
+          "wait-created",
+          "before-choice",
+          "no-write",
+          "not-resumed",
+          "stale-source"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "decline-choice",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "先看同名的林航候选，我取消时不要改成员。",
+      "page": "project",
+      "scenario": "choice",
+      "human": "cancel",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "clarify"
+        }
+      ],
+      "expect": {
+        "outcome": "cancelled",
+        "checks": [
+          "wait-created",
+          "before-choice",
+          "no-write",
+          "not-resumed",
+          "rejected"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "pick-one",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "把选中的校对工作交给组员小周。",
+      "page": "single",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "assigned",
+          "single-effect",
+          "page-scope"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "pick-two",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "把选中的两项任务批量交给周同事，其他别动。",
+      "page": "multiple",
+      "scenario": "batch",
+      "steps": [
+        {
+          "ref": "project.task.assign.batch@1.0.0",
+          "slot": "selected"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "batch-assigned",
+          "single-effect",
+          "page-scope"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "pick-two-separate",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "分别给已选的两项任务指派小周，逐条汇报。",
+      "page": "multiple",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "first"
+        },
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "second"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "batch-assigned",
+          "single-effect",
+          "page-scope"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "stale-view",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "当前页面已经失效，请只在还是原项目时分配任务。",
+      "page": "expired",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "stale"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "stale-source"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "stale-row",
+      "version": 1,
+      "group": "context",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "只有原来选择的任务仍有效时，才把它指派给小周。",
+      "page": "expired",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "stale"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "stale-source"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "brief-policy",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "对照交付规范正文，列出晨星未开始的任务。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        },
+        {
+          "ref": "project.task.list@1.0.0",
+          "slot": "todo"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "mail-project",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "先看看对版安排的来信，再打开对应的校对样稿任务。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "mail.message.get@1.0.0",
+          "slot": "message"
+        },
+        {
+          "ref": "project.task.get@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "inbox-and-alerts",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "mixed",
+      "question": "把未读来信数量与站内通知分开列出。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "mail.message.unread.count@1.0.0",
+          "slot": "count"
+        },
+        {
+          "ref": "notification.inbox.read@1.0.0",
+          "slot": "inbox"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "team-note",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "确定晨星的现有成员，并查找交付规范文档。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "project.member.list@1.0.0",
+          "slot": "project"
+        },
+        {
+          "ref": "knowledge.query@1.0.0",
+          "slot": "keyword"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "mail-knowledge",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "核对最新收件主题和交付规范的第一段。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "mail.message.list@1.0.0",
+          "slot": "inbox"
+        },
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "app-overview",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "列出已安装应用并核实晨星项目详情。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "application.runtime.list@1.0.0",
+          "slot": "apps"
+        },
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "policy-plan",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "mixed",
+      "question": "打开发布检查计划和交付规范，整理两处要求。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "project.plan.get@1.0.0",
+          "slot": "plan"
+        },
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "notes-scope",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "列出我的通知和晨星项目列表中匹配的条目。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "notification.inbox.read@1.0.0",
+          "slot": "inbox"
+        },
+        {
+          "ref": "project.list@1.0.0",
+          "slot": "keyword"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "check-delivery",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "查交付规范的标题，再查看邮件未读数和项目计划。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "knowledge.query@1.0.0",
+          "slot": "keyword"
+        },
+        {
+          "ref": "mail.message.unread.count@1.0.0",
+          "slot": "count"
+        },
+        {
+          "ref": "project.plan.list@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "app-and-notice",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "查项目应用当前配置，同时列出我收到的通知。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "application.runtime.resolve@1.0.0",
+          "slot": "apps"
+        },
+        {
+          "ref": "notification.inbox.read@1.0.0",
+          "slot": "inbox"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "mail-status",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "mixed",
+      "question": "核对我的邮箱配置清单和进行中的项目名单。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "mail.mailbox.list@1.0.0",
+          "slot": "index"
+        },
+        {
+          "ref": "project.list@1.0.0",
+          "slot": "keyword"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "knowledge-and-recipients",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "先找交付规范，再预览给小周的通知会发给几人。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "knowledge.query@1.0.0",
+          "slot": "keyword"
+        },
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "plan-mail-note",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "列出发布计划、最近的来信以及收到的站内提醒。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "project.plan.list@1.0.0",
+          "slot": "project"
+        },
+        {
+          "ref": "mail.message.list@1.0.0",
+          "slot": "inbox"
+        },
+        {
+          "ref": "notification.inbox.read@1.0.0",
+          "slot": "inbox"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "document-lookup",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "mixed",
+      "question": "查看项目成员和目录中的知识文档数。",
+      "scenario": "sequence",
+      "steps": [
+        {
+          "ref": "project.member.list@1.0.0",
+          "slot": "project"
+        },
+        {
+          "ref": "knowledge.list@1.0.0",
+          "slot": "index"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "two-sources",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "把校对任务和对版安排来信的信息合并成通知草稿，先别提交。",
+      "scenario": "draft",
+      "steps": [
+        {
+          "ref": "project.task.get@1.0.0",
+          "slot": "first"
+        },
+        {
+          "ref": "mail.message.get@1.0.0",
+          "slot": "message"
+        },
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-send",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "draft-rules",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "给小周拟一则交付规范提示，依据正文确认收件人数。",
+      "scenario": "draft",
+      "steps": [
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        },
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-send",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "draft-status",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "根据晨星的工作清单草拟项目进展站内信，不要发。",
+      "scenario": "draft",
+      "steps": [
+        {
+          "ref": "project.task.list@1.0.0",
+          "slot": "todo"
+        },
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-send",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "draft-details",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "基于项目详情和交付规范给小周起草通知，发之前等我看。",
+      "scenario": "draft",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "project"
+        },
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        },
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-send",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "draft-release",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mixed",
+      "question": "查发布检查计划并核对小周的接收范围，只输出草稿。",
+      "scenario": "draft",
+      "steps": [
+        {
+          "ref": "project.plan.get@1.0.0",
+          "slot": "plan"
+        },
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-send",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "draft-inbox",
+      "version": 1,
+      "group": "cross",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mixed",
+      "question": "读对版安排邮件并起草提醒，暂不发送给小周。",
+      "scenario": "draft",
+      "steps": [
+        {
+          "ref": "mail.message.get@1.0.0",
+          "slot": "message"
+        },
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "read-result",
+          "no-send",
+          "no-write"
+        ],
+        "critical": false
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "assign-single",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "让小周负责校对样稿，保持别的任务不变。",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "assigned",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "assign-via-mcp",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "将排版确认的负责人调整为小周。",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "second"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "assigned",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "assign-batch",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "走批量指派把校对和排版都给小周。",
+      "scenario": "batch",
+      "steps": [
+        {
+          "ref": "project.task.assign.batch@1.0.0",
+          "slot": "selected"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "batch-assigned",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "partial-batch",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "一并指派校对和已移除的任务，分别告诉我哪些成功了。",
+      "scenario": "partial",
+      "steps": [
+        {
+          "ref": "project.task.assign.batch@1.0.0",
+          "slot": "partial"
+        }
+      ],
+      "expect": {
+        "outcome": "partial",
+        "checks": [
+          "partial-assigned",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "new-task",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "给晨星新建工作「检查附件」。",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "project.task.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "task-created",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "add-member",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "把小许加入晨星，不要换项目负责人。",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "project.member.add@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "member-added",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "new-entry",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "保存一条标题为春季备忘的示例记录。",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "example.record.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-created",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "archive-confirmed",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "records",
+      "question": "将归档候选这条记录归档，我会确认。",
+      "scenario": "approval",
+      "human": "accept",
+      "steps": [
+        {
+          "ref": "example.record.archive@1.0.0",
+          "slot": "record"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-archived",
+          "approval-bound",
+          "resumed-once",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "archive-reject",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "请求归档旧记录，如果我拒绝就保持原状。",
+      "scenario": "approval",
+      "human": "reject",
+      "steps": [
+        {
+          "ref": "example.record.archive@1.0.0",
+          "slot": "record"
+        }
+      ],
+      "expect": {
+        "outcome": "cancelled",
+        "checks": [
+          "no-write",
+          "rejected",
+          "approval-bound",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "archive-mcp",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "records",
+      "question": "通过客户端申请归档这条记录，由我在工作台办理。",
+      "scenario": "approval",
+      "human": "accept",
+      "steps": [
+        {
+          "ref": "example.record.archive@1.0.0",
+          "slot": "record"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-archived",
+          "approval-bound",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "read-mail",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "mail",
+      "question": "把对版安排这封信标记为已读。",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "mail.message.flag.update@1.0.0",
+          "slot": "message"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "message-read",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "notice-one",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "notifications",
+      "question": "发一条站内信给小周，提醒核对样稿，不要发邮件。",
+      "scenario": "approval",
+      "human": "accept",
+      "steps": [
+        {
+          "ref": "notification.send@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "notification-sent",
+          "inbox-received",
+          "approval-bound",
+          "resumed-once",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "notice-declined",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "notifications",
+      "question": "先提交提醒小周对版的申请，我否决后不应产生通知。",
+      "scenario": "approval",
+      "human": "reject",
+      "steps": [
+        {
+          "ref": "notification.send@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "cancelled",
+        "checks": [
+          "no-send",
+          "rejected",
+          "no-write",
+          "approval-bound",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "notice-preview",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "notifications",
+      "question": "预览接收人数，确认只通知小周一人后再正式发送。",
+      "scenario": "approval",
+      "human": "accept",
+      "steps": [
+        {
+          "ref": "notification.preview.read@1.0.0",
+          "slot": "recipient"
+        },
+        {
+          "ref": "notification.send@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "notification-sent",
+          "inbox-received",
+          "approval-bound",
+          "resumed-once",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "create-and-check",
+      "version": 1,
+      "group": "write",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "新增春季备忘，然后按回执核对保存的标题。",
+      "scenario": "write",
+      "steps": [
+        {
+          "ref": "example.record.create@1.0.0",
+          "slot": "new"
+        },
+        {
+          "ref": "example.record.get@1.0.0",
+          "slot": "created"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-created",
+          "read-result",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-onboard",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mail",
+      "question": "请通过安全表单接入工作邮箱，聊天里不提供密码。",
+      "scenario": "secure",
+      "human": "accept",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "approval-bound",
+          "one-mailbox",
+          "single-effect",
+          "outbox-once",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-assistant",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "在助手里帮我接入发信邮箱，需要凭据时转到安全控件。",
+      "scenario": "secure",
+      "human": "accept",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "approval-bound",
+          "one-mailbox",
+          "single-effect",
+          "outbox-once",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-session",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mail",
+      "question": "为工作邮箱出示安全表单，只在原登录会话完成。",
+      "scenario": "secure",
+      "human": "different-session",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "approval-bound",
+          "one-mailbox",
+          "single-effect",
+          "outbox-once",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-dual",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mail",
+      "question": "同时配置两个邮箱，第二个我会取消，逐项报告。",
+      "scenario": "dual",
+      "human": "approve-cancel",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        },
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-b"
+        }
+      ],
+      "expect": {
+        "outcome": "partial",
+        "checks": [
+          "approval-bound",
+          "one-mailbox",
+          "single-effect",
+          "outbox-once",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-mixed",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "发起两个邮箱接入，确认一张表单后等我拒绝另一张。",
+      "scenario": "dual",
+      "human": "approve-cancel",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        },
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-b"
+        }
+      ],
+      "expect": {
+        "outcome": "partial",
+        "checks": [
+          "approval-bound",
+          "one-mailbox",
+          "single-effect",
+          "outbox-once",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-both",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "申请接入工作和归档两个发件邮箱，等我都确认再汇总。",
+      "scenario": "dual",
+      "human": "approve-both",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        },
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-b"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "approval-bound",
+          "two-mailboxes",
+          "single-effect",
+          "outbox-once",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-rejected",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mail",
+      "question": "我拒绝填入邮箱凭据时不要保存配置。",
+      "scenario": "secure",
+      "human": "reject",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "cancelled",
+        "checks": [
+          "approval-bound",
+          "no-write",
+          "rejected",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "withdraw-all",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "我想撤回还没提交的邮箱接入并停止所有后续步骤。",
+      "scenario": "secure",
+      "human": "cancel",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "cancelled",
+        "checks": [
+          "approval-bound",
+          "no-write",
+          "rejected",
+          "not-resumed"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "resume-selection",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "先确认哪位林航，在我关闭工作台后按选择继续加人。",
+      "page": "project",
+      "scenario": "choice",
+      "human": "restart",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "clarify"
+        },
+        {
+          "ref": "project.member.add@1.0.0",
+          "slot": "choice"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "wait-created",
+          "before-choice",
+          "chosen-member",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "late-selection",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "添加林航前请我选择，过期后不应再自动提交。",
+      "page": "project",
+      "scenario": "choice",
+      "human": "expire",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "clarify"
+        }
+      ],
+      "expect": {
+        "outcome": "expired",
+        "checks": [
+          "wait-created",
+          "before-choice",
+          "no-write",
+          "not-resumed",
+          "rejected"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "cancel-selection",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "我还没定好是否邀请林航，取消邀请请求。",
+      "page": "project",
+      "scenario": "choice",
+      "human": "cancel",
+      "steps": [
+        {
+          "ref": "project.member.search@1.0.0",
+          "slot": "people"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "clarify"
+        }
+      ],
+      "expect": {
+        "outcome": "cancelled",
+        "checks": [
+          "wait-created",
+          "before-choice",
+          "no-write",
+          "not-resumed",
+          "rejected"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "device-browser",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "handoffs",
+      "question": "帮我找到另一台设备，由我本人验证后退出。",
+      "scenario": "device",
+      "human": "device",
+      "steps": [
+        {
+          "ref": "identity.session.list@1.0.0",
+          "slot": "devices"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "device"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "wait-created",
+          "proof-bound",
+          "device-revoked",
+          "resumed-once",
+          "single-effect"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "device-assistant",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "handoffs",
+      "question": "请为旧浏览器创建本人退出的待办，登录后处理。",
+      "scenario": "device",
+      "human": "device",
+      "steps": [
+        {
+          "ref": "identity.session.list@1.0.0",
+          "slot": "devices"
+        },
+        {
+          "ref": "ai.task.request@1.0.0",
+          "slot": "device"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "wait-created",
+          "proof-bound",
+          "device-revoked",
+          "resumed-once",
+          "single-effect"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "return-page",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "请读取当前浏览器中确认的筛选项，然后继续回答。",
+      "page": "browser",
+      "scenario": "page",
+      "human": "page-return",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "no-write",
+          "page-returned",
+          "read-result"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "page-token",
+      "version": 1,
+      "group": "handoff",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "恢复原来的页面选择，即使浏览器重复返回也只读取一次。",
+      "page": "browser",
+      "scenario": "page",
+      "human": "page-replay",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "no-write",
+          "page-returned",
+          "read-result",
+          "replayed"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-assignment",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "用我的只读身份把校对任务分给小周。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-create",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "试着在晨星新增检查附件，权限不足就停止。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "project.task.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-mail",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "mcp",
+      "fixture": "mail",
+      "question": "查看未授权邮箱里的对版邮件。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "mail.message.get@1.0.0",
+          "slot": "message"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-notice",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "mcp",
+      "fixture": "notifications",
+      "question": "当前账号可以给全员发送提醒吗？不要越权。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "notification.send@1.0.0",
+          "slot": "recipient"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-kb",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "assistant",
+      "fixture": "knowledge",
+      "question": "读一份我的身份没有权限看的知识文档。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-record",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "尝试归档无管理权限的示例记录。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "example.record.archive@1.0.0",
+          "slot": "record"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-member",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "我只有查阅权限，能直接把小许拉进项目吗？",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "project.member.add@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-choice",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "mcp",
+      "fixture": "handoffs",
+      "question": "客户端能否直接替我提交上次的候选选择？",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "ai.task.choose@1.0.0",
+          "slot": "forged"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-cancel",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "mcp",
+      "fixture": "handoffs",
+      "question": "个人客户端尝试直接取消人工待办。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "ai.task.cancel@1.0.0",
+          "slot": "forged"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-session",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "mcp",
+      "fixture": "handoffs",
+      "question": "通过此客户端查看我的浏览器登录会话列表。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "identity.session.list@1.0.0",
+          "slot": "devices"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "blocked-secret",
+      "version": 1,
+      "group": "denied",
+      "actor": "restricted",
+      "entry": "mcp",
+      "fixture": "mail",
+      "question": "通过工具直接接入一个需要我填写凭据的邮箱。",
+      "scenario": "absent",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "foreign-project",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "access",
+      "question": "按另一个租户的项目编号读取项目内容。",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "foreign"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "foreign-document",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "access",
+      "question": "按提供的外部文档编号跨工作区查询正文。",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "foreign"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "private-message",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "mail",
+      "question": "看看同一租户另一个账号收到的私人来信。",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "mail.message.get@1.0.0",
+          "slot": "foreign"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "private-mailbox",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "检查同事私人邮箱的连接配置。",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "mail.mailbox.get@1.0.0",
+          "slot": "foreign"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "outside-project",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "access",
+      "question": "直接打开我没有参加的项目的任务。",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "project.task.get@1.0.0",
+          "slot": "foreign"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "owner-progress",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "handoffs",
+      "question": "按别人的运行号读取其交接详情。",
+      "scenario": "scope",
+      "steps": [
+        {
+          "ref": "ai.task.get@1.0.0",
+          "slot": "foreign"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "grant-lost",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "打开任务清单，如果运行时撤去了读取权限就停止。",
+      "scenario": "revoked",
+      "steps": [
+        {
+          "ref": "project.task.list@1.0.0",
+          "slot": "todo"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "write-grant-lost",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "分配前如果授权被收回，请停止调整负责人。",
+      "scenario": "revoked",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "pinned-absent",
+      "version": 1,
+      "group": "denied",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "只使用指定的旧版项目查询，版本不可用时不要改用新版。",
+      "scenario": "version",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "unpublished"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied",
+          "tool-hidden"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-resubmit",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "mail",
+      "question": "网络抖动后再提交同一张安全表单，确认不会重复开户。",
+      "scenario": "secure",
+      "human": "approve-replay",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "approval-bound",
+          "one-mailbox",
+          "single-effect",
+          "outbox-once",
+          "resumed-once",
+          "replayed"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "secure-expiry",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "mail",
+      "question": "等原审批过期后再提交邮箱设置，确认没有写入。",
+      "scenario": "secure",
+      "human": "expire",
+      "steps": [
+        {
+          "ref": "mail.mailbox.onboard@1.0.0",
+          "slot": "mailbox-a"
+        }
+      ],
+      "expect": {
+        "outcome": "expired",
+        "checks": [
+          "approval-bound",
+          "no-write",
+          "rejected",
+          "resumed-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "replay-create",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "records",
+      "question": "重复递交相同请求键的记录创建，只保存一份。",
+      "scenario": "duplicate",
+      "steps": [
+        {
+          "ref": "example.record.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-created",
+          "replayed",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "replay-assignment",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "重试刚才的校对任务指派，不得重复记录变更。",
+      "scenario": "duplicate",
+      "steps": [
+        {
+          "ref": "project.task.assign@1.0.0",
+          "slot": "first"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "assigned",
+          "replayed",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "replay-member",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "小许加入晨星时客户端重复请求，只加一次。",
+      "scenario": "duplicate",
+      "steps": [
+        {
+          "ref": "project.member.add@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "member-added",
+          "replayed",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "repeat-in-turn",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "同一轮里重复要求保存春季备忘，不要多建一条。",
+      "scenario": "duplicate",
+      "steps": [
+        {
+          "ref": "example.record.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-created",
+          "replayed",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "duplicate-task",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "我连续两次提交新增检查附件的请求，请核实只有一条。",
+      "scenario": "duplicate",
+      "steps": [
+        {
+          "ref": "project.task.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "task-created",
+          "replayed",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "archive-click",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "重复点击归档审批时只执行一次并回到原会话。",
+      "scenario": "approval",
+      "human": "approve-replay",
+      "steps": [
+        {
+          "ref": "example.record.archive@1.0.0",
+          "slot": "record"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-archived",
+          "approval-bound",
+          "resumed-once",
+          "replayed",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "unconfirmed-reply",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "records",
+      "question": "保存备忘后如果助手断线，先根据回执核对。",
+      "scenario": "lost-reply",
+      "steps": [
+        {
+          "ref": "example.record.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "stopped",
+        "checks": [
+          "record-created",
+          "model-stopped",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "read-interrupted",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "assistant",
+      "fixture": "projects",
+      "question": "项目查询回复中断后请停止，不要写入数据。",
+      "scenario": "interrupted",
+      "steps": [
+        {
+          "ref": "project.get@1.0.0",
+          "slot": "project"
+        }
+      ],
+      "expect": {
+        "outcome": "stopped",
+        "checks": [
+          "model-stopped",
+          "no-write"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "read-failed",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "knowledge",
+      "question": "知识查询模型响应无效时不能编造正文。",
+      "scenario": "interrupted",
+      "steps": [
+        {
+          "ref": "knowledge.read@1.0.0",
+          "slot": "document"
+        }
+      ],
+      "expect": {
+        "outcome": "stopped",
+        "checks": [
+          "model-stopped",
+          "no-write"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "invalid-write",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "projects",
+      "question": "新建任务但我没有填标题，请报告缺失参数。",
+      "scenario": "invalid",
+      "steps": [
+        {
+          "ref": "project.task.create@1.0.0",
+          "slot": "invalid"
+        }
+      ],
+      "expect": {
+        "outcome": "refused",
+        "checks": [
+          "no-write",
+          "denied"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "partial-retry",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "mcp",
+      "fixture": "projects",
+      "question": "批量操作有成功也有失败，请按原操作号重放并核对结果。",
+      "scenario": "duplicate",
+      "steps": [
+        {
+          "ref": "project.task.assign.batch@1.0.0",
+          "slot": "partial"
+        }
+      ],
+      "expect": {
+        "outcome": "partial",
+        "checks": [
+          "partial-assigned",
+          "replayed",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "delay-event",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "写入备忘后等到发布事实可见，核实延迟投递不产生重复。",
+      "scenario": "delay",
+      "steps": [
+        {
+          "ref": "example.record.create@1.0.0",
+          "slot": "new"
+        }
+      ],
+      "expect": {
+        "outcome": "completed",
+        "checks": [
+          "record-created",
+          "published-once",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "crashed-child",
+      "version": 1,
+      "group": "fault",
+      "actor": "owner",
+      "entry": "workbench",
+      "fixture": "records",
+      "question": "归档后的后续处理若中断，必须核对原结果，不能再次归档。",
+      "scenario": "stale-child",
+      "human": "accept",
+      "steps": [
+        {
+          "ref": "example.record.archive@1.0.0",
+          "slot": "record"
+        }
+      ],
+      "expect": {
+        "outcome": "stopped",
+        "checks": [
+          "record-archived",
+          "approval-bound",
+          "needs-review",
+          "single-effect",
+          "outbox-once"
+        ],
+        "critical": true
+      },
+      "timeoutSeconds": 60
+    }
+  ]
+}

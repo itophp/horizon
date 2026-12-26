@@ -5,15 +5,20 @@ package tests
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"horizon/deployment/database"
 	genidentity "horizon/foundation/gen/identity"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/eventhub"
 	"horizon/foundation/kernel/outbox"
 
@@ -320,4 +325,105 @@ func assertEvent(t *testing.T, client iamClient, relay *outbox.Relay, eventType 
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+func TestSettingsScheduleDepartmentUpgrade(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	ctx := t.Context()
+	owner := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	workspace := decodeData[settings.SettingsWorkspace](t, owner.invoke(t, "settings.workspace.read", map[string]any{
+		"targetKind": "workspace", "targetId": 0,
+	}, true))
+	dept := assignNotificationDepartment(t, pool, root.ID)
+	q := dbgen.New(pool)
+	create := func(departmentID int64, value string) int64 {
+		t.Helper()
+		draft := decodeData[settings.ChangeRecord](t, owner.invoke(t, "settings.draft.create", map[string]any{
+			"target": map[string]any{"kind": "workspace", "id": 0}, "baseRevision": workspace.Revision, "reason": "Scheduled branding update",
+			"changes": []map[string]any{{"key": "branding.name", "operation": "set", "value": value}},
+		}, true))
+		id, err := q.GovCreateSettingsSchedule(ctx, dbgen.GovCreateSettingsScheduleParams{
+			TenantID: "tenant-a", ActorID: root.ID, DepartmentID: departmentID, DraftID: draft.ID, BaseRevision: workspace.Revision,
+			DraftHash: "schedule-upgrade", ScheduledAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE gov_settings_schedules ALTER COLUMN department_id SET NOT NULL`); err != nil {
+		t.Fatal(err)
+	}
+	old := create(dept, `"Legacy department"`)
+	for range 2 {
+		if initialized, err := database.Initialize(ctx, pool.Config().ConnString(), database.Options{SkipAdministrator: true}); err != nil || initialized {
+			t.Fatalf("schema update initialized=%t: %v", initialized, err)
+		}
+	}
+	current := create(0, `"Workspace"`)
+	rows, err := q.GovSettingsSchedules(ctx, "tenant-a")
+	if err != nil || len(rows) != 2 || rows[0].ID != current || rows[0].DepartmentID != 0 || rows[1].ID != old || rows[1].DepartmentID != dept {
+		t.Fatalf("department projection changed after upgrade: %v, %v", rows, err)
+	}
+	var missing bool
+	if err = pool.QueryRow(ctx, `SELECT department_id IS NULL FROM gov_settings_schedules WHERE tenant_id='tenant-a' AND id=$1`, current).Scan(&missing); err != nil || !missing {
+		t.Fatal("missing department must be stored as NULL", err)
+	}
+	_, err = pool.Exec(ctx, `UPDATE gov_settings_schedules SET department_id=-1 WHERE id=$1`, current)
+	var constraint *pgconn.PgError
+	if !errors.As(err, &constraint) || constraint.Code != "23503" || constraint.ConstraintName != "gov_settings_schedules_tenant_id_department_id_fkey" {
+		t.Fatalf("lost the department foreign key: %v", err)
+	}
+}
+
+func TestDictionaryOptionsWorkspace(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	ctx := t.Context()
+	owner := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	id := createIAMGovernanceUser(t, owner, "dictionary-reader")
+	seedTenantRole(t, pool, "tenant-a", "dictionary-reader", root.ID, id, []*genidentity.PermissionGrant{{Permission: "dictionary.options.read", Scope: "ALL", Effect: "allow"}})
+	reader := loginTenantIAM(t, handler, "dictionary-reader", "tenant-a")
+	// Current publications use the JSON field names on DictionaryDefinition.
+	// Older rows were marshaled directly from Goa types without JSON tags.
+	if _, err := pool.Exec(ctx, `INSERT INTO gov_scopes(tenant_id,scope_key,kind,entity_id) VALUES ('tenant-a','workspace:0','workspace',0) ON CONFLICT DO NOTHING`); err != nil {
+		t.Fatal(err)
+	}
+	for code, spec := range map[string]string{
+		"visible":    `{"visibility":"shared","kind":"static","status":"active"}`,
+		"previous":   `{"Visibility":"shared","Kind":"static","Status":"active"}`,
+		"private":    `{"visibility":"management","kind":"static","status":"active"}`,
+		"directory":  `{"visibility":"shared","kind":"dynamic","status":"active","provider":"accounts"}`,
+		"additional": `{"visibility":"shared","kind":"static","status":"active","consumerPermission":"example.record.list"}`,
+	} {
+		if _, err := pool.Exec(ctx, `WITH published AS (
+			INSERT INTO gov_dictionaries(tenant_id,scope_key,code,spec,revision)
+			VALUES ('tenant-a','workspace:0',$1,$2::jsonb,1)
+			RETURNING tenant_id,scope_key,id
+		) INSERT INTO gov_dictionary_items(tenant_id,scope_key,dictionary_id,code,spec)
+			SELECT tenant_id,scope_key,id,'demo','{"code":"demo","labelEn":"Demo","status":"active"}'::jsonb FROM published`, code, spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(client iamClient, code string) *httptest.ResponseRecorder {
+		return client.invoke(t, "dictionary.options.read", map[string]any{"code": code}, true)
+	}
+	for _, code := range []string{"visible", "previous"} {
+		t.Run(code, func(t *testing.T) {
+			options := decodeData[[]dictionaries.DictionaryOption](t, get(reader, code))
+			if len(options) != 1 || options[0].Label != "Demo" {
+				t.Fatalf("missing shared selection: %+v", options)
+			}
+		})
+	}
+	t.Run("management and dynamic restrictions", func(t *testing.T) {
+		if len(decodeData[[]dictionaries.DictionaryOption](t, get(owner, "private"))) != 1 {
+			t.Fatal("manager cannot resolve own dictionary")
+		}
+		hidden := decodeBody[contracts.Result](t, get(reader, "private"))
+		if hidden.Status != contracts.StatusFailed || hidden.ErrorCode != "not_found" || hidden.Data != nil {
+			t.Fatal(hidden)
+		}
+		checkStatus(t, get(reader, "directory"), http.StatusForbidden)
+		checkStatus(t, get(reader, "additional"), http.StatusForbidden)
+	})
 }

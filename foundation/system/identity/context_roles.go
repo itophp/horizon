@@ -32,6 +32,9 @@ func (s *Service) newWorkPrincipal(ctx context.Context, account *genidentity.Acc
 		account.IsAdmin = admin
 		if admin {
 			for _, permission := range s.permissionCodes() {
+				if s.explicitGrants[permission] {
+					continue
+				}
 				grants = append(grants, &genidentity.PermissionGrant{Permission: permission, Effect: "allow", Scope: "ALL"})
 			}
 		}

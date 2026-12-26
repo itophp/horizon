@@ -359,14 +359,21 @@ SELECT r.invocation_id,r.binding,r.run_id,COALESCE(a.status,'')::text AS run_sta
 FROM cap_execution_records r JOIN cap_invocations i USING(tenant_id,invocation_id)
 LEFT JOIN ai_runs a ON a.tenant_id=r.tenant_id AND a.id=r.run_id AND a.account_id=r.account_id
 WHERE r.tenant_id=$1 AND r.account_id=$2 AND ($3::text='' OR (i.capability=$3::text AND i.capability_version=$4::text))
-ORDER BY i.id DESC LIMIT 100
+AND ($5::text='' OR i.id < (
+  SELECT cursor_row.id FROM cap_invocations cursor_row
+  WHERE cursor_row.tenant_id=r.tenant_id AND cursor_row.account_id=r.account_id
+    AND cursor_row.invocation_id=$5::text
+))
+ORDER BY i.id DESC LIMIT $6::int
 `
 
 type ExecutionListRecordsParams struct {
-	TenantID          string
-	AccountID         int64
-	Capability        string
-	CapabilityVersion string
+	TenantID           string
+	AccountID          int64
+	Capability         string
+	CapabilityVersion  string
+	BeforeInvocationID string
+	MaxRows            int32
 }
 
 type ExecutionListRecordsRow struct {
@@ -388,6 +395,8 @@ func (q *Queries) ExecutionListRecords(ctx context.Context, arg ExecutionListRec
 		arg.AccountID,
 		arg.Capability,
 		arg.CapabilityVersion,
+		arg.BeforeInvocationID,
+		arg.MaxRows,
 	)
 	if err != nil {
 		return nil, err

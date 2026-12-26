@@ -5,11 +5,11 @@ package tests
 import (
 	"context"
 	"encoding/json"
-	"horizon/deployment"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"horizon/applications/projects"
+	"horizon/deployment"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
@@ -49,16 +49,16 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 	projectID := rowID(t, h.ok(t, h.root, "project.create", map[string]any{"code": "PLUGIN-PERM", "name": "Plugin permission"}))
 	actor := h.account(t, "plugin-reader", projects.ReadPermission)
 	h.ok(t, h.root, "project.member.add", map[string]any{"projectId": projectID, "accountId": actor.id})
-	builtin := deployment.BuiltinPlugins(governance.New(h.pool, identity.New(h.pool, false), governance.Options{StorageRoot: t.TempDir()}))
+	iam := identity.New(h.pool, false)
+	core := governance.New(h.pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a"})
+	builtin := deployment.BuiltinPlugins(core)
 	manager := plugin.New(append(builtin.Plugins(), extraPermissionPlugin{pool: h.pool})...)
 	if err := manager.Register(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	iam := identity.New(h.pool, false)
 	if err := iam.ConfigurePluginPermissions(manager.Catalog); err != nil {
 		t.Fatal(err)
 	}
-	core := governance.New(h.pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a"})
 	handler, _ := transport.HandlerWithRegistration(app.System{}, core, deployment.WithPlugins(core, manager), iam)
 	administrator := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	snapshotResponse := administrator.request(t, "GET", "/api/admin/snapshot", nil, false)
@@ -67,6 +67,9 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 	found := false
 	for _, definition := range snapshot.Catalog {
 		if definition.Code == "plugin_test:read" {
+			t.Fatal("plugin policy group must not be grantable")
+		}
+		if definition.Code == "plugin.test.project.get" {
 			found = true
 		}
 	}
@@ -74,7 +77,6 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		t.Fatal("plugin permission missing from authenticated identity catalog")
 	}
 	catalog := registry.New((app.CapabilityModules{Core: core, Registration: deployment.WithPlugins(core, manager)}).Entries())
-	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +87,7 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=$2 WHERE tenant_id=$3 AND id=$1`, account.ID, raw, tenant); err != nil {
+		if _, err = h.pool.Exec(context.Background(), `UPDATE iam_roles SET grants=$2 WHERE tenant_id=$3 AND code=$1`, actor.name, raw, tenant); err != nil {
 			t.Fatal(err)
 		}
 		principal, err := iam.NewPrincipal(account, tenant, grants)
@@ -114,42 +116,43 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		}
 	}
 
-	grant := &genidentity.PermissionGrant{Permission: "plugin_test:read", Effect: "allow", Scope: "ALL"}
+	grant := &genidentity.PermissionGrant{Permission: "plugin.test.project.get", Effect: "allow", Scope: "ALL"}
 	result, err := invoke("tenant-a", grant)
 	succeeded(t, result, err)
 	// Approval/workflow/trigger execution reconstructs the principal from storage.
-	saved, err := json.Marshal([]*genidentity.PermissionGrant{grant})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=$1 WHERE tenant_id=$2 AND id=$3`, saved, "tenant-a", actor.id); err != nil {
-		t.Fatal(err)
-	}
 	rebuilt, err := iam.PrincipalForTask(context.Background(), "tenant-a", actor.id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !rebuilt.Can("plugin_test:read") {
+	if !rebuilt.Can("plugin.test.project.get") {
 		t.Fatal("reconstructed principal lost plugin permission")
 	}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[]' WHERE tenant_id=$1 AND id=$2`, "tenant-a", actor.id); err != nil {
+	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_roles SET grants='[]' WHERE tenant_id=$1 AND code=$2`, "tenant-a", actor.name); err != nil {
 		t.Fatal(err)
 	}
 	rebuilt, err = iam.PrincipalForTask(context.Background(), "tenant-a", actor.id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rebuilt.Can("plugin_test:read") {
+	if rebuilt.Can("plugin.test.project.get") {
 		t.Fatal("revoked plugin permission remained effective")
 	}
 	_, err = invoke("tenant-a")
 	if contracts.Code(err) != "forbidden" {
 		t.Fatalf("missing permission: %v", err)
 	}
-	_, err = invoke("tenant-a", grant, &genidentity.PermissionGrant{Permission: "plugin_test:read", Effect: "deny", Scope: "ALL"})
-	if contracts.Code(err) != "forbidden" {
-		t.Fatalf("explicit deny: %v", err)
-	}
 	result, err = invoke("tenant-other", grant)
+	rejected(t, result, err, "forbidden")
+
+	// Role grants are additive. A published policy denial takes precedence
+	// even when the actor still holds the capability in a tenant role.
+	reviewer := policyTestAccount(t, administrator, h.pool, h.rootAccount.ID, "plugin-policy-reviewer", "ALL")
+	draft := checkIAMInvocation(t, administrator.invoke(t, "identity.policy.draft", map[string]any{
+		"baseVersion": 0, "reason": "Deny the granted plugin action", "rules": []map[string]any{
+			{"action": grant.Permission, "resource": "project", "effect": "deny"},
+		},
+	}, true))
+	checkIAMInvocation(t, reviewer.invoke(t, "identity.policy.publish", draft, true))
+	result, err = invoke("tenant-a", grant)
 	rejected(t, result, err, "forbidden")
 }

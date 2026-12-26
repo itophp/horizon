@@ -25,10 +25,50 @@ func TestDeploymentRetainsVersionsWithoutReplacingContracts(t *testing.T) {
 			t.Fatal(app.SchemaVersion)
 		}
 	}
+	// Current definitions are subsequently decorated for a tenant. Neither
+	// the retained definitions nor the package sources may change with them.
+	for i := range current {
+		current[i].Protocol.Pages[0].Root.Layout.ID = "changed-after-assembly"
+	}
+	for _, set := range [][]ar.ApplicationV2{versions, sources} {
+		for _, v := range set {
+			if v.Protocol.Pages[0].Root.Layout.ID == "changed-after-assembly" {
+				t.Fatalf("current and source definitions share page data for %s@%s", v.ID, v.Version)
+			}
+		}
+	}
 	if _, _, err = ar.AssembleDeployment(append(sources, sources[0]), entities, defs); err == nil {
 		t.Fatal("duplicate version accepted")
 	}
 }
+
+func TestDeploymentValidatesRetainedDefinitions(t *testing.T) {
+	sources, entities, defs := fixture()
+	for _, tc := range []struct {
+		name       string
+		invalidate func(*ar.ApplicationV2)
+	}{
+		{"missing application", func(a *ar.ApplicationV2) { a.Dependencies = []string{"missing"} }},
+		{"application cycle", func(a *ar.ApplicationV2) { a.Dependencies = []string{a.ID} }},
+		{"missing package", func(a *ar.ApplicationV2) {
+			a.PluginDependencies = []ar.PluginDependency{{ID: a.Source, Version: "0.8.0"}}
+		}},
+		{"package cycle", func(a *ar.ApplicationV2) {
+			a.PluginDependencies = []ar.PluginDependency{{ID: a.Source, Version: a.PluginVersion}}
+		}},
+		{"unknown provider capability", func(a *ar.ApplicationV2) { a.Protocol.Providers[0].Capability.Name = "removed.get" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			retained := ar.Canonical(sources[1])
+			retained.Version, retained.PluginVersion, retained.Protocol.Version = "0.9.0", "0.9.0", "0.9.0"
+			tc.invalidate(&retained)
+			if _, _, err := ar.AssembleDeployment(append(sources, retained), entities, defs); err == nil {
+				t.Fatal("invalid historical definition accepted alongside valid latest version")
+			}
+		})
+	}
+}
+
 func TestFilterCompilerRejectsUndeclaredAndAmbiguousMappings(t *testing.T) {
 	provider := ar.Provider{QueryBindings: []ar.QueryBinding{{Field: "title", Operator: "contains", Target: "keyword"}, {Field: "status", Operator: "eq", Target: "status"}}}
 	filter := ar.FilterExpression{Kind: "and", Children: []ar.FilterExpression{{Kind: "condition", Field: "title", Operator: "contains", Value: `"hello"`}, {Kind: "condition", Field: "status", Operator: "eq", Value: `"draft"`}}}

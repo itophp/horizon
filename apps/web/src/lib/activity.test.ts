@@ -13,7 +13,8 @@ afterEach(() => {
 
 describe("activity collection", () => {
   it("maps only registered page names and excludes resource IDs and queries", () => {
-    expect(activityPage("/drive/123?token=secret")).toBe("drive");
+    expect(activityPage("/projects/123?token=secret")).toBe("projects");
+    expect(activityPage("/drive/123")).toBeUndefined();
     expect(activityPage("/files/123")).toBe("attachments");
     expect(activityPage("/unregistered/secret")).toBeUndefined();
   });
@@ -21,7 +22,7 @@ describe("activity collection", () => {
   it("batches allowlisted observations and stops after session cleanup", async () => {
     vi.useFakeTimers();
     const collector = new ActivityCollector(1);
-    collector.record("drive", "page_view");
+    collector.record("projects", "page_view");
     collector.record("unregistered", "interaction");
     await vi.advanceTimersByTimeAsync(5000);
     expect(collectActivity).toHaveBeenCalledOnce();
@@ -29,11 +30,11 @@ describe("activity collection", () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       kind: "page_view",
-      page: "drive",
+      page: "projects",
       action: "view",
     });
     collector.stop();
-    collector.record("drive", "page_view");
+    collector.record("projects", "page_view");
     await vi.advanceTimersByTimeAsync(5000);
     expect(collectActivity).toHaveBeenCalledOnce();
   });

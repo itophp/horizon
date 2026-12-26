@@ -1,0 +1,14 @@
+version: "2"
+sql:
+  - engine: postgresql
+    queries: query
+    schema:
+      - ../../deployment/database/init.sql
+      - migrations/00001_assignment_revision.sql
+    gen:
+      go:
+        package: projectdb
+        out: ../../internal/repository/dbgen/projectdb
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        omit_unused_structs: true

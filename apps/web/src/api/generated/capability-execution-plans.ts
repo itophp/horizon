@@ -126,10 +126,13 @@ export type ExecutionPlanPublishOutput = {
 };
 
 export type ExecutionPlanRecordsInput = {
+  beforeInvocationId?: string;
   capability?: string;
   capabilityVersion?: string;
+  limit?: number;
 };
 export type ExecutionPlanRecordsOutput = {
+  nextBeforeInvocationId?: string;
   records: Array<{
     binding: {
       bindingId: string;

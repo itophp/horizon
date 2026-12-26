@@ -19,9 +19,10 @@ func (m *Module) dataEntries() []registry.Entry {
 	obj := func() *contracts.Schema { return &contracts.Schema{Type: "object", AdditionalProperties: true} }
 	for _, kind := range []string{"data.read", "context.resolve", "action.invoke"} {
 		write := kind == "action.invoke"
-		props := map[string]*contracts.Schema{"applicationId": contracts.Str(1, 80), "pageId": contracts.Str(1, 100), "metadataVersion": contracts.Str(0, 100), "providerId": contracts.Str(0, 100), "input": obj(), "filter": ar.Schema(ar.FilterExpression{}), "select": {Type: "array", Items: contracts.Str(1, 100)}, "runId": contracts.Int(1, 1<<53), "recordId": contracts.Int(1, 1<<53), "selection": {Type: "array", Items: contracts.Int(1, 1<<53)}, "actionId": contracts.Str(1, 100), "form": obj(), "query": obj(), "route": obj()}
+		props := map[string]*contracts.Schema{"applicationId": contracts.Str(1, 80), "pageId": contracts.Str(1, 100), "metadataVersion": contracts.Str(0, 100), "providerId": contracts.Str(0, 100), "input": obj(), "select": {Type: "array", Items: contracts.Str(1, 100)}, "runId": contracts.Int(1, 1<<53), "recordId": contracts.Int(1, 1<<53), "selection": {Type: "array", Items: contracts.Int(1, 1<<53)}, "actionId": contracts.Str(1, 100), "form": obj(), "query": obj(), "route": obj()}
 		if kind == "data.read" {
 			props["previewVersion"] = contracts.Str(1, 50)
+			props["filter"] = ar.FilterSchema()
 		}
 		required := []string{"applicationId", "pageId"}
 		if kind == "data.read" {
@@ -33,7 +34,7 @@ func (m *Module) dataEntries() []registry.Entry {
 		d := contracts.Definition{Name: "application.runtime." + kind, Version: "1.0.0", Title: "Runtime " + kind, Description: "Resolve a trusted active definition and invoke fixed authorized providers or actions.", Domain: "runtime", Entity: "runtime_installation", Layer: contracts.LayerOrchestration, Input: contracts.Object(props, required...), Output: obj(), Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: !write, TransientResult: !write, Loggable: []string{"applicationId", "pageId", "providerId"}, Executor: "go:application.runtime." + kind}
 		d.Tags = append(d.Tags, contracts.OrganizationScopedTag)
 		if kind == "context.resolve" {
-			d.Output = ar.Schema(ar.SemanticContext{})
+			d.Output = ar.ResultSchema[ar.SemanticContext]()
 		}
 		if write {
 			d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}
@@ -98,7 +99,7 @@ func (m *Module) activePageWith(ctx context.Context, q *dbgen.Queries, p *identi
 		}
 		if app.Protocol != nil {
 			for _, page := range app.Protocol.Pages {
-				if page.ID != in["pageId"] || !canOpenRuntime(p, page.Permission) {
+				if page.ID != in["pageId"] || !canOpenRuntimePage(p, page) {
 					continue
 				}
 				app.Providers = app.Protocol.Providers
@@ -578,7 +579,7 @@ func (m *Module) ValidateInvocation(ctx context.Context, ref *contracts.RuntimeR
 			return contracts.Problem("conflict")
 		}
 		for _, page := range app.Protocol.Pages {
-			if page.ID != ref.PageID || !canOpenRuntime(p, page.Permission) {
+			if page.ID != ref.PageID || !canOpenRuntimePage(p, page) {
 				continue
 			}
 			for _, capability := range ar.ProtocolPageCapabilityRefs(page) {

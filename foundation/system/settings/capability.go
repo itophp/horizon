@@ -6,6 +6,7 @@ import (
 
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/system/files"
 	"horizon/foundation/system/identity"
 )
 
@@ -26,7 +27,7 @@ const version = "1.0.0"
 // owns the transaction, validation and revision locking.
 func (s *Service) Entries() []registry.Entry {
 	return []registry.Entry{
-		{Definition: s.workspaceDefinition(), Handler: contracts.Handler{Execute: s.readWorkspace}},
+		(registry.Entry{Definition: s.workspaceDefinition(), Handler: contracts.Handler{Execute: s.readWorkspace}}).WithListPaging(),
 		{Definition: s.effectiveDefinition(), Handler: contracts.Handler{Execute: s.readEffective}},
 		{Definition: s.preferencesDefinition(), Handler: contracts.Handler{Execute: s.updatePreferences}},
 		{Definition: s.draftDefinition(), Handler: contracts.Handler{Execute: s.createDraft}},
@@ -36,7 +37,7 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: s.scheduleDefinition(), Handler: contracts.Handler{Execute: s.scheduleDraft}},
 		{Definition: s.cancelScheduleDefinition(), Handler: contracts.Handler{Execute: s.cancelSchedule}},
 		{Definition: s.exportDefinition(), Handler: contracts.Handler{Execute: s.exportEntries}},
-		{Definition: s.logoDefinition(), Handler: contracts.Handler{Execute: s.readLogo}},
+		{Definition: files.WithContentPaging(s.logoDefinition()), Handler: contracts.Handler{Execute: s.readLogo}},
 		{Definition: s.verifyDefinition(), Handler: contracts.Handler{Execute: s.verifyPassword}},
 	}
 }
@@ -221,7 +222,8 @@ func (s *Service) scheduleDefinition() contracts.Definition {
 
 func (s *Service) cancelScheduleDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "settings.schedule.cancel", Version: version, Title: "Cancel a scheduled publication",
+		Discovery: contracts.Discovery{Keywords: []string{"设置排期", "取消定时发布", "撤销排期", "取消发布计划"}},
+		Name:      "settings.schedule.cancel", Version: version, Title: "Cancel a scheduled publication",
 		Description: "Cancel a pending scheduled settings publication.",
 		Domain:      "settings", Entity: "settings_schedule", Permission: "settings:publish",
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
@@ -253,8 +255,10 @@ func (s *Service) logoDefinition() contracts.Definition {
 		Domain:      "settings", Entity: "settings", Permission: "",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:settings.logo", Tags: []string{"settings", "read"},
-		Input:  contracts.Object(map[string]*contracts.Schema{}),
-		Output: contracts.Object(map[string]*contracts.Schema{"name": {Type: "string"}, "mime": {Type: "string"}}),
+		Input: contracts.Object(map[string]*contracts.Schema{}),
+		Output: contracts.Object(map[string]*contracts.Schema{
+			"name": contracts.Text(), "mime": contracts.Text(), "content": contracts.Text(),
+		}, "name", "mime", "content"),
 	}
 }
 
@@ -425,7 +429,11 @@ func (s *Service) readLogo(ctx context.Context, in contracts.Input) (contracts.O
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	return contracts.Output{Data: out, Summary: "logo"}, nil
+	summary := "logo"
+	if in["contentPage"] != nil {
+		return files.ContentPage(in, out.Content, map[string]any{"name": out.Name, "mime": out.Mime}, summary)
+	}
+	return contracts.Output{Data: out, Summary: summary}, nil
 }
 
 func (s *Service) verifyPassword(ctx context.Context, in contracts.Input) (contracts.Output, error) {

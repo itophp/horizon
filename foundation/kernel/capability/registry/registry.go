@@ -26,11 +26,10 @@ type Entry struct {
 
 // Registry is an immutable catalog built at process start.
 type Registry struct {
-	byKey                map[string]Entry
-	byName               map[string][]string
-	tools                map[string]string
-	privateWorkflowSteps map[string]bool
-	err                  error
+	byKey  map[string]Entry
+	byName map[string][]string
+	tools  map[string]string
+	err    error
 
 	declared       map[string]contracts.Entity
 	entityProblems []string
@@ -41,7 +40,6 @@ type Registry struct {
 func New(entries []Entry) *Registry {
 	r := &Registry{
 		byKey: map[string]Entry{}, byName: map[string][]string{}, tools: map[string]string{},
-		privateWorkflowSteps: map[string]bool{},
 	}
 	for _, entry := range entries {
 		definition := entry.Definition.Normalized()
@@ -81,7 +79,7 @@ func New(entries []Entry) *Registry {
 	}
 	for name := range r.byName {
 		sort.SliceStable(r.byName[name], func(i, j int) bool {
-			return newer(r.byKey[r.byName[name][i]].Definition.Version, r.byKey[r.byName[name][j]].Definition.Version)
+			return NewerVersion(r.byKey[r.byName[name][i]].Definition.Version, r.byKey[r.byName[name][j]].Definition.Version)
 		})
 	}
 	for _, entry := range r.byKey {
@@ -103,9 +101,6 @@ func New(entries []Entry) *Registry {
 			if !exists || parent.Definition.Layer != contracts.LayerOrchestration {
 				r.err = contracts.Invalid("parentOrchestration", "", "")
 				return r
-			}
-			if _, owned := parent.Definition.WorkflowExecutorRef(); owned {
-				r.privateWorkflowSteps[entry.Definition.Key()] = true
 			}
 		} else if len(parents) != 0 {
 			r.err = contracts.Invalid("unexpectedParent", "", "")
@@ -152,34 +147,45 @@ func (r *Registry) All() []contracts.Definition {
 	return contracts.SortedDefinitions(out)
 }
 
-// Discover returns the newest version of every capability the caller may use.
-// Old versions stay resolvable for running instances but are not offered again.
+// Discover lists actions that a signed-in human can invoke directly.
 func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
-	return r.discover(caller, func(d contracts.Definition) bool { return !r.privateWorkflowSteps[d.Key()] })
+	return r.discover(caller, contracts.OriginHumanUI)
 }
 
-func (r *Registry) discover(caller contracts.Caller, include func(contracts.Definition) bool) []contracts.Definition {
+// Discoverable applies the same direct entry restrictions to pinned and live
+// catalogs. Parent-only steps and workers stay resolvable by their executors.
+func Discoverable(d contracts.Definition, origin contracts.Origin) bool {
+	return d.AllowsOrigin(origin) && (origin != contracts.OriginAgent || !d.AllowsAnonymous()) &&
+		!slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only") &&
+		!slices.Contains(d.Tags, "durable-system")
+}
+
+func (r *Registry) discover(caller contracts.Caller, origin contracts.Origin) []contracts.Definition {
+	if r == nil || r.err != nil {
+		return nil
+	}
+	// Resolve and discovery use the same numerically sorted versions. Select by
+	// source before checking grants. A denial never exposes an older version.
 	out := []contracts.Definition{}
-	seen := map[string]bool{}
-	for _, definition := range r.All() {
-		if seen[definition.Name] || !include(definition) {
-			continue
-		}
-		seen[definition.Name] = true
-		if caller.Allowed(definition.Authority()) && definition.Approval != contracts.ApprovalForbidden {
-			out = append(out, definition)
+	for _, keys := range r.byName {
+		for _, key := range keys {
+			d := r.byKey[key].Definition
+			if !Discoverable(d, origin) {
+				continue
+			}
+			if caller.Allowed(d.Authority()) && d.Approval != contracts.ApprovalForbidden {
+				out = append(out, d)
+			}
+			break
 		}
 	}
-	return out
+	return contracts.SortedDefinitions(out)
 }
 
 // DiscoverAutomated is the shared tool catalog for automated callers. Source
 // restrictions remain enforced by the Gateway even if a caller knows a name.
 func (r *Registry) DiscoverAutomated(caller contracts.Caller) []contracts.Definition {
-	return r.discover(caller, func(d contracts.Definition) bool {
-		return d.AllowsOrigin(contracts.OriginAgent) && !d.AllowsAnonymous() &&
-			!slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only")
-	})
+	return r.discover(caller, contracts.OriginAgent)
 }
 
 // RegisterEntities attaches the declared business entity model. Declarations own
@@ -281,8 +287,8 @@ func (r *Registry) EntitySet() map[string]bool {
 	return out
 }
 
-// newer reports whether version a is newer than b using numeric segments.
-func newer(a, b string) bool {
+// NewerVersion reports whether version a is newer than b using numeric segments.
+func NewerVersion(a, b string) bool {
 	left := strings.Split(a, ".")
 	right := strings.Split(b, ".")
 	for i := 0; i < len(left) && i < len(right); i++ {

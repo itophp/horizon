@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, it, expect, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
@@ -10,7 +10,11 @@ import type {
   RuntimeDefinitionView,
 } from "@/api/generated/runtime";
 import { DesignVersion } from "./design-version";
-const api = vi.hoisted(() => ({ read: vi.fn(), execute: vi.fn() }));
+const api = vi.hoisted(() => ({
+  read: vi.fn(),
+  execute: vi.fn(),
+  permissions: [] as string[],
+}));
 vi.mock("@/lib/capabilities", async (original) => ({
   ...(await original<typeof import("@/lib/capabilities")>()),
   runtimeRead: api.read,
@@ -18,7 +22,7 @@ vi.mock("@/lib/capabilities", async (original) => ({
 }));
 vi.mock("@/features/identity/auth", () => ({
   useSession: () => ({
-    permissions: ["application.runtime.definition.publish"],
+    permissions: api.permissions,
   }),
 }));
 vi.mock("./design-activation", () => ({ DesignActivation: () => null }));
@@ -34,9 +38,10 @@ const apps = JSON.parse(
 ) as RuntimeApplicationV2[];
 beforeEach(async () => {
   vi.resetAllMocks();
+  api.permissions = ["application.runtime.definition.publish"];
   await changeLanguage("en", false);
 });
-it("publishes only the exact version reviewed before a background definition refresh", async () => {
+function renderCandidate(installedVersion?: string, rollback = false) {
   const application = apps.find((app) => app.id === "projects")!;
   const candidate: RuntimeDefinitionView = {
     application,
@@ -54,11 +59,11 @@ it("publishes only the exact version reviewed before a background definition ref
       : {
           installation: {
             pluginId: application.source,
-            version: application.pluginVersion,
+            version: installedVersion ?? application.pluginVersion,
             status: "enabled",
             revision: 1,
             digest: "d",
-            previousVersion: "",
+            previousVersion: rollback ? application.pluginVersion : "",
           },
         },
   );
@@ -73,6 +78,10 @@ it("publishes only the exact version reviewed before a background definition ref
       </QueryClientProvider>
     </I18nextProvider>,
   );
+  return { client, candidate };
+}
+it("publishes only the exact version reviewed before a background definition refresh", async () => {
+  const { client, candidate } = renderCandidate();
   const user = userEvent.setup();
   await user.click(
     await screen.findByRole("button", { name: "Publish candidate" }),
@@ -100,4 +109,58 @@ it("publishes only the exact version reviewed before a background definition ref
     expect.any(String),
   );
   expect(screen.getByRole("dialog")).toBeInTheDocument();
+});
+
+it.each(["upgrade", "rollback"])(
+  "uses the %s permission for a package change",
+  async (operation) => {
+    const action = "application.runtime.installation." + operation;
+    api.permissions = [action];
+    const { candidate } = renderCandidate(
+      operation === "rollback" ? "3.0.0" : "1.0.0",
+      operation === "rollback",
+    );
+    const publish = await screen.findByRole("button", {
+      name: "Publish candidate",
+    });
+    await waitFor(() => expect(publish).toBeEnabled());
+    const user = userEvent.setup();
+    await user.click(publish);
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(api.execute).toHaveBeenCalledWith(
+      action,
+      "1.0.0",
+      expect.objectContaining({
+        pluginId: candidate.application.source,
+        version: candidate.application.pluginVersion,
+        revision: 1,
+        definitions: [
+          {
+            applicationId: "projects",
+            version: candidate.version,
+            digest: candidate.digest,
+            revision: 2,
+          },
+        ],
+      }),
+      expect.any(String),
+      expect.any(String),
+    );
+  },
+);
+it("does not offer a package upgrade on publish permission alone", async () => {
+  const { client, candidate } = renderCandidate("1.0.0");
+  await waitFor(() =>
+    expect(
+      client.getQueryState([
+        "runtime-design-installation",
+        "identity",
+        candidate.application.source,
+      ])?.status,
+    ).toBe("success"),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Publish candidate" }),
+  ).toBeDisabled();
+  expect(api.execute).not.toHaveBeenCalled();
 });

@@ -26,6 +26,18 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import "./runtime.css";
 
+const lifecycle = {
+  check: "application.runtime.installation.check",
+  install: "application.runtime.installation.install",
+  upgrade: "application.runtime.installation.upgrade",
+  rollback: "application.runtime.installation.rollback",
+  enable: "application.runtime.installation.enable",
+  disable: "application.runtime.installation.disable",
+  uninstall: "application.runtime.installation.uninstall",
+  "application.enable": "application.runtime.application.enable",
+  "application.disable": "application.runtime.application.disable",
+} as const;
+
 type CandidateGroup = {
   id: number;
   pluginId: string;
@@ -95,7 +107,7 @@ export function InstallationsPage() {
     pluginId: string;
     version?: string;
     installation?: RuntimeInstallation;
-    action: string;
+    action: keyof typeof lifecycle;
     applicationId?: string;
   }>();
   const [error, setError] = useState<unknown>();
@@ -154,7 +166,7 @@ export function InstallationsPage() {
           return applicationKey ? t(applicationKey) : applicationId;
         };
         const command = (
-          action: string,
+          action: keyof typeof lifecycle,
           version?: string,
           applicationId?: string,
         ) => {
@@ -351,9 +363,7 @@ export function InstallationsPage() {
                     );
                   } else {
                     const result = await runtimeExecute(
-                      choice.applicationId
-                        ? `application.runtime.${choice.action}`
-                        : `application.runtime.installation.${choice.action}`,
+                      lifecycle[choice.action],
                       "1.0.0",
                       input,
                       crypto.randomUUID(),

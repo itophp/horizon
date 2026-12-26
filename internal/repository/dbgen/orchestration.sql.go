@@ -10,10 +10,15 @@ import (
 )
 
 const orchCancelPendingApprovals = `-- name: OrchCancelPendingApprovals :exec
+WITH cancelled AS (
 UPDATE cap_approvals a SET status = 'rejected', decided_at = now(), execution_code = 'cancelled'
 FROM cap_invocations i WHERE a.tenant_id = $1 AND a.account_id = $2 AND a.status = 'pending'
 AND i.tenant_id = a.tenant_id AND i.invocation_id = a.invocation_id
 AND i.idempotency_key LIKE ('orch:' || $3::bigint::text || ':%')
+RETURNING a.tenant_id, a.invocation_id, a.id
+)
+UPDATE cap_invocations i SET status='cancelled', error_code='cancelled', finished_at=now()
+FROM cancelled a WHERE i.tenant_id=a.tenant_id AND (i.invocation_id=a.invocation_id OR i.approval_id=a.id) AND i.status='awaiting_approval'
 `
 
 type OrchCancelPendingApprovalsParams struct {

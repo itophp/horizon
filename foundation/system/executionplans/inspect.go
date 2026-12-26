@@ -19,9 +19,30 @@ func (m *Module) records(ctx context.Context, p *identity.Principal, in contract
 			return contracts.Output{}, err
 		}
 	}
-	rows, err := q.ExecutionListRecords(ctx, dbgen.ExecutionListRecordsParams{TenantID: p.TenantID, AccountID: p.Account.ID, Capability: name, CapabilityVersion: version})
+	// Each invocation appends a record, so an offset would move even while
+	// the caller reads the next page. Anchor on the last visible invocation.
+	before, _ := in["beforeInvocationId"].(string)
+	limit := int64(100)
+	if value, ok := in["limit"]; ok {
+		var err error
+		limit, err = integer(value)
+		if err != nil {
+			return contracts.Output{}, err
+		}
+	}
+	rows, err := q.ExecutionListRecords(ctx, dbgen.ExecutionListRecordsParams{
+		TenantID: p.TenantID, AccountID: p.Account.ID, Capability: name, CapabilityVersion: version,
+		BeforeInvocationID: before, MaxRows: int32(limit + 1),
+	})
 	if err != nil {
 		return contracts.Output{}, err
+	}
+	data := map[string]any{}
+	if len(rows) > int(limit) {
+		rows = rows[:limit]
+		if _, paged := in["limit"]; paged || before != "" {
+			data["nextBeforeInvocationId"] = rows[len(rows)-1].InvocationID
+		}
 	}
 	records := []map[string]any{}
 	for _, r := range rows {
@@ -34,7 +55,8 @@ func (m *Module) records(ctx context.Context, p *identity.Principal, in contract
 		}
 		records = append(records, item)
 	}
-	return contracts.Output{Data: map[string]any{"records": records}}, nil
+	data["records"] = records
+	return contracts.Output{Data: data}, nil
 }
 func (m *Module) inspect(ctx context.Context, p *identity.Principal, in contracts.Input, q *dbgen.Queries, d contracts.Definition, action string) (contracts.Output, error) {
 	id, _ := in["planId"].(string)

@@ -21,30 +21,16 @@ type EntityScope struct {
 }
 
 type Module struct {
-	pool                   *pgxpool.Pool
-	gateway                *gateway.Gateway
-	identity               *identity.Service
-	projectWritePermission string
-	projectAuthority       func(ctx context.Context, projectID int64) error
-	entityScopes           map[string]EntityScope
+	pool          *pgxpool.Pool
+	gateway       *gateway.Gateway
+	identity      *identity.Service
+	entityScopes  map[string]EntityScope
+	activityPages []string
 }
 
 func New(pool *pgxpool.Pool) *Module                 { return &Module{pool: pool, identity: identity.New(pool, false)} }
 func (m *Module) AttachGateway(g *gateway.Gateway)   { m.gateway = g }
 func (m *Module) AttachIdentity(s *identity.Service) { m.identity = s }
-
-// AttachProjectWritePermission declares which capability authority (for example
-// the application's project update capability) guards project-domain memory writes. The permission itself is application catalog data, so the
-// kernel memory service only stores the reference given by the deployment.
-func (m *Module) AttachProjectWritePermission(permission string) {
-	m.projectWritePermission = permission
-}
-
-// AttachProjectAuthority supplies the project-domain existence and access
-// check. The capability that enforces it is application catalog data.
-func (m *Module) AttachProjectAuthority(authorize func(ctx context.Context, projectID int64) error) {
-	m.projectAuthority = authorize
-}
 
 // AttachEntityScope registers one application resource type. The kernel memory
 // service never hardcodes business resources or permissions.
@@ -62,8 +48,7 @@ func (m *Module) entityScope(resource string) (EntityScope, bool) {
 
 func (m *Module) Entries() []registry.Entry {
 	entries := []registry.Entry{}
-	all := append(definitions(), projectDefinitions()...)
-	all = append(all, groupDefinitions()...)
+	all := append(definitions(), groupDefinitions()...)
 	all = append(all, entityDefinitions()...)
 	for _, d := range all {
 		name := d.Name
@@ -79,25 +64,10 @@ func (m *Module) Entries() []registry.Entry {
 			}
 			continue
 		}
-		if d.Layer == contracts.LayerOrchestration {
+		if strings.HasPrefix(name, "memory.entity.") {
 			entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
-				if strings.HasPrefix(name, "memory.entity.") {
-					return m.entityFlow(ctx, name, in)
-				}
-				return m.projectFlow(ctx, name, in)
+				return m.entityFlow(ctx, name, in)
 			}}})
-			continue
-		}
-		if strings.HasPrefix(name, "memory.project.data.") {
-			if d.ReadOnly {
-				entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
-					return m.readProjectData(ctx, name, in)
-				}}})
-			} else {
-				entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{ExecuteTx: func(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-					return m.writeProjectData(ctx, tx, name, in)
-				}}})
-			}
 			continue
 		}
 		if d.ReadOnly {
@@ -115,8 +85,8 @@ func definitions() []contracts.Definition {
 	id := contracts.Int(1, 1<<53)
 	version := contracts.Int(1, 1<<53)
 	partition := &contracts.Schema{Type: "string", Enum: []string{"agent", "activity", "exception", "business", "knowledge", "execution"}}
-	item := itemSchema()
-	result := mutationSchema()
+	item := ItemSchema()
+	result := MutationSchema()
 	base := func(name, title, permission string, in, out *contracts.Schema, read bool) contracts.Definition {
 		d := contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1.0.0", Title: title, Description: title + " within the caller's authorized personal scope.", Domain: "memory", Entity: "memory_item", Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: read, Executor: "go:" + name, Input: in, Output: out}
 
@@ -130,7 +100,7 @@ func definitions() []contracts.Definition {
 		return d
 	}
 	create := base("memory.item.create", "Create personal memory", "memory:write", contracts.Object(map[string]*contracts.Schema{"partition": partition, "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "sourceEventId": contracts.Str(1, 256)}, "partition", "memoryType", "title", "summary"), result, false)
-	addValiditySchema(create.Input)
+	AddValiditySchema(create.Input)
 	create.Entities = []string{"memory_item", "memory_source"}
 	correct := base("memory.item.correct", "Correct personal memory", "memory:write", contracts.Object(map[string]*contracts.Schema{"id": id, "version": version, "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000)}, "id", "version", "title", "summary"), result, false)
 	correct.Entities = []string{"memory_item", "memory_correction"}
@@ -144,7 +114,7 @@ func definitions() []contracts.Definition {
 	get.Loggable = []string{"id"}
 	get.Entities = []string{"memory_item", "memory_access_audit"}
 	list := base("memory.item.list", "List personal memories", "memory:read", contracts.Object(map[string]*contracts.Schema{"partition": partition, "beforeId": contracts.Int(0, 1<<53), "limit": contracts.Int(1, 100)}), contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: item}}, "items"), true)
-	addListFilterSchema(list.Input)
+	AddListFilterSchema(list.Input)
 	list.Loggable = []string{"partition", "beforeId", "limit"}
 	list.Entities = []string{"memory_item", "memory_access_audit"}
 	source := contracts.Object(map[string]*contracts.Schema{"eventId": contracts.Str(1, 256), "eventType": contracts.Str(1, 256), "occurredAt": contracts.Str(1, 64), "correlationId": {Type: "string"}}, "eventId", "eventType", "occurredAt", "correlationId")
@@ -178,21 +148,21 @@ func definitions() []contracts.Definition {
 	return []contracts.Definition{create, correct, archive, remove, get, list, sources, collect, events, failures, replay, replayRange, policyList, policySet}
 }
 
-func addListFilterSchema(input *contracts.Schema) {
+func AddListFilterSchema(input *contracts.Schema) {
 	input.Properties["ownerId"] = contracts.Int(1, 1<<53)
 	input.Properties["status"] = &contracts.Schema{Type: "string", Enum: []string{"active", "archived"}}
 	input.Properties["createdFrom"] = contracts.Str(1, 64)
 	input.Properties["createdBefore"] = contracts.Str(1, 64)
 }
 
-func addValiditySchema(input *contracts.Schema) {
+func AddValiditySchema(input *contracts.Schema) {
 	input.Properties["validFrom"] = contracts.Str(1, 64)
 	input.Properties["validTo"] = contracts.Str(1, 64)
 }
 
-func itemSchema() *contracts.Schema {
+func ItemSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<53), "partition": &contracts.Schema{Type: "string", Enum: []string{"agent", "activity", "exception", "business", "knowledge", "execution"}}, "memoryType": contracts.Str(1, 100), "title": contracts.Str(1, 200), "summary": contracts.Str(0, 4000), "status": contracts.Str(1, 20), "verificationStatus": contracts.Str(1, 20), "sensitivity": contracts.Str(1, 20), "validFrom": contracts.Str(1, 64), "validTo": contracts.Str(0, 64), "version": contracts.Int(1, 1<<53)}, "id", "partition", "memoryType", "title", "summary", "status", "verificationStatus", "sensitivity", "validFrom", "validTo", "version")
 }
-func mutationSchema() *contracts.Schema {
+func MutationSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<53), "version": contracts.Int(1, 1<<53), "status": contracts.Str(1, 20)}, "id", "version", "status")
 }

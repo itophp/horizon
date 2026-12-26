@@ -108,7 +108,12 @@ func ResolveAgent(ctx context.Context, core *governance.Core, tenant, slot, ref 
 	if slot == "" && ref == "" {
 		return Agent{}, false, nil
 	}
-	snapshot, err := governance.LoadAIConfiguration(ctx, core.Q, tenant)
+	return ResolveAgentTx(ctx, core.Q, tenant, slot, ref)
+}
+
+// ResolveAgentTx resolves the same catalog through the caller's transaction.
+func ResolveAgentTx(ctx context.Context, q *dbgen.Queries, tenant, slot, ref string) (Agent, bool, error) {
+	snapshot, err := governance.LoadAIConfiguration(ctx, q, tenant)
 	if err != nil {
 		return Agent{}, false, err
 	}
@@ -430,9 +435,7 @@ func WorkbenchToolAllowed(definition contracts.Definition) bool {
 func managedToolCandidate(definition contracts.Definition) bool {
 	kind := definition.Normalized().Kind
 	return definition.Layer == contracts.LayerAtomic && (kind == contracts.KindService || kind == contracts.KindSQL) &&
-		definition.AllowsOrigin(contracts.OriginAgent) && !definition.AllowsAnonymous() &&
-		!slices.Contains(definition.Tags, "internal-only") && !slices.Contains(definition.Tags, "system-only") &&
-		!slices.Contains(definition.Tags, "durable-system") && !definition.Output.HasConfidentialFields()
+		registry.Discoverable(definition, contracts.OriginAgent) && !definition.Output.HasConfidentialFields()
 }
 
 func (c *AgentCatalog) bind(slot, ref string) error {

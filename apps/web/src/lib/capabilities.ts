@@ -25,6 +25,7 @@ import type {
   IdentityMfaActivateInput,
   IdentityMfaActivateOutput,
 } from "@/api/generated/capability-identity";
+import type * as Tasks from "@/api/generated/capability-ai-config";
 import type * as EP from "@/api/generated/capability-execution-plans";
 import type * as IAM from "@/api/generated/capability-identity";
 import type {
@@ -1357,7 +1358,7 @@ export const mcpManagementAdminRevoke = (id: number, value: unknown) =>
   invoke<{ id: number }>("mcp.token.admin_revoke", { id, ...body(value) });
 
 export const mcpManagementCapabilities = () =>
-  invoke<{ tools: string[] }>("mcp.capability.list", {});
+  invoke<string[]>("mcp.capability.list", {});
 
 // ---------------------------------------------------------------- identity
 
@@ -1428,6 +1429,17 @@ export const knowledgeCreate = (input: { title: string; content: string }) =>
 
 export const knowledgeDelete = (id: number) =>
   invoke<{ id: number }>("knowledge.delete", { id });
+
+export const aiTaskList = (
+  input: Tasks.AiTaskListInput,
+  signal?: AbortSignal,
+) => invoke<Tasks.AiTaskListOutput>("ai.task.list", input, undefined, signal);
+export const aiTaskGet = (input: Tasks.AiTaskGetInput, signal?: AbortSignal) =>
+  invoke<Tasks.AiTaskGetOutput>("ai.task.get", input, undefined, signal);
+export const aiTaskChoose = (input: Tasks.AiTaskChooseInput, key: string) =>
+  invoke<Tasks.AiTaskChooseOutput>("ai.task.choose", input, key);
+export const aiTaskCancel = (input: Tasks.AiTaskCancelInput, key: string) =>
+  invoke<Tasks.AiTaskCancelOutput>("ai.task.cancel", input, key);
 
 export const aiDeleteConversation = (sessionId: string) =>
   invoke<Record<string, never>>("ai.conversation.delete", { sessionId });

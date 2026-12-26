@@ -1650,19 +1650,114 @@ func marshalCapabilityCapabilityApprovalToCapabilityApprovalResponse(v *capabili
 // *capability.CapabilityEvent.
 func marshalCapabilityCapabilityEventToCapabilityEventResponse(v *capability.CapabilityEvent) *CapabilityEventResponse {
 	res := &CapabilityEventResponse{
-		EventID:       v.EventID,
-		Type:          v.Type,
-		AggregateType: v.AggregateType,
-		AggregateID:   v.AggregateID,
-		Payload:       v.Payload,
-		InvocationID:  v.InvocationID,
-		CorrelationID: v.CorrelationID,
-		CausationID:   v.CausationID,
-		Depth:         v.Depth,
-		CreatedAt:     v.CreatedAt,
-		AiStatus:      v.AiStatus,
-		AiPolicy:      v.AiPolicy,
-		AiRunID:       v.AiRunID,
+		EventID:          v.EventID,
+		Type:             v.Type,
+		AggregateType:    v.AggregateType,
+		AggregateID:      v.AggregateID,
+		Payload:          v.Payload,
+		InvocationID:     v.InvocationID,
+		CorrelationID:    v.CorrelationID,
+		CausationID:      v.CausationID,
+		Depth:            v.Depth,
+		CreatedAt:        v.CreatedAt,
+		AiStatus:         v.AiStatus,
+		AiPolicy:         v.AiPolicy,
+		AiRunID:          v.AiRunID,
+		DeliveryProtocol: v.DeliveryProtocol,
+	}
+	if v.Deliveries != nil {
+		res.Deliveries = make([]*EventDeliveryResponse, len(v.Deliveries))
+		for i, val := range v.Deliveries {
+			if val == nil {
+				res.Deliveries[i] = nil
+				continue
+			}
+			res.Deliveries[i] = marshalCapabilityEventDeliveryToEventDeliveryResponse(val)
+		}
+	} else {
+		res.Deliveries = []*EventDeliveryResponse{}
+	}
+	if v.Executions != nil {
+		res.Executions = make([]*EventExecutionResponse, len(v.Executions))
+		for i, val := range v.Executions {
+			if val == nil {
+				res.Executions[i] = nil
+				continue
+			}
+			res.Executions[i] = marshalCapabilityEventExecutionToEventExecutionResponse(val)
+		}
+	} else {
+		res.Executions = []*EventExecutionResponse{}
+	}
+
+	return res
+}
+
+// marshalCapabilityEventDeliveryToEventDeliveryResponse builds a value of type
+// *EventDeliveryResponse from a value of type *capability.EventDelivery.
+func marshalCapabilityEventDeliveryToEventDeliveryResponse(v *capability.EventDelivery) *EventDeliveryResponse {
+	res := &EventDeliveryResponse{
+		Consumer:  v.Consumer,
+		Version:   v.Version,
+		Status:    v.Status,
+		Attempts:  v.Attempts,
+		ErrorCode: v.ErrorCode,
+	}
+
+	return res
+}
+
+// marshalCapabilityEventExecutionToEventExecutionResponse builds a value of
+// type *EventExecutionResponse from a value of type *capability.EventExecution.
+func marshalCapabilityEventExecutionToEventExecutionResponse(v *capability.EventExecution) *EventExecutionResponse {
+	res := &EventExecutionResponse{
+		Policy:       v.Policy,
+		Version:      v.Version,
+		Status:       v.Status,
+		Attempts:     v.Attempts,
+		ErrorCode:    v.ErrorCode,
+		ReviewReason: v.ReviewReason,
+		RunID:        v.RunID,
+		RunStatus:    v.RunStatus,
+	}
+	if v.Invocations != nil {
+		res.Invocations = make([]*EventInvocationResponse, len(v.Invocations))
+		for i, val := range v.Invocations {
+			if val == nil {
+				res.Invocations[i] = nil
+				continue
+			}
+			res.Invocations[i] = marshalCapabilityEventInvocationToEventInvocationResponse(val)
+		}
+	} else {
+		res.Invocations = []*EventInvocationResponse{}
+	}
+
+	return res
+}
+
+// marshalCapabilityEventInvocationToEventInvocationResponse builds a value of
+// type *EventInvocationResponse from a value of type
+// *capability.EventInvocation.
+func marshalCapabilityEventInvocationToEventInvocationResponse(v *capability.EventInvocation) *EventInvocationResponse {
+	res := &EventInvocationResponse{
+		InvocationID:      v.InvocationID,
+		Capability:        v.Capability,
+		Version:           v.Version,
+		Status:            v.Status,
+		ErrorCode:         v.ErrorCode,
+		IssueReason:       v.IssueReason,
+		ApprovalID:        v.ApprovalID,
+		ApprovalStatus:    v.ApprovalStatus,
+		ApprovalExpiresAt: v.ApprovalExpiresAt,
+	}
+	if v.Receipts != nil {
+		res.Receipts = make([]string, len(v.Receipts))
+		for i, val := range v.Receipts {
+			res.Receipts[i] = val
+		}
+	} else {
+		res.Receipts = []string{}
 	}
 
 	return res

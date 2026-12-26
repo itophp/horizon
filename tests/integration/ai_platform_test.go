@@ -117,7 +117,7 @@ func TestCapabilityGatewayClosedLoop(t *testing.T) {
 	// Publish the outbox and let the trigger engine evaluate the seeded policy.
 	hub := eventhub.NewHub()
 	engine := triggers.NewEngine(triggers.NewStore(pool), hub, unavailableLauncher{}, identity.New(pool, false))
-	engine.Start(ctx)
+	engine.Start(t.Context())
 	relay := outbox.NewRelay(pool, hub)
 	if _, err := relay.Once(ctx); err != nil {
 		t.Fatal(err)

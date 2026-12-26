@@ -8,6 +8,7 @@ import (
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/capability/contracts"
 	"log/slog"
+	"slices"
 	"strconv"
 )
 
@@ -177,6 +178,9 @@ func (p *Principal) MayInvoke(definition contracts.Definition) bool {
 	if p.IsAnonymous() {
 		return definition.AllowsAnonymous()
 	}
+	if slices.Contains(definition.Tags, contracts.TagAssistantRequired) && (!p.Can("assistant:use") || p.MachineCredentialID() != "" || p.AgentDelegationID() != "") {
+		return false
+	}
 	authority := definition.Authority()
 	return authority == "" || p.Can(authority)
 }
@@ -255,6 +259,16 @@ func MergeGrants(roles, overrides []*genidentity.PermissionGrant) []*genidentity
 		}
 	}
 	return append(out, overrides...)
+}
+
+// PermanentAccess builds a single non-temporary authorization snapshot for
+// projecting a catalog. The returned predicate exposes no mutable principal.
+func (p *Principal) PermanentAccess() (func(string) bool, error) {
+	base, err := p.permanent()
+	if err != nil {
+		return nil, err
+	}
+	return base.Can, nil
 }
 
 // CanPermanent excludes temporary grants for installation and governance operations.

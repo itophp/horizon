@@ -123,6 +123,11 @@ func Load() (Config, error) {
 		c.AuditRetentionDays = days
 	}
 	c.Governance.KnowledgeRedisURL = os.Getenv("REDIS_URL")
+	for _, value := range strings.Split(os.Getenv("AI_TASK_RESUME_TENANTS"), ",") {
+		if tenant := strings.TrimSpace(value); tenant != "" {
+			c.Governance.TaskResumeTenants = append(c.Governance.TaskResumeTenants, tenant)
+		}
+	}
 	c.Governance.PublicWorkspace = os.Getenv("PUBLIC_TENANT_ID")
 	if c.Governance.PublicWorkspace == "" {
 		c.Governance.PublicWorkspace = os.Getenv("PUBLIC_WORKSPACE_ID")
