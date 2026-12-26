@@ -517,7 +517,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.1",
-    digest: "bfdf63b5c0a694f53e2fcf7b54a5022ce3058289328342cea05283d3aa2645ca",
+    digest: "82f54356fdfd77e3ea2c4eda21048e95e5c6e183f55450651a7f3ed11b5aa865",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -529,7 +529,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.2",
-    digest: "37dba903e76449576210b8687f736d846898423908d3807b293dcf4e0b510718",
+    digest: "aa0ce17e9c61d8ab60bf2a22f4f8371434ad120ce331843cfd495405e09bbcb1",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -541,7 +541,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.3",
-    digest: "15f077262c7d301c8c27d9f74aa6374d2925d7a018953c2bf28135149739ed60",
+    digest: "9ba4e8bcca4143b07adbd4ae4faadcdeb46e4bd439bcfc3cd5e340ed3244bb4d",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -553,7 +553,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.4",
-    digest: "7870e27c8eec02385f7114932e570f2d7fa7f844fc9756f453341705e78f76bb",
+    digest: "4ff3beab42a95718779bd8b608dc6b289a9f7e2f3e5a482b2dd9ffa14667a8d6",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -565,7 +565,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.5",
-    digest: "567fb95be708ac25ab0ad9d6e63f12ebbbd8862bd2b304124c52be69246ef6b8",
+    digest: "0b77f44921edb63b3b74fccede84ec89402c8ad3f475566793c61e0299c179f8",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -577,7 +577,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.6",
-    digest: "0b2d443998701ef5d8cd91deadc54cd2922ddbed78eef704cbf3c08f0d3cf4c4",
+    digest: "d195c0003a1999e01ae42bf28e186519bba0ed2d933c10adfff8b2a2cd941aa9",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -589,7 +589,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "com.horizon.projects",
     version: "2.0.7",
-    digest: "b378bdb4a875ef40aa6d974f299a460dd21c0dba549f311eba2b6b6c3b44e72c",
+    digest: "658681719bf0dc6aab9731f73ee4ae619a2d6991b679b2cad19519cca556ac4f",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.8",
+    digest: "d3d37ac7e903f3bdfefa1799b967586f636b5ba990172f378a5980e055f57605",
     applications: ["projects"],
     dependencies: [],
     base: false,
@@ -3196,6 +3208,10 @@ export interface RuntimeTableColumnPolicy {
   ai?: RuntimeTableColumnAI;
 }
 export interface RuntimeTableColumnAI {
+  agentSlot?: string;
+  agentRef?: string;
+  fieldDefinitions?: Record<string, string>;
+  related?: RuntimeAIDataInput[];
   list?: boolean;
   fields: string[];
   rowProvider: string;
@@ -3203,6 +3219,11 @@ export interface RuntimeTableColumnAI {
   parent?: string;
   parentRoute?: string;
   parentField?: string;
+}
+export interface RuntimeAIDataInput {
+  fieldDefinitions?: Record<string, string>;
+  source: string;
+  fields: string[];
 }
 export interface RuntimeAIColumn {
   name: string;
@@ -3217,10 +3238,6 @@ export interface RuntimeAIAnalysisSpec {
   prompt: string;
   input: RuntimeAIDataInput[];
 }
-export interface RuntimeAIDataInput {
-  source: string;
-  fields: string[];
-}
 export interface RuntimeAIAnalysisPanelProps {
   scenarios: RuntimeAIScenario[];
 }
@@ -3233,6 +3250,8 @@ export interface RuntimeAIResultProps {
   variant?: string;
 }
 export interface RuntimeAIResult {
+  agentRef?: string;
+  tools?: string[];
   status: string;
   summary?: string;
   label?: string;
@@ -3634,6 +3653,7 @@ export interface RuntimeFormV2 {
   tags: string[];
 }
 export interface RuntimeAIFormAssistant {
+  related?: RuntimeAIDataInput[];
   defaultExpanded?: boolean;
   labelKey: string;
   action: string;
@@ -3923,6 +3943,10 @@ export const runtimeTableColumnPolicySchema: z.ZodType<RuntimeTableColumnPolicy>
     .strict();
 export const runtimeTableColumnAISchema: z.ZodType<RuntimeTableColumnAI> = z
   .object({
+    agentSlot: z.string().optional(),
+    agentRef: z.string().optional(),
+    fieldDefinitions: z.record(z.string(), z.string()).optional(),
+    related: z.array(z.lazy(() => runtimeAIDataInputSchema)).optional(),
     list: z.boolean().optional(),
     fields: z.array(z.string()),
     rowProvider: z.string(),
@@ -3930,6 +3954,13 @@ export const runtimeTableColumnAISchema: z.ZodType<RuntimeTableColumnAI> = z
     parent: z.string().optional(),
     parentRoute: z.string().optional(),
     parentField: z.string().optional(),
+  })
+  .strict();
+export const runtimeAIDataInputSchema: z.ZodType<RuntimeAIDataInput> = z
+  .object({
+    fieldDefinitions: z.record(z.string(), z.string()).optional(),
+    source: z.string(),
+    fields: z.array(z.string()),
   })
   .strict();
 export const runtimeAIColumnSchema: z.ZodType<RuntimeAIColumn> = z
@@ -3949,9 +3980,6 @@ export const runtimeAIAnalysisSpecSchema: z.ZodType<RuntimeAIAnalysisSpec> = z
     input: z.array(z.lazy(() => runtimeAIDataInputSchema)),
   })
   .strict();
-export const runtimeAIDataInputSchema: z.ZodType<RuntimeAIDataInput> = z
-  .object({ source: z.string(), fields: z.array(z.string()) })
-  .strict();
 export const runtimeAIAnalysisPanelPropsSchema: z.ZodType<RuntimeAIAnalysisPanelProps> =
   z
     .object({ scenarios: z.array(z.lazy(() => runtimeAIScenarioSchema)) })
@@ -3968,6 +3996,8 @@ export const runtimeAIResultPropsSchema: z.ZodType<RuntimeAIResultProps> = z
   .strict();
 export const runtimeAIResultSchema: z.ZodType<RuntimeAIResult> = z
   .object({
+    agentRef: z.string().optional(),
+    tools: z.array(z.string()).optional(),
     status: z.string(),
     summary: z.string().optional(),
     label: z.string().optional(),
@@ -4444,6 +4474,7 @@ export const runtimeFormV2Schema: z.ZodType<RuntimeFormV2> = z
   .strict();
 export const runtimeAIFormAssistantSchema: z.ZodType<RuntimeAIFormAssistant> = z
   .object({
+    related: z.array(z.lazy(() => runtimeAIDataInputSchema)).optional(),
     defaultExpanded: z.boolean().optional(),
     labelKey: z.string(),
     action: z.string(),

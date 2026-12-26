@@ -68,9 +68,11 @@ function Fixture({ explicit = true }: { explicit?: boolean }) {
     <>
       {state.editor(base)}
       {!state.hidden.has("title") && <span>{row.title}</span>}
-      {state.grid(new Set([27])).map((column) => (
+      {state.grid(new Set([27, 28])).map((column) => (
         <div key={column.id}>
-          <strong>{column.header}</strong>
+          <strong>
+            {column.renderHeader?.([row, { ...row, id: 28 }]) ?? column.header}
+          </strong>
           {column.cell?.(row)}
         </div>
       ))}
@@ -307,4 +309,43 @@ it("evaluates only the selected formula branch and handles empty inputs", () => 
       {},
     ),
   ).toBe(3);
+});
+
+it("submits the whole custom column selection once and scopes feedback to the returned cell", async () => {
+  show(false);
+  api.execute.mockResolvedValueOnce({
+    status: "succeeded",
+    invocationId: "batch",
+    data: {
+      results: [
+        { recordId: 28, status: "succeeded", value: "Low", agentRef: "test@1" },
+        {
+          recordId: 27,
+          status: "succeeded",
+          value: "High",
+          agentRef: "test@1",
+        },
+      ],
+    },
+  });
+  await userEvent.setup().click(
+    await screen.findByRole("button", {
+      name: "Generate for 2 selected rows",
+    }),
+  );
+  expect(await screen.findByText("High")).toBeInTheDocument();
+  expect(api.execute).toHaveBeenCalledTimes(1);
+  expect(api.execute).toHaveBeenCalledWith(
+    "application.runtime.tableColumns.generate",
+    "1.0.0",
+    expect.objectContaining({ recordIds: [27, 28] }),
+    expect.any(String),
+    expect.any(String),
+  );
+  expect(api.feedback).toHaveBeenCalledWith(
+    "application.runtime.ai.feedback.record",
+    { invocationId: "batch", recordId: 27, signal: "displayed" },
+    expect.any(String),
+    "1.0.0",
+  );
 });

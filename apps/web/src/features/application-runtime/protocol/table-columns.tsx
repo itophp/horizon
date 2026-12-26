@@ -29,7 +29,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EditorDialog, type AdminColumn } from "@/features/identity/shared";
+import { AIResultFeedback } from "./ai-result-feedback";
+import {
+  errorText,
+  EditorDialog,
+  type AdminColumn,
+} from "@/features/identity/shared";
 import { runtimeExecute, runtimeRead, runtimeSave } from "@/lib/capabilities";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { ProtocolRuntimeContext } from "./protocol-page";
@@ -49,21 +54,40 @@ type Cell = {
   signature: string;
   status: "running" | "failed" | "done";
   value?: string;
+  error?: ApiError;
+  recordId?: number;
+  agentRef?: string;
+  tools?: string[];
   invocationId?: string;
 };
 
 const capability = "application.runtime.tableColumns.";
 const selectionLimit = 20;
 
-function GeneratedColumnValue({
-  invocationId,
-  value,
-}: {
-  invocationId?: string;
-  value?: string;
-}) {
-  useEffect(() => observeAIResult(invocationId, "displayed"), [invocationId]);
-  return <span className="whitespace-pre-wrap break-words">{value}</span>;
+function GeneratedColumnValue({ cell }: { cell: Cell }) {
+  const { invocationId, recordId, agentRef, tools, value } = cell;
+  useEffect(
+    () => observeAIResult(invocationId, "displayed", recordId),
+    [invocationId, recordId],
+  );
+  return (
+    <div className="grid gap-1">
+      <span className="whitespace-pre-wrap break-words">{value}</span>
+      {agentRef && (
+        <small className="text-muted-foreground">
+          {[agentRef, ...(tools ?? [])].join(" · ")}
+        </small>
+      )}
+      {invocationId && (
+        <AIResultFeedback
+          key={invocationId}
+          compact
+          invocationId={invocationId}
+          recordId={recordId}
+        />
+      )}
+    </div>
+  );
 }
 
 function ColumnManagerButton({
@@ -214,41 +238,64 @@ export function useRuntimeTableColumns({
 
   async function generate(
     column: SavedColumn,
-    row: ProtocolRecord,
+    rows: ProtocolRecord[],
     revision: number,
+    fromHeader = false,
   ) {
+    if (!input || !canGenerate || source?.placeholder) return;
+    const entries = rows.map((row) => {
+      const { key, signature } = cellIdentity(column, row, revision);
+      return {
+        key,
+        signature,
+        recordId: Number(row.id),
+        requestKey: JSON.stringify([key, signature]),
+      };
+    });
     if (
-      !input ||
-      !canGenerate ||
-      source?.placeholder ||
-      !Number.isSafeInteger(row.id) ||
-      Number(row.id) <= 0
+      entries.some(
+        ({ requestKey, recordId }) =>
+          pending.current.has(requestKey) ||
+          !Number.isSafeInteger(recordId) ||
+          recordId <= 0,
+      )
     )
       return;
-    const { key, signature } = cellIdentity(column, row, revision);
-    const requestKey = JSON.stringify([key, signature]);
-    if (pending.current.has(requestKey)) return;
-    pending.current.add(requestKey);
-    observeAIResult(cells[key]?.invocationId, "regenerated");
+    if (fromHeader) {
+      setLoading(true);
+      setBatch(undefined);
+    }
+    for (const { key, requestKey } of entries) {
+      pending.current.add(requestKey);
+      observeAIResult(
+        cells[key]?.invocationId,
+        "regenerated",
+        cells[key]?.recordId,
+      );
+    }
     setCells((current) => {
-      const limited =
+      const next =
         Object.keys(current).length >= 500
           ? Object.fromEntries(Object.entries(current).slice(-400))
-          : current;
-      return { ...limited, [key]: { signature, status: "running" } };
+          : { ...current };
+      for (const { key, signature } of entries)
+        next[key] = { signature, status: "running" };
+      return next;
     });
     const payload: ApplicationRuntimeTableColumnsGenerateInput = {
       ...input,
       columnId: column.id,
-      recordId: Number(row.id),
+      revision,
+      locale,
+      ...(fromHeader
+        ? { recordIds: entries.map((e) => e.recordId) }
+        : { recordId: entries[0].recordId }),
       ...(policy?.ai?.list ? {} : { parentId }),
       ...(providerInput && Object.keys(providerInput).length
         ? { providerInput }
         : {}),
-      revision,
-      locale,
     };
-    let state: Cell;
+    const states: Record<string, Cell> = {};
     try {
       const requestId = crypto.randomUUID();
       const result = await runtimeExecute(
@@ -260,51 +307,56 @@ export function useRuntimeTableColumns({
       );
       if (result.status !== "succeeded") throw ApiError.fromResult(result);
       const data = result.data as ApplicationRuntimeTableColumnsGenerateOutput;
-      state = {
-        signature,
-        status: "done",
-        value: data.value,
-        invocationId: result.invocationId,
-      };
+      for (const { key, recordId, signature } of entries) {
+        const row =
+          "results" in data
+            ? data.results.find((item) => item.recordId === recordId)
+            : data;
+        if (!row) throw new ApiError("runtime_ai_records", 400);
+        const value =
+          "reason" in row && row.status === "insufficient"
+            ? row.reason
+            : row.value;
+        if (!value) throw new ApiError("runtime_analysis_output", 400);
+        states[key] = {
+          signature,
+          status: "done",
+          value,
+          invocationId: result.invocationId,
+          recordId: fromHeader ? recordId : undefined,
+          agentRef: row.agentRef,
+          tools: row.tools,
+        };
+      }
     } catch (error) {
-      state = { signature, status: "failed" };
+      for (const { key, signature } of entries)
+        states[key] = {
+          signature,
+          status: "failed",
+          error: error instanceof ApiError ? error : undefined,
+        };
       if (error instanceof ApiError && error.code === "conflict")
         void query.refetch();
     } finally {
-      pending.current.delete(requestKey);
+      for (const { requestKey } of entries) pending.current.delete(requestKey);
+      if (fromHeader) setLoading(false);
     }
-    setCells((current) =>
-      current[key]?.signature === signature
-        ? { ...current, [key]: state }
-        : current,
-    );
-    return state.status;
-  }
-
-  async function generateSelected(
-    column: SavedColumn,
-    rows: ProtocolRecord[],
-    revision: number,
-  ) {
-    setLoading(true);
-    setBatch(undefined);
-    const result = { columnId: column.id, done: 0, failed: 0, skipped: 0 };
-    try {
-      for (let index = 0; index < rows.length; index += 3) {
-        const outcomes = await Promise.all(
-          rows
-            .slice(index, index + 3)
-            .map((row) => generate(column, row, revision)),
-        );
-        for (const status of outcomes) {
-          if (status === "done") result.done++;
-          else if (status === "failed") result.failed++;
-          else result.skipped++;
-        }
-      }
-      setBatch(result);
-    } finally {
-      setLoading(false);
+    setCells((current) => {
+      const next = { ...current };
+      for (const [key, state] of Object.entries(states))
+        if (current[key]?.signature === state.signature) next[key] = state;
+      return next;
+    });
+    if (fromHeader) {
+      const done = Object.values(states).filter(
+        (cell) => cell.status === "done",
+      ).length;
+      setBatch({
+        columnId: column.id,
+        done,
+        failed: entries.length - done,
+        skipped: 0,
+      });
     }
   }
 
@@ -325,11 +377,17 @@ export function useRuntimeTableColumns({
                 const targets = rows.filter((row) =>
                   selected.has(Number(row.id)),
                 );
-                const title = t("columns.generateSelected", {
-                  count: targets.length,
-                });
+                const title =
+                  !targets.length || targets.length > selectionLimit
+                    ? t("columns.selectRows")
+                    : t("columns.generateSelected", {
+                        count: targets.length,
+                      });
                 return (
-                  <span className="inline-flex items-center gap-2">
+                  <span
+                    className="inline-flex items-center gap-2"
+                    title={title}
+                  >
                     {column.name}
                     <Button
                       type="button"
@@ -345,7 +403,7 @@ export function useRuntimeTableColumns({
                         targets.length > selectionLimit
                       }
                       onClick={() =>
-                        void generateSelected(column, targets, revision)
+                        void generate(column, targets, revision, true)
                       }
                     >
                       <Sparkles aria-hidden />
@@ -398,13 +456,12 @@ export function useRuntimeTableColumns({
           return (
             <div className="flex min-w-32 flex-wrap items-center gap-1">
               {current?.status === "done" && (
-                <GeneratedColumnValue
-                  invocationId={current.invocationId}
-                  value={current.value}
-                />
+                <GeneratedColumnValue cell={current} />
               )}
               {current?.status === "failed" && (
-                <span role="status">{t("ai.failed")}</span>
+                <span role="status">
+                  {current.error ? errorText(current.error, t) : t("ai.failed")}
+                </span>
               )}
               {current?.status === "running" ? (
                 <span role="status">{t("ai.running")}</span>
@@ -418,7 +475,7 @@ export function useRuntimeTableColumns({
                     action: label,
                     column: column.name,
                   })}
-                  onClick={() => void generate(column, row, revision)}
+                  onClick={() => void generate(column, [row], revision)}
                 >
                   {label}
                 </Button>
@@ -458,13 +515,26 @@ export function useRuntimeTableColumns({
 
 function draftColumns(revision: Revision): Column[] {
   return revision.columns.map(
-    ({ id, name, kind, output, formula, prompt, fields, labels }) => ({
+    ({
+      id,
+      name,
+      kind,
+      output,
+      formula,
+      prompt,
+      fields,
+      labels,
+      agentRef,
+      related,
+    }) => ({
       id: id.slice(id.indexOf("/") + 1),
       name,
       kind,
       output,
       formula,
       prompt,
+      agentRef,
+      related,
       fields,
       labels,
     }),
@@ -487,6 +557,7 @@ function TableColumnManager({
   const { t } = useTranslation("runtime");
   const scopeId = useId();
   const outputId = useId();
+  const agentId = useId();
   const aiSourceHintId = useId();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>("personal");
@@ -578,6 +649,8 @@ function TableColumnManager({
             ? { formula: column.formula?.trim() }
             : {
                 prompt: column.prompt?.trim(),
+                agentRef: column.agentRef,
+                related: column.related?.length ? column.related : undefined,
                 fields: column.fields?.length ? column.fields : undefined,
                 labels:
                   column.output === "label"
@@ -850,6 +923,70 @@ function TableColumnManager({
                   </>
                 ) : (
                   <>
+                    <div className="runtime-column-field">
+                      <label htmlFor={agentId}>{t("columns.agent")}</label>
+                      {policy.ai?.agentRef || policy.ai?.agentSlot ? (
+                        <span>{policy.ai.agentRef ?? policy.ai.agentSlot}</span>
+                      ) : (
+                        <ChoiceSelect
+                          id={agentId}
+                          aria-label={t("columns.agent")}
+                          className="w-full"
+                          value={active.agentRef ?? "scene"}
+                          disabled={saving || !writable}
+                          options={[
+                            { value: "scene", label: t("columns.sceneAgent") },
+                            ...(data.agents ?? []).map(({ name, ref }) => ({
+                              value: ref,
+                              label: name + " · " + ref,
+                            })),
+                            ...(active.agentRef &&
+                            !data.agents?.some(
+                              (agent) => agent.ref === active.agentRef,
+                            )
+                              ? [
+                                  {
+                                    value: active.agentRef,
+                                    label: active.agentRef,
+                                  },
+                                ]
+                              : []),
+                          ]}
+                          onChange={(value) =>
+                            update({
+                              agentRef: value === "scene" ? undefined : value,
+                            })
+                          }
+                        />
+                      )}
+                    </div>
+                    {policy.ai?.related?.length ? (
+                      <fieldset className="grid gap-2">
+                        <legend>{t("columns.related")}</legend>
+                        {policy.ai.related.map(({ source, fields }) => (
+                          <label key={source} className="runtime-column-check">
+                            <Checkbox
+                              checked={
+                                active.related?.includes(source) ?? false
+                              }
+                              onCheckedChange={(checked) =>
+                                update({
+                                  related: checked
+                                    ? [...(active.related ?? []), source]
+                                    : active.related?.filter(
+                                        (item) => item !== source,
+                                      ),
+                                })
+                              }
+                            />
+                            {t("columns.relatedFields", {
+                              source,
+                              fields: fields.join(", "),
+                            })}
+                          </label>
+                        ))}
+                      </fieldset>
+                    ) : null}
                     <label className="runtime-column-field">
                       {t("columns.prompt")}
                       <Textarea

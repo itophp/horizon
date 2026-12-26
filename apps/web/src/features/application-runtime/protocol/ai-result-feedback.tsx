@@ -10,9 +10,11 @@ const reasons = ["incorrect", "insufficient", "other"] as const;
 
 export function AIResultFeedback({
   invocationId,
+  recordId,
   compact = false,
 }: {
   invocationId: string;
+  recordId?: number;
   compact?: boolean;
 }) {
   const { t } = useTranslation("runtime");
@@ -30,6 +32,7 @@ export function AIResultFeedback({
     try {
       await recordAIFeedback({
         invocationId,
+        ...(recordId ? { recordId } : {}),
         signal: "rating",
         rating: next,
         ...(selected ? { reason: selected } : {}),

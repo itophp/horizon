@@ -61,6 +61,7 @@
     "low": "低风险",
     "insufficient": "信息不足",
     "coverage": "已分析 {{analyzed}} / {{total}} 条关联记录",
+    "agentUnbound": "此场景尚未绑定 Agent，请在 AI 配置的场景绑定中选择已发布版本。",
     "analyzePage": "分析当前页",
     "analyzeSelected": "分析已选 {{count}} 条",
     "current": "当前值：{{value}}",
@@ -465,10 +466,16 @@
       "conflict": "导入数据与已有记录冲突，请核对后重试。",
       "forbidden": "你没有执行此操作的权限。",
       "unavailable": "操作未能完成，请重试。",
+      "ai_agent_unbound": "此场景尚未绑定 Agent，请在 AI 配置的场景绑定中选择已发布版本。",
       "ai_quota_exhausted": "已配置模型的调用额度已用完。"
     }
   },
   "columns": {
+    "selectRows": "请先勾选需要分析的数据，最多 20 行。",
+    "agent": "Agent",
+    "sceneAgent": "使用场景绑定",
+    "related": "允许 Agent 查询的关联数据",
+    "relatedFields": "{{source}} · {{fields}}",
     "generationSummary": "生成 {{done}} 条 · 失败 {{failed}} 条 · 跳过 {{skipped}} 条",
     "manage": "管理列",
     "description": "选择此表格显示的列，也可以添加公式列或 AI 列。",

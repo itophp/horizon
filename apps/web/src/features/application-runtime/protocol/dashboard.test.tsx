@@ -47,6 +47,7 @@ const applications = JSON.parse(
 const dashboard = applications.find(({ id }) => id === "analytics");
 if (!dashboard?.protocol)
   throw new Error("Missing analytics deployment definition");
+const navigation = runtimeNavigationFixture([dashboard]);
 
 const data = {
   accounts: { active: 1, total: 1 },
@@ -101,9 +102,7 @@ beforeEach(async () => {
   await changeLanguage("en", false);
   api.application.mockResolvedValue(dashboard);
   api.read.mockImplementation(async (name: string) =>
-    name === "navigation.menu.read"
-      ? runtimeNavigationFixture([dashboard])
-      : data,
+    name === "navigation.menu.read" ? navigation : data,
   );
 });
 
@@ -158,8 +157,7 @@ it("lets a signed-in user retry the provider and see an empty activity view", as
   api.permissions = [];
   let fails = true;
   api.read.mockImplementation(async (name: string) => {
-    if (name === "navigation.menu.read")
-      return runtimeNavigationFixture([dashboard]);
+    if (name === "navigation.menu.read") return navigation;
     if (fails) {
       fails = false;
       throw new Error("Provider unavailable");
@@ -185,7 +183,7 @@ it("shows the department count, footer link, pie, icon navigation and access mod
   ];
   api.read.mockImplementation(async (name: string) =>
     name === "navigation.menu.read"
-      ? runtimeNavigationFixture([dashboard])
+      ? navigation
       : {
           ...data,
           departments: 6,

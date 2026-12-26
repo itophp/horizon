@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -80,6 +81,15 @@ func (g *Gateway) persistAIObservation(ctx context.Context, tenant, invocation s
 			}
 			if len(fields) == 0 {
 				outcome = "insufficient"
+			}
+		} else if rows, ok := data["results"].([]any); ok && component.Kind == "column" {
+			// Only identifiers of returned cells can be targets of per-row feedback.
+			for _, raw := range rows {
+				item := raw.(map[string]any)
+				fields = append(fields, "record:"+strconv.FormatInt(int64(item["recordId"].(float64)), 10))
+				if item["status"] == "insufficient" || item["label"] == "insufficient" {
+					outcome = "insufficient"
+				}
 			}
 		} else if data["label"] == "insufficient" || component.LabelResult && data["value"] == "insufficient" {
 			outcome = "insufficient"

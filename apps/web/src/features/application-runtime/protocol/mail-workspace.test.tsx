@@ -234,10 +234,11 @@ function mailMenu() {
             capability: provider.capability,
             permission: provider.permission,
             resultPath: provider.resultPath,
-            input: provider.input.map(({ target, value }) => ({
-              target,
-              literal: value.literal,
-            })),
+            input: provider.input.map(({ target, value }) => {
+              if (value.kind !== "literal" || value.literal === undefined)
+                throw new Error("Expected a static mail badge input");
+              return { target, literal: value.literal };
+            }),
           },
         },
       }}

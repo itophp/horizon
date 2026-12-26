@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/components/tool/utils"
@@ -14,9 +15,9 @@ import (
 	"horizon/foundation/kernel/capability/gateway"
 )
 
-func (m *Module) resolveComponentAgent(ctx context.Context, slot, ref string) (*configuration.Agent, error) {
+func (m *Module) resolveComponentAgent(ctx context.Context, slot, ref, scene string) (*configuration.Agent, error) {
 	if slot == "" && ref == "" {
-		return nil, nil
+		slot = "component:" + scene
 	}
 	if m.ResolveAgent == nil {
 		return nil, contracts.Problem("unavailable")
@@ -31,13 +32,10 @@ func (m *Module) resolveComponentAgent(ctx context.Context, slot, ref string) (*
 	if ref != "" {
 		return nil, contracts.Problem("not_found")
 	}
-	return nil, nil
+	return nil, contracts.Problem("ai_agent_unbound")
 }
 
 func agentConfiguration(digest string, agent *configuration.Agent) string {
-	if agent == nil {
-		return digest
-	}
 	return digest + ":" + agent.Ref()
 }
 
@@ -58,19 +56,39 @@ func relatedAIFields(record map[string]any, fields []string) ([]map[string]any, 
 	return rows, &ar.AICoverage{Analyzed: len(rows), Total: int(total)}, nil
 }
 
-func (m *Module) componentReadTool(app ar.ApplicationV2, binding ar.DataSpec, id any, source ar.AIDataInput, agent configuration.Agent, coverage **ar.AICoverage) (tool.BaseTool, error) {
+func (m *Module) componentReadTool(ctx context.Context, app ar.ApplicationV2, binding ar.DataSpec, run *componentRun, source ar.AIDataInput) (tool.BaseTool, error) {
 	for _, provider := range app.Providers {
 		if provider.ID != binding.Provider {
 			continue
 		}
 		ref := provider.Capability.Name + "@" + provider.Capability.Version
-		definition, ok := m.Definitions[ref]
-		if !ok || !configuration.ManagedToolAllowed(definition) || (!agent.AllTools && !slices.Contains(agent.Tools, ref)) {
+		if !run.agent.AllTools && !slices.Contains(run.agent.Tools, ref) {
 			return nil, contracts.Problem("forbidden")
 		}
+		if m.AgentTools == nil {
+			return nil, contracts.Problem("unavailable")
+		}
+		allowed, err := m.AgentTools(ctx, []string{ref})
+		if err != nil {
+			return nil, err
+		}
+		if len(allowed) != 1 || !configuration.ManagedToolAllowed(allowed[0]) {
+			return nil, contracts.Problem("forbidden")
+		}
+		definition := allowed[0]
 		// The model can choose to read the component's related records, but
 		// the provider inputs and output fields belong to the published scene.
-		return utils.InferTool(definition.ToolName(), "Read the configured related records for this component action.", func(ctx context.Context, _ *struct{}) (string, error) {
+		return utils.InferTool(definition.ToolName(), "Read "+source.Source+" for one authorized input recordId. Fields: "+strings.Join(source.Fields, ", "), func(ctx context.Context, input *struct {
+			RecordID int64 `json:"recordId,omitempty"`
+		}) (string, error) {
+			recordID := input.RecordID
+			if recordID == 0 && len(run.ids) == 1 {
+				recordID = run.ids[0]
+			}
+			id, ok := run.records[recordID]
+			if !ok {
+				return "", contracts.Problem("forbidden")
+			}
 			record, err := m.readAIProvider(gateway.WithModelContext(ctx), app, binding, id, true)
 			if err != nil {
 				return "", err
@@ -79,14 +97,19 @@ func (m *Module) componentReadTool(app ar.ApplicationV2, binding ar.DataSpec, id
 			if err != nil {
 				return "", err
 			}
-			raw, err := json.Marshal(map[string]any{"items": rows, "coverage": count})
+			data := map[string]any{"items": rows, "coverage": count}
+			addFieldDefinitions(data, source.Fields, source.FieldDefinitions)
+			raw, err := json.Marshal(data)
 			if err != nil {
 				return "", contracts.Invalid("runtime_encoding", "relatedRecords", "")
 			}
 			if len(raw) > 12*1024 {
 				return "", contracts.Invalid("maxBytes", "relatedRecords", "12288")
 			}
-			*coverage = count
+			run.coverage[recordID] = count
+			if !slices.Contains(run.tools[recordID], ref) {
+				run.tools[recordID] = append(run.tools[recordID], ref)
+			}
 			return string(raw), nil
 		})
 	}

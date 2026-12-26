@@ -5,6 +5,9 @@ package tests
 import (
 	"context"
 	"encoding/json"
+	"github.com/cloudwego/eino/components/tool"
+	"horizon/foundation/ai/attachment"
+	"horizon/foundation/ai/configuration"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +48,9 @@ func TestRuntimeAIComponentFeedbackScopesAndAdoption(t *testing.T) {
 	registration := deployment.WithPlugins(core, deployment.BuiltinPlugins(core))
 	const modelName = "component-evaluation-fixture"
 	const privateDraft = "Prepare the synthetic release checklist"
-	runtime := &runtimeModule.Module{GenerateAI: func(ctx context.Context, instruction, data string) (string, error) {
+	runtime := &runtimeModule.Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
+		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
+	}, GenerateAgent: func(ctx context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
 		gateway.ObserveAIModel(ctx, modelName, "fixture-policy-v1")
 		input, output := 19, 7
 		gateway.ObserveAIModelResult(ctx, 12*time.Millisecond, &input, &output, true)

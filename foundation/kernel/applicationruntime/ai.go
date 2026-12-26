@@ -16,8 +16,9 @@ const (
 )
 
 type AIDataInput struct {
-	Source string   `json:"source"`
-	Fields []string `json:"fields"`
+	FieldDefinitions map[string]string `json:"fieldDefinitions,omitempty"`
+	Source           string            `json:"source"`
+	Fields           []string          `json:"fields"`
 }
 
 type AIAnalysisSpec struct {
@@ -50,19 +51,22 @@ type AIResultProps struct {
 }
 
 type AIFormAssistant struct {
-	DefaultExpanded bool     `json:"defaultExpanded,omitempty"`
-	LabelKey        string   `json:"labelKey"`
-	Action          string   `json:"action"`
-	AgentSlot       string   `json:"agentSlot,omitempty"`
-	AgentRef        string   `json:"agentRef,omitempty"`
-	InputFields     []string `json:"inputFields"`
-	TargetFields    []string `json:"targetFields"`
-	Prompt          string   `json:"prompt"`
-	CreateScope     string   `json:"createScope,omitempty"`
-	EditScope       string   `json:"editScope,omitempty"`
+	Related         []AIDataInput `json:"related,omitempty"`
+	DefaultExpanded bool          `json:"defaultExpanded,omitempty"`
+	LabelKey        string        `json:"labelKey"`
+	Action          string        `json:"action"`
+	AgentSlot       string        `json:"agentSlot,omitempty"`
+	AgentRef        string        `json:"agentRef,omitempty"`
+	InputFields     []string      `json:"inputFields"`
+	TargetFields    []string      `json:"targetFields"`
+	Prompt          string        `json:"prompt"`
+	CreateScope     string        `json:"createScope,omitempty"`
+	EditScope       string        `json:"editScope,omitempty"`
 }
 
 type AIResult struct {
+	AgentRef string      `json:"agentRef,omitempty"`
+	Tools    []string    `json:"tools,omitempty"`
 	Status   string      `json:"status"`
 	Summary  string      `json:"summary,omitempty"`
 	Label    string      `json:"label,omitempty"`
@@ -199,6 +203,9 @@ func AIAgentReferences(root Node) []string {
 		}
 		if node.Component == nil {
 			return
+		}
+		if policy, err := TableColumnPolicyFor(node.Component); err == nil && policy != nil && policy.AI != nil && policy.AI.AgentRef != "" {
+			refs = append(refs, policy.AI.AgentRef)
 		}
 		scenes, _ := AIAnalyses(node.Component)
 		for _, scene := range scenes {
@@ -337,7 +344,15 @@ func validateAIComponent(root Node, component *ComponentSpec, providers map[stri
 	for _, form := range forms {
 		hasAssistant = hasAssistant || form.AIAssistant != nil
 	}
-	if len(scenarios) == 0 && !hasAssistant {
+	policy, err := TableColumnPolicyFor(component)
+	if err != nil {
+		return err
+	}
+	var columnAI *TableColumnAI
+	if policy != nil {
+		columnAI = policy.AI
+	}
+	if len(scenarios) == 0 && !hasAssistant && columnAI == nil {
 		return nil
 	}
 	resolved, bindings := FindAIComponent(root, component.ID)
@@ -383,34 +398,65 @@ func validateAIComponent(root Node, component *ComponentSpec, providers map[stri
 		}
 		return items.Items
 	}
+	validateSource := func(source AIDataInput, related bool) error {
+		schema := output(source.Source, related)
+		if schema == nil || !aiFieldsValid(source.Fields) {
+			return fmt.Errorf("invalid AI input provider %s", source.Source)
+		}
+		for _, name := range source.Fields {
+			field := schema.Properties[name]
+			if field == nil || field.Confidential || !slices.Contains([]string{"string", "boolean", "number", "integer"}, field.Type) {
+				return fmt.Errorf("invalid AI input field %s", name)
+			}
+		}
+		return nil
+	}
+	validateRelated := func(sources []AIDataInput) error {
+		seen := map[string]bool{}
+		for _, source := range sources {
+			if err := validateSource(source, true); err != nil {
+				return err
+			}
+			name := providers[bindings[source.Source].Provider].Capability.Name
+			if seen[name] {
+				return fmt.Errorf("duplicate related AI provider %s", source.Source)
+			}
+			seen[name] = true
+		}
+		return nil
+	}
+	if columnAI != nil {
+		if !aiAgentBindingValid(columnAI.AgentSlot, columnAI.AgentRef) {
+			return fmt.Errorf("invalid AI column agent binding")
+		}
+		if err := validateRelated(columnAI.Related); err != nil {
+			return err
+		}
+	}
 	ids, events := map[string]bool{}, map[string]bool{}
 	for _, scene := range scenarios {
 		analysis := scene.Analysis
 		if resolved == nil || scene.ID == "" || scene.LabelKey == "" || ids[scene.ID] ||
 			events[analysis.Action] || !aiAgentBindingValid(analysis.AgentSlot, analysis.AgentRef) || !AIPromptValid(analysis.Prompt) || !AIAction(component, analysis.Action, AnalyzeCapability) ||
 			len(analysis.Input) < 1 || len(analysis.Input) > 2 ||
-			(component.Kind == "table-panel" && len(analysis.Input) != 1) ||
 			(component.Kind == "ai-analysis-panel" && analysis.Input[0].Source != component.Data) {
 			return fmt.Errorf("invalid AI analysis scene")
 		}
+		if err := validateRelated(analysis.Input[1:]); err != nil {
+			return err
+		}
 		ids[scene.ID], events[analysis.Action] = true, true
-		for i, input := range analysis.Input {
-			schema := output(input.Source, i > 0)
-			if schema == nil || !aiFieldsValid(input.Fields) {
-				return fmt.Errorf("invalid AI input provider")
-			}
-			for _, field := range input.Fields {
-				property := schema.Properties[field]
-				if property == nil || !slices.Contains([]string{"string", "number", "integer", "boolean"}, property.Type) {
-					return fmt.Errorf("invalid AI input field %s", field)
-				}
-			}
+		if err := validateSource(analysis.Input[0], false); err != nil {
+			return err
 		}
 	}
 	for _, form := range forms {
 		spec := form.AIAssistant
 		if spec == nil {
 			continue
+		}
+		if err := validateRelated(spec.Related); err != nil {
+			return err
 		}
 		if resolved == nil || spec.LabelKey == "" || !aiAgentBindingValid(spec.AgentSlot, spec.AgentRef) || !AIPromptValid(spec.Prompt) ||
 			(len(spec.InputFields) > 0 && !aiFieldsValid(spec.InputFields)) || !aiFieldsValid(spec.TargetFields) || !AIAction(component, spec.Action, SuggestCapability) {

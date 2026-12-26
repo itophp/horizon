@@ -48,9 +48,9 @@ const (
 
 // Module is the project collaboration module.
 type Module struct {
-	Pool       *pgxpool.Pool
-	GenerateAI func(context.Context, string, string) (string, error)
-	Invoke     func(context.Context, string, string, contracts.Input, string) (*contracts.Result, error)
+	Pool          *pgxpool.Pool
+	GenerateAgent func(context.Context, string, string) (string, error)
+	Invoke        func(context.Context, string, string, contracts.Input, string) (*contracts.Result, error)
 }
 
 // New builds the module.

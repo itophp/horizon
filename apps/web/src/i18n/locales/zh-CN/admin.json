@@ -1042,6 +1042,7 @@
     "withReference": "{{message}} 查询编号 {{reference}}。",
     "reportedCode": "操作失败，错误码为 {{code}}。",
     "issue": {
+      "runtime_ai_records": "记录标识必须与所选行一一对应。",
       "safeInteger": "{{field}} 须为可精确表示的安全整数。",
       "scheduleWindow": "请为 {{field}} 选择有效的本地时间，须晚于当前时间 1 分钟，且在未来 365 天内。",
       "workflow_manifest_invalid": "无法验证已保存的流程定义或其版本摘要。",

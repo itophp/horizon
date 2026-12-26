@@ -122,7 +122,7 @@ func TestRuntimeReinstallPreservesPendingAndCustomizedDefinitions(t *testing.T) 
 		if result.Status != "failed" || result.ErrorCode != "conflict" {
 			t.Fatalf("unreviewed reinstall with published=%v: %+v", publish, result)
 		}
-		call("installation.install", map[string]any{"pluginId": plugin, "version": "2.0.7"})
+		call("installation.install", map[string]any{"pluginId": plugin, "version": "2.0.8"})
 		if err := pool.QueryRow(t.Context(), `SELECT revision FROM runtime_installations WHERE tenant_id='tenant-a' AND plugin_id=$1`, plugin).Scan(&revision); err != nil {
 			t.Fatal(err)
 		}

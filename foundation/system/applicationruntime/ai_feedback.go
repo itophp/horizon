@@ -33,8 +33,8 @@ func (m *Module) aiObservationEntries() []registry.Entry {
 	}
 	record := definition(aiFeedbackRecord, "Record feedback for an AI result")
 	record.Input = contracts.Object(map[string]*contracts.Schema{
-		"invocationId": contracts.Str(1, 100),
-		"signal":       contracts.Enum("displayed", "applied", "submitted", "rating", "regenerated"),
+		"invocationId": contracts.Str(1, 100), "recordId": contracts.Int(1, 1<<53-1),
+		"signal": contracts.Enum("displayed", "applied", "submitted", "rating", "regenerated"),
 		"fields": contracts.Array(contracts.Object(map[string]*contracts.Schema{
 			"field":   contracts.Str(1, 100),
 			"outcome": contracts.Enum("manual", "automatic", "unchanged", "edited", "removed"),
@@ -141,6 +141,18 @@ func aiFeedbackPatch(in contracts.Input) ([]byte, []string, string, error) {
 		}
 	default:
 		return nil, nil, "", contracts.Invalid("enum", "signal", "displayed, regenerated, rating, applied, submitted")
+	}
+	if id := aiInteger(in, "recordId"); id > 0 {
+		if kind == "form" {
+			return nil, nil, "", contracts.Invalid("runtime_feedback_submission", "recordId", "")
+		}
+		kind = "column"
+		key := "record:" + strconv.FormatInt(id, 10)
+		fields = []string{key}
+		patch[key+":"+signal] = patch[signal]
+		if signal == "rating" {
+			delete(patch, signal)
+		}
 	}
 	data, err := json.Marshal(patch)
 	return data, fields, kind, err

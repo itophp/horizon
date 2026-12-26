@@ -208,7 +208,7 @@ func main() {
 	aiObservations.WriteString("// Code generated from Runtime AI observation capability definitions. DO NOT EDIT.\n\n")
 	for _, entry := range entries {
 		d := entry.Definition
-		if strings.HasPrefix(d.Name, "application.runtime.ai.feedback.") || strings.HasPrefix(d.Name, "application.runtime.ai.observations.") {
+		if d.Name == "application.runtime.ai.analyze" || strings.HasPrefix(d.Name, "application.runtime.ai.feedback.") || strings.HasPrefix(d.Name, "application.runtime.ai.observations.") {
 			fmt.Fprintf(&aiObservations, "export type %sInput = %s;\n", nameOf(d.Name), tsType(d.Input))
 			fmt.Fprintf(&aiObservations, "export type %sOutput = %s;\n\n", nameOf(d.Name), tsType(d.Output))
 		}

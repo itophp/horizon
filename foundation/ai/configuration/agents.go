@@ -60,7 +60,11 @@ type PublishedAgentOption struct {
 // WorkbenchAgents projects only the latest published version of each tenant
 // Agent. Its reference pins the version chosen for a turn.
 func WorkbenchAgents(ctx context.Context, core *governance.Core, tenant string) ([]PublishedAgentOption, error) {
-	snapshot, err := governance.LoadAIConfiguration(ctx, core.Q, tenant)
+	return PublishedAgents(ctx, core.Q, tenant)
+}
+
+func PublishedAgents(ctx context.Context, q *dbgen.Queries, tenant string) ([]PublishedAgentOption, error) {
+	snapshot, err := governance.LoadAIConfiguration(ctx, q, tenant)
 	if err != nil {
 		return nil, err
 	}

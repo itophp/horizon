@@ -17,18 +17,17 @@ import (
 )
 
 type Module struct {
-	Workflow            *orchestration.Engine
-	Entities            []contracts.Entity
-	Applications        []ar.ApplicationV2
-	Versions            []ar.ApplicationV2
-	BasePlugins         map[string]bool
-	Pool                *pgxpool.Pool
-	Invoke              func(context.Context, string, string, contracts.Input, string) (*contracts.Result, error)
-	Definitions         map[string]contracts.Definition
-	GenerateAIWithImage func(context.Context, string, string, string, string) (string, error)
-	GenerateAI          func(context.Context, string, string) (string, error)
-	ResolveAgent        func(context.Context, string, string) (configuration.Agent, bool, error)
-	GenerateAgent       func(context.Context, configuration.Agent, string, string, *attachment.Image, []tool.BaseTool) (string, error)
+	Workflow      *orchestration.Engine
+	Entities      []contracts.Entity
+	Applications  []ar.ApplicationV2
+	Versions      []ar.ApplicationV2
+	BasePlugins   map[string]bool
+	Pool          *pgxpool.Pool
+	Invoke        func(context.Context, string, string, contracts.Input, string) (*contracts.Result, error)
+	Definitions   map[string]contracts.Definition
+	AgentTools    func(context.Context, []string) ([]contracts.Definition, error)
+	ResolveAgent  func(context.Context, string, string) (configuration.Agent, bool, error)
+	GenerateAgent func(context.Context, configuration.Agent, string, string, *attachment.Image, []tool.BaseTool) (string, error)
 }
 
 // isBasePlugin reports a platform-managed application package. The set comes

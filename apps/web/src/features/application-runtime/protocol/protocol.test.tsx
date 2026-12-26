@@ -1440,3 +1440,50 @@ it("fills the automation name and schedule from the same description", async () 
     ),
   );
 }, 20000);
+
+it("submits one bounded Agent run for selected rows and matches out-of-order results", async () => {
+  api.read.mockResolvedValue({
+    items: [
+      { id: 11, name: "First project", status: "active", taskOverdueCount: 1 },
+      { id: 12, name: "Second project", status: "active", taskOverdueCount: 0 },
+    ],
+    total: 2,
+  });
+  api.execute.mockResolvedValueOnce({
+    status: "succeeded",
+    data: {
+      results: [
+        {
+          recordId: 12,
+          status: "insufficient",
+          reason: "Missing due date",
+          agentRef: "test@1",
+        },
+        {
+          recordId: 11,
+          status: "succeeded",
+          summary: "One late task",
+          label: "high",
+          agentRef: "test@1",
+          tools: ["project.task.list@1.0.0"],
+        },
+      ],
+    },
+  });
+  mountAI("project.list", "/projects");
+  const first = await screen.findByRole("row", { name: /First project/ });
+  const second = screen.getByRole("row", { name: /Second project/ });
+  const user = userEvent.setup();
+  expect(
+    screen.getByRole("button", { name: "Select 1–20 rows to analyze." }),
+  ).toBeDisabled();
+  for (const row of [first, second])
+    await user.click(within(row).getByRole("checkbox"));
+  await user.click(
+    screen.getByRole("button", { name: "Analyze 2 selected records" }),
+  );
+  expect(await within(first).findByText("High risk")).toBeInTheDocument();
+  expect(within(second).getByText("Missing due date")).toBeInTheDocument();
+  expect(api.execute).toHaveBeenCalledTimes(1);
+  expect(api.execute.mock.calls[0][2].recordIds).toEqual([11, 12]);
+});

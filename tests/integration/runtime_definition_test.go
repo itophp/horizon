@@ -20,7 +20,7 @@ import (
 func TestRuntimeDefinitionPublishPersistsAndRejectsStaleVersion(t *testing.T) {
 	handler, pool, _ := iamFixture(t)
 	client := loginTenantIAM(t, handler, "root-admin", "tenant-a")
-	const publishedVersion, proposalVersion, rollbackVersion = "2.0.7.0", "2.0.7.1", "2.0.7.2"
+	const publishedVersion, proposalVersion, rollbackVersion = "2.0.8.0", "2.0.8.1", "2.0.8.2"
 	call := func(name string, input map[string]any) map[string]any {
 		t.Helper()
 		r := invokeCapability(t, client, name, map[string]any{"input": input, "idempotencyKey": fmt.Sprintf("definition-%s-%d", name, time.Now().UnixNano())})
