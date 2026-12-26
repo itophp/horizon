@@ -1721,6 +1721,7 @@ type RuntimeInstallation struct {
 	Digest          string
 	PreviousVersion string
 	UpdatedAt       pgtype.Timestamptz
+	VersionPolicy   pgtype.Text
 }
 
 type RuntimeInstallationHistory struct {

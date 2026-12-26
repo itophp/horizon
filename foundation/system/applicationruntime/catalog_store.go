@@ -42,11 +42,14 @@ func (m *Module) publishedCatalogWith(ctx context.Context, q *dbgen.Queries, ten
 		return nil, err
 	}
 	for _, row := range rows {
-		if row.Compatibility != "compatible" {
+		local := m.developmentSource(tenant, row)
+		if row.Compatibility != "compatible" && local.digest == "" {
 			continue
 		}
 		var app ar.ApplicationV2
-		if err = json.Unmarshal(row.Definition, &app); err != nil {
+		if local.digest != "" {
+			app, row.Digest = ar.Canonical(local.source), local.digest
+		} else if err = json.Unmarshal(row.Definition, &app); err != nil {
 			return nil, contracts.Invalid("runtime_definition_json", "definition", "")
 		}
 		// A published snapshot can outlive the deployment that provided it.
@@ -123,6 +126,8 @@ func supplyImportTemplates(layout *ar.LayoutSpec, baseline ar.Node) {
 
 func (m *Module) reconcileEntry() registry.Entry {
 	d := contracts.Definition{Name: "application.runtime.catalog.reconcile", Version: "1.0.0", Title: "Reconcile runtime deployment", Description: "Register trusted compiled definitions, keep platform base applications enabled at the deployed baseline, and preserve published business customizations.", Domain: "runtime", Entity: "runtime_application_head", Entities: []string{"runtime_application_head", "runtime_application_version", "runtime_deployment_snapshot", "runtime_application_change"}, Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{"initialized": contracts.Int(0, 1<<31)}, "initialized"), Tags: []string{"system-only"}, Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}, SuccessEvents: []string{"application.runtime.catalog.reconciled"}, Executor: "go:application.runtime.catalog.reconcile", AllowedOrigins: []contracts.Origin{contracts.OriginEvent}}
+	d.Entities = append(d.Entities, "runtime_installation", "runtime_installation_history", "runtime_application_state")
+	d.SuccessEvents = append(d.SuccessEvents, "application.runtime.installation.changed")
 	return registry.Entry{Definition: d, Handler: contracts.Handler{ExecuteTx: func(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 		p, err := identity.Current(ctx)
 		if err != nil || p.Account.ID != 0 {
@@ -172,13 +177,11 @@ func (m *Module) reconcileEntry() registry.Entry {
 			}
 			// New applications joining an already-installed plugin inherit the
 			// install default (enabled); an existing tenant choice is preserved.
-			stateEnabled := true
-			if state, e := q.RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: source.ID}); e == nil {
-				stateEnabled = state.Enabled
-			} else if !errors.Is(e, pgx.ErrNoRows) {
-				return contracts.Output{}, e
-			}
-			if e = q.RuntimeSetApplication(ctx, dbgen.RuntimeSetApplicationParams{TenantID: p.TenantID, ApplicationID: source.ID, PluginID: source.Source, Enabled: stateEnabled}); e != nil {
+			if _, e := q.RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: source.ID}); errors.Is(e, pgx.ErrNoRows) {
+				if e = q.RuntimeSetApplication(ctx, dbgen.RuntimeSetApplicationParams{TenantID: p.TenantID, ApplicationID: source.ID, PluginID: source.Source, Enabled: true}); e != nil {
+					return contracts.Output{}, e
+				}
+			} else if e != nil {
 				return contracts.Output{}, e
 			}
 			changed, e := q.RuntimeInitializeHead(ctx, dbgen.RuntimeInitializeHeadParams{TenantID: p.TenantID, ApplicationID: source.ID, PluginID: source.Source, BaseDigest: digest, RouteRoot: source.Route})
@@ -246,7 +249,12 @@ func (m *Module) reconcileEntry() registry.Entry {
 			}
 			count++
 		}
-		return contracts.Output{Data: map[string]any{"initialized": count}, Events: []contracts.Event{{Type: "application.runtime.catalog.reconciled", AggregateType: "runtime_application_head", AggregateID: p.TenantID, Payload: map[string]any{"initialized": count}}}}, nil
+		events, err := m.followDeployments(ctx, tx, p)
+		if err != nil {
+			return contracts.Output{}, err
+		}
+		events = append(events, contracts.Event{Type: "application.runtime.catalog.reconciled", AggregateType: "runtime_application_head", AggregateID: p.TenantID, Payload: map[string]any{"initialized": count}})
+		return contracts.Output{Data: map[string]any{"initialized": count}, Events: events}, nil
 	}}}
 }
 
@@ -425,14 +433,17 @@ func deploymentBaselineMatches(raw []byte, source ar.ApplicationV2) bool {
 // Reconcile is invoked before serving requests, through the same fixed Gateway.
 func (m *Module) Reconcile(ctx context.Context, g *gateway.Gateway) error {
 	queries := dbgen.New(m.Pool)
+	m.development = nil
+	m.incompatible = make(map[installationRevision]bool)
 	tenants, err := queries.RuntimeDefinitionTenants(ctx)
 	if err != nil {
 		return err
 	}
 	// reconcileBehaviorVersion busts the idempotency key only when reconciler
 	// behavior changes; catalog/contract content changes already rotate it.
-	const reconcileBehaviorVersion = "8-platform-base-applications"
+	const reconcileBehaviorVersion = "9-installation-version-policy"
 	deployment := contracts.Digest(contracts.Input{"catalog": m.contributions(), "contracts": m.Definitions, "reconciler": reconcileBehaviorVersion})
+	candidates := m.candidates()
 	for _, tenant := range tenants {
 		// A migration can add installation rows after this deployment was
 		// reconciled. Replaying the old result would leave those apps unpublished.
@@ -443,6 +454,21 @@ func (m *Module) Reconcile(ctx context.Context, g *gateway.Gateway) error {
 		versions := make(map[string]string, len(installations))
 		for _, installation := range installations {
 			versions[installation.PluginID] = installation.Version
+			if m.followsDeployment(tenant, installation) {
+				next, issue, err := m.followTarget(ctx, queries, tenant, dbgen.RuntimeInstallationRow(installation), candidates)
+				if err != nil {
+					return err
+				}
+				if next.Version != "" {
+					// Reuse a blocked check only while its reason is unchanged.
+					// A ready target needs a new attempt even if the last deployment
+					// could not validate a tenant binding.
+					if issue == "" {
+						issue = fmt.Sprint(time.Now().UnixNano())
+					}
+					versions[installation.PluginID] = fmt.Sprintf("%s:follow:%d:%s", installation.Version, installation.Revision, issue)
+				}
+			}
 		}
 		key := contracts.Digest(contracts.Input{"deployment": deployment, "installations": versions})
 		p, e := identity.NewPrincipal(&identityAccount, tenant, nil)
@@ -465,7 +491,7 @@ func (m *Module) Reconcile(ctx context.Context, g *gateway.Gateway) error {
 			return fmt.Errorf("runtime reconcile: %w", result.Problem())
 		}
 	}
-	return nil
+	return m.prepareDevelopment(ctx, queries)
 }
 
 var identityAccount = genidentity.AccountRecord{ID: 0}

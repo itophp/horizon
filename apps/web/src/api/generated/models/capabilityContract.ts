@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.0.1
  */
 import type { CapabilityContractApproval } from "./capabilityContractApproval";
+import type { CapabilityContractAuthorization } from "./capabilityContractAuthorization";
 import type { CapabilityContractEffect } from "./capabilityContractEffect";
 import type { CapabilityContractKind } from "./capabilityContractKind";
 import type { CapabilityContractLayer } from "./capabilityContractLayer";
@@ -18,6 +19,8 @@ export interface CapabilityContract {
   /** Whether this version accepts calls through the anonymous invocation endpoint. */
   anonymousCallable?: boolean;
   approval: CapabilityContractApproval;
+  /** Access mode of this capability version. */
+  authorization: CapabilityContractAuthorization;
   /** @maxLength 2000 */
   description: string;
   /** @maxLength 40 */
@@ -37,7 +40,10 @@ export interface CapabilityContract {
    */
   name: string;
   outputSchema: unknown;
-  /** @maxLength 80 */
+  /**
+   * Grant name for authorized capabilities, empty for member and anonymous access.
+   * @maxLength 80
+   */
   permission: string;
   readOnly: boolean;
   reads?: string[];

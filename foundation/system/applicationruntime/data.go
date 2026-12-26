@@ -31,6 +31,7 @@ func (m *Module) dataEntries() []registry.Entry {
 			required = append(required, "actionId", "metadataVersion")
 		}
 		d := contracts.Definition{Name: "application.runtime." + kind, Version: "1.0.0", Title: "Runtime " + kind, Description: "Resolve a trusted active definition and invoke fixed authorized providers or actions.", Domain: "runtime", Entity: "runtime_installation", Layer: contracts.LayerOrchestration, Input: contracts.Object(props, required...), Output: obj(), Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: !write, TransientResult: !write, Loggable: []string{"applicationId", "pageId", "providerId"}, Executor: "go:application.runtime." + kind}
+		d.Authorization = contracts.AuthorizationAuthenticated
 		d.Tags = append(d.Tags, contracts.OrganizationScopedTag)
 		if kind == "context.resolve" {
 			d.Output = ar.Schema(ar.SemanticContext{})

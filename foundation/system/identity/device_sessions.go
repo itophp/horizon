@@ -38,7 +38,7 @@ func deviceSessionsDefinition() contracts.Definition {
 	return contracts.Definition{
 		Name: "identity.session.list", Version: identityVersion, Title: "List signed-in devices",
 		Description: "List the current login account's unexpired browser sessions across workspaces.",
-		Domain:      "identity", Entity: "session", Layer: contracts.LayerAtomic,
+		Domain:      "identity", Entity: "session", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Tags: []string{"identity", contracts.AuthenticatedActionTag}, Executor: "go:identity.session.list", Input: contracts.Object(nil),
 		Output: contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: item}}, "items"),
@@ -50,6 +50,7 @@ func deviceSessionRevocationDefinition() contracts.Definition {
 		"Reauthenticate and revoke a browser session belonging to the current login account.",
 		"session", "", []string{"identity.session.revoked"},
 		contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36), "proof": contracts.Str(64, 64)}, "id", "proof"), "id")
+	definition.Authorization = contracts.AuthorizationAuthenticated
 	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
 
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
@@ -60,7 +61,7 @@ func deviceSessionReauthenticationDefinition() contracts.Definition {
 	return contracts.Definition{
 		Name: "identity.session.reauthenticate", Version: identityVersion, Title: "Confirm device sign-out",
 		Description: "Verify your password and issue a single-use proof for signing out the selected device.",
-		Domain:      "identity", Entity: "session", Layer: contracts.LayerAtomic,
+		Domain:      "identity", Entity: "session", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated,
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Tags: []string{"identity", contracts.AuthenticatedActionTag}, Executor: "go:identity.session.reauthenticate", Loggable: []string{"id"},
 		Input:  contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36), "password": contracts.Str(1, 128)}, "id", "password"),

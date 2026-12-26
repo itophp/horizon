@@ -4,9 +4,28 @@ import tailwindcss from "@tailwindcss/vite";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, URL } from "node:url";
-import type { Plugin } from "vite";
+import { normalizePath, type Plugin } from "vite";
 
 const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
+// dev-all signals a healthy replacement API without reloading the document
+// (and losing open editors). File paths and contents stay on the server.
+function runtimeRefresh(): Plugin {
+  return {
+    name: "horizon-runtime-refresh",
+    apply: "serve",
+    configureServer(server) {
+      const file = process.env.HORIZON_DEV_READY_FILE;
+      if (!file) return;
+      const expected = normalizePath(file);
+      const notify = (path: string) => {
+        if (normalizePath(path) === expected)
+          server.ws.send("horizon:api-ready");
+      };
+      server.watcher.on("add", notify).on("change", notify).add(file);
+    },
+  };
+}
+
 const loopbackHosts = ["127.0.0.1", "localhost", "[::1]"];
 function hostname(value = "") {
   return value.match(/^(\[[^\]]+\]|[^:]+)/)?.[1] ?? "";
@@ -62,7 +81,7 @@ function webmcpConnection(): Plugin {
   };
 }
 export default defineConfig({
-  plugins: [react(), tailwindcss(), webmcpConnection()],
+  plugins: [react(), tailwindcss(), webmcpConnection(), runtimeRefresh()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 5173,

@@ -16,7 +16,7 @@ import (
 
 // Version changes whenever a registered definition changes shape. Runs store it
 // so a trace can be read against the catalog that produced it.
-const Version = "2026-11-01.1"
+const Version = "2026-12-26.1"
 
 // Entry binds one definition to its implementation.
 type Entry struct {
@@ -26,11 +26,10 @@ type Entry struct {
 
 // Registry is an immutable catalog built at process start.
 type Registry struct {
-	byKey                map[string]Entry
-	byName               map[string][]string
-	tools                map[string]string
-	privateWorkflowSteps map[string]bool
-	err                  error
+	byKey  map[string]Entry
+	byName map[string][]string
+	tools  map[string]string
+	err    error
 
 	declared       map[string]contracts.Entity
 	entityProblems []string
@@ -41,7 +40,6 @@ type Registry struct {
 func New(entries []Entry) *Registry {
 	r := &Registry{
 		byKey: map[string]Entry{}, byName: map[string][]string{}, tools: map[string]string{},
-		privateWorkflowSteps: map[string]bool{},
 	}
 	for _, entry := range entries {
 		definition := entry.Definition.Normalized()
@@ -104,9 +102,6 @@ func New(entries []Entry) *Registry {
 				r.err = contracts.Invalid("parentOrchestration", "", "")
 				return r
 			}
-			if _, owned := parent.Definition.WorkflowExecutorRef(); owned {
-				r.privateWorkflowSteps[entry.Definition.Key()] = true
-			}
 		} else if len(parents) != 0 {
 			r.err = contracts.Invalid("unexpectedParent", "", "")
 			return r
@@ -155,7 +150,9 @@ func (r *Registry) All() []contracts.Definition {
 // Discover returns the newest version of every capability the caller may use.
 // Old versions stay resolvable for running instances but are not offered again.
 func (r *Registry) Discover(caller contracts.Caller) []contracts.Definition {
-	return r.discover(caller, func(d contracts.Definition) bool { return !r.privateWorkflowSteps[d.Key()] })
+	return r.discover(caller, func(d contracts.Definition) bool {
+		return !slices.Contains(d.Tags, "internal-only") && !slices.Contains(d.Tags, "system-only")
+	})
 }
 
 func (r *Registry) discover(caller contracts.Caller, include func(contracts.Definition) bool) []contracts.Definition {

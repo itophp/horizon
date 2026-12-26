@@ -77,6 +77,8 @@ func (o output) commands(names []string) error {
 	for _, name := range names {
 		group := "Development"
 		switch {
+		case name == "start", name == "stop", name == "status":
+			continue
 		case strings.HasPrefix(name, "test"), strings.HasPrefix(name, "ci"):
 			group = "Tests & CI"
 		case strings.HasPrefix(name, "check"), name == "lint", name == "typecheck", strings.HasPrefix(name, "format"):
@@ -86,7 +88,7 @@ func (o output) commands(names []string) error {
 		}
 		groups[group] = append(groups[group], name)
 	}
-	fmt.Fprintln(o.stdout, o.style("1", "Services"), "\n  start  restart  stop  status  logs  env")
+	fmt.Fprintln(o.stdout, o.style("1", "Services"), "\n  start  stop  status  logs  env")
 	fmt.Fprintln(o.stdout, o.style("1", "Contracts"), "\n  capability  workflow  graph  application  page  catalog  search  refs  validate  plugin")
 	for _, group := range []string{"Development", "Generate & build", "Quality", "Tests & CI"} {
 		fmt.Fprintln(o.stdout, o.style("1", group))
@@ -149,7 +151,7 @@ func (o output) serviceTable(states []serviceState, elapsed time.Duration, actio
 }
 
 func (o output) checkLine(c envCheck) string {
-	labels := map[string]string{"go": "Go", "node": "Node.js", "postgresql": "PostgreSQL", "redis": "Redis", "api_address": "API address", "web_port": "Web port", "web_dependencies": "Web dependencies"}
+	labels := map[string]string{"go": "Go", "node": "Node.js", "postgresql": "PostgreSQL", "redis": "Redis", "api_address": "API address", "watcher": "API watcher", "web_port": "Web port", "web_dependencies": "Web dependencies"}
 	mark, detail := o.style("32", "✓"), c.Status
 	switch {
 	case c.Status == "ok":

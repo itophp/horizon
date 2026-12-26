@@ -19,9 +19,12 @@ AND NOT EXISTS (SELECT 1 FROM iam_accounts placement WHERE placement.login_accou
 RETURNING login.id;
 
 -- name: IAMGetInteractiveAccount :one
-SELECT account_id, membership_id
-FROM iam_active_account_subjects
-WHERE login_account_id = $1 AND principal_id = $2 AND tenant_id = $3;
+SELECT subject.account_id, subject.membership_id, EXISTS (
+    SELECT 1 FROM iam_tenant_account_authority access
+    WHERE access.tenant_id = subject.tenant_id AND access.account_id = subject.account_id
+) AS has_base_role
+FROM iam_active_account_subjects subject
+WHERE subject.login_account_id = $1 AND subject.principal_id = $2 AND subject.tenant_id = $3;
 
 -- name: IAMSelectBrowserIdentity :one
 UPDATE iam_sessions session SET csrf_token = sqlc.arg(new_csrf_token),
@@ -32,10 +35,6 @@ WHERE session.token_hash = sqlc.arg(token_hash) AND session.csrf_token = sqlc.ar
     AND session.expires_at > now() AND target.tenant_id = sqlc.arg(tenant_id)
     AND session.tenant_id = target.tenant_id AND session.account_id = target.account_id
     AND target.membership_id = sqlc.arg(membership_id)
-    AND (sqlc.narg(identity_binding_id)::uuid IS NOT NULL OR EXISTS (
-        SELECT 1 FROM iam_tenant_account_authority access
-        WHERE access.tenant_id = target.tenant_id AND access.account_id = target.account_id
-    ))
     AND (sqlc.narg(identity_binding_id)::uuid IS NULL OR EXISTS (
         SELECT 1 FROM iam_active_identity_bindings binding WHERE binding.id = sqlc.narg(identity_binding_id)
             AND binding.tenant_id = target.tenant_id AND binding.principal_id = target.principal_id
@@ -428,12 +427,8 @@ INSERT INTO iam_tenants (id) VALUES (sqlc.arg(tenant_id)) ON CONFLICT (id) DO NO
 -- name: IAMGrantWriteLock :exec
 SELECT pg_advisory_xact_lock(hashtextextended('iam:grants:' || sqlc.arg(tenant_id)::text, 0));
 
--- name: IAMHasTenantAccountAuthority :one
-SELECT EXISTS (SELECT 1 FROM iam_tenant_account_authority access
-    WHERE access.tenant_id = sqlc.arg(tenant_id) AND access.account_id = sqlc.arg(account_id))::boolean;
-
-
 -- name: IAMTenantAccountAuthority :one
 SELECT COALESCE(access.is_admin, false)::boolean AS is_admin
-FROM iam_tenant_account_authority access
-WHERE access.tenant_id = sqlc.arg(tenant_id) AND access.account_id = sqlc.arg(account_id);
+FROM iam_active_account_subjects subject
+LEFT JOIN iam_tenant_account_authority access ON access.tenant_id = subject.tenant_id AND access.account_id = subject.account_id
+WHERE subject.tenant_id = sqlc.arg(tenant_id) AND subject.account_id = sqlc.arg(account_id);

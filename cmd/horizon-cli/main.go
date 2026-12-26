@@ -15,7 +15,7 @@ import (
 const usage = `Horizon CLI · Local development and project tools
 
 Services
-  start|restart [all|frontend|backend] [--timeout 2m] [--json]
+  start [all|frontend|backend] [--timeout 2m] [--json]
   stop|status [all|frontend|backend] [--json]
   logs [all|frontend|backend] [-f|--follow] [--tail N] [--previous] [--json]
   env check [all|frontend|backend] [--json]
@@ -39,6 +39,7 @@ Output
 Service and environment results use JSON when piped. Logs use JSON Lines with --json.
 Use global options before project tasks that forward arguments.
 Use page schema to inspect the page contract and versioned layout props.
+Start runs Vite and the reloading Go API in the background using the development database.
 Service state and logs live in .local/horizon-cli/.`
 
 const contractUsage = `Contracts
@@ -100,6 +101,9 @@ func run(args []string) error {
 	if name == "_supervise" {
 		return supervise(rest)
 	}
+	if name == "_watch-api" {
+		return watchBackend()
+	}
 	if name == "init" {
 		return initProject(rest)
 	}
@@ -114,7 +118,7 @@ func run(args []string) error {
 		return runProjectTask(task, name, rest, out)
 	}
 	switch name {
-	case "commands", "env", "start", "stop", "restart", "status", "logs":
+	case "commands", "env", "start", "stop", "status", "logs":
 		rest = slices.DeleteFunc(rest, out.option)
 		if out.piped && !out.verbose && name != "logs" {
 			out.quiet = true
@@ -141,7 +145,7 @@ func run(args []string) error {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
 		return logsCommand(ctx, rest, out)
-	case "start", "stop", "restart", "status":
+	case "start", "stop", "status":
 		return services(context.Background(), name, rest, out)
 	default:
 		return inspect(name, rest, out)

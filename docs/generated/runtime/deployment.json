@@ -478,8 +478,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "builtin:capabilities",
-    "version": "1.1.0",
-    "digest": "ff36294f5446e72b7e16c26d1ac6afd577c78835156a2ae29e144c3e317c1b4d",
+    "version": "1.1.1",
+    "digest": "d32860c1b1881b3dfa4c0089b2156d54aa3e7e09d83aa555c21beee040ce35fd",
     "applications": [
       "capabilities"
     ],

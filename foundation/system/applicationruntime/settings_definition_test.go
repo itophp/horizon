@@ -28,11 +28,27 @@ func TestSettingsDefinitionRequiresBothPermanentGrants(t *testing.T) {
 			contracts.Definition{Name: "application.runtime.definition.list", Version: "1.0.0", Permission: "application.runtime.installation.list"},
 			contracts.Definition{Name: "application.runtime.definition.publish", Version: "1.0.0", Permission: "application.runtime.definition.publish"},
 			contracts.Definition{Name: "settings.workspace.read", Version: "1.0.0", Permission: "settings.workspace.read"})
-		if got := module.canManageSettingsDefinition(p, app, "application.runtime.definition.list"); got != tc.want {
+		if got := module.canManageAuthenticatedDefinition(p, app, "application.runtime.definition.list"); got != tc.want {
 			t.Errorf("grants %v: want authorization %t, got %t", tc.permissions, tc.want, got)
 		}
-		if module.canManageSettingsDefinition(p, app, "application.runtime.definition.publish") {
+		if module.canManageAuthenticatedDefinition(p, app, "application.runtime.definition.publish") {
 			t.Errorf("grants %v must not authorize publishing", tc.permissions)
 		}
+	}
+}
+
+func TestAuthenticatedPluginDefinitionRequiresMatchingDeploymentAndDesignGrant(t *testing.T) {
+	app := ar.ApplicationV2{ID: "widgets", Source: "test.plugin", PluginVersion: "1.0.0", Permission: ar.AuthenticatedPermission}
+	m := Module{Applications: []ar.ApplicationV2{app}}
+	const list = "application.runtime.definition.list"
+	p := permissionPrincipal(t, &gen.AccountRecord{ID: 1}, "tenant",
+		[]*gen.PermissionGrant{{Permission: list, Effect: "allow", Scope: "ALL"}},
+		contracts.Definition{Name: list, Version: "1.0.0", Permission: "applications:read"})
+	if !m.canManageAuthenticatedDefinition(p, app, list) || m.canManageAuthenticatedDefinition(p, app, publishAuthority) {
+		t.Fatal("member audience changed the designer's grants")
+	}
+	app.Source = "other.plugin"
+	if m.canManageAuthenticatedDefinition(p, app, list) {
+		t.Fatal("undeclared deployment received definition access")
 	}
 }

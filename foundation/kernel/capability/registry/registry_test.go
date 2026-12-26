@@ -11,7 +11,7 @@ import (
 func definition(name, version string) contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
 		Name: name, Version: version, Title: name, Description: name,
-		Domain: "example", Entity: "example_record", Permission: "",
+		Domain: "example", Entity: "example_record", Authorization: contracts.AuthorizationAuthenticated,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:test", Input: contracts.Object(nil),
 	}
@@ -50,10 +50,12 @@ func TestWorkflowExecutorRequiresAPinnedDefinitionAndNoGoHandler(t *testing.T) {
 	d := definition("example.composition.list", "1.0.0")
 	d.Layer = contracts.LayerOrchestration
 	d.Permission = "example:read"
+	d.Authorization = contracts.AuthorizationAuthorized
 	d.Output = contracts.Object(nil)
 	d.Executor = "workflow:list-records@2.0.0"
 	d.WorkflowHash = strings.Repeat("b", 64)
 	child := definition("example.data.list", "1.0.0")
+	child.Authorization = ""
 	child.Tags = []string{"internal-only", "parent:" + d.Key()}
 	r := New([]Entry{{Definition: d}, {Definition: child, Handler: handler()}})
 	if r.Err() != nil {
@@ -91,6 +93,7 @@ func TestAnonymousCapabilityRequiresAnExplicitPublicContract(t *testing.T) {
 		t.Fatal("default origins must exclude anonymous callers")
 	}
 	public.AllowedOrigins = []contracts.Origin{contracts.OriginAnonymous}
+	public.Authorization = contracts.AuthorizationAnonymous
 	public.Output = contracts.Object(nil)
 	catalog := New([]Entry{{Definition: public, Handler: handler()}})
 	if catalog.Err() != nil || len(catalog.DiscoverAutomated(contracts.Caller{})) != 0 {
@@ -123,6 +126,7 @@ func TestInternalCapabilityRequiresPinnedOrchestrationParent(t *testing.T) {
 	parent := definition("example.composition.list", "1.0.0")
 	parent.Layer = contracts.LayerOrchestration
 	child := definition("example.data.list", "1.0.0")
+	child.Authorization = ""
 	child.Tags = []string{"internal-only", "parent:example.composition.list@1.0.0"}
 	if err := New([]Entry{{Definition: parent, Handler: handler()}, {Definition: child, Handler: handler()}}).Err(); err != nil {
 		t.Fatalf("valid parent rejected: %v", err)
@@ -163,6 +167,7 @@ func TestDiscoverFiltersByPermission(t *testing.T) {
 	read := definition("example.record.list", "1.0.0")
 	write := definition("example.record.archive", "1.0.0")
 	write.Permission = "example.record.archive"
+	write.Authorization = contracts.AuthorizationAuthorized
 	write.ReadOnly = false
 	write.Idempotency = contracts.Idempotency{Required: true}
 	write.SuccessEvents = []string{"example.record.archived"}
@@ -182,13 +187,17 @@ func TestDiscoverFiltersByPermission(t *testing.T) {
 func TestDiscoverAutomatedUsesPermissionsAndSourceRestrictions(t *testing.T) {
 	read := definition("example.read", "1.0.0")
 	read.Permission = "example.record.list"
+	read.Authorization = contracts.AuthorizationAuthorized
 	write := definition("example.write", "1.0.0")
 	write.Permission = "example:write"
+	write.Authorization = contracts.AuthorizationAuthorized
 	worker := definition("example.worker", "1.0.0")
 	worker.Tags = []string{"system-only"}
+	worker.Authorization = ""
 	parent := definition("example.parent", "1.0.0")
 	parent.Layer = contracts.LayerOrchestration
 	child := definition("example.child", "1.0.0")
+	child.Authorization = ""
 	child.Tags = []string{"internal-only", "parent:example.parent@1.0.0"}
 	r := New([]Entry{{Definition: read, Handler: handler()}, {Definition: write, Handler: handler()},
 		{Definition: worker, Handler: handler()}, {Definition: parent, Handler: handler()}, {Definition: child, Handler: handler()}})

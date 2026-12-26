@@ -26,15 +26,15 @@ func TestIAMSamePersonBindingIndependence(t *testing.T) {
 			{"permission": "example.record.archive", "scope": "ALL", "effect": "allow"},
 		},
 	}, true))
-	grantRole := func(binding any) {
+	grantRole := func(binding any) map[string]any {
 		t.Helper()
 		input := map[string]any{"accountId": account["id"], "roleId": role["id"], "minutes": 30, "reason": "Verify independent identity bindings"}
 		if binding != nil {
 			input["bindingId"] = binding
 		}
-		checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", input, true))
+		return checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.create", input, true))
 	}
-	grantRole(nil)
+	baseGrant := grantRole(nil)
 	owner := loginTenantIAM(t, handler, username, "tenant-a")
 	newBinding := func(identityType, title string) (any, any) {
 		t.Helper()
@@ -62,6 +62,31 @@ func TestIAMSamePersonBindingIndependence(t *testing.T) {
 	}
 	employee := selectBinding(loginTenantIAM(t, handler, username, "tenant-a"), employeeID)
 	customer := selectBinding(loginTenantIAM(t, handler, username, "tenant-a"), customerID)
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.revoke", baseGrant, true))
+	// A member with two authorized bindings can choose either, or explicitly
+	// enter the base identity without inheriting the bindings' permissions.
+	choosing := loginIAM(t, handler, username)
+	pending := choosing.request(t, "GET", "/api/auth/me", nil, false)
+	checkStatus(t, pending, 200)
+	if profile := decodeBody[genidentity.SessionProfile](t, pending); profile.Account != nil || len(profile.Permissions) != 0 {
+		t.Fatal("login selected a binding without a choice")
+	}
+	options := choosing.request(t, "GET", "/api/auth/identities", nil, false)
+	checkStatus(t, options, 200)
+	if list := decodeBody[[]genidentity.SignInIdentity](t, options); len(list) != 3 || list[0].IdentityBindingID != nil {
+		t.Fatal("base identity or authorized binding missing from the identity selector")
+	}
+	selectBase := func(client iamClient) {
+		t.Helper()
+		selected := client.request(t, "POST", "/api/auth/identity", map[string]any{}, true)
+		checkStatus(t, selected, 200)
+		base := decodeBody[genidentity.SessionProfile](t, selected)
+		checkRolelessMember(t, &base, "tenant-a", username)
+		client.csrf = base.CsrfToken
+		checkStatus(t, client.invoke(t, "example.record.get", map[string]any{"id": customerRecord}, true), 403)
+	}
+	selectBase(choosing)
+	baseGrant = grantRole(nil)
 	var principals int
 	if err := pool.QueryRow(t.Context(), `SELECT count(DISTINCT principal_id) FROM iam_identity_bindings
 WHERE id IN ($1::uuid, $2::uuid)`, employeeID, customerID).Scan(&principals); err != nil || principals != 1 {
@@ -78,4 +103,12 @@ WHERE id IN ($1::uuid, $2::uuid)`, employeeID, customerID).Scan(&principals); er
 	// A new login still has the valid customer identity, not just a cached session.
 	fresh := selectBinding(loginTenantIAM(t, handler, username, "tenant-a"), customerID)
 	checkIAMInvocation(t, fresh.invoke(t, "example.record.get", map[string]any{"id": customerRecord}, true))
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.revoke", baseGrant, true))
+	single := loginTenantIAM(t, handler, username, "tenant-a")
+	me := single.request(t, "GET", "/api/auth/me", nil, false)
+	checkStatus(t, me, 200)
+	if profile := decodeBody[genidentity.SessionProfile](t, me); profile.IdentityBindingID == nil || *profile.IdentityBindingID != customerID {
+		t.Fatal("login lost the single authorized binding")
+	}
+	selectBase(single)
 }

@@ -368,7 +368,7 @@ func TestCapabilityConsoleRuntimeDeployment(t *testing.T) {
 	var published string
 	err := pool.QueryRow(t.Context(), `SELECT published_version FROM runtime_application_heads WHERE tenant_id=$1 AND application_id=$2`,
 		"tenant-console-new", "capabilities").Scan(&published)
-	if err != nil || published != "1.1.0.0" {
+	if err != nil || published != "1.1.1.0" {
 		t.Fatal(published, err)
 	}
 
@@ -400,7 +400,7 @@ func TestCapabilityConsoleRuntimeDeployment(t *testing.T) {
 		SELECT 'tenant-console-upgrade', application_id, '1.0.0.0', 'legacy-capability-snapshot',
 		       definition || '{"version":"1.0.0","pluginVersion":"1.0.0","applicationVersion":"1.0.0.0"}'::jsonb,
 		       'legacy-capability-definition', 'deployment', 0
-		FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='capabilities' AND version='1.1.0.0';
+		FROM runtime_application_versions WHERE tenant_id='tenant-a' AND application_id='capabilities' AND version='1.1.1.0';
 		UPDATE runtime_application_heads SET published_version='1.0.0.0'
 		WHERE tenant_id='tenant-console-upgrade' AND application_id='capabilities';
 	`); err != nil {
@@ -413,7 +413,7 @@ func TestCapabilityConsoleRuntimeDeployment(t *testing.T) {
 	}), iam)
 	err = pool.QueryRow(t.Context(), `SELECT published_version FROM runtime_application_heads WHERE tenant_id=$1 AND application_id=$2`,
 		"tenant-console-existing", "capabilities").Scan(&published)
-	if err != nil || published != "1.1.0.0" {
+	if err != nil || published != "1.1.1.0" {
 		t.Fatal(published, err)
 	}
 	var legacy string
@@ -424,7 +424,7 @@ func TestCapabilityConsoleRuntimeDeployment(t *testing.T) {
 	}
 	err = pool.QueryRow(t.Context(), `SELECT published_version FROM runtime_application_heads WHERE tenant_id=$1 AND application_id=$2`,
 		"tenant-console-upgrade", "capabilities").Scan(&published)
-	if err != nil || !strings.HasPrefix(published, "1.1.0.") {
+	if err != nil || !strings.HasPrefix(published, "1.1.1.") {
 		t.Fatal(published, err)
 	}
 	upgradeClient := loginTenantIAM(t, restarted, "upgrade-console-admin", "tenant-console-upgrade")
@@ -435,12 +435,12 @@ func TestCapabilityConsoleRuntimeDeployment(t *testing.T) {
 	}
 	// Platform base applications upgrade with the deployment, never manually.
 	checkStatus(t, upgradeClient.invoke(t, "application.runtime.installation.upgrade", map[string]any{
-		"pluginId": "builtin:capabilities", "revision": revision, "version": "1.1.0",
+		"pluginId": "builtin:capabilities", "revision": revision, "version": "1.1.1",
 	}, true), 403)
 	resolved = invokeCapability(t, upgradeClient, "application.runtime.resolve", map[string]any{
 		"input": map[string]any{"applicationId": "capabilities"},
 	})
-	if resolved.Status != "succeeded" || !strings.HasPrefix(resolved.Data.(map[string]any)["applicationVersion"].(string), "1.1.0.") {
+	if resolved.Status != "succeeded" || !strings.HasPrefix(resolved.Data.(map[string]any)["applicationVersion"].(string), "1.1.1.") {
 		t.Fatal(resolved)
 	}
 }

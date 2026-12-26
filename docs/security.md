@@ -36,6 +36,12 @@ AI 工作台 SSE 与 JSON 任务入口共用 `assistant:use`、可信 Principal 
 
 开发 token 仍默认关闭，仅保护独立技术 demo，不能作为正式后台凭证。OIDC 授权码加 PKCE、SP 发起 SAML 登录、TOTP 与一次性恢复码、追加安全审计和 Ed25519 检查点已有实现；已验证邮箱和手机可用于密码找回，签名批次可归档到 PostgreSQL。检查点不能代替独立归档与合规留存。RLS/OpenFGA 未启用；引入时必须按真实应用数据库角色验证。
 
+### 成员固有能力
+
+按 [ADR 019](decisions/019-capability-permissions.md) 在能力版本上显式声明 `Authorization: contracts.AuthorizationAuthenticated`。登录凭证、租户成员、主体及账号仍须有效。基身份不要求角色，已验证但没有成员关系的登录会话不能调用成员能力。绑定身份仍需独立有效的绑定授权。撤销最后一个基身份角色后应验证原受权操作被拒绝、本人功能仍可使用，以及停用成员后两者均拒绝。
+
+不要把空策略组解释成公开访问。成员能力不生成授权项，不向机器凭据或访客开放。Gateway 继续校验来源、策略拒绝、应用状态、字段和风险。开发者在服务端使用当前租户和账号约束个人数据，不能从输入采信归属，也不能把免单项授权当作无限数据范围。
+
 ### 匿名能力调用
 
 应用可在能力版本的 `AllowedOrigins` 显式声明 `OriginAnonymous`，通过 [匿名调用接口](capability-composition.md#匿名调用) 开放访客读取或提交。Gateway 使用部署配置绑定的有效工作空间和无授权的访客身份，忽略请求 Cookie、凭据、租户头和身份字段。未开放的版本返回 404。安装、发布和资源停用检查仍适用。
@@ -174,7 +180,7 @@ Runtime V3 内置部署定义可用 `authenticated` 声明页面对已验证账�
 
 `identity.analytics.read` 要求已认证账号。Runtime 仅对可信内置应用绑定明确声明 `authenticated-provider` 的只读能力。统计按当前租户、账号和部门归属经 Gateway 调用原身份读取能力，按区块应用读取权限。部门分布同时要求账号与部门读取权限。仅返回汇总与有限近期记录，响应数据不写入调用审计。
 
-对无需独立权限码的本人操作，可信内置应用可以引用显式标记 `authenticated-action` 的能力。个人偏好使用此规则投影 `settings.preferences.update`，由 Gateway 和设置服务继续校验当前身份及个人字段白名单。其他应用仍需按能力的权限码投影动作。
+成员功能可由部署注册的应用声明。插件 Registrar 为显式成员能力按读写标记 `authenticated-provider` 或 `authenticated-action`。Runtime 核对来源、版本、能力和页面权限后再投影，租户编辑定义不能改变能力的访问方式。个人偏好使用此规则投影 `settings.preferences.update`，由 Gateway 和设置服务校验当前身份及个人字段白名单。
 
 Token 创建、轮换和设置重新认证使用 `TransientResult`。人工原子写入保留幂等键，重复请求只返回同一执行状态与事件标识。Gateway 排除瞬时结果的数据字段，也不接受此类写入通过审批转交或替换为编排计划。历史结果清理须另查部署执行记录，保留调用和事件元数据。
 
@@ -235,7 +241,11 @@ Graph 模型支出前校验当前任务与原调用绑定，并刷新原能力�
 
 执行方案工作台的引用搜索/编译图检查分别核对 `execution.plan.references`、`execution.plan.inspect` 和目标权限，并重新校验当前节点权限及摘要；结构预检使用 `execution.plan.preflight`，仅检查输入和元数据，不执行真实业务或模型，也不发布/验证草稿状态。执行记录与节点轨迹分别使用 `execution.plan.records` 和 `execution.plan.trace`，SQL 强制 tenant+account+invocation，轨迹仅投影实际步骤起止及时间，禁止返回原始 payload。前端缓存隔离租户、账号、身份上下文和授权版本，绑定弹窗保留原 revision，冲突不得静默改为新修订；图上本地编辑不得作为完整 DSL 上传。新端点继续使用相同的能力契约和授权。
 
-平台基本应用（账号、组织、权限、系统设置及 AI 配置、能力、统计、Agent 协作、个人偏好、运行时协议）由部署托管：启动 reconcile 以系统账号补齐安装、把旧版本推进到部署版本并覆盖发布基线。分类来自部署装配而不是客户端输入；基本应用不出现在设计目录，生命周期安装/停用/卸载/升级/回退与定义提案、发布、回退对租户返回 `forbidden`，租户不能定制其页面。配置数据与变更仍使用现有 `settings:*` 能力及租户范围检查，模型密钥沿用加密和脱敏规则；业务应用仍按原生命周期和人工升级规则管理。
+平台基本应用由部署托管。启动协调以系统账号补齐安装、推进到部署版本并覆盖发布基线。分类来自部署装配，基本应用不出现在设计目录。租户尝试安装、停用、卸载、升级、回退、提交定义提案或发布时返回 `forbidden`。配置仍由 `settings:*` 能力检查租户范围，模型密钥沿用加密和脱敏规则。业务应用按安装包的版本策略升级。
+
+### Runtime 安装版本策略
+
+固定当前安装需要正式 `application.runtime.installation.setVersionPolicy` 权限，开启跟随还需正式 `application.runtime.installation.upgrade` 权限。租户来自当前主体。启用跟随后，启动协调只以系统账号和事件来源处理当前部署的可信基线，不代替人工审查任何候选。升级仍检查包依赖、在途引用、定义和租户绑定。开发 API 仅限回环地址，使用部署指定的交互租户与服务端编译定义，保留应用启停、身份投影及 Gateway 权限检查。
 
 ### Application Runtime 内嵌 AI
 

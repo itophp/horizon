@@ -46,44 +46,45 @@ func (s *Service) ListSignInIdentities(ctx context.Context, _ *genidentity.ListS
 	if err != nil {
 		return nil, err
 	}
-	return s.signInIdentities(ctx, principal)
-}
-
-func (s *Service) signInIdentities(ctx context.Context, principal *Principal) ([]*genidentity.SignInIdentity, error) {
 	loginID, subjectID, err := sessionLoginSubject(principal)
 	if err != nil {
 		return nil, err
 	}
 	tenant := InteractiveTenant(ctx)
-	identities := []*genidentity.SignInIdentity{}
 	target, err := s.repo.q.IAMGetInteractiveAccount(ctx, dbgen.IAMGetInteractiveAccountParams{
 		LoginAccountID: loginID, PrincipalID: subjectID, TenantID: tenant,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return identities, nil
+		return []*genidentity.SignInIdentity{}, nil
 	}
 	if err != nil {
 		return nil, safe(err)
 	}
-	offerBase, err := s.repo.q.IAMHasTenantAccountAuthority(ctx, dbgen.IAMHasTenantAccountAuthorityParams{TenantID: tenant, AccountID: target.AccountID})
+	options, err := s.signInBindings(ctx, tenant, subjectID, target.AccountID)
 	if err != nil {
-		return nil, safe(err)
+		return nil, err
 	}
-	if offerBase {
-		identities = append(identities, &genidentity.SignInIdentity{})
-	}
+	return append([]*genidentity.SignInIdentity{{}}, options...), nil
+}
+
+func (s *Service) signInBindings(ctx context.Context, tenant string, subjectID pgtype.UUID, accountID int64) ([]*genidentity.SignInIdentity, error) {
 	bindings, err := s.repo.q.IAMListIdentityBindings(ctx, subjectID)
 	if err != nil {
 		return nil, safe(err)
 	}
+	var identities []*genidentity.SignInIdentity
 	for _, binding := range bindings {
 		if binding.TenantID != tenant {
 			continue
 		}
 		id := binding.ID.String()
-		verified, err := s.PrincipalForBoundTask(ctx, tenant, target.AccountID, id)
+		verified, err := s.PrincipalForBoundTask(ctx, tenant, accountID, id)
 		if err != nil {
-			continue
+			var denied *genidentity.IAMProblem
+			if errors.As(err, &denied) && (denied.Code == "forbidden" || denied.Code == "unauthenticated") {
+				continue
+			}
+			return nil, err
 		}
 		option := &genidentity.SignInIdentity{IdentityBindingID: &id, IdentityType: &binding.IdentityType}
 		if organization := verified.ActingOrganization; organization.OrganizationID > 0 {
@@ -99,10 +100,12 @@ func (s *Service) SelectSignInIdentity(ctx context.Context, payload *genidentity
 	if err != nil {
 		return nil, err
 	}
-	return s.selectSignInIdentity(ctx, principal, payload.IdentityBindingID, payload.ActingOrganizationID, payload.Portal)
+	return s.selectSignInIdentity(ctx, principal, payload)
 }
 
-func (s *Service) selectSignInIdentity(ctx context.Context, current *Principal, selectedBinding *string, organizationID *int64, portal *string) (*genidentity.SessionProfile, error) {
+// A nil selection is the initial login. An explicit empty selection always
+// requests the base identity, even when a single binding is available.
+func (s *Service) selectSignInIdentity(ctx context.Context, current *Principal, selection *genidentity.SelectSignInIdentityPayload) (*genidentity.SessionProfile, error) {
 	tenant := InteractiveTenant(ctx)
 	if !current.IsUnscopedLogin() && current.TenantID != tenant {
 		return nil, problem("forbidden")
@@ -120,9 +123,24 @@ func (s *Service) selectSignInIdentity(ctx context.Context, current *Principal, 
 	if err != nil {
 		return nil, safe(err)
 	}
+	if selection == nil {
+		selection = &genidentity.SelectSignInIdentityPayload{}
+		if !target.HasBaseRole {
+			options, err := s.signInBindings(ctx, tenant, subjectID, target.AccountID)
+			if err != nil {
+				return nil, err
+			}
+			if len(options) > 1 {
+				return s.sessionProfile(current), nil
+			}
+			if len(options) == 1 {
+				selection.IdentityBindingID = options[0].IdentityBindingID
+			}
+		}
+	}
 	var bindingID pgtype.UUID
-	if selectedBinding != nil {
-		if err = bindingID.Scan(*selectedBinding); err != nil || !bindingID.Valid {
+	if selection.IdentityBindingID != nil {
+		if err = bindingID.Scan(*selection.IdentityBindingID); err != nil || !bindingID.Valid {
 			return nil, problem("forbidden")
 		}
 	}
@@ -130,8 +148,8 @@ func (s *Service) selectSignInIdentity(ctx context.Context, current *Principal, 
 	if err != nil || next.SubjectID != current.SubjectID || next.LoginAccountID != current.LoginAccountID {
 		return nil, problem("forbidden")
 	}
-	if (organizationID != nil && *organizationID != next.ActingOrganization.OrganizationID) ||
-		(portal != nil && *portal != next.ActingOrganization.Portal) {
+	if (selection.ActingOrganizationID != nil && *selection.ActingOrganizationID != next.ActingOrganization.OrganizationID) ||
+		(selection.Portal != nil && *selection.Portal != next.ActingOrganization.Portal) {
 		if err := s.repo.q.SecurityAuditAppend(ctx, dbgen.SecurityAuditAppendParams{
 			TenantID: next.TenantID, AccountID: next.Account.ID,
 			Binding: next.IdentityBindingID, Action: "identity.context.switch", Outcome: "denied",

@@ -54,7 +54,6 @@ func (s *Service) contactEntries() []registry.Entry {
 	}, "channel", "destination", "verifiedAt")
 	list := readDefinition("identity.contact.list", "List verified contacts", "Read the current login account's verified recovery contacts.",
 		entity, "", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 2)}, "items"))
-	list.TransientResult, list.Tags = true, tags
 	start := identityWrite("identity.contact.start", "Send contact verification", "Queue a one-time contact verification challenge after reauthentication.",
 		"iam_contact_challenge", "", []string{"identity.contact.challenge.queued"}, contracts.Object(map[string]*contracts.Schema{
 			"proof": contracts.Str(64, 64), "channel": channel, "destination": contracts.Str(3, 254),
@@ -64,7 +63,8 @@ func (s *Service) contactEntries() []registry.Entry {
 		entity, "", []string{"identity.contact.verified"}, contracts.Object(map[string]*contracts.Schema{"code": contracts.ConfidentialField(contracts.Str(64, 64))}, "code"))
 	verify.Entities = []string{entity, "iam_contact_challenge"}
 	verify.Output = contracts.Object(map[string]*contracts.Schema{"channel": channel}, "channel")
-	for _, definition := range []*contracts.Definition{&start, &verify} {
+	for _, definition := range []*contracts.Definition{&list, &start, &verify} {
+		definition.Authorization = contracts.AuthorizationAuthenticated
 		definition.TransientResult, definition.Tags = true, tags
 	}
 	return []registry.Entry{

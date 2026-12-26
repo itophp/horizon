@@ -230,6 +230,7 @@ function occurrenceInput(
 
 export function useProtocolData(options: {
   application: ApplicationV3;
+  definitionDigest?: string;
   page: PageV3;
   occurrences: DataOccurrence[];
   providers: ProviderMap;
@@ -277,6 +278,7 @@ export function useProtocolData(options: {
         occurrence.key,
         occurrence.spec.provider,
         input,
+        options.definitionDigest,
         ...(listFilter?.invalid ? ["invalid-filters"] : []),
       ],
     };

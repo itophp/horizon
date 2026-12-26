@@ -80,7 +80,7 @@ xxh-baseline/
 | `./horizon-cli install` / `./horizon-cli tools` | 安装前端依赖 / 安装锁版本 sqlc 到 `.tools/bin`。 |
 | `./horizon-cli db-up` / `./horizon-cli db-down` | 起停本地 PostgreSQL。 |
 | `./horizon-cli migrate` / `./horizon-cli bootstrap` | 执行迁移 / 首次创建内置管理员与租户。 |
-| `./horizon-cli dev` / `./horizon-cli dev-api` | Vite 5173 / Go 8080（CLI 优先选择项目 Go 工具链）。 |
+| `./horizon-cli start` / `status` / `stop` | [管理后台开发服务](local-development.md#管理开发服务)，支持 `all`、`backend`、`frontend`。默认开启 Vite 和 Go API 热更新。 |
 | `./horizon-cli generate` | Workflow → Goa → sqlc → Orval → Runtime 与 Capability SDK → Prettier。 |
 | `./horizon-cli check-generated` | 重新生成后比对，防止手改生成代码。 |
 | `./horizon-cli format` / `format-check` / `lint` / `typecheck` | 格式、ESLint + `go vet`、`tsc --noEmit`。 |

@@ -98,34 +98,22 @@ func (s *Service) loginWithPassword(ctx context.Context, lookup dbgen.IAMUnscope
 	return s.completeInteractiveLogin(ctx, token, csrf, policy)
 }
 
-// Complete a verified login in the configured tenant when IAM can resolve its
-// authority. Keep the short-lived login session for invitation redemption or
-// selection between multiple organization identities.
+// Keep the short-lived login session for invitation redemption or selection
+// between multiple authorized bindings.
 func (s *Service) completeInteractiveLogin(ctx context.Context, token, csrf string, policy SecurityPolicy) (*genidentity.LoginResult, error) {
 	current, err := s.authenticateUnscopedLogin(ctx, tokenHash(token))
 	if err != nil {
 		return nil, err
 	}
-	profile, err := s.selectSignInIdentity(ctx, current, nil, nil, nil)
+	profile, err := s.selectSignInIdentity(ctx, current, nil)
 	if err != nil {
 		var denied *genidentity.IAMProblem
 		if !errors.As(err, &denied) || denied.Code != "forbidden" {
 			return nil, err
 		}
-		identities, err := s.signInIdentities(ctx, current)
-		if err != nil {
-			return nil, err
-		}
-		if len(identities) == 1 && identities[0].IdentityBindingID != nil {
-			profile, err = s.selectSignInIdentity(ctx, current, identities[0].IdentityBindingID, nil, nil)
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-	if profile == nil {
 		profile = s.sessionProfile(current)
-	} else {
+	}
+	if profile.Account != nil {
 		policy, err = s.policy(ctx, profile.TenantID)
 		if err != nil {
 			return nil, err

@@ -44,8 +44,14 @@ func backgroundCommand(child *exec.Cmd) (*exec.Cmd, error) {
 	}
 	cmd := exec.Command(binary, append([]string{"_supervise", child.Path}, child.Args[1:]...)...)
 	cmd.Dir, cmd.Env = child.Dir, child.Env
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP}
 	return cmd, nil
+}
+
+// A detached supervisor has no console to inherit. Suppress new consoles for
+// Vite, the watcher, the compiler and every replacement API, retaining stdio.
+func configureServiceChild(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
 
 // Joining the job before spawning the service makes every descendant inherit
@@ -78,6 +84,7 @@ func supervise(args []string) error {
 	}
 	assigned = true
 	cmd := exec.Command(args[0], args[1:]...)
+	configureServiceChild(cmd)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
 }

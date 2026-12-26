@@ -90,6 +90,7 @@ func (a *capabilityAdapter) Definitions(ctx context.Context, _ *gen.DefinitionsP
 		out = append(out, &gen.CapabilityContract{
 			Layer: &layer, Kind: &kind, Effect: &effect, Reads: definition.Reads, Writes: definition.Writes, RetrySafe: &retry,
 			AnonymousCallable: &anonymous,
+			Authorization:     string(definition.AuthorizationMode()),
 			Name:              definition.Name, Version: definition.Version, Title: definition.Title,
 			Description: definition.Description, Domain: definition.Domain, Entity: definition.Entity,
 			Permission: definition.Authority(), Risk: string(definition.Risk), Approval: string(definition.Approval),

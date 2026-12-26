@@ -470,20 +470,27 @@ func (q *Queries) RuntimeInitializeHead(ctx context.Context, arg RuntimeInitiali
 }
 
 const runtimePublishedDefinitions = `-- name: RuntimePublishedDefinitions :many
-SELECT h.application_id,h.plugin_id,h.revision,h.compatibility,v.version,v.definition,v.digest
+SELECT h.application_id,h.plugin_id,h.revision,h.compatibility,v.version,v.definition,v.digest,
+ h.proposal_version,v.source,v.base_digest,i.version_policy,i.version AS installed_version
 FROM runtime_application_heads h JOIN runtime_application_versions v
 ON v.tenant_id=h.tenant_id AND v.application_id=h.application_id AND v.version=h.published_version
+LEFT JOIN runtime_installations i ON i.tenant_id=h.tenant_id AND i.plugin_id=h.plugin_id
 WHERE h.tenant_id=$1 ORDER BY h.application_id
 `
 
 type RuntimePublishedDefinitionsRow struct {
-	ApplicationID string
-	PluginID      string
-	Revision      int64
-	Compatibility string
-	Version       string
-	Definition    []byte
-	Digest        string
+	ApplicationID    string
+	PluginID         string
+	Revision         int64
+	Compatibility    string
+	Version          string
+	Definition       []byte
+	Digest           string
+	ProposalVersion  string
+	Source           string
+	BaseDigest       string
+	VersionPolicy    pgtype.Text
+	InstalledVersion pgtype.Text
 }
 
 func (q *Queries) RuntimePublishedDefinitions(ctx context.Context, tenantID string) ([]RuntimePublishedDefinitionsRow, error) {
@@ -503,6 +510,11 @@ func (q *Queries) RuntimePublishedDefinitions(ctx context.Context, tenantID stri
 			&i.Version,
 			&i.Definition,
 			&i.Digest,
+			&i.ProposalVersion,
+			&i.Source,
+			&i.BaseDigest,
+			&i.VersionPolicy,
+			&i.InstalledVersion,
 		); err != nil {
 			return nil, err
 		}

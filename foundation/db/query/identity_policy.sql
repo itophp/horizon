@@ -53,7 +53,7 @@ WHERE tenant_id = $1 ORDER BY id DESC LIMIT 50;
 
 -- name: IAMPolicySearchContexts :many
 SELECT access.account_id, placement.username AS full_name, placement.username
-FROM iam_tenant_account_authority access
+FROM iam_active_account_subjects access
 JOIN iam_accounts placement ON placement.tenant_id = access.tenant_id AND placement.id = access.account_id
 WHERE access.tenant_id = sqlc.arg(tenant_id)
   AND strpos(lower(placement.username), lower(sqlc.arg(keyword)::text)) > 0

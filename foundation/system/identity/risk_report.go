@@ -41,6 +41,7 @@ var sensitiveManagementPermissions = []string{
 	"identity.role.create", "identity.role.update", "identity.role.delete",
 	"application.runtime.definition.publish", "application.runtime.definition.rollback",
 	"application.runtime.installation.install", "application.runtime.installation.uninstall", "application.runtime.installation.upgrade",
+	"application.runtime.installation.setVersionPolicy",
 	"application.runtime.application.enable", "application.runtime.application.disable",
 	"settings.draft.publish", "settings.schedule.create",
 }

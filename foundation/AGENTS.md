@@ -19,7 +19,7 @@
 ## 身份、安全与数据访问
 
 - 凭证或会话建立 Principal，认证传输检查 Origin 和 CSRF。客户端的租户、组织、部门、账号或 owner 字段只作为已授权范围内的业务输入。IAM 管主体、租户、凭证、授权和审计，业务归属由身份应用管理。见 [IAM 边界](../docs/iam-application-boundary.md)。
-- 身份服务在建立会话、处理请求和启动工作线程前校验插件策略组并绑定能力目录。冲突即失败，注册不授予权限。调用、临时授予、委托与恢复使用同一可信目录。按 [ADR 019](../docs/decisions/019-capability-permissions.md) 核对 `Authority()` 与策略组，未知权限默认拒绝。按[授权上下文](../docs/security.md#临时授权与角色合并)区分多角色允许范围的合并与临时授权中的显式拒绝。
+- 身份服务在建立会话、处理请求和启动工作线程前校验插件策略组并绑定能力目录。冲突即失败，注册不授予权限。仅 `authorized` 版本产生同名权限点，`Permission` 只作策略组。成员固有能力显式声明 `AuthorizationAuthenticated`，有效成员的基身份无需角色。调用、临时授予、委托与恢复使用同一可信目录。按 [ADR 019](../docs/decisions/019-capability-permissions.md) 核对 `Authority()` 与策略组，未知权限默认拒绝。按[授权上下文](../docs/security.md#临时授权与角色合并)区分多角色允许范围的合并与临时授权中的显式拒绝。
 - 授权检查和 SQL 范围同时生效，组织范围内的 ALL 仍限于可信组织。正式与临时授权分开，重建身份时重查当前权限。临时申请与最终批准分开记录，禁止自批、转授临时权限和超出审批人正式范围。
 - 审批、来源限制和重放由服务端确定。决策条件更新，重建申请人身份并重新授权，核对重复、过期、跨租户、撤权及已取消的运行。操作风险确认与业务人工审核分别建模。
 - 输入、响应、导出和日志按字段投影。调用输入只落 `Loggable` 白名单，审批接口只返回可公开参数。凭证、原始审批正文、敏感数据、隐含推理、SQL 与上游原始异常不得进入对外错误或追踪。按[安全约定](../docs/security.md)验证允许、拒绝、撤销和范围外 ID。
@@ -36,6 +36,6 @@
 
 ## Application Runtime
 
-`kernel/applicationruntime/` 定义协议，`system/applicationruntime/` 管理发布与投影。按[配置生命周期](../docs/application-runtime-database.md)区分部署贡献、安装修订、租户不可变版本和调用者可见范围。基本应用按平台清单与插件托管声明识别，业务应用升级不得覆盖已发布定制。检查新租户模板和存量升级两条路径。
+`kernel/applicationruntime/` 定义协议，`system/applicationruntime/` 管理发布与投影。按[配置生命周期](../docs/application-runtime-database.md)区分部署贡献、安装修订、租户不可变版本和调用者可见范围。基本应用按平台清单与插件托管声明识别，业务应用升级不得覆盖已发布定制或草稿。[应用版本策略](../docs/application-runtime-database.md#应用版本策略)检查正式权限，`latest` 另验升级权限。开发摘要仅限交互租户。升级时同步迁移新租户 provisioning 模板，检查新租户模板和存量升级两条路径。
 
 可信组件由注册契约解释，缓存随注册失效。Provider、创建、编辑和动作分别检查固定版本、授权与字段映射。页面不能扩大能力权限。批量组合核对独立事务、operationId、子幂等键及结果重放。`system-only` 与固定父能力的私有步骤分别校验。

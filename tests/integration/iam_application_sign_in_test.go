@@ -66,15 +66,16 @@ func TestIAMApplicationLoginKeepsSameNamedAccountsSeparate(t *testing.T) {
 		}, false)
 		checkStatus(t, login, 200)
 		profile := decodeBody[genidentity.LoginResult](t, login).Profile
-		if profile.Account != nil || profile.TenantID != "" {
-			t.Fatalf("registration conferred tenant access without an explicit role: %+v", profile)
-		}
+		checkRolelessMember(t, profile, "tenant-a", "same-user")
 		var accountID int64
 		if err := pool.QueryRow(t.Context(), `SELECT a.id FROM iam_accounts a
 			JOIN iam_login_accounts l ON l.id = a.login_account_id
 			JOIN identity_account_profiles p ON p.tenant_id = a.tenant_id AND p.account_id = a.id
 			WHERE a.tenant_id = 'tenant-a' AND p.display_name = $1 AND l.realm = $1`, id).Scan(&accountID); err != nil {
 			t.Fatalf("application namespace or account profile was not preserved: %v", err)
+		}
+		if profile.Account.ID != accountID {
+			t.Fatalf("%s login selected an account from a different application", id)
 		}
 		accounts = append(accounts, accountID)
 	}

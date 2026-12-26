@@ -36,8 +36,6 @@ var projectTasks = map[string]projectTask{
 	"tools":     fixed(project.installTools),
 	"build-cli": fixed(project.buildCLI),
 	"bootstrap": fixed(goTool("run", "../cmd/bootstrap")),
-	"dev":       fixed(rootTool("pnpm", "dev")),
-	"dev-api":   fixed(goTool("run", "../cmd/api")),
 	"db-up":     fixed(rootTool("docker", "compose", "up", "-d", "--wait")),
 	"db-down":   fixed(rootTool("docker", "compose", "stop")),
 	"migrate":   fixed(goTool("run", "../cmd/bootstrap")),
@@ -105,8 +103,7 @@ var projectTasks = map[string]projectTask{
 }
 
 func projectCommandNames(tasks map[string]projectTask) []string {
-	names := make([]string, 0, len(tasks)+1)
-	names = append(names, "init")
+	names := []string{"init", "start", "stop", "status"}
 	for name := range tasks {
 		names = append(names, name)
 	}

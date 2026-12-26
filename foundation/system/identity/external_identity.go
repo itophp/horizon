@@ -18,7 +18,7 @@ func (s *Service) externalIdentityEntries() []registry.Entry {
 	list := contracts.Definition{
 		Name: "identity.externalIdentity.list", Version: identityVersion, Title: "List external logins",
 		Description: "List providers associated with the current login account without disclosing external subject identifiers.",
-		Domain:      "identity", Entity: "external_identity", Layer: contracts.LayerAtomic, Executor: "go:identity.externalIdentity.list",
+		Domain:      "identity", Entity: "external_identity", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated, Executor: "go:identity.externalIdentity.list",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{"items": {Type: "array", Items: item}}, "items"),
 		Tags: []string{"identity", contracts.AuthenticatedActionTag}}
@@ -37,8 +37,8 @@ func (s *Service) externalIdentityEntries() []registry.Entry {
 		contracts.Object(map[string]*contracts.Schema{"confirm": {Type: "boolean"}}, "confirm"))
 	externalOnly.Output = contracts.Object(map[string]*contracts.Schema{"enabled": {Type: "boolean"}}, "enabled")
 	for _, definition := range []*contracts.Definition{&link, &unlink, &externalOnly} {
+		definition.Authorization = contracts.AuthorizationAuthenticated
 		definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
-
 	}
 	return []registry.Entry{
 		{Definition: list, Handler: contracts.Handler{Execute: s.listExternalIdentities}},

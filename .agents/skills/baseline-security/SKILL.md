@@ -14,6 +14,10 @@ description: "实现或审查 Horizon 身份、会话、账号和角色授权、
 3. 检查 Gateway、风险审批、服务内部权限与 SQL 谓词。列出列表、详情、搜索、聚合、导出、批量、关联选择、下载和后台任务各自的范围。工作身份不跨绑定合并。正式授权与临时授权分开，审批、撤销、期限和持久提权风险见[临时授权](../../../docs/decisions/003-temporary-access.md)。
 4. 例如开放通知发送，核对 `notification.send` 和受众授权，再查预览、受众列表和投递查询是否分别允许。不能直接授予 `notifications:send`。授予新范围、扩大公开或模型可见字段前核实用户决定。
 
+按 [ADR 019](../../../docs/decisions/019-capability-permissions.md) 逐版本校验访问方式。仅 `authorized` 版本生成能力权限点。已登录成员固有功能显式声明 `Authorization: contracts.AuthorizationAuthenticated`，不写入 grants 或会话权限列表。分别验证无角色基身份、绑定身份、撤权、停用、跨租户、访客和机器凭据。
+
+应用安装策略的固定操作要求正式 setVersionPolicy 权限，跟随部署还需正式 upgrade 权限。验证系统协调时覆盖跨租户、草稿、定制、依赖及活动引用保护，详见 [Runtime 安装版本策略](../../../docs/security.md#runtime-安装版本策略)。
+
 ## 按入口追加检查
 
 - **会话和公开端点**查 [IAM、机器凭据和外部认证](../../../docs/security.md#iam-上下文机器凭据与外部认证)及[匿名调用](../../../docs/security.md#匿名能力调用)。核对应用登录命名空间、租户、会话轮换、MFA、Origin、CSRF、Cookie、限流和失败响应。匿名访问声明公开理由及投影。健康端点不披露内部状态。

@@ -30,6 +30,9 @@ func backgroundCommand(cmd *exec.Cmd) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
+// Descendants stay in the service's process group so stop reaches them all.
+func configureServiceChild(*exec.Cmd) {}
+
 func processStamp(pid int) (string, error) {
 	if pid <= 1 {
 		return "", nil

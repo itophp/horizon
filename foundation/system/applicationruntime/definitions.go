@@ -16,6 +16,7 @@ import (
 	"horizon/internal/repository/dbgen"
 	"io"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -159,7 +160,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 			if m.isBasePlugin(app.Source) {
 				continue
 			}
-			if p.Can(app.Permission) || m.canManageSettingsDefinition(p, app, "application.runtime.definition.list") {
+			if p.Can(app.Permission) || m.canManageAuthenticatedDefinition(p, app, "application.runtime.definition.list") {
 				labelEn, labelZhCN := "", ""
 				for _, message := range app.Messages {
 					if message.Key == app.LabelKey {
@@ -192,7 +193,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		return contracts.Output{}, err
 	}
 	// The executing capability is the authority that reads the definition.
-	if !p.Can(app.Permission) && !m.canManageSettingsDefinition(p, app, "application.runtime.definition."+op) {
+	if !p.Can(app.Permission) && !m.canManageAuthenticatedDefinition(p, app, "application.runtime.definition."+op) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if version != head.PublishedVersion && !p.CanPermanent(proposalAuthority) && !p.CanPermanent(publishAuthority) {
@@ -358,18 +359,28 @@ func validateProposedPageLayouts(ctx context.Context, q *dbgen.Queries, tenantID
 	return ar.RequireCurrentPageLayouts(previous, candidate.Protocol)
 }
 
-// System Settings declares a signed-in audience so dictionary readers can
-// open its fields tab. Definition access still requires both permanent grants.
-func (m *Module) canManageSettingsDefinition(p *identity.Principal, app ar.ApplicationV2, permission string) bool {
-	return app.ID == "system-settings" && app.Source == "builtin:system-settings" &&
-		app.Permission == ar.AuthenticatedPermission &&
-		p.CanPermanent(permission) && p.CanPermanent("settings.workspace.read") &&
-		slices.ContainsFunc(m.contributions(), func(source ar.ApplicationV2) bool {
-			return source.ID == app.ID && source.Source == app.Source && source.Permission == app.Permission
-		})
+// A plugin's signed-in audience is not itself a grant to manage definitions.
+// System Settings still requires its separate permanent workspace permission.
+func (m *Module) canManageAuthenticatedDefinition(p *identity.Principal, app ar.ApplicationV2, permission string) bool {
+	if app.Permission != ar.AuthenticatedPermission || !p.IsAuthenticatedMember() || !p.CanPermanent(permission) {
+		return false
+	}
+	if strings.HasPrefix(app.Source, "builtin:") &&
+		!(app.ID == "system-settings" && app.Source == "builtin:system-settings" && p.CanPermanent("settings.workspace.read")) {
+		return false
+	}
+	return slices.ContainsFunc(m.contributions(), func(source ar.ApplicationV2) bool {
+		return source.ID == app.ID && source.Source == app.Source && source.PluginVersion == app.PluginVersion && source.Permission == app.Permission
+	})
 }
 
 func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *identity.Principal, app ar.ApplicationV2) (ar.ApplicationV2, error) {
+	return m.validateDefinition(ctx, q, p, app, false)
+}
+
+// Only the system reconciler may use an immutable deployment baseline without
+// a human designer. Executable references and tenant bindings are still checked.
+func (m *Module) validateDefinition(ctx context.Context, q *dbgen.Queries, p *identity.Principal, app ar.ApplicationV2, deployment bool) (ar.ApplicationV2, error) {
 	m.supplyPublishedImportTemplates(&app)
 	if app.Protocol == nil {
 		return app, contracts.Problem("schema_version_unsupported")
@@ -393,12 +404,9 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 			return app, contracts.Invalid("runtime_message_missing", "messages", "")
 		}
 	}
-	trustedAudience := slices.ContainsFunc(m.contributions(), func(source ar.ApplicationV2) bool {
-		return source.ID == app.ID && source.Source == app.Source &&
-			source.Permission == ar.AuthenticatedPermission
-	})
+	trustedAudience := m.declaredAudience(*app.Protocol)
 	canConfigure := func(permission string) bool {
-		return (trustedAudience && permission == ar.AuthenticatedPermission) || p.CanPermanent(permission)
+		return deployment || (trustedAudience && permission == ar.AuthenticatedPermission) || p.CanPermanent(permission)
 	}
 	if !canConfigure(app.Permission) || !canConfigure(app.Protocol.Permission) {
 		return app, contracts.Problem("forbidden")
@@ -406,10 +414,8 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	refs := ar.ProtocolCapabilityRefs(*app.Protocol)
 	for _, ref := range refs {
 		d, ok := m.Definitions[ref.Name+"@"+ref.Version]
-		authenticatedProvider := trustedAudience && d.ReadOnly && d.Permission == "" &&
-			slices.Contains(d.Tags, contracts.AuthenticatedProviderTag)
-		authenticatedAction := trustedAudience && isAuthenticatedAction(d)
-		if !ok || (!authenticatedProvider && !authenticatedAction && !isUploadParser(d) && !p.CanPermanent(d.Authority())) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
+		authenticated := trustedAudience && ar.CapabilityPermission(d) == ar.AuthenticatedPermission
+		if !ok || (!deployment && !authenticated && !isUploadParser(d) && !p.CanPermanent(d.Authority())) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
 			return app, contracts.Problem("forbidden")
 		}
 	}
@@ -433,17 +439,21 @@ func (m *Module) validateCandidate(ctx context.Context, q *dbgen.Queries, p *ide
 	}
 	for _, candidate := range result {
 		if candidate.ID == app.ID {
-			var agentRefs []string
-			for _, page := range candidate.Protocol.Pages {
-				agentRefs = append(agentRefs, ar.AIAgentReferences(page.Root)...)
-			}
-			if err := configuration.ValidateAgentReferences(ctx, q, p.TenantID, agentRefs); err != nil {
+			if err := validateDefinitionAgents(ctx, q, p.TenantID, candidate); err != nil {
 				return app, err
 			}
 			return candidate, nil
 		}
 	}
 	return app, contracts.Invalid("runtime_candidate_missing", "applicationId", "")
+}
+
+func validateDefinitionAgents(ctx context.Context, q *dbgen.Queries, tenant string, candidate ar.ApplicationV2) error {
+	var refs []string
+	for _, page := range candidate.Protocol.Pages {
+		refs = append(refs, ar.AIAgentReferences(page.Root)...)
+	}
+	return configuration.ValidateAgentReferences(ctx, q, tenant, refs)
 }
 
 // Assemble checks every definition it receives. Include the candidate's
@@ -510,7 +520,7 @@ func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op strin
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	if !p.CanPermanent(app.Permission) && !m.canManageSettingsDefinition(p, app, permission) {
+	if !p.CanPermanent(app.Permission) && !m.canManageAuthenticatedDefinition(p, app, permission) {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if op == "publish" || op == "rollback" {

@@ -19,7 +19,7 @@ func Entries() []registry.Entry {
 		Definition: contracts.Definition{
 			Name: "ai.conversation.delete", Version: "1.0.0", Title: "Delete an archived conversation",
 			Description: "Remove a settled archived conversation from its owner's AI workbench.",
-			Domain:      "ai", Entity: "ai_conversation", Layer: contracts.LayerAtomic,
+			Domain:      "ai", Entity: "ai_conversation", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated,
 			Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm, Effect: contracts.EffectIrreversible,
 			Executor:    "go:ai.conversation.delete",
 			Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+account+key"},

@@ -52,21 +52,21 @@ func (g *Gateway) available(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if d.Installation == "" {
 		return nil
 	}
-	var status string
+	var installed dbgen.RuntimeInstallationRow
 	if lock {
 		row, err := q.RuntimeInstallationReadLock(ctx, dbgen.RuntimeInstallationReadLockParams{TenantID: p.TenantID, PluginID: d.Installation})
 		if err != nil {
 			return contracts.Problem("unavailable")
 		}
-		status = row.Status
+		installed = dbgen.RuntimeInstallationRow(row)
 	} else {
 		row, err := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: d.Installation})
 		if err != nil {
 			return contracts.Problem("unavailable")
 		}
-		status = row.Status
+		installed = row
 	}
-	if status != "enabled" {
+	if installed.Status != "enabled" {
 		return contracts.Problem("unavailable")
 	}
 	if d.Application != "" {
@@ -75,7 +75,10 @@ func (g *Gateway) available(ctx context.Context, q *dbgen.Queries, p *identity.P
 			return contracts.Problem("unavailable")
 		}
 		head, e := q.RuntimeDefinitionHead(ctx, dbgen.RuntimeDefinitionHeadParams{TenantID: p.TenantID, ApplicationID: d.Application})
-		if e != nil || head.Compatibility != "compatible" || head.PublishedVersion == "" {
+		if e != nil || head.PublishedVersion == "" {
+			return contracts.Problem("unavailable")
+		}
+		if head.Compatibility != "compatible" && (g.developmentCompatible == nil || !g.developmentCompatible(p.TenantID, installed, head)) {
 			return contracts.Problem("unavailable")
 		}
 	}

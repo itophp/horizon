@@ -43,6 +43,7 @@ const installation = {
   revision: 3,
   digest: "current",
   previousVersion: "2.0.0",
+  versionPolicy: "fixed",
 };
 const candidates = ["2.0.0", "2.0.1", "2.0.2"].map((version) => ({
   pluginId,
@@ -68,6 +69,7 @@ const manageApplications = [
   "application.runtime.installation.enable",
   "application.runtime.installation.disable",
   "application.runtime.installation.upgrade",
+  "application.runtime.installation.setVersionPolicy",
   "application.runtime.installation.rollback",
   "application.runtime.installation.uninstall",
   "application.runtime.application.enable",
@@ -133,6 +135,7 @@ it("lists managed applications without tenant lifecycle or design commands", asy
         revision: 2,
         digest: "settings",
         previousVersion: "",
+        versionPolicy: "latest",
       },
     ],
     applications: [
@@ -246,7 +249,11 @@ it.each([
     expect(
       screen.getByRole("cell", { name: installed ? "2.0.1" : "—" }),
     ).toBeVisible();
-    expect(screen.queryByText(/2\.0\.[02]/)).toBeNull();
+    expect(
+      screen.getByRole("columnheader", { name: "Latest deployed" }),
+    ).toBeVisible();
+    expect(screen.getByRole("cell", { name: "2.0.2" })).toBeVisible();
+    expect(screen.queryByText("2.0.0")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Actions" }));
     expect(screen.getByRole("link", { name: "Design" })).toBeVisible();
     const menu = await screen.findByRole("menu");
@@ -328,6 +335,122 @@ it("offers only the lifecycle commands the account holds", async () => {
   // the design entry stay hidden without their own grants.
   expect(within(menu).getAllByRole("menuitem")).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "New application" })).toBeNull();
+});
+
+it.each([
+  ["fixed", "latest", "Follow the latest version", "2.0.2"],
+  ["latest", "fixed", "Pin current version", "2.0.1"],
+])(
+  "changes a shared package from %s to %s with a single revision-bound request",
+  async (current, next, action, target) => {
+    const policy = "application.runtime.installation.setVersionPolicy";
+    auth.permissions = [readApplications, policy];
+    if (next === "latest")
+      auth.permissions.push("application.runtime.installation.upgrade");
+    const shared = candidates.map((c) => ({
+      ...c,
+      applications: ["projects", "system-settings"],
+      labelKeys: { ...c.labelKeys, "system-settings": "governance:settings" },
+    }));
+    const catalog = (versionPolicy: string) => ({
+      candidates: shared,
+      items: [{ ...installation, versionPolicy }],
+      applications: [],
+    });
+    api.read
+      .mockResolvedValueOnce(catalog(current))
+      .mockResolvedValue(catalog(next));
+    api.execute.mockResolvedValue({ status: "succeeded" });
+    const user = userEvent.setup();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <InstallationsPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    await user.click(
+      (await screen.findAllByRole("button", { name: "Actions" }))[0],
+    );
+    await user.click(await screen.findByRole("menuitem", { name: action }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Projects · System settings")).toBeVisible();
+    expect(dialog.getByText(`Target version: ${target}`)).toBeVisible();
+    expect(api.execute).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole("button", { name: "Confirm" }));
+    expect(api.execute).toHaveBeenCalledTimes(1);
+    expect(api.execute).toHaveBeenCalledWith(
+      policy,
+      "1.0.0",
+      { pluginId, revision: 3, versionPolicy: next },
+      expect.any(String),
+      expect.any(String),
+    );
+    expect(
+      await screen.findAllByText(
+        next === "latest" ? "Follow latest" : "Fixed version",
+      ),
+    ).toHaveLength(2);
+  },
+);
+
+it("requires an upgrade grant to turn on automatic upgrades", async () => {
+  auth.permissions = [
+    readApplications,
+    "application.runtime.installation.setVersionPolicy",
+  ];
+  api.read.mockResolvedValue({
+    candidates,
+    items: [installation],
+    applications: [],
+  });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <InstallationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  expect(await screen.findByText("Fixed version")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
+});
+
+it("shows the blocked update reason and the active local definition in Chinese", async () => {
+  await changeLanguage("zh-CN", false);
+  auth.permissions = [readApplications];
+  api.read.mockResolvedValue({
+    candidates,
+    items: [
+      {
+        ...installation,
+        versionPolicy: "latest",
+        autoUpgradeError: "pending_proposal",
+        developmentDigest: "12345678c0de",
+      },
+    ],
+    applications: [],
+  });
+  render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <InstallationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  expect(await screen.findByText("自动跟随最新版")).toBeVisible();
+  expect(screen.getByText("本地开发版 · 12345678")).toBeVisible();
+  expect(
+    screen.getByText("自动更新受阻。请先在应用设计中处理待审核的草稿。"),
+  ).toBeVisible();
+  expect(screen.queryByText("有可用更新")).toBeNull();
+  expect(screen.queryByText("已是最新版")).toBeNull();
+  expect(screen.queryByRole("button", { name: "操作" })).toBeNull();
 });
 
 it("hides version changes when on the latest version and the previous version is unavailable", async () => {

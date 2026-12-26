@@ -6,6 +6,14 @@
 
 本轮使用现有 Capability Gateway、IAM/Policy、Plugin Manager、Eino ADK/Workflow、检查点、Outbox、TanStack Query、React Hook Form/Zod 和生成 SDK。没有新增依赖。Memory Center 继续沿用现有权限与渠道规则，不是定义或发布状态的事实源，其管理能力按 Gateway 权限和风险审批调用。
 
+## 应用版本策略
+
+首次使用执行 `./horizon-cli migrate`。安装表的 `version_policy` 由 [平台更新脚本](../deployment/database/runtime_version_policy.sql) 添加。策略以租户和安装包为单位。同包应用共用版本，保留各自启停状态。未选择策略的安装在普通 API 中固定，在 [`./horizon-cli start`](local-development.md#本地启动) 启动的开发 API 中，仅登录所用的租户默认跟随最新部署。显式选择优先，基本应用仍由平台托管。
+
+在应用管理选择 `fixed` 固定当前安装，选择 `latest` 立即尝试升级，后续启动由系统协调。候选来自当前部署，按数值比较三个版本段，只向上升级。数据库仍保存确定的包版本和四级配置版本。手动回退同时改为固定。策略修改经 `application.runtime.installation.setVersionPolicy@1.0.0`，携带安装修订与幂等键。自动升级沿用安装事务、依赖与活动引用检查、历史和 Outbox。草稿或租户定制阻止自动升级，需审核合并结果。升级受阻时部署仍须提供旧版才可运行原页面。
+
+开发 API 在启动时比对已登记的基线摘要和本次编译的声明。仅限选定租户跟随最新的部署定义，同号变更由进程内定义提供，页面和调用新鲜度校验共用新摘要。草稿、定制和启动时的在途引用受保护。应用管理显示本地摘要或阻塞原因。开发定义不进入正式版本表。交付前仍需提升部署版本并同步插件声明、初始化模板与生成物。
+
 ## 存储和版本
 
 历史迁移 `00028_runtime_definitions.sql` 引入部署快照、租户版本、当前指针和变更历史。快照与版本由数据库触发器禁止更新和删除；发布/候选指针在事务提交时检查同租户、同应用的版本引用。安装和应用启停继续使用已有表。当前建库和升级查[部署实际执行点](database-conventions.md)，不能只根据历史编号判断是否执行。

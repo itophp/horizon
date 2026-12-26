@@ -18,10 +18,12 @@ func (m *Module) designContracts(p *identity.Principal, in contracts.Input) (con
 	definitions := map[string]any{}
 	entities := map[string]bool{}
 	for _, d := range m.Definitions {
-		if !p.CanPermanent(d.Authority()) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
+		permission := ar.CapabilityPermission(d)
+		memberAccess := permission == ar.AuthenticatedPermission && p.IsAuthenticatedMember()
+		if (!memberAccess && !p.CanPermanent(d.Authority())) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
 			continue
 		}
-		definitions[d.Key()] = map[string]any{"name": d.Name, "version": d.Version, "entity": d.Entity, "permission": d.Permission, "readOnly": d.ReadOnly, "risk": d.Risk, "input": d.Input, "output": d.Output}
+		definitions[d.Key()] = map[string]any{"name": d.Name, "version": d.Version, "entity": d.Entity, "permission": permission, "readOnly": d.ReadOnly, "risk": d.Risk, "input": d.Input, "output": d.Output}
 		entities[d.Entity] = true
 		for _, entity := range d.Entities {
 			entities[entity] = true
@@ -55,7 +57,7 @@ func (m *Module) designContracts(p *identity.Principal, in contracts.Input) (con
 			items[name+"@2.0"] = map[string]any{"name": name, "version": "2.0", "source": "core", "configuration": "Runtime FieldV2"}
 		}
 		for _, app := range m.contributions() {
-			if !p.CanPermanent(app.Permission) {
+			if !p.CanPermanent(app.Permission) && !m.canManageAuthenticatedDefinition(p, app, "application.runtime.definition.contracts") {
 				continue
 			}
 			for _, component := range app.Components {

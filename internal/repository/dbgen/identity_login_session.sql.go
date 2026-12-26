@@ -115,10 +115,6 @@ WITH accepted AS (
 ))
         AND target.login_account_id = session.login_account_id AND target.tenant_id = $4
         AND target.membership_id = $5
-        AND ($3::uuid IS NOT NULL OR EXISTS (
-            SELECT 1 FROM iam_tenant_account_authority access
-            WHERE access.tenant_id = target.tenant_id AND access.account_id = target.account_id
-        ))
         AND ($3::uuid IS NULL OR EXISTS (
             SELECT 1 FROM iam_active_identity_bindings binding WHERE binding.id = $3
               AND binding.tenant_id = target.tenant_id AND binding.principal_id = target.principal_id

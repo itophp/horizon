@@ -67,16 +67,23 @@ func services(ctx context.Context, action string, args []string, out output) err
 		defer unlock()
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var problems []error
 	var commands map[string]serviceCommand
-	if action == "start" || action == "restart" {
+	starting := action == "start"
+	if starting {
 		pending := []string{}
 		for _, name := range selected {
 			p, err := readProcess(dir, name)
 			if err != nil {
 				return err
 			}
-			if action == "restart" || p.PID == 0 {
+			if p.PID == 0 {
 				pending = append(pending, name)
+			} else {
+				out.progress("  %s already running", name)
 			}
 		}
 		if len(pending) > 0 {
@@ -84,14 +91,16 @@ func services(ctx context.Context, action string, args []string, out output) err
 			if err != nil {
 				return fmt.Errorf("%s preflight failed; no services were stopped or started: %w", action, err)
 			}
+			var stop context.CancelFunc
+			ctx, stop = signal.NotifyContext(ctx, os.Interrupt)
+			defer stop()
+			if err := startPending(ctx, dir, pending, commands, timeout, out); err != nil {
+				problems = append(problems, err)
+			}
 		}
 	}
 
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	var problems []error
-	if action == "stop" || action == "restart" {
+	if action == "stop" {
 		for i := len(selected) - 1; i >= 0; i-- {
 			name := selected[i]
 			out.progress("Stopping %s…", name)
@@ -102,52 +111,33 @@ func services(ctx context.Context, action string, args []string, out output) err
 			}
 		}
 	}
-	starting := action == "start" || action == "restart"
-	failed := map[string]bool{}
-	if starting && len(problems) == 0 {
-		var stop context.CancelFunc
-		ctx, stop = signal.NotifyContext(ctx, os.Interrupt)
-		defer stop()
-		for _, name := range selected {
-			if ctx.Err() != nil {
-				problems = append(problems, ctx.Err())
-				break
-			}
-			command, pending := commands[name]
-			if !pending {
-				out.progress("  %s already running", name)
-				continue
-			}
-			started := time.Now()
-			if err = startService(ctx, dir, name, command, timeout, out); err != nil {
-				failed[name] = true
-				out.progress("%s %s failed after %s", out.style("31", "✗"), name, time.Since(started).Round(time.Millisecond))
-				problems = append(problems, fmt.Errorf("%s: %w", name, err))
-			} else {
-				out.success("%s HTTP ready · %s (%s)", name, probeURL(name, command.address), time.Since(started).Round(time.Millisecond))
-			}
-		}
-	}
 	states := make([]serviceState, 0, len(selected))
 	for _, name := range selected {
 		state := serviceState{Service: name, Status: "stopped", Log: filepath.Join(dir, name+".log")}
 		p, err := readProcess(dir, name)
+		if err == nil && p.PID != 0 {
+			state.Status, state.PID = "running", p.PID
+			state.address, state.started = p.Address, p.Started
+			if name == "backend" {
+				state.Status, err = backendStatus(dir)
+			}
+		}
 		switch {
 		case err != nil:
 			state.Status = "unknown"
 			problems = append(problems, fmt.Errorf("%s: %w", name, err))
 		case p.PID == 0:
-			if starting && !failed[name] && len(problems) == 0 {
+			if starting && len(problems) == 0 {
 				problems = append(problems, fmt.Errorf("%s stopped before startup completed; run ./horizon-cli logs %s", name, name))
 			}
+		case state.Status != "running":
+			state.http = "Unavailable"
 		default:
-			state.Status, state.PID = "running", p.PID
-			state.address, state.started = p.Address, p.Started
 			_, launched := commands[name]
 			switch {
-			case failed[name]:
+			case launched && len(problems) != 0:
 				state.http = "Unconfirmed"
-			case launched && len(problems) == 0:
+			case launched:
 				state.http = "Ready"
 			case p.Address != "" && (starting || !out.json && !out.piped):
 				state.http = "Ready"
@@ -164,6 +154,50 @@ func services(ctx context.Context, action string, args []string, out output) err
 		states = append(states, state)
 	}
 	return errors.Join(out.serviceTable(states, time.Since(begin), action), errors.Join(problems...))
+}
+
+// Roll back only services created by this invocation. An existing frontend
+// or backend belongs to the earlier start and keeps running.
+func startPending(ctx context.Context, dir string, pending []string, commands map[string]serviceCommand, timeout time.Duration, out output) error {
+	for i, name := range pending {
+		started := time.Now()
+		err := ctx.Err()
+		if err == nil {
+			err = startService(ctx, dir, name, commands[name], timeout, out)
+		}
+		if err != nil {
+			out.progress("%s %s failed after %s", out.style("31", "✗"), name, time.Since(started).Round(time.Millisecond))
+			result := fmt.Errorf("%s: %w", name, err)
+			for j := i - 1; j >= 0; j-- {
+				result = errors.Join(result, stopService(dir, pending[j]))
+			}
+			return result
+		}
+	}
+	return nil
+}
+
+func backendStatus(dir string) (string, error) {
+	if _, err := os.Stat(filepath.Join(dir, "api-ready")); err == nil {
+		return "running", nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	if _, err := os.Stat(filepath.Join(dir, "api-build-failed")); err == nil {
+		return "build_failed", nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	return "starting", nil
+}
+
+func clearBackendFiles(dir string) error {
+	return errors.Join(
+		removeDevFile(filepath.Join(dir, "api-ready")),
+		removeDevFile(filepath.Join(dir, "api-build-failed")),
+		removeDevFile(devExecutable(dir, 0)),
+		removeDevFile(devExecutable(dir, 1)),
+	)
 }
 
 func repositoryRoot() (string, error) {
@@ -210,6 +244,11 @@ func startService(ctx context.Context, dir, name string, service serviceCommand,
 	out.progress("Starting %s on %s…", name, service.address)
 	if err := checkListener(service.address); err != nil {
 		return err
+	}
+	if name == "backend" {
+		if err := clearBackendFiles(dir); err != nil {
+			return err
+		}
 	}
 	cmd, err := backgroundCommand(service.cmd)
 	if err != nil {
@@ -285,6 +324,11 @@ func stopService(dir, name string) error {
 	}
 	if p.PID != 0 {
 		if err = terminateProcess(p); err != nil {
+			return err
+		}
+	}
+	if name == "backend" {
+		if err := clearBackendFiles(dir); err != nil {
 			return err
 		}
 	}

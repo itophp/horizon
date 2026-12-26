@@ -161,8 +161,19 @@
   "applications": "Applications",
   "applicationsHint": "View all applications, upgrade policies and settings.",
   "maintenance": "Updates and removal",
+  "installedVersion": "Current version",
+  "deployedVersion": "Latest deployed",
+  "developmentVersion": "Local preview · {{digest}}",
+  "versionPolicy": {
+    "fixed": "Fixed version",
+    "latest": "Follow latest",
+    "fixedHint": "Keep this package at its current version. Future updates will require a manual upgrade.",
+    "latestHint": "Check for a compatible upgrade now and on each deployment. This applies to every application in the package.",
+    "rollbackHint": "Rolling back also pins the package to the previous version.",
+    "blocked": "Automatic update blocked. {{reason}}"
+  },
   "platformManaged": "Platform upgrades · Cannot uninstall",
-  "canUninstall": "{{upgrade}} · Can uninstall",
+  "canUninstall": "{{policy}} · Can uninstall",
   "versionUnavailable": "Installed version unavailable",
   "tenantManaged": "Tenant-created",
   "manualUpgrade": "Up to date",
@@ -205,6 +216,8 @@
     "uninstalled": "Uninstalled"
   },
   "installationActions": {
+    "latest": "Follow the latest version",
+    "fixed": "Pin current version",
     "install": "Install",
     "enable": "Enable",
     "disable": "Disable",
@@ -215,6 +228,9 @@
   },
   "compatibilityIssues": {
     "compatible": "Compatible",
+    "customized": "Review and merge tenant changes in the designer.",
+    "pending_proposal": "Review the pending draft in the designer.",
+    "incompatible": "The application is incompatible with this deployment.",
     "candidate_unavailable": "This version is not included in the deployment",
     "dependency_unavailable": "A required plugin is unavailable",
     "active_references": "An active task or approval still references this deployment"

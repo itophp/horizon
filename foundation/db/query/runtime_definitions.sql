@@ -30,9 +30,11 @@ SELECT version,parent_version,digest,source,created_by,created_at FROM runtime_a
 WHERE tenant_id=$1 AND application_id=$2 ORDER BY created_at DESC,version DESC LIMIT 100;
 
 -- name: RuntimePublishedDefinitions :many
-SELECT h.application_id,h.plugin_id,h.revision,h.compatibility,v.version,v.definition,v.digest
+SELECT h.application_id,h.plugin_id,h.revision,h.compatibility,v.version,v.definition,v.digest,
+ h.proposal_version,v.source,v.base_digest,i.version_policy,i.version AS installed_version
 FROM runtime_application_heads h JOIN runtime_application_versions v
 ON v.tenant_id=h.tenant_id AND v.application_id=h.application_id AND v.version=h.published_version
+LEFT JOIN runtime_installations i ON i.tenant_id=h.tenant_id AND i.plugin_id=h.plugin_id
 WHERE h.tenant_id=$1 ORDER BY h.application_id;
 
 -- name: RuntimeDefinitionPropose :execrows

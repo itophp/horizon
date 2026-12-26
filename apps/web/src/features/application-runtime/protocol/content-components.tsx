@@ -1,4 +1,5 @@
 import { EmptyDescription } from "@/components/ui/empty";
+import { runtimeAllows } from "./permission";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -270,7 +271,7 @@ export function ActionControl({
   const [busy, setBusy] = useState(false);
   const operationKey = useRef<string | null>(null);
   if (
-    (action.permission && !permissions.includes(action.permission)) ||
+    !runtimeAllows(permissions, action.permission) ||
     !check(action.visible, record)
   )
     return null;

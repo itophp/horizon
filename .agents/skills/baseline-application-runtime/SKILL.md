@@ -9,6 +9,10 @@ description: "定位 Horizon 应用或页面的真实路由、版本、Provider�
 
 CLI 展示当前部署编译候选。对照 `deployment/register.go`、插件构造、应用版本、页面定义、`apps/web/src/app/router/router.tsx` 和实际 Web 插件。先确认是 Runtime、专用组件还是原生路由。例如项目页面由 Go 贡献，Web 插件还负责翻译和权限标签。在线状态另查租户安装、已发布快照与当前用户权限。
 
+固有功能按 [ADR 019](../../../docs/decisions/019-capability-permissions.md) 核对应用、页面、Provider 与动作。用显式成员能力声明和 `authenticated` 受众，无角色成员不依赖普通权限列表。受权动作继续按精确版本的能力名投影并通过 Gateway 验权。
+
+核对 [应用版本策略](../../../docs/application-runtime-database.md#应用版本策略) 时区分部署候选、租户实际安装、已发布版本和 [`./horizon-cli start`](../../../docs/local-development.md#本地启动) 启动的开发 API 进程内摘要。开发模式同号改动不会发布正式版本，验证授权和旧请求失效时使用页面实际摘要。
+
 先读 [Runtime 开发规范](../../../docs/application-runtime-development.md)、[数据库版本实施记录](../../../docs/application-runtime-database.md)及目标目录 AGENTS。业务贡献在 [applications](../../../applications/AGENTS.md)，底座协议、授权投影和装配见 [foundation](../../../foundation/AGENTS.md)，渲染和可信组件见 [apps/web](../../../apps/web/AGENTS.md)。通过 baseline-feature-development 路由其余涉及层。
 
 1. 检查已有能力、实体、应用贡献及授权环境中的当前已发布定义。按[页面组合规则](../../../docs/application-feature-standards.md#页面布局与组件)核对目标路由、Schema 与受影响区域，优先复用 ApplicationRuntime 和已有组件。若需混合页面或完全自定义页面，先说明缺口和自定义范围，获得用户明确授权后才能实施。无数据库访问时区分离线定义与实际租户版本。

@@ -3,12 +3,14 @@
 package tests
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"horizon/deployment"
+	gencap "horizon/foundation/gen/capability"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/system/identity"
 )
@@ -75,6 +77,9 @@ func TestSingleOrganizationProvisionedWithTenant(t *testing.T) {
 	selected := administrator.request(t, "POST", "/api/auth/identity", map[string]any{"tenantId": "tenant-owner-cli"}, true)
 	checkStatus(t, selected, 200)
 	profile := decodeBody[genidentity.SessionProfile](t, selected)
+	if profile.Account == nil || !profile.Account.IsAdmin || len(profile.Permissions) == 0 {
+		t.Fatal("tenant administrator did not retain catalog access")
+	}
 	administrator.csrf = profile.CsrfToken
 	checkIAMInvocation(t, administrator.invoke(t, "identity.review.list", map[string]any{}, true))
 	checkIAMInvocation(t, administrator.invoke(t, "identity.review.start", map[string]any{}, true))
@@ -96,9 +101,35 @@ func TestSingleOrganizationProvisionedWithTenant(t *testing.T) {
 	if updated["fullName"] != "Updated tenant reader" || updated["email"] != "reader@example.test" {
 		t.Fatalf("profile update did not return application data: %+v", updated)
 	}
-	reader := loginIAM(t, deploymentForTenant(handler, "tenant-owner-cli"), "tenant-base-reader")
+	reader := loginTenantIAM(t, handler, "tenant-base-reader", "tenant-owner-cli")
 	contextInput := map[string]any{"tenantId": "tenant-owner-cli"}
-	checkStatus(t, reader.request(t, "POST", "/api/auth/identity", contextInput, true), 403)
+	checkBase := func() {
+		t.Helper()
+		me := reader.request(t, "GET", "/api/auth/me", nil, false)
+		checkStatus(t, me, 200)
+		member := decodeBody[genidentity.SessionProfile](t, me)
+		checkRolelessMember(t, &member, "tenant-owner-cli", "tenant-base-reader")
+		catalog := decodeBody[[]*gencap.CapabilityContract](t, reader.request(t, "GET", "/api/capabilities", nil, false))
+		found := false
+		for _, d := range catalog {
+			switch d.Name {
+			case "identity.loginAssociation.list":
+				found = true
+				if d.Authorization != "authenticated" || d.Permission != "" {
+					t.Fatal("member capability requires a grant in the HTTP catalog")
+				}
+			case "identity.accounts.read", "identity.binding.record", "application.runtime.catalog.reconcile":
+				t.Fatalf("unexpected capability in member catalog: %s", d.Name)
+			}
+		}
+		if !found {
+			t.Fatal("member capability missing in the HTTP catalog")
+		}
+		checkSucceeded(t, reader.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "personal-preferences"}, true))
+		checkIAMInvocation(t, reader.invoke(t, "identity.loginAssociation.list", map[string]any{}, true))
+		checkStatus(t, reader.invoke(t, "identity.accounts.read", map[string]any{}, true), 403)
+	}
+	checkBase()
 	role := invoke("identity.role.create", map[string]any{
 		"name": "Tenant reader", "code": "tenant-base-reader", "description": "", "status": "active",
 		"grants": []map[string]any{{"permission": "identity.accounts.read", "effect": "allow", "scope": "OWN"}},
@@ -110,14 +141,28 @@ func TestSingleOrganizationProvisionedWithTenant(t *testing.T) {
 	checkStatus(t, entered, 200)
 	reader.csrf = decodeBody[genidentity.SessionProfile](t, entered).CsrfToken
 	checkIAMInvocation(t, reader.invoke(t, "identity.accounts.read", map[string]any{}, true))
+	granted := decodeBody[[]*gencap.CapabilityContract](t, reader.request(t, "GET", "/api/capabilities", nil, false))
+	if !slices.ContainsFunc(granted, func(d *gencap.CapabilityContract) bool {
+		return d.Name == "identity.accounts.read" && d.Authorization == "authorized" && d.Permission == d.Name
+	}) {
+		t.Fatal("role grant was missing from the HTTP catalog")
+	}
 	invoke("identity.roleGrant.revoke", grant)
-	checkStatus(t, reader.invoke(t, "identity.accounts.read", map[string]any{}, true), 403)
+	checkBase()
 	inviter := loginTenantIAM(t, handler, "owner-admin", "tenant-owner-new")
 	invitation := checkIAMInvocation(t, inviter.invoke(t, "identity.membership.invite", map[string]any{"username": "tenant-base-reader"}, true))
 	reader = loginIAM(t, deploymentForTenant(handler, "tenant-owner-new"), "tenant-base-reader")
 	join := reader.request(t, "POST", "/api/auth/invitation", map[string]any{"code": invitation["code"]}, true)
 	checkStatus(t, join, 204)
-	checkStatus(t, reader.request(t, "POST", "/api/auth/identity", map[string]any{"tenantId": "tenant-owner-new"}, true), 403)
+	joined := reader.request(t, "POST", "/api/auth/identity", contextInput, true)
+	checkStatus(t, joined, 200)
+	member := decodeBody[genidentity.SessionProfile](t, joined)
+	checkRolelessMember(t, &member, "tenant-owner-new", "tenant-base-reader")
+	if member.Account.ID == int64(testAccount["id"].(float64)) {
+		t.Fatal("invitation reused the account from another tenant")
+	}
+	reader.csrf = member.CsrfToken
+	checkStatus(t, reader.invoke(t, "identity.accounts.read", map[string]any{}, true), 403)
 	machine := invoke("identity.machine.create", map[string]any{
 		"kind": "service", "name": "Tenant service", "password": "TestOnly!2026Secure",
 		"grants": []map[string]any{{"permission": "example.record.create", "effect": "allow", "scope": "OWN"}},

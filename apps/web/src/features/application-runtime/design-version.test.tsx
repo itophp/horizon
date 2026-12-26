@@ -59,6 +59,7 @@ it("publishes only the exact version reviewed before a background definition ref
             revision: 1,
             digest: "d",
             previousVersion: "",
+            versionPolicy: "fixed",
           },
         },
   );

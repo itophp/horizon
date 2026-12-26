@@ -133,6 +133,7 @@ it("opens design for the application selected from its row", async () => {
             revision: 2,
             digest: "d",
             previousVersion: "",
+            versionPolicy: "fixed",
           },
         };
       case "application.runtime.definition.validate":

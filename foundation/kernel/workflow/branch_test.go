@@ -18,7 +18,7 @@ func branchCatalog() *registry.Registry {
 			output = contracts.Object(map[string]*contracts.Schema{"decision": {Type: "string", Enum: []string{"approve", "reject"}}}, "decision")
 		}
 		read := name == "read"
-		definition := contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1", Entity: "order", ReadOnly: read, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil), Output: output}
+		definition := contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1", Entity: "order", Authorization: contracts.AuthorizationAuthenticated, ReadOnly: read, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil), Output: output}
 		if !read {
 			definition.Idempotency.Required = true
 			definition.SuccessEvents = []string{"order.updated"}

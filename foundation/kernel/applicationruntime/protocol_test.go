@@ -105,6 +105,40 @@ func TestValidAppPasses(t *testing.T) {
 	}
 }
 
+func TestAuthenticatedPluginBindsOnlyDeclaredProviders(t *testing.T) {
+	app := validApp()
+	app.Permission = ar.AuthenticatedPermission
+	app.Pages[0].Permission = app.Permission
+	app.Providers[0].KeyField = "id"
+	app.Providers[0].Permission = ar.AuthenticatedPermission
+	wrapper := ar.ApplicationV2{
+		Protocol: &app, ID: app.ID, Version: app.Version, Source: app.Source,
+		SchemaVersion: app.SchemaVersion, RuntimeCompatibility: app.RuntimeCompatibility,
+		Permission: app.Permission, Route: app.Route, LabelKey: app.LabelKey,
+	}
+	d := contracts.Definition{
+		Name: "test.capability", Version: "1.0.0", ReadOnly: true,
+		Authorization: contracts.AuthorizationAuthenticated, Tags: []string{contracts.AuthenticatedProviderTag},
+		Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 10)}, "id"),
+	}
+	assemble := func() ([]ar.ApplicationV2, error) {
+		return ar.Assemble([]ar.ApplicationV2{wrapper}, nil, []contracts.Definition{d})
+	}
+	apps, err := assemble()
+	if err != nil || apps[0].Protocol.Providers[0].Permission != ar.AuthenticatedPermission {
+		t.Fatalf("member provider was not bound: %v, %v", apps, err)
+	}
+	d.Authorization = ""
+	if _, err = assemble(); err == nil {
+		t.Fatal("provider tag alone exposed an undeclared capability")
+	}
+	d.Permission = "test:read"
+	apps, err = assemble()
+	if err != nil || apps[0].Protocol.Providers[0].Permission != d.Name {
+		t.Fatalf("page overrode the provider's own grant: %v, %v", apps, err)
+	}
+}
+
 func TestRejectsWrongSchemaVersion(t *testing.T) {
 	app := validApp()
 	app.SchemaVersion = "2.0"

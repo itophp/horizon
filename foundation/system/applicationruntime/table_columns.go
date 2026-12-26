@@ -102,6 +102,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 		var handler contracts.Handler
 		switch name {
 		case tableColumnsRead:
+			d.Authorization = contracts.AuthorizationAuthenticated
 			d.Title, d.Description = "Read table columns", "Read the global and current account column configurations for an accessible Runtime table."
 			d.ReadOnly, d.TransientResult = true, true
 			d.Reads = []string{tableColumnsEntity}
@@ -127,6 +128,8 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 			if global {
 				d.Title, d.Description = "Manage global table columns", "Save a workspace-wide column configuration for a Runtime table."
 				d.Permission = "applications:manage"
+			} else {
+				d.Authorization = contracts.AuthorizationAuthenticated
 			}
 			props["revision"] = revision
 			props["hidden"] = contracts.Array(contracts.Str(1, 80), 0, 100)
@@ -140,6 +143,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 				return m.saveTableColumns(ctx, dbgen.New(tx), in, global)
 			}
 		case tableColumnsSuggest:
+			d.Authorization = contracts.AuthorizationAuthenticated
 			d.Title, d.Description = "Draft an AI column", "Suggest column settings from a description and the accessible table's field definitions without reading records or saving changes."
 			d.Layer, d.Kind, d.ReadOnly, d.TransientResult = contracts.LayerOrchestration, contracts.KindExternal, true, true
 			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
@@ -153,6 +157,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 			}, "suggestions")
 			handler.Execute = m.suggestTableColumn
 		case tableColumnsGenerate:
+			d.Authorization = contracts.AuthorizationAuthenticated
 			d.Title, d.Description = "Generate a table column", "Analyze authorized records together using a published Agent. Supply either recordId or recordIds."
 			d.Layer, d.Kind, d.ReadOnly, d.TransientResult = contracts.LayerOrchestration, contracts.KindExternal, true, true
 			d.Reads = []string{tableColumnsEntity}

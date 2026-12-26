@@ -1,14 +1,17 @@
 import { PageHeading } from "@/components/shared/page-heading";
-import { Link, useNavigate } from "react-router";
-import { PenLine, Plus, Settings2 } from "lucide-react";
+import { useNavigate } from "react-router";
+import { Plus, Settings2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "@/api/client/request";
-import { runtimeRead, runtimeExecute } from "@/lib/capabilities";
+import {
+  InstallationActions,
+  InstallationDialog,
+  type InstallationChoice,
+} from "./installation-actions";
+import { runtimeRead } from "@/lib/capabilities";
 import {
   runtimeInstallationCatalogSchema,
-  runtimeCompatibilityReportSchema,
   type RuntimeCandidate,
   type RuntimeApplicationState,
   type RuntimeInstallation,
@@ -16,7 +19,6 @@ import {
 import { useSession } from "@/features/identity/auth";
 import {
   DataTable,
-  RowActions,
   EditorDialog,
   ErrorBanner,
   EmptyState,
@@ -28,7 +30,9 @@ import { Card } from "@/components/ui/card";
 import { SettingsConfigPanel } from "@/features/governance/settings";
 import "./runtime.css";
 
-type CandidateGroup = {
+export type CandidateGroup = {
+  currentAvailable: boolean;
+  upgradeAvailable: boolean;
   id: number;
   pluginId: string;
   applicationId: string;
@@ -58,17 +62,11 @@ function latestCandidate(candidates: RuntimeCandidate[]) {
 export function InstallationsPage() {
   const { t, i18n } = useTranslation("runtime");
   const session = useSession();
-  const client = useQueryClient();
   const navigate = useNavigate();
   // Permission points are capabilities: each lifecycle command is granted on
   // its own, so a row offers exactly the commands the account holds.
   const granted = (capability: string) =>
     session.permissions.includes(capability);
-  const installationCommand = (action: string) =>
-    granted(`application.runtime.installation.${action}`);
-  const applicationCommand = (action: string) =>
-    granted(`application.runtime.application.${action}`);
-  const canDesign = granted("application.runtime.definition.propose");
   const key = [
     "runtime-installations",
     session.tenantId,
@@ -85,17 +83,7 @@ export function InstallationsPage() {
     enabled: granted("application.runtime.installation.list"),
     retry: false,
   });
-  const [choice, setChoice] = useState<{
-    pluginId: string;
-    version?: string;
-    installation?: RuntimeInstallation;
-    action: string;
-    affected: string;
-    applicationId?: string;
-  }>();
-  const [error, setError] = useState<unknown>();
-  const [pending, setPending] = useState(false);
-  const [issues, setIssues] = useState<string[]>();
+  const [choice, setChoice] = useState<InstallationChoice>();
   const [editing, setEditing] = useState<string>();
   const isChinese = i18n.resolvedLanguage === "zh-CN";
   const rows = useMemo<CandidateGroup[]>(() => {
@@ -127,6 +115,11 @@ export function InstallationsPage() {
         pluginId,
         applicationId,
         latest,
+        currentAvailable: !!current,
+        upgradeAvailable:
+          !!latest &&
+          !!installation &&
+          compareVersions(latest.version, installation.version) > 0,
         candidates: versions,
         state,
         installation,
@@ -150,11 +143,27 @@ export function InstallationsPage() {
     },
     {
       id: "version",
-      header: t("version"),
-      cell: (row) =>
-        row.installation?.status === "uninstalled"
-          ? "—"
-          : (row.installation?.version ?? "—"),
+      header: t("installedVersion"),
+      cell: ({ installation }) => {
+        if (!installation || installation.status === "uninstalled") return "—";
+        return (
+          <div className="grid gap-1">
+            <span>{installation.version}</span>
+            {installation.developmentDigest && (
+              <span className="text-xs text-muted-foreground">
+                {t("developmentVersion", {
+                  digest: installation.developmentDigest.slice(0, 8),
+                })}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      id: "deployedVersion",
+      header: t("deployedVersion"),
+      cell: ({ latest }) => latest?.version ?? "—",
     },
     {
       id: "status",
@@ -172,27 +181,46 @@ export function InstallationsPage() {
     {
       id: "maintenance",
       header: t("maintenance"),
-      cell: ({ latest, installation, state, candidates }) => {
-        if (latest?.base) return t("platformManaged");
-        if (!latest)
-          return t(
-            state?.tenantCreated ? "tenantManaged" : "versionUnavailable",
-          );
+      cell: ({
+        latest,
+        installation,
+        state,
+        currentAvailable,
+        upgradeAvailable,
+      }) => {
+        if (state?.tenantCreated) return t("tenantManaged");
         if (!installation || installation.status === "uninstalled")
           return t("installationStates.uninstalled");
-        if (
-          !candidates.some(
-            (candidate) => candidate.version === installation.version,
-          )
-        )
-          return t("versionUnavailable");
+        const policy = t(`versionPolicy.${installation.versionPolicy}`);
         const upgrade =
-          compareVersions(latest.version, installation.version) > 0
-            ? t("upgradeAvailable")
-            : t("manualUpgrade");
-        return installationCommand("uninstall")
-          ? t("canUninstall", { upgrade })
-          : upgrade;
+          !latest || !currentAvailable
+            ? t("versionUnavailable")
+            : upgradeAvailable
+              ? t("upgradeAvailable")
+              : t("manualUpgrade");
+        return (
+          <div className="grid gap-1">
+            <span>
+              {latest?.base
+                ? t("platformManaged")
+                : currentAvailable &&
+                    granted("application.runtime.installation.uninstall")
+                  ? t("canUninstall", { policy })
+                  : policy}
+            </span>
+            {installation.autoUpgradeError ? (
+              <span className="max-w-xs text-xs whitespace-normal text-destructive">
+                {t("versionPolicy.blocked", {
+                  reason: t(
+                    `compatibilityIssues.${installation.autoUpgradeError}`,
+                  ),
+                })}
+              </span>
+            ) : !latest?.base ? (
+              <span className="text-xs text-muted-foreground">{upgrade}</span>
+            ) : null}
+          </div>
+        );
       },
     },
     {
@@ -216,122 +244,9 @@ export function InstallationsPage() {
     {
       id: "actions",
       header: t("actions"),
-      cell: (row) => {
-        const { pluginId, candidates, installation } = row;
-        const { latest } = row;
-        if (latest?.base || (!latest && !row.state?.tenantCreated)) return null;
-        const installed = installation && installation.status !== "uninstalled";
-        const currentAvailable = candidates.some(
-          (candidate) => candidate.version === installation?.version,
-        );
-        const command = (
-          action: string,
-          version?: string,
-          applicationId?: string,
-        ) => {
-          const name = t(
-            `installationActions.${action.replace("application.", "")}`,
-          );
-          return {
-            label: applicationId ? `${row.label}: ${name}` : name,
-            danger: action === "uninstall",
-            icon: <Settings2 size={14} />,
-            onClick: () => {
-              setChoice({
-                affected: rows
-                  .filter(
-                    (other) =>
-                      other.pluginId === pluginId &&
-                      (!applicationId || applicationId === other.applicationId),
-                  )
-                  .map((other) => other.label)
-                  .join(" · "),
-                pluginId,
-                installation,
-                action,
-                version,
-                applicationId,
-              });
-              setError(undefined);
-              setIssues(undefined);
-            },
-          };
-        };
-        type RowCommand = ReturnType<typeof command>;
-        // A command is offered only together with the grant it submits.
-        const whenGranted = (
-          allowed: boolean,
-          item: RowCommand,
-        ): RowCommand[] => (allowed ? [item] : []);
-        const actions: RowCommand[] = !latest
-          ? []
-          : installed
-            ? [
-                ...whenGranted(
-                  installationCommand("check"),
-                  command("check", latest.version),
-                ),
-                ...whenGranted(
-                  compareVersions(latest.version, installation.version) > 0 &&
-                    installationCommand("upgrade"),
-                  command("upgrade", latest.version),
-                ),
-                ...whenGranted(
-                  installationCommand("rollback") &&
-                    candidates.some(
-                      (candidate) =>
-                        candidate.version === installation.previousVersion,
-                    ),
-                  command("rollback", installation.previousVersion),
-                ),
-              ]
-            : whenGranted(
-                installationCommand("install"),
-                command("install", latest.version),
-              );
-        const designLink = canDesign && (
-          <Link
-            className="design-row-link"
-            to={`/applications/design/${encodeURIComponent(row.applicationId)}`}
-          >
-            <PenLine size={13} />
-            {t("design.action")}
-          </Link>
-        );
-        if (installed && currentAvailable) {
-          const enabled = installation.status === "enabled";
-          actions.unshift(
-            ...whenGranted(
-              installationCommand(enabled ? "disable" : "enable"),
-              command(enabled ? "disable" : "enable"),
-            ),
-            ...whenGranted(
-              installationCommand("uninstall"),
-              command("uninstall"),
-            ),
-          );
-        }
-        if (installed && (currentAvailable || !latest)) {
-          const app = row.state;
-          if (app) {
-            const action = app.enabled
-              ? "application.disable"
-              : "application.enable";
-            actions.push(
-              ...whenGranted(
-                applicationCommand(app.enabled ? "disable" : "enable"),
-                command(action, undefined, app.applicationId),
-              ),
-            );
-          }
-        }
-        return designLink || actions.length ? (
-          <div className="design-row-actions">
-            {designLink}
-            {actions.length > 0 && <RowActions actions={actions} />}
-          </div>
-        ) : null;
-      },
+      cell: (row) => (
+        <InstallationActions row={row} rows={rows} onChoose={setChoice} />
+      ),
     },
   ];
   return (
@@ -389,94 +304,12 @@ export function InstallationsPage() {
           />
         </EditorDialog>
       )}
-      <EditorDialog
-        open={!!choice}
-        onOpenChange={(open) => {
-          if (!open && !pending) setChoice(undefined);
-        }}
-        title={
-          choice
-            ? t(
-                `installationActions.${choice.action.replace("application.", "")}`,
-              )
-            : t("applications")
-        }
-        description={t("installationHint")}
-      >
-        {choice && (
-          <>
-            <p>{choice.affected}</p>
-            {choice.version && (
-              <p>
-                {t("installationTargetVersion", { version: choice.version })}
-              </p>
-            )}
-            {error !== undefined && <ErrorBanner error={error} />}
-            {issues && (
-              <ul>
-                {issues.map((issue) => (
-                  <li key={issue}>{t(`compatibilityIssues.${issue}`)}</li>
-                ))}
-              </ul>
-            )}
-            <Button
-              type="button"
-              disabled={pending}
-              onClick={async () => {
-                setPending(true);
-                setError(undefined);
-                try {
-                  const input = {
-                    pluginId: choice.pluginId,
-                    ...(choice.applicationId
-                      ? { applicationId: choice.applicationId }
-                      : {}),
-                    ...(choice.version ? { version: choice.version } : {}),
-                    ...(choice.installation && choice.action !== "check"
-                      ? { revision: choice.installation.revision }
-                      : {}),
-                  };
-                  if (choice.action === "check") {
-                    const report = runtimeCompatibilityReportSchema.parse(
-                      await runtimeRead(
-                        "application.runtime.installation.check",
-                        input,
-                      ),
-                    );
-                    setIssues(
-                      report.issues.length ? report.issues : ["compatible"],
-                    );
-                  } else {
-                    const result = await runtimeExecute(
-                      choice.applicationId
-                        ? `application.runtime.${choice.action}`
-                        : `application.runtime.installation.${choice.action}`,
-                      "1.0.0",
-                      input,
-                      crypto.randomUUID(),
-                      crypto.randomUUID(),
-                    );
-                    if (result.status !== "succeeded")
-                      throw ApiError.fromResult(result);
-                    await client.invalidateQueries({
-                      predicate: (query) =>
-                        typeof query.queryKey[0] === "string" &&
-                        query.queryKey[0].startsWith("runtime"),
-                    });
-                    setChoice(undefined);
-                  }
-                } catch (error) {
-                  setError(error);
-                } finally {
-                  setPending(false);
-                }
-              }}
-            >
-              {t("confirm")}
-            </Button>
-          </>
-        )}
-      </EditorDialog>
+      {choice && (
+        <InstallationDialog
+          choice={choice}
+          onClose={() => setChoice(undefined)}
+        />
+      )}
     </>
   );
 }

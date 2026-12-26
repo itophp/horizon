@@ -1,4 +1,5 @@
 import { Alert } from "@/components/ui/alert";
+import { runtimeAllows } from "./permission";
 import {
   createContext,
   useCallback,
@@ -175,11 +176,8 @@ export function ProtocolPage({
     () =>
       new Map(
         application.providers
-          .filter(
-            (provider) =>
-              !provider.permission ||
-              provider.permission === "authenticated" ||
-              session.permissions.includes(provider.permission),
+          .filter((provider) =>
+            runtimeAllows(session.permissions, provider.permission),
           )
           .map((provider) => [provider.id, provider]),
       ),
@@ -233,6 +231,7 @@ export function ProtocolPage({
   );
   const data = useProtocolData({
     application,
+    definitionDigest: invocation?.definitionDigest,
     page,
     occurrences,
     providers,
@@ -241,10 +240,7 @@ export function ProtocolPage({
   });
 
   const permissionAllowed =
-    allowed ??
-    (page.permission === "" ||
-      page.permission === "authenticated" ||
-      session.permissions.includes(page.permission));
+    allowed ?? runtimeAllows(session.permissions, page.permission);
   const dataIndex = useMemo(() => {
     const result: Record<string, unknown> = {};
     for (const occurrence of occurrences) {

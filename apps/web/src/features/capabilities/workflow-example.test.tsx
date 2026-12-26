@@ -61,6 +61,7 @@ const contracts: CapabilityContract[] = [
     domain: "orchestration",
     entity: "orchestration_checkpoint",
     permission: "orchestration.workflow.run",
+    authorization: "authorized",
     risk: "high",
     approval: "confirm",
     idempotent: true,

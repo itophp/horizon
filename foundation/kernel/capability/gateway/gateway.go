@@ -63,6 +63,9 @@ type Request struct {
 
 // Options wires the gateway.
 type Options struct {
+	// DevelopmentCompatible recognizes an active, compiled local definition.
+	DevelopmentCompatible func(string, dbgen.RuntimeInstallationRow, dbgen.RuntimeDefinitionHeadRow) bool
+
 	RuntimeCheck   func(context.Context, *contracts.RuntimeReference, contracts.Definition, *dbgen.Queries) error
 	Registry       *registry.Registry
 	Identity       *identity.Service
@@ -79,6 +82,8 @@ type ObservationSink interface{ Submit(canonical.Envelope) }
 
 // Gateway executes capabilities.
 type Gateway struct {
+	developmentCompatible func(string, dbgen.RuntimeInstallationRow, dbgen.RuntimeDefinitionHeadRow) bool
+
 	workflowPlans  WorkflowPlanRuntime
 	runtimeCheck   func(context.Context, *contracts.RuntimeReference, contracts.Definition, *dbgen.Queries) error
 	registry       *registry.Registry
@@ -99,7 +104,8 @@ func New(options Options) *Gateway {
 		now = time.Now
 	}
 	return &Gateway{
-		registry: options.Registry, runtimeCheck: options.RuntimeCheck, identity: options.Identity, pool: options.Pool,
+		developmentCompatible: options.DevelopmentCompatible,
+		registry:              options.Registry, runtimeCheck: options.RuntimeCheck, identity: options.Identity, pool: options.Pool,
 		approvals: options.Approvals, approvalCipher: options.ApprovalCipher,
 		audit: options.Audit, events: options.Events, now: now, observations: options.Observations,
 	}
@@ -767,8 +773,12 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 		organizationScoped        bool
 	}
 	availability := map[availabilityKey]bool{}
+	member := p.IsAuthenticatedMember()
 	out := []contracts.Definition{}
 	for _, d := range definitions {
+		if d.Authorization == contracts.AuthorizationAuthenticated && !member {
+			continue
+		}
 		if disabled[d.Entity] || (agent && !g.allowsAgent(p, caller, d)) {
 			continue
 		}

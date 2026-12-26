@@ -62,7 +62,7 @@ func TestAuthenticatedActionsRequireTrustedBuiltInAudience(t *testing.T) {
 		ID: app.ID, Source: app.Source, Permission: app.Permission,
 	})
 	allowed := contracts.Definition{
-		Name: "example.personal.update", Version: "1.0.0", Tags: []string{contracts.AuthenticatedActionTag},
+		Name: "example.personal.update", Version: "1.0.0", Authorization: contracts.AuthorizationAuthenticated, Tags: []string{contracts.AuthenticatedActionTag},
 	}
 	untagged := contracts.Definition{Name: "example.other.update", Version: "1.0.0"}
 	module.Definitions[allowed.Key()] = allowed
@@ -75,5 +75,54 @@ func TestAuthenticatedActionsRequireTrustedBuiltInAudience(t *testing.T) {
 	app.Source = "tenant:preferences"
 	if module.allowedEventTargets(reader, app)[allowed.Key()] {
 		t.Fatal("a tenant-owned application received a built-in action")
+	}
+}
+
+func TestAuthenticatedPluginProjectsMemberCommandsWithoutGrants(t *testing.T) {
+	member, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 8}, "tenant", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := widgetApplication()
+	app.Source, app.Protocol.Source = "test.plugin", "test.plugin"
+	app.Permission, app.Protocol.Permission = ar.AuthenticatedPermission, ar.AuthenticatedPermission
+	page := &app.Protocol.Pages[0]
+	page.Permission = ar.AuthenticatedPermission
+	app.Protocol.Providers[0].Permission = ar.AuthenticatedPermission
+	app.Protocol.Navigation = []ar.Navigation{{PageID: page.ID}, {PageID: "widget.admin"}}
+	read := contracts.Definition{
+		Name: "widget.task.list", Version: "1.0.0", ReadOnly: true,
+		Authorization: contracts.AuthorizationAuthenticated, Tags: []string{contracts.AuthenticatedProviderTag},
+	}
+	create := contracts.Definition{
+		Name: "widget.task.create", Version: "1.0.0", Authorization: contracts.AuthorizationAuthenticated,
+		Tags: []string{contracts.AuthenticatedActionTag}, Input: contracts.Object(map[string]*contracts.Schema{"name": contracts.Str(1, 50)}),
+	}
+	edit := contracts.Definition{Name: "widget.task.update", Version: "1.0.0", Permission: "widget:write"}
+	module := Module{Applications: []ar.ApplicationV2{app}, Definitions: map[string]contracts.Definition{
+		read.Key(): read, create.Key(): create, edit.Key(): edit,
+	}}
+	page.Root.Layout.Children[0].Component.Events = []ar.EventBinding{
+		{Event: "add", Action: "invoke", Target: create.Key()},
+		{Event: "edit", Action: "invoke", Target: edit.Key()},
+	}
+	got := module.projectProtocol(*app.Protocol, member)
+	if len(got.Pages) != 1 || len(got.Navigation) != 1 || len(got.Providers) != 1 || got.Providers[0].ID != "widget-list" {
+		t.Fatalf("member projection included restricted routes or data: %+v", got)
+	}
+	component := got.Pages[0].Root.Layout.Children[0].Component
+	if len(component.Events) != 1 || component.Events[0].Target != create.Key() {
+		t.Fatalf("unexpected member event targets: %+v", component.Events)
+	}
+	form := ar.AIForms(component)["create"]
+	if form.Create.Permission != ar.AuthenticatedPermission || form.Create.Capability.Name != create.Name || form.Edit.Capability.Name != "" {
+		t.Fatalf("incorrect form command projection: %+v", form)
+	}
+	visitor, err := identity.Current(identity.WithAnonymousPrincipal(t.Context()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(module.projectProtocol(*app.Protocol, visitor).Pages) != 0 {
+		t.Fatal("member page exposed to an anonymous caller")
 	}
 }

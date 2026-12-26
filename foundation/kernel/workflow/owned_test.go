@@ -17,7 +17,8 @@ func TestOwnedResultRejectsUncoveredAndIncompatibleBranch(t *testing.T) {
 		return registry.Entry{
 			Definition: contracts.Definition{
 				Name: name, Version: "1", Layer: contracts.LayerAtomic, Entity: "record", ReadOnly: true,
-				Input: contracts.Object(nil), Output: output, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
+				Authorization: contracts.AuthorizationAuthenticated,
+				Input:         contracts.Object(nil), Output: output, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
 			},
 			Handler: contracts.Handler{Execute: func(context.Context, contracts.Input) (contracts.Output, error) {
 				return contracts.Output{}, nil

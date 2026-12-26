@@ -161,12 +161,23 @@
   "applications": "应用管理",
   "applicationsHint": "查看所有应用及其升级方式，管理应用专属配置。",
   "maintenance": "升级与卸载",
+  "installedVersion": "当前版本",
+  "deployedVersion": "部署最新版",
+  "developmentVersion": "本地开发版 · {{digest}}",
+  "versionPolicy": {
+    "fixed": "固定版本",
+    "latest": "自动跟随最新版",
+    "fixedHint": "将整个应用包固定在当前版本，后续需要手动升级。",
+    "latestHint": "确认后立即检查并升级到兼容的最新版。后续部署会自动检查更新，策略对包内全部应用生效。",
+    "rollbackHint": "回退后，整个应用包将固定在上一版本。",
+    "blocked": "自动更新受阻。{{reason}}"
+  },
   "platformManaged": "随平台升级 · 不可卸载",
-  "canUninstall": "{{upgrade}} · 可卸载",
+  "canUninstall": "{{policy}} · 可卸载",
   "versionUnavailable": "已安装版本不可用",
   "tenantManaged": "租户创建",
   "manualUpgrade": "已是最新版",
-  "upgradeAvailable": "可手动升级",
+  "upgradeAvailable": "有可用更新",
   "configuration": "应用配置",
   "configure": "配置",
   "configurationRestricted": "无查看权限",
@@ -205,6 +216,8 @@
     "uninstalled": "未安装"
   },
   "installationActions": {
+    "latest": "自动跟随最新版",
+    "fixed": "固定当前版本",
     "install": "安装",
     "enable": "启用",
     "disable": "停用",
@@ -215,6 +228,9 @@
   },
   "compatibilityIssues": {
     "compatible": "兼容检查通过",
+    "customized": "请在应用设计中审查并合并租户定制。",
+    "pending_proposal": "请先在应用设计中处理待审核的草稿。",
+    "incompatible": "应用定义与当前部署不兼容。",
     "candidate_unavailable": "部署包不包含此版本",
     "dependency_unavailable": "依赖插件不可用",
     "active_references": "仍有活动任务或审批引用此部署"

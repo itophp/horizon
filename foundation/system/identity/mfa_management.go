@@ -22,6 +22,7 @@ func (s *Service) mfaManagementEntries() []registry.Entry {
 		"password": contracts.Str(1, 128), "operation": {Type: "string", Enum: []string{"renewRecoveryCodes", "disable", "verifyContact", "replace"}},
 		"code": contracts.ConfidentialField(contracts.Str(6, 6)), "recoveryCode": contracts.Str(32, 32),
 	}, "password", "operation")
+	reauth.Authorization = contracts.AuthorizationAuthenticated
 	reauth.TransientResult, reauth.Tags = true, tags
 	entries := []registry.Entry{{Definition: reauth, Handler: contracts.Handler{Execute: s.mfaManagementProof}}}
 	for _, operation := range []string{"renewRecoveryCodes", "disable"} {
@@ -32,6 +33,7 @@ func (s *Service) mfaManagementEntries() []registry.Entry {
 				"proof": contracts.Str(64, 64),
 			}, "proof"))
 		definition.Entities = []string{"totp_credential", "mfa_recovery_code"}
+		definition.Authorization = contracts.AuthorizationAuthenticated
 		definition.TransientResult, definition.Tags = true, tags
 		definition.Output = contracts.Object(map[string]*contracts.Schema{
 			"enabled": {Type: "boolean"}, "recoveryCodes": contracts.Array(contracts.Str(32, 32), 0, 10),

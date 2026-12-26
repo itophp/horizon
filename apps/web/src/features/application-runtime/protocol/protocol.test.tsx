@@ -589,6 +589,101 @@ it("binds component events to protocol data variables", async () => {
   expect(input).toHaveValue("Ali");
 });
 
+it("refreshes the provider cache on a new definition digest without discarding local input", async () => {
+  const provider = vi
+    .fn()
+    .mockResolvedValue({ items: [{ id: 1, name: "Alice" }] });
+  api.read.mockImplementation((name: string, ...args: unknown[]) =>
+    name === "application.runtime.tableColumns.read"
+      ? {
+          canManageGlobal: false,
+          canGenerate: false,
+          canSuggest: false,
+          global: { revision: 0, hidden: [], columns: [] },
+          personal: { revision: 0, hidden: [], columns: [] },
+        }
+      : provider(name, ...args),
+  );
+  const client = new QueryClient();
+  const view = (definitionDigest: string) => (
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/protocol"]}>
+          <ProtocolPage
+            application={application}
+            page={page}
+            allowed
+            invocation={{
+              applicationId: application.id,
+              applicationVersion: "1.0.0.0",
+              installationRevision: 1,
+              metadataVersion: "a".repeat(64),
+              pageId: page.id,
+              definitionDigest,
+            }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </I18nextProvider>
+  );
+  const { rerender } = render(view("1".repeat(64)));
+  expect(await screen.findByText("Alice")).toBeVisible();
+  await userEvent.setup().type(screen.getByRole("textbox"), "Ali");
+  await waitFor(() =>
+    expect(provider).toHaveBeenLastCalledWith(
+      "test.account.list",
+      { search: "Ali" },
+      expect.any(AbortSignal),
+      "1.0.1",
+    ),
+  );
+  provider.mockResolvedValue({ items: [{ id: 1, name: "Alison" }] });
+  rerender(view("2".repeat(64)));
+  expect(await screen.findByText("Alison")).toBeVisible();
+  expect(screen.getByRole("textbox")).toHaveValue("Ali");
+});
+
+it("shows authenticated providers and heading actions without a matching IAM grant", async () => {
+  const memberPage = structuredClone(page);
+  memberPage.permission = "authenticated";
+  memberPage.root.layout!.children![1] = {
+    type: "component",
+    component: {
+      id: "member-heading",
+      kind: "page-heading",
+      version: "1.0",
+      props: {
+        titleKey: "runtime:applications",
+        actions: [
+          {
+            labelKey: "runtime:refresh",
+            permission: "authenticated",
+            href: "/mine",
+          },
+          {
+            labelKey: "runtime:total",
+            permission: "test.admin.manage",
+            href: "/admin",
+          },
+        ],
+      },
+      events: [],
+    },
+  };
+  mount(false, memberPage, {
+    ...application,
+    permission: "authenticated",
+    pages: [memberPage],
+    providers: [{ ...accountProvider, permission: "authenticated" }],
+  });
+  expect(await screen.findByText("Alice")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Refresh" })).toHaveAttribute(
+    "href",
+    "/mine",
+  );
+  expect(document.querySelector('a[href="/admin"]')).toBeNull();
+});
+
 it("invokes declared capabilities through protocol event bindings", async () => {
   const user = userEvent.setup();
   mount();

@@ -99,7 +99,7 @@ func TestStartupPreflightPreservesPreviousRun(t *testing.T) {
 	t.Setenv("DATABASE_URL", "invalid-secret")
 	t.Setenv("REDIS_URL", "")
 	var stdout, stderr bytes.Buffer
-	err := services(t.Context(), "restart", []string{"backend"}, output{stdout: &stdout, stderr: &stderr, json: true})
+	err := services(t.Context(), "start", []string{"backend"}, output{stdout: &stdout, stderr: &stderr, json: true})
 	if err == nil || !strings.Contains(err.Error(), "no services were stopped") || !strings.Contains(err.Error(), "DATABASE_URL") || strings.Contains(err.Error(), "invalid-secret") || strings.Contains(err.Error(), "stale") || stdout.Len() != 0 || stderr.Len() != 0 {
 		t.Fatalf("preflight: %v, %q, %q", err, stdout.String(), stderr.String())
 	}
@@ -134,7 +134,7 @@ func TestServiceTimeoutFlag(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"--timeout"}, {"--timeout", "0"}, {"--timeout=-3s"}, {"--timeout", "invalid"}} {
-		if _, _, err := serviceTargets("restart", args); err == nil {
+		if _, _, err := serviceTargets("start", args); err == nil {
 			t.Fatalf("invalid timeout: %v", args)
 		}
 	}

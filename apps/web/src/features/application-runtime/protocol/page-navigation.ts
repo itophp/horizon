@@ -2,6 +2,7 @@ import { matchRoutes } from "react-router";
 import type { TFunction } from "i18next";
 import type { PageBreadcrumb } from "@/components/shared/page-heading";
 import type { ApplicationV3, PageV3, ProtocolNode } from "./types";
+import { runtimeAllows } from "./permission";
 
 export function runtimePageParents(
   application: ApplicationV3,
@@ -24,9 +25,7 @@ export function runtimePageParents(
     if (
       parent &&
       parent.id !== page.id &&
-      (!parent.permission ||
-        parent.permission === "authenticated" ||
-        permissions.includes(parent.permission))
+      runtimeAllows(permissions, parent.permission)
     ) {
       parents.push({ label: t(parent.titleKey), to });
     }

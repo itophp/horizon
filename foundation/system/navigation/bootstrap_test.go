@@ -17,12 +17,17 @@ func TestNavigationVersionsPreserveManagementGrant(t *testing.T) {
 		t.Fatal(r.Err())
 	}
 	management, ok := r.Resolve("navigation.menu.read", version)
-	if !ok || management.Definition.Authority() != "navigation.menu.read" {
+	if !ok || management.Definition.AuthorizationMode() != contracts.AuthorizationAuthorized || management.Definition.Authority() != "navigation.menu.read" {
 		t.Fatalf("management grant changed: %+v", management.Definition)
 	}
 	startup, ok := r.Resolve("navigation.menu.read", BootstrapVersion)
-	if !ok || startup.Definition.Authority() != "" || startup.Definition.AllowsOrigin(contracts.OriginAgent) || startup.Definition.AllowsAnonymous() {
+	if !ok || startup.Definition.AuthorizationMode() != contracts.AuthorizationAuthenticated || startup.Definition.Authority() != "" ||
+		startup.Definition.AllowsOrigin(contracts.OriginAgent) || startup.Definition.AllowsAnonymous() {
 		t.Fatalf("unexpected startup authority: %+v", startup.Definition)
+	}
+	member := &identity.Principal{TenantID: "current", Account: &genidentity.AccountRecord{ID: 1}}
+	if !member.MayInvoke(startup.Definition) || member.MayInvoke(management.Definition) {
+		t.Fatal("a member without grants must only have access to the bootstrap version")
 	}
 	if found := r.DiscoverAutomated(contracts.Caller{Grants: []string{"navigation.menu.read"}}); len(found) != 1 || found[0].Version != version {
 		t.Fatalf("original management capability should still be discoverable: %+v", found)

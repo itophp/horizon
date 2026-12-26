@@ -11,7 +11,7 @@ func testCatalog() *registry.Registry {
 	entries := []registry.Entry{}
 	for _, name := range []string{"read", "write"} {
 		read := name == "read"
-		d := contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1", Entity: "order", ReadOnly: read, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil)}
+		d := contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1", Entity: "order", Authorization: contracts.AuthorizationAuthenticated, ReadOnly: read, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil)}
 		if !read {
 			d.Idempotency.Required = true
 			d.SuccessEvents = []string{"order.updated"}

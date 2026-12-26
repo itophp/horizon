@@ -829,6 +829,7 @@
       "setExpiry": "Set Expiry",
       "setSecurity": "Set Security",
       "setStatus": "Set Status",
+      "setVersionPolicy": "Set Version Policy",
       "simulate": "Simulate",
       "sources": "Sources",
       "start": "Start",

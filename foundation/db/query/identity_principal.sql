@@ -58,9 +58,7 @@ SELECT principal.id, principal.kind, principal.status, principal.display_name, p
         FROM iam_sessions session
         JOIN iam_active_account_subjects active ON active.tenant_id = session.tenant_id AND active.account_id = session.account_id
         WHERE session.tenant_id = sqlc.arg(tenant_id) AND active.principal_id = principal.id AND session.expires_at > now()
-            AND (EXISTS (SELECT 1 FROM iam_tenant_account_authority access
-                WHERE session.identity_binding_id IS NULL AND access.tenant_id = session.tenant_id AND access.account_id = session.account_id)
-                OR EXISTS (
+            AND (session.identity_binding_id IS NULL OR EXISTS (
                     SELECT 1 FROM iam_active_identity_bindings binding
                     JOIN iam_context_role_grants grant_row ON grant_row.tenant_id = binding.tenant_id
                         AND grant_row.principal_id = binding.principal_id AND grant_row.identity_binding_id = binding.id

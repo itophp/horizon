@@ -2,13 +2,15 @@
 
 先读[根规则](../AGENTS.md)和目标文件沿途的 AGENTS.md。按实际改动选下表的一行或几行。业务功能从 [baseline-feature-development](../.agents/skills/baseline-feature-development/SKILL.md) 进入，文案、排障、规则维护和单层修复可直接进入对应专项。已确认的需求沿用，新增业务决定和受限操作按[决策与授权](../AGENTS.md#决策与授权)办理。
 
+成员固有能力按 [ADR 019](decisions/019-capability-permissions.md) 逐版本声明。核对 CLI 的 `Authorization`、插件权限引用、基身份准入和 Runtime 投影。角色授权编辑器只处理受权能力。变更后运行 `test-security`，验证无角色的有效成员、失效成员、权限撤销与匿名入口。
+
 ## 根据任务选择
 
 [agent-policy.json](agent-policy.json) 的 `tasks` 登记候选 Skill、规则、工具和门禁。`gates` 映射 CLI 命令名，不携带执行参数或授权。按[测试矩阵](testing.md)决定时机和参数，`e2e-changed` 只用于 `--dry-run` 映射。`generated` 和 `fast` 会重新生成文件，先核对[写入范围](development-rules.md#执行检查)。CLI 行的验证项用于改动命令本身。只读查询无须启停服务。
 
 | 任务 | 重点框架/工具与职责 | 使用的 Skill | 读取的目录规则 | 必要验证 |
 |---|---|---|---|---|
-| 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 用 `--jsonl` 逐条筛选目录，用 `get` 按版本读取定义，用 `schema` 查类型结构。检测本地环境，管理 Go/Vite 进程，用 `status` 和 `logs` 排障 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 多版本筛选、字段投影、JSON/JSONL/表格、启动/重启/停止、HTTP 就绪、外部进程隔离与日志脱敏 |
+| 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 用 `--jsonl` 逐条筛选目录，用 `get` 按版本读取定义，用 `schema` 查类型结构。检测本地环境，管理 Go/Vite 后台热更新，用 `status` 和 `logs` 排障 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 多版本筛选、字段投影、JSON/JSONL/表格、start/status/stop、热更新、HTTP 就绪、外部进程隔离与日志脱敏 |
 | 新功能、业务行为调整 | 先还原入口、角色、状态与副作用，记录复用和缺口 | baseline-feature-development | [应用](../applications/AGENTS.md)、[工作流](agent-workflow.md) | 按影响选下列专项，代码阶段验收跑 `ci-fast` |
 | 独立动作、能力复用、审批或事件 | 版本、Gateway、事务、Outbox 与消费者 | baseline-capability-composition，涉及权限加 baseline-security | [能力拆分](capability-composition.md)、[调用实例](capability-invocation-walkthrough.md) | 版本、允许与拒绝、幂等、状态、事件发布和消费分别核实 |
 | Workflow、Graph、ADK、执行方案 | 默认执行、节点依赖、等待、恢复、版本与 Binding | baseline-capability-composition | [执行方式](agent-workflow.md#能力与执行方案开发闭环)、[编排](orchestration-plan.md) | `check-workflows`、生成一致性、真实引擎的失败与恢复 |
@@ -27,6 +29,8 @@
 | 规则、Skill、项目文档 | 清单、元数据、链接、指令链和真实任务 | baseline-quality-gates，维护 Skill 时配合 skill-creator | [文档](AGENTS.md)、[Skill](../.agents/skills/AGENTS.md) | `check-rules`、[场景复核](testing.md#规则场景复核)和适用的作者校验 |
 
 ## 定位实际入口
+
+本地开发使用 [`./horizon-cli start`](local-development.md#管理开发服务) 在后台启动热更新。核对浏览器实际版本时区分 CLI 离线定义、租户发布指针和本地开发摘要。验证重载时覆盖编译失败后旧服务可用、修复后新进程就绪、前端刷新和 `stop` 清理。
 
 - [部署装配](builtin-plugins.md)决定编译候选。以 `applications/projects/plugin.go`、`runtime_v3.go` 和 Web 的 `features/projects/plugin.tsx` 追踪已注册应用。租户实际页面还需核对安装、发布快照和当前授权。
 - 模板、条件路由、发起与单据同步查[审批中心规则](../applications/approval/AGENTS.md)。连接、企微控件映射与签名回调查[企业微信规则](../applications/wecom/AGENTS.md)。跨应用排查从[渠道接口](../applications/approval/port/channel.go)和[部署装配](../deployment/register.go)追踪调用。

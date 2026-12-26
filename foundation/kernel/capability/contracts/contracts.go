@@ -124,12 +124,12 @@ type Definition struct {
 	// eligibility policy declared by the owning module, and the key a plugin
 	// manifest must reference. It is never the grant a caller holds; the
 	// grantable permission point of a capability is its own name, see
-	// Authority. Empty means the capability is gated by other means (tags,
-	// bindings, caller scope) and needs no grant.
-	Permission  string
-	Risk        Risk
-	Approval    Approval
-	Idempotency Idempotency
+	// Authority. Inherent member access requires an explicit Authorization.
+	Permission    string
+	Authorization Authorization `json:",omitempty"`
+	Risk          Risk
+	Approval      Approval
+	Idempotency   Idempotency
 	// SuccessEvents must be produced by the executor in Output.Events. They are
 	// declared so the registry can validate and so UI/tooling can show the
 	// closed loop before the capability ever runs.
@@ -347,6 +347,7 @@ func (d Definition) Validate() error {
 // so a failed startup or a failed check says which capability to fix.
 func (d Definition) Problems() []string {
 	var out []string
+	out = append(out, d.authorizationProblems()...)
 	out = append(out, d.taxonomyProblems()...)
 	out = append(out, d.workflowExecutorProblems()...)
 	if len(d.SecureInputFields) > 0 && !d.validSecureInput() {
