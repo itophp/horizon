@@ -14,7 +14,7 @@
     "build": "tsc --noEmit && vite build",
     "format": "prettier --write . --ignore-path ../../.prettierignore",
     "format:check": "prettier --check . --ignore-path ../../.prettierignore",
-    "generate": "orval --config orval.config.ts",
+    "generate": "orval --config orval.config.ts && node scripts/generate-approval-icons.mjs",
     "test:e2e": "playwright test",
     "i18n:check": "node ../../scripts/check-i18n.mjs",
     "lint:rules": "node --test lint-rules.test.mjs"

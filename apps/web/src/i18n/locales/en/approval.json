@@ -102,18 +102,9 @@
     "failed": "Last publication failed",
     "unknown": "Publication unconfirmed"
   },
-  "icons": {
-    "clipboard": "Approval",
-    "clock": "Attendance",
-    "calendar": "Calendar",
-    "briefcase": "Office",
-    "receipt": "Expenses",
-    "wallet": "Finance",
-    "plane": "Travel",
-    "package": "Supplies",
-    "file": "Document",
-    "users": "People"
-  },
+  "iconLibrary": "Lucide icon library",
+  "searchIcons": "Search by icon name",
+  "noMatchingIcons": "No matching icons. Try a different name.",
   "choiceHint": "Applicants can select one or more active members of their organization, including the same person more than once. They cannot select themselves as approvers.",
   "chooseApprovers": "Select approvers",
   "chooseForStep": "Select approvers for {{name}}",

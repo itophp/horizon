@@ -1,6 +1,12 @@
 package approval
 
-import c "horizon/foundation/kernel/capability/contracts"
+import (
+	_ "embed"
+	"slices"
+	"strings"
+
+	c "horizon/foundation/kernel/capability/contracts"
+)
 
 func arrayOf(item *c.Schema) *c.Schema { return &c.Schema{Type: "array", Items: item} }
 
@@ -42,5 +48,21 @@ func designSchema() *c.Schema {
 }
 
 func templateIconSchema() *c.Schema {
-	return c.Enum("clipboard", "clock", "calendar", "briefcase", "receipt", "wallet", "plane", "package", "file", "users")
+	// Keep the library index out of the repeated Runtime action and provider schemas.
+	return c.Str(1, 64)
+}
+
+//go:embed generated/lucide.txt
+var lucideIndex string
+
+var lucideNames = strings.Fields(lucideIndex)
+
+func validateTemplatePresentation(design map[string]any) error {
+	if icon, ok := design["icon"].(string); ok {
+		// Older designs use unqualified names, some of which have a different glyph.
+		if _, found := slices.BinarySearch(lucideNames, strings.TrimPrefix(icon, "lucide:")); !found {
+			return c.Invalid("approvalIcon", "design.icon", "")
+		}
+	}
+	return validateSummaryFields(design)
 }

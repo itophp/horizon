@@ -88,7 +88,7 @@ func TestApprovalPublicationConfiguration(t *testing.T) {
 	})
 
 	type obj = map[string]any
-	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.7.1"})
+	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.7.3"})
 	h.ok(t, h.root, "application.runtime.installation.enable", obj{"pluginId": "builtin:approval", "revision": 1})
 	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:wecom", "version": "1.1.0"})
 	dept := createMembershipTestDepartment(t, h, h.root, "Engineering", "engineering")

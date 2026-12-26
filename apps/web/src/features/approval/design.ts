@@ -1,3 +1,4 @@
+import { iconNames, type IconName } from "lucide-react/dynamic";
 import { z } from "zod";
 
 export const simpleTypes = [
@@ -40,18 +41,24 @@ export const extendedSelectors = [
 ] as const;
 export const groupModes = ["any", "all", "sequential"] as const;
 export const choiceModes = ["any", "all"] as const;
-export const templateIcons = [
-  "clipboard",
-  "clock",
-  "calendar",
-  "briefcase",
-  "receipt",
-  "wallet",
-  "plane",
-  "package",
-  "file",
-  "users",
-] as const;
+const library = new Map<string, IconName>(
+  iconNames.map((name) => [name, name]),
+);
+export function templateIconName(value: string) {
+  // Only these historical keys displayed a glyph different from their Lucide name.
+  switch (value) {
+    case "clipboard":
+      return "clipboard-check";
+    case "calendar":
+      return "calendar-days";
+    case "briefcase":
+      return "briefcase-business";
+    case "file":
+      return "file-text";
+    default:
+      return library.get(value.replace(/^lucide:/, ""));
+  }
+}
 const predicate = z.object({
   source: z.enum(["field", "applicant", "department", "organization"]),
   field: z.string().optional(),
@@ -136,7 +143,10 @@ export const designSchema = z.object({
   templateCode: z.string(),
   title: z.string(),
   groupName: z.string().trim().optional(),
-  icon: z.enum(templateIcons).optional(),
+  icon: z
+    .string()
+    .refine((value) => !!templateIconName(value))
+    .optional(),
   summaryFields: z.array(z.string()).optional(),
   organizationIds: z.array(z.number()),
   fields: z.array(field),

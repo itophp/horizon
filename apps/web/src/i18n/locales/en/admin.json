@@ -1301,6 +1301,7 @@
       "wecomDirectoryConflict": "Resolve conflicting department links or codes and preview again.",
       "approvalReference": "A selected member, department or related request is unavailable. Check your selection.",
       "approvalTitleRequired": "Enter a template name.",
+      "approvalIcon": "Select a template icon from the Lucide library.",
       "approvalCodeRequired": "Enter a template code.",
       "approvalOrganizationRequired": "Select an organization before publishing.",
       "approvalFieldsRequired": "Add at least one form field.",

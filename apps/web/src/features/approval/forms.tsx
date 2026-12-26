@@ -24,7 +24,6 @@ import { useSession } from "@/features/identity/auth";
 import {
   designSchema,
   blankDesign,
-  templateIcons,
   publicationIssues,
   type Design,
 } from "./design";
@@ -35,7 +34,7 @@ import { Reference } from "./references";
 import { Suggestions } from "./suggestions";
 import { useTemplateEvents } from "./use-template-events";
 import { Explanation } from "./runtime-actions";
-import { TemplateIcon } from "./template-icon";
+import { TemplateIconPicker } from "./template-icon";
 import { SummaryFields, retainedSummaryFields } from "./summary-fields";
 
 const list = z.object({
@@ -359,25 +358,10 @@ function Editor(
         </Label>
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("templateIcon")}</p>
-          <ChoiceSelect
-            aria-label={t("templateIcon")}
-            className="w-full"
+          <TemplateIconPicker
             disabled={disabled}
-            value={design.icon ?? "clipboard"}
-            options={templateIcons.map((icon) => ({
-              value: icon,
-              label: (
-                <span className="inline-flex items-center gap-2">
-                  <TemplateIcon name={icon} />
-                  {t(`icons.${icon}`)}
-                </span>
-              ),
-            }))}
-            onChange={(value) =>
-              setValue("icon", z.enum(templateIcons).parse(value), {
-                shouldDirty: true,
-              })
-            }
+            value={design.icon}
+            onChange={(icon) => setValue("icon", icon, { shouldDirty: true })}
           />
         </div>
       </fieldset>

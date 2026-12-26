@@ -17,7 +17,7 @@ import { changeLanguage, i18n } from "@/i18n";
 import { chooseOption } from "@/test/choose-option";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
 import { ApprovalTemplateEditor } from "./forms";
-import { blankDesign, type Design } from "./design";
+import { blankDesign, designSchema, type Design } from "./design";
 
 vi.mock("@/features/orchestration/graph", () => ({
   WorkflowGraph: ({
@@ -114,13 +114,17 @@ it("maps a renamed legacy approver and CC recipients to the deployed update and 
   const { user, emit } = setup(
     (event, _, options) => {
       if (event === "get")
-        options?.onResult?.({ design: purchase, revision: 1 });
+        options?.onResult?.({
+          design: { ...purchase, icon: "lucide:factory" },
+          revision: 1,
+        });
       if (event === "update")
         options?.onResult?.({ templateCode: "purchase", revision: 2 });
     },
     { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
   );
   await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  expect(await screen.findByText("factory")).toBeVisible();
   await user.click(await screen.findByRole("checkbox", { name: "Reason" }));
   await user.click(await screen.findByRole("button", { name: "Step 1" }));
   await user.type(control("Step name"), "Manager review");
@@ -142,6 +146,7 @@ it("maps a renamed legacy approver and CC recipients to the deployed update and 
     expect(input).toMatchObject({
       expectedRevision: event === "update" ? 1 : 2,
       design: {
+        icon: "lucide:factory",
         summaryFields: ["usage"],
         branches: [
           {
@@ -266,7 +271,13 @@ it("saves template presentation and a named applicant choice with any or all app
   await user.type(control("Template name"), "Overtime");
   await user.type(control("Template code"), "overtime");
   await user.type(control("Template group"), "Attendance");
-  await chooseOption(user, control("Template icon"), "Attendance");
+  await user.click(button("Template icon"));
+  await user.type(
+    await screen.findByRole("searchbox", { name: "Search by icon name" }),
+    "Alarm Clock",
+  );
+  await user.click(button("alarm-clock-check"));
+  expect(button("Template icon")).toHaveTextContent("alarm-clock-check");
   await user.click(button("Add branch"));
   await user.click(button("Add step"));
   await user.type(control("Step name"), "Review");
@@ -281,7 +292,7 @@ it("saves template presentation and a named applicant choice with any or all app
     expect(emit.mock.calls[0]?.[1]).toMatchObject({
       design: {
         groupName: "Attendance",
-        icon: "clock",
+        icon: "lucide:alarm-clock-check",
         branches: [
           {
             nodes: [
@@ -297,6 +308,72 @@ it("saves template presentation and a named applicant choice with any or all app
       },
     }),
   );
+});
+
+it("browses the library, clears the search on close and preserves the old icon until selection", async () => {
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({
+          design: { ...purchase, icon: "calendar" },
+          revision: 4,
+        });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  expect(await screen.findByText("calendar-days")).toBeVisible();
+  await user.click(button("Template icon"));
+  expect(
+    await screen.findByRole("button", { name: "calendar-days" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await user.click(button("Next"));
+  expect(screen.queryByRole("button", { name: "calendar-days" })).toBeNull();
+  await user.type(screen.getByRole("searchbox"), "nosuchicon");
+  expect(
+    screen.getByText("No matching icons. Try a different name."),
+  ).toBeVisible();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(button("Template icon")).toHaveFocus());
+  expect(button("Template icon")).toHaveTextContent("calendar-days");
+  expect(emit.mock.calls.map(([event]) => event)).toEqual(["get"]);
+  await user.click(button("Template icon"));
+  const search = await screen.findByRole("searchbox");
+  expect(search).toHaveValue("");
+  await user.type(search, "calendar");
+  await user.click(button("calendar"));
+  expect(button("Template icon")).toHaveTextContent(/^calendar$/);
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[1]?.[1]).toMatchObject({
+      design: { icon: "lucide:calendar" },
+    }),
+  );
+});
+
+it("only accepts local library icons and disables the picker in read-only mode", () => {
+  setup(() => {}, { readOnly: true });
+  expect(button("Template icon")).toBeDisabled();
+  for (const icon of [
+    "lucide:unknown-icon",
+    "https://example.com/logo.svg",
+    "constructor",
+  ])
+    expect(designSchema.safeParse({ ...purchase, icon }).success).toBe(false);
+});
+
+it("selects a unique search result with Enter without submitting the template", async () => {
+  await changeLanguage("zh-CN", false);
+  const { user, emit } = setup(() => {});
+  const trigger = button("模板图标");
+  expect(trigger).toHaveAccessibleDescription("Lucide 图标库");
+  await user.click(trigger);
+  const search = await screen.findByRole("searchbox", {
+    name: "按图标英文名搜索",
+  });
+  await user.type(search, "shopping basket{Enter}");
+  expect(trigger).toHaveAccessibleDescription("shopping-basket");
+  expect(emit).not.toHaveBeenCalled();
 });
 
 it("clears a saved department restriction only on the selected branch", async () => {

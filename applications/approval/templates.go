@@ -142,7 +142,7 @@ func create(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
 	if strings.TrimSpace(code) == "" {
 		return c.Output{}, c.Invalid("required", "design.templateCode", "")
 	}
-	if err = validateSummaryFields(design); err != nil {
+	if err = validateTemplatePresentation(design); err != nil {
 		return c.Output{}, err
 	}
 	raw, err := json.Marshal(design)
@@ -166,7 +166,7 @@ func update(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
 		return c.Output{}, err
 	}
 	design := in["design"].(map[string]any)
-	if err = validateSummaryFields(design); err != nil {
+	if err = validateTemplatePresentation(design); err != nil {
 		return c.Output{}, err
 	}
 	row, err := approvaldb.New(tx).UpdateTemplate(ctx, approvaldb.UpdateTemplateParams{TenantID: user.TenantID, TemplateCode: design["templateCode"].(string), Title: design["title"].(string), Design: request.Design, Revision: request.ExpectedRevision})

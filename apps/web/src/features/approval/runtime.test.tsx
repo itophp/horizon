@@ -107,7 +107,7 @@ beforeEach(async () => {
                 id: 17,
                 title: "Equipment",
                 groupName: "Office",
-                icon: "package",
+                icon: "lucide:package-open",
                 templateCode: "equipment",
                 version: 3,
                 fields,
@@ -199,6 +199,18 @@ it("opens one approval menu and shows every personal view without role grants", 
   ]);
   open("/approval");
   expect(await screen.findByRole("heading", { name: "Office" })).toBeVisible();
+  await waitFor(() => {
+    expect(
+      screen
+        .getByRole("button", { name: "Equipment" })
+        .querySelector("svg.lucide-package-open"),
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole("button", { name: "Travel" })
+        .querySelector("svg.lucide-clipboard-check"),
+    ).toBeInTheDocument();
+  });
   expect(screen.getByRole("link", { name: "Start approval" })).toHaveAttribute(
     "aria-current",
     "page",

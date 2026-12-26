@@ -102,18 +102,9 @@
     "failed": "最近发布失败",
     "unknown": "发布结果待确认"
   },
-  "icons": {
-    "clipboard": "审批",
-    "clock": "考勤",
-    "calendar": "日程",
-    "briefcase": "办公",
-    "receipt": "报销",
-    "wallet": "财务",
-    "plane": "差旅",
-    "package": "物品",
-    "file": "文件",
-    "users": "人事"
-  },
+  "iconLibrary": "Lucide 图标库",
+  "searchIcons": "按图标英文名搜索",
+  "noMatchingIcons": "未找到匹配的图标，请换个名称试试。",
   "choiceHint": "发起人可从本组织有效成员中选择一人或多人，允许重复选人，不能选择本人审批。",
   "chooseApprovers": "选择审批人",
   "chooseForStep": "为{{name}}选择审批人",

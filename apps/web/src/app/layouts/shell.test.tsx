@@ -1,4 +1,5 @@
 import { chooseOption } from "@/test/choose-option";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -9,11 +10,14 @@ import { Shell } from "./shell";
 describe("application shell", () => {
   it("switches language without navigating or reloading", async () => {
     await changeLanguage("en");
+    const client = new QueryClient();
     render(
       <I18nextProvider i18n={i18n}>
-        <MemoryRouter>
-          <Shell />
-        </MemoryRouter>
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <Shell />
+          </MemoryRouter>
+        </QueryClientProvider>
       </I18nextProvider>,
     );
     await chooseOption(

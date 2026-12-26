@@ -1,5 +1,8 @@
 {
   "appName": "Foundation",
+  "watermark": {
+    "platform": "卡仕标内部管理平台"
+  },
   "workspace": "Application framework",
   "title": "A foundation to build on.",
   "subtitle": "One tenant to verify your application infrastructure, API contracts and localization.",

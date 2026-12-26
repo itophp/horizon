@@ -147,7 +147,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 	submitted := requestFeed("submitted", "instances", instancesPage)
 
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "approval", Version: "1.7.1",
+		SchemaVersion: "3.0", ID: "approval", Version: "1.7.3",
 		Source: "builtin:approval", RuntimeCompatibility: "3.0", LabelKey: "approval:heading", Permission: ar.AuthenticatedPermission, Route: "/approval",
 		Pages: []ar.PageV3{
 			page(homePage, "/approval", "heading", "description", "", ar.AuthenticatedPermission, workspaceNavigation()),

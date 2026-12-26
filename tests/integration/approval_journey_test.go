@@ -135,7 +135,7 @@ func TestApprovalJourney(t *testing.T) {
 	})
 	h.seq = seq
 	type obj = map[string]any
-	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.7.1"})
+	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.7.3"})
 	h.ok(t, h.root, "application.runtime.installation.enable", obj{"pluginId": "builtin:approval", "revision": 1})
 	enableWeCom(t, h)
 	if _, err := h.call(t, second, "wecom.configuration.check", obj{}); c.Code(err) != "forbidden" {
@@ -182,6 +182,7 @@ func TestApprovalJourney(t *testing.T) {
 		t.Fatal(err)
 	}
 	design := sample.PublishInput.Design
+	design["icon"] = "lucide:shopping-basket"
 	design["organizationIds"] = []any{a.OrganizationID}
 	for i, branch := range design["branches"].([]any) {
 		v := branch.(obj)
@@ -198,6 +199,9 @@ func TestApprovalJourney(t *testing.T) {
 	options := read("template.available", obj{})["items"].([]any)
 	if len(options) != 1 || options[0].(obj)["needsAccountLink"] != true || len(options[0].(obj)["departments"].([]any)) != 2 || remote.creates != 1 {
 		t.Fatalf("options: %v", options)
+	}
+	if options[0].(obj)["icon"] != "lucide:shopping-basket" {
+		t.Fatal("published template lost its library icon")
 	}
 	if options[0].(obj)["defaultDepartmentId"] != nil {
 		t.Fatal("ambiguous assignments must not default to the first department")

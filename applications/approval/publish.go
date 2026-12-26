@@ -132,7 +132,7 @@ func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, erro
 	if err = d.validateRequired(); err != nil {
 		return c.Output{}, err
 	}
-	if err = validateSummaryFields(in["design"].(map[string]any)); err != nil {
+	if err = validateTemplatePresentation(in["design"].(map[string]any)); err != nil {
 		return c.Output{}, err
 	}
 	if err = routing.Validate(d.Branches); err != nil {

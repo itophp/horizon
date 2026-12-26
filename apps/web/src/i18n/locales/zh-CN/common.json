@@ -1,5 +1,8 @@
 {
   "appName": "Foundation",
+  "watermark": {
+    "platform": "卡仕标内部管理平台"
+  },
   "workspace": "通用应用基础框架",
   "title": "从可靠的基础开始。",
   "subtitle": "在同一个租户验证应用基础设施、API 契约与国际化能力。",

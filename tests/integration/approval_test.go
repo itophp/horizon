@@ -46,7 +46,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	ctx := t.Context()
 	const installation = "builtin:approval"
 	var revision int64
-	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.1"})
+	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.3"})
 	if err := h.pool.QueryRow(ctx, "SELECT revision FROM runtime_installations WHERE tenant_id='tenant-a' AND plugin_id=$1", installation).Scan(&revision); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	design := fixture.PublishInput.Design
-	design["groupName"], design["icon"] = "Procurement", "package"
+	design["groupName"], design["icon"] = "Procurement", "lucide:package-open"
 	design["fields"] = append(design["fields"].([]any), map[string]any{
 		"key": "transport", "type": "single", "label": "Transport", "required": false,
 		"options": []any{map[string]any{"key": "air", "label": "Air"}}, "print": true,
@@ -139,7 +139,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	list := func() map[string]any {
 		t.Helper()
 		items := decodePayload[struct{ Items []map[string]any }](t, h.ok(t, other, "approval.template.list", nil).Data).Items
-		if len(items) != 1 || items[0]["templateCode"] != design["templateCode"] || items[0]["groupName"] != "Procurement" || items[0]["icon"] != "package" || items[0]["design"] != nil {
+		if len(items) != 1 || items[0]["templateCode"] != design["templateCode"] || items[0]["groupName"] != "Procurement" || items[0]["icon"] != "lucide:package-open" || items[0]["design"] != nil {
 			t.Fatalf("unexpected template projection: %+v", items)
 		}
 		return items[0]
@@ -156,7 +156,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	foreign := projectActor{id: foreignAccount.ID, ctx: identity.WithPrincipal(ctx, principal)}
-	h.ok(t, foreign, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.1"})
+	h.ok(t, foreign, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.3"})
 	h.ok(t, foreign, "application.runtime.installation.enable", map[string]any{"pluginId": installation, "revision": 1})
 	if len(decodePayload[struct{ Items []any }](t, h.ok(t, foreign, "approval.template.list", nil).Data).Items) != 0 {
 		t.Fatal("other tenant discovered a template")

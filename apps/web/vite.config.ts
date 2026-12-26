@@ -83,6 +83,24 @@ function webmcpConnection(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), webmcpConnection(), runtimeRefresh()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Group icons already used by the app so the dynamic library doesn't
+          // turn each static icon into a separate preload on every page.
+          groups: [
+            {
+              name: "shared-icons",
+              test: /lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
+              minShareCount: 2,
+              includeDependenciesRecursively: false,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

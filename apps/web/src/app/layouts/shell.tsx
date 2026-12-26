@@ -1,5 +1,6 @@
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { ChoiceSelect } from "@/components/shared/choice-select";
+import { useIdentityMe } from "@/api/generated/baseline";
 import { NavLink, Outlet } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -10,10 +11,18 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { changeLanguage } from "@/i18n";
+import { Watermark } from "./watermark";
 export function Shell() {
   const { t, i18n } = useTranslation(["common", "navigation"]);
+  // Public examples can reuse a verified session without starting a login check.
+  const session = useIdentityMe({ query: { enabled: false } });
+  const account =
+    session.isSuccess && session.data.status === 200
+      ? session.data.data.account
+      : undefined;
   return (
     <SidebarProvider className="app-shell">
+      <Watermark displayName={account?.username} />
       <a className="skip-link" href="#content">
         {t("navigation:skip")}
       </a>

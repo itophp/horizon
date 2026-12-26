@@ -3,6 +3,7 @@ import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { WorkspaceHost } from "@/features/application-runtime/workspace";
+import { Watermark } from "@/app/layouts/watermark";
 import { canShowMenu } from "@/app/plugins/registry";
 import { RouteDocumentTitle } from "@/app/router/document-title";
 import { WebMcpProvider } from "@/features/webmcp/provider";
@@ -196,6 +197,7 @@ export function AdminLayout() {
   return (
     <div className={`admin-app ${collapsed ? "navigation-collapsed" : ""}`}>
       <RouteDocumentTitle productName={productName} routes={routes} />
+      <Watermark displayName={displayName} />
       <a href="#admin-content" className="skip-link">
         {t("navigation:skip")}
       </a>
