@@ -136,16 +136,12 @@ func syncProjection(accountID func(string) int64, raw channel.Detail, snapshot i
 		}
 		return id
 	}
-	seen := map[int64]bool{}
-	copyTo := func(uid string) {
-		id := account(uid)
-		if !seen[id] {
-			d.Copies = append(d.Copies, id)
-			seen[id] = true
-		}
-	}
+	// Match the top-level list and process copies one occurrence at a time.
+	// Distinct unmapped WeCom users share the local placeholder ID 0.
+	unmatchedCopies := make(map[string]int, len(copies))
 	for _, cc := range copies {
-		copyTo(cc.UserID)
+		d.Copies = append(d.Copies, account(cc.UserID))
+		unmatchedCopies[cc.UserID]++
 	}
 	for _, step := range steps {
 		actions := step.Sub
@@ -164,7 +160,11 @@ func syncProjection(accountID func(string) int64, raw channel.Detail, snapshot i
 				uid = action.Approver.UserID
 			}
 			if step.Kind == 2 {
-				copyTo(uid)
+				if unmatchedCopies[uid] > 0 {
+					unmatchedCopies[uid]--
+				} else {
+					d.Copies = append(d.Copies, account(uid))
+				}
 				continue
 			}
 			id := account(uid)

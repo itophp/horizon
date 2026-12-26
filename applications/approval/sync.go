@@ -41,7 +41,8 @@ func (p Plugin) syncEntries() []registry.Entry {
 	num := &c.Schema{Type: "integer"}
 	instance := syncObject(map[string]*c.Schema{"instanceId": text()})
 	props := map[string]*c.Schema{"id": text(), "instanceId": text(), "externalNo": text(), "title": text(), "templateCode": text(), "version": num, "submittedAt": text(), "submissionStatus": text(), "businessStatus": text(), "syncStatus": text()}
-	list := syncDefinition("instance.list", "List my approval requests", c.Object(nil), syncObject(map[string]*c.Schema{"items": arrayOf(syncObject(props))}))
+	list := syncDefinition("instance.list", "List my approval requests", c.Object(nil), syncObject(map[string]*c.Schema{"items": arrayOf(syncObject(instanceListFields(props)))}))
+	list.Entities = []string{"approval_instance", "approval_template", "approval_template_version"}
 	full := map[string]*c.Schema{"applicantId": num, "departmentId": num, "channelStatus": num, "syncedAt": text(), "values": {Type: "object", AdditionalProperties: true, Confidential: true}, "fields": designSchema().Properties["fields"], "ccAccountIds": arrayOf(num), "total": text(),
 		"attachments": arrayOf(syncObject(map[string]*c.Schema{"id": text(), "name": text(), "origin": text(), "sourceRef": text(), "available": c.Bool()})),
 		"comments":    arrayOf(syncObject(map[string]*c.Schema{"id": text(), "authorId": num, "time": text(), "text": text()})),
@@ -57,6 +58,7 @@ func (p Plugin) syncEntries() []registry.Entry {
 	download := syncDefinition("attachment.get", "Download a private approval attachment", syncObject(map[string]*c.Schema{"instanceId": text(), "attachmentId": text()}), syncObject(map[string]*c.Schema{"name": text(), "mime": text(), "contentBase64": c.ConfidentialField(text())}))
 	download.Kind = c.KindExternal
 	entries := []registry.Entry{{Definition: list, Handler: c.Handler{Execute: p.listInstances}}, {Definition: get, Handler: c.Handler{Execute: p.getInstance}}, {Definition: download, Handler: c.Handler{Execute: p.downloadAttachment}}}
+	entries = append(entries, p.inboxEntries(props)...)
 	return append(entries, syncWrite("instance.refresh", "Queue approval detail refresh", syncObject(map[string]*c.Schema{"instanceId": text(), "requestId": text()}), p.queueRefresh, false, "approval.sync.requested"))
 }
 
@@ -117,7 +119,11 @@ func (p Plugin) listInstances(ctx context.Context, _ c.Input) (c.Output, error) 
 	}
 	items := make([]any, 0, len(rows))
 	for _, v := range rows {
-		items = append(items, map[string]any{"id": v.ID, "instanceId": v.ID, "title": v.Title, "templateCode": v.TemplateCode, "version": v.Version, "externalNo": v.ExternalNo.String, "submittedAt": v.CreatedAt.Time.UTC().Format(time.RFC3339), "submissionStatus": v.SubmissionStatus, "businessStatus": v.BusinessStatus, "syncStatus": v.SyncStatus})
+		summary, err := instanceSummary(v.SummaryDesign, v.SummarySnapshot)
+		if err != nil {
+			return c.Output{}, err
+		}
+		items = append(items, map[string]any{"id": v.ID, "instanceId": v.ID, "title": v.Title, "templateCode": v.TemplateCode, "version": v.Version, "externalNo": v.ExternalNo.String, "submittedAt": v.CreatedAt.Time.UTC().Format(time.RFC3339), "submissionStatus": v.SubmissionStatus, "businessStatus": v.BusinessStatus, "syncStatus": v.SyncStatus, "groupName": v.GroupName, "summary": summary})
 	}
 	return c.Output{Data: map[string]any{"items": items}}, nil
 }
@@ -225,7 +231,7 @@ func (p Plugin) downloadAttachment(ctx context.Context, in c.Input) (c.Output, e
 		} else if !ok {
 			return c.Output{}, c.Problem("unavailable")
 		}
-		conn, err := p.Config.ForKey(row.TenantID, row.ConnectionKey)
+		conn, err := p.Config.ForKey(ctx, p.Core.Pool, row.TenantID, row.ConnectionKey)
 		if err != nil || s.ConfigRevision != conn.Revision() {
 			return c.Output{}, c.Problem("unavailable")
 		}

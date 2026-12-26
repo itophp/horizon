@@ -4,7 +4,6 @@ import (
 	"horizon/applications/approval/port"
 	"horizon/applications/wecom/channel"
 	c "horizon/foundation/kernel/capability/contracts"
-	"strconv"
 )
 
 // Freeze authorized directory mappings before digesting the plan. File IDs
@@ -13,25 +12,19 @@ type mappedContacts struct {
 	members, departments map[int64]string
 }
 
-func (m mappedContacts) resolve(conn *channel.Connection, fields []port.Content) error {
+func (m mappedContacts) resolve(fields []port.Content) error {
 	for _, f := range fields {
 		for _, ref := range f.Contacts {
 			if f.Kind == "member" {
-				id, err := conn.UserID(ref.ID)
-				if err != nil {
-					return c.Invalid("approvalMapping", "values", "member")
+				if m.members[ref.ID] == "" {
+					return c.Invalid("wecomFormMember", "values", "member")
 				}
-				m.members[ref.ID] = id
-			} else {
-				id, err := conn.DepartmentID(ref.ID)
-				if err != nil {
-					return c.Invalid("approvalMapping", "values", "department")
-				}
-				m.departments[ref.ID] = strconv.FormatInt(id, 10)
+			} else if m.departments[ref.ID] == "" {
+				return c.Invalid("approvalMapping", "values", "department")
 			}
 		}
 		for _, row := range f.Rows {
-			if err := m.resolve(conn, row); err != nil {
+			if err := m.resolve(row); err != nil {
 				return err
 			}
 		}
@@ -96,4 +89,18 @@ func (m mappedContacts) extended(f port.Content, v *channel.Value) {
 			v.Attendance = attendance
 		}
 	}
+}
+
+func contactReferences(kind string, ids []int64, fields []port.Content) []int64 {
+	for _, f := range fields {
+		if f.Kind == kind {
+			for _, ref := range f.Contacts {
+				ids = append(ids, ref.ID)
+			}
+		}
+		for _, row := range f.Rows {
+			ids = contactReferences(kind, ids, row)
+		}
+	}
+	return ids
 }

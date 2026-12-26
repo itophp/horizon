@@ -5,6 +5,10 @@ sql:
     schema:
       - ../../deployment/database/init.sql
       - ../../deployment/database/identity_reporting.sql
+      - migrations/wecom_department.sql
+      - migrations/wecom_directory.sql
+      - migrations/wecom_snapshot.sql
+      - migrations/wecom_import.sql
     gen:
       go:
         package: identitydb

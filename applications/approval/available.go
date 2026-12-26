@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
+
 	"github.com/jackc/pgx/v5"
 	"horizon/applications/approval/port"
+	"horizon/applications/approval/routing"
 	identityapp "horizon/applications/identity"
 	c "horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
@@ -13,6 +16,7 @@ import (
 )
 
 type liveTemplate struct {
+	connection                                                     port.Connection
 	Vacations                                                      []option
 	TemplateID, VersionID, Version, OrganizationID, ConfigRevision int64
 	ConnectionKey, ExternalTemplateID                              string
@@ -43,49 +47,81 @@ func availableDefinition() c.Definition {
 	id := c.Int(1, 1<<53-1)
 	dept := c.Object(map[string]*c.Schema{"vacations": arrayOf(c.Object(map[string]*c.Schema{"key": c.Text(), "label": c.Text()}, "key", "label")), "id": id, "label": c.Text(), "code": c.Text(), "parentId": id}, "id", "label")
 	draft := c.Object(map[string]*c.Schema{"draftId": c.Text(), "revision": id}, "draftId", "revision")
-	item := c.Object(map[string]*c.Schema{"id": id, "templateCode": c.Text(), "title": c.Text(), "version": id, "conditional": c.Bool(), "fields": designSchema().Properties["fields"], "departments": arrayOf(dept), "drafts": arrayOf(draft)}, "id", "templateCode", "title", "version", "fields", "departments", "drafts")
-	d := templateDefinition("available", "List current application forms for the applicant", c.Object(nil), c.Object(map[string]*c.Schema{"items": arrayOf(item)}, "items"))
+	item := c.Object(map[string]*c.Schema{"id": id, "templateCode": c.Text(), "title": c.Text(), "version": id, "conditional": c.Bool(), "needsAccountLink": c.Bool(), "fields": designSchema().Properties["fields"], "departments": arrayOf(dept), "drafts": arrayOf(draft)}, "id", "templateCode", "title", "version", "fields", "departments", "drafts")
+	item.Properties["groupName"] = c.Text()
+	item.Properties["icon"] = templateIconSchema()
+	item.Properties["hasApproverChoices"] = c.Bool()
+	item.Properties["defaultDepartmentId"] = id
+	d := templateDefinition("available", "List current application forms for the applicant", c.Object(nil), c.Object(map[string]*c.Schema{"items": arrayOf(item), "noAssignments": c.Bool()}, "items"))
 	d.Permission = "approval:apply"
 	return d
 }
 
-func (p Plugin) liveTemplates(ctx context.Context, db approvaldb.DBTX, tenant string, account int64, code string) ([]liveTemplate, error) {
+type applicantCatalog struct {
+	forms         []liveTemplate
+	noAssignments bool
+	main          map[int64]bool
+}
+
+// Choose only among departments eligible for this published version.
+func (catalog applicantCatalog) defaultDepartment(departments []any) int64 {
+	var selected int64
+	for _, raw := range departments {
+		id := raw.(map[string]any)["id"].(int64)
+		if len(departments) == 1 || catalog.main[id] {
+			if selected != 0 {
+				return 0
+			}
+			selected = id
+		}
+	}
+	return selected
+}
+
+func (p Plugin) liveTemplates(ctx context.Context, db approvaldb.DBTX, tenant string, account int64, code string) (applicantCatalog, error) {
 	actor, err := identity.Current(ctx)
 	if err != nil || actor.TenantID != tenant || actor.Account.ID != account || account <= 0 {
-		return nil, c.Problem("forbidden")
+		return applicantCatalog{}, c.Problem("forbidden")
 	}
 	enabled, err := p.channelEnabled(ctx, db, tenant)
 	if err != nil || !enabled {
-		return nil, err
+		return applicantCatalog{}, err
 	}
 	assignments, err := identityapp.ListApplicantAssignments(ctx, db)
 	if err != nil {
-		return nil, err
+		return applicantCatalog{}, err
 	}
+	if len(assignments) == 0 {
+		return applicantCatalog{noAssignments: true}, nil
+	}
+	result := applicantCatalog{main: make(map[int64]bool)}
 	var orgs []int64
 	for _, a := range assignments {
 		orgs = append(orgs, a.OrganizationID)
-	}
-	if len(orgs) == 0 {
-		return nil, nil
+		if a.IsMain {
+			result.main[a.DepartmentID] = true
+		}
 	}
 	rows, err := approvaldb.New(db).CurrentPublications(ctx, approvaldb.CurrentPublicationsParams{TenantID: tenant, Organizations: orgs, Code: code})
-	if err != nil {
-		return nil, err
+	if err != nil || len(rows) == 0 {
+		return applicantCatalog{}, err
 	}
-	var result []liveTemplate
+	connections, _, err := p.Config.ForOrganizations(ctx, db, tenant, orgs)
+	if err != nil {
+		return applicantCatalog{}, err
+	}
 	for _, r := range rows {
 		var b publicationBinding
 		if err = json.Unmarshal(r.Result, &b); err != nil {
-			return nil, err
+			return applicantCatalog{}, err
 		}
-		conn, err := p.Config.ForOrganization(tenant, r.OrganizationID)
-		if err != nil || conn.Key() != r.ConnectionKey || conn.Revision() != r.ConfigRevision {
+		conn := connections[r.OrganizationID]
+		if conn == nil || conn.Key() != r.ConnectionKey || conn.Revision() != r.ConfigRevision {
 			continue
 		}
-		t := liveTemplate{TemplateID: r.TemplateID, VersionID: r.VersionID, Version: r.Version, OrganizationID: r.OrganizationID, ConfigRevision: r.ConfigRevision, ConnectionKey: r.ConnectionKey, ExternalTemplateID: b.ExternalTemplateID, FieldIDs: b.FieldIDs, Vacations: b.Vacations}
+		t := liveTemplate{connection: conn, TemplateID: r.TemplateID, VersionID: r.VersionID, Version: r.Version, OrganizationID: r.OrganizationID, ConfigRevision: r.ConfigRevision, ConnectionKey: r.ConnectionKey, ExternalTemplateID: b.ExternalTemplateID, FieldIDs: b.FieldIDs, Vacations: b.Vacations}
 		if err = json.Unmarshal(r.Design, &t.Design); err != nil {
-			return nil, err
+			return applicantCatalog{}, err
 		}
 		setVacations(t.Design["fields"].([]any), b.Vacations)
 		for _, a := range assignments {
@@ -100,7 +136,7 @@ func (p Plugin) liveTemplates(ctx context.Context, db approvaldb.DBTX, tenant st
 				t.Departments = append(t.Departments, department)
 			}
 		}
-		result = append(result, t)
+		result.forms = append(result.forms, t)
 	}
 	return result, nil
 }
@@ -120,11 +156,11 @@ func (p Plugin) activeTemplate(ctx context.Context, q approvaldb.DBTX, tenant st
 			return liveTemplate{}, err
 		}
 	}
-	forms, err := p.liveTemplates(ctx, q, tenant, account, code)
+	catalog, err := p.liveTemplates(ctx, q, tenant, account, code)
 	if err != nil {
 		return liveTemplate{}, err
 	}
-	for _, form := range forms {
+	for _, form := range catalog.forms {
 		if form.Version == version {
 			if len(department) > 0 {
 				for _, d := range form.Departments {
@@ -137,7 +173,7 @@ func (p Plugin) activeTemplate(ctx context.Context, q approvaldb.DBTX, tenant st
 			return form, nil
 		}
 	}
-	if len(forms) > 0 {
+	if len(catalog.forms) > 0 {
 		return liveTemplate{}, c.Problem("conflict")
 	}
 	return liveTemplate{}, c.Problem("not_found")
@@ -148,7 +184,7 @@ func (p Plugin) available(ctx context.Context, _ c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	forms, err := p.liveTemplates(ctx, p.Core.Pool, a.TenantID, a.Account.ID, "")
+	catalog, err := p.liveTemplates(ctx, p.Core.Pool, a.TenantID, a.Account.ID, "")
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -157,8 +193,9 @@ func (p Plugin) available(ctx context.Context, _ c.Input) (c.Output, error) {
 		return c.Output{}, err
 	}
 	items := []any{}
+	linked := map[string]bool{}
 	byVersion := map[int64]map[string]any{}
-	for _, f := range forms {
+	for _, f := range catalog.forms {
 		if item := byVersion[f.VersionID]; item != nil {
 			item["departments"] = append(item["departments"].([]any), f.Departments...)
 			continue
@@ -171,15 +208,55 @@ func (p Plugin) available(ctx context.Context, _ c.Input) (c.Output, error) {
 				}
 			}
 		}
-		item := map[string]any{"id": f.VersionID, "templateCode": f.Design["templateCode"], "title": f.Design["title"], "fields": publicFields(f.Design["fields"].([]any), nil), "departments": f.Departments, "version": f.Version, "drafts": saved}
+		if _, ok := linked[f.ConnectionKey]; !ok {
+			linked[f.ConnectionKey], err = f.connection.ApplicantLinked(ctx, p.Core.Pool, a.Account.ID)
+			if err != nil {
+				return c.Output{}, err
+			}
+		}
+		item := map[string]any{"id": f.VersionID, "needsAccountLink": !linked[f.ConnectionKey], "templateCode": f.Design["templateCode"], "title": f.Design["title"], "fields": publicFields(f.Design["fields"].([]any), nil), "departments": f.Departments, "version": f.Version, "drafts": saved}
+		for _, key := range []string{"groupName", "icon"} {
+			if value, ok := f.Design[key]; ok {
+				item[key] = value
+			}
+		}
 		for _, raw := range f.Design["fields"].([]any) {
 			if raw.(map[string]any)["requiredWhen"] != nil {
 				item["conditional"] = true
 				break
 			}
 		}
+		for _, branch := range f.Design["branches"].([]any) {
+			for _, node := range branch.(map[string]any)["nodes"].([]any) {
+				if node.(map[string]any)["selector"] == routing.ApplicantChoice {
+					item["conditional"] = true
+					item["hasApproverChoices"] = true
+				}
+			}
+		}
 		byVersion[f.VersionID] = item
 		items = append(items, item)
 	}
-	return c.Output{Data: map[string]any{"items": items}}, nil
+	for _, item := range byVersion {
+		if selected := catalog.defaultDepartment(item["departments"].([]any)); selected != 0 {
+			item["defaultDepartmentId"] = selected
+		}
+	}
+	return c.Output{Data: map[string]any{"items": items, "noAssignments": catalog.noAssignments}}, nil
+}
+
+func (p Plugin) searchParticipants(ctx context.Context, actor *identity.Principal, org, department int64, search string, ids []int64, copies bool) ([]map[string]any, error) {
+	rows, err := approvaldb.New(p.Core.Pool).ApproverCandidates(ctx, approvaldb.ApproverCandidatesParams{
+		TenantID: actor.TenantID, ActorID: actor.Account.ID, OrganizationID: org,
+		DepartmentID: department, Search: strings.TrimSpace(search), Ids: ids,
+		IncludeSelf: copies,
+	})
+	if err != nil {
+		return nil, err
+	}
+	options := make([]map[string]any, len(rows))
+	for i, row := range rows {
+		options[i] = map[string]any{"id": row.ID, "label": row.Label, "code": row.Code}
+	}
+	return options, nil
 }

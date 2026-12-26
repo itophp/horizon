@@ -34,6 +34,8 @@ type Facts struct {
 	Applicant, Department, Organization int64
 	Values                              map[string]any
 	Fields                              map[string]Field
+	ApproverChoices                     []ApproverChoice
+	AdditionalCcAccountIDs              []int64
 }
 type Field struct {
 	Kind    string
@@ -250,7 +252,7 @@ func Select(branches []Branch, f Facts) (Branch, []int, error) {
 	var selected *Branch
 	for i := range branches {
 		b := &branches[i]
-		if b.When.DepartmentID != f.Department || b.When.OrganizationID != f.Organization || !b.Condition.Matches(f) {
+		if b.When.OrganizationID != f.Organization || (b.When.DepartmentID != 0 && b.When.DepartmentID != f.Department) || !b.Condition.Matches(f) {
 			continue
 		}
 		if selected != nil {

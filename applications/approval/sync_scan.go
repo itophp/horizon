@@ -40,7 +40,7 @@ func (p Plugin) scanApprovals(ctx context.Context, gw *gateway.Gateway, tenant s
 	return errors.Join(failures...)
 }
 func (p Plugin) scanConnection(ctx context.Context, gw *gateway.Gateway, tenant string, now time.Time, row db.ApprovalScanConnectionsRow) error {
-	conn, err := p.Config.ForKey(tenant, row.ConnectionKey)
+	conn, err := p.Config.ForKey(ctx, p.Core.Pool, tenant, row.ConnectionKey)
 	if err != nil {
 		return err
 	}

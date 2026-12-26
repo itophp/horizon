@@ -5,6 +5,7 @@ package routing
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"horizon/foundation/kernel/capability/contracts"
 	iam "horizon/foundation/system/identity"
@@ -82,7 +83,7 @@ func Validate(branches []Branch) error {
 		switch {
 		case b.ID == "" || ids[b.ID]:
 			return contracts.Invalid("branchId", field+".id", "")
-		case b.When.DepartmentID <= 0 || b.When.OrganizationID <= 0:
+		case b.When.DepartmentID < 0 || b.When.OrganizationID <= 0:
 			return contracts.Invalid("branchCondition", field+".when", "")
 		case len(b.Nodes) == 0:
 			return contracts.Invalid("required", field+".nodes", "")
@@ -106,6 +107,9 @@ func Validate(branches []Branch) error {
 }
 
 func validNode(n Node) bool {
+	if n.Selector == ApplicantChoice {
+		return n.NodeID != "" && (n.Mode == "any" || n.Mode == "all") && len(n.Members) == 0 && n.AccountID == 0 && n.RoleID == 0 && n.Scope == "" && n.Levels == 0
+	}
 	if n.Selector == "supervisor_chain" {
 		return n.Mode == "sequential" && len(n.Members) == 0 && n.AccountID == 0 && n.RoleID == 0 && n.Scope == ""
 	}
@@ -141,141 +145,282 @@ func Resolve(ctx context.Context, directory Directory, departmentID int64, branc
 	return ResolveApplication(ctx, directory, Facts{Department: departmentID}, branches)
 }
 
-// ResolveApplication accepts validated form values. Only the authenticated
-// principal and current assignment may establish identity and organization.
+// ResolveApplication returns only a fully validated route. Incomplete work in
+// the form can never be used for preview or submission.
 func ResolveApplication(ctx context.Context, directory Directory, f Facts, branches []Branch) (Path, error) {
-	actor, err := iam.Current(ctx)
+	result, err := evaluate(ctx, directory, f, branches, finalRoute)
 	if err != nil {
 		return Path{}, err
 	}
+	path := Path{BranchID: result.BranchID, BranchName: result.BranchName, Nodes: make([]ResolvedNode, len(result.Nodes))}
+	for i, step := range result.Nodes {
+		path.Nodes[i] = step.ResolvedNode
+	}
+	path.CCAccountIDs = append(result.TemplateCC, result.AdditionalCC...)
+	return path, nil
+}
+
+// Evaluation describes one matching branch without disclosing conditions or
+// participant identifiers outside the applicant's active organization.
+type Evaluation struct {
+	BranchID, BranchName     string
+	Nodes                    []EvaluatedNode
+	TemplateCC, AdditionalCC []int64
+	CCIssue                  *contracts.ValidationIssue
+}
+
+type EvaluatedNode struct {
+	ResolvedNode
+	Selector         string
+	Step             int // Position in the published template, before condition filtering.
+	Issue            *contracts.ValidationIssue
+	optionalChoiceID string
+	roleID           int64
+}
+
+type evaluationMode int
+
+const (
+	liveForm evaluationMode = iota
+	draftSelection
+	finalRoute
+)
+
+func EvaluateApplication(ctx context.Context, directory Directory, f Facts, branches []Branch) (Evaluation, error) {
+	return evaluate(ctx, directory, f, branches, liveForm)
+}
+
+func evaluate(ctx context.Context, directory Directory, f Facts, branches []Branch, mode evaluationMode) (Evaluation, error) {
+	actor, err := iam.Current(ctx)
+	if err != nil {
+		return Evaluation{}, err
+	}
 	if actor.Account.ID <= 0 {
-		return Path{}, contracts.Problem("forbidden")
+		return Evaluation{}, contracts.Problem("forbidden")
 	}
 	org, parent, err := directory.Assignment(ctx, f.Department)
 	if err != nil {
-		return Path{}, err
+		return Evaluation{}, err
 	}
 	if acting := actor.ActingOrganization.OrganizationID; acting != 0 && acting != org {
-		return Path{}, contracts.Problem("forbidden")
+		return Evaluation{}, contracts.Problem("forbidden")
 	}
 	if err := Validate(branches); err != nil {
-		return Path{}, err
+		return Evaluation{}, err
 	}
 	if f.Organization != 0 && f.Organization != org {
-		return Path{}, contracts.Problem("forbidden")
+		return Evaluation{}, contracts.Problem("forbidden")
 	}
 	f.Organization, f.Applicant = org, actor.Account.ID
-	selected, _, err := Select(branches, f)
+	selected, indices, err := Select(branches, f)
 	if err != nil {
-		return Path{}, err
+		return Evaluation{}, err
 	}
-	return resolveBranch(ctx, directory, selected, parent, actor.Account.ID)
+	return resolveBranch(ctx, directory, f, parent, selected, indices, mode)
 }
 
-func resolveBranch(ctx context.Context, d Directory, b Branch, parent, applicant int64) (Path, error) {
-	result := Path{BranchID: b.ID, BranchName: b.Name, Nodes: make([]ResolvedNode, len(b.Nodes)), CCAccountIDs: make([]int64, len(b.CC))}
+func resolveBranch(ctx context.Context, directory Directory, f Facts, parent int64, selected Branch, indices []int, mode evaluationMode) (Evaluation, error) {
+	// Always use the actual assignment, including for organization-wide branches.
+	result := Evaluation{BranchID: selected.ID, BranchName: selected.Name}
+	nodes := make([]EvaluatedNode, 0, len(selected.Nodes))
 	var accounts, roles []int64
-	for i, n := range b.Nodes {
-		result.Nodes[i] = ResolvedNode{Mode: n.Mode, NodeID: n.NodeID, Name: n.Name, Conditional: n.Condition != nil}
+	var firstMissing error
+	for i, n := range selected.Nodes {
+		ids, err := nodeAccounts(ctx, directory, n, f, parent, i)
+		step := EvaluatedNode{
+			ResolvedNode: ResolvedNode{Mode: n.Mode, NodeID: n.NodeID, Name: n.Name, Conditional: n.Condition != nil, AccountIDs: ids},
+			Selector:     n.Selector, Step: indices[i] + 1, roleID: n.RoleID,
+		}
 		if n.Selector == "iam_role" {
 			roles = append(roles, n.RoleID)
-			continue
 		}
-		ids := []int64{n.AccountID}
-		if n.Selector == "supervisor_chain" {
-			var err error
-			ids, err = d.SupervisorChain(ctx, b.When.OrganizationID, b.When.DepartmentID, n.Levels)
-			if err != nil {
-				return Path{}, err
+		if err != nil {
+			step.Issue = contracts.IssueOf(err)
+			if step.Issue == nil {
+				return Evaluation{}, err
 			}
-			if int64(len(ids)) != n.Levels {
-				return Path{}, contracts.Invalid("supervisorMissing", fmt.Sprintf("nodes[%d]", i), fmt.Sprint(len(ids)+1))
-			}
-		} else if n.Selector == "multi_account" {
-			ids = make([]int64, len(n.Members))
-			for j, m := range n.Members {
-				ids[j] = m.AccountID
-			}
-		} else if n.Selector != "account" {
-			departmentID := b.When.DepartmentID
-			if n.Selector == "parent_department_manager" {
-				if parent == 0 || parent == departmentID {
-					return Path{}, contracts.Invalid("parentDepartment", fmt.Sprintf("nodes[%d]", i), "")
+		}
+		for _, part := range step.expand(n.Levels) {
+			if part.missingResponsible(parent) {
+				// Legacy nodes can lack an ID, and all levels share the same
+				// template ID. Identify the actual missing link independently.
+				part.optionalChoiceID = "missing-" + contracts.Digest(contracts.Input{
+					"branch": selected.ID, "department": f.Department, "step": part.Step, "part": part.Part,
+				})
+				part.Issue = nil
+				if firstMissing == nil {
+					firstMissing = err
 				}
-				departmentID = parent
+			} else if part.Issue != nil && mode == finalRoute {
+				return Evaluation{}, err
 			}
-			var err error
-			ids, err = d.Responsible(ctx, b.When.OrganizationID, departmentID, n.Selector)
-			if err != nil {
-				return Path{}, err
-			}
-			if len(ids) == 0 {
-				return Path{}, contracts.Invalid("responsibleUnavailable", fmt.Sprintf("nodes[%d]", i), "")
-			}
+			nodes = append(nodes, part)
 		}
-		accounts = append(accounts, ids...)
-		result.Nodes[i].AccountIDs = ids
 	}
-	for i, cc := range b.CC {
+	if err := applyChoices(nodes, f.ApproverChoices, mode); err != nil {
+		return Evaluation{}, err
+	}
+	for _, node := range nodes {
+		accounts = append(accounts, node.AccountIDs...)
+	}
+	copyStart := len(accounts)
+	for _, cc := range selected.CC {
 		accounts = append(accounts, cc.AccountID)
-		result.CCAccountIDs[i] = cc.AccountID
 	}
-	active, members, err := d.Participants(ctx, b.When.DepartmentID, b.When.OrganizationID, accounts, roles)
+	accounts = append(accounts, f.AdditionalCcAccountIDs...)
+	active, members, err := directory.Participants(ctx, f.Department, f.Organization, accounts, roles)
 	if err != nil {
-		return Path{}, err
+		return Evaluation{}, err
 	}
-	// D06 has no approved replacement or automatic-decision policy. Expose
-	// unresolved participants without silently dropping or replacing people.
-	seen := make(map[int64]bool)
-	for i, n := range b.Nodes {
-		if n.Selector == "iam_role" {
-			result.Nodes[i].AccountIDs = members[n.RoleID]
+	for i, part := range nodes {
+		if part.Selector == "iam_role" {
+			part.AccountIDs = members[part.roleID]
 		}
-		ids := result.Nodes[i].AccountIDs
-		field := fmt.Sprintf("nodes[%d]", i)
-		if len(ids) == 0 || n.Mode == "single" && len(ids) != 1 {
-			return Path{}, contracts.Invalid("participantCount", field, n.Mode)
-		}
-		for _, id := range ids {
-			if !active[id] {
-				return Path{}, contracts.Invalid("inactiveParticipant", field, "")
+		if part.optionalChoiceID != "" && len(part.AccountIDs) == 0 {
+			if mode == liveForm {
+				result.Nodes = append(result.Nodes, part)
 			}
-			if applicant == id {
-				return Path{}, contracts.Invalid("selfApproval", field, "")
-			}
-			if seen[id] {
-				return Path{}, contracts.Invalid("duplicateApprover", field, "")
-			}
-			seen[id] = true
-		}
-	}
-	for i, id := range result.CCAccountIDs {
-		if !active[id] {
-			return Path{}, contracts.Invalid("inactiveParticipant", fmt.Sprintf("cc[%d]", i), "")
-		}
-		if seen[id] {
-			return Path{}, contracts.Invalid("duplicateParticipant", fmt.Sprintf("cc[%d]", i), "")
-		}
-		seen[id] = true
-	}
-	// Both named members and reporting lines must retain their approval order.
-	steps := make([]ResolvedNode, 0, len(result.Nodes))
-	for index, node := range result.Nodes {
-		if node.Mode != "sequential" {
-			steps = append(steps, node)
 			continue
 		}
-		for i, id := range node.AccountIDs {
-			step := node
-			step.Mode = "single"
-			step.AccountIDs = []int64{id}
-			if node.NodeID != "" || b.Nodes[index].Selector == "supervisor_chain" {
-				step.Part = i + 1
-				step.Parts = len(node.AccountIDs)
+		if part.Issue == nil {
+			if err := part.check(active, f.Applicant, i); err != nil {
+				if mode == finalRoute || mode == draftSelection && part.ChoiceID() != "" {
+					return Evaluation{}, err
+				}
+				part.Issue = contracts.IssueOf(err)
+				// Keep eligible members visible even if another member is invalid.
+				part.AccountIDs = slices.DeleteFunc(slices.Clone(part.AccountIDs), func(id int64) bool {
+					return !active[id]
+				})
 			}
-			steps = append(steps, step)
+		}
+		result.Nodes = append(result.Nodes, part)
+	}
+	if mode == finalRoute && len(result.Nodes) == 0 && firstMissing != nil {
+		return Evaluation{}, firstMissing
+	}
+	result.TemplateCC = make([]int64, 0, len(selected.CC))
+	for i, id := range accounts[copyStart:] {
+		added := i >= len(selected.CC)
+		if !active[id] {
+			field := fmt.Sprintf("cc[%d]", i)
+			if added {
+				field = fmt.Sprintf("additionalCcAccountIds[%d]", i-len(selected.CC))
+			}
+			err := contracts.Invalid("inactiveParticipant", field, "")
+			if mode == finalRoute || mode == draftSelection && added {
+				return Evaluation{}, err
+			}
+			if result.CCIssue == nil {
+				result.CCIssue = contracts.IssueOf(err)
+			}
+			continue
+		}
+		if added {
+			result.AdditionalCC = append(result.AdditionalCC, id)
+		} else {
+			result.TemplateCC = append(result.TemplateCC, id)
 		}
 	}
-	result.Nodes = steps
 	return result, nil
+}
+
+func (step EvaluatedNode) missingResponsible(parent int64) bool {
+	if step.Issue == nil {
+		return false
+	}
+	switch step.Selector {
+	case "supervisor_chain":
+		return step.Issue.Reason == "supervisorMissing"
+	case "parent_department_manager":
+		return step.Issue.Reason == "responsibleUnavailable" || parent == 0 && step.Issue.Reason == "parentDepartment"
+	case "direct_supervisor", "department_manager":
+		return step.Issue.Reason == "responsibleUnavailable"
+	}
+	return false
+}
+
+func nodeAccounts(ctx context.Context, d Directory, n Node, f Facts, parent int64, index int) ([]int64, error) {
+	field := fmt.Sprintf("nodes[%d]", index)
+	switch n.Selector {
+	case ApplicantChoice, "iam_role":
+		return nil, nil
+	case "supervisor_chain":
+		ids, err := d.SupervisorChain(ctx, f.Organization, f.Department, n.Levels)
+		if err != nil {
+			return ids, err
+		}
+		if int64(len(ids)) != n.Levels {
+			return ids, contracts.Invalid("supervisorMissing", field, fmt.Sprint(len(ids)+1))
+		}
+		return ids, nil
+	case "multi_account":
+		ids := make([]int64, len(n.Members))
+		for j, m := range n.Members {
+			ids[j] = m.AccountID
+		}
+		return ids, nil
+	case "account":
+		return []int64{n.AccountID}, nil
+	default:
+		departmentID := f.Department
+		if n.Selector == "parent_department_manager" {
+			if parent == 0 || parent == departmentID {
+				return nil, contracts.Invalid("parentDepartment", field, "")
+			}
+			departmentID = parent
+		}
+		ids, err := d.Responsible(ctx, f.Organization, departmentID, n.Selector)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			return nil, contracts.Invalid("responsibleUnavailable", field, "")
+		}
+		return ids, nil
+	}
+}
+
+// Keep earlier supervisors visible when the next level is missing or cyclic.
+func (step EvaluatedNode) expand(levels int64) []EvaluatedNode {
+	if step.Mode != "sequential" {
+		return []EvaluatedNode{step}
+	}
+	parts := make([]EvaluatedNode, 0, len(step.AccountIDs)+1)
+	step.Mode = "single"
+	if step.Selector == "supervisor_chain" {
+		step.Parts = int(levels)
+	} else if step.NodeID != "" {
+		step.Parts = len(step.AccountIDs)
+	}
+	for i, id := range step.AccountIDs {
+		part := step
+		part.Issue = nil
+		part.AccountIDs = []int64{id}
+		if part.Parts > 0 {
+			part.Part = i + 1
+		}
+		parts = append(parts, part)
+	}
+	if step.Issue != nil {
+		if step.Issue.Reason == "supervisorMissing" || step.Issue.Reason == "supervisorCycle" {
+			step.Part = len(parts) + 1
+		}
+		step.AccountIDs = nil
+		parts = append(parts, step)
+	}
+	return parts
+}
+
+func (step EvaluatedNode) check(active map[int64]bool, applicant int64, index int) error {
+	field := fmt.Sprintf("nodes[%d]", index)
+	if step.Selector == ApplicantChoice && len(step.AccountIDs) == 0 {
+		// Allowed only for draft evaluation. Final resolution requires every
+		// active choice to have been supplied by the applicant.
+		return nil
+	}
+	if len(step.AccountIDs) == 0 || step.Mode == "single" && len(step.AccountIDs) != 1 {
+		return contracts.Invalid("participantCount", field, step.Mode)
+	}
+	return checkApprovers(step.AccountIDs, active, applicant, field)
 }

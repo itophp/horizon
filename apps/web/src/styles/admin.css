@@ -1057,8 +1057,8 @@ body {
   white-space: nowrap;
 }
 .admin-table-scroll td {
-  padding: 17px 15px;
-  height: 69px;
+  padding: 12px 15px;
+  /* height: 69px; */
   vertical-align: middle;
   color: var(--app-ink);
   font-size: 10px;

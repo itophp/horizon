@@ -6,9 +6,37 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
+	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen/approvaldb"
 )
 
-// ReferenceOptions also checks each resource's read permission and scope.
+// Only full-scope template actions may resolve tenant organizations and members
+// outside the IAM directory scope. The caller's input never supplies the grant.
+func templateReferences(ctx context.Context, core *governance.Core, authority, source, search string, ids []int64) ([]identity.ReferenceOption, error) {
+	if authority != "" && (source == "organizations" || source == "accounts") {
+		actor, scope, err := core.Identity.Authorize(ctx, authority, false)
+		if err != nil {
+			return nil, err
+		}
+		// The same lookup also supplies labels to non-designers on My requests.
+		// A purpose parameter alone must not expand their directory access.
+		if scope.All && (actor.Can("approval.template.create") || actor.Can("approval.template.update") || actor.Can(publishAction)) {
+			rows, err := approvaldb.New(core.Pool).TemplateReferences(ctx, approvaldb.TemplateReferencesParams{
+				TenantID: actor.TenantID, Source: source, Search: search, Ids: ids,
+			})
+			if err != nil {
+				return nil, err
+			}
+			options := make([]identity.ReferenceOption, len(rows))
+			for i, row := range rows {
+				options[i] = identity.ReferenceOption{ID: row.ID, Code: row.Code, Label: row.Label}
+			}
+			return options, nil
+		}
+	}
+	return core.Identity.ReferenceOptions(ctx, source, search, ids...)
+}
+
 // Only the tree needs parent links. Never return unscoped parents or the IAM snapshot.
 func referencesEntry(core *governance.Core) registry.Entry {
 	option := contracts.Object(map[string]*contracts.Schema{
@@ -16,9 +44,10 @@ func referencesEntry(core *governance.Core) registry.Entry {
 	}, "id", "code", "label")
 	definition := templateDefinition("references", "Find approval routing references",
 		contracts.Object(map[string]*contracts.Schema{
-			"source": contracts.Enum("organizations", "departments", "accounts", "roles"),
-			"search": contracts.Text(),
-			"ids":    contracts.Array(contracts.Int(1, 1<<53-1), 0, 200),
+			"source":  contracts.Enum("organizations", "departments", "accounts", "roles"),
+			"purpose": contracts.Enum("design"),
+			"search":  contracts.Text(),
+			"ids":     contracts.Array(contracts.Int(1, 1<<53-1), 0, 200),
 		}, "source", "search", "ids"),
 		contracts.Object(map[string]*contracts.Schema{
 			"items": arrayOf(option),
@@ -30,9 +59,10 @@ func referencesEntry(core *governance.Core) registry.Entry {
 			return contracts.Output{}, err
 		}
 		var query struct {
-			Source string
-			Search string
-			IDs    []int64
+			Source  string
+			Purpose string
+			Search  string
+			IDs     []int64
 		}
 		if err := contracts.Bind(in, &query); err != nil {
 			return contracts.Output{}, err
@@ -66,7 +96,11 @@ func referencesEntry(core *governance.Core) registry.Entry {
 			}
 			return contracts.Output{Data: map[string]any{"items": items}}, nil
 		}
-		options, err := core.Identity.ReferenceOptions(ctx, query.Source, query.Search, query.IDs...)
+		authority := ""
+		if query.Purpose == "design" {
+			authority = definition.Name
+		}
+		options, err := templateReferences(ctx, core, authority, query.Source, query.Search, query.IDs)
 		if err != nil {
 			return contracts.Output{}, err
 		}

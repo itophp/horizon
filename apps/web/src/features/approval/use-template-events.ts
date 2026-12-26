@@ -21,6 +21,17 @@ const publication = z.object({
         status: z.enum(["active", "failed", "unknown"]),
         organizationId: z.number().optional(),
         reason: z.string().optional(),
+        channelError: z
+          .object({
+            stage: z.enum([
+              "getToken",
+              "createTemplate",
+              "updateTemplate",
+              "getTemplate",
+            ]),
+            code: z.int(),
+          })
+          .optional(),
       }),
     )
     .min(1),

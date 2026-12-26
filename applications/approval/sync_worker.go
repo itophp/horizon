@@ -69,7 +69,7 @@ func (p Plugin) queueRefresh(ctx context.Context, tx pgx.Tx, in c.Input) (c.Outp
 	} else if !ok {
 		return c.Output{}, c.Problem("unavailable")
 	}
-	if _, err = p.Config.ForKey(row.TenantID, row.ConnectionKey); err != nil {
+	if _, err = p.Config.ForKey(ctx, tx, row.TenantID, row.ConnectionKey); err != nil {
 		return c.Output{}, c.Problem("unavailable")
 	}
 	event := "manual:" + meta.InvocationID
@@ -91,7 +91,7 @@ func (p Plugin) receiveSync(ctx context.Context, tx pgx.Tx, in c.Input) (c.Outpu
 	if !ok || s.EventKey != in["eventKey"] {
 		return c.Output{}, c.Problem("forbidden")
 	}
-	if _, err = p.Config.ForKey(actor.TenantID, s.Connection); err != nil {
+	if _, err = p.Config.ForKey(ctx, tx, actor.TenantID, s.Connection); err != nil {
 		return c.Output{}, c.Problem("forbidden")
 	}
 	if err = queueSync(ctx, db.New(tx), actor.TenantID, s); err != nil {
@@ -134,6 +134,11 @@ func (p Plugin) applySync(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output,
 		result.Events[0].Type = "approval.sync.failed"
 	} else {
 		d := read.Detail
+		seen, err := observeInbox(prev, d)
+		if err != nil {
+			return c.Output{}, err
+		}
+		patch["inboxSeen"] = seen
 		d.Sequence = prev.Detail.Sequence
 		if prev.Detail.BusinessStatus != d.BusinessStatus {
 			d.Sequence++
@@ -224,9 +229,9 @@ func (p Plugin) syncOne(ctx context.Context, gw *gateway.Gateway, tenant, id str
 		return err
 	}
 	read := syncRead{Target: target, Status: "failed"}
-	conn, err := p.Config.ForKey(tenant, target.ConnectionKey)
+	conn, err := p.Config.ForKey(ctx, p.Core.Pool, tenant, target.ConnectionKey)
 	if err == nil && conn.Revision() == snapshot.ConfigRevision {
-		read.Detail, read.Status, err = conn.ReadDetail(ctx, target.ExternalNo.String, port.Expected{ExternalTemplateID: snapshot.ExternalTemplateID, Nodes: snapshot.Nodes}, target.ApplicantID)
+		read.Detail, read.Status, err = conn.ReadDetail(ctx, target.ExternalNo.String, port.Expected{Participants: snapshot.ExternalParticipants, ExternalTemplateID: snapshot.ExternalTemplateID, Nodes: snapshot.Nodes}, target.ApplicantID)
 		if err != nil && read.Status != "denied" {
 			read.Status = "failed"
 		}
@@ -283,7 +288,12 @@ func (p Plugin) runApprovalSync(ctx context.Context, gw *gateway.Gateway) {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
-			for _, tenant := range p.Config.SyncTenants() {
+			tenants, err := p.Config.SyncTenants(ctx)
+			if err != nil {
+				slog.Error("approval sync tenant lookup failed", "code", c.Code(err))
+				continue
+			}
+			for _, tenant := range tenants {
 				installed, err := p.canSync(ctx, p.Core.Pool, tenant)
 				if err != nil {
 					slog.Error("approval sync installation check failed", "code", c.Code(err))

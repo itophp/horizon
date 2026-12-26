@@ -13,7 +13,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, expect, it, vi } from "vitest";
-import { i18n } from "@/i18n";
+import { changeLanguage, i18n } from "@/i18n";
 import { chooseOption } from "@/test/choose-option";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
 import { ApprovalTemplateEditor } from "./forms";
@@ -64,7 +64,7 @@ const purchase: Design = {
   })),
 };
 beforeEach(async () => {
-  await i18n.changeLanguage("en");
+  await changeLanguage("en", false);
   api.permissions = [
     ...events.map((e) => `approval.template.${e}`),
     "assistant:use",
@@ -121,6 +121,7 @@ it("maps a renamed legacy approver and CC recipients to the deployed update and 
     { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
   );
   await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  await user.click(await screen.findByRole("checkbox", { name: "Reason" }));
   await user.click(await screen.findByRole("button", { name: "Step 1" }));
   await user.type(control("Step name"), "Manager review");
   await user.click(button("Add CC recipient"));
@@ -141,6 +142,7 @@ it("maps a renamed legacy approver and CC recipients to the deployed update and 
     expect(input).toMatchObject({
       expectedRevision: event === "update" ? 1 : 2,
       design: {
+        summaryFields: ["usage"],
         branches: [
           {
             nodes: [
@@ -157,6 +159,46 @@ it("maps a renamed legacy approver and CC recipients to the deployed update and 
       },
     });
   }
+});
+
+it("drops removed and replaced summary controls and excludes private fields", async () => {
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({
+          design: {
+            ...purchase,
+            fields: [
+              ...purchase.fields,
+              { key: "cost", type: "money", label: "Cost", required: false },
+              { key: "bank", type: "bank", label: "Bank", required: false },
+              { key: "proof", type: "file", label: "Proof", required: false },
+            ],
+            summaryFields: ["usage", "cost"],
+          },
+          revision: 1,
+        });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  expect(await screen.findByRole("checkbox", { name: "Reason" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Cost" })).toBeChecked();
+  expect(screen.queryByRole("checkbox", { name: "Bank" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Proof" })).toBeNull();
+  await user.click(screen.getAllByRole("button", { name: "Remove" })[0]);
+  await chooseOption(
+    user,
+    screen.getAllByLabelText("Field type")[0],
+    "Bank account",
+  );
+  expect(screen.queryByRole("checkbox", { name: "Cost" })).toBeNull();
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[1]?.[1]).toMatchObject({
+      design: { summaryFields: [] },
+    }),
+  );
 });
 
 it("keeps the named step and its criteria when switching the approver", async () => {
@@ -200,7 +242,7 @@ it("keeps the named step and its criteria when switching the approver", async ()
 const button = (name: string) => screen.getByRole("button", { name });
 const control = (name: string) => screen.getByLabelText(name);
 
-it("offers only the eight retained approver types", async () => {
+it("offers applicant choice alongside the eight existing approver types", async () => {
   const { user } = setup(() => {});
   await user.click(button("Add branch"));
   await user.click(button("Add step"));
@@ -211,11 +253,78 @@ it("offers only the eight retained approver types", async () => {
     "Department manager",
     "Parent department manager",
     "Named account",
+    "Chosen by applicant",
     "IAM role",
     "Multiple members",
     "Supervisor chain",
     "Department manager chain",
   ]);
+});
+
+it("saves template presentation and a named applicant choice with any or all approval", async () => {
+  const { user, emit } = setup(() => {});
+  await user.type(control("Template name"), "Overtime");
+  await user.type(control("Template code"), "overtime");
+  await user.type(control("Template group"), "Attendance");
+  await chooseOption(user, control("Template icon"), "Attendance");
+  await user.click(button("Add branch"));
+  await user.click(button("Add step"));
+  await user.type(control("Step name"), "Review");
+  await chooseOption(user, control("Approver type"), "Chosen by applicant");
+  await user.click(control("Approval mode"));
+  expect(
+    (await screen.findAllByRole("option")).map((o) => o.textContent),
+  ).toEqual(["Any", "All"]);
+  await user.click(screen.getByRole("option", { name: "All" }));
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[0]?.[1]).toMatchObject({
+      design: {
+        groupName: "Attendance",
+        icon: "clock",
+        branches: [
+          {
+            nodes: [
+              {
+                name: "Review",
+                selector: "applicant_choice",
+                mode: "all",
+                nodeId: expect.any(String),
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+});
+
+it("clears a saved department restriction only on the selected branch", async () => {
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({ design: purchase, revision: 4 });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  await user.click(
+    await screen.findByRole("button", {
+      name: /Remove department restriction/,
+    }),
+  );
+  expect(screen.queryByText(/Remove department restriction/)).toBeNull();
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls[1]?.[1]).toMatchObject({
+      design: {
+        branches: [
+          { when: { organizationId: 11, departmentId: 0 } },
+          purchase.branches[1],
+        ],
+      },
+    }),
+  );
 });
 
 it("publishes a saved supervisor chain with its depth, sequence and name", async () => {
@@ -473,6 +582,170 @@ it("rejects late suggestions and keeps manual drafts available after AI timeout"
   );
 });
 
+async function publishWithTarget(
+  locale: string,
+  target: Record<string, unknown>,
+) {
+  await changeLanguage(locale, false);
+  const { user } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({ design: purchase, revision: 1 });
+      if (event === "publish")
+        options?.onResult?.({
+          templateCode: purchase.templateCode,
+          revision: 2,
+          version: 1,
+          targets: [{ organizationId: 11, ...target }],
+        });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(
+    user,
+    control(i18n.t("approval:drafts")),
+    "Equipment · purchase",
+  );
+  await user.click(button(i18n.t("approval:publish")));
+}
+
+it.each([
+  ["en", "channelInactive", /installed, enabled, and compatible/],
+  ["zh-CN", "channelInactive", /已安装、已启用且版本兼容/],
+  ["en", "wecom.corpId", /CorpID.+publish/],
+  ["zh-CN", "wecom.corpId", /CorpID.+发布配置/],
+  ["en", "wecom.agentId", /AgentId.+publish/],
+  ["zh-CN", "wecom.agentId", /AgentId.+发布配置/],
+  ["en", "wecom.secret", /Secret.+publish/],
+  ["zh-CN", "wecom.secret", /Secret.+发布配置/],
+  ["en", "configuration", /review the published connection settings/],
+  ["zh-CN", "configuration", /已发布的连接配置/],
+] as const)(
+  "shows the localized %s publication failure for %s",
+  async (locale, reason, message) => {
+    await publishWithTarget(locale, { status: "failed", reason });
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByText(/errcode/)).toBeNull();
+    expect(screen.getByText(i18n.t("approval:failed"))).toBeVisible();
+    expect(button(i18n.t("approval:publish"))).toBeEnabled();
+  },
+);
+
+it.each([
+  ["zh-CN", "getToken", 60020, "rejected", /获取访问令牌.+出口 IP.+可信 IP/],
+  [
+    "en",
+    "createTemplate",
+    301088,
+    "rejected",
+    /create the approval template.+authorized apps.+approval data/,
+  ],
+  [
+    "zh-CN",
+    "getTemplate",
+    301055,
+    "unavailable",
+    /回读审批模板.+可调用接口的应用.+审批数据权限/,
+  ],
+  [
+    "zh-CN",
+    "createTemplate",
+    301086,
+    "rejected",
+    /创建审批模板.+同名审批模板.+字段类型和控件参数/,
+  ],
+  [
+    "en",
+    "createTemplate",
+    301086,
+    "rejected",
+    /create the approval template.+already exists.+field types and control settings/,
+  ],
+  [
+    "zh-CN",
+    "updateTemplate",
+    301086,
+    "rejected",
+    /更新审批模板.+模板名称、字段类型和控件参数/,
+  ],
+  [
+    "en",
+    "updateTemplate",
+    301086,
+    "rejected",
+    /update the approval template.+template name, field types, and control settings/,
+  ],
+  [
+    "zh-CN",
+    "updateTemplate",
+    301115,
+    "rejected",
+    /更新审批模板.+自定义打印格式.+不支持通过接口更新/,
+  ],
+  [
+    "en",
+    "updateTemplate",
+    301115,
+    "rejected",
+    /update the approval template.+does not allow API updates.+custom print layout/,
+  ],
+  [
+    "en",
+    "createTemplate",
+    301087,
+    "rejected",
+    /create the approval template.+template limit/,
+  ],
+  [
+    "en",
+    "getToken",
+    40013,
+    "credentials",
+    /access token.+Invalid WeCom credentials/,
+  ],
+  [
+    "zh-CN",
+    "createTemplate",
+    45009,
+    "rate_limited",
+    /创建审批模板.+请求过于频繁/,
+  ],
+  [
+    "en",
+    "createTemplate",
+    -1,
+    "rejected",
+    /create the approval template.+look up this error code/,
+  ],
+] as const)(
+  "shows %s guidance for %s errcode %i without exposing the upstream response",
+  async (locale, stage, code, reason, message) => {
+    await publishWithTarget(locale, {
+      status: "failed",
+      reason,
+      channelError: { stage, code, errmsg: "private-upstream-text" },
+    });
+    expect(await screen.findByText(message)).toHaveTextContent(
+      `errcode ${code}`,
+    );
+    expect(screen.queryByText(/private-upstream-text/)).toBeNull();
+    expect(button(i18n.t("approval:publish"))).toBeEnabled();
+  },
+);
+
+it("keeps publishing blocked when WeCom returns an unfamiliar readback code", async () => {
+  await publishWithTarget("zh-CN", {
+    status: "unknown",
+    reason: "unknown",
+    channelError: { stage: "getTemplate", code: 777777 },
+  });
+  expect(
+    await screen.findByText(/回读审批模板.+errcode 777777.+查询该错误码/),
+  ).toBeVisible();
+  expect(screen.getByText(i18n.t("approval:unknown"))).toBeVisible();
+  expect(button("发布")).toBeDisabled();
+});
+
 it("retains content on rejection and blocks another publish after an unknown receipt", async () => {
   const { user, emit } = setup(
     (event, _, o) => {
@@ -527,7 +800,12 @@ it("shows authorized department ancestors during search and saves only the selec
   }));
   const { user, emit } = setup(() => {});
   await user.click(button("Add branch"));
-  await user.click(control("Applicant department"));
+  await user.click(
+    screen.getByRole("checkbox", { name: "Use this branch when" }),
+  );
+  await chooseOption(user, control("Condition source"), "Request department");
+  await user.click(button("Add selection"));
+  await user.click(control("Request department"));
   const leaf = await screen.findByRole("treeitem", {
     name: "Sales East · E01",
   });
@@ -540,11 +818,20 @@ it("shows authorized department ancestors during search and saves only the selec
   expect(screen.getByRole("treeitem", { name: "HQ · HQ" })).toBeVisible();
   expect(screen.queryByRole("treeitem", { name: "Ops · OPS" })).toBeNull();
   await user.keyboard("{ArrowDown}{ArrowRight}{ArrowRight}{Enter}");
-  expect(control("Applicant department")).toHaveTextContent("Sales East");
+  expect(control("Request department")).toHaveTextContent("Sales East");
   await user.click(button("Save draft"));
   await waitFor(() =>
     expect(emit.mock.calls[0][1]).toMatchObject({
-      design: { branches: [{ when: { departmentId: 33 } }] },
+      design: {
+        branches: [
+          {
+            when: { departmentId: 0 },
+            condition: {
+              groups: [{ conditions: [{ source: "department", ids: [33] }] }],
+            },
+          },
+        ],
+      },
     }),
   );
 });
@@ -572,14 +859,11 @@ it("keeps CC recipients scoped to each branch outside the workflow and node sele
 it("searches authorized references and submits stable IDs, never typed text", async () => {
   const { user, emit } = setup(() => {});
   await user.click(button("Add branch"));
-  await user.click(control("Applicant department"));
-  await user.click(
-    await screen.findByRole("treeitem", { name: "departments · SZ" }),
-  );
+  expect(screen.queryByLabelText("Applicant department")).toBeNull();
   await user.type(control("Organization"), "SZ");
   await waitFor(() =>
     expect(api.references).toHaveBeenCalledWith(
-      { source: "organizations", search: "SZ", ids: [] },
+      { source: "organizations", purpose: "design", search: "SZ", ids: [] },
       expect.any(AbortSignal),
     ),
   );
@@ -601,7 +885,7 @@ it("searches authorized references and submits stable IDs, never typed text", as
         organizationIds: [11],
         branches: [
           {
-            when: { organizationId: 11, departmentId: 11 },
+            when: { organizationId: 11, departmentId: 0 },
             nodes: [
               {
                 selector: "iam_role",

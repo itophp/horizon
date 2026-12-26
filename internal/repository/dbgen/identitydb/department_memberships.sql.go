@@ -36,7 +36,9 @@ func (q *Queries) AddDepartmentMembership(ctx context.Context, arg AddDepartment
 }
 
 const listVisibleDepartmentMemberships = `-- name: ListVisibleDepartmentMemberships :many
-SELECT m.account_id, m.department_id, m.organization_id, d.name AS department_name
+SELECT m.account_id, m.department_id, m.organization_id, d.name AS department_name,
+    EXISTS (SELECT 1 FROM identity_wecom_accounts w WHERE w.account_id=m.account_id AND w.tenant_id=m.tenant_id
+        AND w.corp_key=d.wecom_corp_key AND w.main_department_id=m.department_id) AS is_main
 FROM identity_department_memberships m
 JOIN identity_departments d ON d.tenant_id = m.tenant_id AND d.id = m.department_id
 WHERE m.tenant_id = $1
@@ -56,6 +58,7 @@ type ListVisibleDepartmentMembershipsRow struct {
 	DepartmentID   int64
 	OrganizationID int64
 	DepartmentName string
+	IsMain         bool
 }
 
 func (q *Queries) ListVisibleDepartmentMemberships(ctx context.Context, arg ListVisibleDepartmentMembershipsParams) ([]ListVisibleDepartmentMembershipsRow, error) {
@@ -72,6 +75,7 @@ func (q *Queries) ListVisibleDepartmentMemberships(ctx context.Context, arg List
 			&i.DepartmentID,
 			&i.OrganizationID,
 			&i.DepartmentName,
+			&i.IsMain,
 		); err != nil {
 			return nil, err
 		}

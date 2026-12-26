@@ -3,6 +3,7 @@ package identityapp
 import (
 	"context"
 	"fmt"
+	"horizon/internal/repository/dbgen/identitydb"
 
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/capability/contracts"
@@ -41,7 +42,7 @@ func departmentsReadDefinition() contracts.Definition {
 			"items": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
 				"id": {Type: "integer"}, "name": {Type: "string"}, "code": {Type: "string"},
 				"organizationId": {Type: "integer"}, "parentId": {Type: "integer"},
-				"managerAccountId": {Type: "integer"}, "manager": {Type: "string"}, "status": {Type: "string"}, "description": {Type: "string"},
+				"wecomDepartmentId": {Type: "string"}, "managerAccountId": {Type: "integer"}, "manager": {Type: "string"}, "status": {Type: "string"}, "description": {Type: "string"},
 				"createdAt": {Type: "string"},
 			}, "id", "name", "code", "organizationId", "parentId", "status")},
 			"supervisors": {Type: "array", Items: supervisorSchema()}, "organizations": {Type: "array", Items: contracts.Object(map[string]*contracts.Schema{
@@ -138,7 +139,7 @@ func (p Plugin) accountsAdminRead(ctx context.Context, _ contracts.Input) (contr
 }
 
 var organizationReadFields = []string{"id", "name", "code", "kind", "parentId", "status", "description", "createdAt"}
-var departmentReadFields = []string{"id", "name", "code", "organizationId", "parentId", "manager", "managerAccountId", "status", "description", "createdAt"}
+var departmentReadFields = []string{"wecomDepartmentId", "id", "name", "code", "organizationId", "parentId", "manager", "managerAccountId", "status", "description", "createdAt"}
 
 func projectFields(item any, fields []string) any {
 	record, ok := item.(map[string]any)
@@ -185,6 +186,9 @@ func (p Plugin) departmentsRead(ctx context.Context, _ contracts.Input) (contrac
 	}
 	data, _ := iam.CapabilityData(snapshot).(map[string]any)
 	departments, _ := data["departments"].([]any)
+	if err := p.addWecomDepartmentIDs(ctx, snapshot, departments); err != nil {
+		return contracts.Output{}, err
+	}
 	supervisors, err := p.reporting(ctx, snapshot, departments)
 	if err != nil {
 		return contracts.Output{}, err
@@ -222,4 +226,28 @@ func (p Plugin) departmentsRead(ctx context.Context, _ contracts.Input) (contrac
 		},
 		Summary: fmt.Sprintf("departments=%d", len(projectedDepartments)),
 	}, nil
+}
+
+func (p Plugin) addWecomDepartmentIDs(ctx context.Context, snapshot *genidentity.AdminSnapshot, departments []any) error {
+	if len(snapshot.Departments) == 0 {
+		return nil
+	}
+	actor, err := iam.Current(ctx)
+	if err != nil {
+		return err
+	}
+	args := identitydb.ListWecomDepartmentIDsParams{TenantID: actor.TenantID}
+	records := make(map[int64]map[string]any, len(departments))
+	for i, d := range snapshot.Departments {
+		args.DepartmentIds = append(args.DepartmentIds, d.ID)
+		records[d.ID] = departments[i].(map[string]any)
+	}
+	rows, err := identitydb.New(p.DB).ListWecomDepartmentIDs(ctx, args)
+	if err != nil {
+		return iam.MapStorageError(err)
+	}
+	for _, r := range rows {
+		records[r.ID]["wecomDepartmentId"] = r.ExternalID
+	}
+	return nil
 }

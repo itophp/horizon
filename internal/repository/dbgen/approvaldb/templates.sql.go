@@ -45,12 +45,11 @@ func (q *Queries) CreateTemplate(ctx context.Context, arg CreateTemplateParams) 
 
 const getTemplate = `-- name: GetTemplate :one
 SELECT design, revision FROM approval_templates
-WHERE tenant_id=$1 AND owner_id=$2 AND template_code=$3
+WHERE tenant_id=$1 AND template_code=$2
 `
 
 type GetTemplateParams struct {
 	TenantID     string
-	OwnerID      int64
 	TemplateCode string
 }
 
@@ -60,15 +59,47 @@ type GetTemplateRow struct {
 }
 
 func (q *Queries) GetTemplate(ctx context.Context, arg GetTemplateParams) (GetTemplateRow, error) {
-	row := q.db.QueryRow(ctx, getTemplate, arg.TenantID, arg.OwnerID, arg.TemplateCode)
+	row := q.db.QueryRow(ctx, getTemplate, arg.TenantID, arg.TemplateCode)
 	var i GetTemplateRow
 	err := row.Scan(&i.Design, &i.Revision)
 	return i, err
 }
 
 const listTemplates = `-- name: ListTemplates :many
-SELECT id, template_code, title, revision FROM approval_templates
-WHERE tenant_id=$1 AND owner_id=$2 ORDER BY id DESC
+SELECT t.id, t.template_code, t.title, t.revision,
+       (t.owner_id = $2)::boolean AS is_creator,
+       coalesce(t.design->>'groupName', '')::text AS group_name,
+       coalesce(t.design->>'icon', '')::text AS icon,
+       coalesce(published.version, 0)::bigint AS published_version,
+       (published.design IS DISTINCT FROM t.design)::boolean AS has_unpublished_changes,
+       CASE
+           WHEN latest.version IS NULL THEN 'draft'
+           WHEN latest.has_unknown THEN 'unknown'
+           WHEN NOT latest.has_active THEN 'failed'
+           WHEN latest.has_failed THEN 'partial'
+           WHEN published.design IS DISTINCT FROM t.design THEN 'changed'
+           ELSE 'active'
+       END::text AS publication_status
+FROM approval_templates t
+LEFT JOIN LATERAL (
+    SELECT v.version,
+           bool_or(p.result->>'status' = 'active') AS has_active,
+           bool_or(p.result->>'status' = 'failed') AS has_failed,
+           bool_or(p.result->>'status' = 'unknown') AS has_unknown
+    FROM approval_template_versions v
+    JOIN approval_publications p ON (p.tenant_id, p.version_id) = (v.tenant_id, v.id)
+    WHERE (v.tenant_id, v.template_id) = (t.tenant_id, t.id)
+    GROUP BY v.version ORDER BY v.version DESC LIMIT 1
+) latest ON true
+LEFT JOIN LATERAL (
+    SELECT v.version, v.design
+    FROM approval_template_versions v
+    JOIN approval_publications p ON (p.tenant_id, p.version_id) = (v.tenant_id, v.id)
+    WHERE (v.tenant_id, v.template_id) = (t.tenant_id, t.id)
+      AND p.result->>'status' = 'active'
+    ORDER BY v.version DESC LIMIT 1
+) published ON true
+WHERE t.tenant_id=$1 ORDER BY t.id DESC
 `
 
 type ListTemplatesParams struct {
@@ -77,12 +108,19 @@ type ListTemplatesParams struct {
 }
 
 type ListTemplatesRow struct {
-	ID           int64
-	TemplateCode string
-	Title        string
-	Revision     int64
+	ID                    int64
+	TemplateCode          string
+	Title                 string
+	Revision              int64
+	IsCreator             bool
+	GroupName             string
+	Icon                  string
+	PublishedVersion      int64
+	HasUnpublishedChanges bool
+	PublicationStatus     string
 }
 
+// The latest attempt may have failed while an older version is still published.
 func (q *Queries) ListTemplates(ctx context.Context, arg ListTemplatesParams) ([]ListTemplatesRow, error) {
 	rows, err := q.db.Query(ctx, listTemplates, arg.TenantID, arg.OwnerID)
 	if err != nil {
@@ -97,6 +135,12 @@ func (q *Queries) ListTemplates(ctx context.Context, arg ListTemplatesParams) ([
 			&i.TemplateCode,
 			&i.Title,
 			&i.Revision,
+			&i.IsCreator,
+			&i.GroupName,
+			&i.Icon,
+			&i.PublishedVersion,
+			&i.HasUnpublishedChanges,
+			&i.PublicationStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -109,14 +153,13 @@ func (q *Queries) ListTemplates(ctx context.Context, arg ListTemplatesParams) ([
 }
 
 const updateTemplate = `-- name: UpdateTemplate :one
-UPDATE approval_templates SET title=$4, design=$5, revision=revision+1
-WHERE tenant_id=$1 AND owner_id=$2 AND template_code=$3 AND revision=$6
+UPDATE approval_templates SET title=$3, design=$4, revision=revision+1
+WHERE tenant_id=$1 AND template_code=$2 AND revision=$5
 RETURNING id, template_code, revision
 `
 
 type UpdateTemplateParams struct {
 	TenantID     string
-	OwnerID      int64
 	TemplateCode string
 	Title        string
 	Design       []byte
@@ -132,7 +175,6 @@ type UpdateTemplateRow struct {
 func (q *Queries) UpdateTemplate(ctx context.Context, arg UpdateTemplateParams) (UpdateTemplateRow, error) {
 	row := q.db.QueryRow(ctx, updateTemplate,
 		arg.TenantID,
-		arg.OwnerID,
 		arg.TemplateCode,
 		arg.Title,
 		arg.Design,

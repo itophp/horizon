@@ -27,7 +27,14 @@ const (
 
 func (p Plugin) publicationEntries() []registry.Entry {
 	id := c.Int(1, 1<<53-1)
-	target := c.Object(map[string]*c.Schema{"organizationId": id, "status": c.Enum("active", "unknown", "failed"), "reason": c.Text()}, "organizationId", "status")
+	channelError := c.Object(map[string]*c.Schema{
+		"stage": c.Enum("getToken", "createTemplate", "updateTemplate", "getTemplate"),
+		"code":  c.Int(-(1<<53 - 1), 1<<53-1),
+	}, "stage", "code")
+	target := c.Object(map[string]*c.Schema{
+		"organizationId": id, "status": c.Enum("active", "unknown", "failed"),
+		"reason": c.Text(), "channelError": channelError,
+	}, "organizationId", "status")
 	result := c.Object(map[string]*c.Schema{"templateCode": c.Text(), "revision": id, "version": id, "targets": arrayOf(target)}, "templateCode", "revision", "version", "targets")
 	input := c.Object(map[string]*c.Schema{"design": designSchema(), "expectedRevision": id, "requestId": c.Str(1, 128)}, "design", "requestId")
 	entry := func(name, title string, in, out *c.Schema, h c.Handler, events ...string) registry.Entry {
@@ -57,7 +64,6 @@ func (p Plugin) publicationEntries() []registry.Entry {
 
 type publicationSlot struct{}
 type publicationAttempt struct {
-	Reuse    string
 	ID       int64
 	Conn     port.Connection
 	Compiled port.Publication
@@ -68,6 +74,9 @@ func (a publicationAttempt) visible() map[string]any {
 	target := map[string]any{"organizationId": a.Binding.OrganizationIDs[0], "status": a.Binding.Status}
 	if a.Binding.Reason != "" {
 		target["reason"] = a.Binding.Reason
+	}
+	if issue := a.Binding.ChannelError; issue != nil {
+		target["channelError"] = map[string]any{"stage": issue.Stage, "code": issue.Code}
 	}
 	return target
 }
@@ -120,11 +129,13 @@ func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, erro
 	if err = d.validateRequired(); err != nil {
 		return c.Output{}, err
 	}
+	if err = validateSummaryFields(in["design"].(map[string]any)); err != nil {
+		return c.Output{}, err
+	}
 	if err = routing.Validate(d.Branches); err != nil {
 		return c.Output{}, err
 	}
-	// The directory filters by the designer's organization and resource grants.
-	orgs, err := p.Core.Identity.ReferenceOptions(ctx, "organizations", "", d.OrganizationIDs...)
+	orgs, err := templateReferences(ctx, p.Core, publishAction, "organizations", "", d.OrganizationIDs)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -132,17 +143,14 @@ func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, erro
 	for _, org := range orgs {
 		allowed[org.ID] = true
 	}
-	seen := map[[2]int64][]*routing.Rule{}
 	covered := map[int64]bool{}
-	for _, b := range d.Branches {
-		key := [2]int64{b.When.OrganizationID, b.When.DepartmentID}
-		for _, prev := range seen[key] {
-			if prev == nil || b.Condition == nil || reflect.DeepEqual(prev, b.Condition) {
+	for i, b := range d.Branches {
+		for _, prev := range d.Branches[:i] {
+			if conflictingBranches(prev, b) {
 				return c.Output{}, c.Invalid("ambiguousBranch", "design.branches", "")
 			}
 		}
-		seen[key] = append(seen[key], b.Condition)
-		covered[key[0]] = true
+		covered[b.When.OrganizationID] = true
 	}
 	if len(covered) != len(d.OrganizationIDs) {
 		return c.Output{}, c.Invalid("branchCondition", "design.branches", "")
@@ -164,7 +172,7 @@ func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, erro
 	if err = c.Bind(in["design"].(map[string]any), &design); err != nil {
 		return c.Output{}, err
 	}
-	if err = p.validateRules(ctx, design); err != nil {
+	if err = p.validateRules(ctx, design, publishAction); err != nil {
 		return c.Output{}, err
 	}
 	attempts := []publicationAttempt{}
@@ -189,7 +197,7 @@ func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, erro
 	if reserved.Replayed || len(attempts) == 0 {
 		rows, err := p.Core.Pool.Query(ctx, `SELECT p.result FROM approval_publications p JOIN approval_template_versions v ON (v.tenant_id,v.id)=(p.tenant_id,p.version_id)
  JOIN approval_templates t ON (t.tenant_id,t.id)=(v.tenant_id,v.template_id)
- WHERE p.tenant_id=$1 AND t.owner_id=$2 AND p.request_id=$3 AND t.template_code=$4 ORDER BY p.id`, actor.TenantID, actor.Account.ID, in["requestId"], d.TemplateCode)
+ WHERE p.tenant_id=$1 AND p.request_id=$2 AND t.template_code=$3 ORDER BY p.id`, actor.TenantID, in["requestId"], d.TemplateCode)
 		if err != nil {
 			return c.Output{}, err
 		}
@@ -211,7 +219,7 @@ func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, erro
 		for i := range attempts {
 			a := &attempts[i]
 			if a.Conn != nil {
-				a.Binding = a.Compiled.Publish(ctx, a.Binding.OrganizationIDs, a.Reuse)
+				a.Binding = a.Compiled.Publish(ctx, a.Binding.OrganizationIDs)
 				_, err = invoke(activateAction, fmt.Sprintf("finish-%d", a.ID), c.Input{"publicationId": a.ID, "outcome": a.visible(), "receiptDigest": c.Digest(c.Input{"receipt": a.Binding})})
 				if err != nil {
 					return c.Output{}, err
@@ -256,7 +264,7 @@ func (p Plugin) reserveTemplate(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 		row, e := q.CreateTemplate(ctx, approvaldb.CreateTemplateParams{TenantID: tenant, OwnerID: actor.Account.ID, TemplateCode: req.Design.TemplateCode, Title: req.Design.Title, Design: raw})
 		id, revision, err = row.ID, row.Revision, e
 	} else {
-		row, e := q.UpdateTemplate(ctx, approvaldb.UpdateTemplateParams{TenantID: tenant, OwnerID: actor.Account.ID, TemplateCode: req.Design.TemplateCode, Title: req.Design.Title, Design: raw, Revision: req.ExpectedRevision})
+		row, e := q.UpdateTemplate(ctx, approvaldb.UpdateTemplateParams{TenantID: tenant, TemplateCode: req.Design.TemplateCode, Title: req.Design.Title, Design: raw, Revision: req.ExpectedRevision})
 		id, revision, err = row.ID, row.Revision, e
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -289,17 +297,18 @@ func (p Plugin) reserveTemplate(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 	if err != nil {
 		return c.Output{}, err
 	}
+	var connections map[int64]port.Connection
+	missingReason := "channelInactive"
+	if enabled {
+		connections, missingReason, err = p.Config.ForOrganizations(ctx, tx, tenant, req.Design.OrganizationIDs)
+		if err != nil {
+			return c.Output{}, err
+		}
+	}
 	byConnection := map[string]int{}
 	for _, org := range req.Design.OrganizationIDs {
 		a := publicationAttempt{Binding: publicationBinding{OrganizationIDs: []int64{org}, Status: "unknown", Reason: "unknown"}}
-		var conn port.Connection
-		if enabled {
-			var e error
-			conn, e = p.Config.ForOrganization(tenant, org)
-			if e != nil {
-				conn = nil
-			}
-		}
+		conn := connections[org]
 		if conn != nil {
 			a.Conn = conn
 			key := conn.Key()
@@ -308,14 +317,10 @@ func (p Plugin) reserveTemplate(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 				b.OrganizationIDs = append(b.OrganizationIDs, org)
 				continue
 			}
-			a.Compiled, err = conn.Compile(req.Design.Title, req.Design.Fields)
-			if err != nil {
-				return c.Output{}, err
-			}
 			byConnection[key] = len(*attempts)
 		} else {
 			a.Binding.Status = "failed"
-			a.Binding.Reason = "configuration"
+			a.Binding.Reason = missingReason
 		}
 		*attempts = append(*attempts, a)
 	}
@@ -324,11 +329,12 @@ func (p Plugin) reserveTemplate(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 		key, rev := "unconfigured/"+strconv.FormatInt(a.Binding.OrganizationIDs[0], 10), int64(0)
 		if a.Conn != nil {
 			key, rev = a.Conn.Key(), a.Conn.Revision()
+			var existing *port.ExistingForm
 			for _, active := range current {
 				if active.TemplateID != id || active.ConnectionKey != key || active.ConfigRevision != rev {
 					continue
 				}
-				var before, after struct {
+				var before struct {
 					Title  string
 					Fields []publishedField
 				}
@@ -336,16 +342,30 @@ func (p Plugin) reserveTemplate(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 				if err = json.Unmarshal(active.Design, &before); err != nil {
 					return c.Output{}, err
 				}
-				if err = json.Unmarshal(raw, &after); err != nil {
-					return c.Output{}, err
-				}
 				if err = json.Unmarshal(active.Result, &binding); err != nil {
 					return c.Output{}, err
 				}
-				if reflect.DeepEqual(before, after) && slices.Equal(binding.OrganizationIDs, a.Binding.OrganizationIDs) {
-					a.Reuse = binding.ExternalTemplateID
+				if before.Title != req.Design.Title || !slices.Equal(binding.OrganizationIDs, a.Binding.OrganizationIDs) {
+					continue
+				}
+				if binding.ExternalTemplateID == "" {
+					return c.Output{}, c.Problem("conflict")
+				}
+				existing = &port.ExistingForm{
+					ExternalTemplateID: binding.ExternalTemplateID,
+					FieldIDs:           binding.FieldIDs,
+					Update:             !reflect.DeepEqual(before.Fields, req.Design.Fields),
+				}
+				if existing.Update {
+					// Record the affected binding before the external write, even if
+					// the process stops before the receipt is saved.
+					a.Binding.ExternalTemplateID = existing.ExternalTemplateID
 				}
 				break
+			}
+			a.Compiled, err = a.Conn.Compile(req.Design.Title, req.Design.Fields, existing)
+			if err != nil {
+				return c.Output{}, err
 			}
 		}
 		err = tx.QueryRow(ctx, `INSERT INTO approval_publications(tenant_id,version_id,connection_key,config_revision,request_id,result) VALUES($1,$2,$3,$4,$5,$6) RETURNING id`, tenant, versionID, key, rev, req.RequestID, a.Binding).Scan(&a.ID)
@@ -381,7 +401,7 @@ func (p Plugin) finishTemplate(ctx context.Context, tx pgx.Tx, in c.Input) (c.Ou
 		var templateID int64
 		err = tx.QueryRow(ctx, `SELECT t.id FROM approval_templates t JOIN approval_template_versions v ON (t.tenant_id,t.id)=(v.tenant_id,v.template_id)
  JOIN approval_publications p ON (v.tenant_id,v.id)=(p.tenant_id,p.version_id)
- WHERE t.tenant_id=$1 AND t.owner_id=$2 AND p.id=$3 FOR UPDATE OF t`, actor.TenantID, actor.Account.ID, a.ID).Scan(&templateID)
+ WHERE t.tenant_id=$1 AND p.id=$2 FOR UPDATE OF t`, actor.TenantID, a.ID).Scan(&templateID)
 		if err != nil {
 			return c.Output{}, err
 		}
@@ -396,4 +416,15 @@ func (p Plugin) finishTemplate(ctx context.Context, tx pgx.Tx, in c.Input) (c.Ou
 		return applyOutput(a.visible(), "approval_publication", strconv.FormatInt(a.ID, 10), event), nil
 	}
 	return c.Output{}, c.Problem("forbidden")
+}
+
+// A department-specific branch may coexist with a rule that excludes that department.
+func conflictingBranches(a, b routing.Branch) bool {
+	if a.When.OrganizationID != b.When.OrganizationID {
+		return false
+	}
+	if a.When.DepartmentID == b.When.DepartmentID {
+		return a.Condition == nil || b.Condition == nil || reflect.DeepEqual(a.Condition, b.Condition)
+	}
+	return a.When.DepartmentID == 0 && a.Condition == nil || b.When.DepartmentID == 0 && b.Condition == nil
 }

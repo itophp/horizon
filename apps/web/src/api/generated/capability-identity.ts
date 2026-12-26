@@ -353,6 +353,7 @@ export type IdentityDepartmentCreateInput = {
   organizationId?: number;
   parentId: number;
   status: "active" | "inactive";
+  wecomDepartmentId?: string;
 };
 export type IdentityDepartmentCreateOutput = { id?: number };
 
@@ -369,6 +370,7 @@ export type IdentityDepartmentUpdateInput = {
   organizationId: number;
   parentId: number;
   status: "active" | "inactive";
+  wecomDepartmentId?: string;
 };
 export type IdentityDepartmentUpdateOutput = { id?: number };
 
@@ -420,6 +422,7 @@ export type IdentityDepartmentsReadOutput = {
     organizationId: number;
     parentId: number;
     status: string;
+    wecomDepartmentId?: string;
   }>;
   organizations: Array<{ id: number; kind: string; name: string }>;
   supervisors?: Array<{
@@ -1334,3 +1337,89 @@ export type IdentityTenantRestoreInput = {
   targetTenantId: string;
 };
 export type IdentityTenantRestoreOutput = { id: string };
+
+export type IdentityWecomSyncApplyInput = { digest: string };
+export type IdentityWecomSyncApplyOutput = {
+  created: number;
+  missing: number;
+  unchanged: number;
+  updated: number;
+  verified: number;
+};
+
+export type IdentityWecomSyncCommitInput = { digest: string };
+export type IdentityWecomSyncCommitOutput = {
+  created: number;
+  missing: number;
+  unchanged: number;
+  updated: number;
+  verified: number;
+};
+
+export type IdentityWecomSyncImportInput = { digest: string };
+export type IdentityWecomSyncImportOutput = {
+  accountsCreated: number;
+  accountsUpdated: number;
+  assignmentsAdded: number;
+  assignmentsRemoved: number;
+  departmentsCreated: number;
+  departmentsUpdated: number;
+  revision: number;
+};
+
+export type IdentityWecomSyncPreviewInput = {};
+export type IdentityWecomSyncPreviewOutput = {
+  digest: string;
+  items: Array<{
+    action:
+      "create" | "update" | "verify" | "unchanged" | "missing" | "conflict";
+    departmentId: string;
+    localId?: number;
+    name: string;
+    parentId?: string;
+    previousName?: string;
+    previousParentId?: number;
+  }>;
+};
+
+export type IdentityWecomSyncPullInput = {};
+export type IdentityWecomSyncPullOutput = {
+  departmentCount: number;
+  memberCount: number;
+  revision: number;
+};
+
+export type IdentityWecomSyncReadInput = {};
+export type IdentityWecomSyncReadOutput = {
+  blocked?: boolean;
+  departmentCount: number;
+  departments: Array<{
+    action:
+      "create" | "verify" | "update" | "unchanged" | "missing" | "conflict";
+    id: string;
+    name: string;
+    parent?: string;
+    previousName?: string;
+    previousParent?: string;
+  }>;
+  importDigest?: string;
+  memberCount: number;
+  members: Array<{
+    action?: string;
+    departments: string;
+    id: number;
+    linked: boolean;
+    main: string;
+    name: string;
+  }>;
+  pending?: number;
+  revision: number;
+  syncedAt?: string;
+};
+
+export type IdentityWecomSyncSaveInput = {};
+export type IdentityWecomSyncSaveOutput = {
+  departmentCount: number;
+  memberCount: number;
+  revision: number;
+};

@@ -1,4 +1,29 @@
 {
+  "hr_onboarding": {
+    "label": "Onboarding case",
+    "states": {
+      "draft": "Draft",
+      "preview": "Ready to submit",
+      "submitted": "Submitted",
+      "confirmed": "Hired",
+      "cancelled": "Cancelled"
+    }
+  },
+  "hr_employee": { "label": "Employee record" },
+  "hr_document": {
+    "label": "HR document",
+    "states": {
+      "pending": "Pending",
+      "verified": "Verified",
+      "replace": "Replacement required"
+    }
+  },
+  "identity_wecom_snapshot": {
+    "label": "WeCom directory snapshot"
+  },
+  "identity_wecom_account": {
+    "label": "WeCom account association"
+  },
   "approval_template": {
     "label": "Approval template"
   },

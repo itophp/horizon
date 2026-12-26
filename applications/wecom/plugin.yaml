@@ -1,7 +1,46 @@
 id: com.horizon.wecom
-version: 1.0.0
+version: 1.1.0
 apiVersion: "1.0"
 mode: builtin
 installation: builtin:wecom
 extensions:
   - application
+  - permission
+  - capability
+  - settings
+permissions:
+  - code: wecom:check
+    module: wecom
+    function: wecom
+    action: check
+settings:
+  - key: wecom.corpId
+    group: wecom
+    kind: string
+    default: '""'
+    scopes: [workspace]
+    sensitive: true
+    ui: false
+  - key: wecom.agentId
+    group: wecom
+    kind: string
+    default: '""'
+    scopes: [workspace]
+    sensitive: true
+    ui: false
+  - key: wecom.secret
+    group: wecom
+    kind: secret
+    default: '""'
+    scopes: [workspace]
+    sensitive: true
+    secret: true
+    ui: false
+  - key: wecom.directorySecret
+    group: wecom
+    kind: secret
+    default: '""'
+    scopes: [workspace]
+    sensitive: true
+    secret: true
+    ui: false

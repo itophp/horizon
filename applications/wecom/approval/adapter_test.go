@@ -19,3 +19,9 @@ func TestEncodeSubmittedContent(t *testing.T) {
 		t.Fatalf("unexpected submitted fields: %+v", out)
 	}
 }
+
+func TestSubmissionRequiresVerifiedMembers(t *testing.T) {
+	if _, err := (connection{}).Prepare(t.Context(), nil, port.Submission{CreatorID: 1}); err == nil {
+		t.Fatal("submitted without a verified member directory")
+	}
+}

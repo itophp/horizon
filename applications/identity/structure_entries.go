@@ -40,7 +40,8 @@ func (p Plugin) Entries() []registry.Entry {
 			})},
 		})
 	}
-	return entries
+	entries = append(entries, p.syncEntries()...)
+	return append(entries, p.snapshotEntries()...)
 }
 
 func deleteSchema() *contracts.Schema {
@@ -75,7 +76,7 @@ func departmentSchema(requireID bool) *contracts.Schema {
 	properties := map[string]*contracts.Schema{
 		"name": contracts.Str(1, 100), "code": contracts.Str(2, 40),
 		"organizationId": contracts.Int(1, 1<<40), "parentId": contracts.Int(0, 1<<40),
-		"manager": contracts.Enum(""), "managerAccountId": contracts.Int(0, 1<<53-1), "status": contracts.Enum("active", "inactive"),
+		"wecomDepartmentId": contracts.Str(0, 19), "manager": contracts.Enum(""), "managerAccountId": contracts.Int(0, 1<<53-1), "status": contracts.Enum("active", "inactive"),
 		"description": contracts.Str(0, 500),
 	}
 	required := []string{"name", "code", "parentId", "status", "description"}

@@ -14,10 +14,11 @@ import (
 var Files embed.FS
 
 type Options struct {
-	Tenant            string
-	Username          string
-	PasswordHash      string
-	SkipAdministrator bool
+	Tenant                 string
+	Username               string
+	PasswordHash           string
+	SkipAdministrator      bool
+	ApplyApplicationSchema func(context.Context, pgx.Tx) error
 }
 
 // Initialize installs the deployment baseline once in the connection's current
@@ -42,7 +43,7 @@ func Initialize(ctx context.Context, url string, options Options) (bool, error) 
 			return err
 		}
 		if baselineExists {
-			return applySchemaUpdates(ctx, tx)
+			return applySchemaUpdates(ctx, tx, options)
 		}
 		if schemaInUse {
 			return errors.New("Horizon initialization requires an empty database schema")
@@ -67,7 +68,7 @@ func Initialize(ctx context.Context, url string, options Options) (bool, error) 
 		if _, err := tx.Exec(ctx, string(baseline)); err != nil {
 			return fmt.Errorf("apply initialization SQL: %w", err)
 		}
-		if err := applySchemaUpdates(ctx, tx); err != nil {
+		if err := applySchemaUpdates(ctx, tx, options); err != nil {
 			return err
 		}
 		initialized = true
@@ -76,7 +77,7 @@ func Initialize(ctx context.Context, url string, options Options) (bool, error) 
 	return initialized && err == nil, err
 }
 
-func applySchemaUpdates(ctx context.Context, tx pgx.Tx) error {
+func applySchemaUpdates(ctx context.Context, tx pgx.Tx, options Options) error {
 	for _, name := range []string{"runtime_table_columns.sql", "runtime_menu_orders.sql", "runtime_permission_versions.sql", "capability_anonymous_origin.sql", "runtime_knowledge.sql", "runtime_ai_observations.sql", "mcp_outbound.sql", "runtime_mcp_settings.sql", "runtime_mcp_toolbar.sql", "storage_file_department.sql", "workbench_conversation_deletion.sql", "ai_model_usage.sql", "ai_usage_attribution.sql", "notification_sender_scope.sql", "runtime_ai_usage.sql", "runtime_project_create_workflow.sql", "identity_reporting.sql", "runtime_project_column_agent.sql", "settings_schedule_department.sql", "runtime_version_policy.sql", "runtime_capability_authorization.sql"} {
 		sql, err := Files.ReadFile(name)
 		if err != nil {
@@ -85,6 +86,9 @@ func applySchemaUpdates(ctx context.Context, tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, string(sql)); err != nil {
 			return fmt.Errorf("apply %s: %w", name, err)
 		}
+	}
+	if options.ApplyApplicationSchema != nil {
+		return options.ApplyApplicationSchema(ctx, tx)
 	}
 	return nil
 }

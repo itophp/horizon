@@ -1,4 +1,25 @@
 {
+  "hr_onboarding": {
+    "label": "入职单",
+    "states": {
+      "draft": "草稿",
+      "preview": "待发单",
+      "submitted": "已提审",
+      "confirmed": "已入职",
+      "cancelled": "已取消"
+    }
+  },
+  "hr_employee": { "label": "员工档案" },
+  "hr_document": {
+    "label": "人事材料",
+    "states": { "pending": "待核验", "verified": "已核验", "replace": "需补交" }
+  },
+  "identity_wecom_snapshot": {
+    "label": "企微通讯录快照"
+  },
+  "identity_wecom_account": {
+    "label": "企微账号关联"
+  },
   "approval_template": {
     "label": "审批模板"
   },

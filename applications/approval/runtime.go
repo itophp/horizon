@@ -12,6 +12,7 @@ const (
 	applyPage     = "approval.apply"
 	instancesPage = "approval.instances"
 	editorKind    = "approval-template-editor"
+	cardsKind     = "approval-template-cards"
 	applyKind     = "approval-application-form"
 	instancesKind = "approval-instance-list"
 	detailKind    = "approval-instance-detail"
@@ -19,11 +20,15 @@ const (
 
 func RegisterUIContract() {
 	register := func(kind, description string, events ...string) {
-		ar.RegisterUIContracts(ar.UIContract{Name: kind, Version: "1.0", Category: "element", Description: description, PropsSchema: `{"type":"object","additionalProperties":false}`, Events: events, Slots: []string{}, Binding: "data", ReadOnly: "Disable mutations and AI suggestions.", Example: `{"type":"component","component":{"id":"` + kind + `","kind":"` + kind + `","version":"1.0","props":{}}}`})
+		ar.RegisterUIContracts(ar.UIContract{Name: kind, Version: "1.0", Category: "element", Description: description, PropsSchema: `{"type":"object","additionalProperties":false}`, Events: append([]string{}, events...), Slots: []string{}, Binding: "data", ReadOnly: "Disable mutations and AI suggestions.", Example: `{"type":"component","component":{"id":"` + kind + `","kind":"` + kind + `","version":"1.0","props":{}}}`})
 	}
 	register(editorKind, "Edit and publish approval templates.", "simulate", "get", "create", "update", "suggest", "refresh", "publish", "describe")
+	register(cardsKind, "Choose a published approval template by group.", "open")
 	register(applyKind, "Prepare and submit an approval request.", "evaluate", "save", "get", "preview", "submit", "suggest", "explain", "upload", "mine", "another", "reload")
 	register(detailKind, "Show the approval route, comments and attachments for one request.", "get", "refresh", "attachment", "summarize", "reload")
+	register(navigationKind, "Navigate between authorized approval pages.")
+	register(managementKind, "Open approval template management.", "open")
+	registerRequestContracts()
 	// Published versions before 1.3 still reference the original list.
 	register(instancesKind, "View my approval requests and their status.", "get", "refresh", "attachment", "summarize", "reload")
 }
@@ -64,8 +69,10 @@ func page(id, route, label, subtitle, source, grant string, body ar.Node, action
 	root := &ar.LayoutSpec{
 		ID: id + "-root", Kind: "grid",
 		Props:    ar.LayoutProps{GridColumns: new(12), Gap: "16px", Width: "full"},
-		Data:     []ar.DataSpec{{ID: source, Provider: "approval." + source}},
 		Children: []ar.Node{header, body},
+	}
+	if source != "" {
+		root.Data = []ar.DataSpec{{ID: source, Provider: "approval." + source}}
 	}
 	return ar.PageV3{LayoutVersion: ar.CurrentLayoutVersion, SchemaVersion: "3.0", ID: id, Route: route, TitleKey: title, SubtitleKey: "approval:" + subtitle, Permission: grant, Root: ar.Node{Type: "layout", Layout: root}}
 }
@@ -87,9 +94,12 @@ func table(source, key, label, icon, permission string, search []string, columns
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
-	templates := table("templates", "id", "open", "pencil", "approval.template.get", []string{"title", "templateCode"}, []props{
+	templates := table("templates", "id", "openTemplate", "file-text", "approval.template.get", []string{"title", "templateCode", "groupName"}, []props{
 		{"name": "title", "labelKey": "approval:title", "display": "fallback", "emptyKey": "approval:untitled"},
+		{"name": "groupName", "labelKey": "approval:groupName", "display": "fallback", "emptyKey": "approval:ungrouped"},
 		{"name": "templateCode", "labelKey": "approval:code", "display": "mono"},
+		{"name": "publicationStatus", "labelKey": "approval:publicationStatus", "display": "enumBadge", "prefixKey": "approval:templateStatus."},
+		{"name": "publishedVersion", "labelKey": "approval:publishedVersion"},
 		{"name": "revision", "labelKey": "approval:revision"},
 	}, navigate(editorPage, ar.Bind("templateId", "event.id")))
 	create := command("create-template", "create", "plus", "default", "", navigate(editorPage, ar.Const("templateId", `"new"`)))
@@ -101,28 +111,10 @@ func RuntimeApplication() ar.ApplicationV2 {
 	)
 	create.Layout.Visible = &canStart
 
-	available := table("available", "id", "fillRequest", "pencil", "approval.template.available", []string{"title", "templateCode"}, []props{
-		{"name": "title", "labelKey": "approval:template", "display": "entity-link"},
-		{"name": "templateCode", "labelKey": "approval:code", "display": "mono"},
-		{"name": "version", "labelKey": "approval:publishedVersion"},
-		{"name": "departments", "labelKey": "approval:department", "display": "badges", "itemTextField": "label"},
-	}, navigate(applyPage, ar.Bind("versionId", "event.id")))
-	available.Layout.Children[0].Component.Props["openEvent"] = "open"
+	available := region("available-cards", cardsKind, "$available", props{}, navigate(applyPage, ar.Bind("versionId", "event.id")))
 	suggest := command("suggest-request", "suggestApplication", "pencil", "outline", "approval.draft.suggest", navigate(applyPage, ar.Const("versionId", `"suggest"`)))
 	assistant := ar.Condition("in", ar.Literal(`"assistant:use"`), permissions)
 	suggest.Layout.Visible = &assistant
-
-	accepted := ar.Condition("eq", ar.Path("record.submissionStatus"), ar.Literal(`"accepted"`))
-	instances := table("instances", "instanceId", "detail", "eye", "approval.instance.get", []string{"title", "externalNo"}, []props{
-		{"name": "title", "labelKey": "approval:template", "display": "fallback", "emptyKey": "approval:untitled"},
-		{"name": "businessStatus", "labelKey": "approval:requestStatus", "fields": []props{
-			{"when": accepted, "path": "businessStatus", "labelPrefix": "approval:business."},
-			{"when": ar.Condition("not", accepted), "path": "submissionStatus", "labelPrefix": "approval:submission."},
-		}},
-		{"name": "externalNo", "labelKey": "approval:externalNo", "display": "mono"},
-		{"name": "submittedAt", "labelKey": "approval:submittedAt", "display": "date"},
-		{"name": "syncStatus", "labelKey": "approval:syncTitle", "display": "enumBadge", "prefixKey": "approval:sync."},
-	}, navigate(instancesPage, ar.Bind("instanceId", "event.instanceId")))
 
 	editor := region(editorKind, editorKind, "$templates", props{},
 		approvalAction("simulate", "template.simulate", "design", "departmentId", "applicantId", "values"),
@@ -134,9 +126,9 @@ func RuntimeApplication() ar.ApplicationV2 {
 		approvalAction("describe", "template.describe", "templateCode", "version", "locale"),
 		ar.EventBinding{Event: "refresh", Action: "refresh", Target: "templates"})
 	form := region(applyKind, applyKind, "$available", props{},
-		approvalAction("evaluate", "draft.evaluate", "templateCode", "version", "departmentId", "values"),
+		approvalAction("evaluate", "draft.evaluate", "templateCode", "version", "departmentId", "values", "approverChoices", "additionalCcAccountIds", "nodeId", "searchCc", "search", "ids"),
 		approvalAction("upload", "attachment.upload", "name", "content", "templateCode", "version", "fieldKey", "requestId"),
-		approvalAction("save", "draft.save", "templateCode", "version", "values", "draftId", "expectedRevision", "requestId"),
+		approvalAction("save", "draft.save", "templateCode", "version", "values", "departmentId", "approverChoices", "additionalCcAccountIds", "draftId", "expectedRevision", "requestId"),
 		approvalAction("get", "draft.get", "draftId"),
 		approvalAction("preview", "instance.preview", "draftId", "expectedRevision", "departmentId", "requestId"),
 		approvalAction("submit", "instance.submit", "draftId", "expectedRevision", "previewId", "requestId"),
@@ -150,20 +142,21 @@ func RuntimeApplication() ar.ApplicationV2 {
 		approvalAction("summarize", "instance.summarize", "instanceId", "locale"),
 		ar.EventBinding{Event: "reload", Action: "refresh", Target: "instance"})
 	mine := command("mine", "instancesTitle", "file", "outline", "approval.instance.list", navigate(requestListPage))
-	start := command("start", "applyTitle", "plus", "default", "approval.template.available", navigate(availablePage))
-	reload := func(source, label, grant string) ar.Node {
-		return command("reload", label, "refresh", "outline", grant, ar.EventBinding{Action: "refresh", Target: source})
-	}
+	reload := command("reload", "reloadTemplates", "refresh", "outline", "approval.template.available", refreshSource("available"))
+	management := region("management", managementKind, "", props{}, navigate(templateListPage))
+	submitted := requestFeed("submitted", "instances", instancesPage)
 
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "approval", Version: "1.4.0",
+		SchemaVersion: "3.0", ID: "approval", Version: "1.7.0",
 		Source: "builtin:approval", RuntimeCompatibility: "3.0", LabelKey: "approval:heading", Permission: ar.AuthenticatedPermission, Route: "/approval",
 		Pages: []ar.PageV3{
-			page(templateListPage, "/approval", "editor", "description", "templates", "approval.template.list", templates, create),
+			page(homePage, "/approval", "heading", "description", "", ar.AuthenticatedPermission, workspaceNavigation()),
+			workspace(page(managementPage, "/approval/management", "workspace.management", "description", "", "approval.template.list", management)),
+			workspace(page(templateListPage, "/approval/templates", "editor", "description", "templates", "approval.template.list", templates, create)),
 			page(editorPage, "/approval/editor/:templateId", "editTemplate", "description", "templates", "approval.template.list", editor),
-			page(availablePage, "/approval/apply", "applyTitle", "applyDescription", "available", "approval.template.available", available, reload("available", "reloadTemplates", "approval.template.available"), mine, suggest),
+			workspace(page(availablePage, "/approval/apply", "applyTitle", "applyDescription", "available", "approval.template.available", available, reload, suggest)),
 			page(applyPage, "/approval/apply/:versionId", "fillRequest", "applyDescription", "available", "approval.template.available", form, mine),
-			page(requestListPage, "/approval/instances", "instancesTitle", "instancesDescription", "instances", "approval.instance.list", instances, reload("instances", "reloadList", "approval.instance.list"), start),
+			workspace(page(requestListPage, "/approval/instances", "instancesTitle", "instancesDescription", "instances", "approval.instance.list", submitted)),
 			page(instancesPage, "/approval/instances/:instanceId", "requestDetail", "instancesDescription", "instance", "approval.instance.get", detail),
 		},
 		Providers: []ar.Provider{
@@ -172,10 +165,10 @@ func RuntimeApplication() ar.ApplicationV2 {
 			{ID: "approval.instances", Capability: ar.Ref("approval.instance.list"), KeyField: "instanceId", Pagination: "none"},
 			{ID: "approval.instance", Capability: ar.Ref("approval.instance.get"), KeyField: "instanceId", Pagination: "none", Input: []ar.Mapping{ar.Bind("instanceId", "route.instanceId")}},
 		},
-		Navigation: []ar.Navigation{
-			{PageID: templateListPage, LabelKey: "approval:editor", Icon: "file-text"},
-			{PageID: availablePage, LabelKey: "approval:applyTitle", Icon: "file-text"},
-			{PageID: requestListPage, LabelKey: "approval:instancesTitle", Icon: "file-text"},
-		}}
+		Navigation: []ar.Navigation{{PageID: homePage, LabelKey: "approval:heading", Icon: "file-text"}},
+	}
+	for _, box := range []string{"pending", "processed", "cc"} {
+		addInboxPages(protocol, box)
+	}
 	return ar.ApplicationV2{Protocol: protocol, SchemaVersion: protocol.SchemaVersion, ID: protocol.ID, Version: protocol.Version, MetadataVersion: "1", Source: protocol.Source, RuntimeCompatibility: protocol.RuntimeCompatibility, LabelKey: protocol.LabelKey, Permission: protocol.Permission, Route: protocol.Route}
 }

@@ -129,7 +129,7 @@ func (p Plugin) inlineAI(ctx context.Context, a *identity.Principal, component, 
 			return c.Output{}, err
 		}
 		var options []any
-		for _, f := range available {
+		for _, f := range available.forms {
 			if req.Version != 0 && f.Version != req.Version {
 				continue
 			}
@@ -235,7 +235,7 @@ func (p Plugin) checkedFill(forms []liveTemplate, result map[string]any) (c.Outp
 				}
 			}
 		}
-		enc := applyEncoding{ids: f.FieldIDs, zone: p.Timezone}
+		enc := applyEncoding{ids: f.FieldIDs, zone: f.connection.Timezone()}
 		if _, err := enc.encode(fields, values, "", "values"); err != nil {
 			return c.Output{}, c.Problem("unavailable")
 		}

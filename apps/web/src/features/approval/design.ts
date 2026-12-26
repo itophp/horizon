@@ -39,6 +39,19 @@ export const extendedSelectors = [
   "manager_chain",
 ] as const;
 export const groupModes = ["any", "all", "sequential"] as const;
+export const choiceModes = ["any", "all"] as const;
+export const templateIcons = [
+  "clipboard",
+  "clock",
+  "calendar",
+  "briefcase",
+  "receipt",
+  "wallet",
+  "plane",
+  "package",
+  "file",
+  "users",
+] as const;
 const predicate = z.object({
   source: z.enum(["field", "applicant", "department", "organization"]),
   field: z.string().optional(),
@@ -98,6 +111,10 @@ const node = z.intersection(
       levels: z.number().int().optional(),
     }),
     z.object({ selector: z.enum(managers), mode: z.literal("single") }),
+    z.object({
+      selector: z.literal("applicant_choice"),
+      mode: z.enum(choiceModes),
+    }),
     account.extend({ mode: z.literal("single") }),
     z.object({
       selector: z.literal("iam_role"),
@@ -118,6 +135,9 @@ const branch = z.object({
 export const designSchema = z.object({
   templateCode: z.string(),
   title: z.string(),
+  groupName: z.string().trim().optional(),
+  icon: z.enum(templateIcons).optional(),
+  summaryFields: z.array(z.string()).optional(),
   organizationIds: z.array(z.number()),
   fields: z.array(field),
   branches: z.array(branch),
@@ -168,6 +188,7 @@ export function newNode(selector: Node["selector"]): Node {
       mode: "single",
     };
   if (selector === "account") return { selector, accountId: 0, mode: "single" };
+  if (selector === "applicant_choice") return { selector, mode: "any" };
   if (selector === "multi_account")
     return { selector, mode: "any", members: [] };
   if (selector === "supervisor_chain" || selector === "manager_chain")

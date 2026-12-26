@@ -24,6 +24,7 @@ import { useSession } from "@/features/identity/auth";
 import {
   designSchema,
   blankDesign,
+  templateIcons,
   publicationIssues,
   type Design,
 } from "./design";
@@ -34,6 +35,8 @@ import { Reference } from "./references";
 import { Suggestions } from "./suggestions";
 import { useTemplateEvents } from "./use-template-events";
 import { Explanation } from "./runtime-actions";
+import { TemplateIcon } from "./template-icon";
+import { SummaryFields, retainedSummaryFields } from "./summary-fields";
 
 const list = z.object({
   items: z.array(
@@ -41,9 +44,34 @@ const list = z.object({
       id: z.number().optional(),
       title: z.string(),
       templateCode: z.string(),
+      canDescribe: z.boolean().optional(),
     }),
   ),
 });
+
+function publicationHint(stage: string, code: number, reason?: string) {
+  switch (code) {
+    case 60020:
+      return "channelError.trustedIp";
+    case 301055:
+    case 301088:
+      return "channelError.approvalPermission";
+    case 301086:
+      return stage === "createTemplate"
+        ? "channelError.createParameters"
+        : "channelError.controlParameters";
+    case 301087:
+      return "channelError.templateLimit";
+    case 301115:
+      return stage === "updateTemplate"
+        ? "channelError.customPrintLayout"
+        : "channelError.lookup";
+    default:
+      if (reason === "credentials" || reason === "rate_limited")
+        return `reason.${reason}`;
+      return "channelError.lookup";
+  }
+}
 
 export function ApprovalTemplateEditor(props: ComponentRendererProps) {
   const session = useSession();
@@ -114,6 +142,9 @@ function Editor(
   } = useTemplateEvents(props, reset, props.initialCode);
   const issues = showPublishIssues ? publicationIssues(design) : [];
   const drafts = list.safeParse(props.data);
+  const canDescribe = drafts.data?.items.find(
+    (item) => item.templateCode === record?.templateCode,
+  )?.canDescribe;
   const [destination, setDestination] = useState<string>();
   function switchDraft(code: string) {
     if (isDirty) setDestination(code);
@@ -127,7 +158,13 @@ function Editor(
     setValue("branches", branches, { shouldDirty: true });
   function apply(next: Design) {
     reset(
-      { ...next, templateCode: record?.templateCode ?? next.templateCode },
+      {
+        ...next,
+        templateCode: record?.templateCode ?? next.templateCode,
+        groupName: design.groupName,
+        icon: design.icon,
+        summaryFields: retainedSummaryFields(design, next.fields),
+      },
       { keepDefaultValues: true },
     );
   }
@@ -229,23 +266,42 @@ function Editor(
             organization: target.organizationId,
             status: t(`publication.${target.status}`),
           })}
-          {target.reason && (
-            <span className="ms-2">{t(`reason.${target.reason}`)}</span>
+          {target.channelError ? (
+            <span className="ms-2">
+              {t("channelError.detail", {
+                stage: t(`channelError.stage.${target.channelError.stage}`),
+                code: target.channelError.code,
+                hint: t(
+                  publicationHint(
+                    target.channelError.stage,
+                    target.channelError.code,
+                    target.status === "failed" ? target.reason : undefined,
+                  ),
+                ),
+              })}
+            </span>
+          ) : (
+            target.reason && (
+              <span className="ms-2">{t(`reason.${target.reason}`)}</span>
+            )
           )}
         </div>
       ))}
-      {notice?.key === "active" && record && notice.version && (
-        <Explanation
-          key={notice.version}
-          runtime={props}
-          event="describe"
-          permission="approval.template.describe"
-          payload={{
-            templateCode: record.templateCode,
-            version: notice.version,
-          }}
-        />
-      )}
+      {notice?.key === "active" &&
+        record &&
+        notice.version &&
+        canDescribe !== false && (
+          <Explanation
+            key={notice.version}
+            runtime={props}
+            event="describe"
+            permission="approval.template.describe"
+            payload={{
+              templateCode: record.templateCode,
+              version: notice.version,
+            }}
+          />
+        )}
       {editable && can("suggest") && (
         <Suggestions
           key={JSON.stringify(record)}
@@ -298,6 +354,33 @@ function Editor(
             </p>
           )}
         </div>
+        <Label className="grid content-start gap-2">
+          {t("groupName")}
+          <Input placeholder={t("ungrouped")} {...register("groupName")} />
+        </Label>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{t("templateIcon")}</p>
+          <ChoiceSelect
+            aria-label={t("templateIcon")}
+            className="w-full"
+            disabled={disabled}
+            value={design.icon ?? "clipboard"}
+            options={templateIcons.map((icon) => ({
+              value: icon,
+              label: (
+                <span className="inline-flex items-center gap-2">
+                  <TemplateIcon name={icon} />
+                  {t(`icons.${icon}`)}
+                </span>
+              ),
+            }))}
+            onChange={(value) =>
+              setValue("icon", z.enum(templateIcons).parse(value), {
+                shouldDirty: true,
+              })
+            }
+          />
+        </div>
       </fieldset>
       <fieldset disabled={disabled} className="grid min-w-0 gap-6">
         <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
@@ -313,8 +396,19 @@ function Editor(
           <Fields
             disabled={disabled}
             rows={design.fields}
-            onChange={(fields) =>
-              setValue("fields", fields, { shouldDirty: true })
+            onChange={(fields) => {
+              const retained = retainedSummaryFields(design, fields);
+              if (retained && retained.length !== design.summaryFields?.length)
+                setValue("summaryFields", retained, { shouldDirty: true });
+              setValue("fields", fields, { shouldDirty: true });
+            }}
+          />
+          <SummaryFields
+            fields={design.fields}
+            selected={design.summaryFields}
+            disabled={disabled}
+            onChange={(keys) =>
+              setValue("summaryFields", keys, { shouldDirty: true })
             }
           />
         </section>

@@ -3,27 +3,16 @@
 package tests
 
 import (
-	"bytes"
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/sha1"
-	"encoding/base64"
-	"encoding/binary"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"sort"
+	"horizon/internal/repository/dbgen"
 	"strings"
 	"testing"
 	"time"
 
 	"horizon/applications/approval"
-	"horizon/applications/wecom"
+	"horizon/applications/approval/port"
 	wecomapproval "horizon/applications/wecom/approval"
 	"horizon/applications/wecom/channel"
 	"horizon/foundation/kernel/capability/contracts"
@@ -60,80 +49,52 @@ func (p *syncProvider) Detail(_ context.Context, _ string) (channel.Detail, erro
 	return detail, p.fault
 }
 
-func syncTestConfig(t *testing.T, account int64) *channel.Config {
+func wecomTestSettings() map[string]any {
+	return map[string]any{
+		"wecom.corpId": "corp", "wecom.agentId": "42", "wecom.secret": "not-real",
+	}
+}
+
+// The application settings integration test exercises the complete draft and
+// publish path. Seed its sealed workspace representation for transport tests.
+func syncTestConfig(t *testing.T, h *projectHarness, overrides map[string]string) *channel.Store {
 	t.Helper()
-	dir := filepath.ToSlash(t.TempDir())
-	config := fmt.Sprintf(`approval:
-  connections:
-    - key: example
-      tenant: tenant-a
-      revision: 1
-      provider: wecom
-      organization_ids: [1]
-      corp_id: corp
-      agent_id: "42"
-      secret_file: %s/secret
-      account_userids:
-        "%d": applicant
-        "99999999": approver
-      department_ids: {"1": "5"}
-      callback:
-        path: /notify
-        token_file: %s/token
-        encoding_aes_key_file: %s/aes
-`, dir, account, dir, dir)
-	for k, v := range map[string]string{"config": config, "secret": "not-real", "token": "test", "aes": base64.RawStdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))} {
-		if err := os.WriteFile(dir+"/"+k, []byte(v), 0600); err != nil {
+	core := governance.New(h.pool, h.iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
+	if err := core.EnsureScope(t.Context(), core.Q, "tenant-a", governance.Target{Key: "workspace:0", Kind: "workspace"}); err != nil {
+		t.Fatal(err)
+	}
+	values := wecomTestSettings()
+	for k, v := range overrides {
+		values["wecom."+k] = v
+	}
+	for k, v := range values {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if core.Definition(k).Secret {
+			sealed, err := core.Seal("tenant-a", "workspace:0", k, string(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err = json.Marshal(sealed)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := core.Q.GovSetValue(t.Context(), dbgen.GovSetValueParams{TenantID: "tenant-a", ScopeKey: "workspace:0", ConfigKey: k, ValueJson: raw}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("HORIZON_APPROVAL_CONFIG_FILE", dir+"/config")
-	cfg, err := channel.Load(dir + "/config")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return cfg
-}
-
-func syncNotify(t *testing.T, h http.Handler, bad bool) int {
-	t.Helper()
-	return syncNotifyEvent(t, h, bad, "12345")
-}
-func syncNotifyEvent(t *testing.T, h http.Handler, bad bool, eventTime string) int {
-	t.Helper()
-	raw := `<xml><ToUserName>corp</ToUserName><AgentID>42</AgentID><MsgType>event</MsgType><Event>sys_approval_change</Event><CreateTime>` + eventTime + `</CreateTime><ApprovalInfo><SpNoStr>00123</SpNoStr><TemplateId>x</TemplateId><StatuChangeEvent>10</StatuChangeEvent></ApprovalInfo></xml>`
-	msg := make([]byte, 20)
-	binary.BigEndian.PutUint32(msg[16:], uint32(len(raw)))
-	msg = append(msg, raw+"corp"...)
-	n := 32 - len(msg)%32
-	msg = append(msg, bytes.Repeat([]byte{byte(n)}, n)...)
-	key := bytes.Repeat([]byte{7}, 32)
-	b, err := aes.NewCipher(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cipher.NewCBCEncrypter(b, key[:16]).CryptBlocks(msg, msg)
-	blob := base64.StdEncoding.EncodeToString(msg)
-	parts := []string{"test", "12345", "nonce", blob}
-	sort.Strings(parts)
-	sum := sha1.Sum([]byte(strings.Join(parts, "")))
-	sig := hex.EncodeToString(sum[:])
-	if bad {
-		sig = "00"
-	}
-	req := httptest.NewRequest(http.MethodPost, "/notify?timestamp=12345&nonce=nonce&msg_signature="+sig, strings.NewReader("<xml><Encrypt>"+blob+"</Encrypt></xml>"))
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, req)
-	return w.Code
+	return &channel.Store{Core: core}
 }
 
 func TestApprovalSyncInbox(t *testing.T) {
-	syncTestConfig(t, 1)
 	h := newProjectHarness(t)
 	ctx := t.Context()
-	cfg := syncTestConfig(t, h.root.id)
+	cfg := syncTestConfig(t, h, nil)
 	var remote *syncProvider
-	p := approval.NewPlugin(governance.New(h.pool, h.iam, governance.Options{}), wecomapproval.Directory{Config: cfg, Provider: func(*channel.Connection) channel.Provider { return remote }})
+	p := approval.NewPlugin(governance.New(h.pool, h.iam, governance.Options{}), wecomapproval.Directory{Store: cfg, Provider: func(*channel.Connection) channel.Provider { return remote }})
 	if err := p.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -147,13 +108,20 @@ func TestApprovalSyncInbox(t *testing.T) {
 		Comments: json.RawMessage(`[{"commentid":"c1","commentUserInfo":{"userid":"approver"},"commentcontent":"first","media_id":["comment-secret"]}]`),
 		Copies:   json.RawMessage(`[{"userid":"approver"}]`),
 	}}
-	handler := wecom.Plugin{Config: cfg, Receive: wecomapproval.Receiver(p.ReceiveNotice)}.CallbackHandler(h.gw)
-	if status := syncNotify(t, handler, true); status != 403 {
-		t.Fatalf("bad signature %d", status)
+	config, err := cfg.Resolve(ctx, h.pool, "tenant-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := config.ForOrganization("tenant-a", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notify := func(event string) error {
+		return p.ReceiveNotice(ctx, h.gw, "tenant-a", port.Notice{Connection: conn.Key(), Number: "00123", EventKey: "wecom:" + event})
 	}
 	for range 2 {
-		if status := syncNotify(t, handler, false); status != 200 {
-			t.Fatalf("notification %d", status)
+		if err := notify("unassociated"); err != nil {
+			t.Fatal(err)
 		}
 	}
 	syncNow := func() {
@@ -164,17 +132,28 @@ func TestApprovalSyncInbox(t *testing.T) {
 	}
 	syncNow()
 	if remote.reads != 0 {
-		t.Fatal("unassociated callback read an external order")
+		t.Fatal("unassociated event read an external order")
 	}
-	_, err := h.pool.Exec(ctx, `WITH t AS (
+	_, err = h.pool.Exec(ctx, `WITH t AS (
  INSERT INTO approval_templates(tenant_id,owner_id,template_code,title,revision,design) VALUES('tenant-a',$1,'purchase','Purchase',1,'{}') RETURNING id
  ), v AS (
  INSERT INTO approval_template_versions(tenant_id,template_id,version,design)
  SELECT 'tenant-a',id,1,'{"title":"Purchase","fields":[]}' FROM t RETURNING id
  )
  INSERT INTO approval_instances(id,tenant_id,applicant_id,version_id,connection_key,external_no,snapshot)
- SELECT 'i-a','tenant-a',$1,id,'example','00123','{"submissionStatus":"accepted","externalTemplateId":"x","configRevision":1,"values":{"item":"test"}}' FROM v`, h.root.id)
+ SELECT 'i-a','tenant-a',$1,id,$2,'00123','{"submissionStatus":"accepted","externalTemplateId":"x","configRevision":1,"values":{"item":"test"}}'::jsonb || jsonb_build_object('externalParticipants',jsonb_build_object($3::text,'applicant','99999999','approver')) FROM v`, h.root.id, conn.Key(), fmt.Sprint(h.root.id))
 	if err != nil {
+		t.Fatal(err)
+	}
+	// The accepted order must be discoverable through polling alone.
+	if _, err = h.pool.Exec(ctx, "DELETE FROM approval_inbox WHERE tenant_id='tenant-a' AND event_key='wecom:unassociated'"); err != nil {
+		t.Fatal(err)
+	}
+	tick := time.Now().Truncate(time.Minute).Add(-time.Minute)
+	if err = p.Reconcile(ctx, h.gw, "tenant-a", tick); err != nil {
+		t.Fatal(err)
+	}
+	if err = p.Reconcile(ctx, h.gw, "tenant-a", tick); err != nil {
 		t.Fatal(err)
 	}
 	syncNow()
@@ -262,16 +241,16 @@ func TestApprovalSyncInbox(t *testing.T) {
 	}
 	count(2)
 	// A disabled app still owns outstanding external receipts. New user calls
-	// stay gated while signed callbacks are applied by the system worker.
+	// stay gated while inbox events are applied by the system worker.
 	for i, pack := range []string{"builtin:wecom", "builtin:approval"} {
 		h.ok(t, h.root, "application.runtime.installation.disable", map[string]any{"pluginId": pack, "revision": 2})
 		before := remote.reads
-		if status := syncNotifyEvent(t, handler, false, fmt.Sprint(12346+i)); status != 200 {
-			t.Fatalf("callback during disable: %d", status)
+		if err := notify(fmt.Sprint(12346 + i)); err != nil {
+			t.Fatal(err)
 		}
 		syncNow()
 		if remote.reads != before+1 {
-			t.Fatal("disabled installation lost a callback", pack)
+			t.Fatal("disabled installation lost an event", pack)
 		}
 	}
 	if _, err = h.call(t, h.root, "approval.instance.get", input); err == nil {
@@ -287,8 +266,8 @@ func TestApprovalSyncInbox(t *testing.T) {
 	}
 	count(2)
 	h.ok(t, h.root, "application.runtime.installation.uninstall", map[string]any{"pluginId": "builtin:wecom", "revision": 4})
-	if status := syncNotifyEvent(t, handler, false, "12348"); status != http.StatusServiceUnavailable {
-		t.Fatalf("callback after uninstall: %d", status)
+	if err := notify("after-uninstall"); err == nil {
+		t.Fatal("uninstalled worker accepted an event")
 	}
 	if !strings.Contains(get(), "revoked") {
 		t.Fatal("uninstall lost approval history")
@@ -298,6 +277,6 @@ func TestApprovalSyncInbox(t *testing.T) {
 
 func enableWeCom(t *testing.T, h *projectHarness) {
 	t.Helper()
-	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": "builtin:wecom", "version": "1.0.0"})
+	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": "builtin:wecom", "version": "1.1.0"})
 	h.ok(t, h.root, "application.runtime.installation.enable", map[string]any{"pluginId": "builtin:wecom", "revision": 1})
 }

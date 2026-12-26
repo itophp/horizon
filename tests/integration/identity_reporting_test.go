@@ -5,6 +5,7 @@ package tests
 import (
 	"horizon/applications/approval/routing"
 	identityapp "horizon/applications/identity"
+	identityschema "horizon/applications/identity/migrations"
 	"horizon/deployment/database"
 	"slices"
 	"testing"
@@ -14,19 +15,26 @@ func TestIdentityReporting(t *testing.T) {
 	const set = "identity.departmentMembership.setSupervisor"
 	h := newProjectHarness(t)
 	// Simulate a workspace that predates account-based reporting in the test schema.
-	if _, err := h.pool.Exec(t.Context(), `DROP TABLE identity_department_managers,identity_assignment_supervisors;
+	if _, err := h.pool.Exec(t.Context(), `ALTER TABLE identity_departments DROP COLUMN wecom_department_id, DROP COLUMN wecom_corp_key;
+ ALTER TABLE identity_department_memberships DROP COLUMN wecom_corp_key;
+ DROP TABLE identity_wecom_accounts,identity_wecom_snapshots;
+ DROP TABLE identity_department_managers,identity_assignment_supervisors;
  UPDATE runtime_installation_templates SET version='2.3.5' WHERE plugin_id='system.identity'`); err != nil {
 		t.Fatal(err)
 	}
 	upgrade := func() {
 		t.Helper()
-		if created, err := database.Initialize(t.Context(), h.pool.Config().ConnString(), database.Options{}); err != nil || created {
+		if created, err := database.Initialize(t.Context(), h.pool.Config().ConnString(), database.Options{ApplyApplicationSchema: identityschema.Apply}); err != nil || created {
 			t.Fatalf("existing workspace: created=%t err=%v", created, err)
 		}
 	}
 	upgrade()
+	var installed bool
+	if err := h.pool.QueryRow(t.Context(), "SELECT to_regclass('identity_wecom_snapshots') IS NOT NULL AND to_regclass('identity_wecom_accounts') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='identity_departments' AND column_name='wecom_corp_key')").Scan(&installed); err != nil || !installed {
+		t.Fatal("missing directory upgrade", err)
+	}
 	var version string
-	if err := h.pool.QueryRow(t.Context(), `SELECT version FROM runtime_installation_templates WHERE plugin_id='system.identity'`).Scan(&version); err != nil || version != "2.3.6" {
+	if err := h.pool.QueryRow(t.Context(), `SELECT version FROM runtime_installation_templates WHERE plugin_id='system.identity'`).Scan(&version); err != nil || version != "2.3.9" {
 		t.Fatalf("identity template %q err=%v", version, err)
 	}
 	employee := h.account(t, "report-employee")
@@ -110,4 +118,42 @@ func TestIdentityReporting(t *testing.T) {
 	if _, err := h.call(t, h.root, "identity.department.update", department); err == nil {
 		t.Fatal("accepted free-form manager")
 	}
+}
+
+func TestIdentityWecomDepartment(t *testing.T) {
+	h := newProjectHarness(t)
+	type obj = map[string]any
+	create := obj{"name": "Engineering", "code": "engineering", "status": "active", "parentId": 0, "description": "", "wecomDepartmentId": "15"}
+	h.ok(t, h.root, "identity.department.create", create)
+	check := func(want string) obj {
+		t.Helper()
+		data := decodePayload[struct{ Items []obj }](t, h.ok(t, h.root, "identity.departments.read", obj{}).Data)
+		for _, row := range data.Items {
+			if row["code"] == "engineering" {
+				if got, _ := row["wecomDepartmentId"].(string); got != want {
+					t.Fatalf("department ID %q wanted %q", got, want)
+				}
+				return row
+			}
+		}
+		t.Fatal("missing department")
+		return nil
+	}
+	row := check("15")
+	create["id"] = row["id"]
+	create["organizationId"] = row["organizationId"]
+	delete(create, "wecomDepartmentId")
+	h.ok(t, h.root, "identity.department.update", create)
+	check("15")
+	create["wecomDepartmentId"] = "0"
+	if _, err := h.call(t, h.root, "identity.department.update", create); err == nil {
+		t.Fatal("invalid ID accepted")
+	}
+	check("15")
+	create["wecomDepartmentId"] = "98"
+	h.ok(t, h.root, "identity.department.update", create)
+	check("98")
+	create["wecomDepartmentId"] = ""
+	h.ok(t, h.root, "identity.department.update", create)
+	check("")
 }

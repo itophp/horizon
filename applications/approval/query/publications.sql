@@ -11,7 +11,17 @@ WITH active AS (
  AND (sqlc.arg(code)::text='' OR t.template_code=sqlc.arg(code))
  ORDER BY t.id,o.id,v.version DESC
 )
-SELECT * FROM active ORDER BY template_id DESC;
+-- An in-place write can change the remote fields before the receipt commits.
+-- Never submit the old layout to that ID while its new layout is unverified.
+SELECT a.* FROM active a
+WHERE NOT EXISTS (
+ SELECT 1 FROM approval_publications p
+ JOIN approval_template_versions v ON (v.tenant_id,v.id)=(p.tenant_id,p.version_id)
+ WHERE p.tenant_id=sqlc.arg(tenant_id) AND v.template_id=a.template_id AND v.version>a.version
+ AND p.connection_key=a.connection_key AND p.result->>'status'='unknown'
+ AND p.result->>'externalTemplateId'=a.result->>'externalTemplateId'
+)
+ORDER BY a.template_id DESC;
 
 -- name: PersonalDrafts :many
 SELECT d.id,d.revision,d.version_id FROM approval_drafts d

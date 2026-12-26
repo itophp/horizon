@@ -1,66 +1,39 @@
-# 审批中心接入企业微信
+# 企业微信审批配置
 
-## 配置位置
+在「应用管理 → 企业微信 → 配置」中维护当前工作区的自建应用。安装并启用企业微信和审批中心。配置管理员保存草稿、按提示验证身份并发布后生效。
 
-API 服务启动时由 [wecom.FromEnv](../applications/wecom/plugin.go) 读取环境变量 `HORIZON_APPROVAL_CONFIG_FILE`。企业微信插件没有独立设置页。复制[完整示例](approval-center-a01/connections.example.yaml)到仓库外的受限目录，仅保留实际使用的连接。Windows 下可在启动 API 的 PowerShell 里设置
-
-```powershell
-$env:HORIZON_APPROVAL_CONFIG_FILE = 'D:\HorizonConfig\approval.yaml'
-```
-
-如果由 Windows 服务或容器启动，在对应的 API 服务进程设置这个变量并挂载文件。重启 API 后生效。未配置时可设计表单和试算，无法向企微发布或提单。设置了路径但读不到文件、包含未知键或映射冲突会导致加载失败。
-
-## 单企业示例
-
-下列 ID 和路径是示例。左侧数字是 Horizon 内部 ID，右侧是对应的企微标识。
-
-```yaml
-approval:
-  timezone: Asia/Shanghai
-  callback_addr: "127.0.0.1:18082"
-  connections:
-    - key: company-a
-      revision: 1
-      provider: wecom
-      tenant: tenant-demo
-      organization_ids: [11]
-      corp_id: "ww-example"
-      agent_id: "1000011"
-      secret_file: 'D:\HorizonConfig\app-secret.txt'
-      callback:
-        path: /callbacks/approval/company-a
-        token_file: 'D:\HorizonConfig\callback-token.txt'
-        encoding_aes_key_file: 'D:\HorizonConfig\callback-aes.txt'
-      account_userids:
-        "201": "zhangsan"
-        "202": "lisi"
-      department_ids:
-        "101": "5"
-```
-
-| 项目 | 到哪里找、怎样填写 |
+| 字段 | 获取位置 |
 | --- | --- |
-| `corp_id`、`agent_id`、`secret_file` | 企微管理后台的企业 ID、自建应用 AgentId 和应用 Secret。Secret 单独存成纯文本文件，YAML 只写文件路径。 |
-| 审批权限 | 将自建应用加入企业微信「审批 → 可调用接口的应用」，核对可见范围、审批数据权限和应用要求的可信 IP。 |
-| 回调 | 在同一应用配置接收审批状态变化事件。把 Token 和 EncodingAESKey 各存一个纯文本文件。示例外部 URL 为 `https://企业域名/callbacks/approval/company-a`，反向代理到上述回环监听地址，完整保留路径、查询参数和请求体。必须能通过企微 GET 验证，并收到 POST 通知。 |
-| `tenant`、`organization_ids` | Horizon 租户标识和组织 ID。同一租户、同一组织只能命中一个连接。 |
-| `account_userids` | 申请人、审批人、抄送人以及表单中的成员分别映射到该企业内的 UserID。 |
-| `department_ids` | 发起部门、表单所选部门分别映射到企微数字部门 ID。 |
-| `key`、`revision` | 连接键长期保持稳定，配置变更递增正整数修订号并重新发布受影响模板。旧连接仍有在途单时，保留原连接、修订和回调路径，按需用空组织列表停止接新单。 |
-| `timezone` | 使用实际业务时区。日期、日期时间及起止时间依此转换。假勤每日分片按企微要求使用东八区零点。 |
+| 企业 ID（CorpID） | 企业微信管理后台的企业信息 |
+| 自建应用 AgentId | 应用管理中的目标自建应用 |
+| 应用 Secret | 同一自建应用的 Secret。由平台加密保存，勿粘贴到日志或聊天 |
 
-三个凭据文件均由 API 服务账号读取，勿提交仓库或粘贴到聊天。即使不启用回调监听，[配置加载器](../applications/wecom/channel/config.go)也要求提供回调路径和两个凭据文件。
+每个租户使用一个自建应用。系统根据租户、CorpID 和 AgentId 绑定模板和单据。仅轮换 Secret 可保留绑定。切换企业或应用前请先核对在途单，旧绑定不会自动转给新应用。业务时区沿用工作区设置。
 
-## 启用和验收
+具备权限的用户可经 Gateway 调用 wecom.configuration.check，输入为空对象。它只检查已发布配置的完整性，返回 valid 和有问题的 field。真实凭据、应用可见范围、可信 IP、审批接口权限和网络连通性需另行验证。草稿不会改变正在使用的连接。
 
-1. 在应用管理核对当前租户的企业微信和审批中心均已安装启用。审批中心新部署版本为 `1.4.0`，已有安装先查看升级差异，保留租户定制。旧页面快照可能拒绝新字段。
-2. 给设计者配置模板编辑、试算、发布及引用目录的权限。申请人需要可发起模板、草稿、预览、提交、本人单据等相应权限。成员选择使用 `identity.account.options` 和 `identity.accounts.read`，部门使用 `identity.departments.read`，关联单使用 `approval.instance.list`。附件另查上传权限和文件策略。
-3. 试算只检查本地表单和路由。正式发布会在企业中真实创建模板，回读匹配才激活。模板名称在企微不能重名。仅流程变动可复用原表单。新建成功但回读不匹配时保留远端 ID 和未知状态，先人工核对，不要重复创建。
-4. 在获授权的测试企业核验发布、申请预览、提交回执、企微审批和详情回流。核对正式单号、流程、附件与回调签名。受理不等于审批通过。模拟测试不能确认企业权限、出口 IP、真实模板限制或回调可达性。
+## 发布与人员身份
 
-## 对接范围
+在「审批中心 → 审批模板」设计、试算并发布。首次发布会创建企微模板。再次发布同一模板时，如果名称、组织范围、连接和配置修订与生效版本一致，修改表单字段会[更新原企微模板](https://developer.work.weixin.qq.com/document/path/97438)，保留模板 ID。只改本地审批路径或分组时，系统只回读原表单。系统不会按名称查找并覆盖其他模板。
 
-- [创建模板](https://developer.work.weixin.qq.com/document/path/97437)和[模板详情](https://developer.work.weixin.qq.com/document/path/91982)分别处理创建配置与回读。支持单行、多行、数字、金额、日期、日期时间、单选、多选、成员、部门、说明、附件、图片、明细、位置、关联审批单、时长、请假、出差、外出、加班和收款账户。图片走 File 的仅拍照配置。说明使用提示内容和可选链接。明细不嵌套假勤和明细。
-- [提单](https://developer.work.weixin.qq.com/document/path/91853)时明细中的附件也计入整单 6 件限制。关联审批单使用同连接本人有权查看的已受理申请。位置由申请人输入地点、地址和经纬度。时长和假勤需明确秒数或允许的每日分片，假期选项由企微回读。收款账户按提单文档引用的[详情](https://developer.work.weixin.qq.com/document/path/91983)中 `bank_account` 结构编码，仍需真实企业验收。
-- 详情展示已提交快照，回读时应用企微隐藏标记和计算时长，收款账号仅展示尾号。电话本次未接入。公式、补卡、调班未列入 97437 的创建控件清单，保留草稿设计入口并说明发布限制。
+创建和更新后，系统会回读控件并校验绑定。更新明确被拒绝时，原版本仍然有效。更新结果待确认时，原模板的字段可能已改变，系统会暂停通过该绑定发起新申请。请先核对企微模板，避免重复写入。此前已提交的单据仍按提交时的快照和原连接查询。
 
+发布前，请企微管理员在「应用管理 → 审批 → 可调用接口的应用」中核对当前 AgentId 对应的自建应用。获取访问令牌成功只说明凭据有效。[创建审批模板](https://developer.work.weixin.qq.com/document/path/97437)返回 `301088` 表示无审批应用权限，`301086` 表示审批控件参数错误，`301087` 表示模板数量超限。[查询审批数据](https://developer.work.weixin.qq.com/document/path/91983)返回 `301055` 时请检查该应用的审批数据拉取权限。查询结果不能用来推断某次发布的错误码。
+
+创建时遇到 `301086`，先核对企微中是否已有同名模板。模板编码仅供本地使用，改编码无法消除企微重名。更新时遇到 `301115`，请联系企微管理员检查自定义打印格式，企微不支持通过接口更新已配置该格式的模板。
+
+企微返回非零错误码时，发布结果会显示失败阶段、错误码和处理建议。后端可按 `wecom template publication API error` 检索，`stage` 分别为获取令牌（`getToken`）、创建模板（`createTemplate`）、更新模板（`updateTemplate`）或回读模板（`getTemplate`）。日志只附带阶段、数字 `errcode` 和可用的调用编号。历史回执若仅记录 `rejected`，无法还原错误码。
+
+在「组织管理 → 部门管理」新增或编辑部门时维护「企微部门 ID」。可留空，同一租户内已填的部门 ID 必须是唯一的正整数。使用[部门同步预览与确认](wecom-directory-sync.md)核实企微企业归属。原有的部门任职、组织权限和审批路由仍然有效。
+
+[提交审批申请](https://developer.work.weixin.qq.com/document/path/91853)需要可信的成员 UserID。正式预览和提交读取当前企业的成员关联，未关联时提示无法发起。当前不为存量账号自动创建关联，模板试算和发布可独立使用。不要用本地账号 ID 或登录名代替企微 UserID。
+
+## 主动查询
+
+后台每分钟安排一次查询，处理本地已受理、已取得企微单号且尚未同步或仍在审批中的申请。手动刷新与定时查询共用队列。后台按单号[获取审批申请详情](https://developer.work.weixin.qq.com/document/path/91983)，核对绑定、模板和原申请人后更新。补偿扫描只匹配本地单号，不导入企微原生单。没有单号、旧连接或无法确认原申请人身份的历史单须单独核对。
+
+主动请求由系统用 CorpID 和应用 Secret 获取接口 access_token。当前不启动回调监听，不需要公网回调地址、回调 Token 或 EncodingAESKey。停用任一应用后保留在途查询，卸载任一应用会停止后台同步。
+
+## 升级
+
+按项目流程备份后执行 ./horizon-cli migrate 并重启服务。身份应用 2.3.7 增加可空的部门字段，沿用既有的部门读写权限。原配置里弃用的键停止读取，既有数据不删除。已有使用手工连接键的环境请先清点绑定和单据，本次不自动重绑历史数据。

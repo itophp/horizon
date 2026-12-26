@@ -1,0 +1,110 @@
+{
+  "result": {
+    "id": {
+      "from": "record",
+      "field": "id"
+    },
+    "revision": {
+      "from": "record",
+      "field": "revision"
+    }
+  },
+  "successEvents": [
+    {
+      "type": "hr.arrival.completed",
+      "aggregateType": "hr_onboarding",
+      "aggregateId": {
+        "from": "record",
+        "field": "id"
+      },
+      "payload": {
+        "id": {
+          "from": "record",
+          "field": "id"
+        },
+        "revision": {
+          "from": "record",
+          "field": "revision"
+        }
+      }
+    }
+  ],
+  "name": "hr-confirm-arrival",
+  "version": "1.0.0",
+  "input": {
+    "type": "object",
+    "properties": {
+      "actualDate": {
+        "type": "string",
+        "format": "date",
+        "additionalProperties": false
+      },
+      "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "additionalProperties": false
+      },
+      "revision": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "actualDate",
+      "id",
+      "revision"
+    ],
+    "additionalProperties": false
+  },
+  "steps": [
+    {
+      "id": "verify",
+      "capability": "hr.onboarding.verify",
+      "version": "1.0.0",
+      "input": {
+        "actualDate": {
+          "from": "input",
+          "field": "actualDate"
+        },
+        "id": {
+          "from": "input",
+          "field": "id"
+        },
+        "revision": {
+          "from": "input",
+          "field": "revision"
+        }
+      }
+    },
+    {
+      "id": "record",
+      "capability": "hr.onboarding.record",
+      "version": "1.0.0",
+      "input": {
+        "actualDate": {
+          "from": "input",
+          "field": "actualDate"
+        },
+        "id": {
+          "from": "input",
+          "field": "id"
+        },
+        "instance": {
+          "from": "verify",
+          "field": "instance"
+        },
+        "revision": {
+          "from": "input",
+          "field": "revision"
+        },
+        "sequence": {
+          "from": "verify",
+          "field": "sequence"
+        }
+      }
+    }
+  ]
+}

@@ -16,6 +16,8 @@ func departmentEntity() contracts.Entity {
 			{Name: "parentId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Nullable: true},
 			{Name: "name", Kind: contracts.AttributeBusiness, Type: contracts.TypeString, Required: true},
 			{Name: "code", Kind: contracts.AttributeBusiness, Type: contracts.TypeString, Required: true},
+			{Name: "wecomCorpKey", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Nullable: true, Sensitive: true},
+			{Name: "wecomDepartmentId", Kind: contracts.AttributeBusiness, Type: contracts.TypeInteger, Nullable: true},
 			{Name: "manager", Kind: contracts.AttributeBusiness, Type: contracts.TypeString, Required: true},
 			{Name: "status", Kind: contracts.AttributeBusiness, Type: contracts.TypeEnum, Required: true,
 				Enum: []string{"active", "inactive"}},

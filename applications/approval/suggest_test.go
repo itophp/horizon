@@ -20,6 +20,7 @@ func TestSuggestionScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := fixture.PublishInput.Design
+	original["groupName"], original["icon"] = "Office", "package"
 	if err = designSchema().Validate(original); err != nil {
 		t.Fatal(err)
 	}
@@ -33,6 +34,9 @@ func TestSuggestionScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := evidence["design"].(map[string]any)
+	if draft["groupName"] != nil || draft["icon"] != nil {
+		t.Fatal("template presentation included in model evidence")
+	}
 	selected := draft["branches"].([]any)
 	if len(selected) != 1 || draft["organizationIds"].([]any)[0] == float64(11) {
 		t.Fatal("selection or directory aliases leaked")

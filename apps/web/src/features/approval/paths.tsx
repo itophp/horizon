@@ -12,6 +12,7 @@ import {
   managers,
   modes,
   groupModes,
+  choiceModes,
   extendedSelectors,
   newNode,
   replaceAt,
@@ -127,6 +128,7 @@ function BranchEditor({
           : [],
     ),
     disabled,
+    "design",
   );
   const roles = useNodeLabels(
     "roles",
@@ -170,7 +172,11 @@ function BranchEditor({
         "start",
         "start",
         t("applicant"),
-        department?.[0]?.label || t("department"),
+        row.when.departmentId
+          ? department?.[0]?.label || t("department")
+          : row.condition
+            ? ""
+            : t("everyone"),
       ),
       ...row.nodes.map((n, i) =>
         card(
@@ -194,7 +200,16 @@ function BranchEditor({
         .slice(1)
         .map((n, i) => ({ from: nodes[i].id, to: n.id, kind: "control" })),
     };
-  }, [row.id, row.nodes, people, roles, department, t]);
+  }, [
+    row.id,
+    row.nodes,
+    row.when.departmentId,
+    row.condition,
+    people,
+    roles,
+    department,
+    t,
+  ]);
   const index = row.nodes.findIndex((_, i) => focus === "step" + i);
   const selected = index >= 0 ? focus : "start";
   function insert(i: number) {
@@ -216,16 +231,19 @@ function BranchEditor({
           value={row.name ?? ""}
           onChange={(e) => change({ name: e.target.value })}
         />
-        <span className="text-sm font-medium">{t("department")}</span>
-        <Reference
-          source="departments"
-          label={t("department")}
-          id={row.when.departmentId}
-          disabled={disabled}
-          onChange={(departmentId) =>
-            change({ when: { ...row.when, departmentId } })
-          }
-        />
+        {row.when.departmentId > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => change({ when: { ...row.when, departmentId: 0 } })}
+          >
+            {t("clearDepartmentLimit", {
+              department: department?.[0]?.label || t("department"),
+            })}
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"
@@ -472,7 +490,13 @@ function Approver({
   disabled: boolean;
 }) {
   const { t } = useTranslation("approval");
-  const selectors = [...managers, "account", "iam_role", ...extendedSelectors];
+  const selectors = [
+    ...managers,
+    "account",
+    "applicant_choice",
+    "iam_role",
+    ...extendedSelectors,
+  ];
   return (
     <div className="space-y-3">
       <div className="space-y-2">
@@ -559,7 +583,9 @@ function Approver({
           />
         </Label>
       )}
-      {(node.selector === "iam_role" || node.selector === "multi_account") && (
+      {(node.selector === "iam_role" ||
+        node.selector === "multi_account" ||
+        node.selector === "applicant_choice") && (
         <div className="space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
             {t("mode")}
@@ -567,12 +593,18 @@ function Approver({
           <ChoiceSelect
             aria-label={t("mode")}
             value={node.mode}
-            options={(node.selector === "iam_role" ? modes : groupModes).map(
-              (value) => ({ value, label: t(`modes.${value}`) }),
-            )}
+            options={(node.selector === "iam_role"
+              ? modes
+              : node.selector === "applicant_choice"
+                ? choiceModes
+                : groupModes
+            ).map((value) => ({ value, label: t(`modes.${value}`) }))}
             onChange={(mode) => update({ ...node, mode } as Node)}
           />
         </div>
+      )}
+      {node.selector === "applicant_choice" && (
+        <p className="text-xs text-muted-foreground">{t("choiceHint")}</p>
       )}
       {node.selector === "supervisor_chain" && (
         <p className="text-xs text-muted-foreground">{t("supervisorHint")}</p>

@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	identityschema "horizon/applications/identity/migrations"
 	"horizon/deployment"
 	"horizon/deployment/database"
 	"horizon/foundation/runtime/config"
@@ -60,7 +61,8 @@ func run() error {
 		return err
 	}
 	if _, err := database.Initialize(ctx, dsn, database.Options{
-		Tenant: "e2e-workspace", Username: "admin", PasswordHash: passwordHash,
+		ApplyApplicationSchema: identityschema.Apply,
+		Tenant:                 "e2e-workspace", Username: "admin", PasswordHash: passwordHash,
 	}); err != nil {
 		return err
 	}

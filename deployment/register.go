@@ -11,9 +11,9 @@ import (
 
 	"horizon/applications/aiusage"
 	"horizon/applications/approval"
-	"horizon/applications/approval/port"
 	"horizon/applications/documents"
 	"horizon/applications/example"
+	"horizon/applications/hr"
 	identityapp "horizon/applications/identity"
 	"horizon/applications/knowledge"
 	"horizon/applications/mail"
@@ -51,6 +51,10 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 	core.RetiredSettings = map[string]bool{
 		"articles.blockedWords": true, "drive.maxBytes": true,
 		"drive.quotaBytes": true, "drive.blockedExtensions": true,
+		"wecom.key": true, "wecom.revision": true, "wecom.timezone": true,
+		"wecom.organizationIds": true, "wecom.accountUserids": true, "wecom.departmentIds": true,
+		"wecom.callbackPath": true, "wecom.callbackToken": true, "wecom.encodingAESKey": true,
+		"wecom.additionalConnections": true,
 	}
 	signIns, defaultSignIn := applicationSignIns(plugins)
 	registration := app.Registration{
@@ -82,16 +86,9 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 
 // BuiltinPlugins constructs and registers every builtin application plugin.
 func BuiltinPlugins(core *governance.Core) *plugin.Manager {
-	enterprise, err := wecom.FromEnv()
-	if err != nil {
-		panic(err)
-	}
-	var directory port.Directory
-	if enterprise.Config != nil {
-		directory = wecomapproval.Directory{Config: enterprise.Config}
-	}
+	enterprise := wecom.New(core)
+	directory := wecomapproval.Directory{Store: enterprise.Store}
 	approvals := approval.NewPlugin(core, directory)
-	enterprise.Receive = wecomapproval.Receiver(approvals.ReceiveNotice)
 	mailOptions, err := mail.OptionsFromEnv()
 	if err != nil {
 		panic(err)
@@ -104,7 +101,8 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 		aiusage.Plugin{},
 		enterprise, approvals, approval.SyncPlugin{Owner: approvals},
 		documents.Plugin{Core: core},
-		identityapp.Plugin{IAM: core.Identity, DB: core.Pool},
+		identityapp.NewDirectoryPlugin(core.Identity, core.Pool, enterprise),
+		hr.New(core, directory, enterprise),
 		knowledge.Plugin{},
 		projects.Plugin{Module: projects.New(core.Pool)},
 		mail.Plugin{Module: mail.New(core, mailOptions)},

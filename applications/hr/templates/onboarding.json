@@ -1,0 +1,29 @@
+{
+  "templateCode": "HR_ONBOARDING",
+  "title": "入职审批",
+  "groupName": "人事管理",
+  "icon": "users",
+  "summaryFields": ["candidate", "department", "job", "plannedDate"],
+  "fields": [
+    {"key":"caseNo","label":"入职单号","type":"text","required":true},
+    {"key":"candidate","label":"拟入职人","type":"text","required":true},
+    {"key":"department","label":"拟入职部门","type":"text","required":true},
+    {"key":"job","label":"拟任岗位","type":"text","required":true},
+    {"key":"supervisor","label":"直属主管","type":"text","required":true},
+    {"key":"employment","label":"用工形式","type":"text","required":true},
+    {"key":"employer","label":"用工主体","type":"text","required":false},
+    {"key":"category","label":"人员类别","type":"text","required":false},
+    {"key":"plannedDate","label":"计划入职日","type":"date","required":true},
+    {"key":"location","label":"工作地点","type":"text","required":false},
+    {"key":"probation","label":"试用期","type":"text","required":false},
+    {"key":"contract","label":"合同期限","type":"text","required":false},
+    {"key":"note","label":"录用说明","type":"textarea","required":false}
+  ],
+  "branches": [{
+    "id":"hire", "name":"员工入职","when":{"departmentId":0},
+    "nodes":[
+      {"nodeId":"hiringManager","name":"用人部门负责人","selector":"applicant_choice","mode":"all"},
+      {"nodeId":"hrManager","name":"人事负责人","selector":"account","mode":"single"}
+    ],"cc":[]
+  }]
+}

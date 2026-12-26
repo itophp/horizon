@@ -35,7 +35,7 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 						ID: "accounts-heading", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"},
 						Children: []ar.Node{{Type: "component", Component: &ar.ComponentSpec{
 							ID: "heading", Kind: "page-heading", Version: "1.0",
-							Props: map[string]any{"titleKey": "admin:accounts.title", "subtitleKey": "admin:accounts.subtitle", "actions": []map[string]any{{"labelKey": "admin:accounts.create", "icon": "plus", "permission": "identity.account.create", "dialog": "create"}}},
+							Props: map[string]any{"titleKey": "admin:accounts.title", "subtitleKey": "admin:accounts.subtitle", "actions": []map[string]any{wecomSyncLink("members"), {"labelKey": "admin:accounts.create", "icon": "plus", "permission": "identity.account.create", "dialog": "create"}}},
 						}}},
 					}},
 					{Type: "layout", Layout: &ar.LayoutSpec{
@@ -59,6 +59,7 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 								"columns": []map[string]any{
 									{"name": "fullName", "labelKey": "admin:fields.fullName", "display": "account", "titleField": "fullName", "subtitleField": "email", "fallbackField": "username", "flagField": "isAdmin"},
 									{"name": "username", "labelKey": "admin:fields.username", "display": "mono"},
+									{"name": "departmentId", "labelKey": "wecom:main", "display": "lookup", "reference": "departments", "emptyKey": "admin:fields.unassigned", "permission": "identity.departments.read"},
 									{"name": "memberships", "labelKey": "admin:departmentAssignments.departments", "display": "badges", "itemTextField": "departmentName", "emptyKey": "admin:fields.unassigned", "permission": "identity.departments.read"},
 									{"name": "roleIds", "labelKey": "admin:accounts.roles", "display": "badges", "reference": "roles", "emptyKey": "admin:accounts.noRoles", "permission": "identity.roles.read"},
 									{"name": "status", "labelKey": "admin:fields.status", "display": "status"},
@@ -89,8 +90,8 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 					}},
 				},
 			}},
-		}},
-		Providers:  []ar.Provider{accounts, organizations, departments, roles},
+		}, wecomReviewPage()},
+		Providers:  []ar.Provider{accounts, organizations, departments, roles, {ID: "protocol.wecom.snapshot", Capability: ar.Ref(readSnapshot), KeyField: "revision", Pagination: "none", Tags: []string{"identity"}}},
 		Navigation: []ar.Navigation{{PageID: "accounts.console", LabelKey: "admin:nav.accounts", Icon: "users"}},
 	}
 	return ar.ApplicationV2{

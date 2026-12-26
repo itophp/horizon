@@ -119,6 +119,10 @@ func (p Plugin) directoryWithMemberships(ctx context.Context) (*genidentity.Admi
 	}
 	for _, row := range rows {
 		account := accounts[row.AccountID]
+		if row.IsMain {
+			account.DepartmentID = row.DepartmentID
+			account.OrganizationID = row.OrganizationID
+		}
 		account.Memberships = append(account.Memberships, &genidentity.DepartmentMembership{
 			DepartmentID: row.DepartmentID, DepartmentName: &row.DepartmentName, OrganizationID: row.OrganizationID,
 			RoleIds: []int64{}, Overrides: []*genidentity.PermissionGrant{},

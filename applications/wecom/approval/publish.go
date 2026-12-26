@@ -5,14 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"horizon/applications/approval/port"
-	"horizon/applications/wecom/channel"
-	c "horizon/foundation/kernel/capability/contracts"
+	"log/slog"
 	"net/url"
 	"reflect"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"horizon/applications/approval/port"
+	"horizon/applications/wecom/channel"
+	c "horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 )
 
 type publishedField = port.Field
@@ -28,7 +31,7 @@ var attendanceTypes = map[string]int{"vacation": 1, "business_trip": 3, "out": 4
 
 func titleText(value string) []channel.Text { return []channel.Text{{Text: value, Lang: "zh_CN"}} }
 
-func compilePublication(title string, fields []publishedField) (channel.Template, map[string]string, error) {
+func compilePublication(title string, fields []publishedField, previous map[string]string) (channel.Template, map[string]string, error) {
 	if utf8.RuneCountInString(title) > 40 {
 		return channel.Template{}, nil, c.Invalid("maxLength", "design.title", "40")
 	}
@@ -36,6 +39,12 @@ func compilePublication(title string, fields []publishedField) (channel.Template
 	attendance := false
 	ids := map[string]string{}
 	counts := map[string]int{}
+	// Reordering or removing a field must not assign its ID to another field
+	// in the same remote form. Table children share the ID namespace.
+	reserved := make(map[string]bool, len(previous))
+	for _, id := range previous {
+		reserved[id] = true
+	}
 
 	var build func([]publishedField, string, string) ([]channel.Field, error)
 	build = func(rows []publishedField, prefix, source string) ([]channel.Field, error) {
@@ -73,8 +82,18 @@ func compilePublication(title string, fields []publishedField) (channel.Template
 					return nil, c.Invalid("approvalTips", field, "")
 				}
 			}
-			counts[kind]++
-			ids[path] = fmt.Sprintf("%s-%d", kind, counts[kind])
+			if id := previous[path]; strings.HasPrefix(id, kind+"-") {
+				ids[path] = id
+			} else {
+				for {
+					counts[kind]++
+					id := fmt.Sprintf("%s-%d", kind, counts[kind])
+					if !reserved[id] {
+						ids[path] = id
+						break
+					}
+				}
+			}
 			f := channel.Field{Type: r.Type, ID: ids[path], Title: titleText(r.Label), Required: r.Required, DateType: "day", Multiple: r.Multiple, Distance: r.Distance, Workdays: r.Workdays, PerDaySeconds: r.PerDaySeconds, Attendance: attendanceTypes[r.Type], UnPrint: r.Print != nil && !*r.Print}
 			if kind == "Selector" {
 				for _, o := range r.Options {
@@ -113,12 +132,32 @@ func compilePublication(title string, fields []publishedField) (channel.Template
 	return template, ids, nil
 }
 
-// A successful create without a readable binding must never trigger another create.
-func sendPublication(ctx context.Context, provider channel.Provider, tmpl channel.Template, ids map[string]string, orgs []int64, reuse string) publicationBinding {
+func publicationError(ctx context.Context, stage string, err error) *port.ChannelError {
+	var api *channel.APIError
+	if !errors.As(err, &api) {
+		return nil
+	}
+	if api.TokenRequest {
+		stage = "getToken"
+	}
+	attrs := []any{"stage", stage, "errcode", api.Code}
+	if meta, ok := gateway.CurrentInvocation(ctx); ok && meta.InvocationID != "" {
+		attrs = append(attrs, "invocationId", meta.InvocationID)
+	}
+	slog.WarnContext(ctx, "wecom template publication API error", attrs...)
+	return &port.ChannelError{Stage: stage, Code: api.Code}
+}
+
+// A write without a verified readback must never trigger another write.
+func sendPublication(ctx context.Context, provider channel.Provider, tmpl channel.Template, ids map[string]string, orgs []int64, existing *port.ExistingForm) publicationBinding {
 	b := publicationBinding{OrganizationIDs: orgs, Status: "unknown", Reason: "unknown"}
 	verify := func(id string) bool {
 		actual, err := provider.GetTemplate(ctx, id)
-		if err != nil || !sameControls(tmpl.Content.Controls, actual.Content.Controls) {
+		if err != nil {
+			b.ChannelError = publicationError(ctx, "getTemplate", err)
+			return false
+		}
+		if !sameControls(tmpl.Content.Controls, actual.Content.Controls) {
 			return false
 		}
 		for _, ctrl := range actual.Content.Controls {
@@ -149,20 +188,21 @@ func sendPublication(ctx context.Context, provider channel.Provider, tmpl channe
 		}
 		return true
 	}
-	if reuse != "" {
-		if !verify(reuse) {
-			b.Status = "failed"
-			b.Reason = "unavailable"
-			return b
+	var id string
+	var err error
+	stage := "createTemplate"
+	if existing == nil {
+		id, err = provider.CreateTemplate(ctx, tmpl)
+	} else {
+		id = existing.ExternalTemplateID
+		if existing.Update {
+			stage = "updateTemplate"
+			b.ExternalTemplateID = id
+			err = provider.UpdateTemplate(ctx, id, tmpl)
 		}
-		b.ExternalTemplateID = reuse
-		b.Status = "active"
-		b.Reason = ""
-		b.FieldIDs = ids
-		return b
 	}
-	id, err := provider.CreateTemplate(ctx, tmpl)
 	if err != nil {
+		b.ChannelError = publicationError(ctx, stage, err)
 		switch {
 		case errors.Is(err, channel.ErrRejected):
 			b.Reason = "rejected"
@@ -181,29 +221,43 @@ func sendPublication(ctx context.Context, provider channel.Provider, tmpl channe
 	if id == "" {
 		return b
 	}
-	b.ExternalTemplateID = id
 	if !verify(id) {
+		if existing != nil && !existing.Update {
+			b.Status = "failed"
+			b.Reason = "unavailable"
+		} else {
+			b.ExternalTemplateID = id
+		}
 		return b
 	}
+	b.ExternalTemplateID = id
 	b.Status = "active"
 	b.Reason = ""
 	b.FieldIDs = ids
 	return b
 }
+
+func chineseText(labels []channel.Text) string {
+	for _, label := range labels {
+		if label.Lang == "zh_CN" {
+			return label.Text
+		}
+	}
+	return ""
+}
+
 func sameControls(want, got []channel.Control) bool {
 	if len(want) != len(got) {
 		return false
 	}
-	byID := map[string]channel.Control{}
-	for _, g := range got {
-		byID[g.Property.ID] = g
-	}
-	for _, field := range want {
-		g, ok := byID[field.Property.ID]
-		if !ok || g.Property.Type != field.Property.Type || g.Property.Required != field.Property.Required {
+	for i, field := range want {
+		g := got[i]
+		expected, actual := field.Property, g.Property
+		if actual.ID != expected.ID || actual.Type != expected.Type || actual.Required != expected.Required ||
+			actual.UnPrint != expected.UnPrint || chineseText(actual.Title) != chineseText(expected.Title) ||
+			chineseText(actual.Placeholder) != chineseText(expected.Placeholder) {
 			return false
 		}
-		delete(byID, field.Property.ID)
 		if field.Property.Type != "Selector" && field.Property.Type != "Table" && field.Property.Type != "Vacation" && len(field.Config) > 2 {
 			var wantConfig, gotConfig map[string]any
 			if json.Unmarshal(field.Config, &wantConfig) != nil || json.Unmarshal(g.Config, &gotConfig) != nil || !matchesConfig(wantConfig, gotConfig) {

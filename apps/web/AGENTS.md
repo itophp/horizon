@@ -1,6 +1,7 @@
 # 前端规则
 
 继承[根规则](../../AGENTS.md)。改业务页面先沿[路由](src/app/router/router.tsx)、前端插件和发布快照定位实际入口。新增页面或改变 Runtime 组合用 [baseline-application-runtime](../../.agents/skills/baseline-application-runtime/SKILL.md)，布局设计用 [baseline-ui-design](../../.agents/skills/baseline-ui-design/SKILL.md)，React 和请求接入用 [baseline-web-development](../../.agents/skills/baseline-web-development/SKILL.md)。局部文案或间距只检查受影响部分。
+**非必要情况下不得修改前端代码，页面通过ApplicationRuntime编排 ，如果需要修改前端代码，必须取得明确授权**
 
 ## 代码和数据
 

@@ -50,7 +50,19 @@ import { AIAgentBindings } from "./ai-agent-bindings";
 import { AIModelSettings } from "./ai-model-settings";
 import { ActionForm } from "./action-form";
 import { ApprovalTemplateEditor } from "@/features/approval/forms";
+import { DossierEditor } from "@/features/hr/forms";
+import { AccountSetup } from "@/features/hr/access";
+import { OnboardingActions } from "@/features/hr/actions";
+import { ApprovalTemplateCards } from "@/features/approval/template-cards";
 import { ApprovalApplicationForm } from "@/features/approval/apply";
+import {
+  ApprovalManagement,
+  ApprovalWorkspaceNavigation,
+} from "@/features/approval/workspace";
+import {
+  ApprovalInboxDetail,
+  ApprovalRequestFeed,
+} from "@/features/approval/request-feed";
 import {
   ApprovalInstanceList,
   ApprovalInstanceDetail,
@@ -462,6 +474,10 @@ export function createAdminRegistry(): ComponentRegistry {
   registry.register("remote-mcp-panel", "1.0", RemoteMcpPanel);
   registry.register("webmcp-panel", "1.0", WebMcpPanel);
   registry.register("approval-template-editor", "1.0", ApprovalTemplateEditor);
+  registry.register("hr-onboarding-actions", "1.0", OnboardingActions);
+  registry.register("hr-dossier-editor", "1.0", DossierEditor);
+  registry.register("hr-provisioning-actions", "1.0", AccountSetup);
+  registry.register("approval-template-cards", "1.0", ApprovalTemplateCards);
   registry.register(
     "approval-application-form",
     "1.0",
@@ -469,6 +485,14 @@ export function createAdminRegistry(): ComponentRegistry {
   );
   registry.register("approval-instance-detail", "1.0", ApprovalInstanceDetail);
   registry.register("approval-instance-list", "1.0", ApprovalInstanceList);
+  registry.register(
+    "approval-workspace-navigation",
+    "1.0",
+    ApprovalWorkspaceNavigation,
+  );
+  registry.register("approval-management", "1.0", ApprovalManagement);
+  registry.register("approval-request-feed", "1.0", ApprovalRequestFeed);
+  registry.register("approval-inbox-detail", "1.0", ApprovalInboxDetail);
   registry.register("mail-compose-form", "1.0", ComposePanel);
   registry.register("mail-mailbox-form", "1.0", MailboxFormSlot);
   registry.register("mail-message-content", "1.0", MessageDetailPanel);

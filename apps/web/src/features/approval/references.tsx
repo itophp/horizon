@@ -9,12 +9,12 @@ import {
   useReferences,
 } from "@/features/application-runtime/protocol/directory-reference";
 type Query = Parameters<typeof approvalTemplateReferences>[0];
-function directory(source: Query["source"]) {
+function directory(source: Query["source"], purpose?: Query["purpose"]) {
   return {
     permission: "approval.template.references",
-    source,
-    load: (input: Omit<Query, "source">, signal: AbortSignal) =>
-      approvalTemplateReferences({ ...input, source }, signal),
+    source: purpose ? `${purpose}:${source}` : source,
+    load: (input: Pick<Query, "search" | "ids">, signal: AbortSignal) =>
+      approvalTemplateReferences({ ...input, source, purpose }, signal),
   };
 }
 // Resolve only labels needed by the visible branch. A disabled preview must not read the directory.
@@ -22,6 +22,7 @@ export function useNodeLabels(
   source: Query["source"],
   ids: number[],
   disabled: boolean,
+  purpose?: Query["purpose"],
 ) {
   const allowed = useSession().permissions.includes(
     "approval.template.references",
@@ -30,7 +31,7 @@ export function useNodeLabels(
   const enabled =
     allowed && !disabled && selected.length > 0 && selected.length <= 200;
   const query = useReferences(
-    directory(source),
+    directory(source, purpose),
     { search: "", ids: selected },
     enabled,
   );
@@ -131,7 +132,7 @@ export function Reference({
     );
   return (
     <DirectoryReference
-      source={directory(source)}
+      source={directory(source, "design")}
       showClear={showClear}
       label={label}
       id={id}

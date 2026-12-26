@@ -17,6 +17,17 @@ const (
 	receiptAction = "approval.instance.receipt"
 )
 
+func addSelectionFields(specs ...*c.Schema) {
+	id := c.Int(1, 1<<53-1)
+	choices := c.ConfidentialField(arrayOf(syncObject(map[string]*c.Schema{"nodeId": c.Text(), "accountIds": arrayOf(id)})))
+	additionalCopies := c.ConfidentialField(arrayOf(id))
+	for _, spec := range specs {
+		spec.Properties["approverChoices"] = choices
+		spec.Properties["additionalCcAccountIds"] = additionalCopies
+		spec.Properties["departmentId"] = id
+	}
+}
+
 func (p Plugin) applyEntries() []registry.Entry {
 	id := c.Int(1, 1<<53-1)
 	token := c.Str(1, 128)
@@ -30,6 +41,7 @@ func (p Plugin) applyEntries() []registry.Entry {
 	saveOut := c.Object(map[string]*c.Schema{"draftId": token, "revision": id}, "draftId", "revision")
 	getIn := c.Object(map[string]*c.Schema{"draftId": token}, "draftId")
 	getOut := c.Object(map[string]*c.Schema{"draftId": token, "revision": id, "templateCode": c.Text(), "version": id, "values": values}, "draftId", "revision", "templateCode", "version", "values")
+	addSelectionFields(saveIn, getOut)
 	previewIn := c.Object(map[string]*c.Schema{"draftId": token, "expectedRevision": id, "departmentId": id, "requestId": token}, "draftId", "expectedRevision", "departmentId", "requestId")
 	submitIn := c.Object(map[string]*c.Schema{"draftId": token, "expectedRevision": id, "previewId": token, "requestId": token}, "draftId", "expectedRevision", "previewId", "requestId")
 	result := c.Object(map[string]*c.Schema{

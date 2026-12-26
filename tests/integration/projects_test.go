@@ -28,6 +28,7 @@ import (
 	"horizon/foundation/kernel/plugin"
 	"horizon/foundation/kernel/workflow"
 	"horizon/foundation/runtime/app"
+	runtimeModule "horizon/foundation/system/applicationruntime"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -77,7 +78,8 @@ func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service
 	}
 	registration := deployment.WithPlugins(core, plugins)
 	engine := orchestration.NewWithGraphs(core, registration.WorkflowDefinitions(), registration.Graphs)
-	entries := (app.CapabilityModules{Core: core, Registration: registration, Orchestration: engine}).Entries()
+	runtime := &runtimeModule.Module{}
+	entries := (app.CapabilityModules{Core: core, Registration: registration, Orchestration: engine, Runtime: runtime}).Entries()
 	catalog := registry.New(entries)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
@@ -85,7 +87,8 @@ func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service
 	iam.BindAuthorizationCatalog(catalog)
 	g := gateway.New(gateway.Options{
 		Registry: catalog, Identity: iam, Pool: pool,
-		Approvals: approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
+		RuntimeCheck: runtime.ValidateInvocation,
+		Approvals:    approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
 	})
 	if err := engine.Attach(g, catalog); err != nil {
 		t.Fatal(err)

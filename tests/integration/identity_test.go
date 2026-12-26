@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	identityschema "horizon/applications/identity/migrations"
 	"horizon/deployment"
 	"horizon/deployment/database"
 	genidentity "horizon/foundation/gen/identity"
@@ -189,7 +190,7 @@ func iamFixtureWithTraceDir(t *testing.T, traceDir string, configure ...func(*id
 	t.Helper()
 	ctx := t.Context()
 	dsn := isolatedIAMDatabase(t)
-	if _, err := database.Initialize(ctx, dsn, database.Options{SkipAdministrator: true}); err != nil {
+	if _, err := database.Initialize(ctx, dsn, database.Options{ApplyApplicationSchema: identityschema.Apply, SkipAdministrator: true}); err != nil {
 		t.Fatal(err)
 	}
 	pool, err := pgxpool.New(ctx, dsn)

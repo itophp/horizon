@@ -16,11 +16,12 @@ var manifestYAML []byte
 
 // installation is the persistent deployment key for the identity application.
 const installation = "system.identity"
-const runtimeVersion = "2.3.6"
+const runtimeVersion = "2.3.9"
 
 type Plugin struct {
-	IAM *identity.Service
-	DB  dbgen.DBTX
+	IAM       *identity.Service
+	DB        dbgen.DBTX
+	directory *directoryLink
 }
 
 func (Plugin) Manifest() plugin.Manifest {
@@ -33,7 +34,7 @@ func (Plugin) Manifest() plugin.Manifest {
 
 func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	entries := p.Entries()
-	r.Entities([]contracts.Entity{accountProfileEntity(), organizationEntity(), departmentEntity(), departmentRoleEntity(), reportingEntity(false), reportingEntity(true)})
+	r.Entities([]contracts.Entity{wecomSnapshotEntity(), wecomAccountEntity(), accountProfileEntity(), organizationEntity(), departmentEntity(), departmentRoleEntity(), reportingEntity(false), reportingEntity(true)})
 	r.Capabilities(entries)
 	events := make(map[string]struct{})
 	for _, entry := range entries {

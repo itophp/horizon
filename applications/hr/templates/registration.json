@@ -1,0 +1,16 @@
+{
+  "groups": [
+    {"key":"personal","fields":["name","mobile","email","gender","birthDate","preferredName","city","address"]},
+    {"key":"identity","fields":["idType","idNumber","idExpiry","identityChecked"]},
+    {"key":"appointment","fields":["departmentId","job","supervisorId","employer","workplace","employment","category","plannedDate","probation","contract","note"]},
+    {"key":"family","multiple":true,"fields":["relation","name","phone","employer","note"]},
+    {"key":"contacts","multiple":true,"fields":["name","relation","phone","priority"]},
+    {"key":"education","multiple":true,"fields":["start","end","school","specialty","educationLevel","degree","studyMode","graduation","highest"]},
+    {"key":"experience","multiple":true,"fields":["start","end","employer","department","position","responsibility","leavingReason"]},
+    {"key":"certificates","multiple":true,"fields":["certificate","level","issuer","issued","expires","number"]},
+    {"key":"arrival","fields":["employeeNo","materialNotes"]}
+  ],
+  "approvalFields":["name","departmentId","job","supervisorId","employment","plannedDate"],
+  "arrivalFields":["mobile","employeeNo"],
+  "materials":["resume","portrait","identity","education","separation","qualification","other"]
+}

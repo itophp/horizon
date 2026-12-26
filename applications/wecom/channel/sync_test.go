@@ -11,7 +11,7 @@ import (
 
 func TestApprovalNumbersShortPage(t *testing.T) {
 	_, conn := loadConfig(t)
-	server(t, conn, func(w http.ResponseWriter, r *http.Request) {
+	server(t, conn.Connection, func(w http.ResponseWriter, r *http.Request) {
 		var params struct {
 			Start  int64  `json:"starttime"`
 			End    int64  `json:"endtime"`

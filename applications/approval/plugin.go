@@ -7,7 +7,6 @@ import (
 	"horizon/applications/approval/routing"
 	"io/fs"
 	"sort"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -38,18 +37,13 @@ type Plugin struct {
 	Core      *governance.Core
 	Config    port.Directory
 	Directory routing.Directory
-	Timezone  *time.Location
 	link      *gatewayLink
 }
 
 type gatewayLink struct{ gw *gateway.Gateway }
 
 func NewPlugin(core *governance.Core, cfg port.Directory) Plugin {
-	p := Plugin{Core: core, Config: cfg, link: &gatewayLink{}}
-	if cfg != nil {
-		p.Timezone = cfg.Timezone()
-	}
-	return p
+	return Plugin{Core: core, Config: cfg, link: &gatewayLink{}}
 }
 func (p Plugin) AttachGateway(g *gateway.Gateway) { p.link.gw = g }
 func (p Plugin) Gateway() *gateway.Gateway {

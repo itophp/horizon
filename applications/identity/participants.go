@@ -84,7 +84,8 @@ func (d ParticipantDirectory) SupervisorChain(ctx context.Context, organizationI
 		// The reporting table has one supervisor per account and department.
 		current = ids[0]
 		if seen[current] {
-			return nil, contracts.Invalid("supervisorCycle", "nodes", strconv.FormatInt(level, 10))
+			// A live application can still show the verified levels before the cycle.
+			return chain, contracts.Invalid("supervisorCycle", "nodes", strconv.FormatInt(level, 10))
 		}
 		seen[current] = true
 		chain = append(chain, current)
@@ -138,6 +139,7 @@ func (d ParticipantDirectory) Participants(ctx context.Context, departmentID, or
 type Assignment struct {
 	OrganizationID, DepartmentID, ParentID int64
 	Label, Code                            string
+	IsMain                                 bool
 }
 
 func ListApplicantAssignments(ctx context.Context, db dbgen.DBTX) ([]Assignment, error) {
@@ -145,7 +147,10 @@ func ListApplicantAssignments(ctx context.Context, db dbgen.DBTX) ([]Assignment,
 	if err != nil {
 		return nil, err
 	}
-	rows, err := db.Query(ctx, `SELECT m.organization_id,m.department_id,COALESCE(d.parent_id,0),d.name,d.code
+	rows, err := db.Query(ctx, `SELECT m.organization_id,m.department_id,COALESCE(d.parent_id,0),d.name,d.code,
+ EXISTS (SELECT 1 FROM identity_wecom_accounts w
+         WHERE w.tenant_id=m.tenant_id AND w.account_id=m.account_id
+           AND w.corp_key=d.wecom_corp_key AND w.main_department_id=m.department_id)
  FROM identity_department_memberships m
  JOIN iam_active_account_subjects a USING(tenant_id,account_id)
  JOIN identity_organizations o ON o.tenant_id=m.tenant_id AND o.id=m.organization_id AND o.status='active'

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Trash2, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ApprovalDatePicker } from "./date-picker";
 import { ExtendedInput, ExtendedValue, isExtended } from "./extended-fields";
 import { replaceAt, type Field } from "./design";
 
@@ -19,25 +21,46 @@ export function rowsOf(value: unknown): Values[] {
 export function ReadValues({
   fields,
   values,
+  inline = false,
+  children,
 }: {
   fields: Field[];
   values: Values;
+  inline?: boolean;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation("approval");
   return (
-    <dl className="divide-y text-sm">
+    <dl
+      className={
+        inline
+          ? "grid grid-cols-[fit-content(32%)_minmax(0,1fr)] gap-x-6 gap-y-4 text-sm wrap-anywhere [&>div]:col-span-full [&>div]:grid [&>div]:grid-cols-subgrid [&>div>dt]:text-muted-foreground"
+          : "divide-y text-sm"
+      }
+    >
+      {children}
       {fields.map((f) => {
         const value = values[f.key];
         if (f.type !== "tips" && (value == null || value === "")) return null;
         return (
-          <div key={f.key} className="py-2">
+          <div key={f.key} className={inline ? undefined : "py-2"}>
             <dt className="text-muted-foreground">{f.label}</dt>
-            <dd className="break-words whitespace-pre-wrap">
+            <dd
+              className={
+                inline
+                  ? "min-w-0 whitespace-pre-wrap"
+                  : "break-words whitespace-pre-wrap"
+              }
+            >
               {f.type === "table" ? (
                 rowsOf(value).map((row, i) => (
                   <div className="my-2 rounded-lg border p-3" key={i}>
                     <strong>{t("item", { index: i + 1 })}</strong>
-                    <ReadValues fields={f.children} values={row} />
+                    <ReadValues
+                      fields={f.children}
+                      values={row}
+                      inline={inline}
+                    />
                   </div>
                 ))
               ) : isExtended(f.type) ? (
@@ -282,7 +305,21 @@ export function ApplicationFields({
             </div>
           );
         }
-        if (!["text", "number", "money", "date", "datetime"].includes(f.type))
+        if (f.type === "date" || f.type === "datetime")
+          return (
+            <div key={f.key} className="grid min-w-0 content-start gap-2">
+              {title}
+              <ApprovalDatePicker
+                type={f.type}
+                label={f.label}
+                hint={f.hint}
+                required={f.required}
+                value={value}
+                onChange={update}
+              />
+            </div>
+          );
+        if (!["text", "number", "money"].includes(f.type))
           return (
             <p key={f.key} role="alert">
               {t("unsupported", { label: f.label })}
@@ -292,15 +329,7 @@ export function ApplicationFields({
           <Label className="grid min-w-0 gap-2" key={f.key}>
             {title}
             <Input
-              type={
-                f.type === "datetime"
-                  ? "datetime-local"
-                  : f.type === "date"
-                    ? "date"
-                    : f.type === "number"
-                      ? "number"
-                      : "text"
-              }
+              type={f.type === "number" ? "number" : "text"}
               step={f.type === "number" ? "any" : undefined}
               inputMode={f.type === "money" ? "decimal" : undefined}
               placeholder={f.hint}

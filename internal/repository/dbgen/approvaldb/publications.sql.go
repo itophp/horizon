@@ -22,7 +22,15 @@ WITH active AS (
  AND ($3::text='' OR t.template_code=$3)
  ORDER BY t.id,o.id,v.version DESC
 )
-SELECT organization_id, template_id, template_code, version_id, version, design, connection_key, config_revision, result FROM active ORDER BY template_id DESC
+SELECT a.organization_id, a.template_id, a.template_code, a.version_id, a.version, a.design, a.connection_key, a.config_revision, a.result FROM active a
+WHERE NOT EXISTS (
+ SELECT 1 FROM approval_publications p
+ JOIN approval_template_versions v ON (v.tenant_id,v.id)=(p.tenant_id,p.version_id)
+ WHERE p.tenant_id=$1 AND v.template_id=a.template_id AND v.version>a.version
+ AND p.connection_key=a.connection_key AND p.result->>'status'='unknown'
+ AND p.result->>'externalTemplateId'=a.result->>'externalTemplateId'
+)
+ORDER BY a.template_id DESC
 `
 
 type CurrentPublicationsParams struct {
@@ -43,6 +51,8 @@ type CurrentPublicationsRow struct {
 	Result         []byte
 }
 
+// An in-place write can change the remote fields before the receipt commits.
+// Never submit the old layout to that ID while its new layout is unverified.
 func (q *Queries) CurrentPublications(ctx context.Context, arg CurrentPublicationsParams) ([]CurrentPublicationsRow, error) {
 	rows, err := q.db.Query(ctx, currentPublications, arg.TenantID, arg.Organizations, arg.Code)
 	if err != nil {

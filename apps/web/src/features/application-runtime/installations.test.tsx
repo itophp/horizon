@@ -484,6 +484,105 @@ it("hides version changes when on the latest version and the previous version is
   ).toBeNull();
 });
 
+it.each([
+  ["en", "Application Secret", "Configure", "Change reason", "Save draft"],
+  ["zh-CN", "应用 Secret", "配置", "变更原因", "保存草稿"],
+] as const)(
+  "opens WeCom settings and leaves stored credentials masked in %s",
+  async (locale, label, configure, reason, save) => {
+    const user = userEvent.setup();
+    await changeLanguage(locale, false);
+    auth.permissions = [
+      readApplications,
+      "settings.workspace.read",
+      "settings.draft.create",
+    ];
+    const pluginId = "builtin:wecom";
+    const candidate = runtimeDeploymentCandidates.find(
+      (c) => c.pluginId === pluginId,
+    )!;
+    const applicationId = "wecom";
+    api.read.mockResolvedValue({
+      candidates: [candidate],
+      items: [
+        {
+          ...installation,
+          pluginId,
+          version: candidate.version,
+          digest: candidate.digest,
+        },
+      ],
+      applications: [
+        {
+          applicationId,
+          pluginId,
+          revision: 1,
+          enabled: true,
+          tenantCreated: false,
+          configurable: true,
+          labelEn: "",
+          labelZhCN: "",
+        },
+      ],
+    });
+    const target = { kind: "workspace", id: 0 };
+    const key = "wecom.secret";
+    api.workspace.mockResolvedValue({
+      status: 200,
+      data: {
+        target,
+        revision: 1,
+        definitions: [
+          {
+            key,
+            group: "wecom",
+            kind: "secret",
+            defaultValue: '""',
+            secret: true,
+            sensitive: true,
+            choices: [],
+            scopes: ["workspace"],
+          },
+        ],
+        entries: [{ key, value: "", configured: true, overridden: true }],
+        drafts: [],
+        history: [],
+      },
+    });
+    api.draft.mockResolvedValue({ status: 200 });
+    render(
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <InstallationsPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: configure }));
+    const field = await screen.findByLabelText(label);
+    expect(field).toHaveAttribute("type", "password");
+    expect(field).toHaveValue("");
+    expect(api.workspace).toHaveBeenCalledWith({
+      targetKind: "workspace",
+      targetId: 0,
+      applicationId,
+    });
+    await user.type(field, "replacement");
+    await user.type(screen.getByLabelText(reason), "Update credentials");
+    await user.click(screen.getByRole("button", { name: save }));
+    await waitFor(() =>
+      expect(api.draft).toHaveBeenCalledWith({
+        applicationId,
+        target,
+        baseRevision: 1,
+        reason: "Update credentials",
+        changes: [{ key, operation: "set", value: '"replacement"' }],
+      }),
+    );
+  },
+);
+
 it("opens plugin settings on a managed application and scopes the draft to its owner", async () => {
   const user = userEvent.setup();
   auth.permissions = [

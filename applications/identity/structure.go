@@ -3,7 +3,9 @@ package identityapp
 import (
 	"context"
 	"errors"
+	"horizon/internal/repository/dbgen/identitydb"
 	"slices"
+	"strconv"
 
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/capability/contracts"
@@ -34,15 +36,16 @@ type organizationInput struct {
 
 // departmentInput is the reviewed payload of department creation and update.
 type departmentInput struct {
-	ID               int64
-	Name             string
-	Code             string
-	OrganizationID   int64
-	ParentID         int64
-	Manager          string
-	ManagerAccountID *int64
-	Status           string
-	Description      string
+	ID                int64
+	Name              string
+	Code              string
+	OrganizationID    int64
+	ParentID          int64
+	Manager           string
+	ManagerAccountID  *int64
+	WecomDepartmentID *string
+	Status            string
+	Description       string
 }
 
 func (s *structureService) permanentDepartmentAuthority(ctx context.Context, id, parent, org int64) error {
@@ -143,10 +146,10 @@ func (s *structureService) CreateDepartment(ctx context.Context, payload *depart
 		return nil, err
 	}
 	record, err := s.repo.createDepartment(ctx, scope, payload)
-	if err == nil && payload.ManagerAccountID != nil {
-		return record, s.setManager(ctx, scope.TenantID, record.ID, *payload.ManagerAccountID)
+	if err != nil {
+		return nil, iam.MapStorageError(err)
 	}
-	return record, iam.MapStorageError(err)
+	return record, s.saveDepartmentDetails(ctx, scope.TenantID, record.ID, payload)
 }
 func (s *structureService) UpdateDepartment(ctx context.Context, payload *departmentInput) (*genidentity.DepartmentRecord, error) {
 	p, scope, err := s.iam.Authorize(ctx, "identity.department.update", false)
@@ -173,10 +176,10 @@ func (s *structureService) UpdateDepartment(ctx context.Context, payload *depart
 	}
 	payload.Manager = old.Manager
 	record, err := s.repo.updateDepartment(ctx, scope, payload.ID, payload)
-	if err == nil && payload.ManagerAccountID != nil {
-		return record, s.setManager(ctx, scope.TenantID, record.ID, *payload.ManagerAccountID)
+	if err != nil {
+		return nil, iam.MapStorageError(err)
 	}
-	return record, iam.MapStorageError(err)
+	return record, s.saveDepartmentDetails(ctx, scope.TenantID, record.ID, payload)
 }
 func (s *structureService) DeleteDepartment(ctx context.Context, payload *structureDeleteInput) error {
 	_, scope, err := s.iam.Authorize(ctx, "identity.department.delete", false)
@@ -184,4 +187,32 @@ func (s *structureService) DeleteDepartment(ctx context.Context, payload *struct
 		return err
 	}
 	return iam.MapStorageError(s.repo.deleteDepartment(ctx, scope, payload.ID))
+}
+
+// The scoped create/update has already locked this department in the same transaction.
+func (s *structureService) saveDepartmentDetails(ctx context.Context, tenant string, id int64, payload *departmentInput) error {
+	if payload.ManagerAccountID != nil {
+		if err := s.setManager(ctx, tenant, id, *payload.ManagerAccountID); err != nil {
+			return err
+		}
+	}
+	if payload.WecomDepartmentID == nil {
+		return nil
+	}
+	var external int64
+	if value := *payload.WecomDepartmentID; value != "" {
+		n, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || n <= 0 || strconv.FormatInt(n, 10) != value {
+			return contracts.Invalid("wecomDepartmentId", "wecomDepartmentId", "")
+		}
+		external = n
+	}
+	count, err := identitydb.New(s.tx).SetWecomDepartmentID(ctx, identitydb.SetWecomDepartmentIDParams{TenantID: tenant, ID: id, ExternalID: external})
+	if err != nil {
+		return iam.MapStorageError(err)
+	}
+	if count != 1 {
+		return contracts.Problem("conflict")
+	}
+	return nil
 }

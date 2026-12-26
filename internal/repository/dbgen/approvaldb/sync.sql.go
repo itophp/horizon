@@ -196,6 +196,10 @@ func (q *Queries) ApprovalOwnedInstance(ctx context.Context, arg ApprovalOwnedIn
 const approvalOwnedInstances = `-- name: ApprovalOwnedInstances :many
 SELECT i.id, i.created_at, i.external_no, v.version, t.template_code,
 coalesce(v.design->>'title','')::text AS title,
+coalesce(v.design->>'groupName','')::text AS group_name,
+jsonb_build_object('fields',v.design->'fields','summaryFields',v.design->'summaryFields')::jsonb AS summary_design,
+jsonb_build_object('values',i.snapshot->'values','fieldIds',i.snapshot->'fieldIds','vacations',i.snapshot->'vacations',
+                   'detail',jsonb_build_object('Form',i.snapshot->'detail'->'Form'))::jsonb AS summary_snapshot,
 coalesce(i.snapshot->>'submissionStatus','')::text AS submission_status,
 coalesce(i.snapshot->'detail'->>'businessStatus','other')::text AS business_status,
 coalesce(i.snapshot->>'syncStatus','pending')::text AS sync_status
@@ -218,6 +222,9 @@ type ApprovalOwnedInstancesRow struct {
 	Version          int64
 	TemplateCode     string
 	Title            string
+	GroupName        string
+	SummaryDesign    []byte
+	SummarySnapshot  []byte
 	SubmissionStatus string
 	BusinessStatus   string
 	SyncStatus       string
@@ -239,6 +246,9 @@ func (q *Queries) ApprovalOwnedInstances(ctx context.Context, arg ApprovalOwnedI
 			&i.Version,
 			&i.TemplateCode,
 			&i.Title,
+			&i.GroupName,
+			&i.SummaryDesign,
+			&i.SummarySnapshot,
 			&i.SubmissionStatus,
 			&i.BusinessStatus,
 			&i.SyncStatus,

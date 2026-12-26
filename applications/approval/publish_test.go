@@ -35,3 +35,20 @@ func TestPublicationRequiredFields(t *testing.T) {
 		})
 	}
 }
+
+func TestOrganizationWidePublicationConflict(t *testing.T) {
+	all := routing.Branch{When: routing.Condition{OrganizationID: 11}}
+	dept := routing.Branch{When: routing.Condition{OrganizationID: 11, DepartmentID: 12}}
+	if !conflictingBranches(all, dept) || !conflictingBranches(dept, all) {
+		t.Fatal("unconditional organization branch overlaps a department branch")
+	}
+	other := dept
+	other.When.DepartmentID++
+	if conflictingBranches(dept, other) {
+		t.Fatal("different departments are independent")
+	}
+	all.When.OrganizationID++
+	if conflictingBranches(all, dept) {
+		t.Fatal("different organizations are independent")
+	}
+}

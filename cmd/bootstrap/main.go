@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	identityschema "horizon/applications/identity/migrations"
 	"horizon/deployment/database"
 	"horizon/foundation/system/identity"
 )
@@ -18,8 +19,9 @@ func main() {
 		log.Fatal("DATABASE_URL is required")
 	}
 	options := database.Options{
-		Tenant:   os.Getenv("BOOTSTRAP_TENANT"),
-		Username: strings.ToLower(os.Getenv("BOOTSTRAP_USERNAME")),
+		ApplyApplicationSchema: identityschema.Apply,
+		Tenant:                 os.Getenv("BOOTSTRAP_TENANT"),
+		Username:               strings.ToLower(os.Getenv("BOOTSTRAP_USERNAME")),
 	}
 	if options.Username != "" && !regexp.MustCompile(`^[a-z0-9_.@-]{3,80}$`).MatchString(options.Username) {
 		log.Fatal("invalid BOOTSTRAP_USERNAME")

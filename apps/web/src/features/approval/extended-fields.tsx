@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { Contacts, Related, type ControlProps } from "./control-references";
+import { ApprovalDatePicker } from "./date-picker";
 import { replaceAt, type Field } from "./design";
 
 type Data = Record<string, unknown>;
@@ -79,6 +80,21 @@ export function ExtendedInput(
     update(Object.keys(data).length ? data : undefined);
   }
   function input(k: string, type = "text", data = v, save = change) {
+    if (type === "date" || type === "datetime")
+      return (
+        <div
+          className="grid min-w-0 content-start gap-1 text-sm font-medium"
+          key={k}
+        >
+          {t("control." + k)}
+          <ApprovalDatePicker
+            label={t("control." + k)}
+            type={type}
+            value={data[k]}
+            onChange={(next) => save({ [k]: next })}
+          />
+        </div>
+      );
     return (
       <Label className="grid content-start gap-1" key={k}>
         {t("control." + k)}
@@ -188,8 +204,8 @@ export function ExtendedInput(
               </Label>
             </>
           )}
-          {input("begin", "datetime-local")}
-          {input("end", "datetime-local")}
+          {input("begin", "datetime")}
+          {input("end", "datetime")}
           {(f.unit === "day" || v.unit === "day") && (
             <p className="text-sm text-muted-foreground">
               {t("control.halfday")}

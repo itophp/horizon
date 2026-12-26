@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { DepartmentPicker } from "./department-picker";
+import { choicesSchema } from "./approver-choices";
+import { ApplicationRoute } from "./application-route";
 import { useRequirements, StepTitle, stepMeta } from "./step-display";
 import { designSchema } from "./design";
 import {
@@ -41,6 +43,9 @@ const template = z.object({
   version: z.number(),
   fields: designSchema.shape.fields,
   conditional: z.boolean().optional(),
+  hasApproverChoices: z.boolean().optional(),
+  needsAccountLink: z.boolean().optional(),
+  defaultDepartmentId: z.number().optional(),
   departments: z.array(
     z.object({
       id: z.number(),
@@ -56,14 +61,34 @@ const template = z.object({
     .array(z.object({ draftId: z.string(), revision: z.number() }))
     .optional(),
 });
-const available = z.object({ items: z.array(template) });
+const available = z.object({
+  items: z.array(template),
+  noAssignments: z.boolean().optional(),
+});
 type Template = z.infer<typeof template>;
-const form = z.object({ values: z.record(z.string(), z.unknown()) });
+function initialDepartment(current?: Template, saved?: number) {
+  if (!current) return;
+  const { departments, defaultDepartmentId } = current;
+  return (
+    departments.find((d) => d.id === saved)?.id ??
+    (departments.length === 1
+      ? departments[0].id
+      : departments.find((d) => d.id === defaultDepartmentId)?.id)
+  );
+}
+const form = z.object({
+  values: z.record(z.string(), z.unknown()),
+  approverChoices: choicesSchema,
+  additionalCcAccountIds: z.array(z.number()),
+});
 const record = z.object({ draftId: z.string(), revision: z.number() });
 const inputDraft = record.extend({
   templateCode: z.string(),
   version: z.number(),
   values: form.shape.values,
+  departmentId: z.number().optional(),
+  approverChoices: choicesSchema.optional(),
+  additionalCcAccountIds: form.shape.additionalCcAccountIds.optional(),
 });
 const preview = z.object({
   previewId: z.string(),
@@ -111,6 +136,8 @@ export function ApprovalApplicationForm(runtime: RuntimeProps) {
     return <p role="status">{t(runtime.data == null ? "busy" : "invalid")}</p>;
 
   const templates = result.data.items;
+  if (result.data.noAssignments)
+    return <p role="alert">{t("route.noAssignments")}</p>;
   const initial = templates.find((item) => String(item.id) === versionId);
   if (versionId && versionId !== "suggest" && !initial)
     return <p role="alert">{t("templateChanged")}</p>;
@@ -142,27 +169,48 @@ function Apply({
     control,
     setValue,
     reset,
-    formState: { isDirty },
-  } = useForm({
+    formState: { isDirty: formChanged },
+  } = useForm<z.infer<typeof form>>({
     resolver: zodResolver(form),
-    defaultValues: { values: {} as Values },
+    defaultValues: {
+      values: {},
+      approverChoices: [],
+      additionalCcAccountIds: [],
+    },
   });
   const values = useWatch({ control, name: "values" }) as Values;
+  const choices = useWatch({ control, name: "approverChoices" });
+  const additionalCcAccountIds = useWatch({
+    control,
+    name: "additionalCcAccountIds",
+  });
   const [selected, setSelected] = useState(initial?.id);
-  const [department, setDepartment] = useState<number>();
-  const [draft, setDraft] = useState<z.infer<typeof record>>();
+  const [department, setDepartment] = useState(() =>
+    initialDepartment(initial),
+  );
+  const [draft, setDraft] = useState<
+    z.infer<typeof record> & { departmentId?: number }
+  >();
+  const isDirty =
+    formChanged ||
+    (draft?.departmentId !== undefined && draft.departmentId !== department);
   const [path, setPath] = useState<z.infer<typeof preview>>();
   const [submitted, setSubmitted] = useState<z.infer<typeof receipt>>();
   const [brief, setBrief] = useState("");
   const [proposal, setProposal] = useState<z.infer<typeof suggestion>>();
   const [fileNames, setFileNames] = useState<Record<number, string>>({});
   const current = templates.find((item) => item.id === selected);
+  const assignment = current?.departments.find(
+    (item) => item.id === department,
+  );
   const finished = !!submitted && submitted.submissionStatus !== "failed";
   const evaluation = useRequirements(
     runtime,
     current,
-    department,
+    assignment?.id,
     values,
+    choices,
+    additionalCcAccountIds,
     can("evaluate", "approval.draft.evaluate") && !finished,
   );
   const candidate =
@@ -174,17 +222,60 @@ function Apply({
     );
   const saving = can("save", "approval.draft.save");
   const locked = !!busy || runtime.readOnly;
+  const evaluatingChoices =
+    (current?.hasApproverChoices || choices.length > 0) &&
+    (evaluation.pending || !!evaluation.error || evaluation.unavailable);
+  const approverChoices = choices.filter(
+    (choice) =>
+      choice.accountIds.length &&
+      evaluation.nodes.some((node) => node.nodeId === choice.nodeId),
+  );
+  const missingChoices = evaluation.nodes.some(
+    (node) =>
+      node.mode !== "single" &&
+      !approverChoices.some((c) => c.nodeId === node.nodeId),
+  );
+  const allSkipped =
+    !!evaluation.nodes.length &&
+    evaluation.nodes.length === evaluation.route?.routeNodes.length &&
+    evaluation.nodes.every((node) => node.mode === "single") &&
+    !approverChoices.length;
+  const invalidRoute =
+    allSkipped ||
+    evaluation.route?.routeIssue ||
+    evaluation.route?.ccIssue ||
+    evaluation.route?.routeNodes.some((node) => node.issue);
+  function addCopies(ids: number[]) {
+    setValue("additionalCcAccountIds", [...additionalCcAccountIds, ...ids], {
+      shouldDirty: true,
+    });
+    setPath(undefined);
+    setSubmitted(undefined);
+  }
+  function selectApprovers(next: z.infer<typeof choicesSchema>) {
+    setValue("approverChoices", next, { shouldDirty: true });
+    setPath(undefined);
+    setSubmitted(undefined);
+  }
   function switchTo(
     next?: Template,
     contents: Values = {},
-    saved?: z.infer<typeof record>,
+    saved?: z.infer<typeof inputDraft>,
   ) {
     setSelected(next?.id);
-    setDepartment(undefined);
+    const departmentId = initialDepartment(next, saved?.departmentId);
+    setDepartment(departmentId);
     setDraft(saved);
     setPath(undefined);
     setSubmitted(undefined);
-    reset({ values: contents });
+    reset({
+      values: contents,
+      approverChoices:
+        departmentId === saved?.departmentId
+          ? (saved?.approverChoices ?? [])
+          : [],
+      additionalCcAccountIds: saved?.additionalCcAccountIds ?? [],
+    });
     setProposal(undefined);
     setFileNames({});
     setBrief("");
@@ -204,6 +295,9 @@ function Apply({
         templateCode: current.templateCode,
         version: current.version,
         values,
+        ...(assignment ? { departmentId: assignment.id } : {}),
+        ...(approverChoices.length ? { approverChoices } : {}),
+        ...(additionalCcAccountIds.length ? { additionalCcAccountIds } : {}),
         ...(draft
           ? { draftId: draft.draftId, expectedRevision: draft.revision }
           : {}),
@@ -212,8 +306,8 @@ function Apply({
       signal,
       true,
     );
-    setDraft(result);
-    reset({ values });
+    setDraft({ ...result, departmentId: assignment?.id });
+    reset({ values, approverChoices, additionalCcAccountIds });
     setPath(undefined);
     return result;
   }
@@ -313,6 +407,11 @@ function Apply({
       {!templates.length && <div className={panel}>{t("noTemplates")}</div>}
       {!finished && !!templates.length && (
         <fieldset className="min-w-0 space-y-5" disabled={locked}>
+          {current?.needsAccountLink && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("accountLinkRequired")}
+            </p>
+          )}
           {can("suggest", "approval.draft.suggest", true) && (
             <div className={panel}>
               <Label className="grid gap-2">
@@ -348,7 +447,7 @@ function Apply({
                     type="button"
                     size="sm"
                     onClick={() => {
-                      if (!current) setSelected(candidate.id);
+                      if (!current) switchTo(candidate);
                       const approved = Object.fromEntries(
                         candidate.fields
                           .filter(
@@ -400,41 +499,62 @@ function Apply({
               {current && (
                 <div className="space-y-2">
                   <p className="text-sm font-medium">{t("department")}</p>
-                  <DepartmentPicker
-                    label={t("department")}
-                    id={department ?? 0}
-                    items={current.departments}
-                    disabled={locked}
-                    onChange={(id) => {
-                      if (department && id !== department) {
-                        const previous = current.departments.find(
-                          (d) => d.id === department,
-                        )?.vacations;
-                        const next = current.departments.find(
-                          (d) => d.id === id,
-                        )?.vacations;
-                        if (JSON.stringify(previous) !== JSON.stringify(next)) {
-                          const answers = { ...values };
-                          for (const f of current.fields) {
-                            const v = answers[f.key];
-                            if (
-                              f.type === "vacation" &&
-                              v &&
-                              typeof v === "object" &&
-                              "leaveKey" in v
-                            ) {
-                              const period = { ...v };
-                              Reflect.deleteProperty(period, "leaveKey");
-                              answers[f.key] = period;
+                  {current.departments.length === 1 && assignment ? (
+                    <output
+                      aria-label={t("department")}
+                      className="block font-medium wrap-anywhere"
+                    >
+                      {assignment.label}
+                    </output>
+                  ) : (
+                    <DepartmentPicker
+                      label={t("department")}
+                      id={department ?? 0}
+                      items={current.departments}
+                      disabled={locked}
+                      onChange={(id) => {
+                        if (department && id !== department) {
+                          const previous = current.departments.find(
+                            (d) => d.id === department,
+                          )?.vacations;
+                          const next = current.departments.find(
+                            (d) => d.id === id,
+                          )?.vacations;
+                          if (
+                            JSON.stringify(previous) !== JSON.stringify(next)
+                          ) {
+                            const answers = { ...values };
+                            for (const f of current.fields) {
+                              const v = answers[f.key];
+                              if (
+                                f.type === "vacation" &&
+                                v &&
+                                typeof v === "object" &&
+                                "leaveKey" in v
+                              ) {
+                                const period = { ...v };
+                                Reflect.deleteProperty(period, "leaveKey");
+                                answers[f.key] = period;
+                              }
                             }
+                            change(answers);
                           }
-                          change(answers);
                         }
-                      }
-                      setDepartment(id || undefined);
-                      setPath(undefined);
-                    }}
-                  />
+                        if (id !== department && choices.length)
+                          selectApprovers([]);
+                        setDepartment(id || undefined);
+                        setPath(undefined);
+                      }}
+                    />
+                  )}
+                  {draft?.departmentId &&
+                    !current.departments.some(
+                      (d) => d.id === draft.departmentId,
+                    ) && (
+                      <p role="alert" className="text-sm text-destructive">
+                        {t("route.staleDepartment")}
+                      </p>
+                    )}
                 </div>
               )}
             </div>
@@ -462,13 +582,6 @@ function Apply({
                   <h3 className="border-t pt-4 text-base font-semibold">
                     {current.title}
                   </h3>
-                )}
-                {evaluation.pending && (
-                  <p role="status">{t("rule.evaluating")}</p>
-                )}
-                <ActionError error={evaluation.error} />
-                {evaluation.unavailable && (
-                  <p role="alert">{t("rule.unavailable")}</p>
                 )}
                 <ApplicationFields
                   fields={current.fields.map((f) =>
@@ -499,6 +612,16 @@ function Apply({
                       : undefined
                   }
                 />
+                <ApplicationRoute
+                  department={assignment?.label}
+                  evaluation={evaluation}
+                  requiresChoices={current.hasApproverChoices}
+                  allSkipped={allSkipped}
+                  choices={choices}
+                  onChoose={selectApprovers}
+                  onAdd={addCopies}
+                  disabled={locked || !saving}
+                />
                 <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
                   {isDirty ? (
                     <span className="me-auto text-xs text-muted-foreground">
@@ -514,7 +637,13 @@ function Apply({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={!saving}
+                    disabled={
+                      !saving ||
+                      (!!evaluatingChoices && choices.length > 0) ||
+                      (!assignment &&
+                        (!!draft?.departmentId ||
+                          additionalCcAccountIds.length > 0))
+                    }
                     onClick={() =>
                       void run("save", async (signal) => {
                         await save(signal);
@@ -529,15 +658,24 @@ function Apply({
                   <Button
                     type="button"
                     disabled={
-                      !department ||
+                      !assignment ||
                       !saving ||
+                      evaluation.pending ||
+                      !!invalidRoute ||
+                      evaluatingChoices ||
+                      missingChoices ||
                       !can("preview", "approval.instance.preview")
                     }
                     onClick={() =>
                       void run("preview", async (signal) => {
                         setPath(undefined);
                         const d =
-                          draft && !isDirty ? draft : await save(signal);
+                          draft &&
+                          !isDirty &&
+                          draft.departmentId === department &&
+                          approverChoices.length === choices.length
+                            ? draft
+                            : await save(signal);
                         setPath(
                           await request(
                             "preview",

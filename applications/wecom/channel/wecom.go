@@ -13,6 +13,7 @@ import (
 type Provider interface {
 	ApprovalNumbers(context.Context, time.Time, time.Time, string) ([]string, string, error)
 	CreateTemplate(context.Context, Template) (string, error)
+	UpdateTemplate(context.Context, string, Template) error
 	GetTemplate(context.Context, string) (Template, error)
 	Submit(context.Context, Submission) (string, error)
 	Detail(context.Context, string) (Detail, error)
@@ -234,6 +235,12 @@ func (c *Connection) CreateTemplate(ctx context.Context, t Template) (string, er
 	return result.ID, nil
 }
 
+func (c *Connection) UpdateTemplate(ctx context.Context, id string, t Template) error {
+	req := map[string]any{"template_id": id, "template_name": t.Name, "template_content": t.Content}
+	// The update response acknowledges the write without returning a template ID.
+	return c.post(ctx, "/oa/approval/update_template", req, &struct{}{}, true)
+}
+
 func (c *Connection) GetTemplate(ctx context.Context, id string) (Template, error) {
 	var t Template
 	if err := c.post(ctx, "/oa/gettemplatedetail", map[string]string{"template_id": id}, &t, false); err != nil {
@@ -250,6 +257,7 @@ type Node struct {
 	AccountIDs []int64
 }
 type Submission struct {
+	Users                   map[int64]string
 	CreatorID, DepartmentID int64
 	TemplateID              string
 	Nodes                   []Node
@@ -325,12 +333,12 @@ type submission struct {
 	Summary []summary `json:"summary_list"`
 }
 
-func (c *Connection) mapUsers(ids []int64) ([]string, error) {
+func (s Submission) mapUsers(ids []int64) ([]string, error) {
 	users := make([]string, len(ids))
 	for i, id := range ids {
-		user, err := c.UserID(id)
-		if err != nil {
-			return nil, err
+		user := s.Users[id]
+		if user == "" {
+			return nil, ErrMapping
 		}
 		users[i] = user
 	}
@@ -340,20 +348,17 @@ func (c *Connection) mapUsers(ids []int64) ([]string, error) {
 // Submit uses only the approver/notifyer protocol. Its attr values are NOT
 // interchangeable with the newer process_list.apv_rel response field.
 func (c *Connection) Submit(ctx context.Context, s Submission) (string, error) {
-	creator, err := c.UserID(s.CreatorID)
-	if err != nil {
-		return "", err
+	creator := s.Users[s.CreatorID]
+	if creator == "" || s.DepartmentID <= 0 {
+		return "", ErrMapping
 	}
-	dept, err := c.DepartmentID(s.DepartmentID)
-	if err != nil {
-		return "", err
-	}
-	req := submission{Creator: creator, Department: dept, Template: s.TemplateID}
+	req := submission{Creator: creator, Department: s.DepartmentID, Template: s.TemplateID}
+	var err error
 	if len(s.Nodes) == 0 {
 		return "", errors.New("approval: no explicit approval nodes")
 	}
 	for _, node := range s.Nodes {
-		users, err := c.mapUsers(node.AccountIDs)
+		users, err := s.mapUsers(node.AccountIDs)
 		if err != nil {
 			return "", err
 		}
@@ -380,7 +385,7 @@ func (c *Connection) Submit(ctx context.Context, s Submission) (string, error) {
 		if s.NotifyType == 0 {
 			return "", errors.New("approval: notify_type required with copies")
 		}
-		req.Copies, err = c.mapUsers(s.Copies)
+		req.Copies, err = s.mapUsers(s.Copies)
 		if err != nil {
 			return "", err
 		}

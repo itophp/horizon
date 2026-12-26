@@ -295,6 +295,7 @@
   "fileLimit": "所选文件超过大小限制。",
   "fileReadFailed": "无法读取所选文件。",
   "groups": {
+    "wecom": "企业微信审批连接",
     "mail": "邮件收发",
     "aiModels": "模型管理",
     "knowledge": "知识检索",
@@ -311,6 +312,10 @@
     "assistant": "AI 助手"
   },
   "labels": {
+    "wecom_corpId": "企业 ID（CorpID）",
+    "wecom_agentId": "自建应用 AgentId",
+    "wecom_secret": "应用 Secret",
+    "wecom_directorySecret": "通讯录写入 Secret（确认入职后使用）",
     "mail_maxMessageBytes": "单封邮件大小上限（字节）",
     "mail_maxAttachmentBytes": "单个附件大小上限（字节）",
     "mail_maxAttachments": "单封邮件附件数上限",

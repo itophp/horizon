@@ -3,7 +3,7 @@ package approval
 import "horizon/foundation/kernel/capability/contracts"
 
 func instanceEntity() contracts.Entity {
-	return contracts.Entity{Name: "approval_instance", Domain: "approval", Table: "approval_instances", Key: "id", Description: "Application snapshot and external receipt identity.",
+	return contracts.Entity{Name: "approval_instance", Domain: "approval", Table: "approval_instances", Key: "id", Description: "Application snapshot, external receipt, verified participation and first observations for the recipient inbox.",
 		Attributes: []contracts.Attribute{
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
 			{Name: "tenantId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},

@@ -24,7 +24,7 @@ const (
 func templateDefinition(action, title string, input, output *c.Schema) c.Definition {
 	name := "approval.template." + action
 	return c.Definition{Layer: c.LayerAtomic, Kind: c.KindSQL, Name: name, Version: "1.0.0", Title: title,
-		Description: title + " in the current designer's template workspace.", Domain: "approval", Entity: "approval_template", Permission: "approval:read",
+		Description: title + " in the current tenant.", Domain: "approval", Entity: "approval_template", Permission: "approval:read",
 		Risk: c.RiskLow, Approval: c.ApprovalAuto, ReadOnly: true, TransientResult: true, Executor: "go:" + name, Tags: []string{"approval", "read"},
 		Input: input, Output: output}
 }
@@ -44,8 +44,14 @@ func writeDefinition(action, title, event, field string, value *c.Schema) c.Defi
 }
 
 func (p Plugin) Entries() []registry.Entry {
-	item := c.Object(map[string]*c.Schema{"id": {Type: "integer"}, "title": c.Text(), "templateCode": c.Text(), "revision": {Type: "integer"}}, "id", "title", "templateCode", "revision")
-	list := templateDefinition("list", "List template drafts", c.Object(map[string]*c.Schema{}), c.Object(map[string]*c.Schema{"items": arrayOf(item)}, "items"))
+	item := c.Object(map[string]*c.Schema{
+		"id": {Type: "integer"}, "title": c.Text(), "templateCode": c.Text(), "revision": {Type: "integer"},
+		"groupName": c.Text(), "icon": templateIconSchema(), "publishedVersion": c.Int(1, 1<<53-1),
+		"publicationStatus":     c.Enum("draft", "active", "changed", "partial", "failed", "unknown"),
+		"hasUnpublishedChanges": c.Bool(), "canDescribe": c.Bool(),
+	}, "id", "title", "templateCode", "revision", "publicationStatus", "hasUnpublishedChanges")
+	list := templateDefinition("list", "List templates and publication status", c.Object(map[string]*c.Schema{}), c.Object(map[string]*c.Schema{"items": arrayOf(item)}, "items"))
+	list.Entities = []string{"approval_template", "approval_template_version", "approval_publication"}
 	get := templateDefinition("get", "Read a template draft", c.Object(map[string]*c.Schema{"templateCode": c.Text()}, "templateCode"),
 		c.Object(map[string]*c.Schema{"design": designSchema(), "revision": {Type: "integer"}}, "design", "revision"))
 	entries := []registry.Entry{
@@ -83,8 +89,23 @@ func (p Plugin) list(ctx context.Context, _ c.Input) (c.Output, error) {
 		return c.Output{}, err
 	}
 	items := make([]any, 0, len(rows))
+	canDescribe := user.Can("approval.template.publish") && user.Can("approval.template.describe") && user.Can("assistant:use")
 	for _, row := range rows {
-		items = append(items, map[string]any{"id": row.ID, "templateCode": row.TemplateCode, "title": row.Title, "revision": row.Revision})
+		item := map[string]any{
+			"id": row.ID, "templateCode": row.TemplateCode, "title": row.Title, "revision": row.Revision,
+			"publicationStatus": row.PublicationStatus, "hasUnpublishedChanges": row.HasUnpublishedChanges,
+			"canDescribe": row.IsCreator && canDescribe,
+		}
+		if row.PublishedVersion > 0 {
+			item["publishedVersion"] = row.PublishedVersion
+		}
+		if row.GroupName != "" {
+			item["groupName"] = row.GroupName
+		}
+		if row.Icon != "" {
+			item["icon"] = row.Icon
+		}
+		items = append(items, item)
 	}
 	return c.Output{Data: map[string]any{"items": items}}, nil
 }
@@ -94,7 +115,7 @@ func (p Plugin) get(ctx context.Context, in c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	row, err := approvaldb.New(p.Core.Pool).GetTemplate(ctx, approvaldb.GetTemplateParams{TenantID: user.TenantID, OwnerID: user.Account.ID, TemplateCode: in["templateCode"].(string)})
+	row, err := approvaldb.New(p.Core.Pool).GetTemplate(ctx, approvaldb.GetTemplateParams{TenantID: user.TenantID, TemplateCode: in["templateCode"].(string)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c.Output{}, c.Problem("not_found")
 	}
@@ -121,6 +142,9 @@ func create(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
 	if strings.TrimSpace(code) == "" {
 		return c.Output{}, c.Invalid("required", "design.templateCode", "")
 	}
+	if err = validateSummaryFields(design); err != nil {
+		return c.Output{}, err
+	}
 	raw, err := json.Marshal(design)
 	if err != nil {
 		return c.Output{}, err
@@ -142,7 +166,10 @@ func update(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
 		return c.Output{}, err
 	}
 	design := in["design"].(map[string]any)
-	row, err := approvaldb.New(tx).UpdateTemplate(ctx, approvaldb.UpdateTemplateParams{TenantID: user.TenantID, OwnerID: user.Account.ID, TemplateCode: design["templateCode"].(string), Title: design["title"].(string), Design: request.Design, Revision: request.ExpectedRevision})
+	if err = validateSummaryFields(design); err != nil {
+		return c.Output{}, err
+	}
+	row, err := approvaldb.New(tx).UpdateTemplate(ctx, approvaldb.UpdateTemplateParams{TenantID: user.TenantID, TemplateCode: design["templateCode"].(string), Title: design["title"].(string), Design: request.Design, Revision: request.ExpectedRevision})
 	return saved(row.ID, row.TemplateCode, row.Revision, updatedEvent, err)
 }
 

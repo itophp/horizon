@@ -4,6 +4,7 @@ package port
 import (
 	"context"
 	"horizon/applications/approval/routing"
+	"horizon/internal/repository/dbgen"
 	"time"
 )
 
@@ -18,9 +19,16 @@ type Field struct {
 	Children                         []Field
 }
 
+// ChannelError carries only the public operation and numeric provider code.
+type ChannelError struct {
+	Stage string `json:"stage"`
+	Code  int    `json:"code"`
+}
+
 type Binding struct {
 	Status             string            `json:"status"`
 	Reason             string            `json:"reason,omitempty"`
+	ChannelError       *ChannelError     `json:"channelError,omitempty"`
 	OrganizationIDs    []int64           `json:"organizationIds"`
 	ExternalTemplateID string            `json:"externalTemplateId,omitempty"`
 	FieldIDs           map[string]string `json:"fieldIds,omitempty"`
@@ -104,30 +112,42 @@ type Submission struct {
 	Contents                []Content
 }
 type Expected struct {
+	Participants       map[int64]string
 	ExternalTemplateID string
 	Nodes              []routing.ResolvedNode
 }
 type Notice struct{ Connection, Number, EventKey string }
 type Directory interface {
-	ForOrganization(string, int64) (Connection, error)
-	ForKey(string, string) (Connection, error)
-	Timezone() *time.Location
-	SyncTenants() []string
+	// Resolve all organizations against one published tenant configuration.
+	// The reason is safe to show for IDs absent from the returned map.
+	ForOrganizations(ctx context.Context, db dbgen.DBTX, tenant string, ids []int64) (connections map[int64]Connection, missingReason string, err error)
+	ForKey(context.Context, dbgen.DBTX, string, string) (Connection, error)
+	SyncTenants(context.Context) ([]string, error)
 	ApplicationID() string
 	Installation() string
 }
 type Connection interface {
+	Timezone() *time.Location
 	Key() string
 	Revision() int64
+	ApplicantLinked(context.Context, dbgen.DBTX, int64) (bool, error)
 	// Prepare and Compile are local operations, safe inside a claim transaction.
-	Prepare(Submission) (Plan, error)
-	Compile(string, []Field) (Publication, error)
+	Prepare(context.Context, dbgen.DBTX, Submission) (Plan, error)
+	Compile(string, []Field, *ExistingForm) (Publication, error)
 	ReadDetail(context.Context, string, Expected, int64) (Detail, string, error)
 	ApprovalNumbers(context.Context, time.Time, time.Time, string) ([]string, string, error)
 	Download(context.Context, string, int64) ([]byte, error)
 }
+
+// ExistingForm comes from a verified publication on the same connection.
+// A nil form means create. Unchanged forms only need a readback.
+type ExistingForm struct {
+	ExternalTemplateID string
+	FieldIDs           map[string]string
+	Update             bool
+}
 type Publication interface {
-	Publish(context.Context, []int64, string) Binding
+	Publish(context.Context, []int64) Binding
 }
 type Plan interface {
 	// DigestInput preserves the exact destination and encoded values for preview confirmation.

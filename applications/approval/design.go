@@ -18,6 +18,7 @@ func designSchema() *c.Schema {
 		"requiredWhen": ruleSchema(), "requiredHint": c.Text(), "key": c.Text(), "label": c.Text(), "required": c.Bool(), "type": c.Enum("table"), "hint": c.Text(), "print": c.Bool(), "children": arrayOf(simple),
 	}, "key", "label", "required", "type", "children")
 	node := &c.Schema{AnyOf: []*c.Schema{
+		c.Object(map[string]*c.Schema{"selector": c.Enum("applicant_choice"), "mode": c.Enum("any", "all")}, "selector", "mode"),
 		c.Object(map[string]*c.Schema{"selector": c.Enum("multi_account", "supervisor_chain", "manager_chain"), "mode": c.Enum("single", "any", "all", "sequential"),
 			"members": arrayOf(c.Object(map[string]*c.Schema{"selector": c.Enum("account"), "accountId": id}, "selector", "accountId")),
 			"levels":  c.Int(1, 1<<53-1)}, "selector", "mode"),
@@ -35,6 +36,11 @@ func designSchema() *c.Schema {
 		"nodes": arrayOf(node), "cc": arrayOf(c.Object(map[string]*c.Schema{"selector": c.Enum("account"), "accountId": id}, "selector", "accountId")),
 	}, "id", "when", "nodes", "cc")
 	return c.Object(map[string]*c.Schema{
+		"groupName": c.Text(), "icon": templateIconSchema(), "summaryFields": arrayOf(c.Text()),
 		"templateCode": c.Text(), "title": c.Text(), "organizationIds": arrayOf(id), "fields": arrayOf(&c.Schema{AnyOf: []*c.Schema{simple, table}}), "branches": arrayOf(branch),
 	}, "templateCode", "title", "organizationIds", "fields", "branches")
+}
+
+func templateIconSchema() *c.Schema {
+	return c.Enum("clipboard", "clock", "calendar", "briefcase", "receipt", "wallet", "plane", "package", "file", "users")
 }

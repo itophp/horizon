@@ -295,6 +295,7 @@
   "fileLimit": "The selected file exceeds the size limit.",
   "fileReadFailed": "Unable to read the selected file.",
   "groups": {
+    "wecom": "WeCom approval connections",
     "mail": "Sending and receiving",
     "aiModels": "Model management",
     "knowledge": "Knowledge retrieval",
@@ -311,6 +312,10 @@
     "assistant": "AI assistant"
   },
   "labels": {
+    "wecom_corpId": "Enterprise ID (CorpID)",
+    "wecom_agentId": "Application AgentId",
+    "wecom_secret": "Application Secret",
+    "wecom_directorySecret": "Directory write secret (after arrival confirmation)",
     "mail_maxMessageBytes": "Maximum message size (bytes)",
     "mail_maxAttachmentBytes": "Maximum attachment size (bytes)",
     "mail_maxAttachments": "Attachments per message",

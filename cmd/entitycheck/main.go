@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"horizon/applications/approval"
+	"horizon/applications/hr"
+	identityschema "horizon/applications/identity/migrations"
 	"horizon/deployment"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/metadata"
@@ -32,7 +34,7 @@ var acceptedGaps = map[string]string{
 
 func run() error {
 	registration := deployment.Register(nil)
-	tables, err := metadata.Load(approval.SchemaFiles())
+	tables, err := metadata.Load(approval.SchemaFiles(), identityschema.Files, hr.SchemaFiles())
 	if err != nil {
 		return fmt.Errorf("parse initialization schema: %w", err)
 	}

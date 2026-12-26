@@ -84,6 +84,7 @@ func departmentRuntimeForm() ar.FormV2 {
 		protocolField("name", "admin:fields.name", "string"),
 		protocolField("code", "admin:fields.code", "string"),
 		protocolReference("parentId", "admin:fields.parent", "protocol.department.options"),
+		protocolField("wecomDepartmentId", "admin:departments.wecomDepartmentId", "string"),
 		protocolField("managerAccountId", "admin:departments.manager", "integer"),
 		protocolEnum("status", "admin:fields.status", "admin:status.", "active", "inactive"),
 		{LabelKey: "admin:fields.description", Name: "description", Type: "string", Component: "textarea", ComponentVersion: "2.0"},

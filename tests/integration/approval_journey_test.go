@@ -21,6 +21,7 @@ import (
 
 type journeyProvider struct {
 	syncProvider
+	users                     map[int64]string
 	loseReceipt               bool
 	form                      channel.Template
 	creates, uploads, submits int
@@ -52,6 +53,9 @@ func (p *journeyProvider) Submit(_ context.Context, s channel.Submission) (strin
 	p.submits++
 	if p.loseReceipt {
 		return "", context.DeadlineExceeded
+	}
+	if len(s.Nodes) == 1 && s.Nodes[0].Mode == "all" && len(s.Nodes[0].AccountIDs) == 3 {
+		return "00972", nil
 	}
 	if len(s.Contents) > 0 && s.Contents[0].Control == "Vacation" {
 		return "00891", nil
@@ -88,19 +92,26 @@ func TestApprovalJourney(t *testing.T) {
 	}
 	set(a.ID, first.id)
 	set(b.ID, second.id)
-	syncTestConfig(t, h.root.id)
-	path := os.Getenv("HORIZON_APPROVAL_CONFIG_FILE")
-	config, err := os.ReadFile(path)
+	store := syncTestConfig(t, h, nil)
+	cfg, err := store.Resolve(t.Context(), h.pool, "tenant-a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	data := strings.NewReplacer("approval:", "approval:\n  timezone: Asia/Shanghai", "organization_ids: [1]", fmt.Sprintf("organization_ids: [%d]", a.OrganizationID), `"99999999": approver`, fmt.Sprintf("\"%d\": first\n        \"%d\": second\n        \"%d\": third", first.id, second.id, third.id), `{"1": "5"}`, fmt.Sprintf(`{"%d": "5","%d": "6"}`, a.ID, b.ID)).Replace(string(config))
-	if err = os.WriteFile(path, []byte(data), 0600); err != nil {
-		t.Fatal(err)
+	corp := cfg.Directory().CorpKey()
+	for _, d := range []struct {
+		id, org, parent      int64
+		name, code, external string
+	}{
+		{a.ID, a.OrganizationID, 0, a.Name, a.Code, "5"},
+		{b.ID, b.OrganizationID, a.ID, b.Name, b.Code, "6"},
+	} {
+		h.ok(t, h.root, "identity.department.update", map[string]any{"id": d.id, "organizationId": d.org, "name": d.name, "code": d.code, "parentId": d.parent, "description": "", "status": "active", "wecomDepartmentId": d.external})
 	}
-	remote := &journeyProvider{}
+	remote := &journeyProvider{users: map[int64]string{h.root.id: "applicant", first.id: "first", second.id: "second", third.id: "third"}}
 	remote.detail = channel.Detail{Number: "00123", Template: "x", Status: 2, Applicant: json.RawMessage(`{"userid":"applicant"}`), Records: json.RawMessage(`[{"sp_status":2,"approverattr":1,"details":[{"approver":{"userid":"second"},"sp_status":2}]}]`)}
 	var worker approval.Plugin
+	// Both harnesses share the same tenant and idempotency records.
+	seq := h.seq
 	h = buildProjectHarness(t, h.pool, h.iam, h.rootAccount, func(core *governance.Core, m *plugin.Manager) *plugin.Manager {
 		instances := m.Plugins()
 		for i, item := range instances {
@@ -121,10 +132,14 @@ func TestApprovalJourney(t *testing.T) {
 		}
 		return configured
 	})
+	h.seq = seq
 	type obj = map[string]any
-	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.4.0"})
+	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.7.0"})
 	h.ok(t, h.root, "application.runtime.installation.enable", obj{"pluginId": "builtin:approval", "revision": 1})
 	enableWeCom(t, h)
+	if _, err := h.call(t, second, "wecom.configuration.check", obj{}); c.Code(err) != "forbidden" {
+		t.Fatal("configuration check not protected", err)
+	}
 	write := func(action, key string, in obj) obj {
 		t.Helper()
 		in["requestId"] = key
@@ -176,8 +191,15 @@ func TestApprovalJourney(t *testing.T) {
 		}
 	}
 	options := read("template.available", obj{})["items"].([]any)
-	if len(options) != 1 || len(options[0].(obj)["departments"].([]any)) != 2 || remote.creates != 1 {
+	if len(options) != 1 || options[0].(obj)["needsAccountLink"] != true || len(options[0].(obj)["departments"].([]any)) != 2 || remote.creates != 1 {
 		t.Fatalf("options: %v", options)
+	}
+	if options[0].(obj)["defaultDepartmentId"] != nil {
+		t.Fatal("ambiguous assignments must not default to the first department")
+	}
+	noDept := h.account(t, "without-department", "approval.template.available", "approval.draft.evaluate")
+	if data := decodePayload[obj](t, h.ok(t, noDept, "approval.template.available", obj{}).Data); data["noAssignments"] != true || len(data["items"].([]any)) != 0 {
+		t.Fatalf("missing assignment hint: %v", data)
 	}
 	quote := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 quote"))
 	file := write("attachment.upload", "quote", obj{"name": "quote.pdf", "content": quote})
@@ -191,6 +213,53 @@ func TestApprovalJourney(t *testing.T) {
 		}
 		return r["previewId"]
 	}
+	unlinked := func(key, reason string) {
+		t.Helper()
+		result, err := h.callWith(t, h.root, "approval.instance.preview", obj{"draftId": draft["draftId"], "expectedRevision": 1, "departmentId": a.ID, "requestId": key}, key, c.OriginHumanUI)
+		if result == nil || result.Issue == nil || result.Issue.Reason != reason || remote.submits != 0 {
+			t.Fatalf("missing mapping: %v", err)
+		}
+	}
+	unlinked("no-creator", "approvalIdentityPending")
+	exec := func(stmt string, args ...any) {
+		t.Helper()
+		if _, err := h.pool.Exec(t.Context(), stmt, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE identity_departments SET wecom_corp_key=$1 WHERE tenant_id='tenant-a' AND wecom_department_id IS NOT NULL", corp)
+	bind := func(id int64, scope string) {
+		exec("INSERT INTO identity_wecom_accounts(tenant_id,account_id,corp_key,wecom_userid,department_ids) VALUES('tenant-a',$1,$2,$3,'[5,6]')", id, scope, remote.users[id])
+	}
+	bind(h.root.id, "other-corp")
+	exec("UPDATE identity_wecom_accounts SET main_department_id=$1 WHERE account_id=$2 AND corp_key='other-corp'", a.ID, h.root.id)
+	if read("template.available", obj{})["items"].([]any)[0].(obj)["defaultDepartmentId"] != nil {
+		t.Fatal("main department from another enterprise used")
+	}
+	unlinked("other-enterprise", "approvalIdentityPending")
+	bind(h.root.id, corp)
+	exec("UPDATE identity_wecom_accounts SET main_department_id=$1 WHERE account_id=$2 AND corp_key=$3", b.ID, h.root.id, corp)
+	if read("template.available", obj{})["items"].([]any)[0].(obj)["defaultDepartmentId"] != float64(b.ID) {
+		t.Fatal("main department not selected")
+	}
+	if read("template.available", obj{})["items"].([]any)[0].(obj)["needsAccountLink"] != false {
+		t.Fatal("linked applicant still blocked")
+	}
+	unlinked("no-copy", "wecomCopyMissing")
+	bind(second.id, corp)
+	unlinked("no-approver", "wecomApproverMissing")
+	bind(first.id, corp)
+	bind(third.id, corp)
+	exec("UPDATE identity_wecom_accounts SET department_ids='[6]' WHERE account_id=$1 AND corp_key=$2", h.root.id, corp)
+	unlinked("wrong-assignment", "wecomNotAssigned")
+	exec("UPDATE identity_wecom_accounts SET department_ids='[5,6]' WHERE account_id=$1 AND corp_key=$2", h.root.id, corp)
+	stale := preview("stale-binding", a.ID, first.id, second.id)
+	exec("UPDATE identity_wecom_accounts SET wecom_userid='changed' WHERE account_id=$1", first.id)
+	_, err = h.callWith(t, h.root, "approval.instance.submit", obj{"draftId": draft["draftId"], "expectedRevision": 1, "previewId": stale, "requestId": "changed-member"}, "changed-member", c.OriginHumanUI)
+	if c.Code(err) != "conflict" || remote.submits != 0 {
+		t.Fatalf("changed mapping accepted: %v", err)
+	}
+	exec("UPDATE identity_wecom_accounts SET wecom_userid='first' WHERE account_id=$1", first.id)
 	old := preview("route-a", a.ID, first.id, second.id)
 	set(a.ID, third.id)
 	_, err = h.callWith(t, h.root, "approval.instance.submit", obj{"draftId": draft["draftId"], "expectedRevision": 1, "previewId": old, "requestId": "stale"}, "stale", c.OriginHumanUI)
@@ -215,7 +284,7 @@ func TestApprovalJourney(t *testing.T) {
 		}
 		id = r["instanceId"]
 	}
-	if remote.uploads != 1 || remote.submits != 1 || remote.sent.NotifyType != 2 || remote.sent.DepartmentID != b.ID {
+	if remote.uploads != 1 || remote.submits != 1 || remote.sent.NotifyType != 2 || remote.sent.DepartmentID != 6 || remote.sent.Users[h.root.id] != "applicant" || remote.sent.Users[second.id] != "second" || remote.sent.Users[first.id] != "first" {
 		t.Fatalf("delivery: %+v", remote)
 	}
 	write("instance.refresh", "pull", obj{"instanceId": id})
@@ -284,8 +353,11 @@ func TestApprovalJourney(t *testing.T) {
 	}
 	input["days"] = "3.5"
 	evaluated := read("draft.evaluate", obj{"templateCode": "leave", "version": 1, "departmentId": a.ID, "values": input})
-	if fmt.Sprint(evaluated["requiredKeys"]) != "[proof]" {
+	if fmt.Sprint(evaluated["requiredKeys"]) != "[proof]" || len(evaluated["routeNodes"].([]any)) != 2 || evaluated["routeNodes"].([]any)[1].(obj)["conditional"] != true {
 		t.Fatalf("requirements: %v", evaluated)
+	}
+	if data := read("draft.evaluate", obj{"templateCode": "leave", "version": 1, "departmentId": a.ID, "values": obj{"days": "2"}}); len(data["routeNodes"].([]any)) != 1 || strings.Contains(fmt.Sprint(data), "conditions") {
+		t.Fatalf("inactive steps or conditions leaked: %v", data)
 	}
 	saved := write("draft.save", "save-leave", obj{"templateCode": "leave", "version": 1, "values": input})
 	if _, err = h.callWith(t, h.root, "approval.instance.preview", obj{"requestId": "no-proof", "draftId": saved["draftId"], "departmentId": a.ID, "expectedRevision": 1}, "no-proof", c.OriginHumanUI); err == nil {
@@ -397,40 +469,152 @@ func TestApprovalJourney(t *testing.T) {
 	})
 	t.Run("two supervisor levels", func(t *testing.T) {
 		set(a.ID, first.id)
+		copyA := h.account(t, "buka-copy-a")
+		copyB := h.account(t, "buka-copy-b")
+		extra := h.account(t, "buka-copy-extra")
+		for i, id := range []int64{copyA.id, copyB.id, extra.id} {
+			h.ok(t, h.root, "identity.departmentMembership.add", obj{"departmentId": a.ID, "accountId": id})
+			remote.users[id] = fmt.Sprintf("recipient-%d", i)
+			bind(id, corp)
+		}
 		next := func(id int64) {
 			h.ok(t, h.root, "identity.departmentMembership.setSupervisor", obj{"departmentId": a.ID, "accountId": first.id, "supervisorAccountId": id})
 		}
 		node := obj{"nodeId": "line", "name": "Management", "selector": "supervisor_chain", "mode": "sequential", "levels": 2}
-		branch := obj{"id": "main", "when": obj{"organizationId": a.OrganizationID, "departmentId": a.ID}, "nodes": []any{node}, "cc": []any{}}
+		branch := obj{"id": "main", "when": obj{"organizationId": a.OrganizationID, "departmentId": 0}, "nodes": []any{node}, "cc": []any{
+			obj{"selector": "account", "accountId": copyA.id}, obj{"selector": "account", "accountId": copyB.id},
+		}}
 		form := obj{"title": "Clock correction", "templateCode": "buka", "organizationIds": []any{a.OrganizationID},
 			"fields": []any{obj{"key": "reason", "type": "text", "label": "Reason", "required": true}}, "branches": []any{branch}}
 		pub := write("template.publish", "publish-buka", obj{"design": form})
 		if pub["targets"].([]any)[0].(obj)["status"] != "active" {
 			t.Fatalf("publication: %+v", pub)
 		}
-		d := write("draft.save", "save-buka", obj{"templateCode": "buka", "version": 1, "values": obj{"reason": "Clock offline"}})
+		live := obj{"templateCode": "buka", "version": 1, "departmentId": a.ID, "values": obj{}}
+		data := read("draft.evaluate", live)
+		partial := data["routeNodes"].([]any)
+		choices := data["approverNodes"].([]any)
+		if len(partial) != 2 || len(choices) != 1 || len(data["templateCc"].([]any)) != 2 {
+			t.Fatalf("expected one optional level and both template copies: %v", data)
+		}
+		missing := partial[1].(obj)
+		nodeID, _ := missing["nodeId"].(string)
+		if nodeID == "" || missing["selector"] != "supervisor_chain" || missing["part"] != float64(2) || missing["issue"] != nil ||
+			choices[0].(obj)["nodeId"] != nodeID || choices[0].(obj)["mode"] != "single" || len(missing["names"].([]any)) != 0 {
+			t.Fatalf("the missing second level should allow a single replacement: %v", data)
+		}
+		search := obj{"templateCode": "buka", "version": 1, "departmentId": a.ID, "values": obj{}, "nodeId": nodeID, "ids": []any{h.root.id, extra.id, noDept.id}}
+		if rows := read("draft.evaluate", search)["candidates"].([]any); len(rows) != 1 || rows[0].(obj)["id"] != float64(extra.id) {
+			t.Fatalf("replacement candidates must exclude the applicant and nonmembers: %v", rows)
+		}
+		live["additionalCcAccountIds"] = []any{noDept.id}
+		invalidCopy := read("draft.evaluate", live)
+		delete(live, "additionalCcAccountIds")
+		if invalidCopy["ccIssue"] != "inactiveParticipant" || invalidCopy["routeIssue"] != nil || len(invalidCopy["additionalCc"].([]any)) != 0 || len(invalidCopy["routeNodes"].([]any)) != 2 {
+			t.Fatalf("an ineligible copy recipient must not appear as an approval step: %v", invalidCopy)
+		}
+		values := obj{"reason": "Clock offline"}
+		d := write("draft.save", "save-buka", obj{"templateCode": "buka", "version": 1, "departmentId": a.ID, "values": values})
+		if restored := read("draft.get", obj{"draftId": d["draftId"]}); restored["departmentId"] != float64(a.ID) || restored["additionalCcAccountIds"] != nil {
+			t.Fatalf("draft department or template copies persisted incorrectly: %v", restored)
+		}
 		request := obj{"departmentId": a.ID, "draftId": d["draftId"], "expectedRevision": 1}
-		checkLevel := func(key, reason string) {
-			t.Helper()
-			request["requestId"] = key
-			res, err := h.callWith(t, h.root, "approval.instance.preview", request, key, c.OriginHumanUI)
-			if c.Code(err) != "invalid" || res == nil || res.Issue == nil || res.Issue.Reason != reason || res.Issue.Constraint != "2" {
-				t.Fatalf("%s: %v %+v", key, err, res)
+		skipped := write("instance.preview", "missing-link", request)
+		if nodes := skipped["nodes"].([]any); len(nodes) != 1 || fmt.Sprint(nodes[0].(obj)["accountIds"]) != fmt.Sprint([]int64{first.id}) || len(skipped["ccAccountIds"].([]any)) != 2 {
+			t.Fatalf("only the missing supervisor should be skipped: %v", skipped)
+		}
+		// The verified first supervisor may also fill the missing second level.
+		chosen := []any{obj{"nodeId": nodeID, "accountIds": []any{first.id}}}
+		manual := write("draft.save", "save-replacement", obj{"templateCode": "buka", "version": 1, "departmentId": a.ID, "values": values, "approverChoices": chosen})
+		if restored := read("draft.get", obj{"draftId": manual["draftId"]}); fmt.Sprint(restored["approverChoices"]) != fmt.Sprint(chosen) {
+			t.Fatalf("lost the replacement after opening the draft: %v", restored)
+		}
+		replaced := write("instance.preview", "preview-replacement", obj{"departmentId": a.ID, "draftId": manual["draftId"], "expectedRevision": 1})
+		if nodes := replaced["nodes"].([]any); len(nodes) != 2 || fmt.Sprint(nodes[0].(obj)["accountIds"]) != fmt.Sprint([]int64{first.id}) ||
+			fmt.Sprint(nodes[1].(obj)["accountIds"]) != fmt.Sprint([]int64{first.id}) || nodes[1].(obj)["mode"] != "single" {
+			t.Fatalf("a repeated approver must retain both steps: %v", replaced)
+		}
+		next(h.root.id)
+		request["requestId"] = "loop"
+		if res, err := h.callWith(t, h.root, "approval.instance.preview", request, "loop", c.OriginHumanUI); c.Code(err) != "invalid" || res == nil || res.Issue == nil || res.Issue.Reason != "supervisorCycle" || res.Issue.Constraint != "2" {
+			t.Fatalf("a cycle cannot be skipped: %v %+v", err, res)
+		}
+		cyclic := read("draft.evaluate", live)["routeNodes"].([]any)
+		if len(cyclic) != 2 || len(cyclic[0].(obj)["names"].([]any)) != 1 || cyclic[1].(obj)["issue"] != "supervisorCycle" || cyclic[1].(obj)["part"] != float64(2) {
+			t.Fatalf("incorrect cycle position in live route: %v", cyclic)
+		}
+		next(second.id)
+		if _, err := h.call(t, h.root, "approval.draft.evaluate", search); c.Code(err) != "invalid" {
+			t.Fatalf("replacement search still open after the supervisor was assigned: %v", err)
+		}
+		for code, path := range map[string]obj{"conflict": skipped, "invalid": replaced} {
+			key := "submit-stale-" + code
+			stale := obj{"draftId": path["draftId"], "expectedRevision": 1, "previewId": path["previewId"], "requestId": key}
+			count := remote.submits
+			if _, err := h.callWith(t, h.root, "approval.instance.submit", stale, key, c.OriginHumanUI); c.Code(err) != code || remote.submits != count {
+				t.Fatalf("expected %s without sending after assignment: %v", code, err)
 			}
 		}
-		checkLevel("missing-link", "supervisorMissing")
-		next(h.root.id)
-		checkLevel("loop", "supervisorCycle")
-		next(second.id)
+		live["searchCc"] = true
+		live["ids"] = []any{h.root.id, first.id, second.id, copyA.id, copyB.id, extra.id, noDept.id}
+		live["additionalCcAccountIds"] = []any{extra.id}
+		if _, err := h.call(t, noDept, "approval.draft.evaluate", live); err == nil {
+			t.Fatal("copy directory searchable without the current assignment")
+		}
+		data = read("draft.evaluate", live)
+		candidates := data["candidates"].([]any)
+		found := make(map[int64]bool)
+		for _, raw := range candidates {
+			found[int64(raw.(obj)["id"].(float64))] = true
+		}
+		if len(candidates) != 6 || !found[h.root.id] || !found[first.id] || !found[second.id] || !found[copyA.id] || !found[copyB.id] || !found[extra.id] || found[noDept.id] {
+			t.Fatalf("copy candidates should include all active participants and exclude nonmembers: %v", data)
+		}
+		delete(live, "searchCc")
+		delete(live, "ids")
+		add := obj{"templateCode": "buka", "version": 1, "values": values, "departmentId": a.ID, "draftId": d["draftId"], "expectedRevision": 1}
+		reject := func(key, reason string, ids ...any) {
+			t.Helper()
+			add["requestId"] = key
+			add["additionalCcAccountIds"] = ids
+			if len(ids) == 0 {
+				delete(add, "additionalCcAccountIds")
+			}
+			result, err := h.callWith(t, h.root, "approval.draft.save", add, key, c.OriginHumanUI)
+			if c.Code(err) != "invalid" || result == nil || result.Issue == nil || result.Issue.Reason != reason {
+				t.Fatalf("%s: %v %+v", key, err, result)
+			}
+		}
+		reject("copy-nonmember", "inactiveParticipant", noDept.id)
+		added := []any{extra.id, copyA.id, first.id, extra.id}
+		add["additionalCcAccountIds"] = added
+		write("draft.save", "add-copy", add)
+		add["expectedRevision"], request["expectedRevision"] = 2, 2
+		reject("omit-saved-copy", "approvalCcRemoval")
+		reject("omit-repeated-copy", "approvalCcRemoval", extra.id, copyA.id, first.id)
+		if restored := read("draft.get", obj{"draftId": d["draftId"]}); fmt.Sprint(restored["additionalCcAccountIds"]) != fmt.Sprint(added) {
+			t.Fatalf("saved additional recipient lost: %v", restored)
+		}
 		stale := write("instance.preview", "old-line", request)
 		next(third.id)
 		before := remote.submits
-		submit := obj{"draftId": d["draftId"], "expectedRevision": 1, "previewId": stale["previewId"], "requestId": "changed-line"}
+		submit := obj{"draftId": d["draftId"], "expectedRevision": 2, "previewId": stale["previewId"], "requestId": "changed-line"}
 		_, err := h.callWith(t, h.root, "approval.instance.submit", submit, "changed-line", c.OriginHumanUI)
 		if c.Code(err) != "conflict" || remote.submits != before {
 			t.Fatalf("outdated chain submitted: %v", err)
 		}
 		fresh := write("instance.preview", "new-line", request)
+		live["additionalCcAccountIds"] = added
+		data = read("draft.evaluate", live)
+		copies := []int64{copyA.id, copyB.id, extra.id, copyA.id, first.id, extra.id}
+		if data["ccIssue"] != nil || len(data["templateCc"].([]any)) != 2 || len(data["additionalCc"].([]any)) != len(added) || fmt.Sprint(fresh["ccAccountIds"]) != fmt.Sprint(copies) {
+			t.Fatalf("copies disagree: %v %v", data, fresh)
+		}
+		for i, row := range data["routeNodes"].([]any) {
+			if fmt.Sprint(row.(obj)["names"]) != fmt.Sprint(fresh["nodes"].([]any)[i].(obj)["names"]) {
+				t.Fatalf("live and confirmed steps disagree: %v %v", data, fresh)
+			}
+		}
 		checkSteps := func(steps []any) {
 			t.Helper()
 			if len(steps) != 2 {
@@ -447,10 +631,108 @@ func TestApprovalJourney(t *testing.T) {
 		submit["previewId"] = fresh["previewId"]
 		receipt := write("instance.submit", "submit-buka", submit)
 		steps := remote.sent.Nodes
+		if fmt.Sprint(remote.sent.Copies) != fmt.Sprint(copies) || remote.sent.NotifyType != 2 {
+			t.Fatalf("copy recipients did not reach the channel: %v", remote.sent.Copies)
+		}
 		if remote.submits != before+1 || len(steps) != 2 || steps[0].Mode != "single" || steps[1].Mode != "single" || steps[0].AccountIDs[0] != first.id || steps[1].AccountIDs[0] != third.id {
 			t.Fatalf("unexpected channel steps: %+v", steps)
 		}
 		next(second.id)
 		checkSteps(read("instance.get", obj{"instanceId": receipt["instanceId"]})["planned"].([]any))
+	})
+	t.Run("applicant chooses approvers", func(t *testing.T) {
+		node := obj{"nodeId": "review", "name": "Review", "selector": "applicant_choice", "mode": "all", "condition": condition(days("gte"))}
+		form := obj{"title": "Peer review", "templateCode": "peers", "organizationIds": []any{a.OrganizationID},
+			"fields":   []any{obj{"key": "days", "type": "number", "label": "Days", "required": true}},
+			"branches": []any{obj{"id": "main", "when": obj{"organizationId": a.OrganizationID, "departmentId": 0}, "nodes": []any{node}, "cc": []any{}}}}
+		pub := write("template.publish", "publish-peers", obj{"design": form})
+		if pub["targets"].([]any)[0].(obj)["status"] != "active" {
+			t.Fatalf("publication: %+v", pub)
+		}
+		viewer := h.account(t, "peer-viewer", "approval.template.available", "approval.draft.evaluate")
+		outsider := h.account(t, "peer-outsider")
+		h.ok(t, h.root, "identity.departmentMembership.add", obj{"departmentId": a.ID, "accountId": viewer.id})
+		rows := decodePayload[obj](t, h.ok(t, viewer, "approval.template.available", obj{}).Data)["items"].([]any)
+		visible := rows[0].(obj)
+		if visible["templateCode"] != "peers" || visible["conditional"] != true || visible["hasApproverChoices"] != true || visible["branches"] != nil || visible["defaultDepartmentId"] != float64(a.ID) {
+			t.Fatalf("available form: %+v", visible)
+		}
+		eval := obj{"templateCode": "peers", "version": 1, "departmentId": a.ID, "values": obj{"days": "1"}}
+		evaluate := func() obj {
+			return decodePayload[obj](t, h.ok(t, viewer, "approval.draft.evaluate", eval).Data)
+		}
+		if data := evaluate(); len(data["approverNodes"].([]any)) != 0 || data["candidates"] != nil {
+			t.Fatalf("exposed inactive node: %+v", data)
+		}
+		eval["nodeId"] = "review"
+		if _, err := h.call(t, viewer, "approval.draft.evaluate", eval); c.Code(err) != "invalid" {
+			t.Fatalf("lookup on skipped node: %v", err)
+		}
+		amount := obj{"days": "4"}
+		eval["values"] = amount
+		eval["ids"] = []any{first.id, second.id, viewer.id, outsider.id}
+		result := evaluate()
+		nodes := result["approverNodes"].([]any)
+		if len(nodes) != 1 || nodes[0].(obj)["mode"] != "all" || nodes[0].(obj)["nodeId"] != "review" || nodes[0].(obj)["condition"] != nil {
+			t.Fatalf("unexpected node projection: %+v", nodes)
+		}
+		candidates := result["candidates"].([]any)
+		if len(candidates) != 2 {
+			t.Fatalf("wrong candidate scope: %+v", candidates)
+		}
+		for _, raw := range candidates {
+			row := raw.(obj)
+			if (row["id"] != float64(first.id) && row["id"] != float64(second.id)) || row["label"] == "" || row["code"] == "" || len(row) != 3 {
+				t.Fatalf("candidate projection: %+v", row)
+			}
+		}
+		eval["search"] = "purchase-two"
+		if rows := evaluate()["candidates"].([]any); len(rows) != 1 || rows[0].(obj)["id"] != float64(second.id) {
+			t.Fatalf("candidate search: %+v", rows)
+		}
+		eval["departmentId"] = b.ID
+		if _, err := h.call(t, viewer, "approval.draft.evaluate", eval); err == nil {
+			t.Fatal("candidate search outside assignment")
+		}
+		input := obj{"templateCode": "peers", "version": 1, "values": amount, "departmentId": a.ID}
+		choice := obj{"nodeId": "review", "accountIds": []any{outsider.id}}
+		input["approverChoices"] = []any{choice}
+		input["requestId"] = "outsider-choice"
+		if r, err := h.callWith(t, h.root, "approval.draft.save", input, "outsider-choice", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "inactiveParticipant" {
+			t.Fatalf("out-of-scope choice: %v %+v", err, r)
+		}
+		choice["accountIds"], input["requestId"] = []any{h.root.id}, "self-choice"
+		if r, err := h.callWith(t, h.root, "approval.draft.save", input, "self-choice", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "selfApproval" {
+			t.Fatalf("self-approval: %v %+v", err, r)
+		}
+		delete(input, "approverChoices")
+		d := write("draft.save", "save-partial-peers", input)
+		req := obj{"draftId": d["draftId"], "departmentId": a.ID, "expectedRevision": 1, "requestId": "preview-no-peers"}
+		if r, err := h.callWith(t, h.root, "approval.instance.preview", req, "preview-no-peers", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "approvalChoiceRequired" {
+			t.Fatalf("missing choices: %v %+v", err, r)
+		}
+		choice["accountIds"] = []any{second.id, first.id, second.id}
+		input["approverChoices"] = []any{choice}
+		input["draftId"], input["expectedRevision"] = d["draftId"], 1
+		write("draft.save", "save-chosen-peers", input)
+		opened := read("draft.get", obj{"draftId": d["draftId"]})
+		if opened["departmentId"] != float64(a.ID) || fmt.Sprint(opened["approverChoices"]) != fmt.Sprint(input["approverChoices"]) || len(opened["values"].(obj)) != 1 {
+			t.Fatalf("selection not separated from controls: %+v", opened)
+		}
+		req["expectedRevision"] = 2
+		preview := write("instance.preview", "preview-chosen-peers", req)
+		submit := obj{"draftId": d["draftId"], "expectedRevision": 2, "previewId": preview["previewId"], "requestId": "submit-revoked-peers"}
+		before := remote.submits
+		exec("DELETE FROM identity_department_memberships WHERE tenant_id='tenant-a' AND account_id=$1 AND department_id=$2", second.id, b.ID)
+		if _, err := h.callWith(t, h.root, "approval.instance.submit", submit, "submit-revoked-peers", c.OriginHumanUI); err == nil || remote.submits != before {
+			t.Fatalf("revoked choice delivered: %v", err)
+		}
+		h.ok(t, h.root, "identity.departmentMembership.add", obj{"departmentId": b.ID, "accountId": second.id})
+		submit["previewId"] = write("instance.preview", "preview-restored-peers", req)["previewId"]
+		receipt := write("instance.submit", "submit-restored-peers", submit)
+		steps := remote.sent.Nodes
+		if receipt["submissionStatus"] != "accepted" || remote.submits != before+1 || len(steps) != 1 || steps[0].Mode != "all" || fmt.Sprint(steps[0].AccountIDs) != fmt.Sprint([]int64{second.id, first.id, second.id}) {
+			t.Fatalf("wrong chosen approvers: %+v %+v", receipt, steps)
+		}
 	})
 }

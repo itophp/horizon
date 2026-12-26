@@ -9,10 +9,15 @@ import (
 	"os"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"horizon/applications/approval"
+	"horizon/deployment"
+	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
+	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen/approvaldb"
 )
 
 func TestApprovalTemplateWorkspace(t *testing.T) {
@@ -20,7 +25,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	ctx := t.Context()
 	const installation = "builtin:approval"
 	var revision int64
-	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.4.0"})
+	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.0"})
 	if err := h.pool.QueryRow(ctx, "SELECT revision FROM runtime_installations WHERE tenant_id='tenant-a' AND plugin_id=$1", installation).Scan(&revision); err != nil {
 		t.Fatal(err)
 	}
@@ -40,6 +45,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	design := fixture.PublishInput.Design
+	design["groupName"], design["icon"] = "Procurement", "package"
 	design["fields"] = append(design["fields"].([]any), map[string]any{
 		"key": "transport", "type": "single", "label": "Transport", "required": false,
 		"options": []any{map[string]any{"key": "air", "label": "Air"}}, "print": true,
@@ -72,22 +78,110 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	}
 	update := map[string]any{"design": design, "expectedRevision": 1}
 	other := h.account(t, "other-designer", "approval.template.get", "approval.template.list", "approval.template.update")
-	if _, err := h.call(t, other, "approval.template.get", get); err == nil {
-		t.Fatal("another designer read private draft")
+	outsider := h.account(t, "applicant-only", "approval.template.available")
+	for name, in := range map[string]map[string]any{
+		"approval.template.list": nil, "approval.template.get": get, "approval.template.update": update,
+	} {
+		res, err := h.call(t, outsider, name, in)
+		rejected(t, res, err, "forbidden")
 	}
-	if _, err := h.call(t, other, "approval.template.update", update); err == nil {
-		t.Fatal("another designer changed private draft")
+	if got := decodePayload[struct{ Revision int }](t, h.ok(t, other, "approval.template.get", get).Data); got.Revision != 1 {
+		t.Fatalf("authorized designer read revision %d", got.Revision)
 	}
 	if _, err := h.call(t, other, "approval.template.suggest", map[string]any{"design": design, "locale": "en", "sourceText": "test"}); err == nil {
 		t.Fatal("unauthorized suggestion")
 	}
-	if len(decodePayload[struct{ Items []any }](t, h.ok(t, other, "approval.template.list", nil).Data).Items) != 0 {
-		t.Fatal("draft list leaked")
+	list := func() map[string]any {
+		t.Helper()
+		items := decodePayload[struct{ Items []map[string]any }](t, h.ok(t, other, "approval.template.list", nil).Data).Items
+		if len(items) != 1 || items[0]["templateCode"] != design["templateCode"] || items[0]["groupName"] != "Procurement" || items[0]["icon"] != "package" || items[0]["design"] != nil {
+			t.Fatalf("unexpected template projection: %+v", items)
+		}
+		return items[0]
 	}
+	if item := list(); item["publicationStatus"] != "draft" || item["publishedVersion"] != nil || item["hasUnpublishedChanges"] != true || item["canDescribe"] != false {
+		t.Fatalf("expected an unpublished design: %+v", item)
+	}
+	foreignAccount, err := identity.BootstrapWithTenantProvisioning(ctx, h.pool, "tenant-b", "foreign-template-admin", "TestOnly!2026Secure", deployment.ProvisionIdentityTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, err := h.iam.PrincipalForTask(ctx, "tenant-b", foreignAccount.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := projectActor{id: foreignAccount.ID, ctx: identity.WithPrincipal(ctx, principal)}
+	h.ok(t, foreign, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.0"})
+	h.ok(t, foreign, "application.runtime.installation.enable", map[string]any{"pluginId": installation, "revision": 1})
+	if len(decodePayload[struct{ Items []any }](t, h.ok(t, foreign, "approval.template.list", nil).Data).Items) != 0 {
+		t.Fatal("other tenant discovered a template")
+	}
+	res, err := h.call(t, foreign, "approval.template.get", get)
+	rejected(t, res, err, "not_found")
+	res, err = h.call(t, foreign, "approval.template.update", update)
+	rejected(t, res, err, "conflict")
+
+	t.Run("design references are tenant scoped and leave ordinary name resolution restricted", func(t *testing.T) {
+		type obj = map[string]any
+		const lookup = "approval.template.references"
+		editor := h.account(t, "directory-editor", lookup, "approval.template.update")
+		seedTenantRole(t, h.pool, "tenant-a", "editor-own-directory", h.root.id, editor.id, []*genidentity.PermissionGrant{
+			{Permission: "identity.accounts.read", Effect: "allow", Scope: "OWN"},
+			{Permission: "identity.organizations.read", Effect: "allow", Scope: "OWN"},
+		})
+		p, err := h.iam.PrincipalForTask(ctx, "tenant-a", editor.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		editor.ctx = identity.WithPrincipal(ctx, p)
+		inactive := h.account(t, "inactive-designer")
+		if _, err := h.pool.Exec(ctx, "UPDATE iam_accounts SET status='inactive' WHERE tenant_id='tenant-a' AND id=$1", inactive.id); err != nil {
+			t.Fatal(err)
+		}
+		localOrg := createMembershipTestDepartment(t, h, h.root, "Local", "local").OrganizationID
+		foreignOrg := createMembershipTestDepartment(t, h, foreign, "Foreign", "foreign").OrganizationID
+		find := func(query obj) []obj {
+			t.Helper()
+			return decodePayload[struct{ Items []obj }](t, h.ok(t, editor, lookup, query).Data).Items
+		}
+		for _, test := range []struct {
+			source string
+			id     int64
+			extra  []any
+		}{
+			{"accounts", other.id, []any{inactive.id, foreign.id}},
+			{"organizations", localOrg, []any{foreignOrg}},
+		} {
+			query := obj{"source": test.source, "search": "", "ids": append(test.extra, test.id)}
+			query["purpose"] = "design"
+			items := find(query)
+			if len(items) != 1 || items[0]["id"] != float64(test.id) || len(items[0]) != 3 || items[0]["label"] == "" || items[0]["code"] == "" {
+				t.Fatalf("unexpected %s design options: %+v", test.source, items)
+			}
+			delete(query, "purpose")
+			if items := find(query); len(items) != 0 {
+				t.Fatalf("ordinary %s lookup expanded beyond OWN: %+v", test.source, items)
+			}
+		}
+		search := obj{"source": "accounts", "purpose": "design", "search": "other-designer", "ids": []any{}}
+		if items := find(search); len(items) != 1 || items[0]["id"] != float64(other.id) {
+			t.Fatalf("active designer with no department was not searchable: %+v", items)
+		}
+		res, err := h.call(t, other, lookup, search)
+		rejected(t, res, err, "forbidden")
+		labelsOnly := h.account(t, "labels-only", lookup)
+		res, err = h.call(t, labelsOnly, lookup, search)
+		rejected(t, res, err, "forbidden")
+		for _, source := range []string{"roles", "departments"} {
+			res, err := h.call(t, editor, lookup, obj{"source": source, "purpose": "design", "search": "", "ids": []any{}})
+			rejected(t, res, err, "forbidden")
+		}
+	})
+
 	results := make(chan error, 2)
 	for i := range 2 {
 		go func() {
-			_, err := h.callWith(t, h.root, "approval.template.update", update, fmt.Sprintf("edit-%d", i), contracts.OriginHumanUI)
+			_, err := h.callWith(t, other, "approval.template.update", update, fmt.Sprintf("edit-%d", i), contracts.OriginHumanUI)
 			results <- err
 		}()
 	}
@@ -104,6 +198,10 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	if got := decodePayload[struct{ Revision int }](t, h.ok(t, h.root, "approval.template.get", get).Data); got.Revision != 2 {
 		t.Fatalf("revision %+v", got)
 	}
+	var owner int64
+	if err = h.pool.QueryRow(ctx, "SELECT owner_id FROM approval_templates WHERE tenant_id='tenant-a'").Scan(&owner); err != nil || owner != h.root.id {
+		t.Fatalf("creator changed after another designer edited the template: %d, %v", owner, err)
+	}
 	var version int64
 	if err := h.pool.QueryRow(ctx, `INSERT INTO approval_template_versions(tenant_id,template_id,version,design)
  SELECT tenant_id,id,1,design FROM approval_templates RETURNING id`).Scan(&version); err != nil {
@@ -118,6 +216,38 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	}
 	_, err = h.pool.Exec(ctx, `INSERT INTO approval_publications(tenant_id,version_id,connection_key,config_revision,request_id,result) VALUES('tenant-b',$1,'app',1,'publish','{}')`, version)
 	requireCode(err, "23503")
+	receipt := func(connection, status string) {
+		t.Helper()
+		if _, err := h.pool.Exec(ctx, `INSERT INTO approval_publications(tenant_id,version_id,connection_key,config_revision,request_id,result)
+ VALUES('tenant-a',$1,$2,1,'publish',jsonb_build_object('status',$3::text))`, version, connection, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	receipt("a", "active")
+	snapshot := approvaldb.MyPublicationParams{TenantID: "tenant-a", TemplateCode: design["templateCode"].(string), OwnerID: other.id, Version: 1}
+	if _, err := approvaldb.New(h.pool).MyPublication(ctx, snapshot); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("sharing the editor changed the AI description boundary: %v", err)
+	}
+	snapshot.OwnerID = h.root.id
+	if _, err := approvaldb.New(h.pool).MyPublication(ctx, snapshot); err != nil {
+		t.Fatalf("creator could not load the published design for a description: %v", err)
+	}
+	if item := list(); item["publicationStatus"] != "active" || item["publishedVersion"] != float64(1) || item["hasUnpublishedChanges"] != false {
+		t.Fatalf("draft revision 2 should match published version 1: %+v", item)
+	}
+	design["title"] = "Revised title"
+	h.ok(t, other, "approval.template.update", map[string]any{"design": design, "expectedRevision": 2})
+	if item := list(); item["publicationStatus"] != "changed" || item["publishedVersion"] != float64(1) || item["hasUnpublishedChanges"] != true {
+		t.Fatalf("unpublished edit not detected: %+v", item)
+	}
+	receipt("b", "failed")
+	if item := list(); item["publicationStatus"] != "partial" || item["publishedVersion"] != float64(1) {
+		t.Fatalf("mixed target statuses: %+v", item)
+	}
+	receipt("c", "unknown")
+	if item := list(); item["publicationStatus"] != "unknown" || item["publishedVersion"] != float64(1) {
+		t.Fatalf("unconfirmed target was hidden: %+v", item)
+	}
 	instance := func(id, key string) error {
 		_, err := h.pool.Exec(ctx, `INSERT INTO approval_instances(id,tenant_id,applicant_id,version_id,connection_key,external_no,snapshot) VALUES($1,'tenant-a',$2,$3,$4,'001','{}')`, id, h.root.id, version, key)
 		return err

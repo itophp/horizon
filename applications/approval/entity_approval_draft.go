@@ -11,6 +11,7 @@ func draftEntity() contracts.Entity {
 			{Name: "versionId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
 			{Name: "revision", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "formValues", Kind: contracts.AttributeBusiness, Type: contracts.TypeJSON, Required: true, Shape: "object", Sensitive: true},
+			{Name: "approverSelection", Kind: contracts.AttributeBusiness, Type: contracts.TypeJSON, Shape: "object", Sensitive: true, Description: "Initiating department, applicant-selected approvers and additional copy recipients."},
 			{Name: "createdAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp, Required: true},
 		},
 		Relations: []contracts.Relation{

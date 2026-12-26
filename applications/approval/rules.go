@@ -36,7 +36,7 @@ func (d applyDesign) facts(values map[string]any, applicant, department, org int
 	return f
 }
 
-func (p Plugin) validateRules(ctx context.Context, d applyDesign) error {
+func (p Plugin) validateRules(ctx context.Context, d applyDesign, authority string) error {
 	fields := d.facts(nil, 0, 0, 0).Fields
 	refs := map[string][]int64{}
 	for i, field := range d.Fields {
@@ -76,7 +76,7 @@ func (p Plugin) validateRules(ctx context.Context, d applyDesign) error {
 	}
 	for source, ids := range refs {
 		directory := map[string]string{"applicant": "accounts", "department": "departments", "organization": "organizations"}[source]
-		options, err := p.Core.Identity.ReferenceOptions(ctx, directory, "", ids...)
+		options, err := templateReferences(ctx, p.Core, authority, directory, "", ids)
 		if err != nil {
 			return err
 		}
@@ -122,9 +122,33 @@ func (d applyDesign) requirements(f routing.Facts) []string {
 
 func (p Plugin) evaluateEntry() registry.Entry {
 	id := c.Int(1, 1<<53-1)
-	def := syncDefinition("draft.evaluate", "Evaluate field requirements", syncObject(map[string]*c.Schema{
+	inSchema := syncObject(map[string]*c.Schema{
 		"templateCode": c.Text(), "version": id, "departmentId": id, "values": {Type: "object", AdditionalProperties: true, Confidential: true},
-	}), syncObject(map[string]*c.Schema{"requiredKeys": arrayOf(c.Text())}))
+	})
+	addSelectionFields(inSchema)
+	inSchema.Properties["nodeId"] = c.Text()
+	inSchema.Properties["searchCc"] = c.Bool()
+	inSchema.Properties["search"] = &c.Schema{Type: "string", Confidential: true}
+	inSchema.Properties["ids"] = c.Array(id, 0, 200)
+	inSchema.Properties["ids"].Confidential = true
+	step := c.Object(map[string]*c.Schema{
+		"selector": c.Text(), "name": c.Text(), "nodeId": c.Text(), "mode": c.Enum("single", "any", "all"),
+		"conditional": c.Bool(), "part": id, "parts": id, "names": arrayOf(c.Text()), "issue": c.Text(), "issueDetail": c.Text(),
+	}, "selector", "mode", "names")
+	copies := c.ConfidentialField(arrayOf(syncObject(map[string]*c.Schema{"id": id, "label": c.Text()})))
+	outSchema := syncObject(map[string]*c.Schema{
+		"requiredKeys":  arrayOf(c.Text()),
+		"approverNodes": arrayOf(syncObject(map[string]*c.Schema{"nodeId": c.Text(), "name": c.Text(), "step": id, "mode": c.Enum("any", "all", "single")})),
+		"routeNodes":    c.ConfidentialField(arrayOf(step)), "applicantName": c.ConfidentialField(c.Text()),
+		"templateCc": copies, "additionalCc": copies,
+	})
+	outSchema.Properties["branchName"] = c.Text()
+	outSchema.Properties["routeIssue"] = c.Text()
+	outSchema.Properties["routeIssueDetail"] = c.Text()
+	outSchema.Properties["ccIssue"] = c.Text()
+	outSchema.Properties["candidates"] = arrayOf(syncObject(map[string]*c.Schema{"id": id, "label": c.Text(), "code": c.Text()}))
+	outSchema.Properties["candidates"].Confidential = true
+	def := syncDefinition("draft.evaluate", "Evaluate form requirements, approval steps and copy recipients", inSchema, outSchema)
 	def.Entity = "approval_template_version"
 	def.Permission = "approval:apply"
 	return registry.Entry{Definition: def, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
@@ -132,7 +156,12 @@ func (p Plugin) evaluateEntry() registry.Entry {
 		if err != nil || !a.Can(def.Name) || !a.Can("approval.template.available") {
 			return c.Output{}, c.Problem("forbidden")
 		}
-		var req applyRequest
+		var req struct {
+			applyRequest
+			NodeID, Search string
+			SearchCc       bool
+			IDs            []int64
+		}
 		if err = c.Bind(in, &req); err != nil {
 			return c.Output{}, err
 		}
@@ -144,7 +173,7 @@ func (p Plugin) evaluateEntry() registry.Entry {
 		if err = c.Bind(live.Design, &d); err != nil {
 			return c.Output{}, err
 		}
-		enc := applyEncoding{ids: live.FieldIDs, zone: p.Timezone}
+		enc := applyEncoding{ids: live.FieldIDs, zone: live.connection.Timezone()}
 		if _, err = enc.encode(d.Fields, req.Values, "", "values"); err != nil {
 			return c.Output{}, err
 		}
@@ -152,8 +181,103 @@ func (p Plugin) evaluateEntry() registry.Entry {
 			return c.Output{}, err
 		}
 		f := d.facts(req.Values, a.Account.ID, req.DepartmentID, live.OrganizationID)
-		return c.Output{Data: map[string]any{"requiredKeys": d.requirements(f)}}, nil
+		f.ApproverChoices, f.AdditionalCcAccountIDs = req.ApproverChoices, req.AdditionalCcAccountIDs
+		route, err := routing.EvaluateApplication(ctx, p.participantDirectory(p.Core.Pool), f, d.Branches)
+		var issue *c.ValidationIssue
+		if err != nil {
+			// A partial form can lack a matching branch. Keep calculating
+			// required fields without granting an unscoped directory lookup.
+			issue = c.IssueOf(err)
+			if issue == nil || (issue.Reason != "noMatchingBranch" && issue.Reason != "emptyApprovalPath" && issue.Reason != "ambiguousBranch") {
+				return c.Output{}, err
+			}
+		}
+		if req.SearchCc && (req.NodeID != "" || route.BranchID == "") {
+			return c.Output{}, c.Invalid("approvalChoiceMismatch", "searchCc", "")
+		}
+		if req.NodeID != "" && !slices.ContainsFunc(route.Nodes, func(node routing.EvaluatedNode) bool {
+			return node.ChoiceID() == req.NodeID
+		}) {
+			return c.Output{}, c.Invalid("approvalChoiceMismatch", "nodeId", "")
+		}
+		ids := []int64{a.Account.ID}
+		for _, n := range route.Nodes {
+			ids = append(ids, n.AccountIDs...)
+		}
+		ids = append(ids, route.TemplateCC...)
+		ids = append(ids, route.AdditionalCC...)
+		names, err := participantNames(ctx, p.Core.Pool, a.TenantID, ids)
+		if err != nil {
+			return c.Output{}, err
+		}
+		data := displayRoute(route, names, issue)
+		data["requiredKeys"] = d.requirements(f)
+		data["applicantName"] = names[a.Account.ID]
+		if req.SearchCc || req.NodeID != "" {
+			options, err := p.searchParticipants(ctx, a, f.Organization, f.Department, req.Search, req.IDs, req.SearchCc)
+			if err != nil {
+				return c.Output{}, err
+			}
+			data["candidates"] = options
+		}
+		return c.Output{Data: data}, nil
 	}}}
+}
+
+// Only project the selected route. Never return rule expressions, arbitrary
+// account identifiers sent by the client, or assignment/role lookups.
+func displayRoute(route routing.Evaluation, names map[int64]string, issue *c.ValidationIssue) map[string]any {
+	steps := make([]map[string]any, 0, len(route.Nodes))
+	choices := []map[string]any{}
+	for _, n := range route.Nodes {
+		nodeID := n.NodeID
+		if choiceID := n.ChoiceID(); choiceID != "" {
+			nodeID = choiceID
+			choices = append(choices, map[string]any{"nodeId": choiceID, "name": n.Name, "mode": n.Mode, "step": n.Step})
+		}
+		labels := make([]string, len(n.AccountIDs))
+		for i, id := range n.AccountIDs {
+			labels[i] = names[id]
+		}
+		item := map[string]any{"selector": n.Selector, "mode": n.Mode, "names": labels, "conditional": n.Conditional}
+		if nodeID != "" {
+			item["nodeId"] = nodeID
+		}
+		if n.Name != "" {
+			item["name"] = n.Name
+		}
+		if n.Part > 0 {
+			item["part"], item["parts"] = n.Part, n.Parts
+		}
+		if n.Issue != nil {
+			item["issue"] = n.Issue.Reason
+			if n.Issue.Constraint != "" {
+				item["issueDetail"] = n.Issue.Constraint
+			}
+		}
+		steps = append(steps, item)
+	}
+	copies := func(ids []int64) []map[string]any {
+		items := make([]map[string]any, len(ids))
+		for i, id := range ids {
+			items[i] = map[string]any{"id": id, "label": names[id]}
+		}
+		return items
+	}
+	data := map[string]any{"routeNodes": steps, "approverNodes": choices, "templateCc": copies(route.TemplateCC), "additionalCc": copies(route.AdditionalCC)}
+	if route.BranchName != "" {
+		data["branchName"] = route.BranchName
+	}
+	if route.CCIssue != nil {
+		data["ccIssue"] = route.CCIssue.Reason
+	}
+	if issue != nil {
+		data["routeIssue"] = issue.Reason
+		if issue.Constraint != "" {
+			data["routeIssueDetail"] = issue.Constraint
+		}
+	}
+	return data
 }
 
 // Simulate only the supplied design and sample values. Do not impersonate an employee,
@@ -186,7 +310,7 @@ func (p Plugin) simulateEntry() registry.Entry {
 		if len(req.Design.OrganizationIDs) != 1 {
 			return c.Output{}, c.Invalid("branchCondition", "design.organizationIds", "")
 		}
-		if err := p.validateRules(ctx, d); err != nil {
+		if err := p.validateRules(ctx, d, def.Name); err != nil {
 			return c.Output{}, err
 		}
 		ids, err := validateFields(req.Design.Fields)

@@ -14,6 +14,7 @@ import {
 } from "./runtime-actions";
 import { StepTitle, stepMeta } from "./step-display";
 import { ReadValues } from "./application-fields";
+import { approvalSteps, InstanceFlow, InstancePerson } from "./instance-flow";
 import { useNodeLabels } from "./references";
 import { designSchema } from "./design";
 
@@ -30,6 +31,8 @@ const summary = z.object({
 });
 const list = z.object({ items: z.array(summary) });
 const detail = summary.extend({
+  applicantId: z.number().optional(),
+  departmentId: z.number().optional(),
   branchName: z.string().optional(),
   planned: z
     .array(
@@ -83,7 +86,7 @@ const file = z.object({
   contentBase64: z.string(),
 });
 const refresh = z.object({ instanceId: z.string(), syncStatus: z.string() });
-type Instance = z.infer<typeof detail>;
+export type Instance = z.infer<typeof detail>;
 
 export function ApprovalInstanceDetail(runtime: RuntimeProps) {
   const key = useWorkspaceKey(runtime);
@@ -145,7 +148,7 @@ function Workspace({
             {t("instancesTitle")}
           </Button>
         )}
-        <h2 className="grow text-xl font-semibold">
+        <h2 className="min-w-0 grow text-xl font-semibold wrap-anywhere">
           {current?.title || t("instancesTitle")}
         </h2>
         {current
@@ -283,6 +286,7 @@ function Detail({
   const people = useNodeLabels(
     "accounts",
     [
+      ...(item.applicantId ? [item.applicantId] : []),
       ...item.ccAccountIds,
       ...(item.planned ?? []).flatMap((n) => n.accountIds),
       ...item.nodes.flatMap((n) => n.participants.map((p) => p.accountId)),
@@ -290,123 +294,84 @@ function Detail({
     ],
     runtime.readOnly,
   );
-  const aligned =
-    item.planned?.length === item.nodes.length &&
-    item.planned.every(
-      (p, i) =>
-        p.accountIds.length === item.nodes[i].participants.length &&
-        p.accountIds.every((id) =>
-          item.nodes[i].participants.some((a) => a.accountId === id),
-        ),
-    );
-  const name = (id: number) =>
-    people?.find((p) => p.id === id)?.label || t("unknownPerson");
+  const departments = useNodeLabels(
+    "departments",
+    item.departmentId ? [item.departmentId] : [],
+    runtime.readOnly,
+  );
+  const department = departments?.find(
+    (d) => d.id === item.departmentId,
+  )?.label;
+  const names = new Map(people?.map((person) => [person.id, person.label]));
+  for (const step of item.planned ?? []) {
+    step.accountIds.forEach((id, i) => {
+      const label = step.names?.[i];
+      if (id > 0 && label && !names.get(id)) names.set(id, label);
+    });
+  }
+  const name = (id: number) => names.get(id) || t("unknownPerson");
+  const applicant = item.applicantId ? names.get(item.applicantId) : undefined;
+  const steps = approvalSteps(item);
   const panel = "space-y-3 rounded-xl border bg-card p-5";
   return (
     <>
-      <section className={panel}>
+      <section className="space-y-6 rounded-xl border bg-card p-4 sm:p-5">
         <div
           id="approval-status"
           tabIndex={-1}
-          className="flex scroll-mt-24 flex-wrap items-center gap-3"
+          className="flex scroll-mt-24 flex-wrap items-center gap-3 text-sm wrap-anywhere"
         >
-          <strong>
+          {applicant && (
+            <div className="flex min-w-0 items-center font-medium">
+              <span className="sr-only">{t("applicant")}</span>
+              <InstancePerson name={applicant} />
+            </div>
+          )}
+          <strong className="rounded-md bg-primary/10 px-2 py-1 text-sm text-primary">
             {item.submissionStatus === "accepted"
               ? t(`business.${item.businessStatus}`)
               : t(`submission.${item.submissionStatus}`)}
           </strong>
-          {item.externalNo && (
-            <span>{t("serial", { serial: item.externalNo })}</span>
-          )}
-          <span className="ms-auto text-sm text-muted-foreground">
+          <Explanation
+            key={item.instanceId + item.syncedAt}
+            runtime={runtime}
+            event="summarize"
+            permission="approval.instance.summarize"
+            payload={{ instanceId: item.instanceId }}
+          />
+          <span className="ms-auto text-muted-foreground">
             {t(`sync.${item.syncStatus}`)}{" "}
             {item.syncedAt && <ShortDate value={item.syncedAt} />}
           </span>
         </div>
-        <Explanation
-          key={item.instanceId + item.syncedAt}
-          runtime={runtime}
-          event="summarize"
-          permission="approval.instance.summarize"
-          payload={{ instanceId: item.instanceId }}
-        />
-        <ReadValues fields={item.fields} values={item.values} />
+        <ReadValues fields={item.fields} values={item.values} inline>
+          {item.externalNo && (
+            <div>
+              <dt>{t("externalNo")}</dt>
+              <dd>{item.externalNo}</dd>
+            </div>
+          )}
+          {item.submittedAt && (
+            <div>
+              <dt>{t("submittedAt")}</dt>
+              <dd>
+                <ShortDate value={item.submittedAt} />
+              </dd>
+            </div>
+          )}
+          {department && (
+            <div>
+              <dt>{t("department")}</dt>
+              <dd>{department}</dd>
+            </div>
+          )}
+        </ReadValues>
         {item.total && (
           <p className="text-end font-semibold">
             {t("total", { total: item.total })}
           </p>
         )}
-      </section>
-      <section className={panel}>
-        {!!item.planned?.length && (
-          <div className="space-y-2 border-b pb-4">
-            <h3 className="font-semibold">
-              {t("rule.planned")} {item.branchName}
-            </h3>
-            {item.planned.map((n, i) => (
-              <div key={i} className="flex flex-wrap gap-2 text-sm">
-                <StepTitle step={n} index={i} />
-                <span>
-                  {n.accountIds
-                    .map(
-                      (id, j) =>
-                        n.names?.[j] ||
-                        people?.find((p) => p.id === id)?.label ||
-                        t("unknownPerson"),
-                    )
-                    .join(", ")}
-                </span>
-                <span className="text-muted-foreground">
-                  {t(`modes.${n.mode}`)}
-                </span>
-              </div>
-            ))}
-            {!aligned && (
-              <p className="text-xs text-muted-foreground">
-                {t("rule.unmatched")}
-              </p>
-            )}
-          </div>
-        )}
-        <h3 className="font-semibold">{t("timeline")}</h3>
-        {!item.nodes.length && (
-          <p className="text-sm text-muted-foreground">{t("noProgress")}</p>
-        )}
-        {item.nodes.map((node, i) => (
-          <article
-            id={"approval-step-" + i}
-            tabIndex={-1}
-            key={node.id}
-            className="scroll-mt-24 space-y-2 border-s-2 ps-4"
-          >
-            <p className="text-sm font-medium">
-              <StepTitle
-                step={aligned ? item.planned?.[i] : undefined}
-                index={i}
-              />{" "}
-              {t(`modes.${node.mode}`)}
-            </p>
-            {node.participants.map((p, j) => (
-              <div className="space-y-1 text-sm" key={j}>
-                <div className="flex flex-wrap gap-2">
-                  <span>{name(p.accountId)}</span>
-                  <span className="text-muted-foreground">
-                    {t(`business.${p.status}`)}
-                  </span>
-                  {p.time && <ShortDate value={p.time} />}
-                </div>
-                {p.opinion && (
-                  <p className="whitespace-pre-wrap">{p.opinion}</p>
-                )}
-              </div>
-            ))}
-          </article>
-        ))}
-        {!!item.ccAccountIds.length && (
-          <p className="text-sm">
-            {t("ccNames", { names: item.ccAccountIds.map(name).join(", ") })}
-          </p>
-        )}
+        <InstanceFlow item={item} steps={steps} name={name} />
       </section>
       <section className={panel}>
         <h3 className="font-semibold">{t("comments")}</h3>
@@ -458,7 +423,7 @@ function Detail({
                         href={"#approval-step-" + i}
                       >
                         <StepTitle
-                          step={aligned ? item.planned?.[i] : undefined}
+                          step={steps[i].matched ? steps[i].step : undefined}
                           index={i}
                         />
                       </a>

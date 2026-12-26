@@ -21,23 +21,31 @@ type applyRequest struct {
 	DraftID, PreviewID, RequestID, TemplateCode string
 	ExpectedRevision, DepartmentID, Version     int64
 	Values                                      map[string]any
+	ApproverChoices                             []routing.ApproverChoice
+	AdditionalCcAccountIDs                      []int64
+}
+type approverSelection struct {
+	DepartmentID           int64                    `json:"departmentId"`
+	Choices                []routing.ApproverChoice `json:"approverChoices,omitempty"`
+	AdditionalCcAccountIDs []int64                  `json:"additionalCcAccountIds,omitempty"`
 }
 type applicationDraft struct {
 	ID, Code                     string
 	Revision, Version, VersionID int64
 	Values                       map[string]any
+	Selection                    *approverSelection
 }
 
 func readApplication(ctx context.Context, q approvaldb.DBTX, actor *identity.Principal, id string, lock bool) (applicationDraft, error) {
 	d := applicationDraft{ID: id}
-	stmt := `SELECT d.revision,v.version,t.template_code,v.id,d.form_values FROM approval_drafts d
+	stmt := `SELECT d.revision,v.version,t.template_code,v.id,d.form_values,d.approver_selection FROM approval_drafts d
  JOIN approval_template_versions v ON v.id=d.version_id AND v.tenant_id=d.tenant_id
  JOIN approval_templates t ON t.id=v.template_id AND t.tenant_id=v.tenant_id
  WHERE d.tenant_id=$1 AND d.owner_id=$2 AND d.id=$3`
 	if lock {
 		stmt += " FOR UPDATE OF d"
 	}
-	err := q.QueryRow(ctx, stmt, actor.TenantID, actor.Account.ID, id).Scan(&d.Revision, &d.Version, &d.Code, &d.VersionID, &d.Values)
+	err := q.QueryRow(ctx, stmt, actor.TenantID, actor.Account.ID, id).Scan(&d.Revision, &d.Version, &d.Code, &d.VersionID, &d.Values, &d.Selection)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, c.Problem("not_found")
 	}
@@ -55,7 +63,48 @@ func (p Plugin) getApplication(ctx context.Context, in c.Input) (c.Output, error
 	if _, err = p.activeTemplate(ctx, p.Core.Pool, actor.TenantID, actor.Account.ID, d.Code, d.Version); err != nil {
 		return c.Output{}, err
 	}
-	return c.Output{Data: map[string]any{"draftId": d.ID, "revision": d.Revision, "version": d.Version, "templateCode": d.Code, "values": d.Values}}, nil
+	data := map[string]any{"draftId": d.ID, "revision": d.Revision, "version": d.Version, "templateCode": d.Code, "values": d.Values}
+	if d.Selection != nil {
+		data["departmentId"] = d.Selection.DepartmentID
+		if len(d.Selection.Choices) > 0 {
+			data["approverChoices"] = d.Selection.Choices
+		}
+		if len(d.Selection.AdditionalCcAccountIDs) > 0 {
+			data["additionalCcAccountIds"] = d.Selection.AdditionalCcAccountIDs
+		}
+	}
+	return c.Output{Data: data}, nil
+}
+
+func (p Plugin) participantDirectory(db dbgen.DBTX) routing.Directory {
+	if p.Directory != nil {
+		return p.Directory
+	}
+	return identityapp.ParticipantDirectory{DB: db}
+}
+
+// Only applicant additions are retained across edits. The template copies
+// are resolved from the matching branch each time the route is evaluated.
+func (req applyRequest) draftSelection(previous *approverSelection) (*approverSelection, error) {
+	if previous != nil && len(previous.AdditionalCcAccountIDs) > 0 {
+		retained := make(map[int64]int, len(req.AdditionalCcAccountIDs))
+		for _, id := range req.AdditionalCcAccountIDs {
+			retained[id]++
+		}
+		for _, id := range previous.AdditionalCcAccountIDs {
+			if retained[id] == 0 {
+				return nil, c.Invalid("approvalCcRemoval", "additionalCcAccountIds", "")
+			}
+			retained[id]--
+		}
+	}
+	if req.DepartmentID == 0 {
+		if previous != nil || len(req.ApproverChoices) > 0 || len(req.AdditionalCcAccountIDs) > 0 {
+			return nil, c.Invalid("required", "departmentId", "")
+		}
+		return nil, nil
+	}
+	return &approverSelection{DepartmentID: req.DepartmentID, Choices: req.ApproverChoices, AdditionalCcAccountIDs: req.AdditionalCcAccountIDs}, nil
 }
 
 func (p Plugin) saveApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
@@ -70,7 +119,23 @@ func (p Plugin) saveApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 	if (req.DraftID == "") != (req.ExpectedRevision == 0) {
 		return c.Output{}, c.Invalid("contractMismatch", "expectedRevision", "")
 	}
-	live, err := p.activeTemplate(ctx, tx, actor.TenantID, actor.Account.ID, req.TemplateCode, req.Version)
+	var previous *approverSelection
+	if req.DraftID != "" {
+		d, err := lockEditableDraft(ctx, tx, actor, req)
+		if err != nil {
+			return c.Output{}, err
+		}
+		previous = d.Selection
+	}
+	selection, err := req.draftSelection(previous)
+	if err != nil {
+		return c.Output{}, err
+	}
+	var department []int64
+	if selection != nil {
+		department = []int64{req.DepartmentID}
+	}
+	live, err := p.activeTemplate(ctx, tx, actor.TenantID, actor.Account.ID, req.TemplateCode, req.Version, department...)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -78,23 +143,28 @@ func (p Plugin) saveApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 	if err = c.Bind(live.Design, &design); err != nil {
 		return c.Output{}, err
 	}
-	enc := applyEncoding{ids: live.FieldIDs, zone: p.Timezone}
+	enc := applyEncoding{ids: live.FieldIDs, zone: live.connection.Timezone()}
 	if _, err = enc.encode(design.Fields, req.Values, "", "values"); err != nil {
 		return c.Output{}, err
 	}
 	if _, err = p.applicationFiles(ctx, tx, actor, live.VersionID, design, enc.files); err != nil {
 		return c.Output{}, err
 	}
-	var revision int64
-	if req.DraftID == "" {
-		err = tx.QueryRow(ctx, `INSERT INTO approval_drafts(id,tenant_id,owner_id,version_id,revision,form_values)
- VALUES(gen_random_uuid()::text,$1,$2,$3,1,$4) RETURNING id,revision`, actor.TenantID, actor.Account.ID, live.VersionID, req.Values).Scan(&req.DraftID, &revision)
-	} else {
-		if err = ensureEditable(ctx, tx, actor, req.DraftID); err != nil {
+	if len(req.ApproverChoices) > 0 || len(req.AdditionalCcAccountIDs) > 0 {
+		facts := design.facts(req.Values, actor.Account.ID, req.DepartmentID, live.OrganizationID)
+		facts.ApproverChoices = req.ApproverChoices
+		facts.AdditionalCcAccountIDs = req.AdditionalCcAccountIDs
+		if err = routing.ValidateDraftChoices(ctx, p.participantDirectory(tx), facts, design.Branches); err != nil {
 			return c.Output{}, err
 		}
-		err = tx.QueryRow(ctx, `UPDATE approval_drafts SET revision=revision+1,form_values=$1
- WHERE tenant_id=$2 AND owner_id=$3 AND id=$4 AND revision=$5 AND version_id=$6 RETURNING revision`, req.Values, actor.TenantID, actor.Account.ID, req.DraftID, req.ExpectedRevision, live.VersionID).Scan(&revision)
+	}
+	var revision int64
+	if req.DraftID == "" {
+		err = tx.QueryRow(ctx, `INSERT INTO approval_drafts(id,tenant_id,owner_id,version_id,revision,form_values,approver_selection)
+ VALUES(gen_random_uuid()::text,$1,$2,$3,1,$4,$5) RETURNING id,revision`, actor.TenantID, actor.Account.ID, live.VersionID, req.Values, selection).Scan(&req.DraftID, &revision)
+	} else {
+		err = tx.QueryRow(ctx, `UPDATE approval_drafts SET revision=revision+1,form_values=$1,approver_selection=$7
+ WHERE tenant_id=$2 AND owner_id=$3 AND id=$4 AND revision=$5 AND version_id=$6 RETURNING revision`, req.Values, actor.TenantID, actor.Account.ID, req.DraftID, req.ExpectedRevision, live.VersionID, selection).Scan(&revision)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c.Output{}, c.Problem("conflict")
@@ -108,22 +178,23 @@ func (p Plugin) saveApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 
 // Take the draft lock before consulting instances so a concurrent claimant's
 // commit is visible to the next reader even when the draft row did not change.
-func ensureEditable(ctx context.Context, tx pgx.Tx, actor *identity.Principal, id string) error {
-	if _, err := readApplication(ctx, tx, actor, id, true); err != nil {
-		return err
-	}
-	return checkClaim(ctx, tx, actor, id)
-}
-func checkClaim(ctx context.Context, tx pgx.Tx, actor *identity.Principal, id string) error {
-	var claimed bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM approval_instances WHERE tenant_id=$1 AND applicant_id=$2 AND snapshot->>'draftId'=$3 AND snapshot->>'submissionStatus' IS DISTINCT FROM 'failed')`, actor.TenantID, actor.Account.ID, id).Scan(&claimed)
+func lockEditableDraft(ctx context.Context, tx pgx.Tx, actor *identity.Principal, req applyRequest) (applicationDraft, error) {
+	d, err := readApplication(ctx, tx, actor, req.DraftID, true)
 	if err != nil {
-		return err
+		return d, err
+	}
+	if d.Revision != req.ExpectedRevision {
+		return d, c.Problem("conflict")
+	}
+	var claimed bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM approval_instances WHERE tenant_id=$1 AND applicant_id=$2 AND snapshot->>'draftId'=$3 AND snapshot->>'submissionStatus' IS DISTINCT FROM 'failed')`, actor.TenantID, actor.Account.ID, d.ID).Scan(&claimed)
+	if err != nil {
+		return d, err
 	}
 	if claimed {
-		return c.Problem("conflict")
+		return d, c.Problem("conflict")
 	}
-	return nil
+	return d, nil
 }
 
 // Only legacy, unconditional designs predate upload field binding.
@@ -255,16 +326,29 @@ func (p Plugin) resolveReferences(ctx context.Context, tx pgx.Tx, actor *identit
 	return nil
 }
 
+// Only pass the trusted applicant and participants returned by current routing.
+func participantNames(ctx context.Context, db approvaldb.DBTX, tenant string, ids []int64) (map[int64]string, error) {
+	rows, err := db.Query(ctx, `SELECT id,full_name FROM account_profile_directory WHERE tenant_id=$1 AND id=ANY($2::bigint[])`, tenant, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := make(map[int64]string, len(ids))
+	for rows.Next() {
+		var id int64
+		var name string
+		if err = rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		names[id] = name
+	}
+	return names, rows.Err()
+}
+
 func (p Plugin) planApplication(ctx context.Context, tx pgx.Tx, actor *identity.Principal, req applyRequest) (applyPlan, error) {
 	var plan applyPlan
-	d, err := readApplication(ctx, tx, actor, req.DraftID, true)
+	d, err := lockEditableDraft(ctx, tx, actor, req)
 	if err != nil {
-		return plan, err
-	}
-	if d.Revision != req.ExpectedRevision {
-		return plan, c.Problem("conflict")
-	}
-	if err = checkClaim(ctx, tx, actor, d.ID); err != nil {
 		return plan, err
 	}
 	live, err := p.activeTemplate(ctx, tx, actor.TenantID, actor.Account.ID, d.Code, d.Version, req.DepartmentID)
@@ -279,8 +363,15 @@ func (p Plugin) planApplication(ctx context.Context, tx pgx.Tx, actor *identity.
 		return plan, err
 	}
 	facts := design.facts(d.Values, actor.Account.ID, req.DepartmentID, live.OrganizationID)
+	if d.Selection != nil {
+		if d.Selection.DepartmentID != req.DepartmentID {
+			return plan, c.Invalid("approvalChoiceMismatch", "departmentId", "")
+		}
+		facts.ApproverChoices = d.Selection.Choices
+		facts.AdditionalCcAccountIDs = d.Selection.AdditionalCcAccountIDs
+	}
 
-	enc := applyEncoding{ids: live.FieldIDs, zone: p.Timezone, complete: true}
+	enc := applyEncoding{ids: live.FieldIDs, zone: live.connection.Timezone(), complete: true}
 	contents, err := enc.encode(design.Fields, d.Values, "", "values")
 	if err != nil {
 		return plan, err
@@ -289,31 +380,21 @@ func (p Plugin) planApplication(ctx context.Context, tx pgx.Tx, actor *identity.
 	if err != nil {
 		return plan, err
 	}
-	dir := p.Directory
-	if dir == nil {
-		dir = identityapp.ParticipantDirectory{DB: tx}
-	}
 	required := design.requirements(facts)
 	for _, key := range required {
 		if routing.Empty(d.Values[key]) {
 			return plan, c.Invalid("required", "values."+key, "")
 		}
 	}
-	path, err := routing.ResolveApplication(ctx, dir, facts, design.Branches)
+	path, err := routing.ResolveApplication(ctx, p.participantDirectory(tx), facts, design.Branches)
 	if err != nil {
 		return plan, err
 	}
-	conn, err := p.Config.ForOrganization(actor.TenantID, live.OrganizationID)
-	if err != nil {
-		return plan, c.Problem("unavailable")
-	}
-	if conn.Key() != live.ConnectionKey || conn.Revision() != live.ConfigRevision {
-		return plan, c.Problem("conflict")
-	}
+	conn := live.connection
 	if err = p.resolveReferences(ctx, tx, actor, live.ConnectionKey, contents); err != nil {
 		return plan, err
 	}
-	submission, err := conn.Prepare(port.Submission{CreatorID: actor.Account.ID, DepartmentID: req.DepartmentID, TemplateID: live.ExternalTemplateID, Contents: contents, Copies: path.CCAccountIDs, Title: design.Title, Nodes: path.Nodes})
+	submission, err := conn.Prepare(ctx, tx, port.Submission{CreatorID: actor.Account.ID, DepartmentID: req.DepartmentID, TemplateID: live.ExternalTemplateID, Contents: contents, Copies: path.CCAccountIDs, Title: design.Title, Nodes: path.Nodes})
 	if err != nil {
 		return plan, err
 	}
@@ -322,22 +403,8 @@ func (p Plugin) planApplication(ctx context.Context, tx pgx.Tx, actor *identity.
 	for _, node := range path.Nodes {
 		ids = append(ids, node.AccountIDs...)
 	}
-	// The lookup set is exclusively produced by trusted, current routing.
-	labels, err := tx.Query(ctx, `SELECT id,full_name FROM account_profile_directory WHERE tenant_id=$1 AND id=ANY($2::bigint[])`, actor.TenantID, ids)
+	names, err := participantNames(ctx, tx, actor.TenantID, ids)
 	if err != nil {
-		return plan, err
-	}
-	names := make(map[int64]string)
-	for labels.Next() {
-		var id int64
-		var name string
-		if err = labels.Scan(&id, &name); err != nil {
-			labels.Close()
-			return plan, err
-		}
-		names[id] = name
-	}
-	if err = labels.Err(); err != nil {
 		return plan, err
 	}
 	display := func(accounts []int64) []string {

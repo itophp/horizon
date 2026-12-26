@@ -1309,6 +1309,7 @@ export const approvalRelatedRequests = (signal: AbortSignal) =>
 export const approvalTemplateReferences = (
   input: {
     source: "organizations" | "departments" | "roles" | "accounts";
+    purpose?: "design";
     search: string;
     ids: number[];
   },

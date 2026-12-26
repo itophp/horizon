@@ -2,8 +2,10 @@ package approval
 
 import (
 	"encoding/json"
+	"horizon/applications/approval/port"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWorkflowFactsProjection(t *testing.T) {
@@ -26,9 +28,13 @@ func TestWorkflowFactsProjection(t *testing.T) {
 	}
 }
 
+type fillConnection struct{ port.Connection }
+
+func (fillConnection) Timezone() *time.Location { return time.UTC }
+
 func TestAIFillUsesAllowedControls(t *testing.T) {
 	type obj = map[string]any
-	form := liveTemplate{Version: 1, FieldIDs: map[string]string{"lines": "Table-1", "lines.price": "Money-1", "lines.quote": "File-1"}, Design: obj{"templateCode": "purchase", "fields": []any{obj{"key": "lines", "type": "table", "children": []any{obj{"type": "money", "key": "price"}, obj{"type": "file", "key": "quote"}}}}}}
+	form := liveTemplate{connection: fillConnection{}, Version: 1, FieldIDs: map[string]string{"lines": "Table-1", "lines.price": "Money-1", "lines.quote": "File-1"}, Design: obj{"templateCode": "purchase", "fields": []any{obj{"key": "lines", "type": "table", "children": []any{obj{"type": "money", "key": "price"}, obj{"type": "file", "key": "quote"}}}}}}
 	p := Plugin{}
 	row := obj{"price": "6800.00"}
 	result := obj{"templateCode": "purchase", "version": float64(1), "values": obj{"lines": []any{row}}}

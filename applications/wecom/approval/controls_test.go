@@ -33,7 +33,7 @@ func TestOfficialControls(t *testing.T) {
 		fields[i].Key = fields[i].Type
 		fields[i].Label = fields[i].Type
 	}
-	form, ids, err := compilePublication("Travel", fields)
+	form, ids, err := compilePublication("Travel", fields, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestOfficialControls(t *testing.T) {
 		t.Fatal("changed date precision")
 	}
 	for _, kind := range []string{"formula", "punch", "shift", "phone"} {
-		_, _, err = compilePublication("Form", []publishedField{{Type: "table", Key: "items", Label: "Items", Children: []publishedField{{Type: kind}}}})
+		_, _, err = compilePublication("Form", []publishedField{{Type: "table", Key: "items", Label: "Items", Children: []publishedField{{Type: kind}}}}, nil)
 		if issue := c.IssueOf(err); issue == nil || issue.Reason != "approvalControl" || issue.Field != "design.fields[0].children[0]" || issue.Constraint != kind {
 			t.Fatal(err)
 		}
@@ -66,20 +66,20 @@ func TestOfficialControls(t *testing.T) {
 func TestAttendanceAndVacation(t *testing.T) {
 	for kind, label := range map[string]string{"business_trip": "出差", "out": "外出", "overtime": "加班", "vacation": "请假"} {
 		f := publishedField{Type: kind, Key: "period", Label: label, Required: true, Unit: "hour", PerDaySeconds: 28800}
-		form, ids, err := compilePublication("Form", []publishedField{f})
+		form, ids, err := compilePublication("Form", []publishedField{f}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err = compilePublication("Form", []publishedField{f, {Type: "vacation", Key: "other", Label: "other", Required: true}}); err == nil {
+		if _, _, err = compilePublication("Form", []publishedField{f, {Type: "vacation", Key: "other", Label: "other", Required: true}}, nil); err == nil {
 			t.Fatal("mixed attendance")
 		}
 		if kind == "vacation" {
-			unknown := sendPublication(t.Context(), controlProvider{template: form}, form, ids, []int64{1}, "")
+			unknown := sendPublication(t.Context(), controlProvider{template: form}, form, ids, []int64{1}, nil)
 			if unknown.Status != "unknown" || unknown.ExternalTemplateID != "new" {
 				t.Fatal("missing leave types must not activate")
 			}
 			form.Content.Controls[0].Config = []byte(`{"vacation_list":{"item":[{"id":7,"name":[{"lang":"zh_CN","text":"年假"}]}]}}`)
-			binding := sendPublication(t.Context(), controlProvider{template: form}, form, ids, []int64{1}, "new")
+			binding := sendPublication(t.Context(), controlProvider{template: form}, form, ids, []int64{1}, &port.ExistingForm{ExternalTemplateID: "new"})
 			if binding.Status != "active" || len(binding.Vacations) != 1 || binding.Vacations[0].Key != "7" {
 				t.Fatal(binding)
 			}

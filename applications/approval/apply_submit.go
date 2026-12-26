@@ -115,6 +115,9 @@ func (p Plugin) claimApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.
 	if len(plan.live.Vacations) > 0 {
 		snapshot["vacations"] = plan.live.Vacations
 	}
+	// Bind detail reads to the verified participants from this claim, never a current login alias.
+	participants, _, _ := plan.submission.DigestInput()
+	snapshot["externalParticipants"] = participants
 	snapshot["submittedAt"] = time.Now().UTC()
 	snapshot["configRevision"] = plan.live.ConfigRevision
 	snapshot["externalTemplateId"] = plan.live.ExternalTemplateID

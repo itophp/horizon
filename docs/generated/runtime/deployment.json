@@ -520,8 +520,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "builtin:approval",
-    "version": "1.4.0",
-    "digest": "ca6cc2e785bbb0b570c3c5a0ee90e8d31719c6c15510e6f9c01dd182ec81bf9c",
+    "version": "1.7.0",
+    "digest": "e4800a5f3411bca7656cd7ff5e085fb7665b3623b0bee747cdcb06005768c077",
     "applications": [
       "approval"
     ],
@@ -561,9 +561,23 @@
   },
   {
     "dependencyVersions": [],
+    "pluginId": "builtin:hr",
+    "version": "1.0.0",
+    "digest": "afeb1cec7a2d8c158158885786631fedf88e72a4d33a339dd7da9794325537d9",
+    "applications": [
+      "hr"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "hr": "hr:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
     "pluginId": "system.identity",
-    "version": "2.3.6",
-    "digest": "21cdc4ab8f713c504acabe1970ce3c449a5b2bf48d4de688939726b4666f8e69",
+    "version": "2.3.9",
+    "digest": "51a7ff788e90a2a6f7679e1d4ba69b17dad97578c9ec14c013f7794d8aa8914c",
     "applications": [
       "accounts",
       "organizations",
@@ -748,8 +762,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "builtin:wecom",
-    "version": "1.0.0",
-    "digest": "76623c8788dc2ff68fa1885b2064e3c6bd61ea7db6adb8f818b2f5d876c5d259",
+    "version": "1.1.0",
+    "digest": "1be5dd2943dafe549b0d48f50ad157c20df714b817d3b40374e19742afd0917b",
     "applications": [
       "wecom"
     ],

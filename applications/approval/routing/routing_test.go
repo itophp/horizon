@@ -116,6 +116,24 @@ func readPurchase(t *testing.T) (context.Context, purchase) {
 	return iam.WithPrincipal(t.Context(), p), fixture
 }
 
+func TestOrganizationWideBranch(t *testing.T) {
+	ctx, f := readPurchase(t)
+	for i, scenario := range f.Scenarios {
+		b := f.PublishInput.Design.Branches[i]
+		b.When.DepartmentID = 0
+		got, err := Resolve(ctx, f.Directory[0], scenario.Input.DepartmentID, []Branch{b})
+		if err != nil || !reflect.DeepEqual(got, scenario.Expected) {
+			t.Fatalf("assignment %d: got %+v %v, want %+v", scenario.Input.DepartmentID, got, err, scenario.Expected)
+		}
+		if _, _, err := Select([]Branch{b}, Facts{Department: scenario.Input.DepartmentID, Organization: b.When.OrganizationID + 1}); err == nil {
+			t.Fatal("matched another organization")
+		}
+		if _, _, err := Select([]Branch{b, f.PublishInput.Design.Branches[i]}, Facts{Department: scenario.Input.DepartmentID, Organization: b.When.OrganizationID}); err == nil {
+			t.Fatal("accepted overlapping branches")
+		}
+	}
+}
+
 func TestPurchaseRouting(t *testing.T) {
 	ctx, f := readPurchase(t)
 	branches := f.PublishInput.Design.Branches
@@ -170,7 +188,6 @@ func TestNoImplicitResolution(t *testing.T) {
 		{"participantCount", []Node{role}},
 		{"participantCount", []Node{{Selector: "iam_role", RoleID: 99, Scope: role.Scope, Mode: "all"}}},
 		{"selfApproval", []Node{{Selector: "account", AccountID: 201, Mode: "single"}}},
-		{"duplicateApprover", []Node{b.Nodes[0], {Selector: "account", AccountID: 205, Mode: "single"}}},
 		{"parentDepartment", []Node{{Selector: "parent_department_manager", Mode: "single"}}},
 		{"responsibleUnavailable", []Node{{Selector: "direct_supervisor", Mode: "single"}}},
 	} {
@@ -229,22 +246,25 @@ func TestSupervisorChain(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(path.Nodes, want) || !reflect.DeepEqual(path.CCAccountIDs, []int64{208}) {
 		t.Fatalf("unexpected supervisor chain: %+v, %v", path, err)
 	}
-	for reason, chain := range map[string][]int64{
-		"selfApproval": {201, 206}, "duplicateApprover": {207, 207}, "duplicateParticipant": {207, 208},
-	} {
-		blocked := d
-		blocked.Chain = chain
-		if path, err := Resolve(ctx, blocked, 101, []Branch{b}); contracts.IssueOf(err) == nil || contracts.IssueOf(err).Reason != reason || path.BranchID != "" {
-			t.Fatalf("%s: %+v %v", reason, path, err)
-		}
+	blocked := d
+	blocked.Chain = []int64{201, 206}
+	if path, err := Resolve(ctx, blocked, 101, []Branch{b}); contracts.IssueOf(err) == nil || contracts.IssueOf(err).Reason != "selfApproval" || path.BranchID != "" {
+		t.Fatalf("self-approval: %+v %v", path, err)
+	}
+	overlap := d
+	overlap.Chain = []int64{207, 208}
+	if path, err := Resolve(ctx, overlap, 101, []Branch{b}); err != nil || len(path.Nodes) != 2 ||
+		!reflect.DeepEqual(path.Nodes[1].AccountIDs, path.CCAccountIDs) {
+		t.Fatalf("a supervisor can also receive a copy: %+v %v", path, err)
 	}
 	b.Nodes[0].Levels = 0
 	if issue := contracts.IssueOf(Validate([]Branch{b})); issue == nil || issue.Reason != "supervisorLevels" {
 		t.Fatalf("missing levels: %+v", issue)
 	}
 	b.Nodes[0].Levels = 3
-	if _, err = Resolve(ctx, d, 101, []Branch{b}); contracts.IssueOf(err) == nil || contracts.IssueOf(err).Reason != "supervisorMissing" || contracts.IssueOf(err).Constraint != "3" {
-		t.Fatalf("missing supervisor level: %v", err)
+	want[0].Parts, want[1].Parts = 3, 3
+	if path, err = Resolve(ctx, d, 101, []Branch{b}); err != nil || !reflect.DeepEqual(path.Nodes, want) {
+		t.Fatalf("a missing third level must preserve both verified supervisors: %+v %v", path, err)
 	}
 	b.Nodes[0].Condition = &Rule{Match: "any", Groups: []Group{{Match: "all", Conditions: []Predicate{{Source: "applicant", Op: "in", IDs: []int64{999}}}}}}
 	b.Nodes = append(b.Nodes, Node{Selector: "account", Mode: "single", AccountID: 206})
@@ -253,15 +273,16 @@ func TestSupervisorChain(t *testing.T) {
 	}
 }
 
-func TestUnresolvedCopies(t *testing.T) {
+func TestRepeatedParticipantsKeepTheirTemplatePositions(t *testing.T) {
 	ctx, f := readPurchase(t)
-	for _, id := range []int64{205, 208} {
-		branch := f.PublishInput.Design.Branches[0]
-		branch.CC = append(branch.CC, Copy{Selector: "account", AccountID: id})
-		_, err := Resolve(ctx, f.Directory[0], 101, []Branch{branch})
-		if issue := contracts.IssueOf(err); issue == nil || issue.Reason != "duplicateParticipant" || issue.Field != "cc[1]" {
-			t.Fatalf("duplicate CC %d: %v", id, err)
-		}
+	branch := f.PublishInput.Design.Branches[0]
+	branch.Nodes = []Node{branch.Nodes[0], {Selector: "account", AccountID: 205, Mode: "single"}}
+	branch.CC = append(branch.CC, Copy{Selector: "account", AccountID: 205}, branch.CC[0])
+	path, err := Resolve(ctx, f.Directory[0], 101, []Branch{branch})
+	if err != nil || len(path.Nodes) != 2 || !reflect.DeepEqual(path.Nodes[0].AccountIDs, []int64{205}) ||
+		!reflect.DeepEqual(path.Nodes[1].AccountIDs, []int64{205}) ||
+		!reflect.DeepEqual(path.CCAccountIDs, []int64{208, 205, 208}) {
+		t.Fatalf("lost template approvers or copies: %+v %v", path, err)
 	}
 }
 

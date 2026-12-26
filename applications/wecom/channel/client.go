@@ -25,14 +25,15 @@ var (
 
 // APIError deliberately excludes raw upstream error text and token-bearing URLs.
 type APIError struct {
-	Kind error
-	Code int
+	Kind         error
+	Code         int
+	TokenRequest bool // A token failure can surface from any authenticated operation.
 }
 
 func (e *APIError) Error() string { return fmt.Sprintf("%v (errcode=%d)", e.Kind, e.Code) }
 func (e *APIError) Unwrap() error { return e.Kind }
 
-func apiError(code int) error {
+func apiError(code int, tokenRequest bool) error {
 	var kind error
 	switch code {
 	case 0:
@@ -44,19 +45,15 @@ func apiError(code int) error {
 	default:
 		kind = ErrRejected
 	}
-	return &APIError{kind, code}
+	return &APIError{Kind: kind, Code: code, TokenRequest: tokenRequest}
 }
 
 func (c *Config) ExpireTokens(now time.Time) {
-	if c == nil {
-		return
-	}
-	for _, v := range c.keys {
-		v.tokenMu.Lock()
-		if !now.Before(v.expires) {
-			v.token = ""
-		}
-		v.tokenMu.Unlock()
+	v := c.workspace
+	v.tokenMu.Lock()
+	defer v.tokenMu.Unlock()
+	if !now.Before(v.expires) {
+		v.token = ""
 	}
 }
 
@@ -152,7 +149,7 @@ func (c *Connection) request(ctx context.Context, route string, q url.Values, co
 	if err != nil || len(b) > maxResponse || json.Unmarshal(b, &envelope) != nil || envelope.Code == nil {
 		return failed
 	}
-	if err = apiError(*envelope.Code); err != nil {
+	if err = apiError(*envelope.Code, route == "/gettoken"); err != nil {
 		if route != "/gettoken" && errors.Is(err, ErrCredentials) {
 			c.tokenMu.Lock()
 			if c.token == q.Get("access_token") {

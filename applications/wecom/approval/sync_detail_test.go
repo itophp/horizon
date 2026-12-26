@@ -2,10 +2,36 @@ package approval
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"horizon/applications/wecom/channel"
 )
+
+func TestSyncProjectionRepeatedCopies(t *testing.T) {
+	lookup := func(uid string) int64 { return map[string]int64{"owner": 1, "manager": 2, "copy": 3}[uid] }
+	raw := channel.Detail{Status: 2, Template: "tpl", Applicant: []byte(`{"userid":"owner"}`),
+		Copies: []byte(`[{"userid":"copy"},{"userid":"manager"},{"userid":"copy"}]`),
+		Process: []byte(`{"node_list":[
+			{"node_type":1,"sub_node_list":[{"userid":"manager"}]},
+			{"node_type":2,"sub_node_list":[{"userid":"manager"},{"userid":"copy"}]},
+			{"node_type":2,"sub_node_list":[{"userid":"manager"},{"approver":{"userid":"manager"}}]}
+		]}`)}
+	s := instanceSnapshot{ExternalTemplateID: "tpl"}
+	d, state, err := syncProjection(lookup, raw, s, 1)
+	if err != nil || state != "synced" || !slices.Equal(d.Copies, []int64{3, 2, 3, 2, 2}) {
+		t.Fatalf("repeated copies across both sources: %v %s %v", d.Copies, state, err)
+	}
+	raw.Copies = []byte(`[{"userid":"unknown-a"},{"userid":"unknown-a"}]`)
+	raw.Process = []byte(`{"node_list":[
+		{"node_type":1,"sub_node_list":[{"userid":"manager"}]},
+		{"node_type":2,"sub_node_list":[{"userid":"unknown-a"},{"userid":"unknown-b"}]}
+	]}`)
+	d, state, err = syncProjection(lookup, raw, s, 1)
+	if err != nil || state != "partial" || !slices.Equal(d.Copies, []int64{0, 0, 0}) {
+		t.Fatalf("unmapped recipients must match by external identity: %v %s %v", d.Copies, state, err)
+	}
+}
 
 func TestSyncProjection(t *testing.T) {
 	lookup := func(uid string) int64 { return map[string]int64{"owner": 1, "manager": 2, "copy": 3}[uid] }
