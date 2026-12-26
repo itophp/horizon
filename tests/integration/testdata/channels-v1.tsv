@@ -1,16 +1,23 @@
 # channels-v1. W Web, A both interactive Agent entries, M personal MCP, - hidden. Reviewed fixture, never a grant.
 # ref	tenant-admin	channel-reader	review reason	contract SHA-256
 ai.config.agent.bind@1.0.0	WAM	-	formal_grant	70942d81ada69a1decfd16ed82fe9c73ddd670e6ad40eef22b86688cb4d2585c
-ai.config.agent.publish@1.0.0	WAM	-	formal_grant	8de9cba1317dc898adbea7e4a5d7ffc22a8070cc1c33956b926abc8913486841
-ai.config.read@1.0.0	WAM	-	formal_grant	12bed987baaa108293b5c7892b3e488c0386af9918311f37ca70fc00f634768d
+ai.config.agent.publish@1.0.0	WAM	-	formal_grant	da7488ad8bffdd4fb92407aeb5038d60ff909c6139454fac72eedb61a76c2fc1
+ai.config.read@1.0.0	WAM	-	formal_grant	acbe08db3df096b7654bb23c51fb9d394181379d75e7612d296b5265b41132ca
 ai.config.save@1.0.0	WAM	-	formal_grant	fc2cb651159cc7d7e8908f0d576002c23e534d0ef685c84014c3679d27d757a3
 ai.conversation.delete@1.0.0	WAM	WAM	authenticated_scope	6f49ff8c9c3c485d7a45a40f6d611db6fad836e31ee519622041d5ad6aead416
+ai.job.cancel@1.0.0	W	W	owner_only	8b092e405f50110b1634874cdd535e3d2cfa14b11e257851813c842b42661001
+ai.job.get@1.0.0	W	W	owner_only	7fed895c3f5483077628d7ba5162c7f32042991d3fb6fdf1ee5f5c3b6c2e61c4
+ai.job.list@1.0.0	W	W	owner_only	11105649dc8e537519cd20424aa9fc678efb388062d1a0ebc024e5140400d08f
+ai.job.retry@1.0.0	W	W	owner_only	5cf50dd042b0acb34171e92c42b1d7b1e6139e0cce2480420b6ec90c2879d2f1
+ai.job.start@1.0.0	W	W	owner_only	dac43163f5d22b24767da8fff716e4a89f30ebb03ad8bba63c1ae9e838369c61
 ai.task.cancel@1.0.0	W	W	owner_only	1f78af399ef1af120162b8ffcc057892cfd70a687f1c18b9ab6b481552fd5adb
 ai.task.choose@1.0.0	W	W	owner_only	c22e04df5d19959e758ac826f3a5a1929ffc3bfa38878d0e778c10b40c1893e9
 ai.task.get@1.0.0	WAM	WAM	progress_only	865e33f72462370e532db7e0f38668e7c1f7657ffdd3b358afde47035493bb36
 ai.task.list@1.0.0	WAM	WAM	progress_only	7c6418dad29e485825d9a5a002a8887a91ea3fa7aae27e018402442043f537f1
 ai.task.request@1.0.0	A	A	session_handoff	84f5c249ca3a0510cb72a7c1772d1690712211b6da4596c9656e3ca95767f164
 ai.task.selection.record@1.0.0	-	-	parent_only	efbbc5dfba4f28edca61d72ae83280c89886ab128a67b8ec8fcd53ee8d05a8a6
+ai.team.cancel@1.0.0	W	W	owner_only	15740f0a5e0df39a6d92047a993e0c24e801c021664191b9906a99b1abd12ec9
+ai.team.get@1.0.0	W	W	owner_only	a45261725e96b87b6e2222eedfd9f22a901e657ce7b68375abb234d5e6d58142
 ai.usage.breakdown@1.0.0	WAM	-	formal_grant	4c675a6ffca05eb7f69b361a798632fd775e2b2902cb8369585cd7c4a4045a57
 ai.usage.export@1.0.0	WAM	-	formal_grant	e780b59bad5678f86d2af5fbb234c1f10a5167a48175682f9b0881fbc03adf4d
 ai.usage.get@1.0.0	WAM	-	formal_grant	3bc8fa7a308d0860544a374954b21afcd4a5f2711494f2224dc8a73c24ec2356

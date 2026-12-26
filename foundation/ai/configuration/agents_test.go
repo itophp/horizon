@@ -35,11 +35,11 @@ func TestAgentToolCatalogReturnsEveryEligibleCapabilityWithPermissionGroups(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := result.Data.(map[string]any)["agentToolOptions"].([]map[string]string)
+	options := result.Data.(map[string]any)["agentToolOptions"].([]map[string]any)
 	if len(options) != 35 || options[0]["name"] != "ai.usage.read1" {
 		t.Fatalf("catalog dropped eligible capabilities or returned a write: %+v", options)
 	}
-	if options[0]["application"] != "ai" || options[0]["module"] != "usage" {
+	if options[0]["application"] != "ai" || options[0]["module"] != "usage" || options[0]["write"] != false {
 		t.Fatalf("unexpected permission group: %+v", options[0])
 	}
 }

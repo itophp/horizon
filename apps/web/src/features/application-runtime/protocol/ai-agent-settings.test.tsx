@@ -248,3 +248,179 @@ it("edits existing scene bindings in the separate assignments panel", async () =
     { onError: expect.any(Function) },
   );
 });
+
+it("publishes pinned assignments, prevents dependency cycles and displays the workflow graph", async () => {
+  await changeLanguage("en", false);
+  const user = userEvent.setup();
+  const emit = vi.fn().mockResolvedValue(true);
+  const plan = { ...agent, id: "planning", name: "Plans", version: 3 };
+  const team = {
+    ...agent,
+    id: "team",
+    name: "Team",
+    collaboration: "dynamic",
+    subAgents: [{ ref: "planning@3", description: "Plan" }],
+  };
+  const agents = [agent, plan, team];
+  vi.mocked(runtimeRead).mockResolvedValue({
+    agentOptions: agents.map((a) => ({
+      ref: a.id + "@" + a.version,
+      name: a.name,
+      version: a.version,
+    })),
+  });
+  mount(
+    <AIAgentSettings
+      props={{ canPublish: true }}
+      readOnly={false}
+      emit={emit}
+      data={{ entries: [], revision: 7, agents }}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "New Agent" }));
+  await user.type(screen.getByLabelText("Agent name"), "Lead");
+  await user.type(screen.getByLabelText("Instructions"), "Combine evidence");
+  await user.click(screen.getByRole("radio", { name: "Workflow" }));
+  await user.click(screen.getByRole("button", { name: "Publish version" }));
+  expect(
+    screen.getByText("Add at least one published specialist."),
+  ).toBeVisible();
+  expect(emit).not.toHaveBeenCalled();
+  const choose = async (name: string) => {
+    await user.click(
+      screen.getByRole("combobox", { name: "Add a specialist" }),
+    );
+    const choice = await screen.findByRole("option", { name });
+    expect(
+      screen.queryByRole("option", { name: /Team ·/ }),
+    ).not.toBeInTheDocument();
+    await user.click(choice);
+  };
+  await choose("Plans · Version 3");
+  await user.type(screen.getByLabelText("Assignment"), "Collect milestones");
+  await choose("Review Agent · Version 1");
+  const review = within(
+    screen.getByRole("region", { name: "Review Agent · Version 1" }),
+  );
+  await user.type(review.getByLabelText("Assignment"), "Check risks");
+  await user.click(review.getByRole("checkbox", { name: "Plans · Version 3" }));
+  expect(
+    screen.getByRole("checkbox", { name: "Review Agent · Version 1" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  expect(
+    screen.getByRole("button", { name: "Remove Plans · Version 3" }),
+  ).toBeDisabled();
+  const graph = within(screen.getByRole("region", { name: "Dependencies" }));
+  expect(
+    graph.getByText("Plans · Version 3 precedes Review Agent · Version 1"),
+  ).toBeInTheDocument();
+  await user.type(
+    screen.getByLabelText("Team token budget (optional)"),
+    "8000",
+  );
+  await user.click(screen.getByRole("button", { name: "Publish version" }));
+  expect(emit).toHaveBeenCalledExactlyOnceWith(
+    "publish",
+    expect.objectContaining({
+      collaboration: "workflow",
+      tokenBudget: 8000,
+      baseRevision: 7,
+      subAgents: [
+        { ref: "planning@3", description: "Collect milestones" },
+        {
+          ref: "agent-generated@1",
+          description: "Check risks",
+          dependsOn: ["planning@3"],
+        },
+      ],
+    }),
+    { onError: expect.any(Function) },
+  );
+});
+
+it("keeps only explicit workbench requests and removes workflow dependencies on a mode switch", async () => {
+  await changeLanguage("en", false);
+  const user = userEvent.setup();
+  const emit = vi.fn().mockResolvedValue(true);
+  const tools = ["notification.send@1.0.0", "project.task.list@1.0.0"];
+  const versions = [
+    { ...agent, tools },
+    {
+      ...agent,
+      id: "plans",
+      name: "Plans",
+      tools: ["project.task.list@1.0.0"],
+    },
+    {
+      ...agent,
+      id: "lead",
+      name: "Lead",
+      tools,
+      collaboration: "workflow",
+      subAgents: [
+        { ref: "plans@1", description: "Check plans" },
+        {
+          ref: "agent-generated@1",
+          description: "Review",
+          dependsOn: ["plans@1"],
+        },
+      ],
+    },
+  ];
+  vi.mocked(runtimeRead).mockResolvedValue({
+    agentToolOptions: ["notification.send", "project.task.list"].map(
+      (name) => ({
+        name,
+        version: "1.0.0",
+        title: name,
+        application: name.split(".")[0],
+        applicationLabelKey: "",
+        module: "task",
+        write: name === "notification.send",
+      }),
+    ),
+    agentToolLimit: 256,
+  });
+  mount(
+    <AIAgentSettings
+      props={{ canPublish: true }}
+      readOnly={false}
+      emit={emit}
+      data={{ entries: [], revision: 9, agents: versions }}
+    />,
+  );
+  const lead = within(screen.getByRole("row", { name: /Lead/ }));
+  await user.click(lead.getByRole("button", { name: "Actions" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Publish new version" }),
+  );
+  await user.click(screen.getByRole("radio", { name: "On demand" }));
+  const plans = within(
+    screen.getByRole("region", { name: "Plans · Version 1" }),
+  );
+  expect(
+    plans.getByRole("checkbox", { name: "Allow confirmed workbench writes" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  expect(
+    screen.queryByRole("region", { name: "Dependencies" }),
+  ).not.toBeInTheDocument();
+  const review = within(
+    screen.getByRole("region", { name: "Review Agent · Version 1" }),
+  );
+  await user.click(
+    review.getByRole("checkbox", { name: "Allow confirmed workbench writes" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Publish version" }));
+  expect(emit).toHaveBeenCalledExactlyOnceWith(
+    "publish",
+    expect.objectContaining({
+      id: "lead",
+      collaboration: "dynamic",
+      subAgents: [
+        { ref: "plans@1", description: "Check plans" },
+        { ref: "agent-generated@1", description: "Review", allowWrites: true },
+      ],
+    }),
+    { onError: expect.any(Function) },
+  );
+});

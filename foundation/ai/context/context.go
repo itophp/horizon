@@ -76,6 +76,9 @@ type EntityContext struct {
 
 // Context is the assembled context for one run.
 type Context struct {
+	Collaboration      string
+	TeamModels         map[string]string
+	TeamAuthority      string
 	OmitWorkspace      bool
 	AgentRef           string
 	ModelConfiguration string
@@ -107,15 +110,21 @@ type EventContext struct {
 // JSON is the redacted projection persisted with the run.
 func (c Context) JSON() json.RawMessage {
 	document := struct {
-		Page               Page     `json:"page"`
-		Department         int64    `json:"departmentId"`
-		Admin              bool     `json:"admin"`
-		Permissions        []string `json:"permissions"`
-		AgentRef           string   `json:"agentRef,omitempty"`
-		ModelConfiguration string   `json:"modelConfiguration,omitempty"`
-		ModelProfile       string   `json:"modelProfile,omitempty"`
-		PolicyVersion      int      `json:"policyVersion,omitempty"`
+		Collaboration      string            `json:"collaboration,omitempty"`
+		TeamModels         map[string]string `json:"teamModels,omitempty"`
+		TeamAuthority      string            `json:"teamAuthority,omitempty"`
+		Page               Page              `json:"page"`
+		Department         int64             `json:"departmentId"`
+		Admin              bool              `json:"admin"`
+		Permissions        []string          `json:"permissions"`
+		AgentRef           string            `json:"agentRef,omitempty"`
+		ModelConfiguration string            `json:"modelConfiguration,omitempty"`
+		ModelProfile       string            `json:"modelProfile,omitempty"`
+		PolicyVersion      int               `json:"policyVersion,omitempty"`
 	}{Page: c.Page, Department: c.DepartmentID, Admin: c.Admin, Permissions: c.Permissions, AgentRef: c.AgentRef, ModelConfiguration: c.ModelConfiguration, ModelProfile: c.ModelProfile}
+	document.Collaboration = c.Collaboration
+	document.TeamModels = c.TeamModels
+	document.TeamAuthority = c.TeamAuthority
 	if c.Event != nil {
 		document.PolicyVersion = c.Event.PolicyVersion
 	}

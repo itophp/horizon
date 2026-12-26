@@ -67,15 +67,16 @@ type StatusResponseBody struct {
 // RunResponseBody is the type of the "ai" service "run" endpoint HTTP response
 // body.
 type RunResponseBody struct {
-	ID                 int64  `form:"id" json:"id" xml:"id"`
-	Question           string `form:"question" json:"question" xml:"question"`
-	Answer             string `form:"answer" json:"answer" xml:"answer"`
-	Status             string `form:"status" json:"status" xml:"status"`
-	Agent              string `form:"agent" json:"agent" xml:"agent"`
-	Model              string `form:"model" json:"model" xml:"model"`
-	InstructionVersion string `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
-	Origin             string `form:"origin" json:"origin" xml:"origin"`
-	ErrorCode          string `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Collaboration      *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
+	ID                 int64   `form:"id" json:"id" xml:"id"`
+	Question           string  `form:"question" json:"question" xml:"question"`
+	Answer             string  `form:"answer" json:"answer" xml:"answer"`
+	Status             string  `form:"status" json:"status" xml:"status"`
+	Agent              string  `form:"agent" json:"agent" xml:"agent"`
+	Model              string  `form:"model" json:"model" xml:"model"`
+	InstructionVersion string  `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
+	Origin             string  `form:"origin" json:"origin" xml:"origin"`
+	ErrorCode          string  `form:"errorCode" json:"errorCode" xml:"errorCode"`
 	// Public failure reason retained with a failed or cancelled run.
 	Issue            *ValidationIssue        `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 	ToolCalls        int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
@@ -134,15 +135,16 @@ type RunEventsResponseBody struct {
 // RunDetailResponseBody is the type of the "ai" service "runDetail" endpoint
 // HTTP response body.
 type RunDetailResponseBody struct {
-	ID                 int64  `form:"id" json:"id" xml:"id"`
-	Question           string `form:"question" json:"question" xml:"question"`
-	Answer             string `form:"answer" json:"answer" xml:"answer"`
-	Status             string `form:"status" json:"status" xml:"status"`
-	Agent              string `form:"agent" json:"agent" xml:"agent"`
-	Model              string `form:"model" json:"model" xml:"model"`
-	InstructionVersion string `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
-	Origin             string `form:"origin" json:"origin" xml:"origin"`
-	ErrorCode          string `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Collaboration      *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
+	ID                 int64   `form:"id" json:"id" xml:"id"`
+	Question           string  `form:"question" json:"question" xml:"question"`
+	Answer             string  `form:"answer" json:"answer" xml:"answer"`
+	Status             string  `form:"status" json:"status" xml:"status"`
+	Agent              string  `form:"agent" json:"agent" xml:"agent"`
+	Model              string  `form:"model" json:"model" xml:"model"`
+	InstructionVersion string  `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
+	Origin             string  `form:"origin" json:"origin" xml:"origin"`
+	ErrorCode          string  `form:"errorCode" json:"errorCode" xml:"errorCode"`
 	// Public failure reason retained with a failed or cancelled run.
 	Issue            *ValidationIssue        `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 	ToolCalls        int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
@@ -621,9 +623,10 @@ type UpdateConversationInternalResponseBody struct {
 
 // AIWorkbenchAgentResponseBody is used to define fields on response body types.
 type AIWorkbenchAgentResponseBody struct {
-	Ref     string `form:"ref" json:"ref" xml:"ref"`
-	Name    string `form:"name" json:"name" xml:"name"`
-	Version int    `form:"version" json:"version" xml:"version"`
+	Collaboration *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
+	Ref           string  `form:"ref" json:"ref" xml:"ref"`
+	Name          string  `form:"name" json:"name" xml:"name"`
+	Version       int     `form:"version" json:"version" xml:"version"`
 }
 
 // ValidationIssue is used to define fields on response body types.
@@ -656,15 +659,16 @@ type CapabilityInvocation struct {
 
 // AIRun is used to define fields on response body types.
 type AIRun struct {
-	ID                 int64  `form:"id" json:"id" xml:"id"`
-	Question           string `form:"question" json:"question" xml:"question"`
-	Answer             string `form:"answer" json:"answer" xml:"answer"`
-	Status             string `form:"status" json:"status" xml:"status"`
-	Agent              string `form:"agent" json:"agent" xml:"agent"`
-	Model              string `form:"model" json:"model" xml:"model"`
-	InstructionVersion string `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
-	Origin             string `form:"origin" json:"origin" xml:"origin"`
-	ErrorCode          string `form:"errorCode" json:"errorCode" xml:"errorCode"`
+	Collaboration      *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
+	ID                 int64   `form:"id" json:"id" xml:"id"`
+	Question           string  `form:"question" json:"question" xml:"question"`
+	Answer             string  `form:"answer" json:"answer" xml:"answer"`
+	Status             string  `form:"status" json:"status" xml:"status"`
+	Agent              string  `form:"agent" json:"agent" xml:"agent"`
+	Model              string  `form:"model" json:"model" xml:"model"`
+	InstructionVersion string  `form:"instructionVersion" json:"instructionVersion" xml:"instructionVersion"`
+	Origin             string  `form:"origin" json:"origin" xml:"origin"`
+	ErrorCode          string  `form:"errorCode" json:"errorCode" xml:"errorCode"`
 	// Public failure reason retained with a failed or cancelled run.
 	Issue            *ValidationIssue        `form:"issue,omitempty" json:"issue,omitempty" xml:"issue,omitempty"`
 	ToolCalls        int                     `form:"toolCalls" json:"toolCalls" xml:"toolCalls"`
@@ -745,6 +749,7 @@ func NewStatusResponseBody(res *ai.AIStatus) *StatusResponseBody {
 // "run" endpoint of the "ai" service.
 func NewRunResponseBody(res *ai.AIRun) *RunResponseBody {
 	body := &RunResponseBody{
+		Collaboration:      res.Collaboration,
 		ID:                 res.ID,
 		Question:           res.Question,
 		Answer:             res.Answer,
@@ -856,6 +861,7 @@ func NewRunEventsResponseBody(res *ai.AIRunEvent) *RunEventsResponseBody {
 // the "runDetail" endpoint of the "ai" service.
 func NewRunDetailResponseBody(res *ai.AIRun) *RunDetailResponseBody {
 	body := &RunDetailResponseBody{
+		Collaboration:      res.Collaboration,
 		ID:                 res.ID,
 		Question:           res.Question,
 		Answer:             res.Answer,

@@ -5,11 +5,13 @@
  * Application infrastructure and technical demonstrations
  * OpenAPI spec version: 0.0.1
  */
+import type { AIWorkbenchAgentCollaboration } from "./aIWorkbenchAgentCollaboration";
 
 /**
  * Latest published version of a workbench Agent in the caller's tenant.
  */
 export interface AIWorkbenchAgent {
+  collaboration?: AIWorkbenchAgentCollaboration;
   name: string;
   /** @maxLength 75 */
   ref: string;

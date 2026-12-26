@@ -1559,9 +1559,10 @@ func EncodeUpdateConversationError(encoder func(context.Context, http.ResponseWr
 // type *AIWorkbenchAgentResponseBody from a value of type *ai.AIWorkbenchAgent.
 func marshalAiAIWorkbenchAgentToAIWorkbenchAgentResponseBody(v *ai.AIWorkbenchAgent) *AIWorkbenchAgentResponseBody {
 	res := &AIWorkbenchAgentResponseBody{
-		Ref:     v.Ref,
-		Name:    v.Name,
-		Version: v.Version,
+		Collaboration: v.Collaboration,
+		Ref:           v.Ref,
+		Name:          v.Name,
+		Version:       v.Version,
 	}
 
 	return res
@@ -1641,6 +1642,7 @@ func marshalAiCapabilityInvocationToCapabilityInvocation(v *ai.CapabilityInvocat
 // *ai.AIRun.
 func marshalAiAIRunToAIRun(v *ai.AIRun) *AIRun {
 	res := &AIRun{
+		Collaboration:      v.Collaboration,
 		ID:                 v.ID,
 		Question:           v.Question,
 		Answer:             v.Answer,

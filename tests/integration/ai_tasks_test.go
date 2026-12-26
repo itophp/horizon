@@ -211,7 +211,7 @@ func TestAITaskUpgradeAndRetention(t *testing.T) {
 	handler, pool, root := iamFixture(t)
 	// Recreate the previous schema in this fixture's private search path.
 	// An old turn has no verified task principal and cannot be backfilled.
-	if _, err := pool.Exec(ctx, `DROP VIEW ai_task_inbox,ai_task_owners,ai_task_approvals,ai_task_workflows;
+	if _, err := pool.Exec(ctx, `DROP VIEW ai_workbench_scopes,ai_team_scopes,ai_task_inbox,ai_task_owners,ai_task_approvals,ai_task_workflows;
 		DROP TABLE ai_task_waits,ai_task_turns`); err != nil {
 		t.Fatal(err)
 	}

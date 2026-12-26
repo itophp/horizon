@@ -1441,6 +1441,50 @@ export const aiTaskChoose = (input: Tasks.AiTaskChooseInput, key: string) =>
 export const aiTaskCancel = (input: Tasks.AiTaskCancelInput, key: string) =>
   invoke<Tasks.AiTaskCancelOutput>("ai.task.cancel", input, key);
 
+function teamReceipt<T>(result: CapabilityResult): T {
+  if (result.status === "awaiting_approval")
+    throw new ApiError("approval_required", 409);
+  return result.data as T;
+}
+
+export const aiTeamGet = (input: Tasks.AiTeamGetInput, signal?: AbortSignal) =>
+  runtimeRead(
+    "ai.team.get",
+    input,
+    signal,
+    "1.0.0",
+  ) as Promise<Tasks.AiTeamGetOutput>;
+export const aiTeamCancel = (input: Tasks.AiTeamCancelInput, key: string) =>
+  runtimeSave("ai.team.cancel", input, key).then(
+    teamReceipt<Tasks.AiTeamCancelOutput>,
+  );
+export const aiJobStart = (input: Tasks.AiJobStartInput, key: string) =>
+  runtimeSave("ai.job.start", input, key).then(
+    teamReceipt<Tasks.AiJobStartOutput>,
+  );
+export const aiJobList = (input: Tasks.AiJobListInput, signal?: AbortSignal) =>
+  runtimeRead(
+    "ai.job.list",
+    input,
+    signal,
+    "1.0.0",
+  ) as Promise<Tasks.AiJobListOutput>;
+export const aiJobGet = (input: Tasks.AiJobGetInput, signal?: AbortSignal) =>
+  runtimeRead(
+    "ai.job.get",
+    input,
+    signal,
+    "1.0.0",
+  ) as Promise<Tasks.AiJobGetOutput>;
+export const aiJobCancel = (input: Tasks.AiJobCancelInput, key: string) =>
+  runtimeSave("ai.job.cancel", input, key).then(
+    teamReceipt<Tasks.AiJobCancelOutput>,
+  );
+export const aiJobRetry = (input: Tasks.AiJobRetryInput, key: string) =>
+  runtimeSave("ai.job.retry", input, key).then(
+    teamReceipt<Tasks.AiJobRetryOutput>,
+  );
+
 export const aiDeleteConversation = (sessionId: string) =>
   invoke<Record<string, never>>("ai.conversation.delete", { sessionId });
 

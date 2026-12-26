@@ -153,6 +153,34 @@
     "forbidden": "禁止智能体执行"
   },
   "definitions": {
+    "ai_team_get": {
+      "title": "查看团队进度",
+      "description": "查看当前身份下团队的运行进度、结果与 Token 用量。"
+    },
+    "ai_team_cancel": {
+      "title": "停止子任务",
+      "description": "在子 Agent 提交审批前停止正在运行的任务。"
+    },
+    "ai_job_start": {
+      "title": "提交后台作业",
+      "description": "在当前会话中以只读方式运行已发布的 Agent 团队。"
+    },
+    "ai_job_list": {
+      "title": "查看后台作业列表",
+      "description": "查看当前身份下本人发起的后台作业。"
+    },
+    "ai_job_get": {
+      "title": "查看后台作业详情",
+      "description": "查看后台作业的问题、状态与结果。"
+    },
+    "ai_job_cancel": {
+      "title": "取消后台作业",
+      "description": "停止排队中或执行中的作业和相关子任务。"
+    },
+    "ai_job_retry": {
+      "title": "重试后台作业",
+      "description": "用原团队版本重新运行已失败的作业。"
+    },
     "ai_task_list": {
       "title": "查看我的待办",
       "description": "查看当前身份的交接任务与执行进度。"

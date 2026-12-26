@@ -2,6 +2,7 @@ package usage
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"testing"
@@ -36,6 +37,39 @@ func TestUsageStreamStoresOneTerminalRecord(t *testing.T) {
 	}
 	if count != 1 || b.String() != stream {
 		t.Fatalf("records=%d; payload changed=%t", count, b.String() != stream)
+	}
+}
+
+func TestUsageChatDecoderClosesWithoutEOF(t *testing.T) {
+	for _, tc := range []struct {
+		name, payload, want string
+	}{
+		{"complete", `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"total_tokens":12}}`, "succeeded"},
+		{"provider error", `{"error":{"type":"upstream"}}`, "failed"},
+		{"truncated", `{"choices":[{`, "incomplete"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var status string
+			body := &usageBody{ReadCloser: io.NopCloser(strings.NewReader(tc.payload)), ctx: t.Context(), statusCode: 200, finish: func(s string, _ int, c counters) {
+				status = s
+				if tc.want == "succeeded" && (!c.total.Valid || c.total.Int64 != 12) {
+					t.Error("missing reported tokens")
+				}
+			}}
+			if tc.want == "incomplete" {
+				if _, err := body.Read(make([]byte, len(tc.payload))); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := json.NewDecoder(body).Decode(&json.RawMessage{}); err != nil {
+				t.Fatal(err)
+			}
+			if err := body.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if status != tc.want {
+				t.Fatalf("status = %q, want %q", status, tc.want)
+			}
+		})
 	}
 }
 

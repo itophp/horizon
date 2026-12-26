@@ -18,6 +18,7 @@ import (
 // TaskModule binds the declaration catalog and dispatcher once at startup.
 // Task receipts never supply authority to a subsequent run.
 type TaskModule struct {
+	Service *Service
 	Core    *governance.Core
 	Catalog *registry.Registry
 	Gateway *gateway.Gateway
@@ -107,7 +108,9 @@ func (m *TaskModule) Entries() []registry.Entry {
 		"ai.task.cancelled", contracts.OriginHumanUI, contracts.Object(map[string]*contracts.Schema{"runId": id, "revision": id}, "runId", "revision"), contracts.Handler{ExecuteTx: m.cancel})
 	cancel.Definition.Entity = taskTurn
 	cancel.Definition.Entities = []string{taskTurn, taskWait}
-	return []registry.Entry{list, get, request, choose, record, cancel}
+	entries := []registry.Entry{list, get, request, choose, record, cancel}
+	entries = append(entries, m.jobEntries()...)
+	return append(entries, m.teamEntries()...)
 }
 
 func taskOwner(ctx context.Context) (*identity.Principal, error) {

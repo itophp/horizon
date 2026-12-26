@@ -264,11 +264,14 @@ func (b *usageBody) parse(payload []byte) {
 		return
 	}
 	var envelope struct {
-		Usage    *providerUsage  `json:"usage"`
-		Type     string          `json:"type"`
-		Model    string          `json:"model"`
-		Status   string          `json:"status"`
-		Error    json.RawMessage `json:"error"`
+		Usage   *providerUsage  `json:"usage"`
+		Type    string          `json:"type"`
+		Model   string          `json:"model"`
+		Status  string          `json:"status"`
+		Error   json.RawMessage `json:"error"`
+		Choices []struct {
+			FinishReason string `json:"finish_reason"`
+		} `json:"choices"`
 		Response *struct {
 			Usage *providerUsage `json:"usage"`
 			Model string         `json:"model"`
@@ -284,6 +287,11 @@ func (b *usageBody) parse(payload []byte) {
 		b.model = envelope.Response.Model
 	}
 	if envelope.Type == "response.completed" {
+		b.done = true
+	}
+	// A chat SDK can decode a complete JSON value and close a chunked body
+	// before reading EOF. A streaming choice still needs its terminal event.
+	if !b.stream && len(envelope.Choices) > 0 && envelope.Choices[0].FinishReason != "" {
 		b.done = true
 	}
 	if envelope.Type == "response.failed" || envelope.Type == "error" || envelope.Status == "failed" || (len(envelope.Error) > 0 && !bytes.Equal(envelope.Error, []byte("null"))) {

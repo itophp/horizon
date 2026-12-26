@@ -31,6 +31,7 @@ import { formatMoment } from "@/lib/capability";
 import { RunFailure, RunStatusBadge, RunTrace } from "./shared";
 import type { Turn } from "./use-workbench";
 import { RunProgress } from "./run-progress";
+import { TeamTrace } from "./team-trace";
 import { MessageAttachment } from "./message-attachment";
 import { RestoredMessageAttachment } from "./restored-message-attachment";
 import { AIRecordCards } from "./record-cards";
@@ -48,6 +49,7 @@ export function ChatFeed({
   onSuggestion,
   onContinuation,
   approval,
+  active = true,
 }: {
   messages: Turn[];
   busy: boolean;
@@ -55,6 +57,7 @@ export function ChatFeed({
   onSuggestion: (value: string) => void;
   onContinuation?: (run: AIRun) => void;
   approval?: { invocationId: string; card: ReactNode };
+  active?: boolean;
 }) {
   const { t, i18n } = useTranslation("ai");
   return (
@@ -119,6 +122,19 @@ export function ChatFeed({
                           : "workbench.assistant",
                       )}
                     </span>
+                    {active &&
+                      turn.role === "assistant" &&
+                      turn.run?.collaboration && (
+                        <TeamTrace
+                          runId={turn.run.id}
+                          status={turn.run.status}
+                          defaultOpen={
+                            index === messages.length - 1 ||
+                            turn.run.status === "running" ||
+                            turn.run.status === "awaiting_approval"
+                          }
+                        />
+                      )}
                     {turn.role === "assistant" &&
                       (turn.run &&
                       turn.run.status !== "running" &&

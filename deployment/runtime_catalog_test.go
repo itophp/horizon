@@ -30,6 +30,13 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"ai.task.cancel@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
 		"ai.task.selection.record@1.0.0": {[]contracts.Origin{contracts.OriginCapability}, false},
 	}
+	// Team progress and scheduling belong to the signed-in workbench.
+	// No business tool can enqueue a new model run or cancel a peer.
+	teamControls := map[string]bool{
+		"ai.team.get@1.0.0": true, "ai.team.cancel@1.0.0": false,
+		"ai.job.start@1.0.0": false, "ai.job.get@1.0.0": true, "ai.job.list@1.0.0": true,
+		"ai.job.retry@1.0.0": false, "ai.job.cancel@1.0.0": false,
+	}
 	// Authoring controls transport an intent or prove the original candidate.
 	// Neither can be used to perform a business action or to publish a design.
 	design := map[string]contracts.Origin{
@@ -49,6 +56,16 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 				t.Errorf("unreviewed or changed authoring control %s", d.Key())
 			}
 			delete(design, d.Key())
+			continue
+		}
+		if strings.HasPrefix(d.Name, "ai.job.") || strings.HasPrefix(d.Name, "ai.team.") {
+			read, ok := teamControls[d.Key()]
+			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read ||
+				!slices.Equal(d.Tags, []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired}) {
+				t.Errorf("unexpected team control policy for %s", d.Key())
+			}
+			delete(teamControls, d.Key())
 			continue
 		}
 		if strings.HasPrefix(d.Name, "ai.task.") {
@@ -83,6 +100,9 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 				t.Errorf("%s exposes different business actions through the page and %s", d.Name, origin)
 			}
 		}
+	}
+	for ref := range teamControls {
+		t.Errorf("missing team control %s", ref)
 	}
 	for ref := range handoffs {
 		t.Errorf("missing handoff control %s", ref)

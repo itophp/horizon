@@ -91,6 +91,7 @@
     "docs/agent-workflow.md",
     "docs/agent-capability-discovery.md",
     "docs/agent-task-handoff-design.md",
+    "docs/agent-teams.md",
     "docs/agent-task-evaluation-design.md",
     "docs/ai-native-p1-p2-implementation.md",
     "docs/testing.md",

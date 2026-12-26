@@ -54,7 +54,11 @@ func (a *aiAdapter) Status(ctx context.Context, _ *genai.StatusPayload) (*genai.
 	}
 	agents := make([]*genai.AIWorkbenchAgent, 0, len(status.Agents))
 	for _, agent := range status.Agents {
-		agents = append(agents, &genai.AIWorkbenchAgent{Ref: agent.Ref, Name: agent.Name, Version: agent.Version})
+		option := &genai.AIWorkbenchAgent{Ref: agent.Ref, Name: agent.Name, Version: agent.Version}
+		if agent.Collaboration != "" {
+			option.Collaboration = &agent.Collaboration
+		}
+		agents = append(agents, option)
 	}
 	return &genai.AIStatus{
 		Agents:  agents,
@@ -195,6 +199,10 @@ func aiRunProjection(run *harness.Run) *genai.AIRun {
 		CorrelationID: run.CorrelationID, CausationID: run.CausationID,
 		TriggerDepth: run.TriggerDepth, TriggerPolicy: run.TriggerPolicy, EventID: run.EventID,
 		CreatedAt: stamp(run.CreatedAt), FinishedAt: stamp(run.FinishedAt), Invocations: invocations,
+	}
+	var info struct{ Collaboration string }
+	if json.Unmarshal(run.Context, &info) == nil && info.Collaboration != "" {
+		projection.Collaboration = &info.Collaboration
 	}
 	if run.HasAttachment {
 		projection.HasAttachment = &run.HasAttachment

@@ -38,6 +38,9 @@ export function useAiKey(...parts: (string | number)[]) {
     session.tenantId,
     session.account.id,
     session.identityBindingId,
+    session.actingOrganizationId ?? 0,
+    session.portal ?? "",
+    session.authorizationVersion ?? "",
     ...parts,
   ] as const;
 }

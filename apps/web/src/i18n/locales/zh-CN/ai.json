@@ -1,4 +1,46 @@
 {
+  "team": {
+    "total": "所示任务已报告用量合计 {{tokens}} Token",
+    "limitations": "未覆盖范围",
+    "evidence_one": "引用了 {{count}} 份回执",
+    "evidence_other": "引用了 {{count}} 份回执",
+    "lead": "主 Agent",
+    "inspect": "团队进度",
+    "dependencyFailed": "前置任务未成功完成，当前子任务无法继续。",
+    "option": "{{name}} · 团队",
+    "title_one": "团队进度 · {{count}} 个子任务",
+    "title_other": "团队进度 · {{count}} 个子任务",
+    "after": "前置任务为{{names}}",
+    "usage": "输入 {{prompt}} / 输出 {{completion}} Token · {{duration}} 毫秒",
+    "mode": {
+      "dynamic": "主 Agent 按需分派子任务",
+      "workflow": "子 Agent 按已发布的流程执行"
+    },
+    "cancel": "停止",
+    "cancelNamed": "停止 {{name}}"
+  },
+  "jobs": {
+    "title": "后台作业",
+    "help": "团队在后台以只读方式运行。离开页面后仍会继续执行，可稍后查看结果。",
+    "noAttachments": "请移除附件再提交后台作业。",
+    "submit": "后台运行 · 只读",
+    "submitting": "正在提交…",
+    "accepted": "已提交后台作业。",
+    "view": "查看作业",
+    "all": "全部后台作业",
+    "updated": "更新于 {{time}} · 已尝试 {{attempts}} 次",
+    "empty": "暂无后台作业。",
+    "cancel": "取消作业",
+    "confirmCancel": "要停止此作业和所有正在执行的子任务吗？",
+    "retry": "重试作业",
+    "state": {
+      "queued": "排队中",
+      "running": "运行中",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "completed": "已完成"
+    }
+  },
   "handoff": {
     "title": "我的待办",
     "workbench": "返回工作台",

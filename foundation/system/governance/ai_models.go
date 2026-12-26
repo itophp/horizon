@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 )
 
 type AIModelUse string
@@ -147,6 +148,35 @@ func (c *Core) ResolveAgentModel(ctx context.Context, p *identity.Principal, use
 		return AIModel{}, err
 	}
 	return c.resolveAIModelProfile(p.TenantID, snapshot.Values(), use, profile)
+}
+
+// ResolveTeamModelsTx resolves all distinct profiles from one tenant snapshot
+// while queuing a team. Callers persist only the public configuration digest.
+func (c *Core) ResolveTeamModelsTx(ctx context.Context, q *dbgen.Queries, tenant string, profiles []string) (map[string]AIModel, error) {
+	snapshot, err := LoadAIConfiguration(ctx, q, tenant)
+	if err != nil {
+		return nil, err
+	}
+	values := snapshot.Values()
+	models := make(map[string]AIModel)
+	for _, profile := range profiles {
+		if _, found := models[profile]; found {
+			continue
+		}
+		ref := profile
+		if ref == "" {
+			ref = selectedAIModel(values, ModelWorkspace)
+		}
+		cfg, err := c.resolveAIModelProfile(tenant, values, ModelWorkspace, ref)
+		if err != nil {
+			return nil, err
+		}
+		if !cfg.Enabled || !cfg.Configured() {
+			return nil, Problem("unavailable")
+		}
+		models[profile] = cfg
+	}
+	return models, nil
 }
 
 func aiModelValue(values map[string]Value, key string) string {

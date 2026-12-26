@@ -67,6 +67,7 @@ type StatusResponseBody struct {
 // RunResponseBody is the type of the "ai" service "run" endpoint HTTP response
 // body.
 type RunResponseBody struct {
+	Collaboration      *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
 	ID                 *int64  `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	Question           *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	Answer             *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
@@ -126,6 +127,7 @@ type RunEventsResponseBody struct {
 // RunDetailResponseBody is the type of the "ai" service "runDetail" endpoint
 // HTTP response body.
 type RunDetailResponseBody struct {
+	Collaboration      *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
 	ID                 *int64  `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	Question           *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	Answer             *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
@@ -613,9 +615,10 @@ type UpdateConversationInternalResponseBody struct {
 
 // AIWorkbenchAgentResponseBody is used to define fields on response body types.
 type AIWorkbenchAgentResponseBody struct {
-	Ref     *string `form:"ref,omitempty" json:"ref,omitempty" xml:"ref,omitempty"`
-	Name    *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	Version *int    `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	Collaboration *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
+	Ref           *string `form:"ref,omitempty" json:"ref,omitempty" xml:"ref,omitempty"`
+	Name          *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	Version       *int    `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // ValidationIssue is used to define fields on response body types.
@@ -648,6 +651,7 @@ type CapabilityInvocation struct {
 
 // AIRun is used to define fields on response body types.
 type AIRun struct {
+	Collaboration      *string `form:"collaboration,omitempty" json:"collaboration,omitempty" xml:"collaboration,omitempty"`
 	ID                 *int64  `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	Question           *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	Answer             *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
@@ -855,6 +859,7 @@ func NewStatusInternal(body *StatusInternalResponseBody) *ai.IAMProblem {
 // "Created" response.
 func NewRunAIRunCreated(body *RunResponseBody) *ai.AIRun {
 	v := &ai.AIRun{
+		Collaboration:      body.Collaboration,
 		ID:                 *body.ID,
 		Question:           *body.Question,
 		Answer:             *body.Answer,
@@ -1351,6 +1356,7 @@ func NewRunEventsInternal(body *RunEventsInternalResponseBody) *ai.IAMProblem {
 // HTTP "OK" response.
 func NewRunDetailAIRunOK(body *RunDetailResponseBody) *ai.AIRun {
 	v := &ai.AIRun{
+		Collaboration:      body.Collaboration,
 		ID:                 *body.ID,
 		Question:           *body.Question,
 		Answer:             *body.Answer,
@@ -1850,6 +1856,11 @@ func ValidateRunResponseBody(body *RunResponseBody) (err error) {
 	if body.Invocations == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("invocations", "body"))
 	}
+	if body.Collaboration != nil {
+		if !(*body.Collaboration == "dynamic" || *body.Collaboration == "workflow") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.collaboration", *body.Collaboration, []any{"dynamic", "workflow"}))
+		}
+	}
 	if body.Status != nil {
 		if !(*body.Status == "running" || *body.Status == "completed" || *body.Status == "awaiting_approval" || *body.Status == "failed" || *body.Status == "cancelled") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"running", "completed", "awaiting_approval", "failed", "cancelled"}))
@@ -2011,6 +2022,11 @@ func ValidateRunDetailResponseBody(body *RunDetailResponseBody) (err error) {
 	}
 	if body.Invocations == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("invocations", "body"))
+	}
+	if body.Collaboration != nil {
+		if !(*body.Collaboration == "dynamic" || *body.Collaboration == "workflow") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.collaboration", *body.Collaboration, []any{"dynamic", "workflow"}))
+		}
 	}
 	if body.Status != nil {
 		if !(*body.Status == "running" || *body.Status == "completed" || *body.Status == "awaiting_approval" || *body.Status == "failed" || *body.Status == "cancelled") {
@@ -2963,6 +2979,11 @@ func ValidateAIWorkbenchAgentResponseBody(body *AIWorkbenchAgentResponseBody) (e
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
+	if body.Collaboration != nil {
+		if !(*body.Collaboration == "dynamic" || *body.Collaboration == "workflow") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.collaboration", *body.Collaboration, []any{"dynamic", "workflow"}))
+		}
+	}
 	if body.Ref != nil {
 		if utf8.RuneCountInString(*body.Ref) > 75 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ref", *body.Ref, utf8.RuneCountInString(*body.Ref), 75, false))
@@ -2987,6 +3008,11 @@ func validateAIWorkbenchAgentResponseBody(body *AIWorkbenchAgentResponseBody, pa
 	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
+	}
+	if body.Collaboration != nil {
+		if !(*body.Collaboration == "dynamic" || *body.Collaboration == "workflow") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".collaboration", *body.Collaboration, []any{"dynamic", "workflow"}))
+		}
 	}
 	if body.Ref != nil {
 		if utf8.RuneCountInString(*body.Ref) > 75 {
@@ -3214,6 +3240,11 @@ func ValidateAIRun(body *AIRun) (err error) {
 	if body.Invocations == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("invocations", "body"))
 	}
+	if body.Collaboration != nil {
+		if !(*body.Collaboration == "dynamic" || *body.Collaboration == "workflow") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.collaboration", *body.Collaboration, []any{"dynamic", "workflow"}))
+		}
+	}
 	if body.Status != nil {
 		if !(*body.Status == "running" || *body.Status == "completed" || *body.Status == "awaiting_approval" || *body.Status == "failed" || *body.Status == "cancelled") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"running", "completed", "awaiting_approval", "failed", "cancelled"}))
@@ -3307,6 +3338,11 @@ func validateAIRun(body *AIRun, path string) (err error) {
 	}
 	if body.Invocations == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("invocations", path))
+	}
+	if body.Collaboration != nil {
+		if !(*body.Collaboration == "dynamic" || *body.Collaboration == "workflow") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".collaboration", *body.Collaboration, []any{"dynamic", "workflow"}))
+		}
 	}
 	if body.Status != nil {
 		if !(*body.Status == "running" || *body.Status == "completed" || *body.Status == "awaiting_approval" || *body.Status == "failed" || *body.Status == "cancelled") {

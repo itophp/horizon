@@ -23,11 +23,17 @@ import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import { useCapabilityKey } from "@/features/capabilities/shared";
 import { useAiKey } from "./shared";
+import { useStartJob } from "./background-jobs";
 import type { DecideApproval } from "./secure-approval";
 import {
   useRecordApprovalResult,
   type ApprovalResultReference,
 } from "./approval-results";
+
+// The workbench remains mounted while the settings page publishes a new version.
+export const workbenchStatusMeta = {
+  refreshAfter: ["ai.config.agent.publish", "ai.config.save"],
+};
 
 export interface Turn {
   id: string;
@@ -85,11 +91,14 @@ export function useWorkbench({
   const statusKey = useAiKey("status");
   const approvalsKey = useAiKey("approvals");
   const runsKey = useAiKey("runs");
+  const teamKey = useAiKey("team");
   const invocationsKey = useCapabilityKey("invocations");
+  const job = useStartJob();
 
   const status = useQuery({
     queryKey: statusKey,
     queryFn: ({ signal }) => aiStatus({ signal }),
+    meta: workbenchStatusMeta,
     retry: false,
     staleTime: 60000,
   });
@@ -112,14 +121,19 @@ export function useWorkbench({
   const historyKey = useAiKey("runs", sessionId ?? "new");
   const history = useQuery({
     queryKey: historyKey,
-    queryFn: () => aiRuns({ sessionId: sessionId ?? undefined, limit: 100 }),
+    queryFn: ({ signal }) =>
+      aiRuns({ sessionId: sessionId ?? undefined, limit: 100 }, { signal }),
     enabled: pageActive && Boolean(sessionId),
     retry: false,
     refetchInterval: (query) => {
       const data = query.state.data;
-      return data?.status === 200 &&
+      return pageActive &&
+        !query.state.error &&
+        data?.status === 200 &&
         data.data.some(
-          (run) => run.origin === "automation" && run.status === "running",
+          (run) =>
+            run.status === "running" &&
+            (run.origin === "automation" || (!busy && run.collaboration)),
         )
         ? 5000
         : false;
@@ -162,11 +176,32 @@ export function useWorkbench({
     [approvalsKey, client, onTurnComplete],
   );
 
+  function submitJob() {
+    const question = draft.trim();
+    if (
+      !question ||
+      file ||
+      busy ||
+      controller.current ||
+      blocked ||
+      job.isPending ||
+      !selectedAgent?.collaboration
+    )
+      return;
+    setError(null);
+    setStopped(false);
+    job.submit(
+      { sessionId: thread.current, agentRef: selectedAgent.ref, question },
+      () => setDraft((current) => (current === draft ? "" : current)),
+    );
+  }
+
   async function send(text: string) {
     const question = text.trim();
     if (
       (!question && !file) ||
       busy ||
+      job.isPending ||
       controller.current ||
       blocked ||
       !selectedAgent ||
@@ -174,6 +209,7 @@ export function useWorkbench({
     )
       return;
     const displayedQuestion = question || t("workbench.summarizeAttachment");
+    job.reset();
     setError(null);
     setDetachedResult(undefined);
     setBusy(true);
@@ -329,6 +365,7 @@ export function useWorkbench({
       await client.invalidateQueries({ queryKey: approvalsKey });
       await client.invalidateQueries({ queryKey: runsKey });
       await client.invalidateQueries({ queryKey: invocationsKey });
+      await client.invalidateQueries({ queryKey: teamKey });
       await client.invalidateQueries({ queryKey: historyKey });
       const ids = turns.flatMap((turn) =>
         turn.run && belongsToApproval(turn) ? [turn.run.id] : [],
@@ -369,6 +406,8 @@ export function useWorkbench({
     snapshot,
     blocked,
     pending,
+    job,
+    submitJob,
     history,
     status,
     agents,

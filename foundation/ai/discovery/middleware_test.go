@@ -280,3 +280,20 @@ func TestStaticProjectionRestoresOnlyTheWholeCatalog(t *testing.T) {
 		t.Fatal("unexpected static pending search accepted")
 	}
 }
+
+func TestDelegatesKeepBoundedFirstRoundSlots(t *testing.T) {
+	eligible := catalog(40)
+	var pinned []string
+	for _, item := range eligible[34:] {
+		pinned = append(pinned, item.(*counted).d.ToolName())
+	}
+	state, _ := setup(t, eligible, Options{Delegates: pinned})
+	first := nextRound(t, state)
+	if len(first) > initialSize+1 || len(first) < 5 || first[0] != searchName || !slices.Equal(first[1:5], pinned[:4]) {
+		t.Fatalf("invalid initial team projection %v", first)
+	}
+	cfg := &adk.ChatModelAgentConfig{ToolsConfig: adk.ToolsConfig{ToolsNodeConfig: compose.ToolsNodeConfig{Tools: eligible}}}
+	if err := Configure(t.Context(), cfg, Options{Delegates: []string{"not_in_catalog"}}); err == nil {
+		t.Fatal("an unregistered delegate was accepted")
+	}
+}

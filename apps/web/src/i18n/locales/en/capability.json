@@ -153,6 +153,34 @@
     "forbidden": "Closed to agents"
   },
   "definitions": {
+    "ai_team_get": {
+      "title": "View team progress",
+      "description": "See the progress, results and token usage of your team."
+    },
+    "ai_team_cancel": {
+      "title": "Stop a specialist task",
+      "description": "Stop an active specialist before it submits an action for approval."
+    },
+    "ai_job_start": {
+      "title": "Start a background job",
+      "description": "Run a published team in read-only mode for this conversation."
+    },
+    "ai_job_list": {
+      "title": "List background jobs",
+      "description": "Find your background jobs under your current identity."
+    },
+    "ai_job_get": {
+      "title": "View a background job",
+      "description": "See the question, status and result of a background job."
+    },
+    "ai_job_cancel": {
+      "title": "Cancel a background job",
+      "description": "Stop a queued or active job and its specialists."
+    },
+    "ai_job_retry": {
+      "title": "Retry a background job",
+      "description": "Run a failed job again with its original team version."
+    },
     "ai_task_list": {
       "title": "List my tasks",
       "description": "See handoffs and progress for your current identity."

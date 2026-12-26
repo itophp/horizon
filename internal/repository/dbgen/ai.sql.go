@@ -133,6 +133,11 @@ UPDATE ai_conversations c SET deleted_at = now(), updated_at = now()
 WHERE c.tenant_id = $1 AND c.account_id = $2 AND c.id = $3
   AND c.archived_at IS NOT NULL AND c.deleted_at IS NULL
   AND NOT EXISTS (
+    SELECT 1 FROM ai_jobs j JOIN ai_runs r ON r.tenant_id=j.tenant_id AND r.id=j.run_id
+    WHERE j.tenant_id=c.tenant_id AND j.account_id=c.account_id AND r.session_id=c.session_id
+      AND j.status IN ('queued','running')
+  )
+  AND NOT EXISTS (
     SELECT 1 FROM ai_runs r
     WHERE r.tenant_id = c.tenant_id AND r.account_id = c.account_id AND r.session_id = c.session_id
       AND (r.status = 'running' OR EXISTS (
@@ -421,7 +426,7 @@ func (q *Queries) AIGetRunAttachment(ctx context.Context, arg AIGetRunAttachment
 
 const aIListConversations = `-- name: AIListConversations :many
 WITH hidden AS (
-    SELECT o.run_id,o.session_id FROM ai_task_inbox o
+    SELECT o.run_id,o.session_id FROM ai_workbench_scopes o
     WHERE o.tenant_id=$1::text AND o.account_id=$2::bigint
       AND ($3::text='' OR o.session_id=$3)
       AND (o.department_id<>$5::bigint
@@ -434,7 +439,7 @@ SELECT r.session_id,
                      THEN NULLIF(c.title, '') END, (array_agg(r.question ORDER BY r.id))[1])::text AS title,
        max(r.created_at)::timestamptz AS updated_at,
        count(*)::int AS message_count,
-       min(r.created_at) FILTER (WHERE r.origin = 'automation')::timestamptz AS automation_at,
+       min(r.created_at) FILTER (WHERE r.origin = 'automation' AND r.causation_id NOT LIKE 'job:%')::timestamptz AS automation_at,
        (c.archived_at IS NOT NULL)::boolean AS archived
 FROM ai_runs r
 LEFT JOIN ai_conversations c

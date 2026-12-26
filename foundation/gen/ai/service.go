@@ -147,6 +147,7 @@ type AIPage struct {
 
 // AIRun is the result type of the ai service run method.
 type AIRun struct {
+	Collaboration      *string
 	ID                 int64
 	Question           string
 	Answer             string
@@ -220,9 +221,10 @@ type AIStreamEvent struct {
 
 // Latest published version of a workbench Agent in the caller's tenant.
 type AIWorkbenchAgent struct {
-	Ref     string
-	Name    string
-	Version int
+	Collaboration *string
+	Ref           string
+	Name          string
+	Version       int
 }
 
 // One audited capability call. Input is the redacted projection; the digest

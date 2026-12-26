@@ -34,7 +34,7 @@ func (q *Queries) OrchCancelPendingApprovals(ctx context.Context, arg OrchCancel
 
 const orchCancelRun = `-- name: OrchCancelRun :execrows
 UPDATE ai_runs SET status = 'cancelled', finished_at = now()
-WHERE tenant_id = $1 AND account_id = $2 AND id = $3 AND agent = 'orchestration'
+WHERE tenant_id = $1 AND account_id = $2 AND id = $3 AND agent = 'orchestration' AND origin='workflow'
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
 AND status IN ('running','awaiting_approval')
 `

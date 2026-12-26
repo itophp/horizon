@@ -133,7 +133,7 @@ WHERE t.status='running' AND t.parent_run_id IS NOT NULL AND o.run_status='runni
 ORDER BY t.run_id LIMIT 20;
 
 -- name: AITaskHiddenRuns :many
-SELECT o.run_id FROM ai_task_inbox o
+SELECT o.run_id FROM ai_workbench_scopes o
 WHERE o.tenant_id=sqlc.arg(tenant_id)::text AND o.run_id=ANY(sqlc.arg(run_ids)::bigint[])
   AND (o.account_id<>sqlc.arg(account_id)::bigint OR o.department_id<>sqlc.arg(department_id)::bigint
     OR o.identity_binding_id IS DISTINCT FROM NULLIF(sqlc.arg(binding_id)::text,'')::uuid

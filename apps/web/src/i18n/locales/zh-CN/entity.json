@@ -1,4 +1,24 @@
 {
+  "ai_agent_branch": {
+    "label": "子 Agent 任务",
+    "states": {
+      "running": "运行中",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "completed": "已完成",
+      "awaiting_approval": "等待审批"
+    }
+  },
+  "ai_job": {
+    "label": "AI 后台作业",
+    "states": {
+      "queued": "排队中",
+      "running": "运行中",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "completed": "已完成"
+    }
+  },
   "ai_task_turn": {
     "label": "任务续跑"
   },

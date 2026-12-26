@@ -1,4 +1,46 @@
 {
+  "team": {
+    "total": "Reported usage across the tasks shown · {{tokens}} tokens",
+    "limitations": "Coverage gaps",
+    "evidence_one": "{{count}} cited receipt",
+    "evidence_other": "{{count}} cited receipts",
+    "lead": "Lead agent",
+    "inspect": "Team progress",
+    "dependencyFailed": "A required task did not finish successfully. This specialist could not proceed.",
+    "option": "{{name}} · Team",
+    "title_one": "Team progress · {{count}} specialist task",
+    "title_other": "Team progress · {{count}} specialist tasks",
+    "after": "Depends on {{names}}",
+    "usage": "{{prompt}} input / {{completion}} output tokens · {{duration}} ms",
+    "mode": {
+      "dynamic": "The lead agent chooses specialists as needed.",
+      "workflow": "Specialists follow the published workflow."
+    },
+    "cancel": "Stop",
+    "cancelNamed": "Stop {{name}}"
+  },
+  "jobs": {
+    "title": "Background jobs",
+    "help": "Teams run in read-only mode. You can leave this page and check the result later.",
+    "noAttachments": "Remove the attachment to submit a background job.",
+    "submit": "Run in background · Read only",
+    "submitting": "Submitting…",
+    "accepted": "Background job submitted.",
+    "view": "View job",
+    "all": "All background jobs",
+    "updated": "Updated {{time}} · Attempts {{attempts}}",
+    "empty": "No background jobs yet.",
+    "cancel": "Cancel job",
+    "confirmCancel": "Stop this job and all active specialists?",
+    "retry": "Retry job",
+    "state": {
+      "queued": "Queued",
+      "running": "Running",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "completed": "Completed"
+    }
+  },
   "handoff": {
     "title": "My tasks",
     "workbench": "Back to workbench",

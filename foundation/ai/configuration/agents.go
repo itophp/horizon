@@ -31,19 +31,29 @@ var (
 )
 
 type Agent struct {
-	ID             string   `json:"id"`
-	Name           string   `json:"name,omitempty"`
-	Version        int      `json:"version"`
-	Instruction    string   `json:"instruction"`
-	ModelProfile   string   `json:"modelProfile"`
-	Tools          []string `json:"tools"`
-	AllTools       bool     `json:"allTools,omitempty"`
-	ContextSources []string `json:"contextSources,omitempty"`
-	MaxIterations  int      `json:"maxIterations"`
+	ID             string     `json:"id"`
+	Name           string     `json:"name,omitempty"`
+	Version        int        `json:"version"`
+	Instruction    string     `json:"instruction"`
+	ModelProfile   string     `json:"modelProfile"`
+	Tools          []string   `json:"tools"`
+	AllTools       bool       `json:"allTools,omitempty"`
+	ContextSources []string   `json:"contextSources,omitempty"`
+	MaxIterations  int        `json:"maxIterations"`
+	Collaboration  string     `json:"collaboration,omitempty"`
+	SubAgents      []SubAgent `json:"subAgents,omitempty"`
+	TokenBudget    int        `json:"tokenBudget,omitempty"`
 }
 
 func (a Agent) Ref() string {
 	return a.ID + "@" + strconv.Itoa(a.Version)
+}
+
+func (a Agent) displayName() string {
+	if a.Name != "" {
+		return a.Name
+	}
+	return a.ID
 }
 
 type AgentCatalog struct {
@@ -52,9 +62,10 @@ type AgentCatalog struct {
 }
 
 type PublishedAgentOption struct {
-	Ref     string
-	Name    string
-	Version int
+	Ref           string
+	Name          string
+	Version       int
+	Collaboration string
 }
 
 // WorkbenchAgents projects only the latest published version of each tenant
@@ -84,11 +95,7 @@ func (c AgentCatalog) workbenchOptions() []PublishedAgentOption {
 	}
 	options := make([]PublishedAgentOption, 0, len(latest))
 	for _, agent := range latest {
-		name := agent.Name
-		if name == "" {
-			name = agent.ID
-		}
-		options = append(options, PublishedAgentOption{Ref: agent.Ref(), Name: name, Version: agent.Version})
+		options = append(options, PublishedAgentOption{Ref: agent.Ref(), Name: agent.displayName(), Version: agent.Version, Collaboration: agent.Collaboration})
 	}
 	slices.SortFunc(options, func(a, b PublishedAgentOption) int {
 		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Ref, b.Ref))
@@ -169,6 +176,9 @@ func agentSchema() *contracts.Schema {
 		"allTools":       {Type: "boolean"},
 		"maxIterations":  contracts.Int(1, 12),
 		"contextSources": contracts.Array(contracts.Enum("workspace", "entities"), 0, 2),
+		"collaboration":  contracts.Enum("dynamic", "workflow"),
+		"subAgents":      contracts.Array(subAgentSchema(), 1, 256),
+		"tokenBudget":    contracts.Int(1, 1<<53-1),
 	}, "id", "version", "instruction", "modelProfile", "tools", "maxIterations")
 }
 
@@ -196,22 +206,16 @@ func (c AgentCatalog) searchVersions(in contracts.Input) (contracts.Output, erro
 		return contracts.Output{}, err
 	}
 	keyword := strings.ToLower(strings.TrimSpace(input.Search.Keyword))
-	display := func(agent Agent) string {
-		if agent.Name != "" {
-			return agent.Name
-		}
-		return agent.ID
-	}
 	slices.SortFunc(c.Agents, func(a, b Agent) int {
-		return cmp.Or(strings.Compare(strings.ToLower(display(a)), strings.ToLower(display(b))), strings.Compare(a.ID, b.ID), cmp.Compare(b.Version, a.Version))
+		return cmp.Or(strings.Compare(strings.ToLower(a.displayName()), strings.ToLower(b.displayName())), strings.Compare(a.ID, b.ID), cmp.Compare(b.Version, a.Version))
 	})
 	options := make([]map[string]any, 0, 31)
 	for _, agent := range c.Agents {
 		selected := agent.Ref() == input.Search.Selected
-		option := map[string]any{"ref": agent.Ref(), "name": display(agent), "version": agent.Version}
+		option := map[string]any{"ref": agent.Ref(), "name": agent.displayName(), "version": agent.Version}
 		if selected {
 			options = append([]map[string]any{option}, options...)
-		} else if len(options) < 30 && strings.Contains(strings.ToLower(display(agent)+" "+agent.Ref()), keyword) {
+		} else if len(options) < 30 && strings.Contains(strings.ToLower(agent.displayName()+" "+agent.Ref()), keyword) {
 			options = append(options, option)
 		}
 	}
@@ -222,7 +226,8 @@ func agentToolOptionSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{
 		"name": {Type: "string"}, "version": {Type: "string"}, "title": {Type: "string"},
 		"application": {Type: "string"}, "applicationLabelKey": {Type: "string"}, "module": {Type: "string"},
-	}, "name", "version", "title", "application", "applicationLabelKey", "module")
+		"write": contracts.Bool(),
+	}, "name", "version", "title", "application", "applicationLabelKey", "module", "write")
 }
 
 func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(string, string) (registry.Entry, bool), discover func(context.Context, []string) ([]contracts.Definition, error), identities *identity.Service) (contracts.Output, error) {
@@ -243,7 +248,7 @@ func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(strin
 		return contracts.Output{}, err
 	}
 	keyword := strings.ToLower(strings.TrimSpace(input.Search.Keyword))
-	options := make([]map[string]string, 0, 30)
+	options := make([]map[string]any, 0, 30)
 	for _, definition := range definitions {
 		registered, ok := lookup(definition.Name, definition.Version)
 		if !ok || !WorkbenchToolAllowed(registered.Definition) ||
@@ -251,9 +256,10 @@ func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(strin
 			continue
 		}
 		application, labelKey, module := identities.CapabilityPermissionGroup(registered.Definition)
-		options = append(options, map[string]string{
+		options = append(options, map[string]any{
 			"name": definition.Name, "version": definition.Version, "title": definition.Title,
 			"application": application, "applicationLabelKey": labelKey, "module": module,
+			"write": !registered.Definition.ReadOnly,
 		})
 		if keyword != "" && len(input.Search.Refs) == 0 && len(options) == 30 {
 			break
@@ -418,6 +424,9 @@ func (c *AgentCatalog) publish(agent Agent, snapshot governance.AIConfiguration,
 	}
 	if agent.Tools == nil {
 		agent.Tools = []string{}
+	}
+	if err := c.prepareTeam(&agent, lookup); err != nil {
+		return err
 	}
 	c.Agents = append(c.Agents, agent)
 	return nil

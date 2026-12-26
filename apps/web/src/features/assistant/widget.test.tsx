@@ -202,13 +202,15 @@ function renderAssistant() {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <I18nextProvider i18n={i18n}>
-      <QueryClientProvider client={client}>
-        <AssistantProvider>
-          <AssistantLauncher />
-        </AssistantProvider>
-      </QueryClientProvider>
-    </I18nextProvider>,
+    <MemoryRouter>
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={client}>
+          <AssistantProvider>
+            <AssistantLauncher />
+          </AssistantProvider>
+        </QueryClientProvider>
+      </I18nextProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -363,6 +365,10 @@ it("restores server history after a reload and starts a fresh session after clea
   await send("First question");
   await screen.findByText("First reply");
   const { sessionId } = mocks.agent.mock.calls[0][0];
+  expect(screen.getByLabelText("Open team workbench")).toHaveAttribute(
+    "href",
+    `/ai?session=${sessionId}`,
+  );
   first.unmount();
 
   const restored = renderAssistant();
@@ -381,6 +387,10 @@ it("restores server history after a reload and starts a fresh session after clea
     ).not.toBeInTheDocument(),
   );
   await user.click(screen.getByRole("button", { name: /clear/i }));
+  expect(screen.getByLabelText("Open team workbench")).toHaveAttribute(
+    "href",
+    "/ai",
+  );
   expect(screen.queryByText("First question")).not.toBeInTheDocument();
   await send("New question");
   expect(mocks.agent.mock.calls[2][0].sessionId).not.toBe(sessionId);

@@ -299,6 +299,19 @@ func (s *Service) startAndRun(ctx context.Context, p *identity.Principal, use go
 			return nil, err
 		}
 		in.Block.AgentRef = in.Agent.Ref()
+		if in.Origin == contracts.OriginHumanUI {
+			in.Block.Collaboration = in.Agent.Collaboration
+			if in.Block.Collaboration == "workflow" {
+				in.Block.TeamAuthority, err = s.authorityStamp(ctx)
+				if err != nil {
+					return nil, err
+				}
+				_, in.Block.TeamModels, err = pinTeam(ctx, s.Core, s.Q, p.TenantID, *in.Agent)
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	if hasImage(in.Source) && cfg.Type != governance.ModelMultimodal {
 		return nil, contracts.Problem("ai_model_image_unsupported")
@@ -371,6 +384,9 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	if stampErr != nil {
 		return failRun(ctx, s.runs, p.TenantID, run, stampErr, started)
 	}
+	if block.TeamAuthority != "" && block.TeamAuthority != authority {
+		return fail(ctx, s.runs, p.TenantID, run, "context_changed", started)
+	}
 	model, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {
 		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_model_setup"), started)
@@ -415,7 +431,14 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 		Model:         model,
 		ToolsConfig:   adk.ToolsConfig{ToolsNodeConfig: compose.ToolsNodeConfig{Tools: available}, ReturnDirectly: run.plan.directTools()},
 	}
-	if err = discovery.Configure(ctx, agentConfig, s.discoveryOptions(adapter, available, authority, run.Question, block)); err != nil {
+	var reports []adk.Message
+	if block.Collaboration != "" {
+		reports, err = s.prepareTeam(ctx, p, run, block, profile, authority, agentConfig)
+		if err != nil {
+			return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_agent_execution"), started)
+		}
+	}
+	if err = discovery.Configure(ctx, agentConfig, s.discoveryOptions(adapter, agentConfig.ToolsConfig.Tools, authority, run.Question, block)); err != nil {
 		return failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_tools_setup"), started)
 	}
 	runtimeAgent, err := adk.NewChatModelAgent(ctx, agentConfig)
@@ -430,6 +453,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 		source = schema.UserMessage(run.Question)
 	}
 	messages = append(messages, source)
+	messages = append(messages, reports...)
 	_, streaming := ctx.Value(progressKey{}).(progressHandler)
 	emitProgress(ctx, Progress{Kind: "planning"})
 	iterator := runtimeAgent.Run(ctx, &adk.AgentInput{Messages: messages, EnableStreaming: streaming})
@@ -513,6 +537,13 @@ func (s *Service) runTools(ctx context.Context, adapter *tools.Adapter, run *Run
 		adapter.Refs = append([]string{}, profile.Tools...)
 	}
 	allowWorkbenchWrites := run.Origin == string(contracts.OriginHumanUI)
+	if allowWorkbenchWrites && len(profile.SubAgents) > 0 {
+		principal, err := identity.Current(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		allowWorkbenchWrites = principal.TokenHash != ""
+	}
 	adapter.Task.WorkbenchAgent = allowWorkbenchWrites
 	adapter.Allow = func(definition contracts.Definition) bool {
 		return s.managedToolAllowed(definition, allowWorkbenchWrites)
@@ -767,6 +798,17 @@ func (s *Service) RunDetail(ctx context.Context, id int64) (*Run, error) {
 	if err != nil {
 		return nil, err
 	}
+	run, err := s.visibleRun(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	AttachInvocations(ctx, s.audit, run)
+	return run, nil
+}
+
+// Progress polling checks the same visibility as run detail without reading
+// the input and result of every invocation on every refresh.
+func (s *Service) visibleRun(ctx context.Context, p *identity.Principal, id int64) (*Run, error) {
 	run, err := s.runs.Get(ctx, p.TenantID, p.Account.ID, id)
 	if err != nil {
 		return nil, err
@@ -778,7 +820,6 @@ func (s *Service) RunDetail(ctx context.Context, id int64) (*Run, error) {
 	if len(visible) == 0 {
 		return nil, contracts.Problem("not_found")
 	}
-	AttachInvocations(ctx, s.audit, run)
 	return run, nil
 }
 

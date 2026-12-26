@@ -23,6 +23,25 @@ type AccountProfileDirectory struct {
 	MachinePrincipalID pgtype.UUID
 }
 
+type AiAgentBranch struct {
+	TenantID         string
+	ID               int64
+	RunID            int64
+	AgentRef         string
+	Model            string
+	Status           string
+	Summary          string
+	Limitations      []byte
+	ErrorCode        string
+	PromptTokens     int32
+	CompletionTokens int32
+	ToolCalls        int32
+	WriteStarted     bool
+	InvocationIds    []byte
+	CreatedAt        pgtype.Timestamptz
+	FinishedAt       pgtype.Timestamptz
+}
+
 type AiConfiguration struct {
 	TenantID   string
 	Revision   int64
@@ -39,6 +58,38 @@ type AiConversation struct {
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
 	DeletedAt  pgtype.Timestamptz
+}
+
+type AiJob struct {
+	ID                int64
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	CausationID       string
+	AgentName         string
+	RunID             int64
+	Status            string
+	Revision          int64
+	Attempts          int32
+	LeaseUntil        pgtype.Timestamptz
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+}
+
+type AiJobScope struct {
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	SessionID         string
+	RunID             int64
 }
 
 type AiModelUsage struct {
@@ -206,6 +257,18 @@ type AiTaskWorkflow struct {
 	ErrorCode     string
 }
 
+type AiTeamScope struct {
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	SessionID         string
+	RunID             int64
+}
+
 type AiTriggerExecution struct {
 	ID                  int64
 	TenantID            string
@@ -245,6 +308,18 @@ type AiTriggerPolicy struct {
 	MaxDepth    int32
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type AiWorkbenchScope struct {
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	SessionID         string
+	RunID             int64
 }
 
 type Article struct {

@@ -16,7 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Bot, Eraser, Square, X } from "lucide-react";
+import { ArrowUp, Bot, Eraser, Network, Square, X } from "lucide-react";
+import { Link } from "react-router";
 import { useAssistant, type AssistantTurn } from "./provider";
 import { AssistantApprovals } from "./secure-approvals";
 import { RunAnswer, approvalParentId } from "@/features/ai/approval-results";
@@ -146,6 +147,25 @@ export function AssistantLauncher() {
                 : t("subtitleUnknown")}
             </small>
           </div>
+          <Button
+            variant="ghost"
+            nativeButton={false}
+            render={
+              <Link
+                to={
+                  assistant.sessionId
+                    ? `/ai?session=${encodeURIComponent(assistant.sessionId)}`
+                    : "/ai"
+                }
+              />
+            }
+            className="assistant-icon-button"
+            onClick={() => setOpen(false)}
+            aria-label={t("teamWorkbench")}
+            title={t("teamWorkbench")}
+          >
+            <Network aria-hidden size={15} />
+          </Button>
           <Button
             variant="ghost"
             type="button"

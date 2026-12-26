@@ -142,7 +142,11 @@ func (evidence channelEvidence) channelCatalog(t *testing.T, ctx context.Context
 			continue
 		}
 		if !d.AllowsOrigin(contracts.OriginAgent) {
-			if (d.Name != "ai.task.choose" && d.Name != "ai.task.cancel") || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || versions[d.Name] != "" {
+			browserOnly := []string{
+				"ai.task.choose", "ai.task.cancel", "ai.team.get", "ai.team.cancel",
+				"ai.job.start", "ai.job.get", "ai.job.list", "ai.job.cancel", "ai.job.retry",
+			}
+			if !slices.Contains(browserOnly, d.Name) || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || versions[d.Name] != "" || !slices.Contains(d.Tags, contracts.TagSessionRequired) {
 				t.Fatalf("unexpected browser-only action %s", d.Key())
 			}
 			continue

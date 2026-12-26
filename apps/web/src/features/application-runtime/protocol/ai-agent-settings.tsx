@@ -118,6 +118,12 @@ function AgentList({
           t("aiSettings.agents.versionNumber", { version: agent.version }),
       },
       {
+        id: "collaboration",
+        header: t("aiSettings.agents.team.mode"),
+        cell: (agent) =>
+          t(`aiSettings.agents.team.${agent.collaboration ?? "solo"}`),
+      },
+      {
         id: "model",
         header: t("aiSettings.agents.model"),
         cell: (agent) => modelLabel(agent.modelProfile),
@@ -234,6 +240,7 @@ function AgentList({
           {editor.action === "view" && (
             <AgentVersionDetails
               history={history}
+              agents={agents}
               modelLabel={modelLabel}
               canReadUsage={canReadUsage}
             />
@@ -241,6 +248,7 @@ function AgentList({
           {editor.action === "publish" && (
             <AgentPublishForm
               agent={editor.agent}
+              agents={agents}
               models={models}
               publish={(input, onError) =>
                 emit(

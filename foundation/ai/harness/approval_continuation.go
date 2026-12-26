@@ -99,6 +99,9 @@ func (s *Service) continueTask(ctx context.Context, id int64, attempt int32) (*R
 		AgentRef           string
 		ModelProfile       string
 		ModelConfiguration string
+		Collaboration      string
+		TeamAuthority      string
+		TeamModels         map[string]string
 	}
 	if err := json.Unmarshal(parent.Context, &previous); err != nil {
 		return nil, contracts.Problem("context_changed")
@@ -153,6 +156,11 @@ func (s *Service) continueTask(ctx context.Context, id int64, attempt int32) (*R
 			return nil, err
 		}
 		block.AgentRef = profile.Ref()
+		if plan != nil && !plan.strict && previous.Collaboration == "workflow" {
+			if err = s.resumeTeam(ctx, p, parent, *profile, previous.TeamModels, previous.TeamAuthority, plan, &block); err != nil {
+				return nil, err
+			}
+		}
 	} else if previous.Page.Validate(s.registry.EntitySet()) == nil {
 		if semantic, err := s.resolveSemantic(ctx, previous.Page); err == nil {
 			block.Page = previous.Page

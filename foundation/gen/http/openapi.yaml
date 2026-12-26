@@ -3013,6 +3013,7 @@ definitions:
                 agent: Vero molestiae culpa dignissimos.
                 answer: Quis expedita.
                 causationId: Culpa placeat voluptatem qui animi facilis vel.
+                collaboration: workflow
                 completionTokens: 5529367383786657361
                 correlationId: Rem odit dolores unde dicta placeat error.
                 createdAt: Natus quibusdam.
@@ -3194,6 +3195,12 @@ definitions:
             causationId:
                 type: string
                 example: Eaque natus reiciendis sit ipsam qui.
+            collaboration:
+                type: string
+                example: dynamic
+                enum:
+                    - dynamic
+                    - workflow
             completionTokens:
                 type: integer
                 example: 3169861620911529829
@@ -3352,6 +3359,7 @@ definitions:
             agent: Doloribus perferendis aspernatur sed.
             answer: Impedit sunt temporibus recusandae quis.
             causationId: Eaque natus reiciendis sit ipsam qui.
+            collaboration: dynamic
             completionTokens: 3169861620911529829
             correlationId: Aut dolorum qui non.
             createdAt: Id adipisci est laudantium.
@@ -3537,16 +3545,20 @@ definitions:
                 items:
                     $ref: '#/definitions/AIWorkbenchAgent'
                 example:
-                    - name: Sit earum doloremque est quas ratione.
+                    - collaboration: dynamic
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - collaboration: dynamic
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - collaboration: dynamic
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
-                    - name: Sit earum doloremque est quas ratione.
+                    - collaboration: dynamic
+                      name: Sit earum doloremque est quas ratione.
                       ref: 6c3
                       version: 6928536924589438539
             averageDurationMs:
@@ -3596,16 +3608,20 @@ definitions:
         description: Runtime availability and quality snapshot. Credentials and endpoints are never returned.
         example:
             agents:
-                - name: Sit earum doloremque est quas ratione.
+                - collaboration: dynamic
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
-                - name: Sit earum doloremque est quas ratione.
+                - collaboration: dynamic
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
-                - name: Sit earum doloremque est quas ratione.
+                - collaboration: dynamic
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
-                - name: Sit earum doloremque est quas ratione.
+                - collaboration: dynamic
+                  name: Sit earum doloremque est quas ratione.
                   ref: 6c3
                   version: 6928536924589438539
             averageDurationMs: 5753823574465384931
@@ -3682,6 +3698,7 @@ definitions:
                 agent: Vero molestiae culpa dignissimos.
                 answer: Quis expedita.
                 causationId: Culpa placeat voluptatem qui animi facilis vel.
+                collaboration: workflow
                 completionTokens: 5529367383786657361
                 correlationId: Rem odit dolores unde dicta placeat error.
                 createdAt: Natus quibusdam.
@@ -3753,6 +3770,12 @@ definitions:
         title: AIWorkbenchAgent
         type: object
         properties:
+            collaboration:
+                type: string
+                example: dynamic
+                enum:
+                    - dynamic
+                    - workflow
             name:
                 type: string
                 example: Sit earum doloremque est quas ratione.
@@ -3767,6 +3790,7 @@ definitions:
                 minimum: 1
         description: Latest published version of a workbench Agent in the caller's tenant.
         example:
+            collaboration: dynamic
             name: Sit earum doloremque est quas ratione.
             ref: 6c3
             version: 6928536924589438539

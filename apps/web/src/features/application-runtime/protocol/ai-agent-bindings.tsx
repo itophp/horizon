@@ -195,14 +195,18 @@ function BindingEditor({
 
 type AgentOption = NonNullable<AiConfigReadOutput["agentOptions"]>[number];
 
-function AgentVersionPicker({
+export function AgentVersionPicker({
   value,
   onChange,
   knownLabel,
+  label,
+  allowed,
 }: {
   value: string;
   onChange: (ref: string) => void;
   knownLabel?: string;
+  label?: string;
+  allowed?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation("governance");
   const id = useId();
@@ -232,12 +236,12 @@ function AgentVersionPicker({
         )) as AiConfigReadOutput
       ).agentOptions ?? [],
   });
-  const items = (options.data ?? []).map(
-    ({ ref, name, version }: AgentOption) => ({
+  const items = (options.data ?? [])
+    .filter(({ ref }) => !allowed || allowed.has(ref))
+    .map(({ ref, name, version }: AgentOption) => ({
       ref,
       label: t("aiSettings.agents.namedVersion", { name, version }),
-    }),
-  );
+    }));
   const selected =
     items.find((item) => item.ref === value) ??
     (value
@@ -248,7 +252,7 @@ function AgentVersionPicker({
       : null);
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{t("aiSettings.agents.version")}</Label>
+      <Label htmlFor={id}>{label ?? t("aiSettings.agents.version")}</Label>
       <Combobox
         items={items}
         value={selected}

@@ -89,7 +89,13 @@ func discoveryQuery(question string, block aicontext.Context) discovery.Query {
 func (s *Service) discoveryOptions(adapter *tools.Adapter, eligible []tool.BaseTool, authority, question string, block aicontext.Context) discovery.Options {
 	q := discoveryQuery(question, block)
 	remote := remoteRefs(eligible)
-	return discovery.Options{Query: q, WaitForOwner: taskRequest + "@" + taskVersion, Check: func(ctx context.Context) error {
+	var delegates []string
+	for _, candidate := range eligible {
+		if delegate, ok := candidate.(*delegateTool); ok {
+			delegates = append(delegates, delegate.name)
+		}
+	}
+	return discovery.Options{Query: q, Delegates: delegates, WaitForOwner: taskRequest + "@" + taskVersion, Check: func(ctx context.Context) error {
 		current, err := s.authorityStamp(ctx)
 		if err != nil || current != authority {
 			return contracts.Problem("context_changed")

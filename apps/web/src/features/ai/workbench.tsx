@@ -1,7 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Sparkles, ShieldCheck } from "lucide-react";
+import { ListChecks, Sparkles, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { ApprovalResultMessage } from "./approval-results";
 
 export function Workbench(props: {
   sessionId?: string | null;
+  active?: boolean;
   onTurnComplete?: () => void;
   onRunState?: (sessionId: string, title: string, running: boolean) => void;
 }) {
@@ -72,6 +73,7 @@ export function Workbench(props: {
           )}
         </CardHeader>
         <ChatFeed
+          active={props.active}
           messages={messages}
           busy={busy}
           loading={Boolean(props.sessionId && state.history.isPending)}
@@ -84,6 +86,34 @@ export function Workbench(props: {
           }
         />
         <div className="ai-session-notices space-y-3 px-3 empty:hidden">
+          {state.job.error && <ErrorBanner error={state.job.error} />}
+          {state.job.data && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-2 text-sm"
+            >
+              {t("jobs.accepted")}
+              <Button
+                variant="link"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <Link
+                    to={{
+                      search: new URLSearchParams({
+                        view: "jobs",
+                        job: String(state.job.data.jobId),
+                        session: state.job.variables.input.sessionId,
+                      }).toString(),
+                    }}
+                  />
+                }
+              >
+                <ListChecks aria-hidden />
+                {t("jobs.view")}
+              </Button>
+            </div>
+          )}
           {state.history.isError && (
             <ErrorBanner
               error={state.history.error}
@@ -144,6 +174,8 @@ export function Workbench(props: {
           agentSelectionChanged={state.agentSelectionChanged}
           onAgentChange={state.setAgentRef}
           onSend={(value) => void state.send(value)}
+          onBackground={state.submitJob}
+          submittingJob={state.job.isPending}
           onStop={state.stop}
         />
       </Card>

@@ -297,7 +297,7 @@ func (e *Engine) Query(ctx context.Context, in contracts.Input) (contracts.Outpu
 		return contracts.Output{}, err
 	}
 	row, err := dbgen.New(e.Core.Pool).AIGetRun(ctx, dbgen.AIGetRunParams{TenantID: p.TenantID, AccountID: p.Account.ID, ID: id})
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && (row.Agent != "orchestration" || row.IdentityBindingID != p.IdentityBindingID) {
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && (row.Origin != string(contracts.OriginWorkflow) || row.Agent != "orchestration" || row.IdentityBindingID != p.IdentityBindingID) {
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
 	if err != nil {

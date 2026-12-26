@@ -42,6 +42,7 @@ var AIRunEvent = Type("AIRunEvent", func() {
 
 var AIWorkbenchAgent = Type("AIWorkbenchAgent", func() {
 	Description("Latest published version of a workbench Agent in the caller's tenant.")
+	Attribute("collaboration", String, func() { Enum("dynamic", "workflow") })
 	Attribute("ref", String, func() { MaxLength(75) })
 	Attribute("name", String)
 	Attribute("version", Int, func() { Minimum(1) })
@@ -68,6 +69,7 @@ var AIStatus = Type("AIStatus", func() {
 
 var AIRun = Type("AIRun", func() {
 	Description("One AI task with the business calls it caused. Business invocation state stays independent.")
+	Attribute("collaboration", String, func() { Enum("dynamic", "workflow") })
 	Attribute("id", Int64)
 	Attribute("question", String)
 	Attribute("answer", String)

@@ -38,6 +38,8 @@ type Options struct {
 	Check      func(context.Context) error
 	Checkpoint *State
 	ResumeTool string
+	// Local delegates share the bounded initial slots with page tools.
+	Delegates []string
 	// WaitForOwner is an exact registered local capability, never a remote alias.
 	WaitForOwner string
 }
@@ -153,6 +155,12 @@ func Configure(ctx context.Context, cfg *adk.ChatModelAgentConfig, opts Options)
 				initial = append(initial, opts.ResumeTool)
 			}
 			initial = merge(initial, page, 4)
+			for _, name := range opts.Delegates {
+				if s.byName[name] == nil {
+					return contracts.Problem("context_changed")
+				}
+			}
+			initial = merge(initial, opts.Delegates, 4)
 			for _, candidate := range s.index.rank(opts.Query, true) {
 				if len(initial) >= initialSize {
 					break

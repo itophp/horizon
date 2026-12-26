@@ -344,19 +344,20 @@ func AttachInvocations(ctx context.Context, store *audit.Store, run *Run) {
 	settleWaiting(run)
 }
 
+func invocationPending(status string) bool {
+	return status == string(contracts.StatusAwaitingApproval) || status == string(contracts.StatusExecuting) || status == "running"
+}
+
 func settleWaiting(run *Run) {
 	// Settled business calls release the waiting projection; business failures
 	// stay on invocations and never rewrite a successfully completed AI reply.
 	if run.Status == StatusAwaitingApproval && len(run.Invocations) > 0 {
-		waiting := false
 		for _, invocation := range run.Invocations {
-			if invocation.Status == string(contracts.StatusAwaitingApproval) || invocation.Status == string(contracts.StatusExecuting) || invocation.Status == "running" {
-				waiting = true
+			if invocationPending(invocation.Status) {
+				return
 			}
 		}
-		if !waiting {
-			run.Status = StatusCompleted
-		}
+		run.Status = StatusCompleted
 	}
 }
 

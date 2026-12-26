@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { TaskInbox } from "./task-inbox";
-import { Activity, ChartColumn, Clock, Inbox } from "lucide-react";
+import { Activity, ChartColumn, Clock, Inbox, ListChecks } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,6 +24,8 @@ import {
   componentObservationsCapability,
 } from "./component-observations";
 import { Workbench } from "./workbench";
+import { workbenchStatusMeta } from "./use-workbench";
+import { BackgroundJobs } from "./background-jobs";
 import { TaskList } from "./tasks";
 import { useAiKey } from "./shared";
 import "./ai.css";
@@ -53,6 +55,8 @@ export function AiPage() {
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       next.set("session", sessionId);
+      next.delete("view");
+      next.delete("job");
       return next;
     });
   }
@@ -69,6 +73,7 @@ export function AiPage() {
   const status = useQuery({
     queryKey: useAiKey("status"),
     queryFn: ({ signal }) => aiStatus({ signal }),
+    meta: workbenchStatusMeta,
     retry: false,
     enabled: allowed && !observing && !inbox,
     staleTime: 60000,
@@ -76,6 +81,7 @@ export function AiPage() {
   });
   const conversationsKey = useAiKey("conversations");
   const runsKey = useAiKey("runs");
+  const jobsKey = useAiKey("jobs");
   const conversations = useQuery({
     queryKey: conversationsKey,
     queryFn: () => aiConversations({ limit: 100 }),
@@ -161,6 +167,7 @@ export function AiPage() {
     );
     setOpened((current) => current.filter((id) => id !== sessionId));
     client.removeQueries({ queryKey: [...runsKey, sessionId], exact: true });
+    client.removeQueries({ queryKey: jobsKey });
     if (active === sessionId) {
       setParams(
         (previous) => {
@@ -199,6 +206,19 @@ export function AiPage() {
             {t("ai:runtime.capabilities", { total: snapshot.capabilityCount })}
           </Badge>
         )}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            const next = new URLSearchParams(params);
+            next.set("view", "jobs");
+            next.delete("job");
+            setParams(next);
+          }}
+        >
+          <ListChecks aria-hidden />
+          {t("ai:jobs.title")}
+        </Button>
         <Button
           variant="outline"
           nativeButton={false}
@@ -263,6 +283,7 @@ export function AiPage() {
           <div key={id} hidden={id !== active} className="ai-session">
             <Workbench
               sessionId={id}
+              active={id === active}
               onRunState={runState}
               onTurnComplete={() => {
                 void client.invalidateQueries({ queryKey: conversationsKey });
@@ -271,6 +292,9 @@ export function AiPage() {
           </div>
         ))}
       </div>
+      {pageActive && params.get("view") === "jobs" && (
+        <BackgroundJobs onOpen={open} />
+      )}
     </div>
   );
 }

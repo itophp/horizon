@@ -388,7 +388,7 @@ func (q *Queries) AITaskApprovals(ctx context.Context, arg AITaskApprovalsParams
 }
 
 const aITaskHiddenRuns = `-- name: AITaskHiddenRuns :many
-SELECT o.run_id FROM ai_task_inbox o
+SELECT o.run_id FROM ai_workbench_scopes o
 WHERE o.tenant_id=$1::text AND o.run_id=ANY($2::bigint[])
   AND (o.account_id<>$3::bigint OR o.department_id<>$4::bigint
     OR o.identity_binding_id IS DISTINCT FROM NULLIF($5::text,'')::uuid

@@ -137,7 +137,7 @@ function show(path = "/ai", captureLocation = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const view = render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
@@ -153,6 +153,7 @@ function show(path = "/ai", captureLocation = false) {
       </QueryClientProvider>
     </I18nextProvider>,
   );
+  return { ...view, client };
 }
 
 beforeEach(async () => {
@@ -706,6 +707,7 @@ it("lists tasks and reopens one with its history", async () => {
   await waitFor(() =>
     expect(api.runs).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: "session-1" }),
+      { signal: expect.any(AbortSignal) },
     ),
   );
 });
@@ -1508,4 +1510,319 @@ it("uses only the opaque reference in a handoff link and requires explicit cance
       .map((call) => call[1].input),
   ).toEqual([{ runId: 17, revision: 3 }]);
   expect(api.continueAfterApprovals).not.toHaveBeenCalled();
+});
+
+function teamStatus() {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: {
+      enabled: true,
+      configured: true,
+      capabilityCount: 4,
+      model: "test",
+      agents: [
+        {
+          ref: "lead@3",
+          name: "Reviewers",
+          collaboration: "workflow",
+          version: 3,
+        },
+      ],
+    },
+  });
+}
+
+it("refreshes the mounted Agent picker after a team is published", async () => {
+  const { client } = show();
+  const picker = await screen.findByRole("combobox", { name: "Agent" });
+  expect(await within(picker).findByText("Review Agent")).toBeVisible();
+  const user = userEvent.setup();
+  const draft = screen.getByLabelText("Ask the agent");
+  await user.type(draft, "Review these records");
+
+  teamStatus();
+  // ProtocolPage invalidates dependent queries on a successful settings action.
+  await act(async () => {
+    await client.invalidateQueries({
+      predicate: ({ meta }) =>
+        Array.isArray(meta?.refreshAfter) &&
+        meta.refreshAfter.includes("ai.config.agent.publish"),
+    });
+  });
+
+  expect(await within(picker).findByText("Reviewers · Team")).toBeVisible();
+  expect(draft).toHaveValue("Review these records");
+  expect(
+    screen.getByRole("button", { name: "Run in background · Read only" }),
+  ).toBeEnabled();
+  expect(api.stream).not.toHaveBeenCalled();
+});
+
+function receipt(data: unknown) {
+  return { status: 200, data: { status: "succeeded", data } };
+}
+
+it("shows the current team and only allows stopping a cancellable branch", async () => {
+  teamStatus();
+  const user = userEvent.setup();
+  const teamRun = {
+    ...run,
+    collaboration: "workflow",
+    agent: "lead",
+    instructionVersion: "3",
+    status: "running",
+    invocations: [],
+    answer: "",
+  };
+  api.runs.mockResolvedValue({ status: 200, data: [teamRun] });
+  let stopped = false;
+  api.invoke.mockImplementation(async (name) => {
+    if (name === "ai.team.cancel") {
+      stopped = true;
+      return receipt({ runId: 9, id: 3, status: "cancelled" });
+    }
+    if (name !== "ai.team.get") throw Error(name);
+    const base = {
+      model: "model-X",
+      promptTokens: 23,
+      completionTokens: 1234,
+      durationMs: 75,
+      toolCalls: 2,
+      createdAt: run.createdAt,
+    };
+    return receipt({
+      runId: 9,
+      status: "running",
+      promptTokens: 65,
+      completionTokens: 43,
+      durationMs: 300,
+      items: [
+        {
+          ...base,
+          id: 2,
+          name: "Research",
+          agentRef: "facts@2",
+          summary: "Verified three records",
+          limitations: ["No April records"],
+          evidenceCount: 1,
+          status: "completed",
+          canCancel: false,
+          dependsOn: [],
+        },
+        {
+          ...base,
+          id: 3,
+          name: "Analysis",
+          agentRef: "review@4",
+          canCancel: !stopped,
+          dependsOn: ["facts@2"],
+          status: stopped ? "cancelled" : "running",
+        },
+        {
+          ...base,
+          id: 4,
+          name: "Writing",
+          agentRef: "write@1",
+          canCancel: false,
+          dependsOn: [],
+          status: "running",
+        },
+      ],
+    });
+  });
+  show("/ai?session=review");
+  expect(await screen.findByText("Verified three records")).toBeVisible();
+  expect(screen.getByText("Depends on Research")).toBeVisible();
+  expect(screen.getByText("No April records")).toBeVisible();
+  expect(screen.getByText("1 cited receipt")).toBeVisible();
+  expect(
+    screen.getByText("Reported usage across the tasks shown · 3,879 tokens"),
+  ).toBeVisible();
+  expect(
+    screen.getByText("65 input / 43 output tokens · 300 ms"),
+  ).toBeVisible();
+  expect(screen.getAllByText(/1,234 completion tokens/)).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Stop Writing" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Stop Analysis" }));
+  await screen.findByText("Cancelled");
+  expect(api.invoke).toHaveBeenCalledWith(
+    "ai.team.cancel",
+    expect.objectContaining({
+      input: { runId: 9, id: 3 },
+      version: "1.0.0",
+      idempotencyKey: expect.any(String),
+    }),
+  );
+  expect(screen.queryByRole("button", { name: "Stop Analysis" })).toBeNull();
+});
+
+it("queues the selected version in the same conversation and retains the request key after an uncertain response", async () => {
+  teamStatus();
+  const user = userEvent.setup();
+  api.invoke
+    .mockRejectedValueOnce(new ApiError("unavailable", 503))
+    .mockResolvedValueOnce(
+      receipt({ jobId: 42, revision: 1, status: "queued" }),
+    );
+  show("/ai?session=team-thread");
+  const background = await screen.findByRole("button", {
+    name: "Run in background · Read only",
+  });
+  const draft = screen.getByLabelText("Ask the agent");
+  expect(background).toBeDisabled();
+  await user.type(draft, "Check open requests");
+  await user.click(background);
+  await waitFor(() => expect(background).toBeEnabled());
+  expect(draft).toHaveValue("Check open requests");
+  await user.click(background);
+  expect(await screen.findByText("View job")).toHaveAttribute(
+    "href",
+    "/ai?view=jobs&job=42&session=team-thread",
+  );
+  expect(draft).toHaveValue("");
+  const calls = api.invoke.mock.calls.filter(
+    ([name]) => name === "ai.job.start",
+  );
+  expect(calls).toHaveLength(2);
+  expect(calls[0][1]).toEqual({
+    version: "1.0.0",
+    input: {
+      agentRef: "lead@3",
+      question: "Check open requests",
+      sessionId: "team-thread",
+    },
+    idempotencyKey: expect.any(String),
+  });
+  expect(calls[1][1]).toEqual(calls[0][1]);
+  expect(api.stream).not.toHaveBeenCalled();
+});
+
+it("reads a background job and submits retry and cancellation using its current revision", async () => {
+  const user = userEvent.setup();
+  let status = "failed",
+    revision = 2;
+  api.invoke.mockImplementation(async (name) => {
+    if (name === "ai.job.retry") {
+      status = "queued";
+      revision++;
+    }
+    if (name === "ai.job.cancel") {
+      status = "cancelled";
+      revision++;
+    }
+    const job = {
+      status,
+      revision,
+      jobId: 18,
+      runId: 99,
+      agentName: "Daily checks",
+      agentRef: "daily@2",
+      attempts: 1,
+      createdAt: run.createdAt,
+      updatedAt: run.createdAt,
+      sessionId: "work",
+    };
+    if (name === "ai.team.get")
+      return receipt({
+        runId: 99,
+        promptTokens: 5,
+        completionTokens: 4,
+        durationMs: 22,
+        status: "failed",
+        items: [],
+      });
+    if (name === "ai.job.list") return receipt({ items: [job] });
+    if (name === "ai.job.get")
+      return receipt({ ...job, question: "Review the open work." });
+    return receipt({ jobId: 18, status, revision });
+  });
+  show("/ai", true);
+  await user.click(
+    await screen.findByRole("button", { name: "Background jobs" }),
+  );
+  await user.click(await screen.findByRole("button", { name: /Daily checks/ }));
+  expect(await screen.findByText("Review the open work.")).toBeVisible();
+  await user.click(await screen.findByRole("button", { name: "Retry job" }));
+  await user.click(await screen.findByRole("button", { name: "Cancel job" }));
+  expect(status).toBe("queued");
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  await screen.findByText("Cancelled");
+  expect(
+    api.invoke.mock.calls
+      .filter(([name]) => ["ai.job.cancel", "ai.job.retry"].includes(name))
+      .map(([name, req]) => [name, req.input]),
+  ).toEqual([
+    ["ai.job.retry", { jobId: 18, revision: 2 }],
+    ["ai.job.cancel", { jobId: 18, revision: 3 }],
+  ]);
+  await user.click(screen.getByRole("button", { name: "Open conversation" }));
+  expect(screen.getByTestId("session-url").textContent).toBe("?session=work");
+});
+
+it("loads older team results on demand and hides unavailable names and internal references", async () => {
+  const user = userEvent.setup();
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...run,
+        agent: "lead",
+        collaboration: "dynamic",
+        question: "Compare",
+        answer: "No evidence yet",
+        status: "completed",
+        invocations: [],
+      },
+      {
+        ...run,
+        id: 12,
+        status: "completed",
+        answer: "Solo result",
+        invocations: [],
+      },
+    ],
+  });
+  api.invoke.mockImplementation(async (name) => {
+    if (name !== "ai.team.get") throw Error(name);
+    return receipt({
+      runId: 9,
+      status: "completed",
+      promptTokens: 10,
+      completionTokens: 4,
+      durationMs: 120,
+      items: [
+        {
+          id: 4,
+          agentRef: "internal-reviewer@3",
+          name: "",
+          model: "model-X",
+          promptTokens: 0,
+          completionTokens: 0,
+          durationMs: 25,
+          toolCalls: 0,
+          createdAt: run.createdAt,
+          status: "failed",
+          canCancel: false,
+          dependsOn: ["internal-source@2"],
+          errorCode: "dependency_failed",
+        },
+      ],
+    });
+  });
+  show("/ai?session=reports");
+  expect(await screen.findByText("Solo result")).toBeVisible();
+  expect(api.invoke).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Team progress" }));
+  expect(await screen.findByText("Agent name unavailable")).toBeVisible();
+  expect(
+    screen.getByText(/A required task did not finish successfully/),
+  ).toBeVisible();
+  expect(document.body.textContent).not.toContain("internal-reviewer");
+  expect(document.body.textContent).not.toContain("internal-source");
+  expect(api.invoke).toHaveBeenCalledOnce();
+  expect(api.invoke).toHaveBeenCalledWith(
+    "ai.team.get",
+    { input: { runId: 9 }, version: "1.0.0" },
+    { signal: expect.any(AbortSignal) },
+  );
 });

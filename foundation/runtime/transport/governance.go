@@ -171,6 +171,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	tasks.Catalog, tasks.Gateway = catalog, dispatcher
 	core.Identity.SetTaskCompletion(tasks.Complete)
 	agentService := harness.New(core, catalog, dispatcher, runs, auditStore, documents)
+	tasks.Service = agentService
 	agentService.ToolProvider = outbound.AgentTools
 	runtimeModule.AgentTools = dispatcher.AgentDefinitionsFor
 	runtimeModule.ResolveAgent = agentService.ResolveConfiguredAgent
@@ -215,6 +216,7 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 				go worker(ctx, dispatcher, agentService)
 			}
 			go agentService.RunTaskResumptions(ctx)
+			go agentService.RunTeamJobs(ctx)
 			go orchestrator.Run(ctx)
 			go relay.Run(ctx)
 			go core.Identity.RunBindingReconciliation(ctx)

@@ -1865,9 +1865,10 @@ func DecodeUpdateConversationResponse(decoder func(*http.Response) goahttp.Decod
 // type *ai.AIWorkbenchAgent from a value of type *AIWorkbenchAgentResponseBody.
 func unmarshalAIWorkbenchAgentResponseBodyToAiAIWorkbenchAgent(v *AIWorkbenchAgentResponseBody) *ai.AIWorkbenchAgent {
 	res := &ai.AIWorkbenchAgent{
-		Ref:     *v.Ref,
-		Name:    *v.Name,
-		Version: *v.Version,
+		Collaboration: v.Collaboration,
+		Ref:           *v.Ref,
+		Name:          *v.Name,
+		Version:       *v.Version,
 	}
 
 	return res
@@ -1979,6 +1980,7 @@ func unmarshalCapabilityInvocationToAiCapabilityInvocation(v *CapabilityInvocati
 // type *AIRun.
 func unmarshalAIRunToAiAIRun(v *AIRun) *ai.AIRun {
 	res := &ai.AIRun{
+		Collaboration:      v.Collaboration,
 		ID:                 *v.ID,
 		Question:           *v.Question,
 		Answer:             *v.Answer,

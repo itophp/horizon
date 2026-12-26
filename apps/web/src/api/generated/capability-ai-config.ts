@@ -10,12 +10,20 @@ export type AiConfigAgentBindOutput = { revision: number };
 export type AiConfigAgentPublishInput = {
   allTools?: boolean;
   baseRevision: number;
+  collaboration?: "dynamic" | "workflow";
   contextSources?: Array<"workspace" | "entities">;
   id?: string;
   instruction: string;
   maxIterations: number;
   modelProfile: string;
   name?: string;
+  subAgents?: Array<{
+    allowWrites?: boolean;
+    dependsOn?: Array<string>;
+    description: string;
+    ref: string;
+  }>;
+  tokenBudget?: number;
   tools: Array<string>;
 };
 export type AiConfigAgentPublishOutput = { revision: number };
@@ -35,15 +43,24 @@ export type AiConfigReadOutput = {
     name: string;
     title: string;
     version: string;
+    write: boolean;
   }>;
   agents?: Array<{
     allTools?: boolean;
+    collaboration?: "dynamic" | "workflow";
     contextSources?: Array<"workspace" | "entities">;
     id: string;
     instruction: string;
     maxIterations: number;
     modelProfile: string;
     name?: string;
+    subAgents?: Array<{
+      allowWrites?: boolean;
+      dependsOn?: Array<string>;
+      description: string;
+      ref: string;
+    }>;
+    tokenBudget?: number;
     tools: Array<string>;
     version: number;
   }>;
@@ -66,6 +83,66 @@ export type AiConfigSaveInput = {
   }>;
 };
 export type AiConfigSaveOutput = { revision: number };
+
+export type AiJobCancelInput = { jobId: number; revision: number };
+export type AiJobCancelOutput = {
+  jobId: number;
+  revision: number;
+  status: string;
+};
+
+export type AiJobGetInput = { jobId: number };
+export type AiJobGetOutput = {
+  agentName: string;
+  agentRef: string;
+  answer?: string;
+  attempts: number;
+  createdAt: string;
+  errorCode?: string;
+  jobId: number;
+  question: string;
+  revision: number;
+  runId: number;
+  sessionId: string;
+  status: string;
+  updatedAt: string;
+};
+
+export type AiJobListInput = { beforeId?: number; limit?: number };
+export type AiJobListOutput = {
+  items: Array<{
+    agentName: string;
+    agentRef: string;
+    attempts: number;
+    createdAt: string;
+    errorCode?: string;
+    jobId: number;
+    revision: number;
+    runId: number;
+    sessionId: string;
+    status: string;
+    updatedAt: string;
+  }>;
+  nextBeforeId?: number;
+};
+
+export type AiJobRetryInput = { jobId: number; revision: number };
+export type AiJobRetryOutput = {
+  jobId: number;
+  revision: number;
+  status: string;
+};
+
+export type AiJobStartInput = {
+  agentRef: string;
+  question: string;
+  sessionId: string;
+};
+export type AiJobStartOutput = {
+  jobId: number;
+  revision: number;
+  status: string;
+};
 
 export type AiTaskCancelInput = { revision: number; runId: number };
 export type AiTaskCancelOutput = {
@@ -155,6 +232,36 @@ export type AiTaskListOutput = {
     status: string;
   }>;
   nextBeforeId?: number;
+};
+
+export type AiTeamCancelInput = { id: number; runId: number };
+export type AiTeamCancelOutput = { id: number; runId: number; status: string };
+
+export type AiTeamGetInput = { runId: number };
+export type AiTeamGetOutput = {
+  completionTokens: number;
+  durationMs: number;
+  items: Array<{
+    agentRef: string;
+    canCancel: boolean;
+    completionTokens: number;
+    createdAt: string;
+    dependsOn: Array<string>;
+    durationMs: number;
+    errorCode?: string;
+    evidenceCount?: number;
+    id: number;
+    limitations?: Array<string>;
+    model: string;
+    name: string;
+    promptTokens: number;
+    status: string;
+    summary?: string;
+    toolCalls: number;
+  }>;
+  promptTokens: number;
+  runId: number;
+  status: string;
 };
 
 export type AiUsageBreakdownInput = {

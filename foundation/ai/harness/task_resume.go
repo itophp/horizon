@@ -34,6 +34,7 @@ type taskPlan struct {
 	reads    map[string][]int64
 	steps    map[string][]contracts.Input
 	previous map[string]bool
+	branches map[string]branchResult
 	claim    int32
 	terminal string
 }

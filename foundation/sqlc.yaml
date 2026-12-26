@@ -15,6 +15,8 @@ sql:
       - ../deployment/database/notification_sender_scope.sql
       - ../deployment/database/workbench_tasks.sql
       - ../deployment/database/runtime_event_delivery.sql
+      - ../deployment/database/agent_jobs.sql
+      - ../deployment/database/agent_branches.sql
     gen:
       go:
         package: dbgen

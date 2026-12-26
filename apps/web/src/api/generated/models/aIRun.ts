@@ -5,6 +5,7 @@
  * Application infrastructure and technical demonstrations
  * OpenAPI spec version: 0.0.1
  */
+import type { AIRunCollaboration } from "./aIRunCollaboration";
 import type { AIRunOrigin } from "./aIRunOrigin";
 import type { AIRunStatus } from "./aIRunStatus";
 import type { CapabilityInvocation } from "./capabilityInvocation";
@@ -17,6 +18,7 @@ export interface AIRun {
   agent: string;
   answer: string;
   causationId: string;
+  collaboration?: AIRunCollaboration;
   completionTokens: number;
   correlationId: string;
   createdAt: string;
