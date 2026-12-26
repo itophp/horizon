@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCheck, ScanText, FileCheck2 } from "lucide-react";
+import { AlertCircle, CheckCheck, ScanText, FileCheck2 } from "lucide-react";
+import { ApiError } from "@/api/client/request";
+import { Alert } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
@@ -26,6 +28,32 @@ type Props = {
   close: () => void;
 };
 type Prepared = z.infer<typeof prepared>;
+
+function ResumeError({ error }: { error: unknown }) {
+  const { t } = useTranslation("hr");
+  if (!(error instanceof ApiError) || error.issue)
+    return <ErrorBanner error={error} />;
+  const message =
+    error.code === "ai_attachment_invalid"
+      ? t("ai.unreadable")
+      : error.code === "ai_pdf_unavailable"
+        ? t("ai.pdfUnavailable")
+        : undefined;
+  if (!message) return <ErrorBanner error={error} />;
+  return (
+    <Alert className="admin-error" variant="destructive">
+      <AlertCircle size={17} />
+      <span>
+        {error.reference
+          ? t("admin:errors.withReference", {
+              message,
+              reference: error.reference,
+            })
+          : message}
+      </span>
+    </Alert>
+  );
+}
 
 export function ResumeReview({
   api,
@@ -102,7 +130,7 @@ export function ResumeReview({
       description={t("ai.file", { file: source.name })}
     >
       <div className="grid min-w-0 gap-4 text-sm">
-        {!!api.error && <ErrorBanner error={api.error} />}
+        {!!api.error && <ResumeError error={api.error} />}
         {!text ? (
           <p>{t("ai.support")}</p>
         ) : !items ? (

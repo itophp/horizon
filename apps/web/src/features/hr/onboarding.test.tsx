@@ -231,6 +231,33 @@ it("allows an empty draft followed by working on the private case", async () => 
   expect(emit.mock.calls[0][1]).toMatchObject({ profile: {} });
   expect(emit.mock.calls[1][1]).toEqual({ id: "created" });
 });
+it.each([
+  ["ai_attachment_invalid", "The original is still on file."],
+  ["ai_pdf_unavailable", "Ask an administrator to check Poppler"],
+])("keeps a failed resume preview manual for %s", async (code, message) => {
+  session.permissions.push(
+    "assistant:use",
+    "hr.onboarding.save",
+    "hr.resume.prepare",
+    "hr.resume.extract",
+  );
+  const user = userEvent.setup();
+  const emit = vi.fn<RuntimeProps["emit"]>((_, __, o) => o?.onError?.(code));
+  const data = record("draft");
+  data.documents[0].name = "demo.pdf";
+  setup(data, emit);
+  await user.click(screen.getByRole("tab", { name: "Resume and documents" }));
+  await user.click(
+    screen.getByRole("button", { name: "Extract resume with AI" }),
+  );
+  const preview = await screen.findByRole("button", {
+    name: "Preview resume text",
+  });
+  await user.click(preview);
+  expect(await screen.findByText(message, { exact: false })).toBeVisible();
+  expect(preview).toBeEnabled();
+  expect(emit.mock.calls.map((v) => v[0])).toEqual(["prepare"]);
+});
 it("previews selected lines, preserves manual values and writes only on save", async () => {
   session.permissions.push(
     "assistant:use",

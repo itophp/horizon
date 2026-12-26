@@ -215,6 +215,8 @@
   "ai": {
     "file": "Source file {{file}}",
     "support": "Use a DOCX or text PDF up to 2 MiB and 12 KiB of extracted text. Enter scanned, encrypted or longer resumes manually.",
+    "unreadable": "Could not read the resume text. The original is still on file. Try again, upload a DOCX or enter the details manually.",
+    "pdfUnavailable": "The server cannot read PDFs. Ask an administrator to check Poppler, upload a DOCX or enter the details manually.",
     "disclosure": "Only selected text is sent to the workspace model. Review automatic masking and deselect any remaining private information.",
     "allLines": "Select all text ({{count}} selected)",
     "keepManual": "Check each suggestion against the source. Existing fields are preserved. Save the form to persist your changes.",
