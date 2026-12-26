@@ -14,7 +14,20 @@ import (
 
 func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
 	handler, pool, _ := iamFixture(t)
+	// Scene resolution precedes record lookup. Bind both test tenants so the
+	// missing and cross-tenant IDs reach the provider's access check.
+	bindColumnAgent := func(admin iamClient) {
+		t.Helper()
+		checkSucceeded(t, admin.invoke(t, "ai.config.agent.publish", map[string]any{
+			"baseRevision": 0, "id": "scope-test", "instruction": "Assess project risk.",
+			"modelProfile": "", "tools": []string{}, "maxIterations": 1,
+		}, true))
+		checkSucceeded(t, admin.invoke(t, "ai.config.agent.bind", map[string]any{
+			"baseRevision": 1, "slot": "component:table-column", "ref": "scope-test@1",
+		}, true))
+	}
 	root := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	bindColumnAgent(root)
 	project := createProjectFixture(t, root, map[string]any{"code": "AI-SCOPE", "name": "AI scope"}, "runtime-ai-project")
 	id := project.Data.(map[string]any)["id"]
 	resolve := func(client iamClient) map[string]any {
@@ -72,6 +85,7 @@ func TestRuntimeAIRejectsUnauthorizedAndStaleInvocations(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := loginTenantIAM(t, handler, "ai-other-admin", "tenant-ai-other")
+	bindColumnAgent(other)
 	body["runtime"] = resolve(other)
 	failed := invokeCapability(t, other, ar.AnalyzeCapability, body)
 	if failed.Status != "failed" || failed.ErrorCode != "not_found" {
