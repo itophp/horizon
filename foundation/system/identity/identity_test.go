@@ -134,6 +134,9 @@ func permissionFixture() []registry.Entry {
 			Domain: domain, Entity: "record", Permission: policy, Installation: installation, Application: application,
 			Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: readOnly, Executor: "go:" + name,
 			Input: contracts.Object(map[string]*contracts.Schema{}), Output: contracts.Object(map[string]*contracts.Schema{})}
+		if policy == "" {
+			definition.Authorization = contracts.AuthorizationAuthenticated
+		}
 		if !readOnly {
 			definition.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+operation+key"}
 			definition.SuccessEvents = []string{name + ".succeeded"}
@@ -263,6 +266,35 @@ func TestPermissionCatalogIsCapabilitiesPlusMetaPermissions(t *testing.T) {
 	}
 	if p.Can("project.update") {
 		t.Fatal("policy group is still a permission")
+	}
+}
+
+func TestMemberAccessDoesNotGrantAnAuthority(t *testing.T) {
+	service := New(nil, false)
+	service.BindAuthorizationCatalog(registry.New(permissionFixture()))
+	member, err := service.NewPrincipal(&genidentity.AccountRecord{ID: 1}, "tenant", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, ok := service.authorizationCatalog.Resolve("application.runtime.page.resolve", "1.0.0")
+	if !ok || !member.MayInvoke(d.Definition) || member.Can(d.Definition.Name) || len(member.Effective()) != 0 {
+		t.Fatal("a workspace member must be able to invoke without receiving a grant")
+	}
+	if err := service.validateTenantGrants([]*genidentity.PermissionGrant{{Permission: d.Definition.Name, Effect: "allow", Scope: "ALL"}}); err == nil {
+		t.Fatal("member capability was grantable")
+	}
+	for _, p := range []*Principal{
+		{}, {TenantID: "tenant", Account: &genidentity.AccountRecord{}},
+		{TenantID: "tenant", Account: &genidentity.AccountRecord{}, anonymous: true},
+		{TenantID: "tenant", Account: &genidentity.AccountRecord{ID: 1}, machine: &machineContext{credentialID: "service"}},
+	} {
+		if p.MayInvoke(d.Definition) {
+			t.Fatal("an unscoped, system, anonymous or machine identity obtained member access")
+		}
+	}
+	protected, ok := service.authorizationCatalog.Resolve("identity.accounts.read", "1.0.0")
+	if !ok || member.MayInvoke(protected.Definition) {
+		t.Fatal("membership expanded granted capabilities")
 	}
 }
 

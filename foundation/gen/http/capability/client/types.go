@@ -582,7 +582,11 @@ type CapabilityContractResponse struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	Domain      *string `form:"domain,omitempty" json:"domain,omitempty" xml:"domain,omitempty"`
 	Entity      *string `form:"entity,omitempty" json:"entity,omitempty" xml:"entity,omitempty"`
-	Permission  *string `form:"permission,omitempty" json:"permission,omitempty" xml:"permission,omitempty"`
+	// Grant name for authorized capabilities, empty for member and anonymous
+	// access.
+	Permission *string `form:"permission,omitempty" json:"permission,omitempty" xml:"permission,omitempty"`
+	// Access mode of this capability version.
+	Authorization *string `form:"authorization,omitempty" json:"authorization,omitempty" xml:"authorization,omitempty"`
 	// Whether this version accepts calls through the anonymous invocation endpoint.
 	AnonymousCallable *bool    `form:"anonymousCallable,omitempty" json:"anonymousCallable,omitempty" xml:"anonymousCallable,omitempty"`
 	Risk              *string  `form:"risk,omitempty" json:"risk,omitempty" xml:"risk,omitempty"`
@@ -2826,6 +2830,9 @@ func ValidateCapabilityContractResponse(body *CapabilityContractResponse) (err e
 	if body.Permission == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("permission", "body"))
 	}
+	if body.Authorization == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("authorization", "body"))
+	}
 	if body.Risk == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("risk", "body"))
 	}
@@ -2894,6 +2901,11 @@ func ValidateCapabilityContractResponse(body *CapabilityContractResponse) (err e
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.permission", *body.Permission, utf8.RuneCountInString(*body.Permission), 80, false))
 		}
 	}
+	if body.Authorization != nil {
+		if !(*body.Authorization == "authorized" || *body.Authorization == "authenticated" || *body.Authorization == "anonymous") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.authorization", *body.Authorization, []any{"authorized", "authenticated", "anonymous"}))
+		}
+	}
 	if body.Risk != nil {
 		if !(*body.Risk == "low" || *body.Risk == "medium" || *body.Risk == "high" || *body.Risk == "critical") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.risk", *body.Risk, []any{"low", "medium", "high", "critical"}))
@@ -2950,6 +2962,9 @@ func validateCapabilityContractResponse(body *CapabilityContractResponse, path s
 	}
 	if body.Permission == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("permission", path))
+	}
+	if body.Authorization == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("authorization", path))
 	}
 	if body.Risk == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("risk", path))
@@ -3017,6 +3032,11 @@ func validateCapabilityContractResponse(body *CapabilityContractResponse, path s
 	if body.Permission != nil {
 		if utf8.RuneCountInString(*body.Permission) > 80 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".permission", *body.Permission, utf8.RuneCountInString(*body.Permission), 80, false))
+		}
+	}
+	if body.Authorization != nil {
+		if !(*body.Authorization == "authorized" || *body.Authorization == "authenticated" || *body.Authorization == "anonymous") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".authorization", *body.Authorization, []any{"authorized", "authenticated", "anonymous"}))
 		}
 	}
 	if body.Risk != nil {

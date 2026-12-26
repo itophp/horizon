@@ -288,7 +288,13 @@ func TestIAMDeviceSessionRevocation(t *testing.T) {
 	}
 	primary := loginIAM(t, handler, account.Username)
 	secondary := loginIAM(t, handler, account.Username)
-	other := loginIAM(t, handler, otherAccount.Username)
+	otherAdmin := loginTenantIAM(t, handler, otherAccount.Username, "other-tenant")
+	checkIAMInvocation(t, otherAdmin.invoke(t, "identity.account.create", map[string]any{
+		"username": "device-member", "fullName": "Device member", "initialStatus": "active", "password": "TestOnly!2026Secure",
+	}, true))
+	other := loginTenantIAM(t, handler, "device-member", "other-tenant")
+	profile := decodeBody[genidentity.SessionProfile](t, other.request(t, "GET", "/api/auth/me", nil, false))
+	checkRolelessMember(t, &profile, "other-tenant", "device-member")
 	list := func(client iamClient) []map[string]any {
 		t.Helper()
 		response := client.invoke(t, "identity.session.list", map[string]any{}, true)

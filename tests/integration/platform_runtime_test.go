@@ -46,12 +46,22 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		for id, route := range routes {
 			pages := protocol(root, id)["pages"].([]any)
 			expected := []string{route}
+			if id == "system-settings" {
+				// The deployed settings app also declares a grant-gated AI page.
+				expected = append(expected, "/ai-settings")
+			}
 			if len(pages) != len(expected) {
 				t.Fatalf("%s %s returned %d pages, want %d", tenant, id, len(pages), len(expected))
 			}
 			for index, expectedRoute := range expected {
 				if pages[index].(map[string]any)["route"] != expectedRoute {
 					t.Fatalf("%s %s page %d route mismatch", tenant, id, index)
+				}
+			}
+			if id == "system-settings" {
+				ai := pages[1].(map[string]any)
+				if ai["id"] != "system-settings.ai" || ai["permission"] != "ai.config.read" {
+					t.Fatal("settings AI page lost its read permission")
 				}
 			}
 		}
@@ -97,16 +107,31 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		seedTenantRole(t, pool, tenant, "platform-reader", profile.Account.ID, int64(account["id"].(float64)),
 			[]*genidentity.PermissionGrant{{Permission: "application.runtime.installation.list", Effect: "allow", Scope: "ALL"}})
 		reader := loginTenantIAM(t, handler, readerName, tenant)
-		catalog := decodeData[map[string]any](t, reader.invoke(t, "application.runtime.list", map[string]any{}, true))
-		for _, app := range catalog["items"].([]any) {
-			if app.(map[string]any)["id"] == "ai-settings" {
-				t.Fatal("ordinary account can discover the AI configuration application")
+		for _, item := range protocol(reader, "system-settings")["pages"].([]any) {
+			if item.(map[string]any)["id"] == "system-settings.ai" {
+				t.Fatal("ordinary account received the restricted settings AI page")
 			}
 		}
-		denied := decodeBody[gencap.CapabilityResult](t, reader.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "ai-settings"}, true))
-		if denied.Status != "failed" || denied.ErrorCode != "not_found" {
-			t.Fatalf("ordinary account resolved the AI configuration application: %+v", denied)
+		catalog := decodeData[map[string]any](t, reader.invoke(t, "application.runtime.list", map[string]any{}, true))
+		// The standalone app hosts two independently protected areas. Its
+		// authenticated entry does not grant either configuration provider.
+		found := false
+		for _, app := range catalog["items"].([]any) {
+			if app.(map[string]any)["id"] == "ai-settings" {
+				found = true
+				if app.(map[string]any)["permission"] != "authenticated" {
+					t.Fatal("shared settings entry lost its declared audience")
+				}
+			}
 		}
+		if !found {
+			t.Fatal("authenticated application missing from member catalog")
+		}
+		settings := protocol(reader, "ai-settings")
+		if providers := settings["providers"].([]any); len(providers) != 0 {
+			t.Fatal("ordinary account received AI or outbound configuration data sources")
+		}
+		checkStatus(t, reader.invoke(t, "mcp.connection.list", map[string]any{}, true), 403)
 		checkStatus(t, reader.invoke(t, "ai.config.read", map[string]any{}, true), 403)
 		checkStatus(t, reader.invoke(t, "settings.workspace.read", map[string]any{"targetKind": "workspace", "targetId": 0}, true), 403)
 		preferences := reader.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "personal-preferences"}, true)

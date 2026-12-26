@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { runtimeAllows } from "./permission";
 import { PageHeading } from "@/components/shared/page-heading";
 import { contentRenderers } from "./shadcn-content";
 import { fieldRenderers } from "./shadcn-fields";
@@ -143,10 +144,8 @@ function PageHeadingComponent({
         ),
       )}
       {actions
-        .filter(
-          (action) =>
-            !action.permission ||
-            session.permissions.includes(action.permission),
+        .filter((action) =>
+          runtimeAllows(session.permissions, action.permission),
         )
         .map((action) =>
           action.href && isInternalHref(action.href) ? (

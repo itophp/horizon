@@ -97,10 +97,16 @@
       "domain": "领域 / 实体",
       "risk": "风险",
       "approval": "审批策略",
+      "authorization": "授权方式",
       "permission": "所需权限",
       "events": "成功事件"
     },
     "none": "—"
+  },
+  "authorization": {
+    "authorized": "需单独授权",
+    "authenticated": "成员默认可用",
+    "anonymous": "匿名可用"
   },
   "risk": {
     "low": "低风险",

@@ -105,7 +105,7 @@ func TestIAMAccessReviewRevokesBindingGrantWithoutFallingBackToBaseRole(t *testi
 	readRole := createRole("binding-reviewed-read", reviewedRoleName, "example.record.get")
 	listRole := createRole("binding-kept-list", "Retained list access", "example.record.list")
 	originalGrant := grantBindingRole(readRole)
-	grantBindingRole(listRole)
+	listGrant := grantBindingRole(listRole)
 
 	bound := loginTenantIAM(t, handler, username, "tenant-a")
 	selected := bound.request(t, "POST", "/api/auth/identity", map[string]any{"identityBindingId": binding["id"]}, true)
@@ -148,5 +148,9 @@ func TestIAMAccessReviewRevokesBindingGrantWithoutFallingBackToBaseRole(t *testi
 	decide(reviewID(replacement), "revoked")
 	checkStatus(t, bound.invoke(t, "example.record.get", input, true), 403)
 	checkIAMInvocation(t, bound.invoke(t, "example.record.list", map[string]any{}, true))
+	checkIAMInvocation(t, base.invoke(t, "example.record.get", input, true))
+	checkIAMInvocation(t, admin.invoke(t, "identity.roleGrant.revoke", map[string]any{"id": listGrant}, true))
+	checkStatus(t, bound.request(t, "GET", "/api/auth/me", nil, false), 403)
+	checkStatus(t, base.request(t, "POST", "/api/auth/identity", map[string]any{"identityBindingId": binding["id"]}, true), 403)
 	checkIAMInvocation(t, base.invoke(t, "example.record.get", input, true))
 }

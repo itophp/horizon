@@ -31,6 +31,7 @@ func (s *Service) machineDirectoryEntries() []registry.Entry {
 	machine.Tags = []string{"identity"}
 	machine.Input = contracts.Object(map[string]*contracts.Schema{"accountId": contracts.Int(1, 1<<53-1), "after": uuid}, "accountId")
 	agent := readDefinition("identity.agentDelegation.list", "List agent delegations", "Read delegations issued from the current login context.", "agent_delegation", "", page(delegation))
+	agent.Authorization = contracts.AuthorizationAuthenticated
 	agent.Tags = []string{"identity", contracts.AuthenticatedActionTag}
 	agent.Input = contracts.Object(map[string]*contracts.Schema{"after": uuid})
 	return []registry.Entry{

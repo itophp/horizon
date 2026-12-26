@@ -31,6 +31,7 @@ import (
 	"horizon/foundation/system/applicationruntime"
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/governance"
+	"horizon/foundation/system/identity"
 	memorysystem "horizon/foundation/system/memory"
 	"horizon/foundation/system/navigation"
 	"horizon/internal/repository/dbgen"
@@ -81,6 +82,9 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 		}
 	}
 	runtimeModule := &applicationruntime.Module{}
+	if core.Options.RuntimeDevelopment {
+		runtimeModule.DevelopmentTenant = identity.InteractiveTenant(identity.WithInteractiveTenant(context.Background(), core.Options.PublicWorkspace))
+	}
 	automationModule := &automation.Module{Pool: core.Pool, Core: core}
 	navigationModule := navigation.New(core.Pool)
 	var dispatcher *gateway.Gateway
@@ -113,7 +117,8 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	}
 	dispatcher = gateway.New(gateway.Options{
 		Registry: catalog, Identity: core.Identity, Pool: core.Pool, RuntimeCheck: runtimeModule.ValidateInvocation,
-		Approvals: approvals, ApprovalCipher: core, Audit: auditStore, Events: events, Observations: observer,
+		DevelopmentCompatible: runtimeModule.DevelopmentCompatible,
+		Approvals:             approvals, ApprovalCipher: core, Audit: auditStore, Events: events, Observations: observer,
 	})
 	automationModule.Gateway = dispatcher
 	for _, attach := range registration.AttachGateway {

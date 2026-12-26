@@ -100,7 +100,9 @@ V3 应用继续使用 `schemaVersion: "3.0"`。新建页面和改变空间布局
 
 `change-list-form@1.0` 从 Schema 读取分组、字段和选项，从绑定数据读取键、JSON 值与覆盖状态。它只发出实际发生的 `set` 或 `reset`，由页面的 `submit` 事件将变更映射到目标能力。个人偏好在 `builtin:personal-preferences@1.0.1` 使用该组件；它是平台基本应用，定义随部署版本由 reconcile 自动升级。
 
-`/capabilities` 由 `builtin:capabilities@1.0.1` 的 V3 定义提供。部署迁移 00031 为现有租户写入安装记录，并为新租户登记默认安装模板，服务启动时由 Runtime reconcile 初始化发布定义。00032 将安装模板和未初始化的安装推进到 1.0.1；当前 `builtin:capabilities` 是平台基本应用，后续版本由 reconcile 自动对齐，租户不执行手动升级。系统 Provider 只接受固定适配器，复用现有 SDK 和 Gateway 的授权投影。调用记录、审批和事件绑定只保留显示所需字段。部署内置页面可声明 `authenticated` 可见范围，页面内的 Provider 和动作继续各自鉴权。
+`/capabilities` 由 `builtin:capabilities@1.1.1` 的 V3 定义提供。能力目录分别显示授权方式和所需权限。平台基本应用随部署由 reconcile 自动对齐，系统 Provider 只接受固定适配器，复用现有 SDK 和 Gateway 的授权投影。调用记录、审批和事件绑定只保留显示所需字段。
+
+插件提供成员功能时，在对应能力上设置 `Authorization: contracts.AuthorizationAuthenticated` 并省略 `Permission`。应用与页面可以声明 `ar.AuthenticatedPermission`。Provider 和动作按注册版本分别鉴权，引用需要授权的能力时继续检查同名权限，页面可见不会扩大数据范围。见 [ADR 019](decisions/019-capability-permissions.md)。
 
 
 账号、组织和权限管理页由 `system.identity` 的 V3 定义提供，通过通用 `table-panel`、`page-tabs`、`tree-table-panel`、`cards-panel`、`master-detail-panel` 与表单 Workbench 渲染。账号角色绑定在账号管理页维护。权限管理页通过 `identity.roles.read` 加载角色列表和权限矩阵，提供角色授权与角色管理两个标签。旧的账号独立授权链接转到账号管理页。

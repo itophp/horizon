@@ -7,6 +7,7 @@ func RuntimeInstallationEntity() contracts.Entity {
 		{Name: "tenantId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
 		{Name: "pluginId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
 		{Name: "version", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
+		{Name: "versionPolicy", Kind: contracts.AttributeBusiness, Type: contracts.TypeEnum, Enum: []string{"latest", "fixed"}},
 		{Name: "status", Kind: contracts.AttributeState, Type: contracts.TypeEnum, Required: true, Enum: []string{"installed", "enabled", "disabled", "uninstalled"}},
 		{Name: "revision", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 		{Name: "digest", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},

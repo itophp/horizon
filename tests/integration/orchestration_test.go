@@ -92,7 +92,7 @@ func TestOrchestrationDurableApprovalGraphAndADK(t *testing.T) {
 	iam := pluginIAM(t, pool)
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
 	pollCalls := 0
-	pollEntry := registry.Entry{Definition: contracts.Definition{Layer: contracts.LayerAtomic, Name: "test.ready", Version: "1", Entity: "example_record", ReadOnly: true, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil)}, Handler: contracts.Handler{Execute: func(context.Context, contracts.Input) (contracts.Output, error) {
+	pollEntry := registry.Entry{Definition: contracts.Definition{Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated, Name: "test.ready", Version: "1", Entity: "example_record", ReadOnly: true, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil)}, Handler: contracts.Handler{Execute: func(context.Context, contracts.Input) (contracts.Output, error) {
 		pollCalls++
 		return contracts.Output{Data: map[string]any{"done": pollCalls >= 2}}, nil
 	}}}
@@ -325,7 +325,7 @@ func TestOrchestrationRetryLimitsAndCompensation(t *testing.T) {
 	core := governance.New(pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")})
 	flakyCalls, neverCalls := 0, 0
 	makeRead := func(name string, fn contracts.Executor) registry.Entry {
-		return registry.Entry{Definition: contracts.Definition{Layer: contracts.LayerAtomic, Name: name, Version: "1", Entity: "example_record", ReadOnly: true, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil)}, Handler: contracts.Handler{Execute: fn}}
+		return registry.Entry{Definition: contracts.Definition{Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated, Name: name, Version: "1", Entity: "example_record", ReadOnly: true, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Input: contracts.Object(nil)}, Handler: contracts.Handler{Execute: fn}}
 	}
 	flaky := makeRead("test.flaky", func(context.Context, contracts.Input) (contracts.Output, error) {
 		flakyCalls++

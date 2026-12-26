@@ -14,7 +14,8 @@ var CapabilityContract = Type("CapabilityContract", func() {
 	Attribute("description", String, func() { MaxLength(2000) })
 	Attribute("domain", String, func() { MaxLength(40) })
 	Attribute("entity", String, func() { MaxLength(40) })
-	Attribute("permission", String, func() { MaxLength(80) })
+	Attribute("permission", String, "Grant name for authorized capabilities, empty for member and anonymous access.", func() { MaxLength(80) })
+	Attribute("authorization", String, "Access mode of this capability version.", func() { Enum("authorized", "authenticated", "anonymous") })
 	Attribute("anonymousCallable", Boolean, "Whether this version accepts calls through the anonymous invocation endpoint.")
 	Attribute("risk", String, func() { Enum("low", "medium", "high", "critical") })
 	Attribute("approval", String, func() { Enum("auto", "confirm", "four-eyes", "forbidden") })
@@ -31,7 +32,7 @@ var CapabilityContract = Type("CapabilityContract", func() {
 	Attribute("successEvents", ArrayOf(String))
 	Attribute("inputSchema", Any)
 	Attribute("outputSchema", Any)
-	Required("name", "version", "title", "description", "domain", "entity", "permission", "risk", "approval", "idempotent", "readOnly", "executor", "tags", "successEvents", "inputSchema", "outputSchema")
+	Required("name", "version", "title", "description", "domain", "entity", "permission", "authorization", "risk", "approval", "idempotent", "readOnly", "executor", "tags", "successEvents", "inputSchema", "outputSchema")
 })
 
 var RuntimeInvocationReference = Type("RuntimeInvocationReference", func() {

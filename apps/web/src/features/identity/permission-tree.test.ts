@@ -138,11 +138,17 @@ describe("capability labels", () => {
     expect(label("settings.draft.publish")).toBe("系统配置 · 草稿 · 发布");
     expect(label("identity.accounts.admin.read")).toBe("账号 · 管理端 · 读取");
     expect(label("application.runtime.application.enable")).toBe("应用 · 启用");
+    expect(label("application.runtime.installation.setVersionPolicy")).toBe(
+      "安装实例 · 设置版本策略",
+    );
     expect(label("project.task.assign.batch")).toBe("任务 · 指派 · 批量");
     expect(label("access:manage")).toBe("访问授权管理");
     await changeLanguage("en", false);
     expect(label("identity.accounts.admin.read")).toBe(
       "Accounts · Admin · Read",
+    );
+    expect(label("application.runtime.installation.setVersionPolicy")).toBe(
+      "Installations · Set Version Policy",
     );
     expect(label("settings.draft.publish")).toBe(
       "System Settings · Draft · Publish",

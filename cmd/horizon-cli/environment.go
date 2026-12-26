@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -257,6 +256,13 @@ func requiredChecks(checks []envCheck) error {
 	return errors.Join(problems...)
 }
 
+func (e *localEnvironment) apiAddress() string {
+	if addr := e.get("API_ADDR"); addr != "" {
+		return addr
+	}
+	return "127.0.0.1:8080"
+}
+
 func (e *localEnvironment) inspect(root string, selected []string) (map[string]*exec.Cmd, []envCheck) {
 	commands := map[string]*exec.Cmd{}
 	checks := []envCheck{}
@@ -269,32 +275,20 @@ func (e *localEnvironment) inspect(root string, selected []string) (map[string]*
 		}
 		checks = append(checks, envCheck{name, status, required, hint})
 	}
-	addr := e.get("API_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:8080"
-	}
+	addr := e.apiAddress()
 	if slices.Contains(selected, "backend") {
-		goPath := filepath.Join(root, ".tools", "go", "bin", "go")
-		if runtime.GOOS == "windows" {
-			goPath += ".exe"
-		}
-		if _, err := os.Stat(goPath); err != nil {
-			goPath, _ = exec.LookPath("go")
-		}
-		record("go", goPath != "", true, "install the Go toolchain from go.mod")
+		_, goErr := exec.LookPath((project{root: root}).goExecutable("go"))
+		record("go", goErr == nil, true, "install the Go toolchain from go.mod")
 		host, port, err := net.SplitHostPort(addr)
 		portNumber, portErr := strconv.Atoi(port)
-		record("api_address", err == nil && portErr == nil && portNumber > 0 && portNumber <= 65535 && net.ParseIP(host) != nil, true, "set API_ADDR to an IP address and port, e.g. 127.0.0.1:8080")
+		record("api_address", err == nil && portErr == nil && portNumber > 0 && portNumber <= 65535 && net.ParseIP(host).IsLoopback(), true, "development mode requires a loopback API_ADDR, e.g. 127.0.0.1:8080")
 		checks = append(checks, probeDatabase(e.get("DATABASE_URL")), probeRedis(e.get("REDIS_URL")))
-		if goPath != "" {
-			cmd := exec.Command(goPath, "run", "../cmd/api")
-			cmd.Dir = filepath.Join(root, "foundation")
+		binary, err := os.Executable()
+		record("watcher", err == nil, true, "cannot locate the Horizon CLI executable")
+		if err == nil {
+			cmd := exec.Command(binary, "_watch-api")
+			cmd.Dir = root
 			cmd.Env = e.childEnv()
-			for _, setting := range []struct{ key, dir string }{{"GOMODCACHE", "gomod"}, {"GOCACHE", "gocache"}} {
-				if e.get(setting.key) == "" {
-					cmd.Env = append(cmd.Env, setting.key+"="+filepath.Join(root, ".tools", setting.dir))
-				}
-			}
 			commands["backend"] = cmd
 		}
 	}
@@ -314,6 +308,7 @@ func (e *localEnvironment) inspect(root string, selected []string) (map[string]*
 		if node != "" && viteErr == nil {
 			cmd := exec.Command(node, vite, "--host", "127.0.0.1", "--port", port, "--strictPort")
 			cmd.Dir, cmd.Env = web, e.childEnv()
+			cmd.Env = append(cmd.Env, "HORIZON_DEV_READY_FILE="+filepath.Join(root, ".local", "horizon-cli", "api-ready"))
 			if e.get("API_PROXY_TARGET") == "" {
 				cmd.Env = append(cmd.Env, "API_PROXY_TARGET=http://"+addr)
 			}
@@ -376,7 +371,7 @@ func prepareServices(root string, selected []string) (map[string]*exec.Cmd, erro
 	}
 	if slices.Contains(selected, "backend") && e.get("DATABASE_URL") == "" {
 		fmt.Fprintln(os.Stderr, "DATABASE_URL is required to start the backend.")
-		if err = e.configure(); err != nil {
+		if err := e.configure(); err != nil {
 			return nil, err
 		}
 	}

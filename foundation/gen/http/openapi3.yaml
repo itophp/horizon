@@ -5073,6 +5073,7 @@ paths:
                                 example:
                                     - anonymousCallable: true
                                       approval: auto
+                                      authorization: authorized
                                       description: bdr
                                       domain: uza
                                       effect: none
@@ -5108,6 +5109,7 @@ paths:
                                         - Consequuntur vel.
                                     - anonymousCallable: true
                                       approval: auto
+                                      authorization: authorized
                                       description: bdr
                                       domain: uza
                                       effect: none
@@ -5143,6 +5145,7 @@ paths:
                                         - Consequuntur vel.
                                     - anonymousCallable: true
                                       approval: auto
+                                      authorization: authorized
                                       description: bdr
                                       domain: uza
                                       effect: none
@@ -5179,6 +5182,7 @@ paths:
                             example:
                                 - anonymousCallable: true
                                   approval: auto
+                                  authorization: authorized
                                   description: bdr
                                   domain: uza
                                   effect: none
@@ -5214,6 +5218,7 @@ paths:
                                     - Consequuntur vel.
                                 - anonymousCallable: true
                                   approval: auto
+                                  authorization: authorized
                                   description: bdr
                                   domain: uza
                                   effect: none
@@ -5249,6 +5254,7 @@ paths:
                                     - Consequuntur vel.
                                 - anonymousCallable: true
                                   approval: auto
+                                  authorization: authorized
                                   description: bdr
                                   domain: uza
                                   effect: none
@@ -8796,6 +8802,14 @@ components:
                         - confirm
                         - four-eyes
                         - forbidden
+                authorization:
+                    type: string
+                    description: Access mode of this capability version.
+                    example: authorized
+                    enum:
+                        - authorized
+                        - authenticated
+                        - anonymous
                 description:
                     type: string
                     example: bdr
@@ -8848,6 +8862,7 @@ components:
                     example: Dolorum ex.
                 permission:
                     type: string
+                    description: Grant name for authorized capabilities, empty for member and anonymous access.
                     example: djf
                     maxLength: 80
                 readOnly:
@@ -8913,6 +8928,7 @@ components:
             example:
                 anonymousCallable: true
                 approval: auto
+                authorization: authorized
                 description: bdr
                 domain: uza
                 effect: none
@@ -8954,6 +8970,7 @@ components:
                 - domain
                 - entity
                 - permission
+                - authorization
                 - risk
                 - approval
                 - idempotent

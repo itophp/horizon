@@ -9,6 +9,12 @@ const client = new QueryClient({
     mutations: { retry: false },
   },
 });
+if (import.meta.hot) {
+  const hot = import.meta.hot;
+  const refresh = () => void client.invalidateQueries();
+  hot.on("horizon:api-ready", refresh);
+  hot.dispose(() => hot.off("horizon:api-ready", refresh));
+}
 export function Providers({ children }: PropsWithChildren) {
   return (
     <I18nextProvider i18n={i18n}>

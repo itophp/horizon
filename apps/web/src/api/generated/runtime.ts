@@ -400,8 +400,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "builtin:capabilities",
-    version: "1.1.0",
-    digest: "ff36294f5446e72b7e16c26d1ac6afd577c78835156a2ae29e144c3e317c1b4d",
+    version: "1.1.1",
+    digest: "d32860c1b1881b3dfa4c0089b2156d54aa3e7e09d83aa555c21beee040ce35fd",
     applications: ["capabilities"],
     dependencies: [],
     base: true,
@@ -3766,6 +3766,9 @@ export interface RuntimeApplicationState {
   revision: number;
 }
 export interface RuntimeInstallation {
+  versionPolicy: string;
+  autoUpgradeError?: string;
+  developmentDigest?: string;
   pluginId: string;
   version: string;
   status: string;
@@ -4581,6 +4584,9 @@ export const runtimeApplicationStateSchema: z.ZodType<RuntimeApplicationState> =
     .strict();
 export const runtimeInstallationSchema: z.ZodType<RuntimeInstallation> = z
   .object({
+    versionPolicy: z.string(),
+    autoUpgradeError: z.string().optional(),
+    developmentDigest: z.string().optional(),
     pluginId: z.string(),
     version: z.string(),
     status: z.string(),

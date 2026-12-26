@@ -1513,6 +1513,7 @@ func marshalCapabilityCapabilityContractToCapabilityContractResponse(v *capabili
 		Domain:            v.Domain,
 		Entity:            v.Entity,
 		Permission:        v.Permission,
+		Authorization:     v.Authorization,
 		AnonymousCallable: v.AnonymousCallable,
 		Risk:              v.Risk,
 		Approval:          v.Approval,

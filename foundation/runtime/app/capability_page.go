@@ -139,6 +139,7 @@ func capabilityCatalog() ar.Node {
 		"emptyKey": "capability:catalog.empty",
 		"columns": []viewProps{name, domain, column("catalog.columns.risk", risk),
 			column("catalog.columns.approval", labeled("approval", "capability:approval.")),
+			column("catalog.columns.authorization", labeled("authorization", "capability:authorization.")),
 			column("catalog.columns.permission", viewProps{"path": "permission", "format": "code", "fallbackKey": "capability:catalog.none"}),
 			column("catalog.columns.events", viewProps{"path": "successEvents", "format": "list", "fallbackKey": "capability:catalog.none"}),
 		},
@@ -218,7 +219,7 @@ func capabilityInvocations() ar.Node {
 
 func CapabilityRuntimeApplication() ar.ApplicationV2 {
 	const source = "builtin:capabilities"
-	const version = "1.1.0"
+	const version = "1.1.1"
 	const permission = ar.AuthenticatedPermission
 	root := layoutNode("capabilities", ar.LayoutProps{Width: "full"},
 		capabilityTitle(),

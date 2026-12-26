@@ -36,6 +36,7 @@ func (s *Service) externalReviewEntries() []registry.Entry {
 		externalReviewEntity, "", []string{externalReviewConfirmed}, contracts.Object(map[string]*contracts.Schema{"id": id}, "id"), "id")
 	confirm.Output = contracts.Object(map[string]*contracts.Schema{"id": id, "status": text}, "id", "status")
 	for _, definition := range []*contracts.Definition{&list, &confirm} {
+		definition.Authorization = contracts.AuthorizationAuthenticated
 		definition.Tags = []string{"identity", contracts.AuthenticatedActionTag}
 
 	}

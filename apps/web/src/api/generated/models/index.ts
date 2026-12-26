@@ -37,6 +37,7 @@ export * from "./capabilityApproval";
 export * from "./capabilityApprovalStatus";
 export * from "./capabilityContract";
 export * from "./capabilityContractApproval";
+export * from "./capabilityContractAuthorization";
 export * from "./capabilityContractEffect";
 export * from "./capabilityContractKind";
 export * from "./capabilityContractLayer";

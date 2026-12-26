@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -67,6 +68,33 @@ func readOnlyEntry(name, permission string) registry.Entry {
 		Handler: contracts.Handler{Execute: func(context.Context, contracts.Input) (contracts.Output, error) {
 			return contracts.Output{}, nil
 		}},
+	}
+}
+
+func TestMemberCapabilitiesRequireExplicitAuthorizationAndNoGrant(t *testing.T) {
+	manifest := declaredManifest(Manifest{Extensions: []string{"capability", "event"}})
+	read := readOnlyEntry("widget.mine", "")
+	if err := New(declPlugin{manifest: manifest, entries: []registry.Entry{read}}).Register(context.Background()); err == nil || !strings.Contains(err.Error(), "missing authorization") {
+		t.Fatalf("missing authorization must fail registration: %v", err)
+	}
+	read.Definition.Authorization = contracts.AuthorizationAuthenticated
+	write := readOnlyEntry("widget.updateMine", "")
+	write.Definition.Authorization = contracts.AuthorizationAuthenticated
+	write.Definition.ReadOnly = false
+	write.Definition.Idempotency.Required = true
+	write.Definition.SuccessEvents = []string{"widget.updated"}
+	m := New(declPlugin{manifest: manifest, entries: []registry.Entry{read, write}, events: []string{"widget.updated"}})
+	if err := m.Register(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Catalog.Entries) != 2 || len(m.Catalog.Permissions) != 0 {
+		t.Fatal("member capabilities must register without a grant")
+	}
+	for i, tag := range []string{contracts.AuthenticatedProviderTag, contracts.AuthenticatedActionTag} {
+		d := m.Catalog.Entries[i].Definition
+		if d.Authority() != "" || !slices.Contains(d.Tags, tag) {
+			t.Fatalf("wrong member binding: %+v", d)
+		}
 	}
 }
 

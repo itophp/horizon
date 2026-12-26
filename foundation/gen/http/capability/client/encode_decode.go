@@ -1827,6 +1827,7 @@ func unmarshalCapabilityContractResponseToCapabilityCapabilityContract(v *Capabi
 		Domain:            *v.Domain,
 		Entity:            *v.Entity,
 		Permission:        *v.Permission,
+		Authorization:     *v.Authorization,
 		AnonymousCallable: v.AnonymousCallable,
 		Risk:              *v.Risk,
 		Approval:          *v.Approval,

@@ -1,4 +1,5 @@
 import { Alert } from "@/components/ui/alert";
+import { runtimeAllows } from "./permission";
 import {
   ChartContainer,
   ChartTooltip,
@@ -377,8 +378,8 @@ export function LayoutTabs({
   const { t } = useTranslation();
   const permissions = useContext(PresentationPermissions);
   const [params, setParams] = useSearchParams();
-  const tabs = ((props.tabs ?? []) as LayoutTab[]).filter(
-    (tab) => !tab.permission || permissions.includes(tab.permission),
+  const tabs = ((props.tabs ?? []) as LayoutTab[]).filter((tab) =>
+    runtimeAllows(permissions, tab.permission),
   );
   const param = typeof props.param === "string" ? props.param : "tab";
   const sessionKey =

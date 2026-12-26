@@ -1,5 +1,7 @@
 # Agent 任务与工具矩阵
 
+成员固有能力按 [ADR 019](decisions/019-capability-permissions.md) 逐版本声明。核对 CLI 的 `Authorization`、插件权限引用、基身份准入和 Runtime 投影。角色授权编辑器只处理受权能力。变更后运行 `test-security`，验证无角色的有效成员、失效成员、权限撤销与匿名入口。
+
 从 [Agent 开发与验收规则](development-rules.md) 找到系统边界和验证入口，再用本页选择任务对应的 Skill。业务模块从 [应用规则](../applications/AGENTS.md) 进入，Go 底座实现从 [底座规则](../foundation/AGENTS.md) 进入，Web 变更读取 [前端规则](../apps/web/AGENTS.md)。
 
 完整功能开发先按 [Agent 开发工作流](agent-workflow.md) 发现现状、还原状态和角色、按条件集中提问，再记录能力/事务、Eino 选型、Schema 来源、工具暴露与验收。已有答案不重复询问；只有业务、安全或外部暴露含义不清时才问用户，不让用户替 Agent 选择技术实现。流程能力与运行时支持要从代码和测试确认，不能仅根据名称或元数据判断已接入。
@@ -14,7 +16,7 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 
 | 任务 | 重点框架/工具与职责 | 使用的 Skill | 读取的目录规则 | 必要验证 |
 |---|---|---|---|---|
-| 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 按类型读取 Schema 和共享注册，检测本地环境并直接管理 Go/Vite 开发进程 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 离线查询、启动/重启/停止、外部进程隔离 |
+| 分析能力、流程、Graph、应用与页面 Schema，管理开发服务 | Horizon CLI 按类型读取 Schema 和共享注册，检测本地环境并管理 Go/Vite 后台热更新 | baseline-capability-composition、baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、foundation/AGENTS.md | 离线查询、start/status/stop、热更新、外部进程隔离 |
 | 初始化本地项目、维护工程命令 | Horizon CLI 从仓库外克隆代码，统一执行生成与门禁任务 | baseline-quality-gates | [本地开发](local-development.md#horizon-cli)、[脚本规则](../scripts/AGENTS.md) | 按改动验证克隆与失败清理，或门禁的通过、拒绝和退出码 |
 | 功能对应 MCP 工具设计、开发及变更 | 功能用例映射工具契约、复用业务授权 | baseline-security、baseline-quality-gates；按层路由 | docs/mcp-service-plan.md、目标目录规则 | 分阶段协议/安全/客户端互通；规则批次 check-rules |
 | 业务能力、Gateway、审批与调用审计 | Capability Registry 出契约，Gateway 统一鉴权/Schema/幂等/审批/Outbox/审计，业务执行仍回领域服务 | baseline-feature-development + baseline-security；仅改 Goa 传输契约时加 goa-service-designer | [ADR 015](decisions/015-capability-centric-platform.md)、目标目录规则 | 契约/策略单测、`tests/integration/capability_modules_test.go` 与 `TestCapability*`（模块闭环、幂等并发、跨租户、审批恢复）、两个语言文案 |
@@ -42,6 +44,8 @@ Memory 是独立基础服务。只有明确的采集、记忆检索、来源、�
 所有路径相对仓库根。[agent-policy.json](agent-policy.json) 登记可用项目 Skill、规则和命令，`./horizon-cli check-rules` 检查它们的存在、元数据和引用。交付时另用 `./horizon-cli check-change-scope` 核对实际批次的内核改动。[执行检查](development-rules.md#执行检查)
 
 表中验证项表示需覆盖的行为与工具，执行时机统一遵循 [测试执行节奏](testing.md#测试执行节奏)：普通功能完成不自动跑测试，阶段集中验证，高风险先定向验证。**E2E 目前暂停**：默认不启动浏览器，需要旁证时只跑改动模块对应的单个 spec，全量集合与默认 `./horizon-cli ci` 必须先取得用户当轮明确授权。
+
+本地开发使用 [`./horizon-cli start`](local-development.md#管理开发服务) 在后台启动热更新。核对浏览器实际版本时区分 CLI 离线定义、租户发布指针和本地开发摘要。验证重载时覆盖编译失败后旧服务可用、修复后新进程就绪、前端刷新和 `stop` 清理。
 
 ## 避免错误地使用技术栈
 

@@ -27,13 +27,14 @@ const usage = `horizon-cli
   validate workflow <file> [--json]
   env check [all|frontend|backend]
   env configure
-  start|stop|restart|status [all|frontend|backend] [--json]
+  start|stop|status [all|frontend|backend] [--json]
   commands [--json]
   check-change-scope [--staged | --base <ref>] [--allow-foundation]
   test-e2e|ci [Playwright arguments...]
   test-e2e-changed [--dry-run]
 
 Use page schema to inspect the page contract and the versioned props for each layout kind.
+Start runs Vite and the reloading Go API in the background using the development database.
 Catalog output is JSON. Service state and logs live in .local/horizon-cli/.`
 
 func main() {
@@ -70,11 +71,17 @@ func run(args []string) error {
 		return printJSON(projectCommandNames(projectTasks))
 	case "_supervise":
 		return supervise(args[1:])
+	case "_watch-api":
+		return watchBackend()
 	case "plugin":
 		return inspectPlugins(args[1:])
 	case "env":
 		return environmentCommand(args[1:])
-	case "start", "stop", "restart", "status":
+	case "start", "stop", "status":
+		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+			fmt.Printf("Usage: horizon-cli %s [all|frontend|backend] [--json]\n", args[0])
+			return nil
+		}
 		return services(args[0], args[1:])
 	default:
 		return inspect(args)

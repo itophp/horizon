@@ -46,6 +46,14 @@ func Load() (Config, error) {
 		return c, err
 	}
 	ip := net.ParseIP(host)
+	if raw := os.Getenv("HORIZON_RUNTIME_DEV"); raw != "" {
+		if c.Governance.RuntimeDevelopment, err = strconv.ParseBool(raw); err != nil {
+			return c, errors.New("HORIZON_RUNTIME_DEV must be boolean")
+		}
+		if c.Governance.RuntimeDevelopment && !ip.IsLoopback() {
+			return c, errors.New("HORIZON_RUNTIME_DEV requires a loopback API_ADDR")
+		}
+	}
 	if (ip == nil || !ip.IsLoopback()) && !c.SecureCookies {
 		return c, errors.New("non-loopback deployments require COOKIE_SECURE=true and HTTPS")
 	}

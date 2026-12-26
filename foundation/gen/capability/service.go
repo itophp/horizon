@@ -97,7 +97,11 @@ type CapabilityContract struct {
 	Description string
 	Domain      string
 	Entity      string
-	Permission  string
+	// Grant name for authorized capabilities, empty for member and anonymous
+	// access.
+	Permission string
+	// Access mode of this capability version.
+	Authorization string
 	// Whether this version accepts calls through the anonymous invocation endpoint.
 	AnonymousCallable *bool
 	Risk              string

@@ -142,6 +142,18 @@ type Registrar struct {
 
 func (r *Registrar) Capabilities(entries []registry.Entry) {
 	for _, e := range entries {
+		// A plugin's explicit member declaration also binds its Runtime
+		// provider or action. The executor still enforces data scope.
+		d := &e.Definition
+		if d.Authorization == contracts.AuthorizationAuthenticated {
+			tag := contracts.AuthenticatedActionTag
+			if d.ReadOnly {
+				tag = contracts.AuthenticatedProviderTag
+			}
+			if !slices.Contains(d.Tags, tag) {
+				d.Tags = append(slices.Clone(d.Tags), tag)
+			}
+		}
 		r.entries = append(r.entries, e)
 		r.extensions = append(r.extensions, Extension{r.manifest.ID, r.manifest.Version, "capability", e.Definition.Name, e.Definition.Version})
 	}
@@ -351,9 +363,8 @@ func (m *Manager) Register(ctx context.Context) error {
 		needed, declared := map[string]bool{}, map[string]bool{}
 		for _, entry := range r.entries {
 			d := entry.Definition
-			// An internal step is admitted by its fixed parent and the Gateway.
-			// Its parent tag is validated against the assembled catalog.
-			if d.Permission != "" || !slices.Contains(d.Tags, "internal-only") {
+			// Only grant-protected capabilities reference manifest policies.
+			if d.AuthorizationMode() == contracts.AuthorizationAuthorized {
 				needed["permission:"+d.Permission] = true
 			}
 			for _, event := range entry.Definition.SuccessEvents {

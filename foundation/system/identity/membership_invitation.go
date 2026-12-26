@@ -52,6 +52,7 @@ func membershipAcceptanceDefinition() contracts.Definition {
 			"code": contracts.ConfidentialField(contracts.Str(64, 64)),
 		}, "code"))
 
+	definition.Authorization = contracts.AuthorizationAuthenticated
 	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
 	definition.Output = contracts.Object(map[string]*contracts.Schema{
 		"tenantId": {Type: "string"},

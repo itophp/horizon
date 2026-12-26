@@ -62,7 +62,7 @@ AI SSE（design/ai.go）沿用 harness.Run 的 Principal/assistant:use/Gateway�
 
 `system/identity.Entries()` 注册身份能力，Casbin 校验授权与范围，Repository 使用 dbgen，transport 校验会话与 Origin/CSRF。按 [身份决策](../docs/decisions/002-identity-access.md) 保留覆盖替换、管理员保护与即时撤销。资源停用、审计导出、异主体发布和授权复核遵循 [IAM 安全边界](../docs/security.md#iam-上下文机器凭据与外部认证)。风险报告要求人工基身份与正式 ALL。
 
-临时权限与目录遵循 [ADR 003](../docs/decisions/003-temporary-access.md) 和 [ADR 019](../docs/decisions/019-capability-permissions.md)：权限点即能力名，`Permission` 只是策略组，目录由 `catalog.go` 绑定注册表时按应用→模块→能力派生；请求默认只读本人记录，独立正式 temporary:approve 才能审批他人。审批不能超出本人正式权限/数据范围，不能自批或再委托临时范围；原始申请和最终批准分开存储。范围在批准时固定解析，每次认证用数据库时间排除过期/撤销记录，deny 优先。修改这些行为必须覆盖 tests/temporary_access_test.go 的负向与并发用例。
+临时权限与目录遵循 [ADR 003](../docs/decisions/003-temporary-access.md) 和 [ADR 019](../docs/decisions/019-capability-permissions.md)：仅 authorized 产生同名权限点，`Permission` 只作策略组。固有能力显式声明 `AuthorizationAuthenticated`，有效成员基身份无需角色。目录由 `catalog.go` 绑定注册表时按应用→模块→能力派生；请求默认只读本人记录，独立正式 temporary:approve 才能审批他人。审批不能超出本人正式权限/数据范围，不能自批或再委托临时范围；原始申请和最终批准分开存储。范围在批准时固定解析，每次认证用数据库时间排除过期/撤销记录，deny 优先。修改这些行为必须覆盖 tests/temporary_access_test.go 的负向与并发用例。
 
 
 IAM 上下文为租户和可选组织绑定。身份应用持有名片和部门。组织专属能力在数据层按可信组织实施范围，`ALL` 限于当前组织。临时授权只用租户和本人范围。授权变更补齐允许与拒绝测试。
@@ -118,7 +118,7 @@ Capability-Centric 平台按 [ADR 015](../docs/decisions/015-capability-centric-
 
 业务模块贡献定义。装配见 `runtime/app/`，V3 协议见 `kernel/applicationruntime/`，发布和投影见 `system/applicationruntime/`。Go 生成 TS 类型和校验。列配置见[安全规则](../docs/security.md#runtime-表格列配置)。平台控制台只承载平台视角，业务区块由所属应用贡献；可信组件由插件 `RegisterUIContracts` 注册，`trustedContracts()` 缓存随注册失效，内核不保留业务组件名。目录按应用、页面、Provider 和动作的实际权限投影，页面定义不能扩大权限或替代 SQL 数据范围；页面动作仍经 Gateway。创建/编辑分别用能力 I/O，派生字段只读，普通更新不依赖状态转移存在。批量组合须经注入的 Gateway 调用器执行子能力，禁止把多个独立事务称为原子事务；operationId/子幂等键与外层调用重放按 ADR 018 区分。
 
-Runtime 定义存储见 [数据库版本实施记录](../docs/application-runtime-database.md)。数据库版本不可覆盖更新；生命周期状态和配置内容分别使用运行修订与四级版本，部署重启不得覆盖业务应用的已发布定制。平台托管的基本应用按 `base_applications.go` 平台自有包 + 插件 `Catalog.Managed` 分类（托管语义见上节）。应用版本升级须同步 provisioning 模板迁移，否则部署间新建租户按旧版本 provision 而拿不到发布头。system-only 能力仅允许系统账号及事件来源，不能借用要求固定父能力的 internal-only 标签。
+[Runtime 版本策略](../docs/application-runtime-database.md#应用版本策略)检查正式权限，latest 另验升级权限。生命周期用运行修订，配置用不可变四级版本。部署不得覆盖业务定制或草稿。开发摘要仅限交互租户。基本应用由 `base_applications.go` 和插件 `Catalog.Managed` 确定。升级同步迁移新租户 provisioning 模板。system-only 仅限系统账号及事件来源，禁止混用固定父能力的 internal-only 标签。
 
 ## 远程 MCP 动态能力目录（现行）
 

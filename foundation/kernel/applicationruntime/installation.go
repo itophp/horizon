@@ -1,12 +1,15 @@
 package applicationruntime
 
 type Installation struct {
-	PluginID        string `json:"pluginId"`
-	Version         string `json:"version"`
-	Status          string `json:"status"`
-	Revision        int64  `json:"revision"`
-	Digest          string `json:"digest"`
-	PreviousVersion string `json:"previousVersion"`
+	VersionPolicy     string `json:"versionPolicy"`
+	AutoUpgradeError  string `json:"autoUpgradeError,omitempty"`
+	DevelopmentDigest string `json:"developmentDigest,omitempty"`
+	PluginID          string `json:"pluginId"`
+	Version           string `json:"version"`
+	Status            string `json:"status"`
+	Revision          int64  `json:"revision"`
+	Digest            string `json:"digest"`
+	PreviousVersion   string `json:"previousVersion"`
 }
 type Candidate struct {
 	DependencyVersions []PluginDependency `json:"dependencyVersions"`

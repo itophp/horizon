@@ -11,13 +11,13 @@ import (
 func projectFields(fields []ar.FieldV2, p *identity.Principal, readable *contracts.Schema) []ar.FieldV2 {
 	out := []ar.FieldV2{}
 	for _, field := range fields {
-		if field.Permission != "" && !p.Can(field.Permission) {
+		if field.Permission != "" && !canOpenRuntime(p, field.Permission) {
 			continue
 		}
 		if readable != nil && readable.Properties[field.Name] == nil {
 			continue
 		}
-		if field.WritePermission != "" && !p.Can(field.WritePermission) {
+		if field.WritePermission != "" && !canOpenRuntime(p, field.WritePermission) {
 			field.ReadOnly = true
 		}
 		var child *contracts.Schema

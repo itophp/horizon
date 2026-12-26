@@ -181,7 +181,7 @@ func permissionAction(name string) string {
 func capabilityPermissions(definitions []contracts.Definition, policies map[string]permissionPolicy, applicationOf func(contracts.Definition) permissionApplication) []*genidentity.PermissionDefinition {
 	newest := map[string]contracts.Definition{}
 	for _, definition := range definitions {
-		if definition.Permission == "" || definition.Name == "" {
+		if definition.AuthorizationMode() != contracts.AuthorizationAuthorized || definition.Name == "" {
 			continue
 		}
 		if previous, ok := newest[definition.Name]; !ok || definition.Version > previous.Version {

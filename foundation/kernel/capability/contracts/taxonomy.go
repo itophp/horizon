@@ -6,11 +6,11 @@ type Kind string
 type Layer string
 type Effect string
 
-// AuthenticatedProviderTag allows a trusted built-in Runtime application to bind
+// AuthenticatedProviderTag allows a trusted Runtime application to bind
 // an authenticated capability which authorizes its own output sections.
 const AuthenticatedProviderTag = "authenticated-provider"
 
-// AuthenticatedActionTag opts a caller-scoped capability into trusted built-in
+// AuthenticatedActionTag opts a caller-scoped capability into trusted
 // Runtime pages without requiring a separate permission code.
 const AuthenticatedActionTag = "authenticated-action"
 
@@ -31,6 +31,7 @@ const (
 // Normalized applies conservative defaults. Writes describe transitive business
 // impact too; Layer never supplies a default and does not assert SQL atomicity.
 func (d Definition) Normalized() Definition {
+	d.Authorization = d.AuthorizationMode()
 	if d.Kind == "" {
 		switch strings.Split(d.Executor, ":")[0] {
 		case "sql":

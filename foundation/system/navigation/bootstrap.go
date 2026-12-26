@@ -64,6 +64,7 @@ func bootstrapDefinition() contracts.Definition {
 	d.Title = "Read console navigation"
 	d.Description = "Return menus in display order and the signed-in account's authorized Runtime routes. Resolve page definitions only when needed."
 	d.Permission = ""
+	d.Authorization = contracts.AuthorizationAuthenticated
 	d.Layer = contracts.LayerAtomic
 	d.Entities = append(d.Entities, "runtime_application_head", "runtime_application_version", "runtime_application_state", "runtime_installation")
 	d.Reads = d.Entities

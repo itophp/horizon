@@ -97,10 +97,16 @@
       "domain": "Domain / entity",
       "risk": "Risk",
       "approval": "Approval",
+      "authorization": "Access",
       "permission": "Permission",
       "events": "Events"
     },
     "none": "—"
+  },
+  "authorization": {
+    "authorized": "Grant required",
+    "authenticated": "All members",
+    "anonymous": "Anonymous access"
   },
   "risk": {
     "low": "Low risk",

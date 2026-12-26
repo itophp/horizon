@@ -3,6 +3,7 @@ package applicationruntime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	ar "horizon/foundation/kernel/applicationruntime"
@@ -39,6 +40,12 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 				return e
 			}
 			source.ApplicationVersion = source.Version + ".0"
+			if action == "upgrade" || action == "rollback" {
+				source, e = m.validateDefinition(ctx, q, p, source, p.Account.ID == 0)
+				if e != nil {
+					return e
+				}
+			}
 			raw, e := json.Marshal(source)
 			if e != nil {
 				return e
@@ -57,7 +64,9 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 			return err
 		}
 		version := head.PublishedVersion
-		if (action == "upgrade" || action == "rollback") && version != "" {
+		// Uninstall retains the published head. A later install can select a
+		// different package, so switch its deployment head before enabling it.
+		if (action == "install" || action == "upgrade" || action == "rollback") && version != "" {
 			current, e := q.RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{TenantID: p.TenantID, ApplicationID: id, Version: version})
 			if e != nil {
 				return e
@@ -84,7 +93,7 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 					}
 				}
 				if selected != "" {
-					if selected != head.ProposalVersion || revision != head.Revision {
+					if action == "install" || selected != head.ProposalVersion || revision != head.Revision {
 						return contracts.Problem("conflict")
 					}
 					reviewed, e := q.RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{TenantID: p.TenantID, ApplicationID: id, Version: selected})
@@ -115,7 +124,7 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 					if e != nil {
 						return e
 					}
-					if parsed[3] != 0 || source.ID == "" {
+					if parsed[3] != 0 || current.Source != "deployment" || source.ID == "" {
 						return contracts.Problem("conflict")
 					}
 					version = source.Version + ".0"
@@ -127,16 +136,25 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 						return e
 					}
 					source.ApplicationVersion = version
-					source, e = m.validateCandidate(ctx, q, p, source)
+					source, e = m.validateDefinition(ctx, q, p, source, p.Account.ID == 0)
 					if e != nil {
 						return e
 					}
-					raw, e := json.Marshal(source)
-					if e != nil {
+					// Rollback and subsequent re-upgrade can revisit an immutable .0.
+					prior, e := q.RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{TenantID: p.TenantID, ApplicationID: id, Version: version})
+					switch {
+					case errors.Is(e, pgx.ErrNoRows):
+						raw, e := json.Marshal(source)
+						if e != nil {
+							return e
+						}
+						if e = q.RuntimeDefinitionInsert(ctx, dbgen.RuntimeDefinitionInsertParams{TenantID: p.TenantID, ApplicationID: id, Version: version, ParentVersion: current.Version, BaseDigest: baseDigest, Definition: raw, Digest: contracts.Digest(contracts.Input{"definition": source}), Source: "deployment", CreatedBy: p.Account.ID}); e != nil {
+							return e
+						}
+					case e != nil:
 						return e
-					}
-					if e = q.RuntimeDefinitionInsert(ctx, dbgen.RuntimeDefinitionInsertParams{TenantID: p.TenantID, ApplicationID: id, Version: version, ParentVersion: current.Version, BaseDigest: baseDigest, Definition: raw, Digest: contracts.Digest(contracts.Input{"definition": source}), Source: "deployment", CreatedBy: p.Account.ID}); e != nil {
-						return e
+					case prior.Source != "deployment" || prior.BaseDigest != baseDigest:
+						return contracts.Problem("conflict")
 					}
 				}
 				changed, e := q.RuntimeDefinitionPublish(ctx, dbgen.RuntimeDefinitionPublishParams{TenantID: p.TenantID, ApplicationID: id, Revision: head.Revision, PublishedVersion: version})

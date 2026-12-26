@@ -12,8 +12,10 @@ import (
 )
 
 func canOpenRuntime(principal *identity.Principal, permission string) bool {
-	return permission == ar.AuthenticatedPermission && principal.Account.ID > 0 ||
-		principal.Can(permission)
+	if permission == ar.AuthenticatedPermission {
+		return principal.IsAuthenticatedMember()
+	}
+	return principal.Can(permission)
 }
 
 func (m *Module) protocolProviderVisible(provider ar.Provider, principal *identity.Principal) bool {
@@ -68,32 +70,36 @@ func (m *Module) projectProtocol(source ar.ApplicationV3, principal *identity.Pr
 	return &protocol
 }
 
-func (m *Module) allowedEventTargets(principal *identity.Principal, source ar.ApplicationV3) map[string]bool {
-	authenticated := source.Permission == ar.AuthenticatedPermission &&
-		principal.Account.ID > 0 && slices.ContainsFunc(m.contributions(), func(app ar.ApplicationV2) bool {
-		return app.ID == source.ID && app.Source == source.Source && app.Permission == ar.AuthenticatedPermission
+func (m *Module) declaredAudience(source ar.ApplicationV3) bool {
+	return slices.ContainsFunc(m.contributions(), func(app ar.ApplicationV2) bool {
+		return app.ID == source.ID && app.Source == source.Source && app.Version == source.Version && app.Permission == source.Permission
 	})
+}
+
+func (m *Module) allowedEventTargets(principal *identity.Principal, source ar.ApplicationV3) map[string]bool {
+	member := principal.IsAuthenticatedMember()
+	trusted := member && m.declaredAudience(source)
 	allowed := map[string]bool{}
 	for key, definition := range m.Definitions {
 		if principal.ActingOrganization.OrganizationID != 0 && !slices.Contains(definition.Tags, contracts.OrganizationScopedTag) {
 			continue
 		}
-		allowed[key] = principal.Can(definition.Authority()) || (principal.Account.ID > 0 && isUploadParser(definition)) ||
-			(authenticated && isAuthenticatedAction(definition))
+		if ar.CapabilityPermission(definition) == ar.AuthenticatedPermission {
+			// A plugin may also place its member actions on a grant-gated page.
+			// Built-in providers remain data sources, not invocation targets.
+			allowed[key] = trusted && (definition.Installation == source.Source ||
+				(source.Permission == ar.AuthenticatedPermission && !definition.ReadOnly))
+			continue
+		}
+		allowed[key] = principal.Can(definition.Authority()) || (member && isUploadParser(definition))
 	}
 	return allowed
 }
 
 // The Excel parser accepts only bytes supplied by the caller and reads no stored data.
 func isUploadParser(definition contracts.Definition) bool {
-	return definition.Name == workbook.ParseCapability && definition.Permission == "" &&
+	return definition.Name == workbook.ParseCapability && definition.AuthorizationMode() == contracts.AuthorizationAuthenticated &&
 		definition.ReadOnly && definition.TransientResult
-}
-
-func isAuthenticatedAction(definition contracts.Definition) bool {
-	return !definition.ReadOnly && definition.Permission == "" &&
-		slices.Contains(definition.Tags, contracts.AuthenticatedActionTag) &&
-		!slices.Contains(definition.Tags, "internal-only") && !slices.Contains(definition.Tags, "system-only")
 }
 
 func protocolLayoutAccessible(node ar.Node, providers map[string]bool) bool {
@@ -134,7 +140,7 @@ func projectProtocolNode(
 		if content := child.Component.Content; content != nil {
 			projectProtocolNode(ar.Node{Type: "layout", Layout: content}, pages, providers, events, principal, module)
 		}
-		module.projectProtocolFormProps(child.Component.Props, principal)
+		module.projectProtocolFormProps(child.Component.Props, principal, events)
 		bindings := []ar.EventBinding{}
 		for _, event := range child.Component.Events {
 			switch event.Action {
@@ -157,15 +163,16 @@ func projectProtocolNode(
 func (m *Module) projectProtocolFormProps(
 	props map[string]any,
 	p *identity.Principal,
+	events map[string]bool,
 ) {
 	if value, ok := props["form"]; ok {
-		if !m.projectProtocolForm(value, p) {
+		if !m.projectProtocolForm(value, p, events) {
 			delete(props, "form")
 		}
 	}
 	if forms, ok := props["forms"].(map[string]any); ok {
 		for key, value := range forms {
-			if !m.projectProtocolForm(value, p) {
+			if !m.projectProtocolForm(value, p, events) {
 				delete(forms, key)
 			}
 		}
@@ -178,6 +185,7 @@ func (m *Module) projectProtocolFormProps(
 func (m *Module) projectProtocolForm(
 	value any,
 	p *identity.Principal,
+	events map[string]bool,
 ) bool {
 	raw, err := json.Marshal(value)
 	if err != nil {
@@ -187,25 +195,14 @@ func (m *Module) projectProtocolForm(
 	if err := json.Unmarshal(raw, &form); err != nil {
 		return false
 	}
-	if form.Create.Permission == "" {
-		definition := m.Definitions[form.Create.Capability.Name+"@"+form.Create.Capability.Version]
-		form.Create.Permission = definition.Permission
-	}
-	if form.Edit.Permission == "" {
-		definition := m.Definitions[form.Edit.Capability.Name+"@"+form.Edit.Capability.Version]
-		form.Edit.Permission = definition.Permission
-	}
-	if form.Create.Permission != "" && !p.Can(form.Create.Permission) {
-		form.Create = ar.Command{}
-	}
-	if form.Edit.Permission != "" && !p.Can(form.Edit.Permission) {
-		form.Edit = ar.Command{}
-	}
-	if form.Create.Capability.Name != "" {
-		form.Create = m.projectCommand(form.Create, p)
-	}
-	if form.Edit.Capability.Name != "" {
-		form.Edit = m.projectCommand(form.Edit, p)
+	for _, command := range []*ar.Command{&form.Create, &form.Edit} {
+		key := command.Capability.Name + "@" + command.Capability.Version
+		if !events[key] {
+			*command = ar.Command{}
+			continue
+		}
+		command.Permission = ar.CapabilityPermission(m.Definitions[key])
+		*command = m.projectCommand(*command, p)
 	}
 	if form.Create.Capability.Name == "" && form.Edit.Capability.Name == "" {
 		return false

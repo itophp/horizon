@@ -668,9 +668,12 @@ func (q *Queries) IAMGetDepartment(ctx context.Context, arg IAMGetDepartmentPara
 }
 
 const iAMGetInteractiveAccount = `-- name: IAMGetInteractiveAccount :one
-SELECT account_id, membership_id
-FROM iam_active_account_subjects
-WHERE login_account_id = $1 AND principal_id = $2 AND tenant_id = $3
+SELECT subject.account_id, subject.membership_id, EXISTS (
+    SELECT 1 FROM iam_tenant_account_authority access
+    WHERE access.tenant_id = subject.tenant_id AND access.account_id = subject.account_id
+) AS has_base_role
+FROM iam_active_account_subjects subject
+WHERE subject.login_account_id = $1 AND subject.principal_id = $2 AND subject.tenant_id = $3
 `
 
 type IAMGetInteractiveAccountParams struct {
@@ -682,12 +685,13 @@ type IAMGetInteractiveAccountParams struct {
 type IAMGetInteractiveAccountRow struct {
 	AccountID    int64
 	MembershipID pgtype.UUID
+	HasBaseRole  bool
 }
 
 func (q *Queries) IAMGetInteractiveAccount(ctx context.Context, arg IAMGetInteractiveAccountParams) (IAMGetInteractiveAccountRow, error) {
 	row := q.db.QueryRow(ctx, iAMGetInteractiveAccount, arg.LoginAccountID, arg.PrincipalID, arg.TenantID)
 	var i IAMGetInteractiveAccountRow
-	err := row.Scan(&i.AccountID, &i.MembershipID)
+	err := row.Scan(&i.AccountID, &i.MembershipID, &i.HasBaseRole)
 	return i, err
 }
 
@@ -776,23 +780,6 @@ SELECT pg_advisory_xact_lock(hashtextextended('iam:grants:' || $1::text, 0))
 func (q *Queries) IAMGrantWriteLock(ctx context.Context, tenantID string) error {
 	_, err := q.db.Exec(ctx, iAMGrantWriteLock, tenantID)
 	return err
-}
-
-const iAMHasTenantAccountAuthority = `-- name: IAMHasTenantAccountAuthority :one
-SELECT EXISTS (SELECT 1 FROM iam_tenant_account_authority access
-    WHERE access.tenant_id = $1 AND access.account_id = $2)::boolean
-`
-
-type IAMHasTenantAccountAuthorityParams struct {
-	TenantID  string
-	AccountID int64
-}
-
-func (q *Queries) IAMHasTenantAccountAuthority(ctx context.Context, arg IAMHasTenantAccountAuthorityParams) (bool, error) {
-	row := q.db.QueryRow(ctx, iAMHasTenantAccountAuthority, arg.TenantID, arg.AccountID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const iAMListAccounts = `-- name: IAMListAccounts :many
@@ -1680,10 +1667,6 @@ WHERE session.token_hash = $4 AND session.csrf_token = $5
     AND session.expires_at > now() AND target.tenant_id = $6
     AND session.tenant_id = target.tenant_id AND session.account_id = target.account_id
     AND target.membership_id = $7
-    AND ($2::uuid IS NOT NULL OR EXISTS (
-        SELECT 1 FROM iam_tenant_account_authority access
-        WHERE access.tenant_id = target.tenant_id AND access.account_id = target.account_id
-    ))
     AND ($2::uuid IS NULL OR EXISTS (
         SELECT 1 FROM iam_active_identity_bindings binding WHERE binding.id = $2
             AND binding.tenant_id = target.tenant_id AND binding.principal_id = target.principal_id
@@ -1782,8 +1765,9 @@ func (q *Queries) IAMSetPassword(ctx context.Context, arg IAMSetPasswordParams) 
 
 const iAMTenantAccountAuthority = `-- name: IAMTenantAccountAuthority :one
 SELECT COALESCE(access.is_admin, false)::boolean AS is_admin
-FROM iam_tenant_account_authority access
-WHERE access.tenant_id = $1 AND access.account_id = $2
+FROM iam_active_account_subjects subject
+LEFT JOIN iam_tenant_account_authority access ON access.tenant_id = subject.tenant_id AND access.account_id = subject.account_id
+WHERE subject.tenant_id = $1 AND subject.account_id = $2
 `
 
 type IAMTenantAccountAuthorityParams struct {

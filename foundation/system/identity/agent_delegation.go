@@ -81,6 +81,7 @@ func (s *Service) agentDelegationEntries() []registry.Entry {
 		"agent_delegation", "", []string{agentDelegationRevoked}, contracts.Object(map[string]*contracts.Schema{
 			"id": contracts.Str(36, 36), "password": contracts.Str(1, 256),
 		}, "id", "password"), "id")
+	revoke.Authorization = contracts.AuthorizationAuthenticated
 	revoke.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
 	return []registry.Entry{
 		{Definition: create, Handler: contracts.Handler{ExecuteTx: s.createAgentDelegation}},

@@ -5,6 +5,8 @@ description: "在 apps/web 实现 Runtime 渲染器、注册组件、公共布�
 
 # 前端功能开发
 
+成员固有功能按服务端 [Runtime 访问方式](../../../docs/decisions/019-capability-permissions.md) 渲染。会话权限列表为空的有效成员仍可进入工作区，不在客户端构造角色或补发权限。
+
 先读 [前端规则](../../../apps/web/AGENTS.md)，公共 UI 变更再读 [组件规则](../../../apps/web/src/components/ui/AGENTS.md)。
 
 - 涉及业务界面先按 [baseline-application-runtime](../baseline-application-runtime/SKILL.md) 核对目标路由和页面 Schema；列表、详情、表单和统计页由声明组合，专用交互复用已注册的局部组件或插槽。实施混合页面或完全自定义页面前，须按[页面组合规则](../../../docs/application-feature-standards.md#页面布局与组件)获得用户明确授权。在线配置按精确候选校验/预览/人工发布，不复制通用页面或手改生成定义。

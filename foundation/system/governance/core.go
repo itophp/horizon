@@ -101,6 +101,7 @@ func Code(err error) string {
 }
 
 type Options struct {
+	RuntimeDevelopment                      bool
 	KnowledgeRedisURL                       string
 	AITraceDir                              string
 	LocalAITraceKey                         []byte

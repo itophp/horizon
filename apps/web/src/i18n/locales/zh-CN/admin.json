@@ -816,6 +816,7 @@
       "setExpiry": "设置有效期",
       "setSecurity": "设置安全项",
       "setStatus": "设置状态",
+      "setVersionPolicy": "设置版本策略",
       "simulate": "模拟",
       "sources": "来源",
       "start": "发起",

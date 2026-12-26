@@ -161,6 +161,28 @@ func TestLocalStorageUsesPreviousServiceDirectory(t *testing.T) {
 	}
 }
 
+func TestRuntimeDevelopmentIsExplicitAndLocal(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("API_ADDR", "127.0.0.1:8080")
+	t.Setenv("COOKIE_SECURE", "false")
+	t.Setenv("HORIZON_RUNTIME_DEV", "")
+	if c, err := Load(); err != nil || c.Governance.RuntimeDevelopment {
+		t.Fatalf("unexpected default development mode: %v", err)
+	}
+	t.Setenv("HORIZON_RUNTIME_DEV", "latest")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "HORIZON_RUNTIME_DEV") {
+		t.Fatal("accepted a malformed development flag")
+	}
+	t.Setenv("HORIZON_RUNTIME_DEV", "true")
+	if c, err := Load(); err != nil || !c.Governance.RuntimeDevelopment {
+		t.Fatalf("development API did not start locally: %v", err)
+	}
+	t.Setenv("API_ADDR", "0.0.0.0:8080")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "loopback API_ADDR") {
+		t.Fatal("allowed public development definitions")
+	}
+}
+
 func TestDevelopmentTokenRequiresLoopback(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("DEMO_AUTH_TOKEN", "test-only")

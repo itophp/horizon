@@ -23,6 +23,10 @@ type NativeTableProvider interface {
 }
 
 type Module struct {
+	// DevelopmentTenant is the interactive tenant of the local development API.
+	DevelopmentTenant    string
+	development          map[string]developmentDefinition
+	incompatible         map[installationRevision]bool
 	RetiredInstallations map[string]bool
 	NativeTables         map[string]NativeTableProvider
 	Entities             []contracts.Entity
@@ -72,6 +76,7 @@ func (m *Module) Entries() []registry.Entry {
 			required = append(required, "pageId")
 		}
 		d := contracts.Definition{Name: name, Version: "1.0.0", Title: name, Description: "Authorized runtime definition projection; contains no business records.", Domain: "runtime", Entity: primary, Entities: entities, Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true, Executor: "go:" + name, Input: contracts.Object(props, required...), Output: ar.Schema(ar.ApplicationV2{})}
+		d.Authorization = contracts.AuthorizationAuthenticated
 		d.Tags = append(d.Tags, contracts.OrganizationScopedTag)
 		if name == "application.runtime.page.resolve" {
 			d.Output = ar.Schema(ar.PageV3{})

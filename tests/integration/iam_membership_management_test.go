@@ -164,6 +164,14 @@ func TestIAMInvitationExpiryAndAuthority(t *testing.T) {
 	}
 }
 
+func checkRolelessMember(t *testing.T, profile *genidentity.SessionProfile, tenant, username string) {
+	t.Helper()
+	if profile == nil || profile.Account == nil || profile.Account.Username != username || profile.TenantID != tenant ||
+		profile.IdentityBindingID != nil || profile.Account.IsAdmin || len(profile.Permissions) != 0 || profile.AuthorizationVersion == nil {
+		t.Fatalf("expected base identity for %s in %s with no granted permissions", username, tenant)
+	}
+}
+
 func TestIAMLoginBeforeTenantMembership(t *testing.T) {
 	handler, pool, root := iamFixture(t)
 	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
@@ -205,17 +213,36 @@ INSERT INTO iam_password_credentials(login_account_id, password_hash) SELECT id,
 	checkStatus(t, newLogin.request(t, "POST", "/api/auth/invitation", input, true), 204)
 	checkStatus(t, newLogin.request(t, "POST", "/api/auth/invitation", input, true), 403)
 	checkStatus(t, newLogin.invoke(t, "identity.membership.list", map[string]any{}, true), 401)
-	checkStatus(t, newLogin.request(t, "POST", "/api/auth/identity", selection, true), 403)
+	options := newLogin.request(t, "GET", "/api/auth/identities", nil, false)
+	checkStatus(t, options, 200)
+	if list := decodeBody[[]genidentity.SignInIdentity](t, options); len(list) != 1 || list[0].IdentityBindingID != nil {
+		t.Fatal("invited member did not receive exactly the base identity")
+	}
+	joined := newLogin.request(t, "POST", "/api/auth/identity", selection, true)
+	checkStatus(t, joined, 200)
+	base := decodeBody[genidentity.SessionProfile](t, joined)
+	checkRolelessMember(t, &base, "tenant-a", recipient)
+	if base.CsrfToken == newLogin.csrf {
+		t.Fatal("joining the tenant did not rotate the login CSRF token")
+	}
+	newLogin.csrf = base.CsrfToken
+	checkIAMInvocation(t, newLogin.invoke(t, "identity.loginAssociation.list", map[string]any{}, true))
+	checkStatus(t, newLogin.invoke(t, "identity.membership.list", map[string]any{}, true), 403)
+	checkStatus(t, newLogin.invoke(t, "identity.accounts.read", map[string]any{}, true), 403)
 	var accountID int64
 	if err := pool.QueryRow(t.Context(), "SELECT id FROM iam_accounts WHERE tenant_id = $1 AND username = $2", "tenant-a", recipient).Scan(&accountID); err != nil {
 		t.Fatal(err)
+	}
+	contexts := checkIAMInvocation(t, admin.invoke(t, "identity.policy.searchContexts", map[string]any{"keyword": recipient}, true))
+	if items := contexts["items"].([]any); len(items) != 1 || items[0].(map[string]any)["accountId"] != float64(accountID) {
+		t.Fatal("roleless member missing from tenant policy simulation")
 	}
 	seedTenantRole(t, pool, "tenant-a", "first-member-reader", root.ID, accountID,
 		[]*genidentity.PermissionGrant{{Permission: "identity.accounts.read", Scope: "OWN", Effect: "allow"}})
 	selected := newLogin.request(t, "POST", "/api/auth/identity", selection, true)
 	checkStatus(t, selected, 200)
 	active := decodeBody[genidentity.SessionProfile](t, selected)
-	if active.Account == nil || active.Account.Username != recipient || active.TenantID != "tenant-a" ||
+	if active.Account == nil || active.Account.ID != accountID || active.Account.Username != recipient || active.TenantID != "tenant-a" ||
 		active.CsrfToken == newLogin.csrf || len(active.Permissions) != 1 || active.Permissions[0] != "identity.accounts.read" {
 		t.Fatalf("unexpected invitation context: %+v", active)
 	}
@@ -580,9 +607,12 @@ func TestIAMRegistrationRequiresVerifiedContact(t *testing.T) {
 	}, false)
 	checkStatus(t, registrationLogin, 200)
 	profile := decodeBody[genidentity.LoginResult](t, registrationLogin).Profile
-	if profile.Account != nil || profile.TenantID != "" || len(profile.Permissions) != 0 {
-		t.Fatalf("unexpected registered account scope: %+v", profile)
-	}
+	checkRolelessMember(t, profile, "tenant-a", request["username"])
 	registered := iamClient{handler: handler, cookie: registrationLogin.Result().Cookies()[0], csrf: profile.CsrfToken}
-	checkStatus(t, registered.request(t, "POST", "/api/auth/identity", map[string]any{"tenantId": "tenant-a"}, true), 403)
+	checkIAMInvocation(t, registered.invoke(t, "identity.loginAssociation.list", map[string]any{}, true))
+	checkStatus(t, registered.invoke(t, "identity.accounts.read", map[string]any{}, true), 403)
+	selected := registered.request(t, "POST", "/api/auth/identity", map[string]any{"tenantId": "tenant-a"}, true)
+	checkStatus(t, selected, 200)
+	reselected := decodeBody[genidentity.SessionProfile](t, selected)
+	checkRolelessMember(t, &reselected, "tenant-a", request["username"])
 }

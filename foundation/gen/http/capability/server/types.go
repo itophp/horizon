@@ -598,7 +598,11 @@ type CapabilityContractResponse struct {
 	Description string `form:"description" json:"description" xml:"description"`
 	Domain      string `form:"domain" json:"domain" xml:"domain"`
 	Entity      string `form:"entity" json:"entity" xml:"entity"`
-	Permission  string `form:"permission" json:"permission" xml:"permission"`
+	// Grant name for authorized capabilities, empty for member and anonymous
+	// access.
+	Permission string `form:"permission" json:"permission" xml:"permission"`
+	// Access mode of this capability version.
+	Authorization string `form:"authorization" json:"authorization" xml:"authorization"`
 	// Whether this version accepts calls through the anonymous invocation endpoint.
 	AnonymousCallable *bool    `form:"anonymousCallable,omitempty" json:"anonymousCallable,omitempty" xml:"anonymousCallable,omitempty"`
 	Risk              string   `form:"risk" json:"risk" xml:"risk"`

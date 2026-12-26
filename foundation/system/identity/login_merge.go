@@ -26,6 +26,7 @@ func (s *Service) loginMergeEntries() []registry.Entry {
 	}, "id", "primaryUsername", "secondaryUsername", "status", "reason", "decisionReason", "createdAt", "expiresAt", "canConfirm")
 	list := readDefinition("identity.loginMerge.list", "List login merge reviews", "List reviews for the current login or authorized workspace reviewer.",
 		loginMergeEntity, "", contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 50), "nextBefore": contracts.Str(0, 36)}, "items", "nextBefore"))
+	list.Authorization = contracts.AuthorizationAuthenticated
 	list.Tags = []string{"identity"}
 	list.Input = contracts.Object(map[string]*contracts.Schema{"reviewer": {Type: "boolean"}, "before": id})
 	entries := []registry.Entry{{Definition: list, Handler: contracts.Handler{Execute: s.listLoginMerges}}}
@@ -49,6 +50,9 @@ func (s *Service) loginMergeEntries() []registry.Entry {
 		name := "identity.loginMerge." + action
 		definition := identityWrite(name, "Review duplicate login accounts", "Verify or decide a reversible association between workspace login accounts.",
 			loginMergeEntity, permission, []string{name + ".completed"}, contracts.Object(properties, required...), "id", "decision")
+		if action == "request" || action == "confirm" {
+			definition.Authorization = contracts.AuthorizationAuthenticated
+		}
 		definition.Tags, definition.AllowedOrigins = list.Tags, list.AllowedOrigins
 		definition.Output = contracts.Object(map[string]*contracts.Schema{"id": id, "status": text}, "id", "status")
 		definition.TransientResult = true

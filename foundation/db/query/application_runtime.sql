@@ -29,19 +29,19 @@ WITH installations AS (
 SELECT count(*) FROM versions;
 
 -- name: RuntimeInstallation :one
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 AND plugin_id=$2;
 
 -- name: RuntimeInstallationLock :one
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 AND plugin_id=$2 FOR UPDATE;
 
 -- name: RuntimeInstallationReadLock :one
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 AND plugin_id=$2 FOR SHARE;
 
 -- name: RuntimeInstallations :many
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 ORDER BY plugin_id;
 
 -- name: RuntimeInstall :exec
@@ -49,7 +49,8 @@ INSERT INTO runtime_installations(tenant_id,plugin_id,version,status,digest)
 VALUES($1,$2,$3,'installed',$4);
 
 -- name: RuntimeChangeInstallation :execrows
-UPDATE runtime_installations SET version=$4,status=$5,digest=$6,previous_version=$7,revision=revision+1,updated_at=now()
+UPDATE runtime_installations SET version=$4,status=$5,digest=$6,previous_version=$7,
+ version_policy=COALESCE(sqlc.narg('policy')::text,version_policy),revision=revision+1,updated_at=now()
 WHERE tenant_id=$1 AND plugin_id=$2 AND revision=$3;
 
 -- name: RuntimeSetApplication :exec

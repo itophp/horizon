@@ -5,6 +5,8 @@ description: "Change PostgreSQL schema, Goose migrations, sqlc queries, pgx repo
 
 # 数据库变更
 
+IAM 基身份准入依赖活跃成员和账号，绑定身份仍核验对应有效角色。涉及角色查询时检查撤销最后一项授权后的访问范围，见 [ADR 019](../../../docs/decisions/019-capability-permissions.md)。
+
 先读 [数据库目录规则](../../../foundation/db/AGENTS.md) 和 [数据库约定](../../../docs/database-conventions.md)。
 
 修改前检查已有迁移与 query，明确数据生命周期、约束、租户归属、拥有者语义、查询范围和字段投影。新业务表由实际需求驱动，技术示例表不能直接冒充正式模型。

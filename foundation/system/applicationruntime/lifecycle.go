@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -28,7 +30,7 @@ func (m *Module) candidate(id, version string) (ar.Candidate, bool) {
 func (m *Module) lifecycleEntries() []registry.Entry {
 	out := []registry.Entry{}
 	object := func() *contracts.Schema { return &contracts.Schema{Type: "object", AdditionalProperties: true} }
-	for _, action := range []string{"list", "get", "check", "install", "enable", "disable", "upgrade", "rollback", "uninstall", "application.enable", "application.disable"} {
+	for _, action := range []string{"list", "get", "check", "install", "enable", "disable", "upgrade", "rollback", "uninstall", "setVersionPolicy", "application.enable", "application.disable"} {
 		application := strings.HasPrefix(action, "application.")
 		name := "application.runtime.installation." + action
 		if application {
@@ -53,16 +55,36 @@ func (m *Module) lifecycleEntries() []registry.Entry {
 		if action == "list" {
 			props = map[string]*contracts.Schema{}
 		}
+		if action == "setVersionPolicy" {
+			props = map[string]*contracts.Schema{"pluginId": props["pluginId"], "revision": props["revision"], "versionPolicy": contracts.Enum(policyFixed, policyLatest)}
+			required = append(required, "versionPolicy")
+		}
 		permission := "applications:manage"
 		if read {
 			permission = "applications:read"
 		}
 		d := contracts.Definition{Name: name, Version: "1.0.0", Title: name, Description: "Manage a trusted deployment contribution for the current tenant.", Domain: "runtime", Entity: "runtime_installation", Entities: []string{"runtime_installation", "runtime_application_state", "runtime_installation_history"}, Layer: contracts.LayerAtomic, Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: read, Input: contracts.Object(props, required...), Output: object(), Executor: "go:" + name, Loggable: []string{"pluginId", "version", "revision", "applicationId"}}
 		if action == "list" {
-			d.Output = ar.Schema(ar.InstallationCatalog{})
+			d.Output = contracts.Object(map[string]*contracts.Schema{
+				"items":        {Type: "array", Items: installationSchema()},
+				"candidates":   {Type: "array", Items: contracts.FreeObject()},
+				"applications": {Type: "array", Items: contracts.FreeObject()},
+			}, "items", "candidates", "applications")
+		}
+		if action == "get" {
+			d.Output = contracts.Object(map[string]*contracts.Schema{
+				"installation": installationSchema(),
+				"history":      {Type: "array", Items: contracts.FreeObject()},
+			}, "installation", "history")
 		}
 		if action == "check" {
 			d.Output = ar.Schema(ar.CompatibilityReport{})
+		}
+		if action == "setVersionPolicy" {
+			d.Description = "Pin the installed package or follow newer compatible deployment versions for the current tenant."
+			d.Loggable = []string{"pluginId", "revision", "versionPolicy"}
+			d.Output = installationSchema()
+			d.Entities = append(d.Entities, "runtime_application_head", "runtime_application_version", "runtime_application_change", "runtime_deployment_snapshot")
 		}
 		if !read {
 			d.Risk = contracts.RiskMedium
@@ -93,6 +115,13 @@ func (m *Module) lifecycleRead(ctx context.Context, action string, in contracts.
 	q := dbgen.New(m.Pool)
 	id, _ := in["pluginId"].(string)
 	version, _ := in["version"].(string)
+	var developmentRows []dbgen.RuntimePublishedDefinitionsRow
+	if p.TenantID == m.DevelopmentTenant && len(m.development) > 0 {
+		developmentRows, err = q.RuntimePublishedDefinitions(ctx, p.TenantID)
+		if err != nil {
+			return contracts.Output{}, err
+		}
+	}
 	if action == "list" {
 		rows, err := q.RuntimeInstallations(ctx, p.TenantID)
 		if err != nil {
@@ -147,7 +176,11 @@ func (m *Module) lifecycleRead(ctx context.Context, action string, in contracts.
 			if m.RetiredInstallations[r.PluginID] {
 				continue
 			}
-			result.Items = append(result.Items, ar.Installation{PluginID: r.PluginID, Version: r.Version, Status: r.Status, Revision: r.Revision, Digest: r.Digest, PreviousVersion: r.PreviousVersion})
+			item, err := m.installationView(ctx, q, p.TenantID, dbgen.RuntimeInstallationRow(r), result.Candidates, developmentRows)
+			if err != nil {
+				return contracts.Output{}, err
+			}
+			result.Items = append(result.Items, item)
 		}
 		return projection(result)
 	}
@@ -177,6 +210,24 @@ func (m *Module) lifecycleRead(ctx context.Context, action string, in contracts.
 		if active > 0 {
 			issues = append(issues, "active_references")
 		}
+		// Report the same blockers as the management list when checking the
+		// deployment target of an installation following the latest version.
+		if ok && !c.Base {
+			row, e := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: id})
+			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+				return contracts.Output{}, e
+			}
+			candidates := m.candidates()
+			if e == nil && latestPackage(candidates, id).Version == version {
+				item, e := m.installationView(ctx, q, p.TenantID, row, candidates, developmentRows)
+				if e != nil {
+					return contracts.Output{}, e
+				}
+				if issue := item.AutoUpgradeError; issue != "" && !slices.Contains(issues, issue) {
+					issues = append(issues, issue)
+				}
+			}
+		}
 		return projection(ar.Canonical(ar.CompatibilityReport{Compatible: len(issues) == 0, Issues: issues, Candidate: c}))
 	}
 	r, err := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: id})
@@ -190,7 +241,11 @@ func (m *Module) lifecycleRead(ctx context.Context, action string, in contracts.
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	return contracts.Output{Data: map[string]any{"installation": ar.Installation{PluginID: r.PluginID, Version: r.Version, Status: r.Status, Revision: r.Revision, Digest: r.Digest, PreviousVersion: r.PreviousVersion}, "history": history}}, nil
+	item, err := m.installationView(ctx, q, p.TenantID, r, m.candidates(), developmentRows)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	return contracts.Output{Data: map[string]any{"installation": item, "history": history}}, nil
 }
 func (m *Module) capabilityNames(id string) []string {
 	out := []string{}
@@ -241,6 +296,16 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 	if id == runtimeHost && !strings.HasPrefix(action, "application.") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
+	if action == "setVersionPolicy" && in["versionPolicy"] == policyLatest && !p.CanPermanent(lifecycleCapability("upgrade")) {
+		return contracts.Output{}, contracts.Problem("forbidden")
+	}
+	return m.applyInstallation(ctx, q, p, action, in)
+}
+
+// applyInstallation executes under the caller's Gateway transaction. Only the
+// system reconciler and the authorized tenant actions share this write path.
+func (m *Module) applyInstallation(ctx context.Context, q *dbgen.Queries, p *identity.Principal, action string, in contracts.Input) (contracts.Output, error) {
+	id := in["pluginId"].(string)
 	version, _ := in["version"].(string)
 	candidate, known := m.candidate(id, version)
 	if id == runtimeHost {
@@ -260,7 +325,7 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
 	// Lock the tenant's installations in a stable order to serialize dependencies and activation.
-	if err = q.RuntimeTenantLock(ctx, "runtime-installation:"+p.TenantID); err != nil {
+	if err := q.RuntimeTenantLock(ctx, "runtime-installation:"+p.TenantID); err != nil {
 		return contracts.Output{}, err
 	}
 	old, err := q.RuntimeInstallationLock(ctx, dbgen.RuntimeInstallationLockParams{TenantID: p.TenantID, PluginID: id})
@@ -268,7 +333,7 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 	if err != nil && !missing {
 		return contracts.Output{}, err
 	}
-	if action != "install" && action != "upgrade" && action != "rollback" && !missing {
+	if action != "install" && action != "upgrade" && action != "rollback" && action != "setVersionPolicy" && !missing {
 		if id != runtimeHost {
 			candidate, known = m.candidate(id, old.Version)
 		}
@@ -293,6 +358,24 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 		revision = old.Revision + 1
 		status = old.Status
 		previous = old.PreviousVersion
+	}
+	var policy pgtype.Text
+	var issue string
+	if action == "setVersionPolicy" {
+		policy = pgtype.Text{String: in["versionPolicy"].(string), Valid: true}
+		candidate = ar.Candidate{PluginID: id, Version: old.Version, Digest: old.Digest}
+		if policy.String == policyLatest {
+			next, blocked, e := m.followTarget(ctx, q, p.TenantID, dbgen.RuntimeInstallationRow(old), m.candidates())
+			if e != nil {
+				return contracts.Output{}, e
+			}
+			issue = blocked
+			if next.Version != "" && issue == "" {
+				action, candidate, version = "upgrade", next, next.Version
+			}
+		}
+	} else if action == "rollback" {
+		policy = pgtype.Text{String: policyFixed, Valid: true}
 	}
 	if action == "install" || action == "enable" || action == "upgrade" || action == "rollback" || action == "application.enable" {
 		for _, dep := range candidate.DependencyVersions {
@@ -380,7 +463,7 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 		err = q.RuntimeInstall(ctx, dbgen.RuntimeInstallParams{TenantID: p.TenantID, PluginID: id, Version: candidate.Version, Digest: candidate.Digest})
 	} else {
 		var changed int64
-		changed, err = q.RuntimeChangeInstallation(ctx, dbgen.RuntimeChangeInstallationParams{TenantID: p.TenantID, PluginID: id, Revision: old.Revision, Version: candidate.Version, Status: status, Digest: candidate.Digest, PreviousVersion: previous})
+		changed, err = q.RuntimeChangeInstallation(ctx, dbgen.RuntimeChangeInstallationParams{TenantID: p.TenantID, PluginID: id, Revision: old.Revision, Version: candidate.Version, Status: status, Digest: candidate.Digest, PreviousVersion: previous, Policy: policy})
 		if err == nil && changed != 1 {
 			return contracts.Output{}, contracts.Problem("conflict")
 		}
@@ -392,14 +475,17 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 		if strings.HasPrefix(action, "application.") && in["applicationId"] != app {
 			continue
 		}
-		if strings.HasPrefix(action, "application.") || action == "install" {
+		if strings.HasPrefix(action, "application.") || action == "install" || action == "upgrade" || action == "rollback" {
 			enabled := action != "application.disable"
-			if action == "install" && !missing {
+			if !strings.HasPrefix(action, "application.") && !missing {
 				state, e := q.RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: app})
 				if e != nil && e != pgx.ErrNoRows {
 					return contracts.Output{}, e
 				}
 				if e == nil {
+					if action != "install" {
+						continue
+					}
 					enabled = state.Enabled
 				}
 			}
@@ -422,6 +508,14 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 	if err = m.lifecycleDefinitions(ctx, q, p, action, candidate, in); err != nil {
 		return contracts.Output{}, err
 	}
+	if policy.Valid {
+		old.VersionPolicy = policy
+		if action != "rollback" {
+			action = "policy." + policy.String
+		}
+	} else if action == "upgrade" && p.Account.ID == 0 {
+		action = "auto_upgrade"
+	}
 	if err = q.RuntimeRecordHistory(ctx, dbgen.RuntimeRecordHistoryParams{TenantID: p.TenantID, PluginID: id, AccountID: p.Account.ID, Action: action, Version: candidate.Version, Revision: revision}); err != nil {
 		return contracts.Output{}, err
 	}
@@ -429,5 +523,6 @@ func (m *Module) lifecycleWrite(ctx context.Context, tx pgx.Tx, action string, i
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	return contracts.Output{Data: ar.Installation{PluginID: id, Version: candidate.Version, Status: status, Revision: revision, Digest: candidate.Digest, PreviousVersion: previous}, Events: []contracts.Event{{Type: "application.runtime.installation.changed", AggregateType: "runtime_installation", AggregateID: id, Payload: map[string]any{"pluginId": id, "revision": strconv.FormatInt(revision, 10), "action": action, "catalogRevision": catalogRevision}}}}, nil
+	effective := m.versionPolicy(p.TenantID, id, old.VersionPolicy)
+	return contracts.Output{Data: ar.Installation{PluginID: id, Version: candidate.Version, Status: status, Revision: revision, Digest: candidate.Digest, PreviousVersion: previous, VersionPolicy: effective, AutoUpgradeError: issue}, Events: []contracts.Event{{Type: "application.runtime.installation.changed", AggregateType: "runtime_installation", AggregateID: id, Payload: map[string]any{"pluginId": id, "revision": strconv.FormatInt(revision, 10), "action": action, "catalogRevision": catalogRevision, "versionPolicy": effective}}}}, nil
 }

@@ -34,7 +34,7 @@ func mfaStatusDefinition() contracts.Definition {
 	return contracts.Definition{
 		Name: "identity.mfa.status", Version: identityVersion, Title: "Read authenticator status",
 		Description: "Read the current login account's authenticator status and unused recovery-code count without exposing secrets.",
-		Domain:      "identity", Entity: "totp_credential", Layer: contracts.LayerAtomic, Executor: "go:identity.mfa.status",
+		Domain:      "identity", Entity: "totp_credential", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated, Executor: "go:identity.mfa.status",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Tags: []string{"identity", contracts.AuthenticatedActionTag}, Input: contracts.Object(nil), Output: contracts.Object(map[string]*contracts.Schema{
 			"enabled": {Type: "boolean"}, "pending": {Type: "boolean"}, "recoveryRemaining": {Type: "integer"},
@@ -62,7 +62,7 @@ func mfaEnrollDefinition() contracts.Definition {
 	return contracts.Definition{
 		Name: "identity.mfa.enroll", Version: identityVersion, Title: "Set up an authenticator",
 		Description: "Verify the current password and create a ten-minute authenticator enrollment.",
-		Domain:      "identity", Entity: "totp_credential", Layer: contracts.LayerAtomic,
+		Domain:      "identity", Entity: "totp_credential", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated,
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto, TransientResult: true,
 		Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		Tags:        []string{"identity", contracts.AuthenticatedActionTag}, Executor: "go:identity.mfa.enroll", SuccessEvents: []string{"identity.mfa.enrollment.started"},
@@ -78,6 +78,7 @@ func mfaActivateDefinition() contracts.Definition {
 	definition.Entities = []string{"totp_credential", "mfa_recovery_code"}
 	definition.TransientResult = true
 
+	definition.Authorization = contracts.AuthorizationAuthenticated
 	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"recoveryCodes": {Type: "array", Items: &contracts.Schema{Type: "string"}}}, "recoveryCodes")
 	return definition

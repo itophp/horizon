@@ -4,12 +4,29 @@ import (
 	"fmt"
 	"horizon/foundation/kernel/capability/contracts"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 // AuthenticatedPermission is available to Runtime applications whose individual
 // providers and actions enforce their own permissions.
 const AuthenticatedPermission = "authenticated"
+
+// CapabilityPermission binds a Runtime provider or command to its registered
+// capability. A missing authority alone does not opt a capability into a page.
+func CapabilityPermission(d contracts.Definition) string {
+	if d.AuthorizationMode() != contracts.AuthorizationAuthenticated {
+		return d.Authority()
+	}
+	tag := contracts.AuthenticatedActionTag
+	if d.ReadOnly {
+		tag = contracts.AuthenticatedProviderTag
+	}
+	if !slices.Contains(d.Tags, tag) || slices.Contains(d.Tags, "internal-only") || slices.Contains(d.Tags, "system-only") {
+		return ""
+	}
+	return AuthenticatedPermission
+}
 
 var routePattern = regexp.MustCompile(`^/[a-zA-Z0-9_:/-]*$`)
 var appVersionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
@@ -26,10 +43,7 @@ func validateReferences(app ApplicationV2, definitions map[string]contracts.Defi
 	if !appVersionPattern.MatchString(app.Version) {
 		return fmt.Errorf("schema_invalid: application version")
 	}
-	knownPermissions := map[string]bool{}
-	if strings.HasPrefix(app.Source, "builtin:") {
-		knownPermissions[AuthenticatedPermission] = true
-	}
+	knownPermissions := map[string]bool{AuthenticatedPermission: true}
 	// Runtime applications gate pages and providers by the grant a caller must
 	// hold, which is the capability's own name (its authority).
 	for _, definition := range definitions {

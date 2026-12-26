@@ -58,41 +58,33 @@ func services(action string, args []string) error {
 	}
 	defer unlock()
 
-	var commands map[string]*exec.Cmd
-	if action == "start" || action == "restart" {
+	var problems []error
+	if action == "start" {
 		pending := []string{}
 		for _, name := range selected {
 			p, err := readProcess(dir, name)
 			if err != nil {
 				return err
 			}
-			if action == "restart" || p.PID == 0 {
+			if p.PID == 0 {
 				pending = append(pending, name)
 			}
 		}
 		if len(pending) > 0 {
-			commands, err = prepareServices(root, pending)
+			commands, err := prepareServices(root, pending)
 			if err != nil {
 				return err
+			}
+			if err := startPending(dir, pending, commands); err != nil {
+				problems = append(problems, err)
 			}
 		}
 	}
 
-	var problems []error
-	if action == "stop" || action == "restart" {
+	if action == "stop" {
 		for i := len(selected) - 1; i >= 0; i-- {
 			name := selected[i]
 			if err = stopService(dir, name); err != nil {
-				problems = append(problems, fmt.Errorf("%s: %w", name, err))
-			}
-		}
-	}
-	if (action == "start" || action == "restart") && len(problems) == 0 {
-		for _, name := range selected {
-			if commands[name] == nil {
-				continue
-			}
-			if err = startService(dir, name, commands[name]); err != nil {
 				problems = append(problems, fmt.Errorf("%s: %w", name, err))
 			}
 		}
@@ -101,16 +93,57 @@ func services(action string, args []string) error {
 	for _, name := range selected {
 		state := serviceState{Service: name, Status: "stopped", Log: filepath.Join(dir, name+".log")}
 		p, err := readProcess(dir, name)
-		switch {
-		case err != nil:
+		if err == nil && p.PID != 0 {
+			state.Status, state.PID = "running", p.PID
+			if name == "backend" {
+				state.Status, err = backendStatus(dir)
+			}
+		}
+		if err != nil {
 			state.Status = "unknown"
 			problems = append(problems, fmt.Errorf("%s: %w", name, err))
-		case p.PID != 0:
-			state.Status, state.PID = "running", p.PID
 		}
 		states = append(states, state)
 	}
 	return errors.Join(printJSON(states), errors.Join(problems...))
+}
+
+// Roll back only services created by this invocation. An existing frontend
+// or backend belongs to the earlier start and keeps running.
+func startPending(dir string, pending []string, commands map[string]*exec.Cmd) error {
+	for i, name := range pending {
+		if err := startService(dir, name, commands[name]); err != nil {
+			result := fmt.Errorf("%s: %w", name, err)
+			for j := i - 1; j >= 0; j-- {
+				result = errors.Join(result, stopService(dir, pending[j]))
+			}
+			return result
+		}
+	}
+	return nil
+}
+
+func backendStatus(dir string) (string, error) {
+	if _, err := os.Stat(filepath.Join(dir, "api-ready")); err == nil {
+		return "running", nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	if _, err := os.Stat(filepath.Join(dir, "api-build-failed")); err == nil {
+		return "build_failed", nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	return "starting", nil
+}
+
+func clearBackendFiles(dir string) error {
+	return errors.Join(
+		removeDevFile(filepath.Join(dir, "api-ready")),
+		removeDevFile(filepath.Join(dir, "api-build-failed")),
+		removeDevFile(devExecutable(dir, 0)),
+		removeDevFile(devExecutable(dir, 1)),
+	)
 }
 
 func repositoryRoot() (string, error) {
@@ -154,6 +187,11 @@ func readProcess(dir, name string) (processIdentity, error) {
 }
 
 func startService(dir, name string, cmd *exec.Cmd) error {
+	if name == "backend" {
+		if err := clearBackendFiles(dir); err != nil {
+			return err
+		}
+	}
 	var p processIdentity
 	logPath := filepath.Join(dir, name+".log")
 	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
@@ -205,6 +243,11 @@ func stopService(dir, name string) error {
 	}
 	if p.PID != 0 {
 		if err = terminateProcess(p); err != nil {
+			return err
+		}
+	}
+	if name == "backend" {
+		if err := clearBackendFiles(dir); err != nil {
 			return err
 		}
 	}

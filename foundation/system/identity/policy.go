@@ -8,6 +8,7 @@ import (
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/capability/contracts"
 	"log/slog"
+	"slices"
 	"strconv"
 )
 
@@ -170,6 +171,13 @@ func (p *Principal) Can(permission string) bool {
 	return allowed
 }
 
+// IsAuthenticatedMember requires a resolved workspace account. A verified
+// login awaiting workspace selection, a visitor and a machine do not qualify.
+func (p *Principal) IsAuthenticatedMember() bool {
+	return p != nil && p.Account != nil && p.Account.ID > 0 && p.TenantID != "" &&
+		!p.IsAnonymous() && p.MachineCredentialID() == ""
+}
+
 // MayInvoke reports whether the caller holds the capability's authority, the
 // grantable permission point that is the capability's own name. Capabilities
 // without an authority are gated by other means and need no grant.
@@ -177,8 +185,16 @@ func (p *Principal) MayInvoke(definition contracts.Definition) bool {
 	if p.IsAnonymous() {
 		return definition.AllowsAnonymous()
 	}
-	authority := definition.Authority()
-	return authority == "" || p.Can(authority)
+	switch definition.AuthorizationMode() {
+	case contracts.AuthorizationAuthenticated:
+		return p.IsAuthenticatedMember()
+	case contracts.AuthorizationAuthorized:
+		return p.Can(definition.Authority())
+	case "":
+		// The Gateway checks the exact parent or the trusted system origin.
+		return slices.Contains(definition.Tags, "internal-only") || slices.Contains(definition.Tags, "system-only")
+	}
+	return false
 }
 func (p *Principal) Effective() []string {
 	out := []string{}

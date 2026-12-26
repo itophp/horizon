@@ -1,4 +1,5 @@
 import { Alert } from "@/components/ui/alert";
+import { runtimeAllows } from "./permission";
 import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { PageControls } from "@/components/shared/page-controls";
@@ -447,7 +448,7 @@ export function TablePanelComponent({
   });
   const baseColumns = ((props.columns as WorkbenchColumn[]) ?? []).filter(
     (column) =>
-      (!column.permission || session.permissions.includes(column.permission)) &&
+      runtimeAllows(session.permissions, column.permission) &&
       (column.display !== "ai" ||
         readOnly ||
         Boolean(events?.includes(column.analysis?.action ?? ""))),
@@ -740,7 +741,7 @@ export function TablePanelComponent({
     string,
     FormDialogPresentation
   >;
-  const can = (value?: string) => !value || session.permissions.includes(value);
+  const can = (value?: string) => runtimeAllows(session.permissions, value);
 
   function closeDialog() {
     setParams((old) => {
@@ -1232,8 +1233,7 @@ export function SearchPickerPanelComponent({
         <div className="toolbar-right">
           {text(props.addLabelKey) &&
             !readOnly &&
-            (!text(props.addPermission) ||
-              session.permissions.includes(text(props.addPermission))) && (
+            runtimeAllows(session.permissions, text(props.addPermission)) && (
               <Button type="button" onClick={() => setOpen(true)}>
                 <Icon name={text(props.addIcon) || "plus"} size={15} />
                 {t(text(props.addLabelKey))}
@@ -1451,8 +1451,7 @@ export function DetailPanelComponent({
 
   const actions = (props.actions as DetailAction[] | undefined) ?? [];
   const visibleActions = actions.filter((action) => {
-    if (action.permission && !session.permissions.includes(action.permission))
-      return false;
+    if (!runtimeAllows(session.permissions, action.permission)) return false;
     if (!action.when || action.when.kind === "") return true;
     return Boolean(
       evaluate(action.when, {
@@ -1703,8 +1702,7 @@ function workbenchActionVisible(
   row: ProtocolRecord,
   session: { account: { id: number }; permissions: string[] },
 ) {
-  if (action.permission && !session.permissions.includes(action.permission))
-    return false;
+  if (!runtimeAllows(session.permissions, action.permission)) return false;
   if (
     action.when?.kind &&
     !evaluate(action.when, { record: row as Record<string, Json> })
@@ -1712,7 +1710,7 @@ function workbenchActionVisible(
     return false;
   if (
     action.requirePermissions?.some(
-      (value) => !session.permissions.includes(value),
+      (value) => !runtimeAllows(session.permissions, value),
     )
   )
     return false;
@@ -2299,8 +2297,10 @@ export function CardGridPanelComponent({
             </Button>
           </div>
           {Boolean(props.createKey) &&
-            (!props.createPermission ||
-              session.permissions.includes(text(props.createPermission))) && (
+            runtimeAllows(
+              session.permissions,
+              text(props.createPermission),
+            ) && (
               <Button
                 onClick={() =>
                   setParams((old) => {
@@ -2536,9 +2536,8 @@ export function PageTabsComponent({
   const session = useSession();
   const [params, setParams] = useSearchParams();
   const panels = (props.panels as WorkbenchPanel[]) ?? [];
-  const allowed = panels.filter(
-    (panel) =>
-      !panel.permission || session.permissions.includes(panel.permission),
+  const allowed = panels.filter((panel) =>
+    runtimeAllows(session.permissions, panel.permission),
   );
   const param = text(props.param);
   const active =

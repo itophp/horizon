@@ -47,7 +47,9 @@ func (s *Service) newWorkPrincipal(ctx context.Context, account *genidentity.Acc
 	if err != nil {
 		return nil, safe(err)
 	}
-	if !account.IsAdmin && len(rows) == 0 {
+	// Active membership establishes the base identity. A bound identity still
+	// needs a role granted specifically to that binding.
+	if bindingID.Valid && len(rows) == 0 {
 		return nil, problem("forbidden")
 	}
 	roleGrants, err := effectiveRoleGrants(rows)

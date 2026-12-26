@@ -54,6 +54,7 @@ func analyticsDefinition() contracts.Definition {
 	d.Layer = contracts.LayerOrchestration
 	d.Reads = []string{"account", "organization", "department", "role"}
 
+	d.Authorization = contracts.AuthorizationAuthenticated
 	d.Tags = append(d.Tags, contracts.AuthenticatedProviderTag)
 	d.Input = contracts.Object(map[string]*contracts.Schema{"timeZone": contracts.Str(1, 100)})
 	return d

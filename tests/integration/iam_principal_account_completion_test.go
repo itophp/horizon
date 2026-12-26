@@ -195,14 +195,12 @@ func TestIAMReviewedLoginMergeAndRollback(t *testing.T) {
 	}
 	first = loginIAM(t, handler, primary)
 	second = loginIAM(t, handler, secondary)
-	for _, client := range []iamClient{first, second} {
+	for username, client := range map[string]iamClient{primary: first, secondary: second} {
 		me := client.request(t, http.MethodGet, "/api/auth/me", nil, false)
 		checkStatus(t, me, 200)
 		profile := decodeBody[genidentity.SessionProfile](t, me)
-		if profile.Account != nil || len(profile.Permissions) != 0 {
-			t.Fatal("merge revived withdrawn tenant authority")
-		}
-		checkStatus(t, client.invoke(t, "identity.roles.read", map[string]any{}, true), 401)
+		checkRolelessMember(t, &profile, "tenant-a", username)
+		checkStatus(t, client.invoke(t, "identity.roles.read", map[string]any{}, true), 403)
 	}
 	decision["decision"] = "rollback"
 	checkIAMInvocation(t, admin.invoke(t, "identity.loginMerge.decide", decision, true))

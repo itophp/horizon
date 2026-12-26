@@ -11,10 +11,15 @@ cp .env.example .env
 ./horizon-cli tools
 ./horizon-cli db-up
 ./horizon-cli bootstrap
-./horizon-cli dev-api
-# 另一个终端
-./horizon-cli dev
+./horizon-cli start
+./horizon-cli status
 ```
+
+已有工作区升级到本版时，先用旧 CLI 执行 `./horizon-cli stop`，再[重新构建 CLI](#horizon-cli)。首次使用版本策略前执行一次 `./horizon-cli migrate`，为开发库中的安装记录添加版本策略。确认 API 和 Web 端口空闲后执行 `./horizon-cli start`。
+
+`start` 在后台启动 Vite 和 Go API，关闭终端后服务继续运行。日常开发只需启动一次。前端由 Vite 热更新。保存 API 相关 Go 源码、插件清单或嵌入的迁移 SQL 后，后端合并连续保存并自动编译。编译失败时旧 API 继续运行，错误写入后端日志。编译成功后切换进程，期间请求可能短暂中断。新 API 健康检查通过后，Vite 通知页面重新获取数据。用 `./horizon-cli stop` 停止服务。
+
+`start` 启动后端时自动注入 `HORIZON_RUNTIME_DEV=true`。请将 `API_ADDR` 设为回环地址（如 `127.0.0.1:8080`），并将 `DATABASE_URL` 指向开发库。开发模式使用与登录相同的租户。跟随最新版的应用跨版本升级会写入安装历史，同版本开发定义只保留在当前进程内。普通部署按已发布快照运行。详见[应用版本策略](application-runtime-database.md#应用版本策略)。
 
 访问 http://127.0.0.1:5173。API 为 http://127.0.0.1:8080/api/health。Vite 将同源 /api 代理给 Go；不需要开放 CORS。
 
@@ -79,24 +84,47 @@ horizon-cli init --repo git@github.com:itophp/horizon.git my-project
 
 查询结果为 JSON。应用或页面存在多个版本时用 `id@version` 指定版本。目录描述代码中的配置，租户发布版本、执行方案绑定与账号权限以运行环境为准。
 
-Windows、macOS 和 Linux 上可用 CLI 在后台管理开发进程。省略目标时管理前后端，也可显式指定 `all`、`frontend` 或 `backend`。
+### 管理开发服务
+
+Windows、macOS 和 Linux 上使用以下三个命令管理后台开发进程。每个命令都可指定 `all`、`backend` 或 `frontend`，省略目标等同于 `all`。
+
+| 命令 | 用途 |
+|---|---|
+| `./horizon-cli start` | 启动前后端并开启热更新 |
+| `./horizon-cli status` | 查看前后端进程状态 |
+| `./horizon-cli stop` | 停止 CLI 启动的前后端进程 |
+
+例如，只重新加载后端的环境变量时执行以下命令。
+
+```sh
+./horizon-cli stop backend
+./horizon-cli start backend
+./horizon-cli status backend
+```
+
+`start` 返回后，后端首次编译或切换 API 时，`status` 显示 `starting`，健康检查通过后显示 `running`。首次编译失败时显示 `build_failed`，修复并保存后会自动重试。已有 API 可用时，编译失败保留 `running`。重复执行 `start` 只启动尚未运行的一端。
+
+后端编译和运行日志位于 `.local/horizon-cli/backend.log`，前端日志位于 `.local/horizon-cli/frontend.log`。`stop` 只停止当前工作区由 CLI 启动的服务，保留日志。Windows 上启动和重载使用无窗口子进程，停止时清理整个服务进程树。
+
+以下变化需要手动处理。
+
+- 修改 `.env` 后，对受影响的服务依次执行 `stop`、`start`。调整 API 地址时也要让前端重新读取代理配置。
+- 修改 CLI 源码后，先 `stop`，再[重建 CLI](#horizon-cli) 并 `start`。
+- 改动契约或生成输入后，按[生成和验证](#生成和验证)执行 `./horizon-cli generate` 和 `./horizon-cli check-generated`。
+- 平台数据库迁移需手动执行 `./horizon-cli migrate`。应用自有迁移沿用应用安装、升级和卸载流程。
+
+### 检查本地环境
+
+第一次启动前运行 `pnpm install --frozen-lockfile`，并准备已迁移的 PostgreSQL。Docker Compose 仅用于需要它来运行本地依赖的环境，例如 `docker compose up -d --wait postgres`。
 
 ```sh
 ./horizon-cli env check
 ./horizon-cli env configure
-./horizon-cli start
-./horizon-cli status
-./horizon-cli restart backend
-./horizon-cli stop
 ```
-
-CLI 直接启动 Go API 和本地 Vite。第一次启动前运行 `pnpm install --frozen-lockfile`，并准备已迁移的 PostgreSQL。Docker Compose 仅用于需要它来运行本地依赖的环境，例如 `docker compose up -d --wait postgres`。
 
 `env check` 检查 Go、Node.js、前端依赖、端口配置和数据库连通性，输出 JSON，可用 `env check backend` 或 `env check frontend` 只检查一端。启动后端发现 `DATABASE_URL` 缺失时，交互终端会提示输入，并将配置保存在根目录 `.env`。自动化调用可以通过进程环境或 `.env` 提供配置。进程环境优先，连接字符串输入时隐藏，检测结果只显示状态。
 
 `REDIS_URL` 可选。配置后，CLI 会检查 Redis 连通性，API 知识库向量检索会使用该地址。留空时 API 使用系统设置的 `knowledge.vector.url`，基础前后端可以启动。前端默认监听 `127.0.0.1:5173`，可通过 `WEB_PORT` 调整。代理默认使用 `API_ADDR`，也可显式配置 `API_PROXY_TARGET`。
-
-日志和进程记录位于 `.local/horizon-cli/`。服务命令只管理 CLI 启动的进程。停止 Windows 服务会终止整个服务进程树。
 
 ## 生成和验证
 

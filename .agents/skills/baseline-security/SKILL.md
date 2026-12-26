@@ -32,7 +32,9 @@ description: "Implement or review authentication, authorization, tenant/data-sco
 
 ## 能力权限目录与临时授权
 
-变更申请/审批、有效期、范围提升或权限树时，先读 [ADR 003](../../../docs/decisions/003-temporary-access.md) 与 [ADR 019](../../../docs/decisions/019-capability-permissions.md)。权限点就是能力：调用能力所需的授权是其自身名字（`Definition.Authority()`），角色/覆盖/临时/委托/机器凭据的 grant 写能力名；`Definition.Permission` 只是范围与临时可申请性的策略组，不再可授予；内核元权限仅 access:manage、temporary:approve、capability:approve、assistant:use。目录由 `BindAuthorizationCatalog` 按能力注册表派生为「应用 → 模块 → 能力」三级，经 Goa/SDK 传给页面；不另造权限代码，不再出现查增改查权限项。新增能力即新增权限点，需在定义里给出正确的策略组以声明 scope/临时语义；Runtime 页面/Provider/动作的 permission 声明与前端门禁字符串都必须是能力名。
+按 [ADR 019](../../../docs/decisions/019-capability-permissions.md) 逐版本校验访问方式。仅 `authorized` 版本生成能力权限点。已登录成员固有功能显式声明 `Authorization: contracts.AuthorizationAuthenticated`，不写入 grants 或会话权限列表。分别验证无角色基身份、绑定身份、撤权、停用、跨租户、访客和机器凭据。
+
+变更申请/审批、有效期、范围提升或权限树时，先读 [ADR 003](../../../docs/decisions/003-temporary-access.md) 与 [ADR 019](../../../docs/decisions/019-capability-permissions.md)。权限点就是能力：调用能力所需的授权是其自身名字（`Definition.Authority()`），角色/覆盖/临时/委托/机器凭据的 grant 写能力名；`Definition.Permission` 只是范围与临时可申请性的策略组，不再可授予；内核元权限仅 access:manage、temporary:approve、capability:approve、assistant:use。目录由 `BindAuthorizationCatalog` 按能力注册表派生为「应用 → 模块 → 能力」三级，经 Goa/SDK 传给页面；不另造权限代码，不再出现查增改查权限项。新增需授权能力时在定义里给出策略组以声明 scope/临时语义。Runtime 页面和操作用能力名或 authenticated 声明受众。
 
 - 申请不等于授权；普通账号仅操作本人申请。审批依赖独立正式 temporary:approve，禁止自批。最终操作/范围只能在审批人正式权限上限内，不能将临时获得的范围再次委托。
 - 原始请求与最终批准分别保存，批准时固定解析相对范围，防止账号调部门后变相扩权。到期以数据库时钟为准，每次认证排除过期/撤销记录；固定 deny 始终优先，不覆写正式角色/账号策略。
@@ -102,6 +104,8 @@ Application Runtime 检查 metadata 字段投影、组件白名单与版本；�
 
 Runtime v2 的通用目录能力可不绑定单个业务权限，但必须先建立可信 Principal，再按应用/页面/Provider/命令/扩展的真实权限做服务端投影。它不读取业务记录或授予动作权限。派生字段只读，创建和编辑独立裁剪；正文/草稿不得进入语义快照。批量恢复使用稳定操作 ID 与子幂等键，外层信封保留 Gateway 的重放语义；部分失败重试只选择失败子集，不能扩大租户或成员范围。
 ## Memory Center 范围与来源
+
+应用安装策略的固定操作要求正式 setVersionPolicy 权限，跟随部署还需正式 upgrade 权限。验证系统协调时覆盖跨租户、草稿、定制、依赖及活动引用保护，详见 [Runtime 安装版本策略](../../../docs/security.md#runtime-安装版本策略)。
 
 Runtime 数据库定义使用正式 applications:design 修改候选，正式 applications:manage 人工发布/回退；定义不能注册执行代码或扩大原能力权限。发布绑定不可变版本、摘要和当前修订，Agent 固定工具集不含发布/生命周期操作。system-only 启动登记只接受系统账号和事件来源，并从自动化目录剔除。Gateway 刷新人类会话时从数据库重载有效临时授权，PermanentGrants 保持正式权限，后台及审批恢复不借临时会话授权。参见 docs/application-runtime-database.md（从仓库根解析）。
 

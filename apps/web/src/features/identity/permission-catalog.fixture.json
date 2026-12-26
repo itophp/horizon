@@ -1,6 +1,6 @@
 {
   "description": "Permission catalog fixture: one entry per permission-protected capability plus the four kernel meta permissions, derived exactly like foundation/system/identity/catalog.go (application, module, action) and the policy groups that decide scopeConfigurable/temporaryEligible. Regenerate from `./horizon-cli capability --full` when the capability registry changes; see permission-tree.test.ts.",
-  "count": 321,
+  "count": 322,
   "items": [
     {
       "code": "access:manage",
@@ -1616,6 +1616,17 @@
       "action": "rollback",
       "title": "application.runtime.installation.rollback",
       "description": "Manage a trusted deployment contribution for the current tenant.",
+      "temporaryEligible": false,
+      "scopeConfigurable": false
+    },
+    {
+      "code": "application.runtime.installation.setVersionPolicy",
+      "application": "applications",
+      "applicationLabelKey": "admin:permissions.apps.applications",
+      "module": "installation",
+      "action": "setVersionPolicy",
+      "title": "application.runtime.installation.setVersionPolicy",
+      "description": "Pin the installed package or follow newer compatible deployment versions for the current tenant.",
       "temporaryEligible": false,
       "scopeConfigurable": false
     },

@@ -18,7 +18,7 @@ func ExcelParseEntry() registry.Entry {
 		Definition: contracts.Definition{
 			Name: workbook.ParseCapability, Version: "1.0.0", Title: "Parse Excel workbook",
 			Description: "Extract values and coordinates from one sheet of an uploaded workbook.",
-			Domain:      "documents", Layer: contracts.LayerAtomic, ReadOnly: true, TransientResult: true,
+			Domain:      "documents", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated, ReadOnly: true, TransientResult: true,
 			Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Executor: "go:" + workbook.ParseCapability,
 			Tags: []string{"documents", "import"},
 			Input: contracts.Object(map[string]*contracts.Schema{

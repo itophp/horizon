@@ -26,15 +26,24 @@ import (
 
 type extraPermissionPlugin struct{ pool *pgxpool.Pool }
 
+const (
+	pluginRead = "plugin.test.project.get"
+	pluginMine = "plugin.test.project.mine"
+)
+
 func (p extraPermissionPlugin) Manifest() plugin.Manifest {
 	return plugin.Manifest{ID: "test.extra", Version: "1.0.0", APIVersion: plugin.APIVersion, Mode: "builtin", Extensions: []string{"capability", "permission"}}
 }
 func (p extraPermissionPlugin) Register(_ context.Context, r *plugin.Registrar) error {
 	for _, entry := range projects.New(p.pool).Entries() {
 		if entry.Definition.Name == "project.get" {
-			entry.Definition.Name = "plugin.test.project.get"
+			entry.Definition.Name = pluginRead
 			entry.Definition.Permission = "plugin_test:read"
-			r.Capabilities([]registry.Entry{entry})
+			mine := entry
+			mine.Definition.Name = pluginMine
+			mine.Definition.Permission = ""
+			mine.Definition.Authorization = contracts.AuthorizationAuthenticated
+			r.Capabilities([]registry.Entry{entry, mine})
 			r.Permissions(plugin.Permission{Code: "plugin_test:read", Module: "business", Function: "plugin_test", Action: "read"})
 			return nil
 		}
@@ -66,8 +75,11 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 	snapshot := decodeBody[genidentity.AdminSnapshot](t, snapshotResponse)
 	found := false
 	for _, definition := range snapshot.Catalog {
-		if definition.Code == "plugin_test:read" {
+		switch definition.Code {
+		case pluginRead:
 			found = true
+		case "plugin_test:read", pluginMine, "authenticated":
+			t.Fatalf("non-grantable plugin declaration in the role catalog: %s", definition.Code)
 		}
 	}
 	if !found {
@@ -79,20 +91,19 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		t.Fatal(err)
 	}
 	gw := gateway.New(gateway.Options{Registry: catalog, Identity: iam, Pool: h.pool, Approvals: approval.NewStore(h.pool), Audit: audit.NewStore(h.pool), Events: eventhub.NewStore(h.pool)})
-	account := &genidentity.AccountRecord{ID: actor.id, Status: "active", OrganizationID: h.rootAccount.OrganizationID, DepartmentID: h.rootAccount.DepartmentID}
-	invoke := func(tenant string, grants ...*genidentity.PermissionGrant) (*contracts.Result, error) {
+	setRole := func(grants ...*genidentity.PermissionGrant) {
+		t.Helper()
 		raw, err := json.Marshal(append([]*genidentity.PermissionGrant{}, grants...))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=$2 WHERE tenant_id=$3 AND id=$1`, account.ID, raw, tenant); err != nil {
-			t.Fatal(err)
+		tag, err := h.pool.Exec(t.Context(), `UPDATE iam_roles SET grants=$1::jsonb WHERE tenant_id='tenant-a' AND code=$2`, raw, actor.name)
+		if err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("update plugin test grants: %s %v", tag, err)
 		}
-		principal, err := iam.NewPrincipal(account, tenant, grants)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return gw.Invoke(identity.WithPrincipal(context.Background(), principal), gateway.Request{Name: "plugin.test.project.get", Version: "1.0.0", Input: contracts.Input{"id": projectID}, Origin: contracts.OriginHumanUI})
+	}
+	invoke := func(ctx context.Context, name string) (*contracts.Result, error) {
+		return gw.Invoke(ctx, gateway.Request{Name: name, Version: "1.0.0", Input: contracts.Input{"id": projectID}, Origin: contracts.OriginHumanUI})
 	}
 	// A stale or incorrectly assembled principal cannot bypass an unknown catalog
 	// permission merely because it is marked as an administrator.
@@ -100,7 +111,7 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = gw.Invoke(identity.WithPrincipal(context.Background(), unknownAdmin), gateway.Request{Name: "plugin.test.project.get", Version: "1.0.0", Input: contracts.Input{"id": projectID}, Origin: contracts.OriginHumanUI})
+	_, err = invoke(identity.WithPrincipal(t.Context(), unknownAdmin), pluginRead)
 	if contracts.Code(err) != "forbidden" {
 		t.Fatalf("unknown admin permission: %v", err)
 	}
@@ -109,47 +120,58 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, definition := range definitions {
-		if definition.Name == "plugin.test.project.get" {
+		if definition.Name == pluginRead {
 			t.Fatal("unknown admin permission was discoverable")
 		}
 	}
 
-	grant := &genidentity.PermissionGrant{Permission: "plugin_test:read", Effect: "allow", Scope: "ALL"}
-	result, err := invoke("tenant-a", grant)
+	grant := &genidentity.PermissionGrant{Permission: pluginRead, Effect: "allow", Scope: "ALL"}
+	setRole(grant)
+	result, err := invoke(actor.ctx, pluginRead)
 	succeeded(t, result, err)
 	// Approval/workflow/trigger execution reconstructs the principal from storage.
-	saved, err := json.Marshal([]*genidentity.PermissionGrant{grant})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides=$1 WHERE tenant_id=$2 AND id=$3`, saved, "tenant-a", actor.id); err != nil {
-		t.Fatal(err)
-	}
 	rebuilt, err := iam.PrincipalForTask(context.Background(), "tenant-a", actor.id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !rebuilt.Can("plugin_test:read") {
+	if !rebuilt.Can(pluginRead) {
 		t.Fatal("reconstructed principal lost plugin permission")
 	}
-	if _, err = h.pool.Exec(context.Background(), `UPDATE iam_accounts SET overrides='[]' WHERE tenant_id=$1 AND id=$2`, "tenant-a", actor.id); err != nil {
-		t.Fatal(err)
-	}
+	previous := identity.WithPrincipal(t.Context(), rebuilt)
+	setRole()
 	rebuilt, err = iam.PrincipalForTask(context.Background(), "tenant-a", actor.id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rebuilt.Can("plugin_test:read") {
+	if rebuilt.Can(pluginRead) || rebuilt.Can(pluginMine) {
 		t.Fatal("revoked plugin permission remained effective")
 	}
-	_, err = invoke("tenant-a")
+	_, err = invoke(previous, pluginRead)
 	if contracts.Code(err) != "forbidden" {
 		t.Fatalf("missing permission: %v", err)
 	}
-	_, err = invoke("tenant-a", grant, &genidentity.PermissionGrant{Permission: "plugin_test:read", Effect: "deny", Scope: "ALL"})
+	result, err = invoke(previous, pluginMine)
+	succeeded(t, result, err)
+	outsider := h.account(t, "plugin-outsider")
+	result, err = invoke(outsider.ctx, pluginMine)
+	rejected(t, result, err, "not_found")
+
+	deny := &genidentity.PermissionGrant{Permission: pluginRead, Effect: "deny", Scope: "ALL"}
+	conflict, err := iam.NewPrincipal(rebuilt.Account, "tenant-a", []*genidentity.PermissionGrant{grant, deny})
+	if err != nil || conflict.Can(pluginRead) {
+		t.Fatalf("explicit deny lost from effective grants: %v", err)
+	}
+	setRole(deny)
+	_, err = invoke(previous, pluginRead)
 	if contracts.Code(err) != "forbidden" {
 		t.Fatalf("explicit deny: %v", err)
 	}
-	result, err = invoke("tenant-other", grant)
-	rejected(t, result, err, "forbidden")
+	wrongTenant, err := iam.NewPrincipal(rebuilt.Account, "tenant-other", []*genidentity.PermissionGrant{grant})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{pluginRead, pluginMine} {
+		result, err = invoke(identity.WithPrincipal(t.Context(), wrongTenant), name)
+		rejected(t, result, err, "forbidden")
+	}
 }

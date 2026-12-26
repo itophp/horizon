@@ -350,7 +350,10 @@ func bindProtocolForm(value any, providers map[string]*Provider, definitions map
 		if command.ActionType != "capability" && command.ActionType != "batch" {
 			return fmt.Errorf("form %s action type", form.ID)
 		}
-		command.Permission = definition.Authority()
+		command.Permission = CapabilityPermission(definition)
+		if command.Permission == "" {
+			return fmt.Errorf("form %s %s capability is not available to Runtime", form.ID, commandName)
+		}
 		command.InputSchema = JSONSchema(definition.Input)
 		if err := checkMappings(command.Input, definition.Input); err != nil {
 			return fmt.Errorf("form %s %s input: %w", form.ID, commandName, err)
@@ -626,11 +629,7 @@ func assembleProtocol(wrapper *ApplicationV2, definitions map[string]contracts.D
 		if provider.Adapter == "" {
 			provider.Adapter = "capability"
 		}
-		provider.Permission = definition.Authority()
-		if provider.Permission == "" && app.Permission == AuthenticatedPermission &&
-			strings.HasPrefix(app.Source, "builtin:") && slices.Contains(definition.Tags, contracts.AuthenticatedProviderTag) {
-			provider.Permission = AuthenticatedPermission
-		}
+		provider.Permission = CapabilityPermission(definition)
 		provider.InputSchema = JSONSchema(definition.Input)
 		projected, err := providerSchema(definition.Output, *provider)
 		if err != nil {

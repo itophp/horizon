@@ -56,6 +56,7 @@ func bindingDefinition(name string, events []string) contracts.Definition {
 
 func identityBindingVerifyDefinition() contracts.Definition {
 	definition := bindingDefinition(bindingClaim, []string{bindingClaim + ".completed"})
+	definition.Authorization = contracts.AuthorizationAuthenticated
 	definition.Layer = contracts.LayerOrchestration
 	return definition
 }
@@ -69,6 +70,7 @@ func identityBindingCreateDefinition() contracts.Definition {
 
 func identityBindingRevokeDefinition() contracts.Definition {
 	definition := bindingDefinition("identity.binding.revoke", []string{bindingRevoked})
+	definition.Authorization = contracts.AuthorizationAuthenticated
 	definition.Input = contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36)}, "id")
 	definition.Loggable = []string{"id"}
 	return definition

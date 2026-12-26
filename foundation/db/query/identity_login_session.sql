@@ -54,10 +54,6 @@ WITH accepted AS (
 ))
         AND target.login_account_id = session.login_account_id AND target.tenant_id = sqlc.arg(tenant_id)
         AND target.membership_id = sqlc.arg(membership_id)
-        AND (sqlc.narg(binding_id)::uuid IS NOT NULL OR EXISTS (
-            SELECT 1 FROM iam_tenant_account_authority access
-            WHERE access.tenant_id = target.tenant_id AND access.account_id = target.account_id
-        ))
         AND (sqlc.narg(binding_id)::uuid IS NULL OR EXISTS (
             SELECT 1 FROM iam_active_identity_bindings binding WHERE binding.id = sqlc.narg(binding_id)
               AND binding.tenant_id = target.tenant_id AND binding.principal_id = target.principal_id

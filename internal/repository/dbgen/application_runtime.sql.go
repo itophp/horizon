@@ -216,7 +216,8 @@ func (q *Queries) RuntimeCatalogRevision(ctx context.Context, tenantID string) (
 }
 
 const runtimeChangeInstallation = `-- name: RuntimeChangeInstallation :execrows
-UPDATE runtime_installations SET version=$4,status=$5,digest=$6,previous_version=$7,revision=revision+1,updated_at=now()
+UPDATE runtime_installations SET version=$4,status=$5,digest=$6,previous_version=$7,
+ version_policy=COALESCE($8::text,version_policy),revision=revision+1,updated_at=now()
 WHERE tenant_id=$1 AND plugin_id=$2 AND revision=$3
 `
 
@@ -228,6 +229,7 @@ type RuntimeChangeInstallationParams struct {
 	Status          string
 	Digest          string
 	PreviousVersion string
+	Policy          pgtype.Text
 }
 
 func (q *Queries) RuntimeChangeInstallation(ctx context.Context, arg RuntimeChangeInstallationParams) (int64, error) {
@@ -239,6 +241,7 @@ func (q *Queries) RuntimeChangeInstallation(ctx context.Context, arg RuntimeChan
 		arg.Status,
 		arg.Digest,
 		arg.PreviousVersion,
+		arg.Policy,
 	)
 	if err != nil {
 		return 0, err
@@ -317,7 +320,7 @@ func (q *Queries) RuntimeInstall(ctx context.Context, arg RuntimeInstallParams) 
 }
 
 const runtimeInstallation = `-- name: RuntimeInstallation :one
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 AND plugin_id=$2
 `
 
@@ -334,6 +337,7 @@ type RuntimeInstallationRow struct {
 	Digest          string
 	PreviousVersion string
 	UpdatedAt       pgtype.Timestamptz
+	VersionPolicy   pgtype.Text
 }
 
 func (q *Queries) RuntimeInstallation(ctx context.Context, arg RuntimeInstallationParams) (RuntimeInstallationRow, error) {
@@ -347,12 +351,13 @@ func (q *Queries) RuntimeInstallation(ctx context.Context, arg RuntimeInstallati
 		&i.Digest,
 		&i.PreviousVersion,
 		&i.UpdatedAt,
+		&i.VersionPolicy,
 	)
 	return i, err
 }
 
 const runtimeInstallationLock = `-- name: RuntimeInstallationLock :one
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 AND plugin_id=$2 FOR UPDATE
 `
 
@@ -369,6 +374,7 @@ type RuntimeInstallationLockRow struct {
 	Digest          string
 	PreviousVersion string
 	UpdatedAt       pgtype.Timestamptz
+	VersionPolicy   pgtype.Text
 }
 
 func (q *Queries) RuntimeInstallationLock(ctx context.Context, arg RuntimeInstallationLockParams) (RuntimeInstallationLockRow, error) {
@@ -382,12 +388,13 @@ func (q *Queries) RuntimeInstallationLock(ctx context.Context, arg RuntimeInstal
 		&i.Digest,
 		&i.PreviousVersion,
 		&i.UpdatedAt,
+		&i.VersionPolicy,
 	)
 	return i, err
 }
 
 const runtimeInstallationReadLock = `-- name: RuntimeInstallationReadLock :one
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 AND plugin_id=$2 FOR SHARE
 `
 
@@ -404,6 +411,7 @@ type RuntimeInstallationReadLockRow struct {
 	Digest          string
 	PreviousVersion string
 	UpdatedAt       pgtype.Timestamptz
+	VersionPolicy   pgtype.Text
 }
 
 func (q *Queries) RuntimeInstallationReadLock(ctx context.Context, arg RuntimeInstallationReadLockParams) (RuntimeInstallationReadLockRow, error) {
@@ -417,12 +425,13 @@ func (q *Queries) RuntimeInstallationReadLock(ctx context.Context, arg RuntimeIn
 		&i.Digest,
 		&i.PreviousVersion,
 		&i.UpdatedAt,
+		&i.VersionPolicy,
 	)
 	return i, err
 }
 
 const runtimeInstallations = `-- name: RuntimeInstallations :many
-SELECT plugin_id,version,status,revision,digest,previous_version,updated_at
+SELECT plugin_id,version,status,revision,digest,previous_version,updated_at,version_policy
 FROM runtime_installations WHERE tenant_id=$1 ORDER BY plugin_id
 `
 
@@ -434,6 +443,7 @@ type RuntimeInstallationsRow struct {
 	Digest          string
 	PreviousVersion string
 	UpdatedAt       pgtype.Timestamptz
+	VersionPolicy   pgtype.Text
 }
 
 func (q *Queries) RuntimeInstallations(ctx context.Context, tenantID string) ([]RuntimeInstallationsRow, error) {
@@ -453,6 +463,7 @@ func (q *Queries) RuntimeInstallations(ctx context.Context, tenantID string) ([]
 			&i.Digest,
 			&i.PreviousVersion,
 			&i.UpdatedAt,
+			&i.VersionPolicy,
 		); err != nil {
 			return nil, err
 		}

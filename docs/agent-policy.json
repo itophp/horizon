@@ -334,7 +334,7 @@
       ],
       "tools": [
         "Horizon CLI typed Schema guides and compiled catalog",
-        "Cross-platform local environment checks and Go/Vite processes",
+        "Cross-platform environment checks and background Go/Vite services with hot reload (start, status, stop)",
         "Horizon CLI project initialization from a Git repository",
         "Horizon CLI project commands for generation, quality gates and CI"
       ],

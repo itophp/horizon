@@ -56,6 +56,7 @@ const contracts: CapabilityContract[] = [
     domain: "example",
     entity: "example_record",
     permission: "example.record.list",
+    authorization: "authorized",
     risk: "low",
     approval: "auto",
     idempotent: true,
@@ -74,6 +75,7 @@ const contracts: CapabilityContract[] = [
     domain: "example",
     entity: "example_record",
     permission: "example.record.archive",
+    authorization: "authorized",
     risk: "high",
     approval: "confirm",
     idempotent: true,
@@ -209,9 +211,45 @@ it("renders events with AI status and the catalog", async () => {
   expect(screen.getByText("AI reviewed")).toBeTruthy();
   expect(screen.getByText("Archive example record")).toBeTruthy();
   expect(screen.getByText("example.record.archive@1.0.0")).toBeTruthy();
+  expect(screen.getAllByText("Grant required")).toHaveLength(2);
   // The entity tag renders the localized label, not the raw identifier.
   expect(screen.getAllByText("Example record").length).toBeGreaterThan(0);
   expect(screen.queryByText("example_record")).toBeNull();
+});
+
+it("distinguishes member and anonymous access without losing permission search", async () => {
+  await changeLanguage("zh-CN", false);
+  api.definitions.mockResolvedValue({
+    status: 200,
+    data: [
+      contracts[0],
+      {
+        ...contracts[0],
+        name: "example.profile.read",
+        permission: "",
+        authorization: "authenticated",
+      },
+      {
+        ...contracts[0],
+        name: "example.public.read",
+        permission: "",
+        authorization: "anonymous",
+      },
+    ],
+  });
+  show();
+  expect(await screen.findByText("授权方式")).toBeTruthy();
+  expect(screen.getByText("所需权限")).toBeTruthy();
+  expect(screen.getByText("需单独授权")).toBeTruthy();
+  expect(screen.getByText("成员默认可用")).toBeTruthy();
+  expect(screen.getByText("匿名可用")).toBeTruthy();
+  await userEvent.type(
+    screen.getByPlaceholderText("搜索名称、领域或权限"),
+    "example.record.list",
+  );
+  expect(screen.getByText("example.record.list")).toBeTruthy();
+  expect(screen.queryByText("成员默认可用")).toBeNull();
+  expect(screen.queryByText("匿名可用")).toBeNull();
 });
 
 it("displays capability metadata when optional translations are absent", async () => {

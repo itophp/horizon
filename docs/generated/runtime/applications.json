@@ -23102,7 +23102,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "capabilities",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "source": "builtin:capabilities",
       "runtimeCompatibility": "3.0",
       "labelKey": "capability:title",
@@ -24112,6 +24112,15 @@
                                             {
                                               "fields": [
                                                 {
+                                                  "labelPrefix": "capability:authorization.",
+                                                  "path": "authorization"
+                                                }
+                                              ],
+                                              "labelKey": "capability:catalog.columns.authorization"
+                                            },
+                                            {
+                                              "fields": [
+                                                {
                                                   "fallbackKey": "capability:catalog.none",
                                                   "format": "code",
                                                   "path": "permission"
@@ -24270,11 +24279,11 @@
         }
       ]
     },
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "1.1.1",
     "schemaVersion": "3.0",
     "id": "capabilities",
-    "version": "1.1.0",
-    "metadataVersion": "4151c507c20c66df5ea71b91df1ecb0fe38c9dea826b3064beed978ebf26cbb8",
+    "version": "1.1.1",
+    "metadataVersion": "c6cd77977182087effc035046da2fd3893a6c1f293a9bbea8ab965523ac55c7d",
     "source": "builtin:capabilities",
     "runtimeCompatibility": "3.0",
     "labelKey": "capability:title",
