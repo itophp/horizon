@@ -14,6 +14,7 @@ import { useSession } from "@/features/identity/auth";
 import { identityAccountOptions } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
+import { runtimeAllows } from "./permission";
 
 export function AccountReference(props: {
   id: number;
@@ -86,7 +87,7 @@ export function DirectoryReference({
   onChange: (id: number) => void;
 }) {
   const { t } = useTranslation("admin", { keyPrefix: "directoryPicker" });
-  const allowed = useSession().permissions.includes(source.permission);
+  const allowed = runtimeAllows(useSession().permissions, source.permission);
   const [open, setOpen] = useState(false);
   const [composing, setComposing] = useState(false);
   const [term, setTerm] = useState("");

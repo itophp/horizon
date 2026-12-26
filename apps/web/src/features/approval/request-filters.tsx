@@ -111,11 +111,11 @@ function ApplicantFilter({
     <div className="w-44 max-w-full">
       <DirectoryReference
         label={t("applicant")}
-        disabled={!can("applicants", "approval.inbox.list")}
+        disabled={!can("applicants")}
         id={id}
         onChange={(next) => change({ applicant: next ? String(next) : "" })}
         source={{
-          permission: "approval.inbox.list",
+          permission: "authenticated",
           source: "approval-inbox-" + box,
           load: async ({ search, ids }, signal) => {
             const { items } = await request(

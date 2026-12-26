@@ -6,11 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	c "horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/governance"
@@ -25,7 +26,7 @@ const (
 
 func syncDefinition(name, title string, input, output *c.Schema) c.Definition {
 	name = "approval." + name
-	return c.Definition{Name: name, Title: title, Description: title + " for an authorized approval instance.", Version: "1.0.0", Executor: "go:" + name, Domain: "approval", Entity: "approval_instance", Layer: c.LayerAtomic, Kind: c.KindSQL, Permission: "approval:read", Risk: c.RiskLow, Approval: c.ApprovalAuto, ReadOnly: true, TransientResult: true, Tags: []string{"approval", "read"}, Input: input, Output: output}
+	return c.Definition{Name: name, Title: title, Description: title + " for an authorized approval instance.", Version: "1.0.0", Executor: "go:" + name, Domain: "approval", Entity: "approval_instance", Layer: c.LayerAtomic, Kind: c.KindSQL, Authorization: c.AuthorizationAuthenticated, Risk: c.RiskLow, Approval: c.ApprovalAuto, ReadOnly: true, TransientResult: true, Tags: []string{"approval", "read"}, Input: input, Output: output}
 }
 
 func syncObject(properties map[string]*c.Schema) *c.Schema {
@@ -51,10 +52,13 @@ func (p Plugin) syncEntries() []registry.Entry {
 	for k, v := range props {
 		full[k] = v
 	}
+	full["departmentName"] = c.ConfidentialField(text())
+	full["participantLabels"] = c.ConfidentialField(arrayOf(syncObject(map[string]*c.Schema{"id": num, "label": text()})))
 	detailSchema := syncObject(full)
 	detailSchema.Properties["branchName"] = text()
 	detailSchema.Properties["planned"] = arrayOf(syncObject(map[string]*c.Schema{"name": text(), "names": arrayOf(text()), "mode": text(), "accountIds": arrayOf(num), "conditional": c.Bool(), "part": num, "parts": num}))
 	get := syncDefinition("instance.get", "Read my approval detail", instance, detailSchema)
+	get.Entities = []string{"approval_instance", "approval_template", "approval_template_version", "account", "department"}
 	download := syncDefinition("attachment.get", "Download a private approval attachment", syncObject(map[string]*c.Schema{"instanceId": text(), "attachmentId": text()}), syncObject(map[string]*c.Schema{"name": text(), "mime": text(), "contentBase64": c.ConfidentialField(text())}))
 	download.Kind = c.KindExternal
 	entries := []registry.Entry{{Definition: list, Handler: c.Handler{Execute: p.listInstances}}, {Definition: get, Handler: c.Handler{Execute: p.getInstance}}, {Definition: download, Handler: c.Handler{Execute: p.downloadAttachment}}}
@@ -67,11 +71,11 @@ func syncWrite(name, title string, input *c.Schema, exec c.TxExecutor, internal 
 	d.ReadOnly = false
 	d.TransientResult = false
 	d.Risk = c.RiskMedium
-	d.Permission = "approval:sync"
 	d.Tags = []string{"approval", "write"}
 	d.SuccessEvents = events
 	d.Idempotency = c.Idempotency{Required: true, Scope: "tenant+operation+key"}
 	if internal {
+		d.Authorization = ""
 		d.Permission = "approval:internal"
 		d.Tags = []string{"approval", "internal", "system-only"}
 		d.AllowedOrigins = []c.Origin{c.OriginEvent}
@@ -89,27 +93,8 @@ func (s SyncPlugin) Entries() []registry.Entry {
 	}
 }
 
-func syncActor(ctx context.Context, name string, system bool) (*identity.Principal, error) {
-	actor, err := identity.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !actor.Can("approval." + name) {
-		return nil, c.Problem("forbidden")
-	}
-	if system {
-		meta, ok := gateway.CurrentInvocation(ctx)
-		if !ok || meta.Origin != c.OriginEvent || actor.Account.ID != 0 {
-			return nil, c.Problem("forbidden")
-		}
-	} else if actor.Account.ID <= 0 {
-		return nil, c.Problem("forbidden")
-	}
-	return actor, nil
-}
-
 func (p Plugin) listInstances(ctx context.Context, _ c.Input) (c.Output, error) {
-	actor, err := syncActor(ctx, "instance.list", false)
+	actor, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -145,7 +130,7 @@ func localAttachments(ctx context.Context, q *db.Queries, row db.ApprovalOwnedIn
 }
 
 func (p Plugin) getInstance(ctx context.Context, in c.Input) (c.Output, error) {
-	actor, err := syncActor(ctx, "instance.get", false)
+	actor, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -203,18 +188,33 @@ func (p Plugin) getInstance(ctx context.Context, in c.Input) (c.Output, error) {
 	for _, n := range s.Nodes {
 		planned = append(planned, map[string]any{"name": n.Name, "names": append([]string{}, n.Names...), "accountIds": n.AccountIDs, "mode": n.Mode, "part": n.Part, "parts": n.Parts, "conditional": n.Conditional})
 	}
+	// Resolve only the applicant and the verified routing identities stored at submission.
+	// The detail reader never accepts directory IDs or search terms from the client.
+	ids := slices.Sorted(maps.Keys(s.ExternalParticipants))
+	if _, ok := s.ExternalParticipants[row.ApplicantID]; !ok {
+		ids = append(ids, row.ApplicantID)
+	}
+	names, err := participantNames(ctx, p.Core.Pool, actor.TenantID, ids)
+	if err != nil {
+		return c.Output{}, err
+	}
+	labels := make([]any, 0, len(names))
+	for _, id := range ids {
+		if label := names[id]; label != "" {
+			labels = append(labels, map[string]any{"id": id, "label": label})
+		}
+	}
+	data["participantLabels"] = labels
+	data["departmentName"] = row.DepartmentName
 	data["planned"] = planned
 	data["branchName"] = s.BranchName
 	return c.Output{Data: data}, nil
 }
 
 func (p Plugin) downloadAttachment(ctx context.Context, in c.Input) (c.Output, error) {
-	actor, err := syncActor(ctx, "attachment.get", false)
+	actor, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
-	}
-	if !actor.Can("approval.instance.get") {
-		return c.Output{}, c.Problem("forbidden")
 	}
 	q := db.New(p.Core.Pool)
 	row, s, err := ownedInstance(ctx, q, actor, in["instanceId"].(string))

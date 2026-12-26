@@ -66,7 +66,7 @@ func (p Plugin) inboxEntries(base map[string]*c.Schema) []registry.Entry {
 
 func (p Plugin) inboxReader(action string) c.Executor {
 	return func(ctx context.Context, in c.Input) (c.Output, error) {
-		actor, err := syncActor(ctx, action, false)
+		actor, err := approvalMember(ctx)
 		if err != nil {
 			return c.Output{}, err
 		}

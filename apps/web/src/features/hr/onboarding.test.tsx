@@ -216,6 +216,26 @@ it.each(["approval", "unknown", "returned", "unverified", "cancelled"])(
     expect(emit).not.toHaveBeenCalled();
   },
 );
+it.each([23, 24])(
+  "links only the applicant's own approval without a separate approval grant (applicant %i)",
+  (applicantId) => {
+    const item = record("approval");
+    const approval = {
+      ...item.approval,
+      instanceId: "hire-1",
+      applicantId,
+      nodes: [{ name: "HR", names: ["Alex"] }],
+    };
+    setup({ ...item, approval }, vi.fn());
+    expect(screen.getByText("Alex")).toBeVisible();
+    const link = screen.queryByRole("link", {
+      name: "Open request and comments",
+    });
+    if (applicantId === 23)
+      expect(link).toHaveAttribute("href", "/approval/instances/hire-1");
+    else expect(link).toBeNull();
+  },
+);
 it("allows an empty draft followed by working on the private case", async () => {
   session.permissions.push("hr.onboarding.create");
   const user = userEvent.setup();

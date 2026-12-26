@@ -13,11 +13,7 @@ vi.mock("@/features/identity/auth", () => ({
   useSession: () => ({
     tenantId: "tenant",
     account: { id: 1 },
-    permissions: [
-      "approval.draft.evaluate",
-      "approval.draft.save",
-      "approval.instance.preview",
-    ],
+    permissions: [],
   }),
 }));
 

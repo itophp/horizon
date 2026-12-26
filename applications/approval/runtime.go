@@ -112,7 +112,7 @@ func RuntimeApplication() ar.ApplicationV2 {
 	create.Layout.Visible = &canStart
 
 	available := region("available-cards", cardsKind, "$available", props{}, navigate(applyPage, ar.Bind("versionId", "event.id")))
-	suggest := command("suggest-request", "suggestApplication", "pencil", "outline", "approval.draft.suggest", navigate(applyPage, ar.Const("versionId", `"suggest"`)))
+	suggest := command("suggest-request", "suggestApplication", "pencil", "outline", ar.AuthenticatedPermission, navigate(applyPage, ar.Const("versionId", `"suggest"`)))
 	assistant := ar.Condition("in", ar.Literal(`"assistant:use"`), permissions)
 	suggest.Layout.Visible = &assistant
 
@@ -141,23 +141,23 @@ func RuntimeApplication() ar.ApplicationV2 {
 		approvalAction("attachment", "attachment.get", "instanceId", "attachmentId"),
 		approvalAction("summarize", "instance.summarize", "instanceId", "locale"),
 		ar.EventBinding{Event: "reload", Action: "refresh", Target: "instance"})
-	mine := command("mine", "instancesTitle", "file", "outline", "approval.instance.list", navigate(requestListPage))
-	reload := command("reload", "reloadTemplates", "refresh", "outline", "approval.template.available", refreshSource("available"))
+	mine := command("mine", "instancesTitle", "file", "outline", ar.AuthenticatedPermission, navigate(requestListPage))
+	reload := command("reload", "reloadTemplates", "refresh", "outline", ar.AuthenticatedPermission, refreshSource("available"))
 	management := region("management", managementKind, "", props{}, navigate(templateListPage))
 	submitted := requestFeed("submitted", "instances", instancesPage)
 
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "approval", Version: "1.7.0",
+		SchemaVersion: "3.0", ID: "approval", Version: "1.7.1",
 		Source: "builtin:approval", RuntimeCompatibility: "3.0", LabelKey: "approval:heading", Permission: ar.AuthenticatedPermission, Route: "/approval",
 		Pages: []ar.PageV3{
 			page(homePage, "/approval", "heading", "description", "", ar.AuthenticatedPermission, workspaceNavigation()),
 			workspace(page(managementPage, "/approval/management", "workspace.management", "description", "", "approval.template.list", management)),
 			workspace(page(templateListPage, "/approval/templates", "editor", "description", "templates", "approval.template.list", templates, create)),
 			page(editorPage, "/approval/editor/:templateId", "editTemplate", "description", "templates", "approval.template.list", editor),
-			workspace(page(availablePage, "/approval/apply", "applyTitle", "applyDescription", "available", "approval.template.available", available, reload, suggest)),
-			page(applyPage, "/approval/apply/:versionId", "fillRequest", "applyDescription", "available", "approval.template.available", form, mine),
-			workspace(page(requestListPage, "/approval/instances", "instancesTitle", "instancesDescription", "instances", "approval.instance.list", submitted)),
-			page(instancesPage, "/approval/instances/:instanceId", "requestDetail", "instancesDescription", "instance", "approval.instance.get", detail),
+			workspace(page(availablePage, "/approval/apply", "applyTitle", "applyDescription", "available", ar.AuthenticatedPermission, available, reload, suggest)),
+			page(applyPage, "/approval/apply/:versionId", "fillRequest", "applyDescription", "available", ar.AuthenticatedPermission, form, mine),
+			workspace(page(requestListPage, "/approval/instances", "instancesTitle", "instancesDescription", "instances", ar.AuthenticatedPermission, submitted)),
+			page(instancesPage, "/approval/instances/:instanceId", "requestDetail", "instancesDescription", "instance", ar.AuthenticatedPermission, detail),
 		},
 		Providers: []ar.Provider{
 			{ID: "approval.templates", Capability: ar.Ref("approval.template.list"), KeyField: "id", Pagination: "none"},

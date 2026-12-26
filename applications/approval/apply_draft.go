@@ -52,7 +52,7 @@ func readApplication(ctx context.Context, q approvaldb.DBTX, actor *identity.Pri
 	return d, err
 }
 func (p Plugin) getApplication(ctx context.Context, in c.Input) (c.Output, error) {
-	actor, err := applicant(ctx, draftGet, in)
+	actor, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -108,7 +108,7 @@ func (req applyRequest) draftSelection(previous *approverSelection) (*approverSe
 }
 
 func (p Plugin) saveApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
-	actor, err := applicant(ctx, draftSave, in)
+	actor, err := applicantWrite(ctx, in)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -305,9 +305,6 @@ func (p Plugin) resolveReferences(ctx context.Context, tx pgx.Tx, actor *identit
 			}
 		}
 		for i, id := range item.Related {
-			if !actor.Can("approval.instance.list") {
-				return c.Problem("forbidden")
-			}
 			row, err := approvaldb.New(tx).ApprovalOwnedInstance(ctx, approvaldb.ApprovalOwnedInstanceParams{TenantID: actor.TenantID, ApplicantID: actor.Account.ID, ID: id})
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return err
@@ -326,7 +323,7 @@ func (p Plugin) resolveReferences(ctx context.Context, tx pgx.Tx, actor *identit
 	return nil
 }
 
-// Only pass the trusted applicant and participants returned by current routing.
+// Only pass the trusted applicant and participants from routing or the verified submission snapshot.
 func participantNames(ctx context.Context, db approvaldb.DBTX, tenant string, ids []int64) (map[int64]string, error) {
 	rows, err := db.Query(ctx, `SELECT id,full_name FROM account_profile_directory WHERE tenant_id=$1 AND id=ANY($2::bigint[])`, tenant, ids)
 	if err != nil {
@@ -455,7 +452,7 @@ func (p Plugin) planApplication(ctx context.Context, tx pgx.Tx, actor *identity.
 }
 
 func (p Plugin) previewApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
-	actor, err := applicant(ctx, previewAction, in)
+	actor, err := applicantWrite(ctx, in)
 	if err != nil {
 		return c.Output{}, err
 	}

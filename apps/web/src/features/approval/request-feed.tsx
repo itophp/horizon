@@ -121,10 +121,7 @@ function Feed({
     );
   });
   filtered.sort((a, b) => timeOf(box, b).localeCompare(timeOf(box, a)));
-  const open = can(
-    "open",
-    box === "submitted" ? "approval.instance.get" : "approval.inbox.get",
-  );
+  const open = can("open");
   return (
     <section aria-busy={runtime.dataRefreshing} className="min-w-0">
       <div className="flex items-start gap-1 border-b pb-3">

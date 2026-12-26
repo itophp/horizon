@@ -164,7 +164,8 @@ function Apply({
   templates: Template[];
 }) {
   const { t, i18n } = useTranslation("approval");
-  const { can, run, request, error, busy, clearError } = useActions(runtime);
+  const { can, canAI, run, request, error, busy, clearError } =
+    useActions(runtime);
   const {
     control,
     setValue,
@@ -211,7 +212,7 @@ function Apply({
     values,
     choices,
     additionalCcAccountIds,
-    can("evaluate", "approval.draft.evaluate") && !finished,
+    can("evaluate") && !finished,
   );
   const candidate =
     proposal &&
@@ -220,7 +221,7 @@ function Apply({
         item.templateCode === proposal.templateCode &&
         item.version === proposal.version,
     );
-  const saving = can("save", "approval.draft.save");
+  const saving = can("save");
   const locked = !!busy || runtime.readOnly;
   const evaluatingChoices =
     (current?.hasApproverChoices || choices.length > 0) &&
@@ -379,7 +380,7 @@ function Apply({
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-semibold">{t("applyTitle")}</h2>
           <div className="flex flex-wrap gap-2">
-            {can("mine", "approval.instance.list") && (
+            {can("mine") && (
               <Button
                 type="button"
                 variant="outline"
@@ -390,7 +391,7 @@ function Apply({
                 {t("instancesTitle")}
               </Button>
             )}
-            {can("reload", "approval.template.available") && (
+            {can("reload") && (
               <Button
                 type="button"
                 variant="outline"
@@ -412,7 +413,7 @@ function Apply({
               {t("accountLinkRequired")}
             </p>
           )}
-          {can("suggest", "approval.draft.suggest", true) && (
+          {canAI("suggest") && (
             <div className={panel}>
               <Label className="grid gap-2">
                 {t("applicationBrief")}
@@ -558,24 +559,22 @@ function Apply({
                 </div>
               )}
             </div>
-            {current &&
-              !!current.drafts?.length &&
-              can("get", "approval.draft.get") && (
-                <ChoiceSelect
-                  aria-label={t("applicationDraft")}
-                  disabled={isDirty || locked}
-                  placeholder={t("applicationDraft")}
-                  value={draft?.draftId ?? null}
-                  options={current.drafts.map((d) => ({
-                    value: d.draftId,
-                    label: t("draftNumber", {
-                      id: d.draftId,
-                      revision: d.revision,
-                    }),
-                  }))}
-                  onChange={load}
-                />
-              )}
+            {current && !!current.drafts?.length && can("get") && (
+              <ChoiceSelect
+                aria-label={t("applicationDraft")}
+                disabled={isDirty || locked}
+                placeholder={t("applicationDraft")}
+                value={draft?.draftId ?? null}
+                options={current.drafts.map((d) => ({
+                  value: d.draftId,
+                  label: t("draftNumber", {
+                    id: d.draftId,
+                    revision: d.revision,
+                  }),
+                }))}
+                onChange={load}
+              />
+            )}
             {current && (
               <>
                 {!routed && (
@@ -604,13 +603,7 @@ function Apply({
                   values={values}
                   change={change}
                   names={fileNames}
-                  upload={
-                    saving &&
-                    can("upload", "file.upload") &&
-                    can("upload", "approval.attachment.upload")
-                      ? upload
-                      : undefined
-                  }
+                  upload={saving && can("upload") ? upload : undefined}
                 />
                 <ApplicationRoute
                   department={assignment?.label}
@@ -664,7 +657,7 @@ function Apply({
                       !!invalidRoute ||
                       evaluatingChoices ||
                       missingChoices ||
-                      !can("preview", "approval.instance.preview")
+                      !can("preview")
                     }
                     onClick={() =>
                       void run("preview", async (signal) => {
@@ -743,13 +736,12 @@ function Apply({
                 key={path.previewId}
                 runtime={runtime}
                 event="explain"
-                permission="approval.instance.explain"
                 payload={{ draftId: path.draftId, previewId: path.previewId }}
               />
               <div className="flex justify-end">
                 <Button
                   type="button"
-                  disabled={!can("submit", "approval.instance.submit")}
+                  disabled={!can("submit")}
                   onClick={() =>
                     void run("submit", async (signal) => {
                       const result = await request(

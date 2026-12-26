@@ -56,19 +56,15 @@ export function Route({ record, api }: { record: Dossier; api: Actions }) {
           <span role="status">{t("approval:reason." + approval.reason)}</span>
         )}
       </div>
-      {approval.instanceId &&
-        approval.applicantId === api.accountId &&
-        api.permissions.includes("approval.instance.get") && (
-          <Link
-            className="flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
-            to={
-              "/approval/instances/" + encodeURIComponent(approval.instanceId)
-            }
-          >
-            <ExternalLink size={15} />
-            {t("openApproval")}
-          </Link>
-        )}
+      {approval.instanceId && approval.applicantId === api.accountId && (
+        <Link
+          className="flex items-center gap-1 text-sm text-primary underline-offset-4 hover:underline"
+          to={"/approval/instances/" + encodeURIComponent(approval.instanceId)}
+        >
+          <ExternalLink size={15} />
+          {t("openApproval")}
+        </Link>
+      )}
       {approval.values && (
         <dl className="grid gap-x-5 gap-y-2 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
           {Object.entries(approval.values)

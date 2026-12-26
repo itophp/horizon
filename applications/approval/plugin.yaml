@@ -1,5 +1,5 @@
 id: com.horizon.approval
-version: 1.7.0
+version: 1.7.1
 apiVersion: "1.0"
 mode: builtin
 installation: builtin:approval
@@ -23,13 +23,5 @@ permissions:
     module: approval
     function: approval
     action: publish
-  - code: approval:apply
-    module: approval
-    function: approval
-    action: apply
-  - code: approval:sync
-    module: approval
-    function: approval
-    action: sync
 filePurposes:
   - approval_attachment

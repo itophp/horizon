@@ -14,6 +14,7 @@ import (
 	c "horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/plugin"
 	"horizon/foundation/system/governance"
+	"maps"
 	"os"
 	"strings"
 	"testing"
@@ -77,8 +78,8 @@ func TestApprovalJourney(t *testing.T) {
 	a := createMembershipTestDepartment(t, h, h.root, "Engineering", "engineering")
 	b := createMembershipTestDepartment(t, h, h.root, "Production", "production")
 	h.ok(t, h.root, "identity.department.update", map[string]any{"id": b.ID, "organizationId": b.OrganizationID, "name": b.Name, "code": b.Code, "parentId": a.ID, "description": "", "status": "active", "manager": ""})
-	first := h.account(t, "purchase-one", "approval.instance.get", "approval.attachment.get")
-	third := h.account(t, "purchase-three")
+	first := approvalMember(t, h, "purchase-one")
+	third := approvalMember(t, h, "purchase-three")
 	second := h.account(t, "purchase-two", "approval.template.references")
 	for _, pair := range [][2]int64{{h.root.id, a.ID}, {h.root.id, b.ID}, {first.id, a.ID}, {second.id, b.ID}, {third.id, a.ID}} {
 		h.ok(t, h.root, "identity.departmentMembership.add", map[string]any{"departmentId": pair[1], "accountId": pair[0]})
@@ -134,20 +135,24 @@ func TestApprovalJourney(t *testing.T) {
 	})
 	h.seq = seq
 	type obj = map[string]any
-	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.7.0"})
+	h.ok(t, h.root, "application.runtime.installation.install", obj{"pluginId": "builtin:approval", "version": "1.7.1"})
 	h.ok(t, h.root, "application.runtime.installation.enable", obj{"pluginId": "builtin:approval", "revision": 1})
 	enableWeCom(t, h)
 	if _, err := h.call(t, second, "wecom.configuration.check", obj{}); c.Code(err) != "forbidden" {
 		t.Fatal("configuration check not protected", err)
 	}
-	write := func(action, key string, in obj) obj {
+	writeAs := func(actor projectActor, action, key string, in obj) obj {
 		t.Helper()
 		in["requestId"] = key
-		r, err := h.callWith(t, h.root, "approval."+action, in, key, c.OriginHumanUI)
+		r, err := h.callWith(t, actor, "approval."+action, in, key, c.OriginHumanUI)
 		if err != nil {
 			t.Fatalf("%s: %v %+v", action, err, r)
 		}
 		return decodePayload[obj](t, r.Data)
+	}
+	write := func(action, key string, in obj) obj {
+		t.Helper()
+		return writeAs(h.root, action, key, in)
 	}
 	read := func(action string, in obj) obj {
 		t.Helper()
@@ -197,13 +202,25 @@ func TestApprovalJourney(t *testing.T) {
 	if options[0].(obj)["defaultDepartmentId"] != nil {
 		t.Fatal("ambiguous assignments must not default to the first department")
 	}
-	noDept := h.account(t, "without-department", "approval.template.available", "approval.draft.evaluate")
+	noDept := approvalMember(t, h, "without-department")
 	if data := decodePayload[obj](t, h.ok(t, noDept, "approval.template.available", obj{}).Data); data["noAssignments"] != true || len(data["items"].([]any)) != 0 {
 		t.Fatalf("missing assignment hint: %v", data)
 	}
 	quote := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 quote"))
 	file := write("attachment.upload", "quote", obj{"name": "quote.pdf", "content": quote})
 	values := obj{"purpose": "Equipment", "delivery": "2027-01-05", "quote": []any{file["id"]}, "items": []any{obj{"rowId": "row1", "name": "Laptop", "quantity": 2, "unitPrice": "6000.00"}, obj{"rowId": "row2", "name": "Monitor", "quantity": 1, "unitPrice": "1600.00"}}}
+	t.Run("members upload private attachments without a general file grant", func(t *testing.T) {
+		attached := writeAs(first, "attachment.upload", "private-quote", obj{
+			"templateCode": design["templateCode"], "version": 1, "fieldKey": "quote", "name": "private.pdf", "content": quote,
+		})
+		ownValues := maps.Clone(values)
+		ownValues["quote"] = []any{attached["id"]}
+		in := obj{"templateCode": design["templateCode"], "version": 1, "values": ownValues}
+		writeAs(first, "draft.save", "private-draft", in)
+		in["requestId"] = "foreign-attachment"
+		res, err := h.callWith(t, third, "approval.draft.save", in, "foreign-attachment", c.OriginHumanUI)
+		rejected(t, res, err, "forbidden")
+	})
 	draft := write("draft.save", "save-first", obj{"templateCode": design["templateCode"], "version": 1, "values": values})
 	preview := func(key string, dept, supervisor, copyID int64) any {
 		t.Helper()
@@ -649,9 +666,11 @@ func TestApprovalJourney(t *testing.T) {
 		if pub["targets"].([]any)[0].(obj)["status"] != "active" {
 			t.Fatalf("publication: %+v", pub)
 		}
-		viewer := h.account(t, "peer-viewer", "approval.template.available", "approval.draft.evaluate")
+		viewer := approvalMember(t, h, "peer-viewer")
 		outsider := h.account(t, "peer-outsider")
 		h.ok(t, h.root, "identity.departmentMembership.add", obj{"departmentId": a.ID, "accountId": viewer.id})
+		remote.users[viewer.id] = "peer-viewer"
+		bind(viewer.id, corp)
 		rows := decodePayload[obj](t, h.ok(t, viewer, "approval.template.available", obj{}).Data)["items"].([]any)
 		visible := rows[0].(obj)
 		if visible["templateCode"] != "peers" || visible["conditional"] != true || visible["hasApproverChoices"] != true || visible["branches"] != nil || visible["defaultDepartmentId"] != float64(a.ID) {
@@ -698,38 +717,61 @@ func TestApprovalJourney(t *testing.T) {
 		choice := obj{"nodeId": "review", "accountIds": []any{outsider.id}}
 		input["approverChoices"] = []any{choice}
 		input["requestId"] = "outsider-choice"
-		if r, err := h.callWith(t, h.root, "approval.draft.save", input, "outsider-choice", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "inactiveParticipant" {
+		if r, err := h.callWith(t, viewer, "approval.draft.save", input, "outsider-choice", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "inactiveParticipant" {
 			t.Fatalf("out-of-scope choice: %v %+v", err, r)
 		}
-		choice["accountIds"], input["requestId"] = []any{h.root.id}, "self-choice"
-		if r, err := h.callWith(t, h.root, "approval.draft.save", input, "self-choice", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "selfApproval" {
+		choice["accountIds"], input["requestId"] = []any{viewer.id}, "self-choice"
+		if r, err := h.callWith(t, viewer, "approval.draft.save", input, "self-choice", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "selfApproval" {
 			t.Fatalf("self-approval: %v %+v", err, r)
 		}
 		delete(input, "approverChoices")
-		d := write("draft.save", "save-partial-peers", input)
+		d := writeAs(viewer, "draft.save", "save-partial-peers", input)
 		req := obj{"draftId": d["draftId"], "departmentId": a.ID, "expectedRevision": 1, "requestId": "preview-no-peers"}
-		if r, err := h.callWith(t, h.root, "approval.instance.preview", req, "preview-no-peers", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "approvalChoiceRequired" {
+		if r, err := h.callWith(t, viewer, "approval.instance.preview", req, "preview-no-peers", c.OriginHumanUI); c.Code(err) != "invalid" || r.Issue == nil || r.Issue.Reason != "approvalChoiceRequired" {
 			t.Fatalf("missing choices: %v %+v", err, r)
 		}
 		choice["accountIds"] = []any{second.id, first.id, second.id}
 		input["approverChoices"] = []any{choice}
 		input["draftId"], input["expectedRevision"] = d["draftId"], 1
-		write("draft.save", "save-chosen-peers", input)
-		opened := read("draft.get", obj{"draftId": d["draftId"]})
+		writeAs(viewer, "draft.save", "save-chosen-peers", input)
+		getDraft := obj{"draftId": d["draftId"]}
+		if _, err := h.call(t, first, "approval.draft.get", getDraft); c.Code(err) != "not_found" {
+			t.Fatalf("another member read a private draft: %v", err)
+		}
+		opened := decodePayload[obj](t, h.ok(t, viewer, "approval.draft.get", getDraft).Data)
 		if opened["departmentId"] != float64(a.ID) || fmt.Sprint(opened["approverChoices"]) != fmt.Sprint(input["approverChoices"]) || len(opened["values"].(obj)) != 1 {
 			t.Fatalf("selection not separated from controls: %+v", opened)
 		}
 		req["expectedRevision"] = 2
-		preview := write("instance.preview", "preview-chosen-peers", req)
+		preview := writeAs(viewer, "instance.preview", "preview-chosen-peers", req)
 		submit := obj{"draftId": d["draftId"], "expectedRevision": 2, "previewId": preview["previewId"], "requestId": "submit-revoked-peers"}
 		before := remote.submits
 		exec("DELETE FROM identity_department_memberships WHERE tenant_id='tenant-a' AND account_id=$1 AND department_id=$2", second.id, b.ID)
-		if _, err := h.callWith(t, h.root, "approval.instance.submit", submit, "submit-revoked-peers", c.OriginHumanUI); err == nil || remote.submits != before {
+		if _, err := h.callWith(t, viewer, "approval.instance.submit", submit, "submit-revoked-peers", c.OriginHumanUI); err == nil || remote.submits != before {
 			t.Fatalf("revoked choice delivered: %v", err)
 		}
 		h.ok(t, h.root, "identity.departmentMembership.add", obj{"departmentId": b.ID, "accountId": second.id})
-		submit["previewId"] = write("instance.preview", "preview-restored-peers", req)["previewId"]
-		receipt := write("instance.submit", "submit-restored-peers", submit)
+		submit["previewId"] = writeAs(viewer, "instance.preview", "preview-restored-peers", req)["previewId"]
+		receipt := writeAs(viewer, "instance.submit", "submit-restored-peers", submit)
+		detail := decodePayload[struct {
+			ApplicantID       int64
+			DepartmentName    string
+			ParticipantLabels []struct {
+				ID    int64
+				Label string
+			}
+		}](t, h.ok(t, viewer, "approval.instance.get", obj{"instanceId": receipt["instanceId"]}).Data)
+		if detail.ApplicantID != viewer.id || detail.DepartmentName != a.Name {
+			t.Fatalf("unexpected applicant or department: %+v", detail)
+		}
+		names := map[int64]string{}
+		for _, person := range detail.ParticipantLabels {
+			names[person.ID] = person.Label
+		}
+		wantNames := map[int64]string{viewer.id: viewer.name, first.id: first.name, second.id: second.name}
+		if len(detail.ParticipantLabels) != len(wantNames) || !maps.Equal(names, wantNames) {
+			t.Fatalf("expected only the applicant and both distinct approvers: %+v", detail.ParticipantLabels)
+		}
 		steps := remote.sent.Nodes
 		if receipt["submissionStatus"] != "accepted" || remote.submits != before+1 || len(steps) != 1 || steps[0].Mode != "all" || fmt.Sprint(steps[0].AccountIDs) != fmt.Sprint([]int64{second.id, first.id, second.id}) {
 			t.Fatalf("wrong chosen approvers: %+v %+v", receipt, steps)

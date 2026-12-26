@@ -22,29 +22,35 @@ func (p Plugin) inlineAIEntries() []registry.Entry {
 	brief.Confidential = true
 	plain := c.Object(map[string]*c.Schema{"text": c.Str(1, 4000)}, "text")
 	fill := c.Object(map[string]*c.Schema{"templateCode": c.Text(), "version": version, "values": {Type: "object", AdditionalProperties: true}, "unresolved": arrayOf(c.Text())}, "templateCode", "version", "values")
-	entry := func(action, title, page, component, requires, permission, entity string, input, output *c.Schema) registry.Entry {
+	entry := func(action, title, page, component, entity string, input, output *c.Schema) registry.Entry {
 		d := syncDefinition(action, title, input, output)
 		d.Entity = entity
-		d.Permission = permission
+		if action == "template.describe" {
+			d.Authorization = ""
+			d.Permission = "approval:publish"
+		}
 		d.Kind = c.KindExternal
 		d.Tags = []string{"approval", "ai"}
 		if action == "instance.summarize" {
 			d.Layer = c.LayerOrchestration
 		}
 		return registry.Entry{Definition: d, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
-			a, err := identity.Current(ctx)
+			a, err := approvalMember(ctx)
 			meta, ok := gateway.CurrentInvocation(ctx)
-			if err != nil || a.Account.ID <= 0 || !ok || meta.Runtime == nil || meta.Runtime.PageID != page || meta.Runtime.ApplicationID != "approval" || meta.Runtime.DefinitionDigest == "" || !a.Can("assistant:use") || !a.Can(requires) || !a.Can(d.Name) {
+			if err != nil || !ok || meta.Runtime == nil || meta.Runtime.PageID != page || meta.Runtime.ApplicationID != "approval" || meta.Runtime.DefinitionDigest == "" || !a.Can("assistant:use") {
+				return c.Output{}, c.Problem("forbidden")
+			}
+			if action == "template.describe" && (!a.Can(d.Name) || !a.Can(publishAction)) {
 				return c.Output{}, c.Problem("forbidden")
 			}
 			return p.inlineAI(ctx, a, component, action, in, output)
 		}}}
 	}
 	return []registry.Entry{
-		entry("template.describe", "Describe the published template", editorPage, editorKind, "approval.template.publish", "approval:publish", "approval_template", c.Object(map[string]*c.Schema{"locale": locale, "templateCode": c.Text(), "version": version}, "locale", "templateCode", "version"), plain),
-		entry("draft.suggest", "Suggest application values", applyPage, applyKind, draftSave, "approval:apply", "approval_draft", c.Object(map[string]*c.Schema{"locale": locale, "templateCode": c.Text(), "version": version, "sourceText": brief}, "locale", "sourceText"), fill),
-		entry("instance.explain", "Explain the previewed route", applyPage, applyKind, previewAction, "approval:apply", "approval_preview", c.Object(map[string]*c.Schema{"locale": locale, "draftId": c.Text(), "previewId": c.Text()}, "locale", "draftId", "previewId"), plain),
-		entry("instance.summarize", "Summarize approval progress", instancesPage, instancesKind, "approval.instance.get", "approval:read", "approval_instance", c.Object(map[string]*c.Schema{"locale": locale, "instanceId": c.Text()}, "locale", "instanceId"), c.Object(map[string]*c.Schema{"text": c.Str(1, 4000), "evidence": arrayOf(c.Text())}, "text", "evidence")),
+		entry("template.describe", "Describe the published template", editorPage, editorKind, "approval_template", c.Object(map[string]*c.Schema{"locale": locale, "templateCode": c.Text(), "version": version}, "locale", "templateCode", "version"), plain),
+		entry("draft.suggest", "Suggest application values", applyPage, applyKind, "approval_draft", c.Object(map[string]*c.Schema{"locale": locale, "templateCode": c.Text(), "version": version, "sourceText": brief}, "locale", "sourceText"), fill),
+		entry("instance.explain", "Explain the previewed route", applyPage, applyKind, "approval_preview", c.Object(map[string]*c.Schema{"locale": locale, "draftId": c.Text(), "previewId": c.Text()}, "locale", "draftId", "previewId"), plain),
+		entry("instance.summarize", "Summarize approval progress", instancesPage, instancesKind, "approval_instance", c.Object(map[string]*c.Schema{"locale": locale, "instanceId": c.Text()}, "locale", "instanceId"), c.Object(map[string]*c.Schema{"text": c.Str(1, 4000), "evidence": arrayOf(c.Text())}, "text", "evidence")),
 	}
 }
 
@@ -120,9 +126,6 @@ func (p Plugin) inlineAI(ctx context.Context, a *identity.Principal, component, 
 		}
 		if (req.TemplateCode == "") != (req.Version == 0) {
 			return c.Output{}, c.Invalid("contractMismatch", "version", "")
-		}
-		if !a.Can("approval.template.available") {
-			return c.Output{}, c.Problem("forbidden")
 		}
 		available, err := p.liveTemplates(ctx, p.Core.Pool, a.TenantID, a.Account.ID, req.TemplateCode)
 		if err != nil {

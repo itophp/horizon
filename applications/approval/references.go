@@ -18,7 +18,6 @@ func templateReferences(ctx context.Context, core *governance.Core, authority, s
 		if err != nil {
 			return nil, err
 		}
-		// The same lookup also supplies labels to non-designers on My requests.
 		// A purpose parameter alone must not expand their directory access.
 		if scope.All && (actor.Can("approval.template.create") || actor.Can("approval.template.update") || actor.Can(publishAction)) {
 			rows, err := approvaldb.New(core.Pool).TemplateReferences(ctx, approvaldb.TemplateReferencesParams{

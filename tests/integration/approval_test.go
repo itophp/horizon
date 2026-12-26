@@ -14,18 +14,39 @@ import (
 	"horizon/applications/approval"
 	"horizon/deployment"
 	genidentity "horizon/foundation/gen/identity"
+	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 	"horizon/internal/repository/dbgen/approvaldb"
 )
+
+// The shared h.account fixture always creates a role, even with zero grants.
+func approvalMember(t *testing.T, h *projectHarness, username string) projectActor {
+	t.Helper()
+	id, err := dbgen.New(h.pool).IAMCreateAccount(t.Context(), dbgen.IAMCreateAccountParams{
+		TenantID: "tenant-a", Username: username, PasswordHash: "not-a-real-hash", Status: "active",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := h.iam.PrincipalForTask(t.Context(), "tenant-a", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !member.IsAuthenticatedMember() || member.Account.IsAdmin || len(member.Grants) != 0 {
+		t.Fatal("expected an active member without roles or grants")
+	}
+	return projectActor{id: id, name: username, ctx: identity.WithPrincipal(t.Context(), member)}
+}
 
 func TestApprovalTemplateWorkspace(t *testing.T) {
 	h := newProjectHarness(t)
 	ctx := t.Context()
 	const installation = "builtin:approval"
 	var revision int64
-	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.0"})
+	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.1"})
 	if err := h.pool.QueryRow(ctx, "SELECT revision FROM runtime_installations WHERE tenant_id='tenant-a' AND plugin_id=$1", installation).Scan(&revision); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +99,31 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 	}
 	update := map[string]any{"design": design, "expectedRevision": 1}
 	other := h.account(t, "other-designer", "approval.template.get", "approval.template.list", "approval.template.update")
-	outsider := h.account(t, "applicant-only", "approval.template.available")
+	outsider := approvalMember(t, h, "applicant-only")
+	t.Run("members see daily pages without template management", func(t *testing.T) {
+		app := decodePayload[ar.ApplicationV2](t, h.ok(t, outsider, "application.runtime.resolve", map[string]any{"applicationId": "approval"}).Data)
+		if app.Protocol == nil || len(app.Navigation) != 1 || app.Navigation[0].PageID != "approval.home" {
+			t.Fatal("expected a single approval entry")
+		}
+		pages := map[string]string{}
+		for _, page := range app.Protocol.Pages {
+			pages[page.Route] = page.Permission
+		}
+		for _, route := range []string{
+			"/approval", "/approval/apply", "/approval/apply/:versionId", "/approval/instances", "/approval/instances/:instanceId",
+			"/approval/inbox/pending", "/approval/inbox/pending/:instanceId", "/approval/inbox/processed", "/approval/inbox/processed/:instanceId",
+			"/approval/inbox/cc", "/approval/inbox/cc/:instanceId",
+		} {
+			if pages[route] != ar.AuthenticatedPermission {
+				t.Errorf("member page %s missing or restricted: %q", route, pages[route])
+			}
+		}
+		for _, route := range []string{"/approval/management", "/approval/templates", "/approval/editor/:templateId"} {
+			if _, shown := pages[route]; shown {
+				t.Errorf("template management page exposed: %s", route)
+			}
+		}
+	})
 	for name, in := range map[string]map[string]any{
 		"approval.template.list": nil, "approval.template.get": get, "approval.template.update": update,
 	} {
@@ -111,7 +156,7 @@ func TestApprovalTemplateWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	foreign := projectActor{id: foreignAccount.ID, ctx: identity.WithPrincipal(ctx, principal)}
-	h.ok(t, foreign, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.0"})
+	h.ok(t, foreign, "application.runtime.installation.install", map[string]any{"pluginId": installation, "version": "1.7.1"})
 	h.ok(t, foreign, "application.runtime.installation.enable", map[string]any{"pluginId": installation, "revision": 1})
 	if len(decodePayload[struct{ Items []any }](t, h.ok(t, foreign, "approval.template.list", nil).Data).Items) != 0 {
 		t.Fatal("other tenant discovered a template")

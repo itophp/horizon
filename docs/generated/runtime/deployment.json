@@ -520,8 +520,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "builtin:approval",
-    "version": "1.7.0",
-    "digest": "e4800a5f3411bca7656cd7ff5e085fb7665b3623b0bee747cdcb06005768c077",
+    "version": "1.7.1",
+    "digest": "6358163cb6cc77696e8600903eab2250e08c34218c3cd5043789ff5c12d40674",
     "applications": [
       "approval"
     ],

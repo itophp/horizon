@@ -156,7 +156,7 @@ func newHire(t *testing.T) *hireFixture {
 	})
 	h.seq = seq
 	enableWeCom(t, h)
-	for _, app := range []struct{ name, version string }{{"approval", "1.7.0"}, {"hr", "1.0.0"}} {
+	for _, app := range []struct{ name, version string }{{"approval", "1.7.1"}, {"hr", "1.0.0"}} {
 		h.ok(t, h.root, "application.runtime.installation.install", hrObj{"pluginId": "builtin:" + app.name, "version": app.version})
 		h.ok(t, h.root, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:" + app.name, "revision": 1})
 	}

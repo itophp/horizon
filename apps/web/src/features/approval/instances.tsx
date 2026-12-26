@@ -15,7 +15,6 @@ import {
 import { StepTitle, stepMeta } from "./step-display";
 import { ReadValues } from "./application-fields";
 import { approvalSteps, InstanceFlow, InstancePerson } from "./instance-flow";
-import { useNodeLabels } from "./references";
 import { designSchema } from "./design";
 
 const summary = z.object({
@@ -32,7 +31,8 @@ const summary = z.object({
 const list = z.object({ items: z.array(summary) });
 const detail = summary.extend({
   applicantId: z.number().optional(),
-  departmentId: z.number().optional(),
+  departmentName: z.string(),
+  participantLabels: z.array(z.object({ id: z.number(), label: z.string() })),
   branchName: z.string().optional(),
   planned: z
     .array(
@@ -152,7 +152,7 @@ function Workspace({
           {current?.title || t("instancesTitle")}
         </h2>
         {current
-          ? can("refresh", "approval.instance.refresh") &&
+          ? can("refresh") &&
             current.submissionStatus === "accepted" && (
               <Button
                 disabled={!!busy}
@@ -187,7 +187,7 @@ function Workspace({
                 {t("refreshInstance")}
               </Button>
             )
-          : can("reload", "approval.instance.list") && (
+          : can("reload") && (
               <Button
                 type="button"
                 variant="outline"
@@ -207,7 +207,7 @@ function Workspace({
           runtime={runtime}
           busy={!!busy}
           download={
-            can("attachment", "approval.attachment.get")
+            can("attachment")
               ? (attachmentId) =>
                   void run("attachment", async (signal) => {
                     const result = await request(
@@ -254,7 +254,7 @@ function Workspace({
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={!!busy || !can("get", "approval.instance.get")}
+                disabled={!!busy || !can("get")}
                 onClick={() =>
                   void run("get", async (signal) => {
                     await open(item.instanceId, signal);
@@ -283,26 +283,9 @@ function Detail({
   download?: (id: string) => void;
 }) {
   const { t } = useTranslation("approval");
-  const people = useNodeLabels(
-    "accounts",
-    [
-      ...(item.applicantId ? [item.applicantId] : []),
-      ...item.ccAccountIds,
-      ...(item.planned ?? []).flatMap((n) => n.accountIds),
-      ...item.nodes.flatMap((n) => n.participants.map((p) => p.accountId)),
-      ...item.comments.map((c) => c.authorId),
-    ],
-    runtime.readOnly,
+  const names = new Map(
+    item.participantLabels.map(({ id, label }) => [id, label]),
   );
-  const departments = useNodeLabels(
-    "departments",
-    item.departmentId ? [item.departmentId] : [],
-    runtime.readOnly,
-  );
-  const department = departments?.find(
-    (d) => d.id === item.departmentId,
-  )?.label;
-  const names = new Map(people?.map((person) => [person.id, person.label]));
   for (const step of item.planned ?? []) {
     step.accountIds.forEach((id, i) => {
       const label = step.names?.[i];
@@ -336,7 +319,6 @@ function Detail({
             key={item.instanceId + item.syncedAt}
             runtime={runtime}
             event="summarize"
-            permission="approval.instance.summarize"
             payload={{ instanceId: item.instanceId }}
           />
           <span className="ms-auto text-muted-foreground">
@@ -359,10 +341,10 @@ function Detail({
               </dd>
             </div>
           )}
-          {department && (
+          {item.departmentName && (
             <div>
               <dt>{t("department")}</dt>
-              <dd>{department}</dd>
+              <dd>{item.departmentName}</dd>
             </div>
           )}
         </ReadValues>

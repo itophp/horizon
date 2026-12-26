@@ -199,7 +199,7 @@ export function useRequirements(
           }
         : route,
     source: (target: { nodeId: string } | { searchCc: true }) => ({
-      permission: "approval.draft.evaluate",
+      permission: "authenticated",
       // Keep the form contents out of Query keys.
       source: JSON.stringify([
         "approval",

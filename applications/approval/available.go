@@ -53,7 +53,8 @@ func availableDefinition() c.Definition {
 	item.Properties["hasApproverChoices"] = c.Bool()
 	item.Properties["defaultDepartmentId"] = id
 	d := templateDefinition("available", "List current application forms for the applicant", c.Object(nil), c.Object(map[string]*c.Schema{"items": arrayOf(item), "noAssignments": c.Bool()}, "items"))
-	d.Permission = "approval:apply"
+	d.Permission = ""
+	d.Authorization = c.AuthorizationAuthenticated
 	return d
 }
 
@@ -180,7 +181,7 @@ func (p Plugin) activeTemplate(ctx context.Context, q approvaldb.DBTX, tenant st
 }
 
 func (p Plugin) available(ctx context.Context, _ c.Input) (c.Output, error) {
-	a, err := designer(ctx, "available")
+	a, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -201,11 +202,9 @@ func (p Plugin) available(ctx context.Context, _ c.Input) (c.Output, error) {
 			continue
 		}
 		saved := []any{}
-		if a.Can(draftGet) {
-			for _, d := range drafts {
-				if d.VersionID == f.VersionID {
-					saved = append(saved, map[string]any{"draftId": d.ID, "revision": d.Revision})
-				}
+		for _, d := range drafts {
+			if d.VersionID == f.VersionID {
+				saved = append(saved, map[string]any{"draftId": d.ID, "revision": d.Revision})
 			}
 		}
 		if _, ok := linked[f.ConnectionKey]; !ok {

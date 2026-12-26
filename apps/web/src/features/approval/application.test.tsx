@@ -78,6 +78,8 @@ const route = {
 };
 const instance = {
   instanceId: "i-1",
+  departmentName: "",
+  participantLabels: [],
   title: "Purchase",
   templateCode: "purchase",
   version: 3,
@@ -87,6 +89,7 @@ const instance = {
   syncStatus: "pending",
 };
 const events = [
+  "evaluate",
   "reload",
   "upload",
   "mine",
@@ -103,33 +106,22 @@ const events = [
 beforeEach(async () => {
   await i18n.changeLanguage("en");
   api.download.mockReset();
-  api.permissions = [
-    "assistant:use",
-    "file.upload",
-    ...[
-      "draft.save",
-      "draft.get",
-      "draft.suggest",
-      "instance.preview",
-      "instance.submit",
-      "instance.list",
-      "instance.get",
-      "instance.refresh",
-      "instance.summarize",
-      "attachment.get",
-      "attachment.upload",
-    ].map((k) => "approval." + k),
-  ];
+  api.permissions = [];
 });
 function setup(
   values: Record<string, unknown>,
   list = false,
   readOnly = false,
   form: unknown = template,
+  actions = events,
 ) {
   const Component = list ? ApprovalInstanceList : ApprovalApplicationForm;
+  const replies: Record<string, unknown> = {
+    evaluate: { ...route, routeNodes: [], templateCc: [] },
+    ...values,
+  };
   const emit = vi.fn<RuntimeProps["emit"]>((event, _, options) =>
-    options?.onResult?.(values[event]),
+    options?.onResult?.(replies[event]),
   );
   render(
     <I18nextProvider i18n={i18n}>
@@ -137,7 +129,7 @@ function setup(
         <Component
           readOnly={readOnly}
           props={{}}
-          events={[...events, "evaluate"]}
+          events={actions}
           emit={emit}
           data={{ items: [list ? instance : form] }}
         />
@@ -179,7 +171,6 @@ it("uses only the department tree supplied by the applicant's template", async (
   expect(emit).not.toHaveBeenCalled();
 });
 it("updates material requirements and serializes stable choice keys without creating previews", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const options = [
     { key: "a", label: "Travel" },
     { key: "b", label: "Shift" },
@@ -234,7 +225,6 @@ const response = {
   submit: { instanceId: "i", submissionStatus: "unknown" },
 };
 it("resolves fixed steps and locked copies before input and only saves confirmed CC additions", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user, emit } = setup(response);
   const members = [
     { id: 91, label: "Alex", code: "alex" },
@@ -320,7 +310,6 @@ it("resolves fixed steps and locked copies before input and only saves confirmed
   expect(emit.mock.calls.some(([event]) => event === "submit")).toBe(false);
 });
 it("chooses the main assignment, then re-evaluates restored draft recipients and a changed department", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user, emit } = setup(
     {
       ...response,
@@ -398,7 +387,6 @@ const optionalManager = {
 };
 
 it("retains repeated approvers within and across steps and as template and additional copies", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user, emit } = setup(response, false, false, {
     ...template,
     hasApproverChoices: true,
@@ -470,7 +458,6 @@ it("retains repeated approvers within and across steps and as template and addit
 });
 
 it("skips an unassigned manager by default and allows one removable replacement", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user, emit } = setup({
     ...response,
     evaluate: {
@@ -505,7 +492,6 @@ it("skips an unassigned manager by default and allows one removable replacement"
 });
 
 it("requires an approver when the unassigned manager is the only step", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user } = setup({
     evaluate: {
       ...optionalManager,
@@ -528,7 +514,6 @@ it("requires an approver when the unassigned manager is the only step", async ()
 });
 
 it("places invalid copies only in the CC area and keeps them blocking preview", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user } = setup({
     evaluate: { ...route, templateCc: [], ccIssue: "inactiveParticipant" },
   });
@@ -549,7 +534,6 @@ it("places invalid copies only in the CC area and keeps them blocking preview", 
 });
 
 it("explains a reporting cycle on the relevant step and still allows a draft", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user, emit } = setup({
     ...response,
     evaluate: {
@@ -578,7 +562,7 @@ it("explains a reporting cycle on the relevant step and still allows a draft", a
   ).toMatchObject({ departmentId: 101 });
 });
 it("resolves a template selected via AI and replaces the conditional path after an edit", async () => {
-  api.permissions.push("approval.draft.evaluate");
+  api.permissions.push("assistant:use");
   const { user, emit } = setup({
     suggest: {
       templateCode: "purchase",
@@ -629,7 +613,6 @@ it("resolves a template selected via AI and replaces the conditional path after 
   expect(screen.queryByText("Chris")).toBeNull();
 });
 it("selects several authorized approvers for a matching step and clears the preview when the choice changes", async () => {
-  api.permissions.push("approval.draft.evaluate");
   const { user, emit } = setup(response, false, false, {
     ...template,
     conditional: true,
@@ -770,8 +753,7 @@ it("saves exact row values and private files, then submits only the validated pr
   await user.type(control("Unit price"), "6800.00");
   await user.upload(control("Quote"), new File(["quote"], "quote.pdf"));
   expect(await screen.findByText("quote.pdf")).toBeVisible();
-  expect(emit.mock.calls[0][0]).toBe("upload");
-  expect(emit.mock.calls[0][1]).toEqual({
+  expect(emit.mock.calls.find(([name]) => name === "upload")?.[1]).toEqual({
     name: "quote.pdf",
     content: btoa("quote"),
     templateCode: "purchase",
@@ -779,13 +761,16 @@ it("saves exact row values and private files, then submits only the validated pr
     fieldKey: "quote",
     requestId: expect.any(String),
   });
+  await waitFor(() => expect(button("Preview route")).toBeEnabled());
   await user.click(button("Preview route"));
   expect(await screen.findByText("Alex, Kim")).toBeVisible();
   expect(screen.getByText("Management (1/2)")).toBeVisible();
   expect(screen.getByText("Management (2/2)")).toBeVisible();
   expect(screen.getAllByText("quote.pdf")).toHaveLength(2);
   expect(screen.getByText("Total 13600.00")).toBeVisible();
-  expect(emit.mock.calls[1][1]).toMatchObject({
+  const commands = () =>
+    emit.mock.calls.filter(([name]) => name !== "evaluate");
+  expect(commands()[1][1]).toMatchObject({
     templateCode: "purchase",
     version: 3,
     departmentId: 101,
@@ -797,7 +782,13 @@ it("saves exact row values and private files, then submits only the validated pr
   });
   await user.click(button("Submit to WeCom"));
   expect(await screen.findByText(/Receipt is unconfirmed/)).toBeVisible();
-  expect(emit.mock.calls[3][1]).toEqual({
+  expect(commands().map(([name]) => name)).toEqual([
+    "upload",
+    "save",
+    "preview",
+    "submit",
+  ]);
+  expect(commands()[3][1]).toEqual({
     draftId: "d",
     expectedRevision: 4,
     previewId: "pv",
@@ -805,17 +796,23 @@ it("saves exact row values and private files, then submits only the validated pr
   });
   expect(screen.queryByRole("button", { name: "Submit to WeCom" })).toBeNull();
 });
-it.each(["file.upload", "approval.attachment.upload"])(
-  "disables uploads without %s",
-  async (permission) => {
-    api.permissions = api.permissions.filter((p) => p !== permission);
-    const { user, emit } = setup(response);
+it.each(["upload", "save"])(
+  "disables uploads if the Runtime projection omits %s",
+  async (event) => {
+    const { user, emit } = setup(
+      response,
+      false,
+      false,
+      template,
+      events.filter((e) => e !== event),
+    );
     await chooseOption(user, control("Request template"), "Purchase");
     expect(control("Quote")).toBeDisabled();
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.every(([name]) => name === "evaluate")).toBe(true);
   },
 );
 it("requires adoption of AI suggestions, keeps manual data and expires the preview on edit", async () => {
+  api.permissions.push("assistant:use");
   const { user, emit } = setup({
     ...response,
     suggest: {
@@ -832,10 +829,13 @@ it("requires adoption of AI suggestions, keeps manual data and expires the previ
   await user.type(control("Purpose"), "Manual");
   await user.type(control("Describe your request"), "Equipment");
   await user.click(button("Suggest template and values"));
-  expect(emit.mock.calls.map((c) => c[0])).toEqual(["suggest"]);
+  expect(
+    emit.mock.calls.map((c) => c[0]).filter((name) => name !== "evaluate"),
+  ).toEqual(["suggest"]);
   await user.click(button("Fill empty fields only"));
   expect(control("Purpose")).toHaveValue("Manual");
   expect(control("Quantity")).toHaveValue(2);
+  await waitFor(() => expect(button("Preview route")).toBeEnabled());
   await user.click(button("Preview route"));
   expect(await screen.findByText("Alex, Kim")).toBeVisible();
   expect(screen.queryByText("Attachments to send")).toBeNull();
@@ -886,6 +886,33 @@ it("does not label a different participant as a second occurrence of the planned
   expect(record).not.toHaveTextContent("Lee");
 });
 
+it("preserves names on submitted steps and uses the projected labels for actual recipients", async () => {
+  const flow = await openFlow({
+    participantLabels: [
+      { id: 205, label: "Lee (current)" },
+      { id: 207, label: "Morgan" },
+    ],
+    planned: [
+      {
+        name: "Review",
+        mode: "single",
+        accountIds: [205],
+        names: ["Lee (submitted)"],
+      },
+    ],
+    nodes: [
+      {
+        id: "first",
+        mode: "single",
+        participants: [{ accountId: 205, status: "approved" }],
+      },
+    ],
+    ccAccountIds: [205, 207],
+  });
+  expect(flow.getByRole("article")).toHaveTextContent("Lee (submitted)");
+  expect(flow.getByText("Lee (current)")).toBeVisible();
+  expect(flow.getByText("Morgan")).toBeVisible();
+});
 it("pairs reordered opinions by account and preserves repeated approvals and copies", async () => {
   const flow = await openFlow({
     planned: [
@@ -955,6 +982,7 @@ it("keeps both modes and the recorded time on one step when WeCom reports a sing
 });
 
 it("keeps attachment sources distinct and reads the refreshed projection", async () => {
+  api.permissions.push("assistant:use");
   const result = {
     ...instance,
     submittedAt: "2026-12-26T03:08:00Z",
@@ -1084,6 +1112,7 @@ it("keeps attachment sources distinct and reads the refreshed projection", async
   );
 });
 it("blocks command and AI access when rendered in runtime preview", async () => {
+  api.permissions.push("assistant:use");
   const { emit } = setup(response, false, true);
   expect(
     screen.queryByRole("button", { name: "Suggest template and values" }),

@@ -1,6 +1,7 @@
 -- name: ApprovalOwnedInstance :one
-SELECT i.*, v.design, v.version, t.template_code
+SELECT i.*, v.design, v.version, t.template_code, coalesce(dep.name, '')::text AS department_name
 FROM approval_instances i
+LEFT JOIN identity_departments dep ON dep.tenant_id=i.tenant_id AND dep.id=(i.snapshot->>'departmentId')::bigint
 JOIN approval_template_versions v ON v.id=i.version_id AND i.tenant_id=v.tenant_id
 JOIN approval_templates t ON t.id=v.template_id AND t.tenant_id=v.tenant_id
 WHERE i.tenant_id=$1 AND i.applicant_id=$2 AND i.id=$3;

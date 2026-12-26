@@ -98,7 +98,6 @@ function ContactLabel({
 export function Related({ value, update }: ControlProps) {
   const session = useSession();
   const { t } = useTranslation("approval");
-  const enabled = session.permissions.includes("approval.instance.list");
   const query = useQuery({
     queryKey: [
       "approval.instance.list",
@@ -107,11 +106,9 @@ export function Related({ value, update }: ControlProps) {
       session.identityBindingId,
       session.authorizationVersion,
     ],
-    enabled,
     queryFn: ({ signal }) => approvalRelatedRequests(signal),
     retry: false,
   });
-  if (!enabled) return <p>{t("forbidden")}</p>;
   if (query.error) return <ErrorBanner error={query.error} />;
   if (query.isPending) return <p>{t("searching")}</p>;
   const ids: string[] = Array.isArray(value) ? value : [];

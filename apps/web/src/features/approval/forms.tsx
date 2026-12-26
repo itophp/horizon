@@ -295,7 +295,6 @@ function Editor(
             key={notice.version}
             runtime={props}
             event="describe"
-            permission="approval.template.describe"
             payload={{
               templateCode: record.templateCode,
               version: notice.version,

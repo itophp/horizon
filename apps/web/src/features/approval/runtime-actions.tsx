@@ -41,11 +41,10 @@ export function useInvalidateApprovalPages() {
 export function useActions({ events, emit, readOnly }: RuntimeProps) {
   const session = useSession();
   const invalidate = useInvalidateApprovalPages();
-  const can = (event: string, permission: string, ai = false) =>
-    !readOnly &&
-    !!events?.includes(event) &&
-    session.permissions.includes(permission) &&
-    (!ai || session.permissions.includes("assistant:use"));
+  // Runtime projects the available events. Member actions have no IAM grant.
+  const can = (event: string) => !readOnly && !!events?.includes(event);
+  const canAI = (event: string) =>
+    can(event) && session.permissions.includes("assistant:use");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<unknown>();
   const controller = useRef<AbortController | null>(null);
@@ -114,6 +113,7 @@ export function useActions({ events, emit, readOnly }: RuntimeProps) {
   }
   return {
     can,
+    canAI,
     run,
     request,
     busy,
@@ -138,18 +138,16 @@ const explanation = z.object({
 export function Explanation({
   runtime,
   event,
-  permission,
   payload,
 }: {
   runtime: RuntimeProps;
   event: "describe" | "explain" | "summarize";
-  permission: string;
   payload: Record<string, unknown>;
 }) {
   const { t, i18n } = useTranslation("approval");
-  const { can, busy, run, request, error } = useActions(runtime);
+  const { canAI, busy, run, request, error } = useActions(runtime);
   const [result, setResult] = useState<z.infer<typeof explanation>>();
-  if (!can(event, permission, true)) return null;
+  if (!canAI(event)) return null;
   return (
     <div className="space-y-2">
       <Button

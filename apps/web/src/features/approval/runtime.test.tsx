@@ -77,14 +77,7 @@ const processedRequest = {
 beforeEach(async () => {
   await i18n.changeLanguage("en");
   api.references.mockReset();
-  api.permissions = [
-    "approval.template.list",
-    "approval.template.create",
-    "approval.template.get",
-    "approval.template.available",
-    "approval.instance.list",
-    "approval.instance.get",
-  ];
+  api.permissions = [];
   api.read
     .mockReset()
     .mockImplementation(async (name: string, input: { box?: string }) => {
@@ -152,6 +145,8 @@ beforeEach(async () => {
             ...request,
             applicantId: 7,
             departmentId: 18,
+            departmentName: "设计部",
+            participantLabels: [{ id: 7, label: "小林" }],
             channelStatus: 1,
             syncedAt: "",
             values: { purpose: "Laptop" },
@@ -198,55 +193,45 @@ function open(path: string) {
   );
   return userEvent.setup();
 }
-it("projects one approval menu and opens the first permitted page without fetching other views", async () => {
+it("opens one approval menu and shows every personal view without role grants", async () => {
   expect(definition.protocol?.navigation).toMatchObject([
     { pageId: "approval.home", labelKey: "approval:heading" },
   ]);
-  api.permissions = ["approval.template.available"];
   open("/approval");
   expect(await screen.findByRole("heading", { name: "Office" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Start approval" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  expect(screen.queryByRole("link", { name: "Submitted" })).toBeNull();
+  for (const name of ["Pending", "Processed", "Copied to me", "Submitted"])
+    expect(screen.getByRole("link", { name })).toBeVisible();
   expect(
     screen.queryByRole("link", { name: "Approval management" }),
   ).toBeNull();
-  expect(screen.queryByRole("link", { name: "Pending" })).toBeNull();
+  expect(
+    screen.queryByRole("button", {
+      name: i18n.t("approval:suggestApplication"),
+    }),
+  ).toBeNull();
   expect(
     api.read.mock.calls.every(([name]) =>
       ["navigation.menu.read", "approval.template.available"].includes(name),
     ),
   ).toBe(true);
 });
-it("keeps the authenticated entry free of business data for an account with no approval grants", async () => {
-  api.permissions = [];
-  open("/approval");
-  expect(
-    await screen.findByText(i18n.t("approval:workspace.noAccess")),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("navigation", { name: "Approval navigation" }),
-  ).toBeNull();
-  expect(
-    api.read.mock.calls.every(([name]) => name === "navigation.menu.read"),
-  ).toBe(true);
-});
-it("selects the submitted list for an applicant with only read access", async () => {
-  api.permissions = ["approval.instance.list"];
-  open("/approval");
-  expect(
-    await screen.findByRole("link", { name: "Submitted" }),
-  ).toHaveAttribute("aria-current", "page");
-  expect(screen.queryByRole("link", { name: "Start approval" })).toBeNull();
-  expect(
-    screen.queryByRole("link", { name: "Approval management" }),
-  ).toBeNull();
-});
+it.each(["management", "templates", "editor/42", "editor/new"])(
+  "rejects direct access to %s without template management rights",
+  async (path) => {
+    open("/approval/" + path);
+    expect(await screen.findByText(i18n.t("runtime:denied"))).toBeVisible();
+    expect(
+      api.read.mock.calls.every(([name]) => name === "navigation.menu.read"),
+    ).toBe(true);
+    expect(api.execute).not.toHaveBeenCalled();
+  },
+);
 it("opens only the selected inbox using the fixed box for each route", async () => {
-  api.permissions = ["approval.inbox.list"];
-  const user = open("/approval");
+  const user = open("/approval/inbox/pending");
   for (const [name, box] of [
     ["Pending", "pending"],
     ["Processed", "processed"],
@@ -265,7 +250,9 @@ it("opens only the selected inbox using the fixed box for each route", async () 
     ).toEqual({ box });
     if (box === "processed") {
       expect(screen.getByText("Field research")).toBeVisible();
-      expect(screen.queryByRole("button", { name: /View details/ })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: /View details/ }),
+      ).toBeEnabled();
     }
   }
   expect(
@@ -275,7 +262,6 @@ it("opens only the selected inbox using the fixed box for each route", async () 
   ).toBe(true);
 });
 it("keeps received details scoped to the original inbox and separate from my requests", async () => {
-  api.permissions = ["approval.inbox.list", "approval.inbox.get"];
   const user = open("/approval/inbox/processed");
   await user.click(await screen.findByRole("button", { name: /View details/ }));
   expect(await screen.findByText("Verified quote")).toBeVisible();
@@ -291,7 +277,6 @@ it("keeps received details scoped to the original inbox and separate from my req
   expect(api.references).not.toHaveBeenCalled();
 });
 it("uses the authorized inbox for applicant search and keeps the user's decision separate from the overall status", async () => {
-  api.permissions = ["approval.inbox.list"];
   api.execute.mockResolvedValue({
     status: "succeeded",
     data: { items: [processedRequest] },
@@ -321,7 +306,6 @@ it("uses the authorized inbox for applicant search and keeps the user's decision
   expect(screen.getByText("Field research")).toBeVisible();
 });
 it("filters the submission day in the configured zone and clears stale URL filters", async () => {
-  api.permissions = ["approval.instance.list"];
   const user = open("/approval/instances?from=2026-01-03&to=2026-01-03");
   expect(await screen.findByText("No matching records")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Clear filters" }));
@@ -337,7 +321,6 @@ it("filters the submission day in the configured zone and clears stale URL filte
   expect(screen.getByText("Travel")).toBeVisible();
 });
 it("selects an archived template by group without querying the current catalog", async () => {
-  api.permissions = ["approval.instance.list"];
   const user = open("/approval/instances");
   await user.click(await screen.findByRole("button", { name: "Template" }));
   const group = await screen.findByRole("menuitem", { name: "Office" });
@@ -361,7 +344,6 @@ it("selects an archived template by group without querying the current catalog",
   expect(screen.getByText("Equipment")).toBeVisible();
 });
 it("includes both calendar dates when the user selects a range across midnight", async () => {
-  api.permissions = ["approval.instance.list"];
   api.read.mockImplementation(async (name: string) =>
     name === "navigation.menu.read"
       ? navigation
@@ -396,7 +378,6 @@ it("includes both calendar dates when the user selects a range across midnight",
   expect(screen.queryByText("Outside")).toBeNull();
 });
 it("does not substitute submission time for missing CC observations", async () => {
-  api.permissions = ["approval.inbox.list"];
   api.read.mockImplementation(async (name: string) =>
     name === "navigation.menu.read"
       ? navigation
@@ -417,11 +398,13 @@ it("does not substitute submission time for missing CC observations", async () =
   await user.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(screen.getByText(/Time not recorded/)).toBeVisible();
   expect(screen.getByText("Morgan’s Equipment")).toBeVisible();
-  expect(screen.queryByRole("button", { name: /View details/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /View details/ })).toBeEnabled();
 });
-it("uses the management card for a template-only user and retains the template list deep link", async () => {
+it("adds the management card for a template reader and retains the personal views", async () => {
   api.permissions = ["approval.template.list"];
   const user = open("/approval");
+  expect(await screen.findByRole("heading", { name: "Office" })).toBeVisible();
+  await user.click(screen.getByRole("link", { name: "Approval management" }));
   const card = await screen.findByRole("button", {
     name: /Template management/,
   });
@@ -429,7 +412,9 @@ it("uses the management card for a template-only user and retains the template l
     screen.getByRole("link", { name: "Approval management" }),
   ).toHaveAttribute("aria-current", "page");
   expect(
-    api.read.mock.calls.every(([name]) => name === "navigation.menu.read"),
+    api.read.mock.calls.every(([name]) =>
+      ["navigation.menu.read", "approval.template.available"].includes(name),
+    ),
   ).toBe(true);
   await user.click(card);
   expect(await screen.findByText("Equipment")).toBeVisible();
@@ -438,6 +423,11 @@ it("uses the management card for a template-only user and retains the template l
   ).toHaveAttribute("aria-current", "page");
 });
 it("opens a template from the Runtime table and resolves the draft using the authorized code", async () => {
+  api.permissions = [
+    "approval.template.list",
+    "approval.template.get",
+    "approval.template.create",
+  ];
   const user = open("/approval/templates");
   expect(
     await screen.findByRole("columnheader", { name: /Draft revision/ }),
@@ -459,6 +449,7 @@ it("opens a template from the Runtime table and resolves the draft using the aut
   ]);
 });
 it("opens a blank designer from the list without reading a draft", async () => {
+  api.permissions = ["approval.template.list", "approval.template.create"];
   const user = open("/approval/templates");
   await user.click(await screen.findByRole("button", { name: "New template" }));
   expect(await screen.findByLabelText("Template name")).toHaveValue("");
@@ -472,6 +463,7 @@ it("keeps direct publication available without granting draft creation", async (
   expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
 });
 it("rejects an unlisted template ID before reading a draft", async () => {
+  api.permissions = ["approval.template.list", "approval.template.get"];
   open("/approval/editor/999");
   expect(await screen.findByRole("alert")).toHaveTextContent(
     i18n.t("approval:templateChanged"),
@@ -504,6 +496,16 @@ it("combines the URL group and search filters and keeps all authorized group cho
   expect(screen.getByRole("button", { name: "Travel" })).toBeVisible();
 });
 it("binds the selected published version to the dynamic fields without a second template picker", async () => {
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: {
+      requiredKeys: [],
+      applicantName: "Alix",
+      routeNodes: [],
+      templateCc: [],
+      additionalCc: [],
+    },
+  });
   const user = open("/approval/apply");
   expect(await screen.findByRole("heading", { name: "Office" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Ungrouped" })).toBeVisible();
@@ -518,7 +520,14 @@ it("binds the selected published version to the dynamic fields without a second 
     screen.queryByRole("combobox", { name: "Request template" }),
   ).toBeNull();
   expect(screen.getByRole("link", { name: "Start approval" })).toBeVisible();
-  expect(api.execute).not.toHaveBeenCalled();
+  expect(await screen.findByText("Alix")).toBeVisible();
+  expect(api.execute.mock.calls.map(([name]) => name)).toEqual([
+    "approval.draft.evaluate",
+  ]);
+  expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  expect(
+    screen.queryByRole("button", { name: "Suggest template and values" }),
+  ).toBeNull();
 });
 it("does not silently select another template for an obsolete version", async () => {
   open("/approval/apply/42");
@@ -528,7 +537,6 @@ it("does not silently select another template for an obsolete version", async ()
   expect(screen.queryByLabelText("Purpose")).toBeNull();
 });
 it("binds the current assignment, live route, CC search and confirmed additions on the published form", async () => {
-  api.permissions.push("approval.draft.evaluate", "approval.draft.save");
   api.execute.mockImplementation(
     async (
       name: string,
@@ -613,24 +621,15 @@ it("distinguishes submission and business status and loads the selected string I
   ).toEqual({ instanceId: "request-a" });
   expect(api.references).not.toHaveBeenCalled();
 });
-it("shows authorized applicant and department names on the Chinese detail route", async () => {
-  await i18n.changeLanguage("zh-CN");
-  api.permissions.push("approval.template.references");
-  api.references.mockImplementation(async ({ source, ids }) => ({
-    data: {
-      items: [
-        { id: ids[0], label: source === "departments" ? "设计部" : "小林" },
-      ],
-    },
-  }));
-  open("/approval/instances/request-a");
-  expect(await screen.findByText("设计部", { selector: "dd" })).toBeVisible();
-  expect(await screen.findByText("小林")).toBeVisible();
-  expect(screen.getByRole("region", { name: "审批流程" })).toBeVisible();
-  expect(api.references.mock.calls.map(([input]) => input)).toEqual(
-    expect.arrayContaining([
-      { source: "accounts", ids: [7], search: "" },
-      { source: "departments", ids: [18], search: "" },
-    ]),
-  );
-});
+it.each([false, true])(
+  "shows projected names without consulting the template directory (directory grant %s)",
+  async (directoryGrant) => {
+    await i18n.changeLanguage("zh-CN");
+    if (directoryGrant) api.permissions.push("approval.template.references");
+    open("/approval/instances/request-a");
+    expect(await screen.findByText("设计部", { selector: "dd" })).toBeVisible();
+    expect(await screen.findByText("小林")).toBeVisible();
+    expect(screen.getByRole("region", { name: "审批流程" })).toBeVisible();
+    expect(api.references).not.toHaveBeenCalled();
+  },
+);

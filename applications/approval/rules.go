@@ -11,7 +11,6 @@ import (
 	"horizon/applications/approval/routing"
 	c "horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
-	"horizon/foundation/system/identity"
 )
 
 func ruleSchema() *c.Schema {
@@ -150,11 +149,10 @@ func (p Plugin) evaluateEntry() registry.Entry {
 	outSchema.Properties["candidates"].Confidential = true
 	def := syncDefinition("draft.evaluate", "Evaluate form requirements, approval steps and copy recipients", inSchema, outSchema)
 	def.Entity = "approval_template_version"
-	def.Permission = "approval:apply"
 	return registry.Entry{Definition: def, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
-		a, err := identity.Current(ctx)
-		if err != nil || !a.Can(def.Name) || !a.Can("approval.template.available") {
-			return c.Output{}, c.Problem("forbidden")
+		a, err := approvalMember(ctx)
+		if err != nil {
+			return c.Output{}, err
 		}
 		var req struct {
 			applyRequest

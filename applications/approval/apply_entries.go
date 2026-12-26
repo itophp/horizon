@@ -49,7 +49,7 @@ func (p Plugin) applyEntries() []registry.Entry {
 	}, "instanceId", "submissionStatus")
 	entry := func(name, title, entity string, input, output *c.Schema, handler c.Handler, events ...string) registry.Entry {
 		d := c.Definition{Layer: c.LayerAtomic, Kind: c.KindSQL, Name: name, Version: "1.0.0", Title: title, Description: title + " for the current applicant.",
-			Domain: "approval", Entity: entity, Permission: "approval:apply", Risk: c.RiskMedium, Approval: c.ApprovalAuto, Input: input, Output: output, Executor: "go:" + name,
+			Domain: "approval", Entity: entity, Authorization: c.AuthorizationAuthenticated, Risk: c.RiskMedium, Approval: c.ApprovalAuto, Input: input, Output: output, Executor: "go:" + name,
 			Tags: []string{"approval", "write"}, Idempotency: c.Idempotency{Required: true, Scope: "tenant+operation+key"}, SuccessEvents: events}
 		switch name {
 		case draftGet:
@@ -62,7 +62,7 @@ func (p Plugin) applyEntries() []registry.Entry {
 			d.Layer = c.LayerOrchestration
 			d.Kind = c.KindExternal
 		case claimAction, receiptAction:
-			d.Permission = ""
+			d.Authorization = ""
 			d.Risk = c.RiskLow
 			d.Tags = []string{"internal-only", "parent:" + submitAction + "@1.0.0"}
 			d.AllowedOrigins = []c.Origin{c.OriginCapability}
@@ -79,19 +79,25 @@ func (p Plugin) applyEntries() []registry.Entry {
 	}
 }
 
-func applicant(ctx context.Context, action string, in c.Input) (*identity.Principal, error) {
+func approvalMember(ctx context.Context) (*identity.Principal, error) {
 	actor, err := identity.Current(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if actor.Account.ID <= 0 || !actor.Can(action) {
+	if !actor.IsAuthenticatedMember() {
 		return nil, c.Problem("forbidden")
 	}
-	if action != draftGet {
-		meta, ok := gateway.CurrentInvocation(ctx)
-		if !ok || in["requestId"] != meta.IdempotencyKey {
-			return nil, c.Invalid("contractMismatch", "requestId", "")
-		}
+	return actor, nil
+}
+
+func applicantWrite(ctx context.Context, in c.Input) (*identity.Principal, error) {
+	actor, err := approvalMember(ctx)
+	if err != nil {
+		return nil, err
+	}
+	meta, ok := gateway.CurrentInvocation(ctx)
+	if !ok || in["requestId"] != meta.IdempotencyKey {
+		return nil, c.Invalid("contractMismatch", "requestId", "")
 	}
 	return actor, nil
 }

@@ -21,7 +21,7 @@ import (
 type submissionSlot struct{}
 
 func (p Plugin) submitApplication(ctx context.Context, in c.Input) (c.Output, error) {
-	actor, err := applicant(ctx, submitAction, in)
+	actor, err := applicantWrite(ctx, in)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -76,12 +76,9 @@ func (p Plugin) claimApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.
 	if !ok {
 		return c.Output{}, c.Problem("forbidden")
 	}
-	actor, err := identity.Current(ctx)
+	actor, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
-	}
-	if !actor.Can(submitAction) {
-		return c.Output{}, c.Problem("forbidden")
 	}
 	var req applyRequest
 	if err = c.Bind(in, &req); err != nil {
@@ -179,12 +176,9 @@ func (p Plugin) sendApplication(ctx context.Context, actor *identity.Principal, 
 }
 
 func (p Plugin) recordApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
-	actor, err := identity.Current(ctx)
+	actor, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
-	}
-	if !actor.Can(submitAction) {
-		return c.Output{}, c.Problem("forbidden")
 	}
 	id := in["instanceId"].(string)
 	number, _ := in["externalNo"].(string)

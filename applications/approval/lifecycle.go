@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 )
@@ -52,11 +53,15 @@ func (p Plugin) canSync(ctx context.Context, q dbgen.DBTX, tenant string) (bool,
 }
 
 func (p Plugin) backgroundActor(ctx context.Context, tx pgx.Tx, name string) (*identity.Principal, error) {
-	actor, err := syncActor(ctx, name, true)
+	actor, err := identity.Current(ctx)
 	if err != nil {
 		return nil, err
 	}
-	ok, err := p.canSync(ctx, tx, actor.TenantID)
+	meta, ok := gateway.CurrentInvocation(ctx)
+	if !ok || meta.Origin != contracts.OriginEvent || actor.Account.ID != 0 || !actor.Can("approval."+name) {
+		return nil, contracts.Problem("forbidden")
+	}
+	ok, err = p.canSync(ctx, tx, actor.TenantID)
 	if err != nil {
 		return nil, err
 	}

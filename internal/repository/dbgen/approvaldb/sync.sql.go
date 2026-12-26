@@ -147,8 +147,9 @@ func (q *Queries) ApprovalLockTarget(ctx context.Context, arg ApprovalLockTarget
 }
 
 const approvalOwnedInstance = `-- name: ApprovalOwnedInstance :one
-SELECT i.id, i.tenant_id, i.applicant_id, i.version_id, i.connection_key, i.external_no, i.snapshot, i.created_at, v.design, v.version, t.template_code
+SELECT i.id, i.tenant_id, i.applicant_id, i.version_id, i.connection_key, i.external_no, i.snapshot, i.created_at, v.design, v.version, t.template_code, coalesce(dep.name, '')::text AS department_name
 FROM approval_instances i
+LEFT JOIN identity_departments dep ON dep.tenant_id=i.tenant_id AND dep.id=(i.snapshot->>'departmentId')::bigint
 JOIN approval_template_versions v ON v.id=i.version_id AND i.tenant_id=v.tenant_id
 JOIN approval_templates t ON t.id=v.template_id AND t.tenant_id=v.tenant_id
 WHERE i.tenant_id=$1 AND i.applicant_id=$2 AND i.id=$3
@@ -161,17 +162,18 @@ type ApprovalOwnedInstanceParams struct {
 }
 
 type ApprovalOwnedInstanceRow struct {
-	ID            string
-	TenantID      string
-	ApplicantID   int64
-	VersionID     int64
-	ConnectionKey string
-	ExternalNo    pgtype.Text
-	Snapshot      []byte
-	CreatedAt     pgtype.Timestamptz
-	Design        []byte
-	Version       int64
-	TemplateCode  string
+	ID             string
+	TenantID       string
+	ApplicantID    int64
+	VersionID      int64
+	ConnectionKey  string
+	ExternalNo     pgtype.Text
+	Snapshot       []byte
+	CreatedAt      pgtype.Timestamptz
+	Design         []byte
+	Version        int64
+	TemplateCode   string
+	DepartmentName string
 }
 
 func (q *Queries) ApprovalOwnedInstance(ctx context.Context, arg ApprovalOwnedInstanceParams) (ApprovalOwnedInstanceRow, error) {
@@ -189,6 +191,7 @@ func (q *Queries) ApprovalOwnedInstance(ctx context.Context, arg ApprovalOwnedIn
 		&i.Design,
 		&i.Version,
 		&i.TemplateCode,
+		&i.DepartmentName,
 	)
 	return i, err
 }

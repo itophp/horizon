@@ -114,9 +114,12 @@ func (d publicationDesign) validateRequired() error {
 }
 
 func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, error) {
-	actor, err := applicant(ctx, publishAction, in)
+	actor, err := designer(ctx, "publish")
 	if err != nil {
 		return c.Output{}, err
+	}
+	if meta, ok := gateway.CurrentInvocation(ctx); !ok || in["requestId"] != meta.IdempotencyKey {
+		return c.Output{}, c.Invalid("contractMismatch", "requestId", "")
 	}
 	if p.Gateway() == nil {
 		return c.Output{}, c.Problem("unavailable")

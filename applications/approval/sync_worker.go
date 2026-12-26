@@ -45,12 +45,9 @@ func queueSync(ctx context.Context, q *db.Queries, tenant string, s syncSignal) 
 }
 
 func (p Plugin) queueRefresh(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
-	actor, err := syncActor(ctx, "instance.refresh", false)
+	actor, err := approvalMember(ctx)
 	if err != nil {
 		return c.Output{}, err
-	}
-	if !actor.Can("approval.instance.get") {
-		return c.Output{}, c.Problem("forbidden")
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
 	if !ok || meta.IdempotencyKey != in["requestId"] {

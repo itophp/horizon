@@ -29,7 +29,7 @@
 | 查看进度及花名册 | `hr.onboarding.list`。按权限查看进度，不含证件、家庭资料或附件。个人档案另需 `hr.onboarding.get` |
 | 建单和维护 | `hr.onboarding.create`、`hr.onboarding.save`、`hr.directory.options`，按需授予 `hr.onboarding.reschedule` 和 `hr.onboarding.cancel` |
 | 管理审批模板 | `hr.template.create`、`hr.directory.options`、`approval.template.create`。模板查看、编辑、发布由审批中心分别授权 |
-| 预览和提审 | `hr.onboarding.preview`、`hr.onboarding.submit`，以及 `approval.template.available`、`approval.draft.save`、`approval.instance.preview`、`approval.instance.submit` 和所需目录读取权限 |
+| 预览和提审 | `hr.onboarding.preview`、`hr.onboarding.submit`和所需目录读取权限。审批应用的可用模板、本人草稿、预览及提交由登录成员直接使用 |
 | 私有材料 | 上传需要 `hr.document.upload` 和 `file.upload`。原件下载与核验分别是 `hr.document.download` 和 `hr.document.verify` |
 | AI 辅助 | 简历预览、提取和复核对应 `hr.resume.prepare`、`hr.resume.extract`、`hr.onboarding.review`。还需对应单据的查看、修改权限及助手使用权 |
 | 到岗确认 | `hr.onboarding.confirm`。可以只记录到岗，开通由另一位有权限的管理员继续办理 |

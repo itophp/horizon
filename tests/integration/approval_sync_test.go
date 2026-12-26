@@ -176,7 +176,7 @@ func TestApprovalSyncInbox(t *testing.T) {
 			t.Fatalf("incorrect or unredacted projection %s", read)
 		}
 	}
-	other := h.account(t, "another-sync-user", "approval.instance.get", "approval.attachment.get")
+	other := approvalMember(t, h, "another-sync-user")
 	if _, err = h.call(t, other, "approval.instance.get", input); err == nil {
 		t.Fatal("other user's instance disclosed")
 	}

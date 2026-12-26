@@ -9,6 +9,7 @@ import (
 
 	"horizon/applications/approval"
 	"horizon/deployment"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 )
@@ -22,10 +23,18 @@ func TestApprovalInboxParticipantScope(t *testing.T) {
 	}
 	h.ok(t, h.root, "application.runtime.installation.install", map[string]any{"pluginId": "builtin:approval", "version": plugin.Manifest().Version})
 	h.ok(t, h.root, "application.runtime.installation.enable", map[string]any{"pluginId": "builtin:approval", "revision": 1})
-	owner := h.account(t, "inbox-submitter", "approval.instance.list")
-	participant := h.account(t, "inbox-processor", "approval.inbox.list", "approval.inbox.get", "approval.instance.get", "approval.attachment.get")
-	outsider := h.account(t, "inbox-observer", "approval.inbox.list", "approval.inbox.get")
-	listOnly := h.account(t, "inbox-list-only", "approval.inbox.list")
+	owner := approvalMember(t, h, "inbox-submitter")
+	participant := approvalMember(t, h, "inbox-processor")
+	outsider := approvalMember(t, h, "inbox-observer")
+	peer := approvalMember(t, h, "inbox-peer")
+	visitor := projectActor{ctx: identity.WithAnonymousPrincipal(identity.WithInteractiveTenant(ctx, "tenant-a"))}
+	for name, input := range map[string]map[string]any{
+		"approval.inbox.list": {"box": "pending"},
+		"approval.inbox.get":  {"box": "pending", "instanceId": "mine"},
+	} {
+		res, err := h.callWith(t, visitor, name, input, "", contracts.OriginAnonymous)
+		rejected(t, res, err, "not_found")
+	}
 	foreign, err := identity.BootstrapWithTenantProvisioning(ctx, h.pool, "tenant-b", "inbox-other-admin", "TestOnly!2026Secure", deployment.ProvisionIdentityTenant)
 	if err != nil {
 		t.Fatal(err)
@@ -53,10 +62,10 @@ func TestApprovalInboxParticipantScope(t *testing.T) {
 			"nodes":  []any{map[string]any{"accountIds": []int64{outsider.id}}}, "ccAccountIds": []int64{outsider.id},
 			"detail": map[string]any{
 				"businessStatus": status, "syncedAt": "2026-01-02T09:00:00Z", "Form": map[string]any{"X": map[string]bool{"Hidden": true}},
-				"ccAccountIds": []int64{participant.id, 0}, "nodes": []any{map[string]any{
+				"ccAccountIds": []int64{participant.id, owner.id, 0}, "nodes": []any{map[string]any{
 					"id": "n1", "mode": mode, "participants": []any{
 						map[string]any{"accountId": participant.id, "status": action, "time": "2026-01-02T08:00:00Z", "opinion": "mine"},
-						map[string]any{"accountId": listOnly.id, "status": "approved", "opinion": "secret peer"},
+						map[string]any{"accountId": peer.id, "status": "approved", "opinion": "secret peer"},
 						map[string]any{"accountId": outsider.id, "status": "not_acted", "opinion": "secret future"},
 						map[string]any{"accountId": 0, "status": "pending", "opinion": "secret unresolved"},
 					},
@@ -100,8 +109,10 @@ func TestApprovalInboxParticipantScope(t *testing.T) {
 	denied(participant, "cc", "mine")
 	denied(participant, "pending", "foreign")
 	denied(participant, "pending", "")
-	denied(listOnly, "processed", "mine")
-	list(listOnly, "processed", 1, nil)
+	denied(peer, "pending", "mine")
+	list(peer, "processed", 1, nil)
+	h.ok(t, peer, "approval.inbox.get", map[string]any{"box": "processed", "instanceId": "mine"})
+	h.ok(t, participant, "approval.inbox.get", map[string]any{"box": "pending", "instanceId": "mine"})
 	if _, err := h.call(t, participant, "approval.instance.get", map[string]any{"instanceId": "mine"}); err == nil {
 		t.Fatal("participant got applicant detail")
 	}
@@ -126,6 +137,12 @@ func TestApprovalInboxParticipantScope(t *testing.T) {
 	}
 	update("approved", "approved", "accepted", "all")
 	list(participant, "cc", 1, nil)
+	h.ok(t, participant, "approval.inbox.get", map[string]any{"box": "cc", "instanceId": "mine"})
+	// The applicant can also be a confirmed recipient without being an approver.
+	list(owner, "cc", 1, nil)
+	list(owner, "processed", 0, nil)
+	h.ok(t, owner, "approval.inbox.get", map[string]any{"box": "cc", "instanceId": "mine"})
+	denied(owner, "processed", "mine")
 	list(outsider, "cc", 0, nil)
 	denied(outsider, "cc", "mine")
 	update("revoked", "pending", "accepted", "all")

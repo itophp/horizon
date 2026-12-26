@@ -73,7 +73,7 @@ func addInboxPages(protocol *ar.ApplicationV3, box string) {
 	feed := requestFeed(box, source, detailID)
 	detail := region("inbox-detail", inboxDetailKind, "$"+detailSource, props{"box": box}, refreshSource(detailSource))
 	protocol.Pages = append(protocol.Pages,
-		workspace(page(id, route, "workspace."+box, "workspace.received", source, "approval.inbox.list", feed)),
-		page(detailID, route+"/:instanceId", "requestDetail", "workspace.received", detailSource, "approval.inbox.get", detail),
+		workspace(page(id, route, "workspace."+box, "workspace.received", source, ar.AuthenticatedPermission, feed)),
+		page(detailID, route+"/:instanceId", "requestDetail", "workspace.received", detailSource, ar.AuthenticatedPermission, detail),
 	)
 }
