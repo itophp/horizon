@@ -1,5 +1,5 @@
 id: com.horizon.hr
-version: 1.0.0
+version: 1.4.0
 apiVersion: "1.0"
 mode: builtin
 installation: builtin:hr
@@ -10,6 +10,7 @@ extensions:
   - event
   - application
   - file-purpose
+  - settings
 permissions:
   - {code: "hr:read", module: hr, function: hr, action: read, scopeConfigurable: true}
   - {code: "hr:dossier", module: hr, function: hr, action: dossier, scopeConfigurable: true}
@@ -20,3 +21,18 @@ permissions:
   - {code: "hr:template", module: hr, function: hr, action: template}
 filePurposes:
   - hr_document
+  - hr_agreement
+
+settings:
+  - {key: hr.reminderArrival, group: hr, kind: integer, default: "1", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderProbation1, group: hr, kind: integer, default: "15", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderProbation2, group: hr, kind: integer, default: "7", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderProbation3, group: hr, kind: integer, default: "3", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderAgreement1, group: hr, kind: integer, default: "90", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderAgreement2, group: hr, kind: integer, default: "60", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderAgreement3, group: hr, kind: integer, default: "30", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderBirthday, group: hr, kind: integer, default: "3", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderAnniversary, group: hr, kind: integer, default: "7", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderDocument, group: hr, kind: integer, default: "30", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderDeparture, group: hr, kind: integer, default: "0", scopes: [workspace], min: 0, max: 3652058, ui: false}
+  - {key: hr.reminderTransfer, group: hr, kind: integer, default: "1", scopes: [workspace], min: 0, max: 3652058, ui: false}

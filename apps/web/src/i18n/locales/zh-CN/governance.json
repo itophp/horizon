@@ -309,7 +309,8 @@
     "templates": "邮件模板",
     "storage": "附件存储",
     "files": "上传限制",
-    "assistant": "AI 助手"
+    "assistant": "AI 助手",
+    "hr": "人事提醒"
   },
   "labels": {
     "wecom_corpId": "企业 ID（CorpID）",
@@ -418,7 +419,19 @@
     "assistant_enabled": "开启 AI 助手",
     "assistant_baseUrl": "GLM Responses API 地址",
     "assistant_model": "GLM 模型名称",
-    "assistant_token": "GLM API 密钥"
+    "assistant_token": "GLM API 密钥",
+    "hr_reminderArrival": "入职报到（提前天数）",
+    "hr_reminderProbation1": "转正提醒一（提前天数）",
+    "hr_reminderProbation2": "转正提醒二（提前天数）",
+    "hr_reminderProbation3": "转正提醒三（提前天数）",
+    "hr_reminderAgreement1": "合同到期提醒一（提前天数）",
+    "hr_reminderAgreement2": "合同到期提醒二（提前天数）",
+    "hr_reminderAgreement3": "合同到期提醒三（提前天数）",
+    "hr_reminderBirthday": "员工生日（提前天数）",
+    "hr_reminderAnniversary": "入职周年（提前天数）",
+    "hr_reminderDocument": "证件到期（提前天数）",
+    "hr_reminderDeparture": "离职交接（提前天数）",
+    "hr_reminderTransfer": "人事异动生效（提前天数）"
   },
   "choices": {
     "openai-embedding": "OpenAI Embeddings",

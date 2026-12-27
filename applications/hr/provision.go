@@ -11,6 +11,7 @@ import (
 	identityapp "horizon/applications/identity"
 	"horizon/applications/identity/port"
 	c "horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	iam "horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -145,6 +146,9 @@ func (p Plugin) provision(ctx context.Context, in c.Input) (c.Output, error) {
 	if !r.confirmed() || r.revision != integer(in, "revision") || r.accountID != 0 {
 		return c.Output{}, c.Problem("conflict")
 	}
+	if r.obsolete {
+		return c.Output{}, c.Invalid("hrProvisionChanged", "id", "")
+	}
 	if err = p.liveApproved(ctx, r); err != nil {
 		return c.Output{}, err
 	}
@@ -211,6 +215,21 @@ func (p Plugin) accessTask(ctx context.Context, tx pgx.Tx, in c.Input) (record, 
 	}
 	if !r.confirmed() || r.accountID != 0 {
 		return r, nil, c.Problem("conflict")
+	}
+	// A receipt must still be recorded if the external request was in flight.
+	// Serialize each new claim and local binding with personnel changes.
+	meta, _ := gateway.CurrentInvocation(ctx)
+	if meta.Capability != receiptName {
+		var blocked bool
+		err = tx.QueryRow(ctx, `SELECT `+obsoleteAccess+` FROM hr_employees e JOIN hr_onboardings h
+            ON e.tenant_id=h.tenant_id AND e.onboarding_id=h.id
+            WHERE e.tenant_id=$1 AND e.id=$2 FOR UPDATE OF e`, r.tenant, r.employeeID).Scan(&blocked)
+		if err != nil {
+			return r, nil, readError(err)
+		}
+		if blocked {
+			return r, nil, c.Invalid("hrProvisionChanged", "id", "")
+		}
 	}
 	return r, a, nil
 }

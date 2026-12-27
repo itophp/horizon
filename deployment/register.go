@@ -11,6 +11,7 @@ import (
 
 	"horizon/applications/aiusage"
 	"horizon/applications/approval"
+	"horizon/applications/attendance"
 	"horizon/applications/documents"
 	"horizon/applications/example"
 	"horizon/applications/hr"
@@ -88,6 +89,8 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	enterprise := wecom.New(core)
 	directory := wecomapproval.Directory{Store: enterprise.Store}
+	personnel := hr.New(core, directory, enterprise)
+	personnel.ReminderMessenger = enterprise
 	approvals := approval.NewPlugin(core, directory)
 	mailOptions, err := mail.OptionsFromEnv()
 	if err != nil {
@@ -102,7 +105,8 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 		enterprise, approvals, approval.SyncPlugin{Owner: approvals},
 		documents.Plugin{Core: core},
 		identityapp.NewDirectoryPlugin(core.Identity, core.Pool, enterprise),
-		hr.New(core, directory, enterprise),
+		personnel,
+		attendance.New(core, hr.AttendancePeople{}, enterprise),
 		knowledge.Plugin{},
 		projects.Plugin{Module: projects.New(core.Pool)},
 		mail.Plugin{Module: mail.New(core, mailOptions)},

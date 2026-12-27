@@ -335,6 +335,66 @@
   white-space: normal;
 }
 
+.metric-strip {
+  overflow: hidden;
+}
+
+.metric-strip .protocol-metric {
+  position: relative;
+  grid-template-rows: 1fr auto;
+  align-items: end;
+  gap: 4px;
+  padding-inline: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* Clip each row's leading divider at the card edge, regardless of column count. */
+.metric-strip .protocol-metric::before {
+  content: "";
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-start: -1px;
+  width: 1px;
+  background: var(--app-line);
+}
+
+.metric-strip .protocol-metric-heading {
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-wrap: balance;
+}
+
+.metric-strip .protocol-metric > strong {
+  margin: 0;
+  color: var(--app-ink);
+  font-size: 24px;
+  line-height: 28px;
+  letter-spacing: -0.025em;
+}
+
+.metric-strip .metric-strip-action {
+  width: 32px;
+  padding: 0;
+  color: var(--app-muted);
+}
+
+.metric-strip .metric-strip-action:is(:hover, :focus-visible) {
+  color: var(--app-ink);
+}
+
+@media (max-width: 1280px) {
+  .metric-strip .protocol-metric {
+    padding-inline: 12px;
+  }
+
+  .metric-strip .protocol-metric > strong {
+    font-size: 20px;
+    line-height: 24px;
+  }
+}
+
 .protocol-activity-item > a,
 .protocol-activity-item:not(:has(> a)) {
   display: flex;

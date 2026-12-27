@@ -84,7 +84,7 @@ export function DirectoryReference({
   label: string;
   id: number;
   disabled: boolean;
-  onChange: (id: number) => void;
+  onChange: (id: number, selection?: Option) => void;
 }) {
   const { t } = useTranslation("admin", { keyPrefix: "directoryPicker" });
   const allowed = runtimeAllows(useSession().permissions, source.permission);
@@ -130,7 +130,9 @@ export function DirectoryReference({
               setTerm(text.trim());
           }}
           value={item}
-          onValueChange={(next) => onChange(next?.id ?? 0)}
+          onValueChange={(next) =>
+            next ? onChange(next.id, next) : onChange(0)
+          }
           itemToStringLabel={name}
           itemToStringValue={(option) => String(option.id)}
           isItemEqualToValue={(a, b) => a.id === b.id}

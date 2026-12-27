@@ -24,8 +24,16 @@ WHERE tenant_id=sqlc.arg(tenant_id) AND id=sqlc.arg(id)
 FOR UPDATE;
 
 -- name: ConfirmEmployee :one
-INSERT INTO hr_employees(tenant_id,onboarding_id,employee_no,actual_date,confirmed_by,provision)
-VALUES (sqlc.arg(tenant_id),sqlc.arg(onboarding_id),sqlc.arg(employee_no),sqlc.arg(actual_date)::text::date,sqlc.arg(confirmed_by),'{"state":"pending"}')
+INSERT INTO hr_employees(tenant_id,onboarding_id,employee_no,actual_date,confirmed_by,provision,organization_id,owner_id,assignment)
+SELECT h.tenant_id,h.id,sqlc.arg(employee_no)::text,sqlc.arg(actual_date)::text::date,sqlc.arg(confirmed_by)::bigint,
+       '{"state":"pending"}',h.organization_id,h.owner_id,
+       jsonb_strip_nulls(jsonb_build_object(
+           'name',h.profile->'name','departmentId',h.profile->'departmentId',
+           'job',h.profile->'job','jobId',h.profile->'jobId',
+           'grade',h.profile->'grade','gradeId',h.profile->'gradeId','supervisorId',h.profile->'supervisorId',
+           'workplace',h.profile->'workplace','employer',h.profile->'employer',
+           'employment',h.profile->'employment','category',h.profile->'category'))
+FROM hr_onboardings h WHERE h.tenant_id=sqlc.arg(tenant_id)::text AND h.id=sqlc.arg(onboarding_id)::text
 ON CONFLICT DO NOTHING RETURNING id;
 
 -- name: BindDocument :exec
@@ -49,5 +57,5 @@ WHERE d.tenant_id=$1 AND d.onboarding_id=$2 AND d.file_id=$3 AND f.purpose='hr_d
 
 -- name: RecordProvision :execrows
 UPDATE hr_employees SET provision=sqlc.arg(provision),account_id=nullif(sqlc.arg(account_id)::bigint,0)
-WHERE tenant_id=sqlc.arg(tenant_id) AND onboarding_id=sqlc.arg(onboarding_id) AND id=sqlc.arg(id)
+WHERE tenant_id=sqlc.arg(tenant_id) AND onboarding_id=sqlc.arg(onboarding_id)::text AND id=sqlc.arg(id)
 AND account_id IS NULL;

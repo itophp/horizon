@@ -2,7 +2,7 @@
   "groups": [
     {"key":"personal","fields":["name","mobile","email","gender","birthDate","preferredName","city","address"]},
     {"key":"identity","fields":["idType","idNumber","idExpiry","identityChecked"]},
-    {"key":"appointment","fields":["departmentId","job","supervisorId","employer","workplace","employment","category","plannedDate","probation","contract","note"]},
+    {"key":"appointment","fields":["departmentId","job","grade","supervisorId","employer","workplace","employment","category","plannedDate","probation","contract","note"]},
     {"key":"family","multiple":true,"fields":["relation","name","phone","employer","note"]},
     {"key":"contacts","multiple":true,"fields":["name","relation","phone","priority"]},
     {"key":"education","multiple":true,"fields":["start","end","school","specialty","educationLevel","degree","studyMode","graduation","highest"]},

@@ -39,64 +39,73 @@ func (p Plugin) upload(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, er
 	if r.stage == "cancelled" {
 		return c.Output{}, c.Problem("conflict")
 	}
-	store, ok := p.Core.Logos.(*files.Service)
-	if !ok {
-		return c.Output{}, c.Problem("unavailable")
-	}
-	actor, s, err := store.Identity.Authorize(ctx, "file.upload", true)
-	if err != nil {
-		return c.Output{}, err
-	}
-	if !s.All && s.OwnID != r.actor && !governance.HasInt(s.OrgIDs, actor.Account.OrganizationID) && !governance.HasInt(s.DeptIDs, actor.Account.DepartmentID) {
-		return c.Output{}, c.Problem("forbidden")
-	}
-	name := str(in, "name")
-	raw, err := store.SettingInTx(ctx, tx, actor, "files.extensions")
-	if err != nil {
-		return c.Output{}, err
-	}
-	var allowed []string
-	if err = json.Unmarshal([]byte(raw), &allowed); err != nil {
-		return c.Output{}, err
-	}
-	if !governance.Has(allowed, strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")) {
-		return c.Output{}, c.Invalid("blockedExtension", "name", "")
-	}
-	raw, err = store.SettingInTx(ctx, tx, actor, "files.maxBytes")
-	if err != nil {
-		return c.Output{}, err
-	}
-	limit, err := governance.Number(raw)
-	if err != nil {
-		return c.Output{}, err
-	}
-	data, err := base64.StdEncoding.DecodeString(in["content"].(string))
-	if err != nil {
-		return c.Output{}, c.Invalid("fileContentMismatch", "content", "")
-	}
-	if int64(len(data)) > limit {
-		return c.Output{}, c.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
-	}
-	mime, err := files.ValidateAttachment(name, data)
-	if err != nil {
-		return c.Output{}, err
-	}
-	row, cleanup, err := store.CreateBoundInTx(ctx, tx, actor, name, mime, purpose, data)
+	fileID, cleanup, err := p.newHRFile(ctx, tx, in, r.actor, purpose)
 	if err != nil {
 		return c.Output{}, err
 	}
 	category := str(in, "category")
-	err = hrdb.New(tx).BindDocument(ctx, hrdb.BindDocumentParams{TenantID: r.tenant, OnboardingID: r.id, FileID: row.ID, Category: category})
+	err = hrdb.New(tx).BindDocument(ctx, hrdb.BindDocumentParams{TenantID: r.tenant, OnboardingID: r.id, FileID: fileID, Category: category})
 	var out c.Output
 	if err == nil {
-		out, err = r.store(ctx, tx, "hr.document.uploaded", object{"fileId": row.ID, "category": category})
+		out, err = r.store(ctx, tx, "hr.document.uploaded", object{"fileId": fileID, "category": category})
 	}
 	if err != nil {
 		return c.Output{}, errors.Join(err, cleanup(context.WithoutCancel(ctx)))
 	}
-	out.Data.(object)["fileId"] = row.ID
+	out.Data.(object)["fileId"] = fileID
 	return out, nil
 }
+
+func (p Plugin) newHRFile(ctx context.Context, tx pgx.Tx, in c.Input, actorID int64, filePurpose string) (int64, func(context.Context) error, error) {
+	store, ok := p.Core.Logos.(*files.Service)
+	if !ok {
+		return 0, nil, c.Problem("unavailable")
+	}
+	actor, s, err := store.Identity.Authorize(ctx, "file.upload", true)
+	if err != nil {
+		return 0, nil, err
+	}
+	if !s.All && s.OwnID != actorID && !governance.HasInt(s.OrgIDs, actor.Account.OrganizationID) && !governance.HasInt(s.DeptIDs, actor.Account.DepartmentID) {
+		return 0, nil, c.Problem("forbidden")
+	}
+	name := str(in, "name")
+	raw, err := store.SettingInTx(ctx, tx, actor, "files.extensions")
+	if err != nil {
+		return 0, nil, err
+	}
+	var allowed []string
+	if err = json.Unmarshal([]byte(raw), &allowed); err != nil {
+		return 0, nil, err
+	}
+	if !governance.Has(allowed, strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")) {
+		return 0, nil, c.Invalid("blockedExtension", "name", "")
+	}
+	raw, err = store.SettingInTx(ctx, tx, actor, "files.maxBytes")
+	if err != nil {
+		return 0, nil, err
+	}
+	limit, err := governance.Number(raw)
+	if err != nil {
+		return 0, nil, err
+	}
+	data, err := base64.StdEncoding.DecodeString(in["content"].(string))
+	if err != nil {
+		return 0, nil, c.Invalid("fileContentMismatch", "content", "")
+	}
+	if int64(len(data)) > limit {
+		return 0, nil, c.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
+	}
+	mime, err := files.ValidateAttachment(name, data)
+	if err != nil {
+		return 0, nil, err
+	}
+	row, cleanup, err := store.CreateBoundInTx(ctx, tx, actor, name, mime, filePurpose, data)
+	if err != nil {
+		return 0, nil, err
+	}
+	return row.ID, cleanup, nil
+}
+
 func (p Plugin) original(ctx context.Context, r record, id int64, resume bool) (string, string, []byte, error) {
 	store, ok := p.Core.Logos.(*files.Service)
 	if !ok {

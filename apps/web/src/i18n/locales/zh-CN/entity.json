@@ -1,4 +1,40 @@
 {
+  "attendance_rule": {
+    "label": "考勤规则版本"
+  },
+  "attendance_holiday": {
+    "label": "公司假日"
+  },
+  "attendance_coverage": {
+    "label": "来源到齐确认"
+  },
+  "attendance_recognition": {
+    "label": "每日出勤认定"
+  },
+  "attendance_period": {
+    "label": "考勤月结",
+    "states": {
+      "calculated": "已核算",
+      "closed": "已封账"
+    }
+  },
+  "attendance_request": {
+    "label": "考勤申请",
+    "states": {
+      "preview": "待提交",
+      "submitted": "审批中"
+    }
+  },
+  "attendance_batch": {
+    "label": "打卡导入批次",
+    "states": {
+      "preview": "待确认",
+      "committed": "已导入"
+    }
+  },
+  "attendance_punch": {
+    "label": "原始打卡"
+  },
   "hr_onboarding": {
     "label": "入职单",
     "states": {
@@ -9,10 +45,58 @@
       "cancelled": "已取消"
     }
   },
-  "hr_employee": { "label": "员工档案" },
+  "hr_payer": {
+    "label": "发薪主体"
+  },
+  "hr_payer_grant": {
+    "label": "发薪主体经办授权"
+  },
+  "hr_payer_assignment": {
+    "label": "员工发薪主体记录"
+  },
+  "hr_performance_version": {
+    "label": "绩效标准版本"
+  },
+  "hr_pay_plan": {
+    "label": "薪资方案版本",
+    "states": {
+      "pending": "待复核",
+      "approved": "待确认生效",
+      "rejected": "已驳回",
+      "effective": "已生效"
+    }
+  },
+  "hr_job_pay_type": {
+    "label": "岗位默认薪制"
+  },
+  "hr_pay_type": {
+    "label": "任职薪制"
+  },
+  "hr_pay_type_decision": {
+    "label": "调岗薪制选择"
+  },
+  "hr_catalog_entry": {
+    "label": "岗位与职级"
+  },
+  "hr_capacity_adjustment": {
+    "label": "编制调整记录"
+  },
+  "hr_employee": {
+    "label": "员工档案",
+    "states": {
+      "active": "待核实试用期",
+      "probation": "试用期",
+      "regular": "正式",
+      "departed": "已离职"
+    }
+  },
   "hr_document": {
     "label": "人事材料",
-    "states": { "pending": "待核验", "verified": "已核验", "replace": "需补交" }
+    "states": {
+      "pending": "待核验",
+      "verified": "已核验",
+      "replace": "需补交"
+    }
   },
   "identity_wecom_snapshot": {
     "label": "企微通讯录快照"
@@ -425,5 +509,56 @@
   },
   "mcp_connection_grant": {
     "label": "MCP 连接授权"
+  },
+  "hr_change": {
+    "label": "人事变更单",
+    "states": {
+      "draft": "草稿",
+      "preview": "待发单",
+      "submitted": "已提审",
+      "applied": "已生效",
+      "cancelled": "已取消"
+    }
+  },
+  "hr_service_request": {
+    "label": "员工自助申请",
+    "states": {
+      "pending": "待 HR 审核",
+      "approved": "已通过",
+      "rejected": "已驳回",
+      "forwarded": "已转交离职办理"
+    }
+  },
+  "hr_agreement": {
+    "label": "员工合同",
+    "states": {
+      "draft": "草稿",
+      "preview": "待发单",
+      "submitted": "已提审",
+      "applied": "已生效",
+      "cancelled": "已取消"
+    }
+  },
+  "hr_agreement_document": {
+    "label": "合同原件"
+  },
+  "hr_reminder_delivery": {
+    "label": "人事提醒发送记录",
+    "states": {
+      "awaiting": "待确认发送",
+      "sending": "发送中",
+      "submitted": "已提交",
+      "failed": "发送失败",
+      "unknown": "结果未知"
+    }
+  },
+  "hr_salary_change": {
+    "label": "个人薪档变更",
+    "states": {
+      "pending": "待复核",
+      "approved": "待生效",
+      "effective": "已生效",
+      "rejected": "已退回"
+    }
   }
 }

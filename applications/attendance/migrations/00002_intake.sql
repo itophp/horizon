@@ -1,0 +1,52 @@
+-- A preview preserves each row, including duplicates and rejected data.
+-- Committing a device file never replaces an earlier batch or its punches.
+CREATE TABLE IF NOT EXISTS attendance_batches (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id text NOT NULL,
+    organization_id bigint NOT NULL,
+    source text NOT NULL CHECK (source IN ('device','wecom')),
+    status text NOT NULL CHECK (status IN ('preview','committed')),
+    from_date date NOT NULL,
+    until_date date NOT NULL,
+    timezone text NOT NULL,
+    devices text NOT NULL,
+    connection_key text NOT NULL,
+    lines jsonb NOT NULL CHECK (jsonb_typeof(lines)='array'),
+    matched integer NOT NULL,
+    duplicates integer NOT NULL,
+    conflicts integer NOT NULL,
+    errors integer NOT NULL,
+    created_by bigint NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    committed_by bigint,
+    committed_at timestamptz,
+    UNIQUE (tenant_id, organization_id, id),
+    CHECK (until_date >= from_date),
+    CHECK (matched + duplicates + conflicts + errors = jsonb_array_length(lines)),
+    CHECK ((status='committed')=(committed_by IS NOT NULL) AND (committed_by IS NULL)=(committed_at IS NULL)),
+    FOREIGN KEY (tenant_id, organization_id) REFERENCES identity_organizations(tenant_id, id),
+    FOREIGN KEY (tenant_id, created_by) REFERENCES iam_accounts(tenant_id, id),
+    FOREIGN KEY (tenant_id, committed_by) REFERENCES iam_accounts(tenant_id, id)
+);
+CREATE TABLE IF NOT EXISTS attendance_punches (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id text NOT NULL,
+    organization_id bigint NOT NULL,
+    employee_id bigint NOT NULL,
+    punched_at timestamptz NOT NULL,
+    direction text NOT NULL CHECK (direction IN ('in','out','unknown')),
+    source text NOT NULL CHECK (source IN ('device','wecom')),
+    source_key text NOT NULL,
+    batch_id bigint NOT NULL,
+    line_no integer NOT NULL,
+    device_id text NOT NULL,
+    person_no text NOT NULL,
+    source_no text NOT NULL,
+    source_type text NOT NULL,
+    source_detail jsonb NOT NULL CHECK (jsonb_typeof(source_detail)='object'),
+    received_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, organization_id, source, source_key),
+    FOREIGN KEY (tenant_id, organization_id, batch_id) REFERENCES attendance_batches(tenant_id, organization_id, id),
+    FOREIGN KEY (tenant_id, employee_id) REFERENCES hr_employees(tenant_id, id)
+);
+CREATE INDEX IF NOT EXISTS attendance_punches_period ON attendance_punches(tenant_id,organization_id,punched_at,employee_id);

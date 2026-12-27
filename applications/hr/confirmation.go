@@ -42,14 +42,18 @@ func (Plugin) Workflows() []wf.Definition {
 	}, Result: result, SuccessEvents: []wf.SuccessEvent{{Type: "hr.arrival.completed", AggregateType: onboarding, AggregateID: result["id"], Payload: result}}}}
 }
 
-func (r record) approved() bool {
-	return r.submission == "accepted" && r.instance != "" && r.external != "" && r.syncStatus == "synced" && r.business == "approved" && r.sequence > 0 && r.sameValues()
+func (r record) approved(values object) bool {
+	return r.submission == "accepted" && r.instance != "" && r.external != "" && r.syncStatus == "synced" && r.business == "approved" && r.sequence > 0 && r.matchesApproval(values)
+}
+
+func (p Plugin) liveApproved(ctx context.Context, r record) error {
+	return p.verifyLiveApproval(ctx, r, r.values())
 }
 
 // The bound preview and actor come from the immutable submission, never caller input.
 // Only read the routing evidence required to recheck the same order with its issuer.
-func (p Plugin) liveApproved(ctx context.Context, r record) error {
-	if !r.approved() {
+func (p Plugin) verifyLiveApproval(ctx context.Context, r record, values object) error {
+	if !r.approved(values) {
 		return c.Invalid("hrApprovalRequired", "id", "")
 	}
 	if p.Approvals == nil {
@@ -103,7 +107,11 @@ func (p Plugin) verify(ctx context.Context, in c.Input) (c.Output, error) {
 }
 
 func (r record) lockDecision(ctx context.Context, tx pgx.Tx) error {
-	if !r.approved() {
+	return r.lockApproval(ctx, tx, r.values())
+}
+
+func (r record) lockApproval(ctx context.Context, tx pgx.Tx, values object) error {
+	if !r.approved(values) {
 		return c.Invalid("hrApprovalRequired", "id", "")
 	}
 	var ok bool
@@ -140,6 +148,9 @@ func (p Plugin) recordArrival(ctx context.Context, tx pgx.Tx, in c.Input) (c.Out
 		return c.Output{}, c.Invalid("hrDuplicateEmployee", "profile.employeeNo", "")
 	}
 	if err != nil {
+		return c.Output{}, err
+	}
+	if err = captureArrivalPayType(ctx, tx, r, id, day); err != nil {
 		return c.Output{}, err
 	}
 	r.stage = "confirmed"

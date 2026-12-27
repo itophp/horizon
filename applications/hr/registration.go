@@ -36,7 +36,7 @@ var registration = func() formTemplate {
 }()
 
 func profileSchema() *c.Schema {
-	shape := fields{}
+	shape := fields{"jobId": number(), "gradeId": number()}
 	for _, g := range registration.Groups {
 		row := shape
 		if g.Multiple {

@@ -1,4 +1,40 @@
 {
+  "attendance_rule": {
+    "label": "Attendance rule version"
+  },
+  "attendance_holiday": {
+    "label": "Company holiday"
+  },
+  "attendance_coverage": {
+    "label": "Source coverage confirmation"
+  },
+  "attendance_recognition": {
+    "label": "Daily attendance decision"
+  },
+  "attendance_period": {
+    "label": "Attendance settlement",
+    "states": {
+      "calculated": "Calculated",
+      "closed": "Closed"
+    }
+  },
+  "attendance_request": {
+    "label": "Attendance request",
+    "states": {
+      "preview": "Ready to submit",
+      "submitted": "In review"
+    }
+  },
+  "attendance_batch": {
+    "label": "Punch import batch",
+    "states": {
+      "preview": "Preview",
+      "committed": "Imported"
+    }
+  },
+  "attendance_punch": {
+    "label": "Source punch"
+  },
   "hr_onboarding": {
     "label": "Onboarding case",
     "states": {
@@ -9,7 +45,51 @@
       "cancelled": "Cancelled"
     }
   },
-  "hr_employee": { "label": "Employee record" },
+  "hr_payer": {
+    "label": "Payroll entity"
+  },
+  "hr_payer_grant": {
+    "label": "Payroll operator grant"
+  },
+  "hr_payer_assignment": {
+    "label": "Employee payroll entity assignment"
+  },
+  "hr_performance_version": {
+    "label": "Performance standard version"
+  },
+  "hr_pay_plan": {
+    "label": "Compensation plan version",
+    "states": {
+      "pending": "Pending review",
+      "approved": "Awaiting activation",
+      "rejected": "Rejected",
+      "effective": "Activated"
+    }
+  },
+  "hr_job_pay_type": {
+    "label": "Job pay default"
+  },
+  "hr_pay_type": {
+    "label": "Employee pay type"
+  },
+  "hr_pay_type_decision": {
+    "label": "Transfer pay type decision"
+  },
+  "hr_catalog_entry": {
+    "label": "Job or grade"
+  },
+  "hr_capacity_adjustment": {
+    "label": "Headcount adjustment"
+  },
+  "hr_employee": {
+    "label": "Employee record",
+    "states": {
+      "active": "Pending verification",
+      "probation": "On probation",
+      "regular": "Regular",
+      "departed": "Departed"
+    }
+  },
   "hr_document": {
     "label": "HR document",
     "states": {
@@ -429,5 +509,56 @@
   },
   "mcp_connection_grant": {
     "label": "MCP connection grant"
+  },
+  "hr_change": {
+    "label": "Personnel change",
+    "states": {
+      "draft": "Draft",
+      "preview": "Ready to submit",
+      "submitted": "Submitted",
+      "applied": "Applied",
+      "cancelled": "Cancelled"
+    }
+  },
+  "hr_service_request": {
+    "label": "Employee request",
+    "states": {
+      "pending": "Awaiting HR review",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "forwarded": "Forwarded for departure processing"
+    }
+  },
+  "hr_agreement": {
+    "label": "Employment contract",
+    "states": {
+      "draft": "Draft",
+      "preview": "Ready to submit",
+      "submitted": "Submitted",
+      "applied": "Applied",
+      "cancelled": "Cancelled"
+    }
+  },
+  "hr_agreement_document": {
+    "label": "Contract original"
+  },
+  "hr_reminder_delivery": {
+    "label": "HR reminder delivery",
+    "states": {
+      "awaiting": "Awaiting confirmation",
+      "sending": "Sending",
+      "submitted": "Submitted",
+      "failed": "Failed",
+      "unknown": "Unknown"
+    }
+  },
+  "hr_salary_change": {
+    "label": "Salary change",
+    "states": {
+      "pending": "Awaiting review",
+      "approved": "Approved",
+      "effective": "Effective",
+      "rejected": "Returned"
+    }
   }
 }

@@ -113,11 +113,23 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.fileEntries()...)
 	entries = append(entries, p.confirmationEntries()...)
 	entries = append(entries, p.provisionEntries()...)
+	entries = append(entries, p.staffEntries()...)
+	entries = append(entries, p.selfEntries()...)
+	entries = append(entries, p.agreementEntries()...)
+	entries = append(entries, p.reminderEntries()...)
+	entries = append(entries, p.catalogEntries()...)
+	entries = append(entries, p.capacityEntries()...)
+	entries = append(entries, p.reportEntries()...)
+	entries = append(entries, p.performanceEntries()...)
+	entries = append(entries, p.payTypeEntries()...)
+	entries = append(entries, p.payerEntries()...)
+	entries = append(entries, p.payPlanEntries()...)
+	entries = append(entries, p.salaryEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
 		// Only the progress projection may enter a model's context. The Gateway
 		// also enforces this boundary on nested calls made by model tools.
-		if d.Name != listName && d.Permission != "" {
+		if d.Name != listName && (d.Permission != "" || d.Authorization == c.AuthorizationAuthenticated) {
 			d.Tags = append(d.Tags, c.TagPrivateContext)
 		}
 		if len(d.Entities) == 0 {
@@ -125,6 +137,15 @@ func (p Plugin) Entries() []registry.Entry {
 		}
 		if slices.Contains([]string{listName, getName, verifyName, recordName, confirmName, provisionName, provisionGetName, claimName, receiptName, bindName, saveName}, d.Name) {
 			d.Entities = append(d.Entities, employee)
+		}
+		if slices.Contains([]string{confirmName, recordName, applyName, applyRecordName}, d.Name) {
+			d.Entities = append(d.Entities, payTypeEntity, jobPayTypeEntity)
+		}
+		if d.Name == applyName || d.Name == applyRecordName {
+			d.Entities = append(d.Entities, payTypeDecisionEntity)
+		}
+		if slices.Contains([]string{createName, saveName, requestName}, d.Name) {
+			d.Entities = append(d.Entities, catalogEntity)
 		}
 		if slices.Contains([]string{getName, uploadName, inspectName, downloadName, prepareName, extractName, reviewName}, d.Name) {
 			d.Entities = append(d.Entities, document, "file")

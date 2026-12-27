@@ -34,26 +34,34 @@ func (q *Queries) BindDocument(ctx context.Context, arg BindDocumentParams) erro
 }
 
 const confirmEmployee = `-- name: ConfirmEmployee :one
-INSERT INTO hr_employees(tenant_id,onboarding_id,employee_no,actual_date,confirmed_by,provision)
-VALUES ($1,$2,$3,$4::text::date,$5,'{"state":"pending"}')
+INSERT INTO hr_employees(tenant_id,onboarding_id,employee_no,actual_date,confirmed_by,provision,organization_id,owner_id,assignment)
+SELECT h.tenant_id,h.id,$1::text,$2::text::date,$3::bigint,
+       '{"state":"pending"}',h.organization_id,h.owner_id,
+       jsonb_strip_nulls(jsonb_build_object(
+           'name',h.profile->'name','departmentId',h.profile->'departmentId',
+           'job',h.profile->'job','jobId',h.profile->'jobId',
+           'grade',h.profile->'grade','gradeId',h.profile->'gradeId','supervisorId',h.profile->'supervisorId',
+           'workplace',h.profile->'workplace','employer',h.profile->'employer',
+           'employment',h.profile->'employment','category',h.profile->'category'))
+FROM hr_onboardings h WHERE h.tenant_id=$4::text AND h.id=$5::text
 ON CONFLICT DO NOTHING RETURNING id
 `
 
 type ConfirmEmployeeParams struct {
-	TenantID     string
-	OnboardingID string
 	EmployeeNo   string
 	ActualDate   string
 	ConfirmedBy  int64
+	TenantID     string
+	OnboardingID string
 }
 
 func (q *Queries) ConfirmEmployee(ctx context.Context, arg ConfirmEmployeeParams) (int64, error) {
 	row := q.db.QueryRow(ctx, confirmEmployee,
-		arg.TenantID,
-		arg.OnboardingID,
 		arg.EmployeeNo,
 		arg.ActualDate,
 		arg.ConfirmedBy,
+		arg.TenantID,
+		arg.OnboardingID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -203,7 +211,7 @@ func (q *Queries) LockOnboarding(ctx context.Context, arg LockOnboardingParams) 
 
 const recordProvision = `-- name: RecordProvision :execrows
 UPDATE hr_employees SET provision=$1,account_id=nullif($2::bigint,0)
-WHERE tenant_id=$3 AND onboarding_id=$4 AND id=$5
+WHERE tenant_id=$3 AND onboarding_id=$4::text AND id=$5
 AND account_id IS NULL
 `
 

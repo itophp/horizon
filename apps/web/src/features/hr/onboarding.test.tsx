@@ -36,6 +36,8 @@ const events = [
   "prepare",
   "extract",
   "options",
+  "jobOptions",
+  "gradeOptions",
   "save",
   "review",
   "download",
@@ -134,6 +136,175 @@ beforeEach(async () => {
     "hr.onboarding.confirm",
     "hr.provisioning.run",
   ];
+});
+it("keeps manual job titles until the user chooses a catalog entry and saves its authorized name and key", async () => {
+  const data = record("draft");
+  data.registration.groups.push({
+    key: "appointment",
+    fields: ["job", "grade"],
+  });
+  session.permissions.push(
+    "hr.onboarding.save",
+    "hr.job.options",
+    "hr.grade.options",
+  );
+  const user = userEvent.setup();
+  const emit = vi.fn<RuntimeProps["emit"]>((event, _, options) => {
+    if (event === "jobOptions" || event === "gradeOptions") {
+      options?.onResult?.({
+        items: [
+          event === "gradeOptions"
+            ? { id: 21, code: "P2", label: "Intermediate", active: true }
+            : { id: 32, code: "OPS02", label: "Technician", active: true },
+        ],
+      });
+    }
+    if (event === "save") options?.onResult?.({ id: data.id, revision: 8 });
+  });
+  setup(data, emit);
+  await user.click(screen.getByRole("tab", { name: "Assignment and arrival" }));
+  expect(await screen.findByLabelText(/Job \(approval required\)/)).toHaveValue(
+    "Operator",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Choose Job from catalog" }),
+  );
+  expect(screen.getByText(/Keeps “Operator”/)).toBeVisible();
+  const job = screen.getByRole("combobox", {
+    name: /Job \(approval required\)/,
+  });
+  await user.type(job, "Tech");
+  await waitFor(() =>
+    expect(emit).toHaveBeenCalledWith(
+      "jobOptions",
+      { search: "Tech", ids: [] },
+      expect.any(Object),
+    ),
+  );
+  await user.click(
+    await screen.findByRole("option", { name: "Technician · OPS02" }),
+  );
+  await user.click(screen.getByRole("combobox", { name: "Grade" }));
+  await user.click(
+    await screen.findByRole("option", { name: "Intermediate · P2" }),
+  );
+  expect(emit).toHaveBeenCalledWith(
+    "gradeOptions",
+    { search: "", ids: [] },
+    expect.any(Object),
+  );
+  await user.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() =>
+    expect(
+      emit.mock.calls.find(([event]) => event === "save")?.[1],
+    ).toMatchObject({
+      profile: {
+        job: "Technician",
+        jobId: 32,
+        grade: "Intermediate",
+        gradeId: 21,
+      },
+    }),
+  );
+});
+
+it("selects a job and types a grade without sending a grade lookup when only job lookup is granted", async () => {
+  const user = userEvent.setup();
+  const data = record("draft");
+  data.registration.groups.push({
+    key: "appointment",
+    fields: ["job", "grade"],
+  });
+  Object.assign(data.profile, { gradeId: 21, grade: "Intermediate" });
+  session.permissions.push("hr.onboarding.save", "hr.job.options");
+  const emit = vi.fn<RuntimeProps["emit"]>((event, _, options) => {
+    if (event === "jobOptions")
+      options?.onResult?.({
+        items: [{ id: 32, code: "OPS02", label: "Technician", active: true }],
+      });
+    if (event === "save") options?.onResult?.({ id: data.id, revision: 8 });
+  });
+  setup(data, emit);
+  await user.click(screen.getByRole("tab", { name: "Assignment and arrival" }));
+  await user.click(
+    screen.getByRole("button", { name: "Choose Job from catalog" }),
+  );
+  await user.click(screen.getByRole("combobox", { name: /Job/ }));
+  await user.click(
+    await screen.findByRole("option", { name: "Technician · OPS02" }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Choose Grade from catalog" }),
+  ).toBeNull();
+  const grade = screen.getByRole("textbox", { name: "Grade" });
+  expect(grade).toHaveValue("Intermediate");
+  await user.clear(grade);
+  await user.type(grade, "Senior");
+  await user.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() =>
+    expect(
+      emit.mock.calls.find(([name]) => name === "save")?.[1],
+    ).toMatchObject({
+      profile: { job: "Technician", jobId: 32, grade: "Senior" },
+    }),
+  );
+  expect(
+    emit.mock.calls.find(([name]) => name === "save")?.[1],
+  ).not.toHaveProperty("profile.gradeId");
+  expect(emit.mock.calls.map(([name]) => name)).not.toContain("gradeOptions");
+});
+
+it("shows an inactive historical selection and removes its reference when changing to a manual title", async () => {
+  const user = userEvent.setup();
+  const data = record("draft");
+  data.registration.groups.push({ key: "appointment", fields: ["job"] });
+  Object.assign(data.profile, { jobId: 11 });
+  session.permissions.push("hr.onboarding.save", "hr.job.options");
+  const emit = vi.fn<RuntimeProps["emit"]>((event, _, options) => {
+    if (event === "jobOptions")
+      options?.onResult?.({
+        items: [
+          { id: 11, code: "OPS01", label: "Senior operator", active: false },
+        ],
+      });
+    if (event === "save") options?.onResult?.({ id: data.id, revision: 8 });
+  });
+  setup(data, emit);
+  await user.click(screen.getByRole("tab", { name: "Assignment and arrival" }));
+  expect(
+    await screen.findByDisplayValue("Senior operator (inactive) · OPS01"),
+  ).toBeVisible();
+  expect(screen.getByText("Saves as “Operator”")).toBeVisible();
+  expect(emit.mock.calls[0]?.[1]).toEqual({
+    ids: [11],
+    search: "",
+  });
+  await user.click(screen.getByRole("button", { name: "Type Job manually" }));
+  await user.click(screen.getByRole("button", { name: "Save details" }));
+  await waitFor(() =>
+    expect(
+      emit.mock.calls.find(([event]) => event === "save")?.[1],
+    ).toMatchObject({ profile: { job: "Operator" } }),
+  );
+  expect(
+    emit.mock.calls.find(([event]) => event === "save")?.[1],
+  ).not.toHaveProperty("profile.jobId");
+});
+
+it("allows free text without requesting job references when the catalog grant is missing", async () => {
+  const data = record("draft");
+  data.registration.groups.push({
+    key: "appointment",
+    fields: ["job", "grade"],
+  });
+  session.permissions.push("hr.onboarding.save");
+  const emit = vi.fn<RuntimeProps["emit"]>();
+  setup(data, emit);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "Assignment and arrival" }));
+  expect(await screen.findByLabelText("Grade")).toBeEnabled();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(emit).not.toHaveBeenCalled();
 });
 it("waits for the committed arrival and provisions with the new revision only", async () => {
   const user = userEvent.setup();

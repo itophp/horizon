@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { ApiError } from "@/api/client/request";
 import { useSession } from "@/features/identity/auth";
@@ -10,7 +11,13 @@ import { observeAIResult } from "@/features/application-runtime/protocol/ai-feed
 export type RuntimeProps = ComponentRendererProps;
 const references = z.object({
   items: z.array(
-    z.object({ id: z.number(), code: z.string(), label: z.string() }),
+    z.object({
+      id: z.number(),
+      code: z.string(),
+      label: z.string(),
+      active: z.boolean().optional(),
+      weightBps: z.number().optional(),
+    }),
   ),
 });
 
@@ -25,6 +32,7 @@ export function useScopeKey() {
 }
 export function useHR({ readOnly, emit, events }: RuntimeProps) {
   const s = useSession();
+  const { t } = useTranslation("hr");
   const runtime = useContext(ProtocolRuntimeContext);
   const query = useQueryClient();
   const [busy, setBusy] = useState("");
@@ -114,19 +122,43 @@ export function useHR({ readOnly, emit, events }: RuntimeProps) {
   // The host admits one request per capability at a time. Two visible
   // selectors can request their existing labels together.
   const lookups = useRef(Promise.resolve());
-  function directory(source: "departments" | "accounts" | "assignments") {
+  function directory(
+    source:
+      | "departments"
+      | "accounts"
+      | "assignments"
+      | "job"
+      | "grade"
+      | "payer"
+      | "indicator",
+  ) {
+    const catalog =
+      source === "job" ||
+      source === "grade" ||
+      source === "payer" ||
+      source === "indicator";
+    const event = catalog ? source + "Options" : "options";
+    const permission = catalog
+      ? "hr." + source + ".options"
+      : "hr.directory.options";
     return {
-      permission: "hr.directory.options",
+      permission,
+      allowed: can(event, permission),
       source: "hr-" + source,
       load: (input: { search: string; ids: number[] }, signal: AbortSignal) => {
-        const job = lookups.current.then(async () => ({
-          data: await request(
-            "options",
-            { source, ...input },
+        const job = lookups.current.then(async () => {
+          const data = await request(
+            event,
+            catalog ? input : { source, ...input },
             references,
             signal,
-          ),
-        }));
+          );
+          if (catalog && input.ids.length)
+            for (const item of data.items)
+              if (item.active === false)
+                item.label = t("catalogPicker.inactive", { name: item.label });
+          return { data };
+        });
         lookups.current = job.then(
           () => undefined,
           () => undefined,

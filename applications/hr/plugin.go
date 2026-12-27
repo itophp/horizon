@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"horizon/applications/approval/port"
+	hrport "horizon/applications/hr/port"
 	directory "horizon/applications/identity/port"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/plugin"
@@ -30,9 +31,10 @@ func SchemaFiles() fs.FS {
 }
 
 type Plugin struct {
-	Core      *governance.Core
-	Approvals port.Directory
-	Directory directory.MemberWriterSource
+	Core              *governance.Core
+	Approvals         port.Directory
+	Directory         directory.MemberWriterSource
+	ReminderMessenger hrport.ReminderMessenger
 	*services
 }
 

@@ -17,12 +17,34 @@ const (
 )
 
 func registerContracts() {
+	registerRosterContracts()
+	registerAgreementContracts()
+	registerReminderContracts()
+	registerCapacityContracts()
+	registerPerformanceContracts()
+	registerPayTypeContracts()
+	registerPayerContracts()
+	registerPayPlanContracts()
+	ar.RegisterUIContracts(ar.UIContract{
+		Name: catalogEditorKind, Version: "1.0", Category: "element", Description: "Create, edit and change availability of a job or grade.",
+		PropsSchema: `{"type":"object","properties":{"listFilters":{"type":"boolean"}},"additionalProperties":false}`,
+		Events:      []string{"create", "update", "setActive", "reload"}, Slots: []string{}, Binding: "data",
+		ReadOnly: "Disable mutations, document access and suggestions.",
+		Example:  `{"type":"component","component":{"id":"hr-catalog-editor","kind":"hr-catalog-editor","version":"1.0","props":{}}}`,
+	})
 	for _, spec := range []struct {
 		name, description string
 		events            []string
 	}{
+		{monthKind, "Select a workspace calendar month for the current view.", []string{}},
+		{selfKind, "Submit contact changes, request certificates and follow my personnel requests.", []string{"request", "reload"}},
+		{deskKind, "Decide an employee request and review the linked personnel record.", []string{"decide", "staff", "reload"}},
+		{"hr-salary-editor", "Check assignment history and submit or confirm a salary version for one employee.", []string{"context", "planOptions", "request", "decide", "apply", "reload"}},
+		{"hr-salary-import", "Prepare and submit initial salaries for independent review.", []string{"payerOptions", "import", "reload"}},
+		{lifecycleKind, "Manage probation, review changes and record handover results for one employee.", []string{"options", "jobOptions", "gradeOptions", "plan", "request", "template", "preview", "submit", "cancelChange", "apply", "task", "dossier", "reload"}},
+		{reviewKind, "Submit a self-assessment or a review of a direct report.", []string{"evaluate", "reload"}},
 		{launchKind, "Create a pre-employment case or prepare a tenant-specific template draft.", []string{"create", "template", "options", "open", "reload"}},
-		{editorKind, "Review private resume evidence, edit personnel information and handle the current arrival.", []string{"options", "save", "upload", "download", "inspect", "prepare", "extract", "review", "preview", "submit", "reschedule", "cancel", "confirm", "provision", "reload"}},
+		{editorKind, "Review private resume evidence, edit personnel information and handle the current arrival.", []string{"options", "jobOptions", "gradeOptions", "save", "upload", "download", "inspect", "prepare", "extract", "review", "preview", "submit", "reschedule", "cancel", "confirm", "provision", "reload"}},
 		{accessKind, "Check and recover access for a confirmed employee without opening the personnel dossier.", []string{"provision", "reload"}},
 	} {
 		ar.RegisterUIContracts(ar.UIContract{Name: spec.name, Version: "1.0", Category: "element", Description: spec.description,
@@ -100,15 +122,62 @@ func table(view string) ar.Node {
 	panel.Layout.Props.ColumnSpan = new(12)
 	return panel
 }
-func metric(view string) ar.Node {
-	tile := region("metric-"+view, "metric-value", "", object{"titleKey": "hr:views." + view})
-	tile.Layout.Children[0].Component.Bindings = []ar.Mapping{ar.Bind("value", "data.cases."+view)}
-	link := goTo("show-"+view, "viewList", "hr."+view, listName)
-	return ar.Node{Type: "layout", Layout: &ar.LayoutSpec{ID: "tile-" + view, Kind: "stack", Props: ar.LayoutProps{Direction: "column", Gap: "8px", Padding: "12px", ColumnSpan: new(2), Responsive: map[string]ar.LayoutProps{"sm": {ColumnSpan: new(6)}, "md": {ColumnSpan: new(4)}, "lg": {ColumnSpan: new(2)}}}, Children: []ar.Node{tile, link}}}
+func metricPanel(source string, items []ar.Node) ar.Node {
+	card := region(source+"-metrics", "card", "", object{"className": "metric-strip"})
+	card.Layout.Props.ColumnSpan = new(12)
+	available := ar.Condition("exists", ar.Path("data."+source))
+	card.Layout.Visible = &available
+	card.Layout.Children[0].Component.Content = &ar.LayoutSpec{
+		ID: source + "-counts", Kind: "grid", Children: items,
+		Props: ar.LayoutProps{
+			GridColumns: new(24), Gap: "16px 0", Padding: "16px 0",
+			Responsive: map[string]ar.LayoutProps{"sm": {Gap: "12px 0", Padding: "12px 0"}},
+		},
+	}
+	return card
 }
+
+func metricValue(id, label, path string) ar.Node {
+	item := region(id, "metric-value", "", object{"titleKey": "hr:" + label})
+	item.Layout.Children[0].Component.Bindings = []ar.Mapping{ar.Bind("value", path)}
+	return item
+}
+
+func metricStrip(source, idPrefix, labelPrefix string, fields []string, placement ar.LayoutProps) ar.Node {
+	items := make([]ar.Node, 0, len(fields))
+	for _, field := range fields {
+		item := metricValue(idPrefix+field, labelPrefix+field, "data."+source+"."+field)
+		item.Layout.Props = placement
+		items = append(items, item)
+	}
+	return metricPanel(source, items)
+}
+
+func workbenchMetrics(source, labelPrefix, permission string, views []string) ar.Node {
+	items := make([]ar.Node, 0, len(views))
+	for _, view := range views {
+		value := metricValue("metric-"+view, labelPrefix+view, "data."+source+"."+view)
+		link := region("show-"+view, "button", "", object{"action": object{
+			"id": "show-" + view, "labelKey": "hr:viewList", "permission": permission,
+			"variant": "ghost", "icon": "chevron-right", "iconOnly": true, "className": "metric-strip-action",
+		}}, nav("action", "hr."+view))
+		link.Layout.Props.Align = "center"
+		items = append(items, ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
+			ID: "tile-" + view, Kind: "grid", Children: []ar.Node{value, link},
+			Props: ar.LayoutProps{
+				Columns: "minmax(0, 1fr) 32px", Gap: "0", Padding: "0 8px 0 0", ColumnSpan: new(12),
+				Responsive: map[string]ar.LayoutProps{"md": {ColumnSpan: new(8)}, "xl": {ColumnSpan: new(4)}},
+			},
+		}})
+	}
+	return metricPanel(source, items)
+}
+
 func dossier() ar.Node {
 	edit := region(editorKind, editorKind, "$dossier", object{},
 		action("options", referenceName, false, "source", "search", "ids"),
+		action("jobOptions", catalogName("job", "options"), false, "search", "ids"),
+		action("gradeOptions", catalogName("grade", "options"), false, "search", "ids"),
 		action("save", saveName, true, "id", "revision", "profile"),
 		action("upload", uploadName, true, "id", "revision", "category", "name", "content"),
 		action("download", downloadName, false, "id", "fileId"),
@@ -128,8 +197,29 @@ func dossier() ar.Node {
 	return edit
 }
 func RuntimeApplication() ar.ApplicationV2 {
-	app := &ar.ApplicationV3{SchemaVersion: "3.0", ID: "hr", Version: version, Source: "builtin:hr", RuntimeCompatibility: "3.0", LabelKey: "hr:heading", Permission: listName, Route: "/hr",
-		Navigation: []ar.Navigation{{PageID: homePage, LabelKey: "hr:heading", Icon: "users"}}}
+	app := &ar.ApplicationV3{SchemaVersion: "3.0", ID: "hr", Version: "1.4.0", Source: "builtin:hr", RuntimeCompatibility: "3.0", LabelKey: "hr:heading", Permission: ar.AuthenticatedPermission, Route: "/hr",
+		Navigation: []ar.Navigation{
+			{PageID: "hr.dashboard", LabelKey: "hr:roster.dashboard", Icon: "dashboard"},
+			{PageID: homePage, LabelKey: "hr:views.all", Icon: "users"},
+			{PageID: "hr.staff", LabelKey: "hr:roster.staff", Icon: "users"},
+			{PageID: "hr.pending", LabelKey: "hr:roster.pending", Icon: "file-text"},
+			{PageID: agreementPage, LabelKey: "hr:agreement.heading", Icon: "file-text"},
+			{PageID: jobPage, LabelKey: "hr:catalog.job", Icon: "users"},
+			{PageID: gradePage, LabelKey: "hr:catalog.grade", Icon: "users"},
+			{PageID: capacityPage, LabelKey: "hr:capacity.title", Icon: "dashboard"},
+			{PageID: reportPage, LabelKey: "hr:report.title", Icon: "file-text"},
+			{PageID: payTypePage, LabelKey: "hr:paytype.title", Icon: "users"},
+			{PageID: jobPayTypePage, LabelKey: "hr:paytype.defaults", Icon: "file-text"},
+			{PageID: payerPage, LabelKey: "hr:payer.title", Icon: "file-text"},
+			{PageID: payPlanPage, LabelKey: "hr:payplan.title", Icon: "file-text"},
+			{PageID: salaryPage, LabelKey: "hr:salary.title", Icon: "users"},
+			{PageID: performancePage, LabelKey: "hr:performance.indicators", Icon: "dashboard"},
+			{PageID: performanceTemplatePage, LabelKey: "hr:performance.templates", Icon: "file-text"},
+			{PageID: reminderPage, LabelKey: "hr:reminders.title", Icon: "dashboard"},
+			{PageID: servicePage, LabelKey: "hr:selfService.desk", Icon: "file-text"},
+			{PageID: selfPage, LabelKey: "hr:selfService.title", Icon: "users"},
+			{PageID: reviewsPage, LabelKey: "hr:staff.reviews", Icon: "file-text"},
+		}}
 	_, filters := listFilters()
 	for _, view := range []string{"all", "today", "overdue", "draft", "approval", "ready", "exceptions", "employees", "returned", "cancelled"} {
 		id, route := "hr."+view, "/hr/"+view
@@ -137,10 +227,9 @@ func RuntimeApplication() ar.ApplicationV2 {
 		commands := []ar.Node{}
 		if view == "all" {
 			id, route = homePage, "/hr"
-			for _, kind := range []string{"today", "overdue", "draft", "approval", "ready", "exceptions"} {
-				body = append(body, metric(kind))
-			}
-			commands = append(commands, goTo("roster", "views.employees", "hr.employees", listName), goTo("returns", "views.returned", "hr.returned", listName), goTo("closed", "views.cancelled", "hr.cancelled", listName))
+			body = append(body, workbenchMetrics("cases", "views.", listName,
+				[]string{"today", "overdue", "draft", "approval", "ready", "exceptions"}))
+			commands = append(commands, rosterLink("dashboard"), goTo("roster", "views.employees", "hr.employees", listName), goTo("returns", "views.returned", "hr.returned", listName), goTo("closed", "views.cancelled", "hr.cancelled", listName))
 		} else {
 			commands = append(commands, goTo("back", "views.all", homePage, listName))
 		}
@@ -154,5 +243,18 @@ func RuntimeApplication() ar.ApplicationV2 {
 	access.Layout.Props.ColumnSpan = new(12)
 	app.Providers = append(app.Providers, ar.Provider{ID: accessPage, Capability: ar.Ref(provisionGetName), KeyField: "id", Pagination: "none", Input: []ar.Mapping{ar.Bind("id", "route.id")}})
 	app.Pages = append(app.Pages, page(accessPage, "/hr/access/:id", "accountSetup", provisionGetName, "employee", []ar.Node{goTo("back", "views.exceptions", "hr.exceptions", listName), goTo("employees", "views.employees", "hr.employees", listName)}, []ar.Node{access}))
+	addRosterPages(app)
+	addStaffPages(app)
+	addSelfPages(app)
+	addAgreementPages(app)
+	addReminderPages(app)
+	addCatalogPages(app)
+	addCapacityPage(app)
+	addReportPage(app)
+	addPerformancePages(app)
+	addPayTypePages(app)
+	addPayerPages(app)
+	addPayPlanPages(app)
+	addSalaryPages(app)
 	return ar.ApplicationV2{Protocol: app, SchemaVersion: app.SchemaVersion, ID: app.ID, Version: app.Version, MetadataVersion: "1", Source: app.Source, RuntimeCompatibility: app.RuntimeCompatibility, LabelKey: app.LabelKey, Permission: app.Permission, Route: app.Route}
 }

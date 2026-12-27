@@ -1,0 +1,56 @@
+package attendance
+
+import c "horizon/foundation/kernel/capability/contracts"
+
+const (
+	ruleEntity        = "attendance_rule"
+	holidayEntity     = "attendance_holiday"
+	coverageEntity    = "attendance_coverage"
+	recognitionEntity = "attendance_recognition"
+	periodEntity      = "attendance_period"
+	ruleEvent         = "attendance.rule.published"
+	holidayEvent      = "attendance.calendar.changed"
+	coverageEvent     = "attendance.coverage.confirmed"
+	recognitionEvent  = "attendance.recognition.confirmed"
+	calculatedEvent   = "attendance.period.calculated"
+	closedEvent       = "attendance.period.closed"
+)
+
+func entities() []c.Entity {
+	attr := func(name string, k c.AttributeKind, t c.AttributeType) c.Attribute {
+		return c.Attribute{Name: name, Kind: k, Type: t, Required: true}
+	}
+	sys := func(name string, t c.AttributeType) c.Attribute { return attr(name, c.AttributeSystem, t) }
+	biz := func(name string, t c.AttributeType) c.Attribute { return attr(name, c.AttributeBusiness, t) }
+	ref := func(name string) c.Attribute { return attr(name, c.AttributeReference, c.TypeReference) }
+	enum := func(name string, values ...string) c.Attribute { v := biz(name, c.TypeEnum); v.Enum = values; return v }
+	period := func(name string) c.Attribute { return enum(name, "am", "pm", "full", "none") }
+	entity := func(name, table, description string, extra ...c.Attribute) c.Entity {
+		return c.Entity{Name: name, Domain: "attendance", Table: table, Key: "id", Description: description,
+			Attributes: append([]c.Attribute{sys("id", c.TypeInteger), sys("tenantId", c.TypeString), ref("organizationId"), ref("createdBy"), sys("createdAt", c.TypeTimestamp)}, extra...),
+			Relations:  []c.Relation{{Name: "organization", Kind: "one", Target: "organization", Via: "organization_id", Required: true}, {Name: "author", Kind: "one", Target: "account", Via: "created_by", Required: true}}}
+	}
+	day := biz("day", c.TypeDate)
+	pay := enum("payType", "monthly", "hourly")
+	reason := biz("reason", c.TypeString)
+	reason.Sensitive = true
+	revision := sys("revision", c.TypeInteger)
+	rule := entity(ruleEntity, "attendance_rules", "Effective versions of monthly and hourly attendance rules.", pay, biz("effectiveDate", c.TypeDate), biz("splitTime", c.TypeString), biz("description", c.TypeString))
+	holiday := entity(holidayEntity, "attendance_holidays", "Company calendar including cancelled and partial holidays.", day, period("period"), biz("label", c.TypeString), revision)
+	coverage := entity(coverageEntity, "attendance_coverage", "Operator attestation of complete source coverage for one local day.", day, reason)
+	recognition := entity(recognitionEntity, "attendance_recognitions", "Daily determination based on a specific revision of attendance evidence.", ref("employeeId"), day, revision, sys("basis", c.TypeString), pay, period("attendance"), period("holidayWork"), biz("minutes", c.TypeInteger), biz("holidayMinutes", c.TypeInteger), reason)
+	recognition.Relations = append(recognition.Relations, c.Relation{Name: "employee", Kind: "one", Target: "hr_employee", Via: "employee_id", Required: true})
+	state := enum("state", "calculated", "closed")
+	state.Kind = c.AttributeState
+	snapshot := biz("snapshot", c.TypeJSON)
+	snapshot.Shape = "object"
+	snapshot.Sensitive = true
+	settlement := entity(periodEntity, "attendance_periods", "Versioned monthly settlement with immutable evidence and results.", biz("month", c.TypeString), sys("version", c.TypeInteger), state, sys("digest", c.TypeString), snapshot,
+		c.Attribute{Name: "closedBy", Kind: c.AttributeReference, Type: c.TypeReference, Nullable: true}, c.Attribute{Name: "closedAt", Kind: c.AttributeSystem, Type: c.TypeTimestamp, Nullable: true})
+	settlement.Relations = append(settlement.Relations, c.Relation{Name: "closer", Kind: "one", Target: "account", Via: "closed_by"})
+	settlement.States = []c.State{{Name: "calculated"}, {Name: "closed", Terminal: true}}
+	settlement.Transitions = []c.Transition{{To: "calculated", Capability: "attendance.period.calculate"}, {From: []string{"calculated"}, To: "closed", Capability: "attendance.period.close"}}
+	result := []c.Entity{rule, holiday, coverage, recognition, settlement}
+	result = append(result, intakeEntities()...)
+	return append(result, requestEntities()...)
+}

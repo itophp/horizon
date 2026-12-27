@@ -79,7 +79,7 @@ type hireFixture struct {
 	worker                                 approval.Plugin
 }
 
-func newHire(t *testing.T) *hireFixture {
+func newHire(t *testing.T, configure ...func(*hr.Plugin)) *hireFixture {
 	t.Helper()
 	h := newProjectHarness(t)
 	a := createMembershipTestDepartment(t, h, h.root, "HR", "hr")
@@ -140,6 +140,9 @@ func newHire(t *testing.T) *hireFixture {
 			case hr.Plugin:
 				p.Approvals = directory
 				p.Directory = writer
+				for _, setup := range configure {
+					setup(&p)
+				}
 				for range 2 {
 					if err := p.Start(t.Context()); err != nil {
 						t.Fatal(err)
@@ -156,7 +159,7 @@ func newHire(t *testing.T) *hireFixture {
 	})
 	h.seq = seq
 	enableWeCom(t, h)
-	for _, app := range []struct{ name, version string }{{"approval", "1.7.3"}, {"hr", "1.0.0"}} {
+	for _, app := range []struct{ name, version string }{{"approval", "1.7.3"}, {"hr", "1.4.0"}} {
 		h.ok(t, h.root, "application.runtime.installation.install", hrObj{"pluginId": "builtin:" + app.name, "version": app.version})
 		h.ok(t, h.root, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:" + app.name, "revision": 1})
 	}
@@ -178,13 +181,17 @@ func (f *hireFixture) profile() hrObj {
 }
 func (f *hireFixture) approve(t *testing.T) hrObj {
 	t.Helper()
+	return f.approveProfile(t, f.profile())
+}
+func (f *hireFixture) approveProfile(t *testing.T, profile hrObj) hrObj {
+	t.Helper()
 	created := f.run(t, "hr.template.create", hrObj{"hrManagerId": f.hrManager})
 	draft := f.run(t, "approval.template.get", hrObj{"templateCode": created["templateCode"]})
 	pub, err := f.callWith(t, f.root, "approval.template.publish", hrObj{"design": draft["design"], "expectedRevision": draft["revision"], "requestId": "publish-hr"}, "publish-hr", c.OriginHumanUI)
 	if err != nil || f.remote.creates != 1 {
 		t.Fatalf("publish %v %+v", err, pub)
 	}
-	first := f.run(t, "hr.onboarding.create", hrObj{"profile": f.profile()})
+	first := f.run(t, "hr.onboarding.create", hrObj{"profile": profile})
 	id := first["id"]
 	get := func() hrObj { return f.run(t, "hr.onboarding.get", hrObj{"id": id}) }
 	if _, err = f.call(t, f.root, "hr.provisioning.run", first); err == nil {
@@ -511,7 +518,7 @@ func TestHRPrivateResume(t *testing.T) {
 	}
 }
 
-func (f *hireFixture) verifyTenantIsolation(t *testing.T, id any, file hrObj) {
+func (f *hireFixture) foreignHR(t *testing.T) projectActor {
 	t.Helper()
 	foreignAccount, err := identity.BootstrapWithTenantProvisioning(t.Context(), f.pool, "tenant-b", "other-hire-admin", "TestOnly!2026Secure", deployment.ProvisionIdentityTenant)
 	if err != nil {
@@ -522,8 +529,14 @@ func (f *hireFixture) verifyTenantIsolation(t *testing.T, id any, file hrObj) {
 		t.Fatal(err)
 	}
 	foreign := projectActor{id: foreignAccount.ID, ctx: identity.WithPrincipal(t.Context(), principal)}
-	f.ok(t, foreign, "application.runtime.installation.install", hrObj{"pluginId": "builtin:hr", "version": "1.0.0"})
+	f.ok(t, foreign, "application.runtime.installation.install", hrObj{"pluginId": "builtin:hr", "version": "1.4.0"})
 	f.ok(t, foreign, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:hr", "revision": 1})
+	return foreign
+}
+
+func (f *hireFixture) verifyTenantIsolation(t *testing.T, id any, file hrObj) {
+	t.Helper()
+	foreign := f.foreignHR(t)
 	result := f.ok(t, foreign, "hr.onboarding.list", hrObj{"id": id})
 	if decodePayload[hrObj](t, result.Data)["total"] != float64(0) {
 		t.Fatal("other tenant discovered onboarding case")
@@ -537,7 +550,7 @@ func (f *hireFixture) verifyTenantIsolation(t *testing.T, id any, file hrObj) {
 		"hr.provisioning.get":  {"id": id},
 		"hr.provisioning.run":  {"id": id, "revision": file["revision"]},
 	} {
-		result, err = f.call(t, foreign, name, input)
+		result, err := f.call(t, foreign, name, input)
 		rejected(t, result, err, "not_found")
 	}
 }

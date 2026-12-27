@@ -533,6 +533,61 @@
   },
   {
     "dependencyVersions": [],
+    "pluginId": "builtin:hr",
+    "version": "1.4.0",
+    "digest": "35d696fc3ace27a3f5ec8a9ebded4c58772f986143d5dc00804b0e266755d2ef",
+    "applications": [
+      "hr"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "hr": "hr:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "builtin:wecom",
+    "version": "1.1.0",
+    "digest": "1be5dd2943dafe549b0d48f50ad157c20df714b817d3b40374e19742afd0917b",
+    "applications": [
+      "wecom"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "wecom": "wecom:heading"
+    }
+  },
+  {
+    "dependencyVersions": [
+      {
+        "id": "builtin:hr",
+        "version": "1.4.0"
+      },
+      {
+        "id": "builtin:approval",
+        "version": "1.7.3"
+      },
+      {
+        "id": "builtin:wecom",
+        "version": "1.1.0"
+      }
+    ],
+    "pluginId": "builtin:attendance",
+    "version": "1.0.0",
+    "digest": "a676b1b03b2164fd4650d795ea936da75657c040fddf41cad5142fb2dccaec82",
+    "applications": [
+      "attendance"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "attendance": "attendance:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
     "pluginId": "com.horizon.example",
     "version": "1.0.2",
     "digest": "c06db88841dd08793ff74455e6ec54466242bf080ca59a5b885b1a31b217237d",
@@ -557,20 +612,6 @@
     "base": true,
     "labelKeys": {
       "example-playground": "capability:demo.title"
-    }
-  },
-  {
-    "dependencyVersions": [],
-    "pluginId": "builtin:hr",
-    "version": "1.0.0",
-    "digest": "afeb1cec7a2d8c158158885786631fedf88e72a4d33a339dd7da9794325537d9",
-    "applications": [
-      "hr"
-    ],
-    "dependencies": [],
-    "base": false,
-    "labelKeys": {
-      "hr": "hr:heading"
     }
   },
   {
@@ -757,20 +798,6 @@
     "base": false,
     "labelKeys": {
       "projects": "projects:heading"
-    }
-  },
-  {
-    "dependencyVersions": [],
-    "pluginId": "builtin:wecom",
-    "version": "1.1.0",
-    "digest": "1be5dd2943dafe549b0d48f50ad157c20df714b817d3b40374e19742afd0917b",
-    "applications": [
-      "wecom"
-    ],
-    "dependencies": [],
-    "base": false,
-    "labelKeys": {
-      "wecom": "wecom:heading"
     }
   }
 ]

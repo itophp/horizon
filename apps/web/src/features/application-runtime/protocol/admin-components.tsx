@@ -53,6 +53,20 @@ import { ApprovalTemplateEditor } from "@/features/approval/forms";
 import { DossierEditor } from "@/features/hr/forms";
 import { AccountSetup } from "@/features/hr/access";
 import { OnboardingActions } from "@/features/hr/actions";
+import { EmployeeLifecycle } from "@/features/hr/lifecycle";
+import { ProbationReview } from "@/features/hr/probation-review";
+import { EmployeeAgreements, MyAgreements } from "@/features/hr/agreement";
+import { ReminderActions, ExpiryEditor } from "@/features/hr/reminder-actions";
+import { SelfService, ServiceDesk } from "@/features/hr/self-service";
+import { PerformanceEditor } from "@/features/hr/performance";
+import { PayTypeActions, PayTypeEditor } from "@/features/hr/paytype";
+import { PayerActions } from "@/features/hr/payer";
+import { SalaryImport } from "@/features/hr/salary-import";
+import { SalaryEditor } from "@/features/hr/salary";
+import { PayPlanEditor } from "@/features/hr/payplan";
+import { CatalogEditor, WorkforceMonth } from "@/features/hr/catalog";
+import { CapacityAdjustment } from "@/features/hr/capacity";
+import { RosterExport } from "@/features/hr/roster-export";
 import { ApprovalTemplateCards } from "@/features/approval/template-cards";
 import { ApprovalApplicationForm } from "@/features/approval/apply";
 import {
@@ -477,6 +491,25 @@ export function createAdminRegistry(): ComponentRegistry {
   registry.register("hr-onboarding-actions", "1.0", OnboardingActions);
   registry.register("hr-dossier-editor", "1.0", DossierEditor);
   registry.register("hr-provisioning-actions", "1.0", AccountSetup);
+  registry.register("hr-employee-lifecycle", "1.0", EmployeeLifecycle);
+  registry.register("hr-probation-review", "1.0", ProbationReview);
+  registry.register("hr-employee-agreements", "1.0", EmployeeAgreements);
+  registry.register("hr-my-agreements", "1.0", MyAgreements);
+  registry.register("hr-reminder-actions", "1.0", ReminderActions);
+  registry.register("hr-expiry-editor", "1.0", ExpiryEditor);
+  registry.register("hr-self-service", "1.0", SelfService);
+  registry.register("hr-service-desk", "1.0", ServiceDesk);
+  registry.register("hr-performance-editor", "1.0", PerformanceEditor);
+  registry.register("hr-pay-type-actions", "1.0", PayTypeActions);
+  registry.register("hr-pay-type-editor", "1.0", PayTypeEditor);
+  registry.register("hr-payer-actions", "1.0", PayerActions);
+  registry.register("hr-salary-import", "1.0", SalaryImport);
+  registry.register("hr-salary-editor", "1.0", SalaryEditor);
+  registry.register("hr-pay-plan-editor", "1.0", PayPlanEditor);
+  registry.register("hr-catalog-editor", "1.0", CatalogEditor);
+  registry.register("hr-workforce-month", "1.0", WorkforceMonth);
+  registry.register("hr-capacity-adjustment", "1.0", CapacityAdjustment);
+  registry.register("hr-roster-export", "1.0", RosterExport);
   registry.register("approval-template-cards", "1.0", ApprovalTemplateCards);
   registry.register(
     "approval-application-form",

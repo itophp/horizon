@@ -28,6 +28,9 @@ func (r record) provisioning() (string, string) {
 	if r.stage != "confirmed" {
 		return "none", ""
 	}
+	if r.obsolete {
+		return "review", "assignment"
+	}
 	if r.business != "approved" || r.syncStatus != "synced" {
 		return "review", "approval"
 	}
@@ -35,7 +38,10 @@ func (r record) provisioning() (string, string) {
 }
 
 func (p Plugin) today(ctx context.Context, tenant string) (string, error) {
-	values, err := p.Core.ValuesWith(ctx, dbgen.New(p.Core.Pool), tenant, []string{"workspace:0"})
+	return p.todayWith(ctx, p.Core.Pool, tenant)
+}
+func (p Plugin) todayWith(ctx context.Context, db dbgen.DBTX, tenant string) (string, error) {
+	values, err := p.Core.ValuesWith(ctx, dbgen.New(db), tenant, []string{"workspace:0"})
 	if err != nil {
 		return "", err
 	}
@@ -69,7 +75,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
  COALESCE(h.appointments->-1->>'arrivalDate',h.profile->>'plannedDate',''),
  COALESCE((SELECT full_name FROM account_profile_directory op WHERE op.tenant_id=h.tenant_id AND op.id=h.owner_id),''),
  h.updated_at,COALESCE(e.actual_date::text,''),COALESCE(e.employee_no,''),
- COALESCE(e.provision->>'state',''),COALESCE(e.provision->>'issue',''),`+outcome+linked+`
+ COALESCE(e.provision->>'state',''),COALESCE(e.provision->>'issue',''),`+obsoleteAccess+","+outcome+linked+`
  AND ($5::bigint=0 OR h.department_id=$5) AND ($6::bigint=0 OR h.owner_id=$6)
  AND ($7::text='' OR h.id=$7)
  AND ($8::text='' OR position(lower($8) in lower(concat_ws(' ',h.profile->>'name',d.name,h.profile->>'job',CASE WHEN $11::boolean THEN e.employee_no END,h.id)))>0)
@@ -87,7 +93,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 		var r record
 		var name, department, job, planned, arrival, owner, state, issue string
 		var updated time.Time
-		if err = rows.Scan(&r.id, &r.stage, &name, &department, &job, &planned, &arrival, &owner, &updated, &r.actualDate, &r.employeeNo, &state, &issue, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason); err != nil {
+		if err = rows.Scan(&r.id, &r.stage, &name, &department, &job, &planned, &arrival, &owner, &updated, &r.actualDate, &r.employeeNo, &state, &issue, &r.obsolete, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason); err != nil {
 			return c.Output{}, err
 		}
 		r.provision = object{"state": state, "issue": issue}
@@ -189,7 +195,9 @@ func (p Plugin) get(ctx context.Context, in c.Input) (c.Output, error) {
 	var duplicate bool
 	err = p.Core.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM hr_onboardings WHERE tenant_id=$1 AND id<>$2
  AND ($3::boolean OR owner_id=$4) AND organization_id=$5 AND stage<>'cancelled'
- AND (($6::text<>'' AND profile->>'mobile'=$6) OR ($7::text<>'' AND profile->>'idNumber'=$7) OR ($8::text<>'' AND lower(profile->>'employeeNo')=lower($8))))`,
+ AND (($6::text<>'' AND profile->>'mobile'=$6) OR ($7::text<>'' AND profile->>'idNumber'=$7) OR ($8::text<>'' AND lower(profile->>'employeeNo')=lower($8)))
+ UNION ALL SELECT 1 FROM hr_employees e WHERE e.tenant_id=$1 AND e.organization_id=$5 AND ($3::boolean OR e.owner_id=$4)
+ AND e.onboarding_id IS NULL AND $8::text<>'' AND lower(e.employee_no)=lower($8))`,
 		r.tenant, r.id, r.all, r.actor, r.organization, str(r.profile, "mobile"), str(r.profile, "idNumber"), str(r.profile, "employeeNo")).Scan(&duplicate)
 	if err != nil {
 		return c.Output{}, err
@@ -238,7 +246,7 @@ func (p Plugin) options(ctx context.Context, in c.Input) (c.Output, error) {
 	}
 	items := []object{}
 	for _, ref := range refs {
-		items = append(items, object{"id": ref.ID, "code": ref.Code, "label": ref.Label})
+		items = append(items, object{"id": ref.ID, "value": ref.ID, "code": ref.Code, "label": ref.Label})
 	}
 	return c.Output{Data: object{"items": items}}, nil
 }
@@ -328,7 +336,7 @@ func (p Plugin) accessSummary(ctx context.Context, r record, emp object) error {
 		}
 		return nil
 	}
-	if r.status() != "ready" && r.stage != "confirmed" {
+	if r.obsolete || r.status() != "ready" && r.stage != "confirmed" {
 		return nil
 	}
 	s, err := p.authorize(ctx, provisionName)

@@ -15,6 +15,7 @@ import {
   textOf,
 } from "./contract";
 import type { Actions } from "./runtime";
+import { CatalogPicker } from "./catalog-picker";
 
 const dateKeys = new Set([
   "birthDate",
@@ -82,6 +83,27 @@ export function RegistrationGroup({
         label = t("forApproval", { label });
       else if (record.registration.arrivalFields.includes(key))
         label = t("forArrival", { label });
+    }
+    if (group.key === "appointment" && (key === "job" || key === "grade")) {
+      const idKey = key + "Id";
+      return (
+        <CatalogPicker
+          key={key}
+          api={api}
+          kind={key}
+          label={label}
+          disabled={locked}
+          value={{ id: Number(profile[idKey] ?? 0), name: textOf(value) }}
+          onChange={({ id, name }) => {
+            const next = { ...profile };
+            if (id) next[idKey] = id;
+            else delete next[idKey];
+            if (name) next[key] = name;
+            else delete next[key];
+            update(next);
+          }}
+        />
+      );
     }
     if (key === "departmentId" || key === "supervisorId") {
       const item =

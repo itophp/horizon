@@ -2,6 +2,7 @@ package deployment
 
 import (
 	"horizon/applications/approval"
+	"horizon/applications/attendance"
 	"horizon/applications/hr"
 	identityschema "horizon/applications/identity/migrations"
 	"testing"
@@ -15,7 +16,7 @@ import (
 // unit tests, so a drifting declaration fails `make test` and not a review.
 func TestDeclaredEntitiesMatchSchema(t *testing.T) {
 	registration := Register(nil)
-	tables, err := metadata.Load(approval.SchemaFiles(), identityschema.Files, hr.SchemaFiles())
+	tables, err := metadata.Load(approval.SchemaFiles(), identityschema.Files, hr.SchemaFiles(), attendance.SchemaFiles())
 	if err != nil {
 		t.Fatalf("parse initialization schema: %v", err)
 	}

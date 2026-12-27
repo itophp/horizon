@@ -309,7 +309,8 @@
     "templates": "Email templates",
     "storage": "File storage",
     "files": "Upload restrictions",
-    "assistant": "AI assistant"
+    "assistant": "AI assistant",
+    "hr": "HR reminders"
   },
   "labels": {
     "wecom_corpId": "Enterprise ID (CorpID)",
@@ -418,7 +419,19 @@
     "assistant_enabled": "Enable the assistant",
     "assistant_baseUrl": "GLM Responses API URL",
     "assistant_model": "GLM model name",
-    "assistant_token": "GLM API key"
+    "assistant_token": "GLM API key",
+    "hr_reminderArrival": "Arrival (days in advance)",
+    "hr_reminderProbation1": "Probation review 1 (days in advance)",
+    "hr_reminderProbation2": "Probation review 2 (days in advance)",
+    "hr_reminderProbation3": "Probation review 3 (days in advance)",
+    "hr_reminderAgreement1": "Contract expiry 1 (days in advance)",
+    "hr_reminderAgreement2": "Contract expiry 2 (days in advance)",
+    "hr_reminderAgreement3": "Contract expiry 3 (days in advance)",
+    "hr_reminderBirthday": "Employee birthday (days in advance)",
+    "hr_reminderAnniversary": "Work anniversary (days in advance)",
+    "hr_reminderDocument": "Document expiry (days in advance)",
+    "hr_reminderDeparture": "Departure handover (days in advance)",
+    "hr_reminderTransfer": "Transfer effective date (days in advance)"
   },
   "choices": {
     "openai-embedding": "OpenAI Embeddings",

@@ -41,7 +41,14 @@ func (p Plugin) authorize(ctx context.Context, action string) (access, error) {
 	return access{a.TenantID, a.Account.ID, s.ActingOrganizationID, full}, nil
 }
 
+// An unfinished access request is pinned to the department and position sent
+// with the original hiring decision. Never reopen it for a departed employee.
+const obsoleteAccess = `COALESCE(e.account_id IS NULL AND
+ (e.status='departed' OR e.assignment->'departmentId'<>h.profile->'departmentId'
+ OR e.assignment->'job'<>h.profile->'job' OR e.assignment->'jobId' IS DISTINCT FROM h.profile->'jobId'),false)`
+
 type record struct {
+	obsolete bool
 	access
 	id, stage                                                                string
 	owner, organization, department, revision                                int64
@@ -119,8 +126,8 @@ func (p Plugin) load(ctx context.Context, db dbgen.DBTX, action, id string, lock
 	}
 	err = db.QueryRow(ctx, `SELECT h.owner_id,h.organization_id,COALESCE(h.department_id,0),h.revision,h.stage,
  h.profile,h.approval,h.appointments,jsonb_build_array(jsonb_build_object('event','hr.onboarding.created','at',h.created_at,'actorId',h.owner_id,'revision',1))||h.history,COALESCE(d.name,''),COALESCE(sup.full_name,''),`+outcome+`,
- COALESCE(e.id,0),COALESCE(e.account_id,0),COALESCE(e.actual_date::text,''),COALESCE(e.employee_no,''),COALESCE(e.provision,'{}'::jsonb),COALESCE(a.connection_key,'')`+
-		linked+` AND h.id=$5`, r.tenant, r.all, r.actor, r.org, id).Scan(&r.owner, &r.organization, &r.department, &r.revision, &r.stage, &r.profile, &r.approval, &r.appointments, &r.history, &r.departmentLabel, &r.supervisorLabel, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason, &r.employeeID, &r.accountID, &r.actualDate, &r.employeeNo, &r.provision, &r.connection)
+ COALESCE(e.id,0),COALESCE(e.account_id,0),COALESCE(e.actual_date::text,''),COALESCE(e.employee_no,''),COALESCE(e.provision,'{}'::jsonb),COALESCE(a.connection_key,''),`+obsoleteAccess+
+		linked+` AND h.id=$5`, r.tenant, r.all, r.actor, r.org, id).Scan(&r.owner, &r.organization, &r.department, &r.revision, &r.stage, &r.profile, &r.approval, &r.appointments, &r.history, &r.departmentLabel, &r.supervisorLabel, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason, &r.employeeID, &r.accountID, &r.actualDate, &r.employeeNo, &r.provision, &r.connection, &r.obsolete)
 	return r, readError(err)
 }
 func readError(err error) error {
@@ -189,6 +196,9 @@ func (p Plugin) create(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, er
 	if err = p.checkReferences(ctx, tx, profile); err != nil {
 		return c.Output{}, err
 	}
+	if err = p.validateCatalog(ctx, tx, profile, nil, "profile"); err != nil {
+		return c.Output{}, err
+	}
 	raw, err := json.Marshal(profile)
 	if err != nil {
 		return c.Output{}, err
@@ -200,7 +210,7 @@ func (p Plugin) create(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, er
 	return changed(row.ID, row.Revision, "hr.onboarding.created"), nil
 }
 func approvalChanged(a, b object) bool {
-	for _, k := range []string{"name", "departmentId", "job", "supervisorId", "employment", "plannedDate", "workplace", "probation", "contract", "note", "employer", "category"} {
+	for _, k := range []string{"name", "departmentId", "job", "jobId", "grade", "gradeId", "supervisorId", "employment", "plannedDate", "workplace", "probation", "contract", "note", "employer", "category"} {
 		if str(a, k) != str(b, k) || integer(a, k) != integer(b, k) {
 			return true
 		}
@@ -217,6 +227,9 @@ func (p Plugin) save(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, erro
 	if err = p.checkReferences(ctx, tx, profile); err != nil {
 		return c.Output{}, err
 	}
+	if err = p.validateCatalog(ctx, tx, profile, r.profile, "profile"); err != nil {
+		return c.Output{}, err
+	}
 	modified := approvalChanged(r.profile, profile)
 	detail := object{}
 	switch r.status() {
@@ -224,6 +237,15 @@ func (p Plugin) save(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, erro
 	case "confirmed":
 		if modified || str(r.profile, "employeeNo") != str(profile, "employeeNo") || str(r.profile, "mobile") != str(profile, "mobile") {
 			return c.Output{}, c.Invalid("hrImmutable", "profile", "")
+		}
+		// Until HR approves a contact replacement, the dossier is the live
+		// source. A correction here must invalidate outstanding self edits.
+		if c.Digest(contactProfile(r.profile)) != c.Digest(contactProfile(profile)) {
+			if _, err = tx.Exec(ctx, `UPDATE hr_employees SET contact_revision=contact_revision+1
+                WHERE tenant_id=$1 AND id=$2 AND onboarding_id=$3 AND contact_profile='{}'::jsonb`,
+				r.tenant, r.employeeID, r.id); err != nil {
+				return c.Output{}, err
+			}
 		}
 	case "ready":
 		if !modified && r.sameValues() {

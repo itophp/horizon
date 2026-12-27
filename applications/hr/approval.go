@@ -30,9 +30,34 @@ func (p Plugin) approvalEntries() []registry.Entry {
 		private(entry(releaseName, "Release an unclaimed approval submission", "write", changeInput(fields{"submissionKey": c.Text()}, "submissionKey"), ack(), c.Handler{ExecuteTx: p.release}, "hr.onboarding.released"), submitName),
 	}
 }
-func design(org, manager int64) (object, error) {
+
+func (p Plugin) template(ctx context.Context, in c.Input) (c.Output, error) {
+	d, err := p.approvalDesign(ctx, templateName, integer(in, "hrManagerId"), designJSON)
+	if err != nil {
+		return c.Output{}, err
+	}
+	return p.createApprovalTemplate(ctx, d, "hr.template.prepared")
+}
+
+func (p Plugin) approvalDesign(ctx context.Context, action string, manager int64, source []byte) (object, error) {
+	a, err := p.authorize(ctx, action)
+	if err != nil {
+		return nil, err
+	}
+	var org int64
+	err = p.Core.Pool.QueryRow(ctx, `SELECT id FROM identity_organizations WHERE tenant_id=$1 AND status='active' AND ($2::bigint=0 OR id=$2)`, a.tenant, a.org).Scan(&org)
+	if err != nil {
+		return nil, readError(err)
+	}
+	refs, err := p.Core.Identity.ReferenceOptions(ctx, "accounts", "", manager)
+	if err != nil {
+		return nil, err
+	}
+	if len(refs) != 1 {
+		return nil, c.Invalid("hrReference", "hrManagerId", "")
+	}
 	var d object
-	if err := json.Unmarshal(designJSON, &d); err != nil {
+	if err = json.Unmarshal(source, &d); err != nil {
 		return nil, err
 	}
 	d["organizationIds"] = []any{org}
@@ -41,33 +66,14 @@ func design(org, manager int64) (object, error) {
 	array(branch, "nodes")[1].(object)["accountId"] = manager
 	return d, nil
 }
-func (p Plugin) template(ctx context.Context, in c.Input) (c.Output, error) {
-	a, err := p.authorize(ctx, templateName)
-	if err != nil {
-		return c.Output{}, err
-	}
-	var org int64
-	err = p.Core.Pool.QueryRow(ctx, `SELECT id FROM identity_organizations WHERE tenant_id=$1 AND status='active' AND ($2::bigint=0 OR id=$2)`, a.tenant, a.org).Scan(&org)
-	if err != nil {
-		return c.Output{}, readError(err)
-	}
-	manager := integer(in, "hrManagerId")
-	refs, err := p.Core.Identity.ReferenceOptions(ctx, "accounts", "", manager)
-	if err != nil {
-		return c.Output{}, err
-	}
-	if len(refs) != 1 {
-		return c.Output{}, c.Invalid("hrReference", "hrManagerId", "")
-	}
-	d, err := design(org, manager)
-	if err != nil {
-		return c.Output{}, err
-	}
+
+func (p Plugin) createApprovalTemplate(ctx context.Context, d object, event string) (c.Output, error) {
 	data, err := p.child(ctx, "approval.template.create", c.Input{"design": d})
 	if err != nil {
 		return c.Output{}, err
 	}
-	return c.Output{Data: data, Events: []c.Event{{Type: "hr.template.prepared", AggregateType: "approval_template", AggregateID: templateCode, Payload: object{"templateCode": templateCode}}}}, nil
+	code := str(d, "templateCode")
+	return c.Output{Data: data, Events: []c.Event{{Type: event, AggregateType: "approval_template", AggregateID: code, Payload: object{"templateCode": code}}}}, nil
 }
 
 func (r record) values() object {
@@ -114,41 +120,8 @@ func (p Plugin) preview(ctx context.Context, in c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	catalog, err := p.invoke(ctx, "approval.template.available", c.Input{}, "")
+	binding, err := p.previewApproval(ctx, r, applicant, manager, r.values(), hiringRoute)
 	if err != nil {
-		return c.Output{}, err
-	}
-	var selected object
-	for _, raw := range array(catalog, "items") {
-		item := raw.(object)
-		if str(item, "templateCode") != templateCode {
-			continue
-		}
-		for _, opt := range array(item, "departments") {
-			if integer(opt.(object), "id") == applicant {
-				selected = item
-			}
-		}
-	}
-	if selected == nil {
-		return c.Output{}, c.Invalid("hrTemplateUnavailable", "applicantDepartmentId", "")
-	}
-	if selected["needsAccountLink"] == true {
-		return c.Output{}, c.Invalid("approvalIdentityPending", "applicantDepartmentId", "")
-	}
-	values := r.values()
-	choice := object{"nodeId": "hiringManager", "accountIds": []any{manager}}
-	draft, err := p.child(ctx, "approval.draft.save", c.Input{"templateCode": templateCode, "version": selected["version"], "values": values, "departmentId": applicant, "approverChoices": []any{choice}})
-	if err != nil {
-		return c.Output{}, err
-	}
-	binding, err := p.child(ctx, "approval.instance.preview", c.Input{"draftId": draft["draftId"], "expectedRevision": draft["revision"], "departmentId": applicant})
-	if err != nil {
-		return c.Output{}, err
-	}
-	binding["applicantId"] = r.actor
-	binding["values"] = values
-	if err = verifyRoute(binding, manager); err != nil {
 		return c.Output{}, err
 	}
 	data, err := p.child(ctx, storePreviewName, c.Input{"id": r.id, "revision": r.revision, "binding": binding})
@@ -158,13 +131,62 @@ func (p Plugin) preview(ctx context.Context, in c.Input) (c.Output, error) {
 	return changed(r.id, integer(data, "revision"), "hr.onboarding.previewed"), nil
 }
 
-func verifyRoute(binding object, manager int64) error {
-	invalid := c.Invalid("hrRouteChanged", "previewId", "")
+type approvalRoute struct {
+	code, firstNode string
+}
+
+var hiringRoute = approvalRoute{templateCode, "hiringManager"}
+
+func (p Plugin) previewApproval(ctx context.Context, r record, applicant, manager int64, values object, route approvalRoute) (object, error) {
+	catalog, err := p.invoke(ctx, "approval.template.available", c.Input{}, "")
+	if err != nil {
+		return nil, err
+	}
+	var selected object
+	for _, raw := range array(catalog, "items") {
+		item := raw.(object)
+		if str(item, "templateCode") != route.code {
+			continue
+		}
+		for _, opt := range array(item, "departments") {
+			if integer(opt.(object), "id") == applicant {
+				selected = item
+			}
+		}
+	}
+	if selected == nil {
+		if route == hiringRoute {
+			return nil, c.Invalid("hrTemplateUnavailable", "applicantDepartmentId", "")
+		}
+		return nil, c.Invalid("hrLifeTemplateUnavailable", "applicantDepartmentId", "")
+	}
+	if selected["needsAccountLink"] == true {
+		return nil, c.Invalid("approvalIdentityPending", "applicantDepartmentId", "")
+	}
+	choice := object{"nodeId": route.firstNode, "accountIds": []any{manager}}
+	draft, err := p.child(ctx, "approval.draft.save", c.Input{"templateCode": route.code, "version": selected["version"], "values": values, "departmentId": applicant, "approverChoices": []any{choice}})
+	if err != nil {
+		return nil, err
+	}
+	binding, err := p.child(ctx, "approval.instance.preview", c.Input{"draftId": draft["draftId"], "expectedRevision": draft["revision"], "departmentId": applicant})
+	if err != nil {
+		return nil, err
+	}
+	binding["applicantId"] = r.actor
+	binding["values"] = values
+	return binding, route.verify(binding, manager)
+}
+
+func (route approvalRoute) verify(binding object, manager int64) error {
+	invalid := c.Invalid("hrLifeRouteChanged", "previewId", "")
+	if route == hiringRoute {
+		invalid = c.Invalid("hrRouteChanged", "previewId", "")
+	}
 	nodes := array(binding, "nodes")
-	if str(binding, "templateCode") != templateCode || len(nodes) != 2 || len(array(binding, "ccAccountIds")) != 0 {
+	if str(binding, "templateCode") != route.code || len(nodes) != 2 || len(array(binding, "ccAccountIds")) != 0 {
 		return invalid
 	}
-	for i, key := range []string{"hiringManager", "hrManager"} {
+	for i, key := range []string{route.firstNode, "hrManager"} {
 		node, ok := nodes[i].(object)
 		if !ok || str(node, "nodeId") != key {
 			return invalid
@@ -200,7 +222,7 @@ func (p Plugin) reserve(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, e
 	if err != nil {
 		return c.Output{}, err
 	}
-	if err = verifyRoute(r.approval, manager); err != nil {
+	if err = hiringRoute.verify(r.approval, manager); err != nil {
 		return c.Output{}, err
 	}
 	if err = p.checkReferences(ctx, tx, r.profile); err != nil {
@@ -215,8 +237,11 @@ func (p Plugin) reserve(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, e
 	return r.store(ctx, tx, "hr.onboarding.reserved", object{"previewId": r.approval["previewId"]})
 }
 func (r record) sameValues() bool {
+	return r.matchesApproval(r.values())
+}
+func (r record) matchesApproval(values object) bool {
 	v, ok := r.approval["values"].(object)
-	return ok && c.Digest(v) == c.Digest(r.values())
+	return ok && c.Digest(v) == c.Digest(values)
 }
 
 func (p Plugin) submit(ctx context.Context, in c.Input) (c.Output, error) {
@@ -224,23 +249,31 @@ func (p Plugin) submit(ctx context.Context, in c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	key := gateway.ChildKey(ctx, "approval.instance.submit")
-	reserved, err := p.child(ctx, reserveName, c.Input{"id": r.id, "revision": in["revision"], "previewId": in["previewId"], "submissionKey": key})
+	rev, err := p.submitApproval(ctx, in, r, reserveName, releaseName)
 	if err != nil {
 		return c.Output{}, err
+	}
+	return changed(r.id, rev, "hr.onboarding.submissionChecked"), nil
+}
+
+func (p Plugin) submitApproval(ctx context.Context, in c.Input, r record, reserveAction, releaseAction string) (int64, error) {
+	key := gateway.ChildKey(ctx, "approval.instance.submit")
+	reserved, err := p.child(ctx, reserveAction, c.Input{"id": r.id, "revision": in["revision"], "previewId": in["previewId"], "submissionKey": key})
+	if err != nil {
+		return 0, err
 	}
 	rev := integer(reserved, "revision")
 	_, err = p.child(ctx, "approval.instance.submit", c.Input{"draftId": r.approval["draftId"], "expectedRevision": r.approval["expectedRevision"], "previewId": in["previewId"]})
 	if err != nil {
 		// A durable claim can already exist even if the caller timed out.
 		// Only the absence of a claim permits editing, never a blind resubmission.
-		_, releaseErr := p.child(context.WithoutCancel(ctx), releaseName, c.Input{"id": r.id, "revision": rev, "submissionKey": key})
+		_, releaseErr := p.child(context.WithoutCancel(ctx), releaseAction, c.Input{"id": r.id, "revision": rev, "submissionKey": key})
 		if releaseErr != nil {
-			return c.Output{}, errors.Join(err, releaseErr)
+			return 0, errors.Join(err, releaseErr)
 		}
-		return c.Output{}, err
+		return 0, err
 	}
-	return changed(r.id, rev, "hr.onboarding.submissionChecked"), nil
+	return rev, nil
 }
 
 func (p Plugin) release(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
@@ -248,18 +281,25 @@ func (p Plugin) release(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, e
 	if err != nil {
 		return c.Output{}, err
 	}
-	if r.stage != "submitted" || r.actor != integer(r.approval, "applicantId") || r.approval["submissionKey"] != in["submissionKey"] {
-		return c.Output{}, c.Problem("conflict")
-	}
-	var exists bool
-	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM approval_submissions WHERE tenant_id=$1 AND request_id=$2)`, r.tenant, in["submissionKey"]).Scan(&exists); err != nil {
+	if err = r.checkUnclaimed(ctx, tx, in); err != nil {
 		return c.Output{}, err
-	}
-	if exists {
-		return c.Output{}, c.Invalid("hrCheckReceipt", "id", "")
 	}
 	detail := object{"previousApproval": r.publicApproval()}
 	r.stage = "draft"
 	r.approval = object{}
 	return r.store(ctx, tx, "hr.onboarding.released", detail)
+}
+
+func (r record) checkUnclaimed(ctx context.Context, tx pgx.Tx, in c.Input) error {
+	if r.stage != "submitted" || r.actor != integer(r.approval, "applicantId") || r.approval["submissionKey"] != in["submissionKey"] {
+		return c.Problem("conflict")
+	}
+	var exists bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM approval_submissions WHERE tenant_id=$1 AND request_id=$2)`, r.tenant, in["submissionKey"]).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return c.Invalid("hrCheckReceipt", "id", "")
+	}
+	return nil
 }
