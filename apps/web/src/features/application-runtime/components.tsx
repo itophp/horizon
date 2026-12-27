@@ -232,7 +232,9 @@ for (const [name, render] of Object.entries({
   time: PreciseControl,
   datetime: PreciseControl,
   multiselect: MultiControl,
-  subtable: SubtableControl,
+  subtable: (props: ControlProps) => (
+    <SubtableControl {...props} Control={RegisteredControl} />
+  ),
   file: FileControl,
   switch: BooleanControl,
   text: TextControl,

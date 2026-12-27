@@ -8,7 +8,7 @@ import {
   type RuntimeDefinitionImpact,
 } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { runtimeRead } from "@/lib/capabilities";
 import {
   Collapsible,

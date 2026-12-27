@@ -55,14 +55,7 @@ func (m *Module) activePage(ctx context.Context, p *identity.Principal, in contr
 }
 
 func (m *Module) activePageWith(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (ar.ApplicationV2, ar.PageV2, error) {
-	apps := m.contributions()
-	var loadErr error
-	if q != nil {
-		apps, loadErr = m.publishedCatalogWith(ctx, q, p.TenantID)
-	}
-	if loadErr != nil {
-		return ar.ApplicationV2{}, ar.PageV2{}, loadErr
-	}
+	var apps []catalogApplication
 	if preview, ok := in["previewVersion"].(string); ok && preview != "" {
 		if !p.CanPermanent(proposalAuthority) {
 			return ar.ApplicationV2{}, ar.PageV2{}, contracts.Problem("forbidden")
@@ -81,18 +74,30 @@ func (m *Module) activePageWith(ctx context.Context, q *dbgen.Queries, p *identi
 		if !m.hasDefinitionSource(candidate) {
 			return candidate, ar.PageV2{}, contracts.Problem("unavailable")
 		}
-		apps = []ar.ApplicationV2{candidate}
+		install, err := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: candidate.Source})
+		_, stateErr := q.RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: candidate.ID})
+		// A preview requires an enabled installation and a state record but
+		// can target a disabled app or a different package version.
+		apps = []catalogApplication{{app: candidate, installed: err == nil && install.Status == "enabled", enabled: stateErr == nil}}
+	} else if q != nil {
+		id, _ := in["applicationId"].(string)
+		var err error
+		apps, err = m.readCatalog(ctx, q, p.TenantID, id)
+		if err != nil {
+			return ar.ApplicationV2{}, ar.PageV2{}, err
+		}
+	} else {
+		for _, app := range m.contributions() {
+			apps = append(apps, catalogApplication{app: app, installed: true, enabled: true})
+		}
 	}
-	for _, app := range apps {
+	for _, row := range apps {
+		app := row.app
 		if app.ID != in["applicationId"] || !canOpenRuntime(p, app.Permission) {
 			continue
 		}
-		if q != nil {
-			install, err := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: app.Source})
-			state, se := q.RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: app.ID})
-			if err != nil || se != nil || install.Status != "enabled" || (install.Version != app.PluginVersion && in["previewVersion"] == nil) || (!state.Enabled && in["previewVersion"] == nil) {
-				return app, ar.PageV2{}, contracts.Problem("unavailable")
-			}
+		if !row.installed || !row.enabled {
+			return app, ar.PageV2{}, contracts.Problem("unavailable")
 		}
 		if v, ok := in["metadataVersion"].(string); ok && v != "" && v != app.MetadataVersion {
 			return app, ar.PageV2{}, contracts.Problem("conflict")
@@ -553,11 +558,12 @@ func (m *Module) ValidateInvocation(ctx context.Context, ref *contracts.RuntimeR
 	if err != nil {
 		return err
 	}
-	apps, loadErr := m.publishedCatalogWith(ctx, q, p.TenantID)
-	if loadErr != nil {
-		return loadErr
+	rows, err := m.readCatalog(ctx, q, p.TenantID, ref.ApplicationID)
+	if err != nil {
+		return err
 	}
-	for _, app := range apps {
+	for _, row := range rows {
+		app := row.app
 		if (ref.ApplicationVersion != "" && app.ApplicationVersion != ref.ApplicationVersion) || (ref.DefinitionDigest != "" && app.DefinitionDigest != ref.DefinitionDigest) {
 			continue
 		}
@@ -567,12 +573,10 @@ func (m *Module) ValidateInvocation(ctx context.Context, ref *contracts.RuntimeR
 		if app.Protocol == nil {
 			continue
 		}
-		installed, e := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: app.Source})
-		if e != nil || installed.Status != "enabled" || installed.Version != app.PluginVersion || installed.Revision != ref.InstallationRevision {
+		if !row.installed || app.InstallationRevision != ref.InstallationRevision {
 			return contracts.Problem("conflict")
 		}
-		state, e := q.RuntimeApplication(ctx, dbgen.RuntimeApplicationParams{TenantID: p.TenantID, ApplicationID: app.ID})
-		if e != nil || !state.Enabled {
+		if !row.enabled {
 			return contracts.Problem("unavailable")
 		}
 		if ref.CatalogRevision > 0 && app.CatalogRevision != ref.CatalogRevision {

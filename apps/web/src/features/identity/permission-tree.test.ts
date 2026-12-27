@@ -205,7 +205,7 @@ describe("permission tree structure", () => {
   };
 
   it("lists framework applications first and business applications by label", () => {
-    // "Mail" < "Projects" < "Workflow example test" in English.
+    // "Personal mail" < "Projects" < "Workflow example test" in English.
     expect(tree.map((item) => item.id)).toEqual([
       ...FRAMEWORK_APPLICATIONS,
       "mail",

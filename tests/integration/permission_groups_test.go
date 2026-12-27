@@ -89,7 +89,7 @@ var permissionGroups = map[string][]string{
 	"knowledge:update":        {"knowledge.update"},
 	"mail:configure":          {"mail.mailbox.connection.test", "mail.mailbox.credential.replace", "mail.mailbox.disable", "mail.mailbox.enable", "mail.mailbox.get", "mail.mailbox.list", "mail.mailbox.onboard", "mail.mailbox.update"},
 	"mail:read":               {"mail.attachment.read", "mail.delivery.list", "mail.inbox.recommend", "mail.message.analyze", "mail.message.flag.update", "mail.message.get", "mail.message.list", "mail.message.translate", "mail.message.unread.count"},
-	"mail:send":               {"mail.delivery.cancel", "mail.delivery.retry", "mail.message.send", "mail.message.suggest-draft"},
+	"mail:send":               {"mail.attachment.upload", "mail.delivery.cancel", "mail.delivery.retry", "mail.message.send", "mail.message.suggest-draft"},
 	"mail:sync":               {"mail.inbox.imap.sync", "mail.inbox.sync", "mail.outbound.process"},
 	"mcp:revoke":              {"mcp.audit.list", "mcp.token.admin_revoke", "mcp.token.revoke", "mcp.token.rotate"},
 	"memory:collect":          {"memory.activity.collect"},

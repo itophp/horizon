@@ -154,6 +154,8 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 	}
 	memoryModule.AttachGateway(dispatcher)
 	navigationModule.AttachGateway(dispatcher)
+	assistantService := assistantservice.New(core)
+	navigationModule.GenerateProposal = assistantService.ProposeHome
 	if err := orchestrator.Attach(dispatcher, catalog); err != nil {
 		panic(fmt.Sprintf("invalid workflow definitions: %v", err))
 	}
@@ -202,9 +204,9 @@ func mountGovernance(mux goahttp.Muxer, core *governance.Core, registration app.
 
 	capabilityhttp.Mount(mux, capabilityhttp.New(gencapability.NewEndpoints(newCapability(dispatcher, catalog)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
 	aihttp.Mount(mux, aihttp.New(genai.NewEndpoints(newAI(agentService)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
-	assistanthttp.Mount(mux, assistanthttp.New(genassistant.NewEndpoints(newAssistant(assistantservice.New(core), agentService, dispatcher)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
+	assistanthttp.Mount(mux, assistanthttp.New(genassistant.NewEndpoints(newAssistant(assistantService, agentService, dispatcher)), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, onError, formatProblem))
 
-	workers := append(app.PlatformWorkers(core), registration.Workers...)
+	workers := append(app.PlatformWorkers(core, hub), registration.Workers...)
 	var once sync.Once
 	return func(ctx context.Context) {
 		once.Do(func() {

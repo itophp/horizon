@@ -9,6 +9,7 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 )
 
 func TestNavigationVersionsPreserveManagementGrant(t *testing.T) {
@@ -31,7 +32,7 @@ func TestNavigationVersionsPreserveManagementGrant(t *testing.T) {
 
 func TestReadBootstrapProjectsTheNavigationContract(t *testing.T) {
 	m := New(nil)
-	m.AttachRuntimeNavigation(func(_ context.Context, p *identity.Principal) (Bootstrap, error) {
+	m.AttachRuntimeNavigation(func(_ context.Context, p *identity.Principal, _ dbgen.DBTX) (Bootstrap, error) {
 		if p.TenantID != "current" {
 			t.Fatalf("unexpected trusted tenant: %q", p.TenantID)
 		}

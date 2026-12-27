@@ -190,6 +190,15 @@ SELECT n.id,n.payload,n.read_at,n.created_at FROM gov_notifications n WHERE n.te
     OR (n.department_id IS NULL AND sqlc.arg(tenant_base)::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))
 AND (COALESCE(n.payload->>'event','') <> 'requested' OR sqlc.arg(can_review)::boolean) ORDER BY n.id DESC LIMIT 500;
 
+-- Count the same window as GovInbox. The in-app and unread filters are
+-- applied after LIMIT, just as they are for the recipient's message list.
+-- name: GovInboxUnreadCount :one
+SELECT count(*)::bigint FROM (
+ SELECT n.read_at,n.payload FROM gov_notifications n WHERE n.tenant_id=$1 AND n.recipient_id=$2 AND (n.department_id = sqlc.arg(department_id)::bigint
+    OR (n.department_id IS NULL AND sqlc.arg(tenant_base)::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))
+AND (COALESCE(n.payload->>'event','') <> 'requested' OR sqlc.arg(can_review)::boolean) ORDER BY n.id DESC LIMIT 500
+) AS inbox WHERE inbox.read_at IS NULL AND inbox.payload->'inApp'='true'::jsonb;
+
 -- name: GovReadNotification :one
 UPDATE gov_notifications n SET read_at=now() WHERE n.tenant_id=$1 AND n.id=$2 AND n.recipient_id=$3 AND (n.department_id = sqlc.arg(department_id)::bigint
     OR (n.department_id IS NULL AND sqlc.arg(tenant_base)::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))

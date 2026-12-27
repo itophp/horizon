@@ -16,6 +16,7 @@ import (
 
 	"github.com/cloudwego/eino/components/tool"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/time/rate"
 
 	"horizon/deployment"
 	"horizon/foundation/ai/configuration"
@@ -33,6 +34,21 @@ import (
 	"horizon/foundation/system/identity"
 )
 
+// Catalog parity sends many requests through one token. Pace the client at
+// the real 120/minute limit, allowing headroom in the server's 30-call burst
+// for transport timing. Never retry a rejection or change the server limits.
+type channelTransport struct {
+	workflowBearer
+	pace *rate.Limiter
+}
+
+func (c channelTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if err := c.pace.Wait(r.Context()); err != nil {
+		return nil, err
+	}
+	return c.workflowBearer.RoundTrip(r)
+}
+
 func connectMCP(t *testing.T, handler http.Handler, actor iamClient) *sdk.ClientSession {
 	t.Helper()
 	token := decodeData[businessmcp.MCPTokenCreated](t, actor.invoke(t, "mcp.token.create", map[string]any{
@@ -40,8 +56,9 @@ func connectMCP(t *testing.T, handler http.Handler, actor iamClient) *sdk.Client
 	}, true))
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
+	transport := channelTransport{workflowBearer{token: token.Secret}, rate.NewLimiter(2, 28)}
 	client, err := sdk.NewClient(&sdk.Implementation{Name: "channel-test", Version: "1"}, nil).Connect(t.Context(),
-		&sdk.StreamableClientTransport{Endpoint: server.URL + "/mcp", HTTPClient: &http.Client{Transport: workflowBearer{token: token.Secret}, Timeout: 30 * time.Second}, DisableStandaloneSSE: true, MaxRetries: -1}, nil)
+		&sdk.StreamableClientTransport{Endpoint: server.URL + "/mcp", HTTPClient: &http.Client{Transport: transport, Timeout: 30 * time.Second}, DisableStandaloneSSE: true, MaxRetries: -1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,8 +151,15 @@ func (evidence channelEvidence) channelCatalog(t *testing.T, ctx context.Context
 			t.Errorf("not a tenant-admin action: %s", d.Key())
 		}
 		refs = append(refs, d.Key())
+		if d.Name == "navigation.menu.order" {
+			if d.Version != "2.0.0" || !p.Can(d.Name) || versions[d.Name] != "1.0.0" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) {
+				t.Errorf("unexpected tenant menu edit policy: %s %s", d.Key(), versions[d.Name])
+			}
+			refs = append(refs, "navigation.menu.order@1.0.0")
+			continue
+		}
 		if d.Name == "navigation.menu.read" {
-			if d.Version != "2.0.0" || !d.AllowsOrigin(contracts.OriginHumanUI) || d.AllowsOrigin(contracts.OriginAgent) ||
+			if d.Version != "3.0.0" || !d.AllowsOrigin(contracts.OriginHumanUI) || d.AllowsOrigin(contracts.OriginAgent) ||
 				(p.Can(d.Name) && versions[d.Name] != "1.0.0") || (!p.Can(d.Name) && versions[d.Name] != "") {
 				t.Errorf("bootstrap shadowed the authorized menu: %s %s", d.Key(), versions[d.Name])
 			}
@@ -143,6 +167,8 @@ func (evidence channelEvidence) channelCatalog(t *testing.T, ctx context.Context
 		}
 		if !d.AllowsOrigin(contracts.OriginAgent) {
 			browserOnly := []string{
+				"navigation.menu.visit",
+				"navigation.home.read", "navigation.home.save", "navigation.home.widget", "navigation.home.propose",
 				"ai.task.choose", "ai.task.cancel", "ai.team.get", "ai.team.cancel",
 				"ai.job.start", "ai.job.get", "ai.job.list", "ai.job.cancel", "ai.job.retry",
 			}
@@ -337,7 +363,7 @@ func TestCapabilityChannelParity(t *testing.T) {
 			"application.runtime.definition.baselines": project,
 			"mcp.capability.list":                      {}, "file.list.read": {}, "file.drivers.read": {},
 			"notification.audience.read": {}, "notification.delivery.read": {},
-			"notification.inbox.read": {}, "notification.sent.read": {}, "knowledge.list": {},
+			"notification.inbox.read": {}, "notification.inbox.unread.count": {}, "notification.sent.read": {}, "knowledge.list": {},
 		} {
 			result := invokeCapability(t, owner, name, map[string]any{"input": input})
 			if result.Status != "succeeded" {

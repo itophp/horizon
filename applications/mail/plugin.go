@@ -17,7 +17,11 @@ var manifestYAML []byte
 
 // Plugin contributes the mail module to the builtin plugin catalog. Permission
 // metadata and the mail_attachment file purpose are declarative manifest data.
-type Plugin struct{ Module *Module }
+type Plugin struct {
+	Module *Module
+	// LegacyOwner is supplied by the deployment for the one-time binding migration.
+	LegacyOwner *Application
+}
 
 func (p Plugin) Manifest() plugin.Manifest {
 	manifest, err := plugin.ParseManifest(manifestYAML)
@@ -54,7 +58,7 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 // supervision with the gateway attached.
 func (p Plugin) Workers() []app.Worker {
 	return []app.Worker{func(ctx context.Context, gw *gateway.Gateway, _ *harness.Service) {
-		Run(ctx, p.Module.Pool, gw)
+		Run(ctx, p.Module.Pool, gw, p.Module.applications...)
 	}}
 }
 

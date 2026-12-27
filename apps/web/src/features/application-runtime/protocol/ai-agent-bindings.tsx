@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loading } from "@/features/identity/shared";
+import { Loading } from "@/components/shared/feedback";
 import { useSession } from "@/features/identity/auth";
 import { useAiKey } from "@/features/ai/shared";
 import { runtimeRead } from "@/lib/capabilities";

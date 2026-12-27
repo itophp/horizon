@@ -115,6 +115,9 @@
   "memory_event_inbox": {
     "label": "Memory event processing"
   },
+  "memory_projection": {
+    "label": "Pending memory projections"
+  },
   "memory_item": {
     "label": "Memory",
     "states": {
@@ -417,6 +420,15 @@
   "runtime_menu_order": {
     "label": "Menu order"
   },
+  "runtime_menu_placement": {
+    "label": "Menu placement"
+  },
+  "runtime_menu_visit": {
+    "label": "Personal menu visits"
+  },
+  "runtime_home_layout": {
+    "label": "Personal home layout"
+  },
   "runtime_table_column_revision": {
     "label": "Runtime table column revision"
   },
@@ -454,5 +466,17 @@
       "failed": "Failed",
       "skipped": "Skipped"
     }
+  },
+  "mail_mailbox_member": {
+    "label": "Mailbox member"
+  },
+  "mail_message_read": {
+    "label": "Email read receipt"
+  },
+  "mail_application_binding": {
+    "label": "Application mailbox binding"
+  },
+  "mail_application_upload": {
+    "label": "Application email attachment upload"
   }
 }

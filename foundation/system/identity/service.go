@@ -35,6 +35,7 @@ type Service struct {
 	pluginPermissionDeclarations    []plugin.Permission
 	pluginConfigured                bool
 	capabilityPermissions           []*genidentity.PermissionDefinition
+	catalogCodes                    []string
 	capabilityDefinitions           []contracts.Definition
 	explicitGrants                  map[string]bool
 	platformOperators               map[string]bool
@@ -153,33 +154,26 @@ func (s *Service) Authenticate(ctx context.Context, raw string) (*Principal, err
 	if len(raw) != 64 {
 		return nil, problem("unauthenticated")
 	}
-	session, err := s.repo.session(ctx, tokenHash(raw))
+	hash := tokenHash(raw)
+	session, err := s.repo.session(ctx, hash)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return s.authenticateUnscopedLogin(ctx, tokenHash(raw))
+		return s.authenticateUnscopedLogin(ctx, hash)
 	}
 	if err != nil {
 		return nil, safe(err)
 	}
-	account, err := s.repo.authorityAccount(ctx, session.TenantID, session.AccountID)
-	if err != nil {
-		return nil, safe(err)
-	}
-	account = accountForTenantContext(account)
-	timing, err := s.repo.q.GovSessionTiming(ctx, tokenHash(raw))
-	if err != nil {
-		return nil, safe(err)
-	}
+	account := sessionAccount(session)
 	check := &Principal{Account: account, TenantID: session.TenantID}
-	if err = s.sessionPolicy(ctx, check, timing.CreatedAt.Time, timing.ExpiresAt.Time, timing.LastSeenAt.Time); err != nil {
+	if err = s.sessionPolicy(ctx, check, session.SessionStart.Time, session.ExpiresAt.Time, session.LastSeenAt.Time); err != nil {
 		var expired *genidentity.IAMProblem
 		if errors.As(err, &expired) && expired.Code == "unauthenticated" {
-			if e := s.repo.deleteSession(ctx, tokenHash(raw)); e != nil {
+			if e := s.repo.deleteSession(ctx, hash); e != nil {
 				return nil, safe(e)
 			}
 		}
 		return nil, err
 	}
-	if err = s.repo.q.GovTouchSession(ctx, tokenHash(raw)); err != nil {
+	if err = s.repo.q.GovTouchSession(ctx, hash); err != nil {
 		return nil, safe(err)
 	}
 	p, err := s.newWorkPrincipal(ctx, account, session.TenantID, session.PrincipalID, session.LoginAccountID, session.MembershipID, session.IdentityBindingID)
@@ -193,7 +187,7 @@ func (s *Service) Authenticate(ctx context.Context, raw string) (*Principal, err
 		return nil, safe(err)
 	}
 	p.CSRF = session.CsrfToken
-	p.TokenHash = tokenHash(raw)
+	p.TokenHash = hash
 	return p, nil
 }
 func CSRFMatches(p *Principal, value string) bool {
@@ -203,11 +197,12 @@ func profile(p *Principal) *genidentity.SessionProfile {
 	if p.IsUnscopedLogin() {
 		return &genidentity.SessionProfile{CsrfToken: p.CSRF, Permissions: []string{}}
 	}
-	version := authorizationVersion(p)
+	permissions := p.Effective()
+	version := versionForPermissions(p, permissions)
 	account := &genidentity.SessionAccount{
 		ID: p.Account.ID, Username: p.Account.Username, Status: p.Account.Status, IsAdmin: p.Account.IsAdmin,
 	}
-	result := &genidentity.SessionProfile{AuthorizationVersion: &version, Account: account, CsrfToken: p.CSRF, Permissions: p.Effective(), TenantID: p.TenantID}
+	result := &genidentity.SessionProfile{AuthorizationVersion: &version, Account: account, CsrfToken: p.CSRF, Permissions: permissions, TenantID: p.TenantID}
 	if p.IdentityBindingID != "" {
 		result.IdentityBindingID = &p.IdentityBindingID
 	}

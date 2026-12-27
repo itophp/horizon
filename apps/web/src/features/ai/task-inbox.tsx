@@ -18,10 +18,17 @@ import { aiContinueAfterApprovals } from "@/api/generated/baseline";
 import type { AiTaskGetOutput } from "@/api/generated/capability-ai-config";
 import { ApiError } from "@/api/client/request";
 import { PageHeading } from "@/components/shared/page-heading";
+import { PageControls } from "@/components/shared/page-controls";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  isTransientQueryError,
+  pollingInterval,
+  readQueryData,
+} from "@/lib/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import {
   aiTaskCancel,
   aiTaskChoose,
@@ -38,8 +45,8 @@ const TaskTarget = lazy(() =>
 type Task = AiTaskGetOutput;
 type Item = Task["items"][number];
 
-export function useTaskDetail(id?: number, ref?: string) {
-  const active = useWorkspaceActive();
+export function useTaskDetail(id?: number, ref?: string, visible = true) {
+  const active = useWorkspaceActive() && visible;
   return useQuery({
     queryKey: useAiKey("handoffs", "detail", id ?? ref ?? ""),
     queryFn: async ({ signal }) =>
@@ -51,7 +58,7 @@ export function useTaskDetail(id?: number, ref?: string) {
       active &&
       (query.state.data?.status === "waiting" ||
         query.state.data?.status === "running")
-        ? 5000
+        ? pollingInterval(query.state.error, 5000)
         : false,
   });
 }
@@ -370,82 +377,104 @@ function TaskQueue() {
   const [cursors, setCursors] = useState<number[]>([]);
   const [selected, setSelected] = useState<number>();
   const beforeId = cursors.at(-1);
+  const [loadingRows, setLoadingRows] = useState(4);
   const list = useQuery({
     queryKey: useAiKey("handoffs", "list", beforeId ?? 0),
-    queryFn: async ({ signal }) =>
-      (await aiTaskList({ beforeId, limit: 20 }, signal)).data,
+    queryFn: ({ client, queryKey, signal }) =>
+      readQueryData(
+        client,
+        queryKey,
+        signal,
+        async () => (await aiTaskList({ beforeId, limit: 20 }, signal)).data,
+      ),
     retry: false,
     gcTime: 0,
     enabled: active,
-    refetchInterval: active ? 10000 : false,
+    refetchInterval: ({ state }) => pollingInterval(state.error, 10000),
   });
-  if (list.isPending) return <Loading />;
-  if (list.error)
-    return (
-      <ErrorBanner error={list.error} onRetry={() => void list.refetch()} />
-    );
-  const { items, nextBeforeId } = list.data;
-  const id = selected ?? items[0]?.runId;
+  const page =
+    !list.error || isTransientQueryError(list.error) ? list.data : undefined;
+  const items = page?.items ?? [];
+  const next = page?.nextBeforeId;
+  const id = list.error
+    ? undefined
+    : (items.find((task) => task.runId === selected)?.runId ?? items[0]?.runId);
+  function changePage(values: number[]) {
+    setLoadingRows(items.length || 4);
+    setSelected(undefined);
+    setCursors(values);
+  }
   return (
     <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(15rem,2fr)_minmax(0,3fr)]">
       <div className="grid min-w-0 gap-2">
-        {items.length === 0 && (
+        {list.isPending && (
+          <span className="sr-only" role="status">
+            {t("admin:feedback.loading")}
+          </span>
+        )}
+        {list.error && (
+          <ErrorBanner
+            error={list.error}
+            onRetry={
+              list.isFetching
+                ? undefined
+                : () => void list.refetch({ cancelRefetch: false })
+            }
+          />
+        )}
+        {list.isSuccess && page?.items.length === 0 && (
           <p className="text-muted-foreground">{t("handoff.empty")}</p>
         )}
-        {items.map((task) => (
-          <Button
-            key={task.runId}
-            type="button"
-            variant={id === task.runId ? "secondary" : "outline"}
-            aria-pressed={id === task.runId}
-            className="h-auto min-w-0 justify-between py-3 text-left whitespace-normal"
-            onClick={() => setSelected(task.runId)}
-          >
-            <span className="grid min-w-0 gap-1">
-              <span>
-                {t("handoff.rowTitle", {
-                  kind: task.items[0]
-                    ? t(`handoff.kind.${task.items[0].kind}`)
-                    : t("handoff.followup"),
-                  id: task.runId,
-                })}
-              </span>
-              <span className="text-xs font-normal text-muted-foreground">
-                {formatMoment(i18n.language, task.createdAt)}
-              </span>
-            </span>
-            <Badge variant="outline">{t(`handoff.state.${task.status}`)}</Badge>
-          </Button>
-        ))}
-        <div className="flex flex-wrap gap-2">
-          {beforeId && (
+        <div aria-busy={list.isPending} className="grid min-w-0 gap-2">
+          {list.isPending &&
+            Array.from({ length: loadingRows }, (_, i) => (
+              <Skeleton key={i} className="h-17" />
+            ))}
+          {items.map((task) => (
             <Button
+              key={task.runId}
               type="button"
-              variant="outline"
-              onClick={() => {
-                setCursors(cursors.slice(0, -1));
-                setSelected(undefined);
-              }}
+              variant={id === task.runId ? "secondary" : "outline"}
+              aria-pressed={id === task.runId}
+              disabled={!!list.error}
+              className="h-auto min-w-0 justify-between py-3 text-left whitespace-normal"
+              onClick={() => setSelected(task.runId)}
             >
-              <ArrowLeft aria-hidden />
-              {t("handoff.previous")}
+              <span className="grid min-w-0 gap-1">
+                <span>
+                  {t("handoff.rowTitle", {
+                    kind: task.items[0]
+                      ? t(`handoff.kind.${task.items[0].kind}`)
+                      : t("handoff.followup"),
+                    id: task.runId,
+                  })}
+                </span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {formatMoment(i18n.language, task.createdAt)}
+                </span>
+              </span>
+              <Badge variant="outline">
+                {t(`handoff.state.${task.status}`)}
+              </Badge>
             </Button>
-          )}
-          {nextBeforeId && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setCursors([...cursors, nextBeforeId]);
-                setSelected(undefined);
-              }}
-            >
-              {t("handoff.next")}
-              <ArrowRight aria-hidden />
-            </Button>
-          )}
+          ))}
         </div>
+        <PageControls
+          previous={{
+            label: t("handoff.previous"),
+            disabled: !beforeId || list.isPending,
+            onClick: () => changePage(cursors.slice(0, -1)),
+          }}
+          next={{
+            label: t("handoff.next"),
+            disabled: !next || !!list.error,
+            onClick: () => {
+              if (next) changePage([...cursors, next]);
+            },
+          }}
+        />
       </div>
+      {list.isPending && <Skeleton className="h-48" />}
       {id && <TaskDetail key={id} id={id} />}
     </div>
   );

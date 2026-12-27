@@ -31,6 +31,7 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: files.WithContentPaging(s.attachmentDefinition()), Handler: contracts.Handler{Execute: s.readAttachment}},
 		{Definition: s.messageDefinition(), Handler: contracts.Handler{Execute: s.readMessage}},
 		{Definition: s.inboxDefinition(), Handler: contracts.Handler{Execute: s.readInbox}},
+		{Definition: s.unreadDefinition(), Handler: contracts.Handler{Execute: s.readUnreadCount}},
 		{Definition: s.markReadDefinition(), Handler: contracts.Handler{Execute: s.markRead}},
 		{Definition: s.deliveriesDefinition(), Handler: contracts.Handler{Execute: s.readDeliveries}},
 		{Definition: s.retryDefinition(), Handler: contracts.Handler{Execute: s.retryDelivery}},
@@ -189,6 +190,18 @@ func (s *Service) inboxDefinition() contracts.Definition {
 		Executor: "go:notification.inbox", Tags: []string{"notification", "read", "agent"},
 		Input:  contracts.Object(map[string]*contracts.Schema{}),
 		Output: &contracts.Schema{Type: "array", Items: messageSchema()},
+	}
+}
+
+func (s *Service) unreadDefinition() contracts.Definition {
+	return contracts.Definition{Layer: contracts.LayerAtomic,
+		Name: "notification.inbox.unread.count", Version: version, Title: "Count unread inbox messages",
+		Description: "Count unread in-app messages in the caller's current inbox window.",
+		Domain:      "notification", Entity: "notification",
+		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
+		Executor: "go:notification.inbox.unread.count", Tags: []string{"notification", "read", "agent"},
+		Input:  contracts.Object(map[string]*contracts.Schema{}),
+		Output: contracts.Object(map[string]*contracts.Schema{"count": contracts.Int(0, 500)}, "count"),
 	}
 }
 

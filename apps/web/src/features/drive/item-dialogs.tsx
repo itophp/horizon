@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import {
   driveFileMove,
   driveFileRename,

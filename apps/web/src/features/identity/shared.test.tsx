@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { it, expect, vi } from "vitest";
-import { DataTable, ErrorBanner, type AdminColumn } from "./shared";
+import { DataTable, ErrorBanner, ListSearch, type AdminColumn } from "./shared";
 import { validateInput } from "@/features/application-runtime/expression";
 import { runtimeRead } from "@/lib/capabilities";
 import { changeLanguage } from "@/i18n";
@@ -111,4 +111,85 @@ it("preserves an open row action when query consumers rerender columns", async (
   expect(screen.getByRole("menu")).toBeVisible();
   rerender(<DataTable rows={[...rows]} columns={columns()} />);
   expect(screen.getByRole("menu")).toBeVisible();
+});
+
+it("keeps the table header and hides actions and selection while replacing rows", async () => {
+  await changeLanguage("en");
+  const select = vi.fn();
+  const open = vi.fn();
+  const cell = vi.fn(() => <ActionProbe />);
+  const rows = [{ id: 4 }, { id: 5 }];
+  const table = (loading: boolean, data = rows) => (
+    <DataTable
+      rows={data}
+      columns={[{ id: "actions", header: "Actions", cell }]}
+      selectable
+      onSelectionChange={select}
+      onRowClick={open}
+      loading={loading}
+      emptyMessage="No matches"
+    />
+  );
+  const { rerender, container } = render(table(false));
+  const header = screen.getByRole("columnheader", { name: "Actions" });
+  cell.mockClear();
+  rerender(table(true));
+  expect(screen.getByRole("table")).toHaveAttribute("aria-busy", "true");
+  expect(screen.getByRole("columnheader", { name: "Actions" })).toBe(header);
+  expect(screen.queryByText("Row actions")).toBeNull();
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(rows.length);
+  expect(cell).not.toHaveBeenCalled();
+  const selectAll = screen.getByRole("checkbox");
+  expect(selectAll).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(selectAll);
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  await userEvent.click(container.querySelector("tbody td")!);
+  expect(select).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+  rerender(table(true, []));
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(rows.length);
+  expect(screen.queryByText("Page 1 of 1")).toBeNull();
+  expect(screen.queryByText("No matches")).toBeNull();
+  rerender(table(false, []));
+  expect(screen.getByText("No matches")).toBeVisible();
+});
+
+it("only debounces server searches and discards pending input when the URL changes", () => {
+  vi.useFakeTimers();
+  try {
+    const change = vi.fn();
+    const search = (value: string, serverSearch = true) => (
+      <ListSearch value={value} serverSearch={serverSearch} onChange={change} />
+    );
+    const { rerender } = render(search(""));
+    const input = screen.getByRole("textbox");
+    input.focus();
+    fireEvent.change(input, { target: { value: "s" } });
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: "shang" } });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(input, { target: { value: "上" } });
+    fireEvent.change(input, { target: { value: "上海" } });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(change).toHaveBeenCalledExactlyOnceWith("上海");
+    rerender(search("上海"));
+    fireEvent.change(input, { target: { value: "上海市" } });
+    rerender(search("北京"));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("北京");
+    expect(change).toHaveBeenCalledTimes(1);
+    rerender(search("", false));
+    fireEvent.change(input, { target: { value: "本地" } });
+    expect(change).toHaveBeenLastCalledWith("本地");
+  } finally {
+    vi.useRealTimers();
+  }
 });

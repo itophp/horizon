@@ -11,10 +11,12 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/kernel/eventhub"
 	"horizon/foundation/kernel/plugin"
 	workflow "horizon/foundation/kernel/workflow/spec"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
+	"horizon/foundation/system/navigation"
 )
 
 type Worker func(context.Context, *gateway.Gateway, *harness.Service)
@@ -44,6 +46,7 @@ type Registration struct {
 	// services. Values are deployment composition data; the kernel only
 	// carries the references and never hardcodes business names.
 	MemoryActivityPages []string
+	AdditionalMenus     []navigation.PlatformMenu
 
 	// MemoryEntityScopes declares the application resource types memory may
 	// reference, with the guarding permission and existence capability.
@@ -79,10 +82,11 @@ type MemoryEntityScope struct {
 type Register func(*governance.Core) Registration
 
 // PlatformWorkers registers background services owned by the foundation itself.
-func PlatformWorkers(core *governance.Core) []Worker {
+func PlatformWorkers(core *governance.Core, hub *eventhub.Hub) []Worker {
 	return []Worker{func(ctx context.Context, dispatcher *gateway.Gateway, launcher *harness.Service) {
 		worker := automation.NewWorker(core.Pool, launcher, core.Identity)
 		worker.Core, worker.Gateway = core, dispatcher
+		hub.Subscribe(worker.Wake)
 		worker.Run(ctx)
 	}}
 }

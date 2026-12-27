@@ -310,9 +310,7 @@ func (s *Service) loadTemporary(ctx context.Context, p *Principal) error {
 				len(scope.DeptIDs) != 0 || (!tenantScope && !ownScope) {
 				return problem("forbidden")
 			}
-			if _, err = p.enforcer.AddPolicy(p.policySubject, grant.Permission, "allow"); err != nil {
-				return safe(err)
-			}
+			p.indexGrant(grant)
 			p.Grants = append(p.Grants, grant)
 			p.TemporaryScopes[grant.Permission] = append(p.TemporaryScopes[grant.Permission], scope)
 		}

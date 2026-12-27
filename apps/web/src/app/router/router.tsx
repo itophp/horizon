@@ -1,30 +1,13 @@
-import { ApplicationDesignPage } from "@/features/application-runtime/design-page";
-import { DynamicApplicationRoute } from "@/features/application-runtime/route";
+import { prepareConsole } from "@/i18n";
 import { frontendExtensions } from "@/app/plugins/builtins";
-import { InstallationsPage } from "@/features/application-runtime/installations";
-
-import { AiPage } from "@/features/ai/page";
-import {
-  AutomationView,
-  LegacyAutomationRedirect,
-} from "@/features/ai/automation-view";
 import "@/features/capabilities/capability.css";
-import { FilesPage, FileDownloadPage } from "@/features/governance/files";
-import { DocumentDownloadPage } from "@/features/governance/document-download";
-import {
-  NotificationsPage,
-  NotificationDetailPage,
-} from "@/features/governance/notifications";
-import { NotificationComposePage } from "@/features/governance/notification-compose";
-import { TemporaryAccessPage } from "@/features/identity/temporary-access";
-import {
-  AuthBoundary,
-  RequireSession,
-  AdminLayout,
-} from "@/features/identity/layout";
 import { LoginPage } from "@/features/identity/login";
 import { FederationCallbackPage } from "@/features/identity/federation-callback";
 import { useSession } from "@/features/identity/auth";
+import {
+  AuthBoundary,
+  RequireSession,
+} from "@/features/identity/session-boundary";
 import { useBranding } from "@/features/governance/branding";
 import { sessionLandingPath } from "@/features/identity/session-navigation";
 import {
@@ -34,25 +17,101 @@ import {
   replace,
   useSearchParams,
 } from "react-router";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { Loading } from "@/features/identity/shared";
-import { Shell } from "../layouts/shell";
-import { Overview } from "@/features/example/overview";
+import { Loading } from "@/components/shared/feedback";
 import { PageHeading } from "@/components/shared/page-heading";
 import { RouteDocumentTitle } from "./document-title";
-// The graph canvas pulls in React Flow and dagre, so the orchestration page is
-// split out instead of inflating the first screen bundle.
-const CapabilityPlansPage = lazy(() =>
-  import("@/features/execution-plans/page").then((module) => ({
-    default: module.CapabilityPlansPage,
-  })),
+
+// Keep public authentication independent of the console. Each pending route
+// owns its fallback so switching screens leaves the workspace mounted.
+function lazyPage(load: () => Promise<ComponentType>) {
+  const Page = lazy(async () => ({ default: await load() }));
+  return function DeferredPage() {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Page />
+      </Suspense>
+    );
+  };
+}
+
+const ConsoleLayout = lazyPage(async () => {
+  const [layout] = await Promise.all([
+    import("@/features/identity/layout"),
+    prepareConsole(),
+  ]);
+  return layout.ConsoleLayout;
+});
+const HomePage = lazyPage(
+  async () => (await import("@/features/identity/home")).HomePage,
 );
-const OrchestrationPage = lazy(() =>
-  import("@/features/orchestration/page").then((module) => ({
-    default: module.OrchestrationPage,
-  })),
+const DynamicApplicationRoute = lazyPage(
+  async () =>
+    (await import("@/features/application-runtime/route"))
+      .DynamicApplicationRoute,
 );
+const InstallationsPage = lazyPage(
+  async () =>
+    (await import("@/features/application-runtime/installations"))
+      .InstallationsPage,
+);
+const ApplicationDesignPage = lazyPage(
+  async () =>
+    (await import("@/features/application-runtime/design-page"))
+      .ApplicationDesignPage,
+);
+const AiPage = lazyPage(
+  async () => (await import("@/features/ai/page")).AiPage,
+);
+const AutomationView = lazyPage(
+  async () => (await import("@/features/ai/automation-view")).AutomationView,
+);
+const LegacyAutomationRedirect = lazyPage(
+  async () =>
+    (await import("@/features/ai/automation-view")).LegacyAutomationRedirect,
+);
+const FilesPage = lazyPage(
+  async () => (await import("@/features/governance/files")).FilesPage,
+);
+const FileDownloadPage = lazyPage(
+  async () => (await import("@/features/governance/files")).FileDownloadPage,
+);
+const DocumentDownloadPage = lazyPage(
+  async () =>
+    (await import("@/features/governance/document-download"))
+      .DocumentDownloadPage,
+);
+const NotificationsPage = lazyPage(
+  async () =>
+    (await import("@/features/governance/notifications")).NotificationsPage,
+);
+const NotificationDetailPage = lazyPage(
+  async () =>
+    (await import("@/features/governance/notifications"))
+      .NotificationDetailPage,
+);
+const NotificationComposePage = lazyPage(
+  async () =>
+    (await import("@/features/governance/notification-compose"))
+      .NotificationComposePage,
+);
+const TemporaryAccessPage = lazyPage(
+  async () =>
+    (await import("@/features/identity/temporary-access")).TemporaryAccessPage,
+);
+const CapabilityPlansPage = lazyPage(
+  async () =>
+    (await import("@/features/execution-plans/page")).CapabilityPlansPage,
+);
+const OrchestrationPage = lazyPage(
+  async () => (await import("@/features/orchestration/page")).OrchestrationPage,
+);
+const Shell = lazyPage(async () => (await import("../layouts/shell")).Shell);
+const Overview = lazyPage(
+  async () => (await import("@/features/example/overview")).Overview,
+);
+
 function Architecture() {
   const { t } = useTranslation();
   return (
@@ -74,20 +133,9 @@ function NotFound() {
   const { t } = useTranslation();
   return <PageHeading title={t("notFound")} />;
 }
-export function defaultLandingPath(permissions: readonly string[]) {
-  return permissions.includes("assistant:use") ? "/ai" : "/account-security";
-}
 function DefaultLanding() {
   const session = useSession();
-  return (
-    <Navigate
-      to={sessionLandingPath(
-        session.portal,
-        defaultLandingPath(session.permissions),
-      )}
-      replace
-    />
-  );
+  return <Navigate to={sessionLandingPath(session.portal, "/home")} replace />;
 }
 function McpCollaborationRoute() {
   const [params] = useSearchParams();
@@ -168,9 +216,14 @@ export const router = createBrowserRouter([
         element: <RequireSession />,
         children: [
           {
-            element: <AdminLayout />,
+            element: <ConsoleLayout />,
             children: [
               { path: "/", element: <DefaultLanding /> },
+              {
+                path: "/home",
+                element: <HomePage />,
+                handle: { titleKey: "navigation:home", keepMounted: true },
+              },
               {
                 path: "/applications",
                 element: <InstallationsPage />,
@@ -199,25 +252,17 @@ export const router = createBrowserRouter([
               {
                 path: "/capabilities/:name",
                 handle: { titleKey: "capability:title" },
-                element: (
-                  <Suspense fallback={<Loading />}>
-                    <CapabilityPlansPage />
-                  </Suspense>
-                ),
+                element: <CapabilityPlansPage />,
               },
               {
                 path: "/orchestration",
-                handle: { titleKey: "orchestration:title" },
-                element: (
-                  <Suspense fallback={<Loading />}>
-                    <OrchestrationPage />
-                  </Suspense>
-                ),
+                handle: { titleKey: "orchestration:title", keepMounted: true },
+                element: <OrchestrationPage />,
               },
               {
                 path: "/ai",
                 element: <WorkbenchRoute />,
-                handle: { titleKey: "ai:title" },
+                handle: { titleKey: "ai:title", keepMounted: true },
               },
               {
                 path: "/ai/automation",
@@ -234,14 +279,20 @@ export const router = createBrowserRouter([
                 element: <AutomationView />,
                 handle: { titleKey: "automation:runDetails" },
               },
-              { path: "/automation", element: <LegacyAutomationRedirect /> },
+              {
+                path: "/automation",
+                element: <LegacyAutomationRedirect />,
+                handle: { keepMounted: false },
+              },
               {
                 path: "/automation/:id",
                 element: <LegacyAutomationRedirect />,
+                handle: { keepMounted: false },
               },
               {
                 path: "/automation/runs/:runId",
                 element: <LegacyAutomationRedirect />,
+                handle: { keepMounted: false },
               },
               ...frontendExtensions.routes,
               {
@@ -298,7 +349,10 @@ export const router = createBrowserRouter([
               {
                 path: "/files/:id",
                 element: <FileDownloadPage />,
-                handle: { titleKey: "governance:attachment" },
+                handle: {
+                  titleKey: "governance:attachment",
+                  keepMounted: false,
+                },
               },
               {
                 path: "/documents/download/:id",
@@ -313,12 +367,18 @@ export const router = createBrowserRouter([
               {
                 path: "/notifications/compose",
                 element: <NotificationComposePage />,
-                handle: { titleKey: "governance:composeNotification" },
+                handle: {
+                  titleKey: "governance:composeNotification",
+                  keepMounted: true,
+                },
               },
               {
                 path: "/notifications/:id",
                 element: <NotificationDetailPage />,
-                handle: { titleKey: "governance:systemNotification" },
+                handle: {
+                  titleKey: "governance:systemNotification",
+                  keepMounted: false,
+                },
               },
               {
                 path: "/temporary-access",

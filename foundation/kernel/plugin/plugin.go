@@ -350,7 +350,13 @@ func (m *Manager) Register(ctx context.Context) error {
 			d := entry.Definition
 			// An internal step is admitted by its fixed parent and the Gateway.
 			// Its parent tag is validated against the assembled catalog.
-			if d.Permission != "" || !slices.Contains(d.Tags, "internal-only") {
+			// An authenticated Runtime provider filters the result by the current
+			// principal. Only a managed, low-risk transient read may omit a policy group.
+			authenticatedRead := r.manifest.Managed && strings.HasPrefix(r.manifest.Installation, "builtin:") &&
+				d.ReadOnly && d.Risk == contracts.RiskLow && d.Approval == contracts.ApprovalAuto &&
+				d.TransientResult &&
+				slices.Contains(d.Tags, contracts.AuthenticatedProviderTag)
+			if d.Permission != "" || (!slices.Contains(d.Tags, "internal-only") && !authenticatedRead) {
 				needed["permission:"+d.Permission] = true
 			}
 			for _, event := range entry.Definition.SuccessEvents {

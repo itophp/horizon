@@ -1324,6 +1324,37 @@ func (q *Queries) GovInboxPage(ctx context.Context, arg GovInboxPageParams) ([]G
 	return items, nil
 }
 
+const govInboxUnreadCount = `-- name: GovInboxUnreadCount :one
+SELECT count(*)::bigint FROM (
+ SELECT n.read_at,n.payload FROM gov_notifications n WHERE n.tenant_id=$1 AND n.recipient_id=$2 AND (n.department_id = $3::bigint
+    OR (n.department_id IS NULL AND $4::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))
+AND (COALESCE(n.payload->>'event','') <> 'requested' OR $5::boolean) ORDER BY n.id DESC LIMIT 500
+) AS inbox WHERE inbox.read_at IS NULL AND inbox.payload->'inApp'='true'::jsonb
+`
+
+type GovInboxUnreadCountParams struct {
+	TenantID     string
+	RecipientID  int64
+	DepartmentID int64
+	TenantBase   bool
+	CanReview    bool
+}
+
+// Count the same window as GovInbox. The in-app and unread filters are
+// applied after LIMIT, just as they are for the recipient's message list.
+func (q *Queries) GovInboxUnreadCount(ctx context.Context, arg GovInboxUnreadCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, govInboxUnreadCount,
+		arg.TenantID,
+		arg.RecipientID,
+		arg.DepartmentID,
+		arg.TenantBase,
+		arg.CanReview,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const govItemOverrides = `-- name: GovItemOverrides :many
 SELECT item_id,scope_key,spec FROM gov_dictionary_overrides WHERE tenant_id=$1 AND dictionary_id=$2 AND scope_key=ANY($3::text[]) ORDER BY scope_key,item_id
 `

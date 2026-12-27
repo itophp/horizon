@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"horizon/applications/mail"
 	"horizon/applications/projects"
 	"horizon/deployment"
 	"horizon/deployment/database"
@@ -202,6 +203,9 @@ func iamFixture(t *testing.T, configure ...func(*identity.Service, *pgxpool.Pool
 	// The HTTP fixture bypasses server.Start. Run the project's real schema
 	// hook before any tenant fixture can invoke its task capabilities.
 	if err = (projects.Plugin{Module: projects.New(pool)}).Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err = (mail.Plugin{Module: mail.New(governance.New(pool, nil, governance.Options{}), mail.Options{})}).Start(ctx); err != nil {
 		t.Fatal(err)
 	}
 	root, err := identity.BootstrapWithTenantProvisioning(ctx, pool, "tenant-a", "root-admin", "TestOnly!2026Secure", deployment.ProvisionIdentityTenant)

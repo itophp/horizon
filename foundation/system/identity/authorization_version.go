@@ -12,9 +12,13 @@ import (
 // authorizationVersion contains no CSRF nonce, credential, name or policy text.
 // The hash changes when effective grants/scopes change even if permission codes do not.
 func authorizationVersion(p *Principal) string {
+	return versionForPermissions(p, p.Effective())
+}
+
+func versionForPermissions(p *Principal, permissions []string) string {
 	parts := []string{fmt.Sprintf("principal:%q:%q:%q:%q:%q:%d:%t:%d", p.SubjectID, p.LoginAccountID, p.MembershipID, p.IdentityBindingID, p.TenantID, p.Account.ID, p.Account.IsAdmin, p.PolicyVersion), fmt.Sprint("resources:", p.ResourceRevision)}
 	parts = append(parts, fmt.Sprintf("acting:%d:%q", p.ActingOrganization.OrganizationID, p.ActingOrganization.Portal))
-	for _, permission := range p.Effective() {
+	for _, permission := range permissions {
 		parts = append(parts, fmt.Sprintf("permission:%q", permission))
 	}
 	for _, grant := range p.Grants {

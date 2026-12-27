@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { EditorDialog, ErrorBanner } from "./shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 
 const schema = z.object({
   code: z

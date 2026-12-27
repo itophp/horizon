@@ -11,7 +11,8 @@
 | 上传 | `filesUpload`；有界 JSON base64，当前 SDK content 为 string | files.Upload / detect / 注册式 Driver；租户、用途、实际大小和类型验证 |
 | 读取/下载 | `filesContent` 或 downloadFile；只存 file ID | files.Content 及业务绑定授权，不暴露磁盘路径；旧文件用上传时 profile |
 | 品牌 Logo | brandingLogo（部署绑定公开）/ settingsLogo（本人有效品牌） | 已发布品牌绑定，不能公开任意上传文件 |
-| 通知 | notificationsInbox / notificationsMessage / notificationsRead / 本人偏好 | notifications.Service、事务事件及持久化投递；新事件类型需扩展受控契约 |
+| 通知 | notificationsUnreadCount / notificationsInbox / notificationsMessage / notificationsRead / 本人偏好 | notifications.Service、事务事件及持久化投递。新事件类型需扩展受控契约 |
+| 业务邮箱 | 业务设置、收件和写信页面复用[邮箱组件](../apps/web/src/components/shared/mail/) | [应用接入声明](mail-application.md#其他应用如何接入)与邮箱插件，按租户、安装和用途隔离 |
 
 上表的能力调用适配见 [Web 能力客户端](../apps/web/src/lib/capabilities.ts)。Goa 描述传输，业务 Definition 定义动作，部分领域 SDK 从注册目录生成，部分函数由开发者维护。`brandingLogo` 等传输客户端见 `apps/web/src/api/generated`。改查询或结构时查[空库和存量升级执行点](database-conventions.md)。生成物从源更新。页面和业务服务不得绕开共享服务写设置表、裸 fetch 上传、公开文件目录或自行发送 SMTP。
 
@@ -20,6 +21,8 @@
 公共能力变更同时维护对应 Skill、接口/消费者、权限、文档和测试。设置要测发布生效与个人默认；字典要测来源越权与历史；文件要测实际限额、伪类型、路径、范围外下载及旧配置读取。命令和交付门禁见 [testing.md](testing.md)。
 
 人工通知使用 `notificationsAudience` → `notificationsPreview` → `notificationsSend`，再通过 `notificationsSent` 查看。分别核对 `notification.audience.read`、`notification.preview.read`、`notification.send` 和 `notification.sent.read`。[服务内部](../foundation/system/notifications/announcements.go)另校验正式 `notification.send` 及受众范围。通知中心管理站内及 SMTP 投递，SMTP 参数仍在系统设置。Markdown 用 `NotificationMarkdown`，上传后保存附件 ID 并插入 `file:ID`。收件人经 `notificationsAttachment` 读取绑定附件，不要求全局文件管理权。见 [ADR 008](decisions/008-notification-center.md)。
+
+通知角标经 `notificationsUnreadCount` 调用 `notification.inbox.unread.count`，沿用 `notification.inbox.read` 的调用来源和授权范围。服务端按租户、本人、部门和审批权限选出最近 500 条记录，再统计其中未读的站内消息。响应只含 `count`，打开收件箱时再读取消息列表。
 
 ## 选项与文件读取
 

@@ -31,18 +31,23 @@ export function observeLayoutPresence(page: HTMLDivElement | null) {
   if (!page) return;
   updateSubtree(page);
   const observer = new MutationObserver((records) => {
+    const affected = new Set<Element>();
     for (const record of records) {
       for (const added of record.addedNodes) {
         if (added instanceof Element) updateSubtree(added);
       }
-      // A layout's own hidden attribute changes its parent's occupancy.
+      // Only direct children contribute to occupancy. Replacing table rows
+      // or updating text inside a cell cannot change its enclosing layout.
       const parent =
         record.type === "childList" && record.target instanceof Element
           ? record.target
           : record.target.parentElement;
-      let layout = parent?.closest(layoutSelector);
+      if (parent?.matches(layoutSelector)) affected.add(parent);
+    }
+    for (const parent of affected) {
+      let layout: Element | null = parent;
       while (layout && page.contains(layout) && updateLayout(layout)) {
-        layout = layout.parentElement?.closest(layoutSelector);
+        layout = layout.parentElement?.closest(layoutSelector) ?? null;
       }
     }
   });

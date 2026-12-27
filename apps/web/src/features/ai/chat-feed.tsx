@@ -224,6 +224,7 @@ export function ChatFeed({
                           item.status === "succeeded"),
                     ) && (
                       <ApprovalResultMessages
+                        active={active}
                         run={turn.run}
                         followUp={
                           messages.find(

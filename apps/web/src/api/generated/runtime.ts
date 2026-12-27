@@ -267,6 +267,18 @@ export const runtimeDeploymentCandidates = [
   },
   {
     dependencyVersions: [],
+    pluginId: "builtin:system-settings",
+    version: "1.0.8",
+    digest: "7cf6919abea88b8b825798b27351ebb9f034b23b10d46699c3580f81c3687b82",
+    applications: ["system-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "system-settings": "governance:settings",
+    },
+  },
+  {
+    dependencyVersions: [],
     pluginId: "builtin:ai-usage",
     version: "1.0.0",
     digest: "36a81c0af8e9953f9edcc3789ab510555d8d4ae091db3b58e679ce90fdf94fd6",
@@ -492,8 +504,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "builtin:mail",
-    version: "1.1.17",
-    digest: "6bcb75aa1ff6fb914b2220e3f13bd6071086aa9d5f68ddd25c847fbc3d4610b8",
+    version: "1.1.19",
+    digest: "580ef8d138a6c9b333239cb239cf4081dd8e9782cce8fd7ab8a393210a4ba4d9",
     applications: ["mail"],
     dependencies: [],
     base: true,
@@ -2631,6 +2643,20 @@ export const runtimeUIContracts = [
       '{"type":"component","component":{"id":"mail-messages","kind":"mail-message-list","version":"1.0","props":{"folder":"inbox"}}}',
   },
   {
+    name: "mail-mailbox-switcher",
+    version: "1.0",
+    category: "element",
+    description: "Select one authorized mailbox or all personal mailboxes.",
+    propsSchema:
+      '{"type":"object","properties":{"folder":{"type":"string","enum":["inbox","sent","deliveries"]}},"required":["folder"],"additionalProperties":false}',
+    slots: [],
+    events: null,
+    binding: "data",
+    readOnly: "Disable mutations and local file operations.",
+    example:
+      '{"type":"component","component":{"id":"mail-switcher","kind":"mail-mailbox-switcher","version":"1.0","props":{"folder":"inbox"}}}',
+  },
+  {
     name: "mail-compose-form",
     version: "1.0",
     category: "element",
@@ -2717,6 +2743,20 @@ export const runtimeUIContracts = [
       "Preview keeps the projected order and disables moving and saving.",
     example:
       '{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.0","props":{}}}',
+  },
+  {
+    name: "menu-order-panel",
+    version: "1.1",
+    category: "element",
+    description:
+      "Preview and apply versioned menu placements across the visible domains and groups.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: ["save", "saved"],
+    binding: "data",
+    readOnly: "Preview does not load or modify the navigation catalog.",
+    example:
+      '{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.1","props":{}}}',
   },
 ] as const;
 export const runtimeCurrentLayoutVersion = "1.1" as const;
@@ -3189,7 +3229,7 @@ export const platformMenus = [
     requiresRuntimePage: true,
   },
 ] as const;
-export const runtimeNavigationVersion = "2.0.0" as const;
+export const runtimeNavigationVersion = "3.0.0" as const;
 export interface RuntimeUIContract {
   name: string;
   version: string;
@@ -3883,6 +3923,8 @@ export interface RuntimeListFilter {
 export interface RuntimeBootstrap {
   items: RuntimeMenuItem[];
   routes: RuntimeRoute[];
+  revision?: string;
+  shortcuts?: string[];
 }
 export interface RuntimeMenuItem {
   key: string;
@@ -3893,7 +3935,20 @@ export interface RuntimeMenuItem {
   route: string;
   sort: number;
   label?: RuntimeLocaleMessage;
+  applicationLabel?: RuntimeLocaleMessage;
+  position?: RuntimeMenuPosition;
   badgeSource?: RuntimeBadgeSource;
+}
+export interface RuntimeMenuPosition {
+  domain: string;
+  domainLabel: RuntimeLocaleMessage;
+  domainIcon: string;
+  domainOrder: number;
+  group: string;
+  groupLabel: RuntimeLocaleMessage;
+  groupOrder: number;
+  workspace: string;
+  recommended: boolean;
 }
 export interface RuntimeBadgeSource {
   metadataVersion: string;
@@ -3918,6 +3973,42 @@ export interface RuntimeRoute {
   route: string;
   titleKey: string;
   title?: RuntimeLocaleMessage;
+}
+export interface RuntimeHomeLayout {
+  revision: string;
+  widgets: RuntimeHomeWidget[];
+  items: RuntimeHomeSlot[];
+  defaults: RuntimeHomeSlot[];
+}
+export interface RuntimeHomeWidget {
+  key: string;
+  version: string;
+  applicationId: string;
+  title: RuntimeLocaleMessage;
+  renderer: string;
+  rendererVersion: string;
+  sizes: string[];
+  defaultSize: string;
+  order: number;
+  menuKey: string;
+}
+export interface RuntimeHomeSlot {
+  key: string;
+  version: string;
+  size: string;
+}
+export interface RuntimeHomeWidgetData {
+  count?: number;
+  rows?: RuntimeHomeRow[];
+}
+export interface RuntimeHomeRow {
+  title: string;
+  status: string;
+  dueDate: string;
+}
+export interface RuntimeHomeProposal {
+  items: RuntimeHomeSlot[];
+  clarification: string;
 }
 export const runtimeUIContractSchema: z.ZodType<RuntimeUIContract> = z
   .object({
@@ -4755,6 +4846,8 @@ export const runtimeBootstrapSchema: z.ZodType<RuntimeBootstrap> = z
   .object({
     items: z.array(z.lazy(() => runtimeMenuItemSchema)),
     routes: z.array(z.lazy(() => runtimeRouteSchema)),
+    revision: z.string().optional(),
+    shortcuts: z.array(z.string()).optional(),
   })
   .strict();
 export const runtimeMenuItemSchema: z.ZodType<RuntimeMenuItem> = z
@@ -4767,7 +4860,22 @@ export const runtimeMenuItemSchema: z.ZodType<RuntimeMenuItem> = z
     route: z.string(),
     sort: z.number().int(),
     label: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+    applicationLabel: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+    position: z.lazy(() => runtimeMenuPositionSchema).optional(),
     badgeSource: z.lazy(() => runtimeBadgeSourceSchema).optional(),
+  })
+  .strict();
+export const runtimeMenuPositionSchema: z.ZodType<RuntimeMenuPosition> = z
+  .object({
+    domain: z.string(),
+    domainLabel: z.lazy(() => runtimeLocaleMessageSchema),
+    domainIcon: z.string(),
+    domainOrder: z.number().int(),
+    group: z.string(),
+    groupLabel: z.lazy(() => runtimeLocaleMessageSchema),
+    groupOrder: z.number().int(),
+    workspace: z.string(),
+    recommended: z.boolean(),
   })
   .strict();
 export const runtimeBadgeSourceSchema: z.ZodType<RuntimeBadgeSource> = z
@@ -4797,5 +4905,45 @@ export const runtimeRouteSchema: z.ZodType<RuntimeRoute> = z
     route: z.string(),
     titleKey: z.string(),
     title: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+  })
+  .strict();
+export const runtimeHomeLayoutSchema: z.ZodType<RuntimeHomeLayout> = z
+  .object({
+    revision: z.string(),
+    widgets: z.array(z.lazy(() => runtimeHomeWidgetSchema)),
+    items: z.array(z.lazy(() => runtimeHomeSlotSchema)),
+    defaults: z.array(z.lazy(() => runtimeHomeSlotSchema)),
+  })
+  .strict();
+export const runtimeHomeWidgetSchema: z.ZodType<RuntimeHomeWidget> = z
+  .object({
+    key: z.string(),
+    version: z.string(),
+    applicationId: z.string(),
+    title: z.lazy(() => runtimeLocaleMessageSchema),
+    renderer: z.string(),
+    rendererVersion: z.string(),
+    sizes: z.array(z.string()),
+    defaultSize: z.string(),
+    order: z.number().int(),
+    menuKey: z.string(),
+  })
+  .strict();
+export const runtimeHomeSlotSchema: z.ZodType<RuntimeHomeSlot> = z
+  .object({ key: z.string(), version: z.string(), size: z.string() })
+  .strict();
+export const runtimeHomeWidgetDataSchema: z.ZodType<RuntimeHomeWidgetData> = z
+  .object({
+    count: z.number().int().optional(),
+    rows: z.array(z.lazy(() => runtimeHomeRowSchema)).optional(),
+  })
+  .strict();
+export const runtimeHomeRowSchema: z.ZodType<RuntimeHomeRow> = z
+  .object({ title: z.string(), status: z.string(), dueDate: z.string() })
+  .strict();
+export const runtimeHomeProposalSchema: z.ZodType<RuntimeHomeProposal> = z
+  .object({
+    items: z.array(z.lazy(() => runtimeHomeSlotSchema)),
+    clarification: z.string(),
   })
   .strict();

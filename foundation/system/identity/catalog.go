@@ -304,11 +304,12 @@ func (s *Service) BindCapabilityDefinitions(definitions []contracts.Definition) 
 	if s.permissionPolicies == nil {
 		s.permissionPolicies = builtinPermissionPolicies()
 	}
-	if definitions == nil {
-		s.capabilityPermissions = nil
-		return
+	s.capabilityPermissions = nil
+	if definitions != nil {
+		s.capabilityPermissions = capabilityPermissions(definitions, s.permissionPolicies, s.permissionApplication)
 	}
-	s.capabilityPermissions = capabilityPermissions(definitions, s.permissionPolicies, s.permissionApplication)
+	s.catalogCodes = nil
+	s.catalogCodes = s.permissionCodes()
 }
 
 // permissionApplication places one capability in the first tree level. Kernel
@@ -375,6 +376,9 @@ func (s *Service) KnowsPermission(code string) bool {
 }
 
 func (s *Service) permissionCodes() []string {
+	if s.catalogCodes != nil {
+		return slices.Clone(s.catalogCodes)
+	}
 	catalog := s.permissionCatalog()
 	out := make([]string, 0, len(catalog))
 	for _, d := range catalog {

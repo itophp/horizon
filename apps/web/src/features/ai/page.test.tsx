@@ -10,10 +10,19 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+} from "react-router";
 import { changeLanguage, i18n } from "@/i18n";
 import { ApiError } from "@/api/client/request";
 import type { AIRun, CapabilityApproval } from "@/api/generated/models";
+import { WorkspaceHost } from "@/features/application-runtime/workspace";
+import { ApprovalResultMessages } from "./approval-results";
 import { AiPage } from "./page";
 
 const api = vi.hoisted(() => ({
@@ -434,12 +443,15 @@ it("requires an explicit confirmation before a high risk capability runs", async
   show();
   const composer = await screen.findByLabelText("Ask the agent");
   await userEvent.type(composer, "archive the record");
+  api.approvals.mockClear();
   await userEvent.click(screen.getByRole("button", { name: /^Send$/ }));
   const confirm = await screen.findByRole("button", {
     name: "Confirm and run",
   });
   expect(screen.getByText("This action needs your confirmation")).toBeTruthy();
   expect(api.decide).not.toHaveBeenCalled();
+  expect(api.approvals).toHaveBeenCalledOnce();
+  api.runs.mockClear();
   api.approvals.mockResolvedValue({ status: 200, data: [] });
   await userEvent.click(confirm);
   await waitFor(() =>
@@ -452,6 +464,40 @@ it("requires an explicit confirmation before a high risk capability runs", async
   );
   expect(await screen.findByText("Completed")).toBeVisible();
   expect(screen.queryByText("Awaiting approval")).not.toBeInTheDocument();
+  expect(api.runs).toHaveBeenCalledOnce();
+});
+
+it("derives the selected approval from the current queue and removes stale actions", async () => {
+  const { client } = show();
+  const user = userEvent.setup();
+  const refresh = () =>
+    act(async () => {
+      await client.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey.at(-1) === "approvals",
+      });
+    });
+  await user.click(await screen.findByRole("button", { name: "Review" }));
+  expect(screen.getByRole("button", { name: "Confirm and run" })).toBeVisible();
+  api.approvals.mockResolvedValue({
+    status: 200,
+    data: [{ ...card, arguments: { id: 824 } }],
+  });
+  await refresh();
+  expect(await screen.findByText("824")).toBeVisible();
+  api.approvals.mockRejectedValueOnce(new ApiError("forbidden", 403));
+  await refresh();
+  await waitFor(() => expect(screen.queryByText("824")).toBeNull());
+  expect(screen.queryByRole("button", { name: "Confirm and run" })).toBeNull();
+  await refresh();
+  expect(await screen.findByText("824")).toBeVisible();
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await refresh();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Confirm and run" }),
+    ).toBeNull(),
+  );
+  expect(api.decide).not.toHaveBeenCalled();
 });
 
 it("submits the mailbox code through the task's secure form", async () => {
@@ -742,6 +788,170 @@ const conversations = [
     archived: false,
   },
 ];
+
+it("polls only the selected conversation and refreshes its invalidated history when reopened", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const user = userEvent.setup();
+    api.conversations.mockResolvedValue({ status: 200, data: conversations });
+    api.runs.mockResolvedValue({
+      status: 200,
+      data: [
+        {
+          ...run,
+          origin: "automation",
+          status: "running",
+          answer: "",
+          invocations: [],
+        },
+      ],
+    });
+    const { client } = show("/ai?session=session-1");
+    const composer = await screen.findByRole("textbox", {
+      name: "Ask the agent",
+    });
+    await user.type(composer, "Unsent draft");
+    await user.click(
+      screen.getByRole("button", { name: /^summarize the audit log/ }),
+    );
+    const reads = () => api.runs.mock.calls.map(([input]) => input.sessionId);
+    api.runs.mockClear();
+    await act(async () => {
+      await client.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey.at(-1) === "session-1",
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(reads()).toEqual(["session-2"]);
+    api.runs.mockClear();
+    await user.click(
+      screen.getByRole("button", { name: /^archive the record/ }),
+    );
+    expect(composer).toBeVisible();
+    expect(composer).toHaveValue("Unsent draft");
+    expect(reads()).toEqual(["session-1"]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(reads()).toEqual(["session-1", "session-1"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("pauses receipt reads in a hidden workspace, stops on denial and revalidates on return", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  api.invocation
+    .mockClear()
+    .mockRejectedValueOnce(new ApiError("forbidden", 403));
+  const client = new QueryClient();
+  const router = createMemoryRouter(
+    [
+      {
+        element: <WorkspaceHost />,
+        children: [
+          { path: "/ai", element: <ApprovalResultMessages run={run} /> },
+          { path: "/home", element: <div>Home</div> },
+        ],
+      },
+    ],
+    { initialEntries: ["/ai"] },
+  );
+  const view = render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  const navigate = (path: string) =>
+    act(async () => {
+      await router.navigate(path);
+    });
+  const advance = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(7500);
+    });
+  try {
+    await navigate("/home");
+    expect(
+      view.container.querySelector(".workspace-tab[hidden]"),
+    ).not.toBeNull();
+    await advance();
+    expect(api.invocation).not.toHaveBeenCalled();
+    await navigate("/ai");
+    await advance();
+    expect(api.invocation).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    await navigate("/home");
+    await navigate("/ai");
+    await waitFor(() => expect(api.invocation).toHaveBeenCalledTimes(2));
+  } finally {
+    view.unmount();
+    router.dispose();
+    client.clear();
+    vi.useRealTimers();
+  }
+});
+
+it("pauses an inactive conversation's receipt reads without interrupting its running continuation", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const waiting = {
+    ...run,
+    id: 15,
+    answer: "Other pending request",
+    invocations: [
+      { ...run.invocations[0], invocationId: "inv_2", approvalId: 6 },
+    ],
+  };
+  const settled = {
+    ...run,
+    status: "completed" as const,
+    invocations: [{ ...run.invocations[0], status: "succeeded" as const }],
+  };
+  const child = {
+    ...run,
+    id: 10,
+    status: "running",
+    invocations: [],
+    causationId: "approval-continuation:9",
+  };
+  api.conversations.mockResolvedValue({ status: 200, data: conversations });
+  api.runs.mockImplementation(async ({ sessionId }) => ({
+    status: 200,
+    data: sessionId === "session-1" ? [settled, waiting] : [],
+  }));
+  api.invocation.mockClear();
+  api.continueAfterApprovals
+    .mockClear()
+    .mockResolvedValueOnce({ status: 200, data: { run: child } })
+    .mockResolvedValue({
+      status: 200,
+      data: { run: { ...child, status: "completed", answer: "Work finished" } },
+    });
+  try {
+    const user = userEvent.setup();
+    show("/ai?session=session-1");
+    await waitFor(() =>
+      expect(api.continueAfterApprovals).toHaveBeenCalledOnce(),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /^summarize the audit log/ }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(7500);
+    });
+    expect(api.invocation).not.toHaveBeenCalled();
+    expect(api.continueAfterApprovals).toHaveBeenCalledTimes(2);
+    await user.click(
+      screen.getByRole("button", { name: /^archive the record/ }),
+    );
+    expect(await screen.findByText("Work finished")).toBeVisible();
+    expect(api.continueAfterApprovals).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("renames a task through the owner's own title", async () => {
   api.conversations.mockResolvedValue({ status: 200, data: conversations });
@@ -1387,6 +1597,64 @@ it("lists a running conversation immediately and keeps its stream alive across c
     screen.queryByRole("button", { name: "Stop waiting" }),
   ).not.toBeInTheDocument();
 });
+
+it.each(["tasks", "jobs"])(
+  "keeps the %s pager mounted and clears old actions before the next page arrives",
+  async (view) => {
+    const user = userEvent.setup();
+    const name = view === "tasks" ? "ai.task.list" : "ai.job.list";
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const record = {
+      jobId: 42,
+      runId: 42,
+      agentName: "Daily checks",
+      agentRef: "daily@2",
+      items: [],
+      canCancel: true,
+      createdAt: run.createdAt,
+      status: view === "tasks" ? "waiting" : "queued",
+    };
+    api.invoke.mockImplementation(
+      async (
+        capability: string,
+        { input }: { input: { beforeId?: number } },
+      ) => {
+        if (capability === "ai.task.get") return receipt(record);
+        if (capability !== name) throw new Error(capability);
+        if (input.beforeId) {
+          await pending;
+          return receipt({ items: [] });
+        }
+        return receipt({ items: [record], nextBeforeId: 42 });
+      },
+    );
+    const { unmount, client } = show("/ai?view=" + view);
+    const old = await screen.findByRole("button", {
+      name: view === "tasks" ? "Stop remaining steps" : /Daily checks/,
+    });
+    const next = await screen.findByRole("button", { name: "Next page" });
+    await user.click(next);
+    expect(next).toBeDisabled();
+    expect(screen.getByText("Loading…")).toHaveAttribute("role", "status");
+    expect(old).not.toBeInTheDocument();
+    const previous = screen.getByRole("button", { name: "Previous page" });
+    expect(previous).toBeDisabled();
+    expect(
+      api.invoke.mock.calls
+        .filter(([capability]) => capability === name)
+        .map(([, req]) => req.input.beforeId),
+    ).toEqual([undefined, 42]);
+    finish();
+    await waitFor(() => expect(previous).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Next page" })).toBe(next);
+    expect(next).toBeDisabled();
+    unmount();
+    client.clear();
+  },
+);
 
 it("confirms a current candidate by stable reference and refreshes the source", async () => {
   const user = userEvent.setup();

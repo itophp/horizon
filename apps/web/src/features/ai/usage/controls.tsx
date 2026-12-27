@@ -138,10 +138,12 @@ export function QueryState({
 export function Pager({
   page,
   next,
+  loading,
   onPage,
 }: {
   page: number;
   next: boolean;
+  loading?: boolean;
   onPage: (page: number) => void;
 }) {
   const { t } = useTranslation("ai");
@@ -152,12 +154,12 @@ export function Pager({
       current={t("usage.page", { page: page + 1 })}
       previous={{
         label: t("usage.previous"),
-        disabled: page === 0,
+        disabled: loading || page === 0,
         onClick: () => onPage(page - 1),
       }}
       next={{
         label: t("usage.next"),
-        disabled: !next,
+        disabled: loading || !next,
         onClick: () => onPage(page + 1),
       }}
     />

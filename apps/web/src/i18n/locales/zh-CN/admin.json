@@ -676,7 +676,8 @@
       "task": "任务",
       "tenant": "租户",
       "token": "令牌",
-      "workflow": "流程"
+      "workflow": "流程",
+      "shared": "业务邮箱"
     },
     "segments": {
       "agent": "智能体",
@@ -718,7 +719,8 @@
       "smtp": "SMTP",
       "status": "状态",
       "unread": "未读",
-      "workspace": "工作区"
+      "workspace": "工作区",
+      "member": "成员"
     },
     "actions": {
       "accountOptions": "查询可授权账号",
@@ -1124,6 +1126,7 @@
       "groupEntity": "所选实体类型不能用于此记忆组。",
       "sourceInterval": "首个来源 ID 须大于零，末尾 ID 须不小于首个 ID，重放数量须为 1 至 100。",
       "menuOrder": "每条菜单顺序须有有效且不重复的菜单键，排序值须为 1 至 1000000。",
+      "menuPlacement": "菜单、业务域和分组不得重复提交，编辑业务域或分组时须填写中英文名称。",
       "tokenCount": "当前已达到 20 个令牌的数量上限。",
       "tokenLifetime": "令牌须填写名称，有效期为 1 至 90 天。",
       "mcpScope": "不支持所选 MCP 连接范围。",

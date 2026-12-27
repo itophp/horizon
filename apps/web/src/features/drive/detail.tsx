@@ -14,7 +14,7 @@ import { useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import {
   driveFiles,
   driveFolderPath,

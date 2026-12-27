@@ -40,8 +40,8 @@ func newDriveHarness(t *testing.T) *projectHarness {
 			Min: setting.Min, Max: setting.Max,
 		})
 	}
-	governance.RegisterDefinitions(definitions...)
 	core := governance.New(h.pool, h.iam, governance.Options{StorageRoot: t.TempDir()})
+	core.RegisterDefinitions(definitions...)
 	driveModule := drive.NewWithFiles(h.pool, files.New(core))
 	driveModule.AttachIdentity(h.iam)
 	identityModule := identityapp.Plugin{IAM: h.iam, DB: h.pool}

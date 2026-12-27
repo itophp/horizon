@@ -1,9 +1,7 @@
 {
   "api/client/ai-stream.ts:openResponse:234cc12f741d491b2e7e046fd4382a224b44fe9e09f2fcdb33a5bfceb3635eed": "ai_stream",
   "api/client/request.ts:fetch:f064619c8b18f93b0ac3921469176dc2134f84299f9c9a8dcf4fa09c6ccd8fc6": "sdk_transport",
-  "features/application-runtime/protocol/admin-workbench.tsx:runtimeExecute:66dd37f8aa107f370da6f598348006756de7423f07ef00ab544e17fa4caf6bb7": "runtime_delete",
-  "features/application-runtime/protocol/admin-workbench.tsx:runtimeExecute:78c53baa7e9b8bbdf45b08f41df8a42bbb20ea87b9de48adf1db3088f830a484": "runtime_delete",
-  "features/application-runtime/protocol/admin-workbench.tsx:runtimeExecute:d28bb2161af998a46eb5c00024871e0d1c23ca299e75b02fc9ef1a50f3987062": "runtime_form",
+  "features/application-runtime/protocol/admin-workbench.tsx:runtimeExecute:dacd5d3246705dd9c66784791162d9d99c4ab47482f2fb6900cadcaa019a7212": "runtime_form_and_delete",
   "features/application-runtime/protocol/admin-workbench.tsx:runtimeRead:3dec873ac6e77148414e02ae1ee4637bda94dc38e3a31d8416254aef19572639": "runtime_provider_or_detail",
   "features/application-runtime/protocol/admin-workbench.tsx:runtimeRead:4d44e2feacb0122d9f68e34606fa9e8d05d10a259c094cdfcad7cf8a375475b7": "runtime_provider_or_detail",
   "features/application-runtime/protocol/data-resolver.ts:runtimeRead:bdd172283e3999e1d7fd0dead0566d3b5815259fbcced4645e3b9a0bfdfbdb3c": "runtime_provider_or_detail",

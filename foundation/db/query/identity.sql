@@ -105,9 +105,12 @@ DELETE FROM iam_login_attempts WHERE attempt_key=$1;
 
 -- name: IAMSession :one
 SELECT s.tenant_id, s.account_id, s.csrf_token,
-       subject.principal_id, subject.login_account_id, subject.membership_id, s.identity_binding_id
+       subject.principal_id, subject.login_account_id, subject.membership_id, s.identity_binding_id,
+       COALESCE(s.refreshed_at, s.created_at)::timestamptz AS session_start,s.expires_at,s.last_seen_at,
+       placement.username,placement.status,placement.is_admin,placement.created_at,placement.last_login
 FROM iam_sessions s
 JOIN iam_active_account_subjects subject ON subject.tenant_id = s.tenant_id AND subject.account_id = s.account_id
+JOIN iam_accounts placement ON placement.tenant_id = s.tenant_id AND placement.id = s.account_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
 AND (s.external_identity_id IS NULL OR EXISTS (
     SELECT 1 FROM iam_external_identities external WHERE external.id = s.external_identity_id

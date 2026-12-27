@@ -676,7 +676,8 @@
       "task": "Tasks",
       "tenant": "Tenants",
       "token": "Tokens",
-      "workflow": "Workflows"
+      "workflow": "Workflows",
+      "shared": "Business mailboxes"
     },
     "segments": {
       "agent": "Agent",
@@ -718,7 +719,8 @@
       "smtp": "SMTP",
       "status": "Status",
       "unread": "Unread",
-      "workspace": "Workspace"
+      "workspace": "Workspace",
+      "member": "Members"
     },
     "actions": {
       "accountOptions": "List Accounts for Grants",
@@ -1124,6 +1126,7 @@
       "groupEntity": "The selected entity type cannot be used for this memory group.",
       "sourceInterval": "The first source ID must be positive, the last must be at least the first, and the replay limit must be 1–100.",
       "menuOrder": "Each menu order requires a valid, distinct menu key and a sort value between 1 and 1000000.",
+      "menuPlacement": "Include each menu, domain or group only once. Provide both Chinese and English names for edited domains and groups.",
       "tokenCount": "The active token limit of 20 has been reached.",
       "tokenLifetime": "A token requires a name and a validity period of 1–90 days.",
       "mcpScope": "The selected MCP connection scope is unsupported.",

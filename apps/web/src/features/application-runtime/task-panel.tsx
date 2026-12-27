@@ -8,10 +8,11 @@ import { subscribeTaskEvents } from "@/api/client/task-events";
 import { Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { RunFailure } from "@/features/ai/shared";
 import { useSession } from "@/features/identity/auth";
 import { useWorkspaceActive } from "./workspace";
+import { runtimeIdentity } from "./protocol/runtime-invalidation";
 import { DesignReceipt } from "./design-receipt";
 
 export function TaskPanel({
@@ -29,12 +30,7 @@ function LegacyTask({ runId }: { runId: number }) {
   const { t } = useTranslation("runtime");
   const session = useSession();
   const client = useQueryClient();
-  const identity = JSON.stringify([
-    session.tenantId,
-    session.account.id,
-    session.identityBindingId,
-    session.authorizationVersion,
-  ]);
+  const identity = runtimeIdentity(session);
   const [streamError, setStreamError] = useState<ApiError>();
   const [error, setError] = useState<unknown>();
   const key = ["runtime-task", identity, runId];
@@ -62,8 +58,6 @@ function LegacyTask({ runId }: { runId: number }) {
         const n = Number(event.eventId);
         if (!Number.isSafeInteger(n) || n < sequence) return;
         sequence = n;
-        if (["RUN_FINISHED", "RUN_ERROR"].includes(event.type))
-          void client.invalidateQueries({ queryKey: ["protocol-v3"] });
         void client.invalidateQueries({
           queryKey: ["runtime-task", identity, runId],
         });
@@ -79,10 +73,11 @@ function LegacyTask({ runId }: { runId: number }) {
       void client.invalidateQueries({
         predicate: (query) =>
           typeof query.queryKey[0] === "string" &&
-          (query.queryKey[0] === "protocol-v3" ||
+          ((query.queryKey[0] === "protocol-v3" &&
+            query.queryKey[1] === identity) ||
             query.queryKey[0].startsWith("runtime-design")),
       });
-  }, [terminal, client]);
+  }, [terminal, identity, client]);
   return (
     <Card
       render={<section />}

@@ -1,6 +1,6 @@
 {
-  "heading": "邮箱",
-  "description": "使用本人外部邮箱收发邮件。",
+  "heading": "个人邮箱",
+  "description": "管理个人邮箱，收发邮件。",
   "inbox": "收件箱",
   "unreadCount": "{{formatted}} 封未读邮件",
   "unreadCount_one": "{{formatted}} 封未读邮件",
@@ -83,7 +83,7 @@
     "editHelp": "更新邮箱信息和服务器设置。保存后可使用「测试连接」验证收发服务器。",
     "saveCredential": "保存密码",
     "saved": "邮箱更改已保存。",
-    "tested": "收发连接检查均已通过。",
+    "tested": "已配置的连接均测试通过。",
     "testFailed": "连接检查未通过，请核对服务器设置和密码后重试。",
     "disableHelp": "停用后，{{address}} 将暂停收发邮件，直到重新启用。",
     "defaultState": {
@@ -175,5 +175,19 @@
     "cancel": "取消投递",
     "cancelHelp": "将「{{subject}}」从发送队列中移除。",
     "empty": "暂无发送记录"
+  },
+  "shared": {
+    "personal": "全部个人邮箱",
+    "switch": "切换邮箱",
+    "personalLabel": "个人 · {{name}}（{{address}}）",
+    "businessLabel": "业务 · {{name}}（{{address}}）",
+    "search": "搜索",
+    "startSearch": "输入名称开始搜索。",
+    "searching": "正在搜索…",
+    "noResults": "没有匹配项",
+    "searchError": "搜索失败",
+    "chooseSender": "请选择发件邮箱",
+    "unavailable": "该邮箱不可用",
+    "queued": "邮件已加入发送队列。"
   }
 }

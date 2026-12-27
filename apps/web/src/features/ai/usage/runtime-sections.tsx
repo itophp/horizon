@@ -11,7 +11,7 @@ import type {
   AiUsageSummaryOutput,
 } from "@/api/generated/capability-ai-config";
 import type {
-  ComponentRegistry,
+  ComponentRenderer,
   ComponentRendererProps,
 } from "@/features/application-runtime/protocol/component-registry";
 import { useUsageAgentLabel } from "./agent-names";
@@ -29,7 +29,8 @@ import { RuntimeUsageFilters } from "./runtime-filters";
 import { useRuntimeUsageLocation } from "./runtime-location";
 import type { UsageResult } from "./usage-result";
 
-// Provider failures, pending states and retry actions are rendered by ComponentNode.
+// ComponentNode owns failures and retry. A changed filter can also be ahead
+// of the debounced provider input, in which case no old rows may be shown.
 function useBoundResult<T>(data: unknown): UsageResult<T> {
   const ref = useContext(ComponentDataRef);
   const state = useContext(BindingScope)[ref ?? ""];
@@ -37,7 +38,7 @@ function useBoundResult<T>(data: unknown): UsageResult<T> {
     data: data as T | undefined,
     isSuccess: data != null,
     isError: Boolean(state?.error),
-    isLoading: Boolean(state?.pending),
+    isLoading: data == null && !state?.error,
     refetch: () => state?.refetch(),
   };
 }
@@ -190,7 +191,6 @@ function Requests({ data }: ComponentRendererProps) {
   const label = useUsageAgentLabel();
   return (
     <UsageRequestList
-      key={JSON.stringify(base)}
       base={base}
       list={useBoundResult<AiUsageListOutput>(data)}
       sort={sort}
@@ -211,9 +211,11 @@ function Section({
   children,
   preview,
   refreshing,
+  table,
 }: {
   label: string;
-  children: ReactNode;
+  children: (pending: boolean) => ReactNode;
+  table: boolean;
   preview: boolean;
   refreshing?: boolean;
 }) {
@@ -227,31 +229,38 @@ function Section({
         {t("runtime:design.preview")}
       </UsageCard>
     );
-  if (refreshing || !binding?.matchesLocalData?.({ _usageInput: input }))
-    return <p role="status">{t("usage.loading")}</p>;
-  return children;
+  const pending =
+    refreshing || !binding?.matchesLocalData?.({ _usageInput: input });
+  if (pending && !table) return <p role="status">{t("usage.loading")}</p>;
+  return children(pending);
 }
 
-export function registerUsageSections(registry: ComponentRegistry) {
-  registry.register("ai-usage-filters", "1.0", RuntimeUsageFilters);
-  const sections = [
-    ["metrics", "overview", Metrics],
-    ["trend", "trend", Trend],
-    ["top-agents", "rankings", TopAgents],
-    ["distribution", "byOrigin", Distribution],
-    ["rankings", "rankings", Rankings],
-    ["runs", "runsTab", Runs],
-    ["requests", "requestsTab", Requests],
-  ] as const;
-  for (const [kind, label, Component] of sections) {
-    registry.register(`ai-usage-${kind}`, "1.0", (props) => (
-      <Section
-        label={label}
-        preview={props.readOnly}
-        refreshing={props.dataRefreshing}
-      >
-        <Component {...props} />
-      </Section>
-    ));
-  }
+function section(
+  label: string,
+  Component: ComponentRenderer,
+  table = false,
+): ComponentRenderer {
+  return (props) => (
+    <Section
+      label={label}
+      table={table}
+      preview={props.readOnly}
+      refreshing={props.dataRefreshing}
+    >
+      {(pending) => (
+        <Component {...props} data={pending ? undefined : props.data} />
+      )}
+    </Section>
+  );
 }
+
+export const usageSections = {
+  filters: RuntimeUsageFilters,
+  metrics: section("overview", Metrics),
+  trend: section("trend", Trend),
+  "top-agents": section("rankings", TopAgents),
+  distribution: section("byOrigin", Distribution),
+  rankings: section("rankings", Rankings, true),
+  runs: section("runsTab", Runs, true),
+  requests: section("requestsTab", Requests, true),
+};

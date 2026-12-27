@@ -79,7 +79,7 @@ func (g *Gateway) confirmSecureInput(card *approval.Approval, p *identity.Princi
 		return nil, contracts.Problem("unavailable")
 	}
 	d := entry.Definition
-	if !d.AllowsOrigin(contracts.OriginAgent) || !p.MayInvoke(d) || policy.Admit(d, callerOf(p), contracts.OriginAgent).Approval != contracts.ApprovalConfirm {
+	if !d.AllowsOrigin(contracts.OriginAgent) || !p.MayInvoke(d) || policy.Admit(d, invocationCaller(p, d), contracts.OriginAgent).Approval != contracts.ApprovalConfirm {
 		return nil, contracts.Problem("forbidden")
 	}
 	if len(d.SecureInputFields) == 0 || len(d.SecureInputFields) != len(values) {

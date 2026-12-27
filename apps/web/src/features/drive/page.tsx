@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import {
   drivePersonalEnsure,
   driveSpaceCreate,

@@ -13,6 +13,8 @@ PostgreSQL 18.6 开发容器仅绑定 127.0.0.1:54329；示例账号只用于本
 
 应用负责业务表，禁止把业务迁移写入 `foundation/db/migrations/`。通用的 manifest 迁移执行器属于设计目标。当前 [manifest Schema](../foundation/kernel/plugin/manifest.schema.json) 没有迁移目录声明，`migrate` 也不会扫描目录或执行 Goose Up/Down。缺少执行入口时说明缺口和影响，在授权范围内补齐相应路径。不得由“卸载”推导删表、清理数据或跨租户回收。
 
+升级到使用 [Memory 投影队列](../deployment/database/memory_projection_queue.sql) 的版本时，先用新版本执行 `./horizon-cli migrate`，再启动新版消费者。迁移会为历史事件和未完成投影补齐队列，保留已有重试和死信状态。大库应预留扫描历史数据和安装触发器所需的时间。此后，源事务写入事件收件箱或投影队列，消费者每秒只检查待处理项，每 15 分钟对账补漏。
+
 ## 生成与实体检查
 
 - 检查实际生效的 sqlc 配置。[平台配置](../foundation/sqlc.yaml) 明列部署 SQL，查询源为 `foundation/db/query/`。应用可持有 `query/` 和 `sqlc.yaml`，例如[邮件配置](../applications/mail/sqlc.yaml)读取部署初始化 SQL。生成任务依次运行平台配置及各应用配置，产物在 `internal/repository/dbgen/` 及其子包。

@@ -21,7 +21,7 @@
 | 文案、翻译、格式化 | 找到插件或共享命名空间，核对 i18next、Intl | baseline-internationalization | [i18n](../apps/web/src/i18n/AGENTS.md) | 两种语言键、变量、格式及相关显示 |
 | IAM、授权、审计和敏感字段 | 可信 Principal、授权点、调用来源、资源范围 | baseline-security | [身份边界](iam-application-boundary.md)、[授权决策](decisions/019-capability-permissions.md) | 允许、拒绝、跨租户、撤销、投影。`test-security` 已含集成 |
 | MCP 接口或工具 | 区分账号远程入口、出站连接与页面桥接 | baseline-security、baseline-quality-gates | [安全](security.md)、[操作](mcp-operations.md)、[互通证据](mcp-verification.md) | [对照三个入口](testing.md#账号远程-mcp)的版本、参数和真实调用，另查猜测调用、撤销和客户端接入 |
-| 设置、字典、附件、通知 | 复用注册表、受控服务和已有消费者 | baseline-shared-capabilities | [共享能力](shared-capabilities.md) | 生效、版本、历史引用、真实来源和目标范围 |
+| 设置、字典、附件、通知、业务邮箱 | 复用注册表、受控服务和已有消费者 | baseline-shared-capabilities | [共享能力](shared-capabilities.md) | 生效、版本、历史引用、真实来源和目标范围 |
 | 明确涉及记忆采集、检索、来源、生命周期 | 区分业务事实、经验与模型可见材料 | baseline-memory-integration | [Memory](memory-center-development.md) | 最小投影、去重、撤销、纠正与过期 |
 | 表、列、查询、事务、种子或升级 | PostgreSQL、pgx、sqlc，查空库和存量执行点 | baseline-database-change | [数据库约定](database-conventions.md)、[SQL](../foundation/db/AGENTS.md)、[集成](../tests/integration/AGENTS.md) | 隔离库升级、约束、范围、并发与回滚，按输入生成 |
 | 实体、关系、能力归属和状态 | 定位声明加载器，核对 SQL 和注册能力 | baseline-entity-model | [实体模型](entity-model.md) | `check-entities` 区分错误、提示与未声明项，补适用负例 |

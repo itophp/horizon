@@ -17,7 +17,7 @@ import {
   TraceTitle,
 } from "@/components/ui/trace";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { aiTeamCancel, aiTeamGet } from "@/lib/capabilities";
 import { formatNumber } from "@/lib/format";
 import { RunStatusBadge, useAiKey } from "./shared";

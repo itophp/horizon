@@ -87,11 +87,32 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 			}
 			continue
 		}
+		if strings.HasPrefix(d.Name, "navigation.home.") {
+			read, known := map[string]bool{
+				"navigation.home.read@1.0.0": true, "navigation.home.widget@1.0.0": true,
+				"navigation.home.propose@1.0.0": true, "navigation.home.save@1.0.0": false,
+			}[d.Key()]
+			if !known || d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+				!slices.Contains(d.Tags, contracts.TagSessionRequired) || !slices.Contains(d.Tags, contracts.OrganizationScopedTag) ||
+				slices.Contains(d.Tags, contracts.TagAssistantRequired) != (d.Name == "navigation.home.propose") ||
+				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read {
+				t.Errorf("unexpected personal home policy for %s", d.Key())
+			}
+			continue
+		}
 		// The signed-in console's route index is a UI bootstrap projection.
 		// The management capability of the same name still follows the shared contract.
-		if d.Name == "navigation.menu.read" && d.Version == navigation.BootstrapVersion {
+		if d.Name == "navigation.menu.read" && (d.Version == navigation.BootstrapVersion || d.Version == "2.0.0") {
 			if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) {
 				t.Errorf("unexpected bootstrap policy for %s", d.Key())
+			}
+			continue
+		}
+		if d.Key() == "navigation.menu.order@2.0.0" || d.Key() == "navigation.menu.visit@1.0.0" {
+			edit := d.Name == "navigation.menu.order"
+			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || d.ReadOnly || !d.Idempotency.Required ||
+				edit && d.Authority() != d.Name || !edit && (d.Authority() != "" || !slices.Contains(d.Tags, contracts.TagSessionRequired)) {
+				t.Errorf("unexpected navigation write policy for %s", d.Key())
 			}
 			continue
 		}

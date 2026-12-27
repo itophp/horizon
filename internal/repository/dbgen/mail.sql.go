@@ -11,15 +11,146 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const mailApplicationSendGet = `-- name: MailApplicationSendGet :one
+SELECT m.id AS mailbox_id, m.email_address, m.name
+FROM mail_application_bindings x
+JOIN mail_mailboxes m ON m.tenant_id=x.tenant_id AND m.id=x.mailbox_id
+  AND m.owner_installation=x.owner_installation AND m.owner_purpose=x.purpose
+JOIN mail_channels c ON c.tenant_id=m.tenant_id AND c.mailbox_id=m.id
+WHERE x.tenant_id=$1 AND x.owner_installation=$2::text
+  AND x.purpose=$3::text AND m.owner_installation<>'' AND m.status='active'
+  AND ($4::bigint=0 OR m.id=$4)
+  AND c.direction='send' AND c.protocol='smtp' AND c.verification_status='ok'
+FOR SHARE OF x,m,c
+`
+
+type MailApplicationSendGetParams struct {
+	TenantID          string
+	OwnerInstallation string
+	OwnerPurpose      string
+	MailboxID         int64
+}
+
+type MailApplicationSendGetRow struct {
+	MailboxID    int64
+	EmailAddress string
+	Name         string
+}
+
+func (q *Queries) MailApplicationSendGet(ctx context.Context, arg MailApplicationSendGetParams) (MailApplicationSendGetRow, error) {
+	row := q.db.QueryRow(ctx, mailApplicationSendGet,
+		arg.TenantID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.MailboxID,
+	)
+	var i MailApplicationSendGetRow
+	err := row.Scan(&i.MailboxID, &i.EmailAddress, &i.Name)
+	return i, err
+}
+
+const mailApplicationUploadBind = `-- name: MailApplicationUploadBind :exec
+INSERT INTO mail_application_uploads(tenant_id,file_id,mailbox_id) VALUES($1,$2,$3)
+`
+
+type MailApplicationUploadBindParams struct {
+	TenantID  string
+	FileID    int64
+	MailboxID int64
+}
+
+func (q *Queries) MailApplicationUploadBind(ctx context.Context, arg MailApplicationUploadBindParams) error {
+	_, err := q.db.Exec(ctx, mailApplicationUploadBind, arg.TenantID, arg.FileID, arg.MailboxID)
+	return err
+}
+
+const mailAttachmentDownload = `-- name: MailAttachmentDownload :one
+SELECT f.id,f.owner_id,f.organization_id,COALESCE(f.department_id,0)::bigint AS department_id,
+       f.storage_profile_id,f.storage_key,f.name,f.mime,f.size,f.purpose,f.sha256,f.created_at
+FROM mail_message_access a
+JOIN mail_message_attachments ma ON ma.tenant_id=a.tenant_id AND ma.message_id=a.message_id
+JOIN gov_files f ON f.tenant_id=ma.tenant_id AND f.id=ma.file_id
+WHERE ma.tenant_id=$1 AND ma.message_id=$2 AND ma.id=$3
+  AND a.owner_installation=$4::text AND a.owner_purpose=$5::text
+  AND ($6::text='' OR a.folder=$6)
+  AND a.account_id=$7::bigint AND f.deleted_at IS NULL
+  AND ((NOT a.shared AND f.owner_id=$7 AND f.purpose='mail_attachment')
+    OR (a.owner_installation<>'' AND f.purpose IN ('mail_shared_attachment','mail_application_attachment','mail_attachment'))
+    OR ($8::boolean AND a.shared AND a.can_download
+      AND f.purpose IN ('mail_shared_attachment','mail_attachment')))
+`
+
+type MailAttachmentDownloadParams struct {
+	TenantID          string
+	MessageID         int64
+	AttachmentID      int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	FolderScope       string
+	AccountID         int64
+	SharedAllowed     bool
+}
+
+type MailAttachmentDownloadRow struct {
+	ID               int64
+	OwnerID          int64
+	OrganizationID   int64
+	DepartmentID     int64
+	StorageProfileID int64
+	StorageKey       string
+	Name             string
+	Mime             string
+	Size             int64
+	Purpose          string
+	Sha256           string
+	CreatedAt        pgtype.Timestamptz
+}
+
+func (q *Queries) MailAttachmentDownload(ctx context.Context, arg MailAttachmentDownloadParams) (MailAttachmentDownloadRow, error) {
+	row := q.db.QueryRow(ctx, mailAttachmentDownload,
+		arg.TenantID,
+		arg.MessageID,
+		arg.AttachmentID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.FolderScope,
+		arg.AccountID,
+		arg.SharedAllowed,
+	)
+	var i MailAttachmentDownloadRow
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.OrganizationID,
+		&i.DepartmentID,
+		&i.StorageProfileID,
+		&i.StorageKey,
+		&i.Name,
+		&i.Mime,
+		&i.Size,
+		&i.Purpose,
+		&i.Sha256,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const mailAttachmentFile = `-- name: MailAttachmentFile :one
 SELECT id,owner_id,organization_id,COALESCE(department_id,0)::bigint AS department_id,storage_profile_id,storage_key,name,mime,size,purpose,sha256,created_at
-FROM gov_files WHERE tenant_id=$1 AND id=$2 AND owner_id=$3 AND purpose='mail_attachment' AND deleted_at IS NULL
+FROM gov_files f
+WHERE f.tenant_id=$1 AND f.id=$2 AND f.owner_id=$3 AND f.deleted_at IS NULL
+ AND (($4::bigint=0 AND f.purpose='mail_attachment') OR
+      (f.purpose='mail_application_attachment' AND EXISTS (
+        SELECT 1 FROM mail_application_uploads u
+        WHERE u.tenant_id=f.tenant_id AND u.file_id=f.id AND u.mailbox_id=$4
+      )))
 `
 
 type MailAttachmentFileParams struct {
-	TenantID string
-	ID       int64
-	OwnerID  int64
+	TenantID             string
+	ID                   int64
+	OwnerID              int64
+	ApplicationMailboxID int64
 }
 
 type MailAttachmentFileRow struct {
@@ -38,7 +169,12 @@ type MailAttachmentFileRow struct {
 }
 
 func (q *Queries) MailAttachmentFile(ctx context.Context, arg MailAttachmentFileParams) (MailAttachmentFileRow, error) {
-	row := q.db.QueryRow(ctx, mailAttachmentFile, arg.TenantID, arg.ID, arg.OwnerID)
+	row := q.db.QueryRow(ctx, mailAttachmentFile,
+		arg.TenantID,
+		arg.ID,
+		arg.OwnerID,
+		arg.ApplicationMailboxID,
+	)
 	var i MailAttachmentFileRow
 	err := row.Scan(
 		&i.ID,
@@ -97,45 +233,42 @@ func (q *Queries) MailChannelCreate(ctx context.Context, arg MailChannelCreatePa
 }
 
 const mailChannelSendGet = `-- name: MailChannelSendGet :one
-SELECT m.id AS mailbox_id,m.email_address,m.owner_account_id,c.host,c.port,c.tls_mode,c.username,
- cr.ciphertext,cr.version
-FROM mail_mailboxes m JOIN mail_channels c ON c.tenant_id=m.tenant_id AND c.mailbox_id=m.id AND c.direction='send'
-JOIN mail_credentials cr ON cr.tenant_id=c.tenant_id AND cr.id=c.credential_id
-WHERE m.tenant_id=$1 AND m.id=$2 AND m.owner_account_id=$3 AND m.status='active'
+SELECT m.id AS mailbox_id, m.email_address, COALESCE(m.owner_account_id,0)::bigint AS owner_account_id
+FROM mail_mailboxes m
+JOIN mail_channels c ON c.tenant_id=m.tenant_id AND c.mailbox_id=m.id AND c.direction='send'
+WHERE m.tenant_id=$1 AND m.id=$2 AND m.status='active' AND m.owner_installation=''
+  AND (m.owner_account_id=$3::bigint OR (
+    $4::boolean AND m.owner_account_id IS NULL AND EXISTS (
+      SELECT 1 FROM mail_mailbox_members a
+      WHERE a.tenant_id=m.tenant_id AND a.mailbox_id=m.id AND a.account_id=$3
+        AND a.can_send FOR SHARE OF a
+    )
+  ))
+FOR SHARE OF m
 `
 
 type MailChannelSendGetParams struct {
-	TenantID       string
-	ID             int64
-	OwnerAccountID int64
+	TenantID      string
+	ID            int64
+	AccountID     int64
+	SharedAllowed bool
 }
 
 type MailChannelSendGetRow struct {
 	MailboxID      int64
 	EmailAddress   string
 	OwnerAccountID int64
-	Host           string
-	Port           int32
-	TlsMode        string
-	Username       string
-	Ciphertext     string
-	Version        int32
 }
 
 func (q *Queries) MailChannelSendGet(ctx context.Context, arg MailChannelSendGetParams) (MailChannelSendGetRow, error) {
-	row := q.db.QueryRow(ctx, mailChannelSendGet, arg.TenantID, arg.ID, arg.OwnerAccountID)
-	var i MailChannelSendGetRow
-	err := row.Scan(
-		&i.MailboxID,
-		&i.EmailAddress,
-		&i.OwnerAccountID,
-		&i.Host,
-		&i.Port,
-		&i.TlsMode,
-		&i.Username,
-		&i.Ciphertext,
-		&i.Version,
+	row := q.db.QueryRow(ctx, mailChannelSendGet,
+		arg.TenantID,
+		arg.ID,
+		arg.AccountID,
+		arg.SharedAllowed,
 	)
+	var i MailChannelSendGetRow
+	err := row.Scan(&i.MailboxID, &i.EmailAddress, &i.OwnerAccountID)
 	return i, err
 }
 
@@ -172,13 +305,18 @@ SELECT c.id,c.direction,c.protocol,c.host,c.port,c.tls_mode,c.username,c.verific
  cr.id AS credential_id,cr.ciphertext,cr.version,cr.fingerprint
 FROM mail_channels c JOIN mail_credentials cr ON cr.tenant_id=c.tenant_id AND cr.id=c.credential_id
 JOIN mail_mailboxes m ON m.tenant_id=c.tenant_id AND m.id=c.mailbox_id
-WHERE c.tenant_id=$1 AND c.mailbox_id=$2 AND m.owner_account_id=$3 ORDER BY c.direction
+WHERE c.tenant_id=$1 AND c.mailbox_id=$2 AND m.owner_installation=$3::text AND m.owner_purpose=$4::text AND m.owner_account_id IS NOT DISTINCT FROM (CASE WHEN $5::boolean THEN NULL ELSE $6::bigint END)
+ AND $7::text IN ('','both',c.direction) ORDER BY c.direction
 `
 
 type MailChannelsListParams struct {
-	TenantID       string
-	MailboxID      int64
-	OwnerAccountID int64
+	TenantID          string
+	MailboxID         int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	Shared            bool
+	OwnerAccountID    int64
+	ChannelMode       string
 }
 
 type MailChannelsListRow struct {
@@ -200,7 +338,15 @@ type MailChannelsListRow struct {
 }
 
 func (q *Queries) MailChannelsList(ctx context.Context, arg MailChannelsListParams) ([]MailChannelsListRow, error) {
-	rows, err := q.db.Query(ctx, mailChannelsList, arg.TenantID, arg.MailboxID, arg.OwnerAccountID)
+	rows, err := q.db.Query(ctx, mailChannelsList,
+		arg.TenantID,
+		arg.MailboxID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.Shared,
+		arg.OwnerAccountID,
+		arg.ChannelMode,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +421,7 @@ func (q *Queries) MailCredentialCreate(ctx context.Context, arg MailCredentialCr
 
 const mailCredentialReplace = `-- name: MailCredentialReplace :execrows
 UPDATE mail_credentials SET ciphertext=$1,fingerprint=$2,version=version+1,rotated_at=now()
-WHERE tenant_id=$3 AND mailbox_id=$4 AND purpose=$5
+WHERE tenant_id=$3 AND mailbox_id=$4 AND purpose=$5 AND version=$6
 `
 
 type MailCredentialReplaceParams struct {
@@ -284,6 +430,7 @@ type MailCredentialReplaceParams struct {
 	TenantID    string
 	MailboxID   int64
 	Purpose     string
+	Version     int32
 }
 
 func (q *Queries) MailCredentialReplace(ctx context.Context, arg MailCredentialReplaceParams) (int64, error) {
@@ -293,6 +440,7 @@ func (q *Queries) MailCredentialReplace(ctx context.Context, arg MailCredentialR
 		arg.TenantID,
 		arg.MailboxID,
 		arg.Purpose,
+		arg.Version,
 	)
 	if err != nil {
 		return 0, err
@@ -301,18 +449,33 @@ func (q *Queries) MailCredentialReplace(ctx context.Context, arg MailCredentialR
 }
 
 const mailDeliveryCancel = `-- name: MailDeliveryCancel :execrows
-UPDATE mail_outbound_deliveries SET status='cancelled',updated_at=now()
-WHERE tenant_id=$1 AND id=$2 AND submitted_by=$3 AND status='queued'
+UPDATE mail_outbound_deliveries d SET status='cancelled',updated_at=now()
+FROM mail_mailboxes m
+WHERE d.tenant_id=$1 AND d.id=$2 AND d.submitted_by=$3
+ AND d.status='queued'
+ AND m.tenant_id=d.tenant_id AND m.id=d.mailbox_id AND m.owner_installation='' AND d.owner_installation=''
+ AND (m.owner_account_id=d.submitted_by OR (
+   m.owner_account_id IS NULL AND $4::boolean AND EXISTS (
+     SELECT 1 FROM mail_mailbox_members a WHERE a.tenant_id=d.tenant_id AND a.mailbox_id=d.mailbox_id
+       AND a.account_id=d.submitted_by AND a.can_send FOR SHARE OF a
+   )
+ ))
 `
 
 type MailDeliveryCancelParams struct {
-	TenantID    string
-	ID          int64
-	SubmittedBy int64
+	TenantID      string
+	ID            int64
+	SubmittedBy   int64
+	SharedAllowed bool
 }
 
 func (q *Queries) MailDeliveryCancel(ctx context.Context, arg MailDeliveryCancelParams) (int64, error) {
-	result, err := q.db.Exec(ctx, mailDeliveryCancel, arg.TenantID, arg.ID, arg.SubmittedBy)
+	result, err := q.db.Exec(ctx, mailDeliveryCancel,
+		arg.TenantID,
+		arg.ID,
+		arg.SubmittedBy,
+		arg.SharedAllowed,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -320,15 +483,19 @@ func (q *Queries) MailDeliveryCancel(ctx context.Context, arg MailDeliveryCancel
 }
 
 const mailDeliveryCreate = `-- name: MailDeliveryCreate :one
-INSERT INTO mail_outbound_deliveries(tenant_id,mailbox_id,message_id,submitted_by)
-VALUES($1,$2,$3,$4) RETURNING id,status
+INSERT INTO mail_outbound_deliveries(tenant_id,mailbox_id,message_id,submitted_by,identity_binding_id,owner_installation,owner_purpose)
+VALUES($1,$2,$3,$4,
+       NULLIF($5::text,'')::uuid,$6,$7) RETURNING id,status
 `
 
 type MailDeliveryCreateParams struct {
-	TenantID    string
-	MailboxID   int64
-	MessageID   int64
-	SubmittedBy int64
+	TenantID          string
+	MailboxID         int64
+	MessageID         int64
+	SubmittedBy       int64
+	IdentityBindingID string
+	OwnerInstallation string
+	OwnerPurpose      string
 }
 
 type MailDeliveryCreateRow struct {
@@ -342,6 +509,9 @@ func (q *Queries) MailDeliveryCreate(ctx context.Context, arg MailDeliveryCreate
 		arg.MailboxID,
 		arg.MessageID,
 		arg.SubmittedBy,
+		arg.IdentityBindingID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
 	)
 	var i MailDeliveryCreateRow
 	err := row.Scan(&i.ID, &i.Status)
@@ -352,9 +522,14 @@ const mailDeliveryList = `-- name: MailDeliveryList :many
 SELECT d.id,d.mailbox_id,d.message_id,d.status,d.attempts,d.next_attempt_at,d.error_code,d.sent_at,d.created_at,
  m.subject,m.from_address
 FROM mail_outbound_deliveries d JOIN mail_messages m ON m.tenant_id=d.tenant_id AND m.id=d.message_id
+JOIN mail_message_access a ON a.tenant_id=d.tenant_id AND a.message_id=d.message_id AND a.account_id=d.submitted_by
 WHERE d.tenant_id=$1 AND d.submitted_by=$2
+ AND a.owner_installation=$3::text AND a.owner_purpose=$4::text
+ AND d.owner_installation=a.owner_installation AND d.owner_purpose=a.owner_purpose
+ AND (NOT a.shared OR a.owner_installation<>'' OR ($5::boolean AND $6::bigint<>0))
+ AND ($6::bigint=0 OR d.mailbox_id=$6)
  AND NOT EXISTS (
-   SELECT 1 FROM jsonb_to_recordset($4::jsonb) AS f(key text, condition text, value text)
+   SELECT 1 FROM jsonb_to_recordset($7::jsonb) AS f(key text, condition text, value text)
    WHERE (CASE
      WHEN f.key='status' THEN (d.status = f.value) = (f.condition = 'eq')
      WHEN f.condition='eq' THEN m.subject = f.value
@@ -363,14 +538,18 @@ WHERE d.tenant_id=$1 AND d.submitted_by=$2
      WHEN f.condition='notContains' THEN strpos(lower(m.subject), lower(f.value)) = 0
    END) IS NOT TRUE
  )
-ORDER BY d.created_at DESC LIMIT $3
+ORDER BY d.created_at DESC LIMIT $8
 `
 
 type MailDeliveryListParams struct {
-	TenantID    string
-	SubmittedBy int64
-	Limit       int32
-	Filters     []byte
+	TenantID          string
+	SubmittedBy       int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	SharedAllowed     bool
+	MailboxID         int64
+	Filters           []byte
+	PageSize          int32
 }
 
 type MailDeliveryListRow struct {
@@ -391,8 +570,12 @@ func (q *Queries) MailDeliveryList(ctx context.Context, arg MailDeliveryListPara
 	rows, err := q.db.Query(ctx, mailDeliveryList,
 		arg.TenantID,
 		arg.SubmittedBy,
-		arg.Limit,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.SharedAllowed,
+		arg.MailboxID,
 		arg.Filters,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err
@@ -425,15 +608,25 @@ func (q *Queries) MailDeliveryList(ctx context.Context, arg MailDeliveryListPara
 }
 
 const mailDeliveryRetry = `-- name: MailDeliveryRetry :execrows
-UPDATE mail_outbound_deliveries SET status='queued',error_code='',next_attempt_at=now(),updated_at=now()
-WHERE tenant_id=$1 AND id=$2 AND submitted_by=$3 AND status IN ('failed','ambiguous') AND attempts < $4
+UPDATE mail_outbound_deliveries d SET status='queued',error_code='',next_attempt_at=now(),updated_at=now()
+FROM mail_mailboxes m
+WHERE d.tenant_id=$1 AND d.id=$2 AND d.submitted_by=$3
+ AND d.status IN ('failed','ambiguous') AND d.attempts < $4
+ AND m.tenant_id=d.tenant_id AND m.id=d.mailbox_id AND m.owner_installation='' AND d.owner_installation=''
+ AND (m.owner_account_id=d.submitted_by OR (
+   m.owner_account_id IS NULL AND $5::boolean AND m.status='active' AND EXISTS (
+     SELECT 1 FROM mail_mailbox_members a WHERE a.tenant_id=d.tenant_id AND a.mailbox_id=d.mailbox_id
+       AND a.account_id=d.submitted_by AND a.can_send FOR SHARE OF a
+   )
+ ))
 `
 
 type MailDeliveryRetryParams struct {
-	TenantID    string
-	ID          int64
-	SubmittedBy int64
-	Attempts    int32
+	TenantID      string
+	ID            int64
+	SubmittedBy   int64
+	Attempts      int32
+	SharedAllowed bool
 }
 
 func (q *Queries) MailDeliveryRetry(ctx context.Context, arg MailDeliveryRetryParams) (int64, error) {
@@ -442,6 +635,7 @@ func (q *Queries) MailDeliveryRetry(ctx context.Context, arg MailDeliveryRetryPa
 		arg.ID,
 		arg.SubmittedBy,
 		arg.Attempts,
+		arg.SharedAllowed,
 	)
 	if err != nil {
 		return 0, err
@@ -500,24 +694,24 @@ func (q *Queries) MailInboxSyncFinish(ctx context.Context, arg MailInboxSyncFini
 
 const mailMailboxCreate = `-- name: MailMailboxCreate :one
 INSERT INTO mail_mailboxes(tenant_id,owner_account_id,name,email_address,default_send)
-VALUES($1,$2,$3,$4,$5) RETURNING id
+VALUES($1,$5::bigint,$2,$3,$4) RETURNING id
 `
 
 type MailMailboxCreateParams struct {
 	TenantID       string
-	OwnerAccountID int64
 	Name           string
 	EmailAddress   string
 	DefaultSend    bool
+	OwnerAccountID int64
 }
 
 func (q *Queries) MailMailboxCreate(ctx context.Context, arg MailMailboxCreateParams) (int64, error) {
 	row := q.db.QueryRow(ctx, mailMailboxCreate,
 		arg.TenantID,
-		arg.OwnerAccountID,
 		arg.Name,
 		arg.EmailAddress,
 		arg.DefaultSend,
+		arg.OwnerAccountID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -526,7 +720,7 @@ func (q *Queries) MailMailboxCreate(ctx context.Context, arg MailMailboxCreatePa
 
 const mailMailboxDefaultClear = `-- name: MailMailboxDefaultClear :execrows
 UPDATE mail_mailboxes SET default_send=false,updated_at=now(),revision=revision+1
-WHERE tenant_id=$1 AND owner_account_id=$2 AND default_send
+WHERE tenant_id=$1 AND owner_account_id=$2::bigint AND default_send
 `
 
 type MailMailboxDefaultClearParams struct {
@@ -543,8 +737,8 @@ func (q *Queries) MailMailboxDefaultClear(ctx context.Context, arg MailMailboxDe
 }
 
 const mailMailboxGet = `-- name: MailMailboxGet :one
-SELECT id,name,email_address,default_send,status,revision,created_at,updated_at
-FROM mail_mailboxes WHERE tenant_id=$1 AND id=$2 AND owner_account_id=$3
+SELECT id,name,email_address,default_send,status,revision,created_at,updated_at,false::boolean AS bound
+FROM mail_mailboxes WHERE tenant_id=$1 AND id=$2 AND owner_account_id=$3::bigint
 `
 
 type MailMailboxGetParams struct {
@@ -562,6 +756,7 @@ type MailMailboxGetRow struct {
 	Revision     int64
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	Bound        bool
 }
 
 func (q *Queries) MailMailboxGet(ctx context.Context, arg MailMailboxGetParams) (MailMailboxGetRow, error) {
@@ -576,15 +771,18 @@ func (q *Queries) MailMailboxGet(ctx context.Context, arg MailMailboxGetParams) 
 		&i.Revision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Bound,
 	)
 	return i, err
 }
 
 const mailMailboxList = `-- name: MailMailboxList :many
-SELECT id,name,email_address,default_send,status,revision,created_at,updated_at
-FROM mail_mailboxes WHERE tenant_id=$1 AND owner_account_id=$2
+SELECT id,name,email_address,default_send,status,revision,created_at,updated_at,
+ EXISTS(SELECT 1 FROM mail_application_bindings x WHERE x.tenant_id=mail_mailboxes.tenant_id
+         AND x.mailbox_id=mail_mailboxes.id)::boolean AS bound
+FROM mail_mailboxes WHERE mail_mailboxes.tenant_id=$1 AND mail_mailboxes.owner_installation=$2::text AND owner_purpose=$3::text AND owner_account_id IS NOT DISTINCT FROM (CASE WHEN $4::boolean THEN NULL ELSE $5::bigint END)
  AND NOT EXISTS (
-   SELECT 1 FROM jsonb_to_recordset($3::jsonb) AS f(key text, condition text, value text)
+   SELECT 1 FROM jsonb_to_recordset($6::jsonb) AS f(key text, condition text, value text)
    WHERE (CASE
      WHEN f.key='status' THEN (status = f.value) = (f.condition = 'eq')
      WHEN f.condition='eq' THEN name = f.value
@@ -597,9 +795,12 @@ ORDER BY default_send DESC,id DESC LIMIT 100
 `
 
 type MailMailboxListParams struct {
-	TenantID       string
-	OwnerAccountID int64
-	Filters        []byte
+	TenantID          string
+	OwnerInstallation string
+	OwnerPurpose      string
+	Shared            bool
+	OwnerAccountID    int64
+	Filters           []byte
 }
 
 type MailMailboxListRow struct {
@@ -611,10 +812,18 @@ type MailMailboxListRow struct {
 	Revision     int64
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	Bound        bool
 }
 
 func (q *Queries) MailMailboxList(ctx context.Context, arg MailMailboxListParams) ([]MailMailboxListRow, error) {
-	rows, err := q.db.Query(ctx, mailMailboxList, arg.TenantID, arg.OwnerAccountID, arg.Filters)
+	rows, err := q.db.Query(ctx, mailMailboxList,
+		arg.TenantID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.Shared,
+		arg.OwnerAccountID,
+		arg.Filters,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -631,6 +840,7 @@ func (q *Queries) MailMailboxList(ctx context.Context, arg MailMailboxListParams
 			&i.Revision,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Bound,
 		); err != nil {
 			return nil, err
 		}
@@ -644,15 +854,24 @@ func (q *Queries) MailMailboxList(ctx context.Context, arg MailMailboxListParams
 
 const mailMailboxStatusUpdate = `-- name: MailMailboxStatusUpdate :execrows
 UPDATE mail_mailboxes SET status=$1,updated_at=now(),revision=revision+1
-WHERE tenant_id=$2 AND id=$3 AND owner_account_id=$4 AND status=ANY($5::text[])
+WHERE mail_mailboxes.tenant_id=$2 AND mail_mailboxes.id=$3 AND mail_mailboxes.owner_installation=$4::text AND owner_purpose=$5::text AND owner_account_id IS NOT DISTINCT FROM (CASE WHEN $6::boolean THEN NULL ELSE $7::bigint END) AND status=ANY($8::text[])
+ AND (NOT $6 OR $1 <> 'active' OR NOT EXISTS (
+   SELECT 1 FROM mail_channels c WHERE c.tenant_id=mail_mailboxes.tenant_id
+    AND c.mailbox_id=mail_mailboxes.id AND c.verification_status <> 'ok'
+    AND $9::text IN ('','both',c.direction)
+ ))
 `
 
 type MailMailboxStatusUpdateParams struct {
-	Status         string
-	TenantID       string
-	ID             int64
-	OwnerAccountID int64
-	Column5        []string
+	Status            string
+	TenantID          string
+	ID                int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	Shared            bool
+	OwnerAccountID    int64
+	Statuses          []string
+	ChannelMode       string
 }
 
 func (q *Queries) MailMailboxStatusUpdate(ctx context.Context, arg MailMailboxStatusUpdateParams) (int64, error) {
@@ -660,8 +879,12 @@ func (q *Queries) MailMailboxStatusUpdate(ctx context.Context, arg MailMailboxSt
 		arg.Status,
 		arg.TenantID,
 		arg.ID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.Shared,
 		arg.OwnerAccountID,
-		arg.Column5,
+		arg.Statuses,
+		arg.ChannelMode,
 	)
 	if err != nil {
 		return 0, err
@@ -671,17 +894,20 @@ func (q *Queries) MailMailboxStatusUpdate(ctx context.Context, arg MailMailboxSt
 
 const mailMailboxUpdate = `-- name: MailMailboxUpdate :execrows
 UPDATE mail_mailboxes SET name=$1,email_address=$2,default_send=$3,updated_at=now(),revision=revision+1
-WHERE tenant_id=$4 AND id=$5 AND owner_account_id=$6 AND revision=$7
+WHERE tenant_id=$4 AND id=$5 AND owner_installation=$7::text AND owner_purpose=$8::text AND owner_account_id IS NOT DISTINCT FROM (CASE WHEN $9::boolean THEN NULL ELSE $10::bigint END) AND revision=$6 AND (NOT $9 OR email_address=$2)
 `
 
 type MailMailboxUpdateParams struct {
-	Name           string
-	EmailAddress   string
-	DefaultSend    bool
-	TenantID       string
-	ID             int64
-	OwnerAccountID int64
-	Revision       int64
+	Name              string
+	EmailAddress      string
+	DefaultSend       bool
+	TenantID          string
+	ID                int64
+	Revision          int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	Shared            bool
+	OwnerAccountID    int64
 }
 
 func (q *Queries) MailMailboxUpdate(ctx context.Context, arg MailMailboxUpdateParams) (int64, error) {
@@ -691,8 +917,11 @@ func (q *Queries) MailMailboxUpdate(ctx context.Context, arg MailMailboxUpdatePa
 		arg.DefaultSend,
 		arg.TenantID,
 		arg.ID,
-		arg.OwnerAccountID,
 		arg.Revision,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.Shared,
+		arg.OwnerAccountID,
 	)
 	if err != nil {
 		return 0, err
@@ -783,15 +1012,20 @@ func (q *Queries) MailMessageAttachmentsList(ctx context.Context, arg MailMessag
 }
 
 const mailMessageCount = `-- name: MailMessageCount :one
-SELECT count(*)::bigint FROM mail_messages
-WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3::text[])
- AND ($4::bigint=0 OR mailbox_id=$4)
+SELECT count(*)::bigint
+FROM mail_messages m
+JOIN mail_message_access a ON a.tenant_id=m.tenant_id AND a.message_id=m.id
+WHERE m.tenant_id=$1 AND a.account_id=$2::bigint
+ AND a.owner_installation=$3::text AND a.owner_purpose=$4::text
+ AND m.folder=$5::text
+ AND (NOT a.shared OR a.owner_installation<>'' OR ($6::boolean AND $7::bigint<>0))
+ AND ($7::bigint=0 OR m.mailbox_id=$7)
  AND NOT EXISTS (
   SELECT 1
-  FROM jsonb_to_recordset($5::jsonb) AS f(key text, condition text, value jsonb)
+  FROM jsonb_to_recordset($8::jsonb) AS f(key text, condition text, value jsonb)
   CROSS JOIN LATERAL (SELECT CASE f.key
     WHEN 'from' THEN to_jsonb(from_address)
-    WHEN 'read' THEN to_jsonb(read_at IS NOT NULL)
+    WHEN 'read' THEN to_jsonb(a.read_at IS NOT NULL)
   END AS actual) v
   WHERE (CASE f.condition
     WHEN 'eq' THEN v.actual = f.value
@@ -803,19 +1037,25 @@ WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3::text[])
 `
 
 type MailMessageCountParams struct {
-	TenantID       string
-	OwnerAccountID int64
-	Column3        []string
-	Column4        int64
-	Filters        []byte
+	TenantID          string
+	AccountID         int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	Folder            string
+	SharedAllowed     bool
+	MailboxID         int64
+	Filters           []byte
 }
 
 func (q *Queries) MailMessageCount(ctx context.Context, arg MailMessageCountParams) (int64, error) {
 	row := q.db.QueryRow(ctx, mailMessageCount,
 		arg.TenantID,
-		arg.OwnerAccountID,
-		arg.Column3,
-		arg.Column4,
+		arg.AccountID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.Folder,
+		arg.SharedAllowed,
+		arg.MailboxID,
 		arg.Filters,
 	)
 	var column_1 int64
@@ -826,7 +1066,9 @@ func (q *Queries) MailMessageCount(ctx context.Context, arg MailMessageCountPara
 const mailMessageCreate = `-- name: MailMessageCreate :one
 INSERT INTO mail_messages(tenant_id,mailbox_id,owner_account_id,direction,folder,provider_uid,
  rfc_message_id,subject,from_address,reply_to,body_text,body_html,snippet,occurred_at)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+VALUES($1,$2,NULLIF($3::bigint,0),
+ $4,$5,$6,$7,$8,
+ $9,$10,$11,$12,$13,$14)
 ON CONFLICT (tenant_id,mailbox_id,direction,provider_uid)
  DO UPDATE SET updated_at=mail_messages.updated_at
 RETURNING id,created_at,(xmax = 0) AS inserted
@@ -878,15 +1120,25 @@ func (q *Queries) MailMessageCreate(ctx context.Context, arg MailMessageCreatePa
 }
 
 const mailMessageGet = `-- name: MailMessageGet :one
-SELECT id,mailbox_id,direction,folder,provider_uid,rfc_message_id,subject,from_address,reply_to,
- body_text,body_html,snippet,occurred_at,read_at,created_at
-FROM mail_messages WHERE tenant_id=$1 AND id=$2 AND owner_account_id=$3
+SELECT m.id,m.mailbox_id,m.direction,m.folder,m.provider_uid,m.rfc_message_id,m.subject,m.from_address,m.reply_to,
+ m.body_text,m.body_html,m.snippet,m.occurred_at,(a.read_at IS NOT NULL)::boolean AS is_read,m.created_at,
+ a.shared::boolean AS shared,a.can_send::boolean AS can_send,a.can_download::boolean AS can_download
+FROM mail_messages m
+JOIN mail_message_access a ON a.tenant_id=m.tenant_id AND a.message_id=m.id
+WHERE m.tenant_id=$1 AND m.id=$2
+ AND a.owner_installation=$3::text AND a.owner_purpose=$4::text
+ AND ($5::text='' OR a.folder=$5)
+ AND a.account_id=$6::bigint AND (NOT a.shared OR a.owner_installation<>'' OR $7::boolean)
 `
 
 type MailMessageGetParams struct {
-	TenantID       string
-	ID             int64
-	OwnerAccountID int64
+	TenantID          string
+	ID                int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	FolderScope       string
+	AccountID         int64
+	SharedAllowed     bool
 }
 
 type MailMessageGetRow struct {
@@ -903,12 +1155,23 @@ type MailMessageGetRow struct {
 	BodyHtml     string
 	Snippet      string
 	OccurredAt   pgtype.Timestamptz
-	ReadAt       pgtype.Timestamptz
+	IsRead       bool
 	CreatedAt    pgtype.Timestamptz
+	Shared       bool
+	CanSend      bool
+	CanDownload  bool
 }
 
 func (q *Queries) MailMessageGet(ctx context.Context, arg MailMessageGetParams) (MailMessageGetRow, error) {
-	row := q.db.QueryRow(ctx, mailMessageGet, arg.TenantID, arg.ID, arg.OwnerAccountID)
+	row := q.db.QueryRow(ctx, mailMessageGet,
+		arg.TenantID,
+		arg.ID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.FolderScope,
+		arg.AccountID,
+		arg.SharedAllowed,
+	)
 	var i MailMessageGetRow
 	err := row.Scan(
 		&i.ID,
@@ -924,22 +1187,31 @@ func (q *Queries) MailMessageGet(ctx context.Context, arg MailMessageGetParams) 
 		&i.BodyHtml,
 		&i.Snippet,
 		&i.OccurredAt,
-		&i.ReadAt,
+		&i.IsRead,
 		&i.CreatedAt,
+		&i.Shared,
+		&i.CanSend,
+		&i.CanDownload,
 	)
 	return i, err
 }
 
 const mailMessageList = `-- name: MailMessageList :many
-SELECT id,mailbox_id,direction,folder,subject,from_address,snippet,occurred_at,read_at,created_at
-FROM mail_messages WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3::text[])
- AND ($4::bigint=0 OR mailbox_id=$4)
+SELECT m.id,m.mailbox_id,m.direction,m.folder,m.subject,m.from_address,m.snippet,m.occurred_at,
+       (a.read_at IS NOT NULL)::boolean AS is_read,m.created_at
+FROM mail_messages m
+JOIN mail_message_access a ON a.tenant_id=m.tenant_id AND a.message_id=m.id
+WHERE m.tenant_id=$1 AND a.account_id=$2::bigint
+ AND a.owner_installation=$3::text AND a.owner_purpose=$4::text
+ AND m.folder=$5::text
+ AND (NOT a.shared OR a.owner_installation<>'' OR ($6::boolean AND $7::bigint<>0))
+ AND ($7::bigint=0 OR m.mailbox_id=$7)
  AND NOT EXISTS (
   SELECT 1
-  FROM jsonb_to_recordset($7::jsonb) AS f(key text, condition text, value jsonb)
+  FROM jsonb_to_recordset($8::jsonb) AS f(key text, condition text, value jsonb)
   CROSS JOIN LATERAL (SELECT CASE f.key
     WHEN 'from' THEN to_jsonb(from_address)
-    WHEN 'read' THEN to_jsonb(read_at IS NOT NULL)
+    WHEN 'read' THEN to_jsonb(a.read_at IS NOT NULL)
   END AS actual) v
   WHERE (CASE f.condition
     WHEN 'eq' THEN v.actual = f.value
@@ -948,17 +1220,20 @@ FROM mail_messages WHERE tenant_id=$1 AND owner_account_id=$2 AND folder=ANY($3:
     WHEN 'notContains' THEN strpos(lower(v.actual #>> '{}'), lower(f.value #>> '{}')) = 0
   END) IS NOT TRUE
  )
-ORDER BY occurred_at DESC LIMIT $5 OFFSET $6
+ORDER BY m.occurred_at DESC LIMIT $10 OFFSET $9
 `
 
 type MailMessageListParams struct {
-	TenantID       string
-	OwnerAccountID int64
-	Column3        []string
-	Column4        int64
-	Limit          int32
-	Offset         int32
-	Filters        []byte
+	TenantID          string
+	AccountID         int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	Folder            string
+	SharedAllowed     bool
+	MailboxID         int64
+	Filters           []byte
+	PageOffset        int32
+	PageSize          int32
 }
 
 type MailMessageListRow struct {
@@ -970,19 +1245,22 @@ type MailMessageListRow struct {
 	FromAddress string
 	Snippet     string
 	OccurredAt  pgtype.Timestamptz
-	ReadAt      pgtype.Timestamptz
+	IsRead      bool
 	CreatedAt   pgtype.Timestamptz
 }
 
 func (q *Queries) MailMessageList(ctx context.Context, arg MailMessageListParams) ([]MailMessageListRow, error) {
 	rows, err := q.db.Query(ctx, mailMessageList,
 		arg.TenantID,
-		arg.OwnerAccountID,
-		arg.Column3,
-		arg.Column4,
-		arg.Limit,
-		arg.Offset,
+		arg.AccountID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.Folder,
+		arg.SharedAllowed,
+		arg.MailboxID,
 		arg.Filters,
+		arg.PageOffset,
+		arg.PageSize,
 	)
 	if err != nil {
 		return nil, err
@@ -1000,7 +1278,7 @@ func (q *Queries) MailMessageList(ctx context.Context, arg MailMessageListParams
 			&i.FromAddress,
 			&i.Snippet,
 			&i.OccurredAt,
-			&i.ReadAt,
+			&i.IsRead,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -1013,23 +1291,48 @@ func (q *Queries) MailMessageList(ctx context.Context, arg MailMessageListParams
 	return items, nil
 }
 
-const mailMessageMarkRead = `-- name: MailMessageMarkRead :execrows
-UPDATE mail_messages SET read_at=now(),updated_at=now()
-WHERE tenant_id=$1 AND id=$2 AND owner_account_id=$3 AND read_at IS NULL
+const mailMessageMarkRead = `-- name: MailMessageMarkRead :one
+WITH personal AS (
+ UPDATE mail_messages m SET read_at=now(),updated_at=now()
+ WHERE m.tenant_id=$1 AND m.id=$2
+   AND $3::text='' AND m.owner_account_id=$4::bigint AND m.read_at IS NULL
+ RETURNING m.id
+), receipt AS (
+ INSERT INTO mail_message_reads(tenant_id,message_id,account_id,read_at)
+ SELECT a.tenant_id,a.message_id,a.account_id,now() FROM mail_message_access a
+ WHERE a.tenant_id=$1 AND a.message_id=$2
+   AND a.owner_installation=$3::text AND a.owner_purpose=$5::text
+   AND ($6::text='' OR a.folder=$6)
+   AND a.shared AND (a.owner_installation<>'' OR $7::boolean) AND a.account_id=$4
+ ON CONFLICT (tenant_id,message_id,account_id) DO NOTHING
+ RETURNING message_id
+)
+SELECT ((SELECT count(*) FROM personal) + (SELECT count(*) FROM receipt))::bigint AS affected
 `
 
 type MailMessageMarkReadParams struct {
-	TenantID       string
-	ID             int64
-	OwnerAccountID int64
+	TenantID          string
+	ID                int64
+	OwnerInstallation string
+	AccountID         int64
+	OwnerPurpose      string
+	FolderScope       string
+	SharedAllowed     bool
 }
 
 func (q *Queries) MailMessageMarkRead(ctx context.Context, arg MailMessageMarkReadParams) (int64, error) {
-	result, err := q.db.Exec(ctx, mailMessageMarkRead, arg.TenantID, arg.ID, arg.OwnerAccountID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	row := q.db.QueryRow(ctx, mailMessageMarkRead,
+		arg.TenantID,
+		arg.ID,
+		arg.OwnerInstallation,
+		arg.AccountID,
+		arg.OwnerPurpose,
+		arg.FolderScope,
+		arg.SharedAllowed,
+	)
+	var affected int64
+	err := row.Scan(&affected)
+	return affected, err
 }
 
 const mailMessageRecipientsAdd = `-- name: MailMessageRecipientsAdd :exec
@@ -1119,12 +1422,14 @@ WITH claimed AS (
    AND EXISTS (
      SELECT 1 FROM mail_mailboxes b WHERE b.tenant_id=d.tenant_id
        AND b.id=d.mailbox_id AND b.status='active' FOR SHARE OF b)
- RETURNING d.id,d.tenant_id,d.mailbox_id,d.message_id,(d.attempts-1)::int AS previous_attempts
+ RETURNING d.id,d.tenant_id,d.mailbox_id,d.message_id,d.submitted_by,d.identity_binding_id,d.owner_installation,d.owner_purpose,(d.attempts-1)::int AS previous_attempts
 )
 SELECT d.id AS delivery_id,d.tenant_id,d.mailbox_id,d.message_id,d.previous_attempts,
- m.owner_account_id,m.provider_uid,m.rfc_message_id,m.subject,m.from_address,m.reply_to,m.body_text,m.body_html,
+ d.submitted_by,d.owner_installation,d.owner_purpose,COALESCE(d.identity_binding_id::text,'')::text AS identity_binding_id,
+ (m.owner_account_id IS NULL)::boolean AS shared,
+ m.provider_uid,m.rfc_message_id,m.subject,m.from_address,m.reply_to,m.body_text,m.body_html,
  ch.host,ch.port,ch.tls_mode,ch.username,cr.ciphertext,cr.version
-FROM claimed d JOIN mail_messages m ON m.tenant_id=d.tenant_id AND m.id=d.message_id
+FROM claimed d JOIN mail_messages m ON m.tenant_id=d.tenant_id AND m.id=d.message_id AND m.mailbox_id=d.mailbox_id
 JOIN mail_channels ch ON ch.tenant_id=d.tenant_id AND ch.mailbox_id=d.mailbox_id AND ch.direction='send'
 JOIN mail_credentials cr ON cr.tenant_id=ch.tenant_id AND cr.id=ch.credential_id
 `
@@ -1136,25 +1441,29 @@ type MailOutboundClaimParams struct {
 }
 
 type MailOutboundClaimRow struct {
-	DeliveryID       int64
-	TenantID         string
-	MailboxID        int64
-	MessageID        int64
-	PreviousAttempts int32
-	OwnerAccountID   int64
-	ProviderUid      string
-	RfcMessageID     string
-	Subject          string
-	FromAddress      string
-	ReplyTo          string
-	BodyText         string
-	BodyHtml         string
-	Host             string
-	Port             int32
-	TlsMode          string
-	Username         string
-	Ciphertext       string
-	Version          int32
+	DeliveryID        int64
+	TenantID          string
+	MailboxID         int64
+	MessageID         int64
+	PreviousAttempts  int32
+	SubmittedBy       int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	IdentityBindingID string
+	Shared            bool
+	ProviderUid       string
+	RfcMessageID      string
+	Subject           string
+	FromAddress       string
+	ReplyTo           string
+	BodyText          string
+	BodyHtml          string
+	Host              string
+	Port              int32
+	TlsMode           string
+	Username          string
+	Ciphertext        string
+	Version           int32
 }
 
 func (q *Queries) MailOutboundClaim(ctx context.Context, arg MailOutboundClaimParams) (MailOutboundClaimRow, error) {
@@ -1166,7 +1475,11 @@ func (q *Queries) MailOutboundClaim(ctx context.Context, arg MailOutboundClaimPa
 		&i.MailboxID,
 		&i.MessageID,
 		&i.PreviousAttempts,
-		&i.OwnerAccountID,
+		&i.SubmittedBy,
+		&i.OwnerInstallation,
+		&i.OwnerPurpose,
+		&i.IdentityBindingID,
+		&i.Shared,
 		&i.ProviderUid,
 		&i.RfcMessageID,
 		&i.Subject,
@@ -1261,6 +1574,28 @@ func (q *Queries) MailOutboundFinishSent(ctx context.Context, arg MailOutboundFi
 	return result.RowsAffected(), nil
 }
 
+const mailOutboundMemberCanSend = `-- name: MailOutboundMemberCanSend :one
+SELECT EXISTS (
+ SELECT 1 FROM mail_mailbox_members a
+ JOIN mail_mailboxes b ON b.tenant_id=a.tenant_id AND b.id=a.mailbox_id AND b.owner_installation=''
+ WHERE a.tenant_id=$1 AND a.mailbox_id=$2
+   AND a.account_id=$3 AND a.can_send FOR SHARE OF a
+)::boolean AS allowed
+`
+
+type MailOutboundMemberCanSendParams struct {
+	TenantID  string
+	MailboxID int64
+	AccountID int64
+}
+
+func (q *Queries) MailOutboundMemberCanSend(ctx context.Context, arg MailOutboundMemberCanSendParams) (bool, error) {
+	row := q.db.QueryRow(ctx, mailOutboundMemberCanSend, arg.TenantID, arg.MailboxID, arg.AccountID)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const mailOutboundRecipients = `-- name: MailOutboundRecipients :many
 SELECT kind,address FROM mail_message_recipients
 WHERE tenant_id=$1 AND message_id=$2 AND kind=ANY($3::text[])
@@ -1316,7 +1651,7 @@ type MailReceiveDueParams struct {
 type MailReceiveDueRow struct {
 	MailboxID      int64
 	TenantID       string
-	OwnerAccountID int64
+	OwnerAccountID pgtype.Int8
 	EmailAddress   string
 	ChannelID      int64
 	Host           string

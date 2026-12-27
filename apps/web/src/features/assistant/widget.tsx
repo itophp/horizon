@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { Alert } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Empty } from "@/components/ui/empty";
@@ -24,7 +24,7 @@ import { RunAnswer, approvalParentId } from "@/features/ai/approval-results";
 import { AssistantRecordCards } from "@/features/ai/record-cards";
 import "./assistant.css";
 
-function Turn({ turn }: { turn: AssistantTurn }) {
+export function AssistantMessage({ turn }: { turn: AssistantTurn }) {
   const { t } = useTranslation("assistant");
   const { t: ai } = useTranslation("ai");
   if (turn.role === "tool") {
@@ -219,7 +219,7 @@ export function AssistantLauncher() {
             assistant.messages.map((turn) => (
               <div key={turn.id} className="contents">
                 {(turn.content || turn.run?.status !== "running") && (
-                  <Turn turn={turn} />
+                  <AssistantMessage turn={turn} />
                 )}
                 {turn.role === "assistant" && (
                   <AssistantRecordCards

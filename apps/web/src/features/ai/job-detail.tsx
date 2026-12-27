@@ -6,7 +6,7 @@ import type { AiJobGetOutput } from "@/api/generated/capability-ai-config";
 import { ApiError } from "@/api/client/request";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { aiJobCancel, aiJobGet, aiJobRetry } from "@/lib/capabilities";
 import { formatMoment } from "@/lib/capability";

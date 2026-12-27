@@ -114,51 +114,38 @@ func buildRegistry() []Definition {
 	out = append(out, knowledgeEmbeddingDefinitions()...)
 	return append(out, unifiedModelDefinitions...)
 }
-func FindDefinition(key string) *Definition {
-	for i := range Registry {
-		if Registry[i].Key == key {
-			return &Registry[i]
+
+func definitionByKey(definitions []Definition, key string) *Definition {
+	for i := range definitions {
+		if definitions[i].Key == key {
+			return &definitions[i]
 		}
+	}
+	return nil
+}
+
+func FindDefinition(key string) *Definition {
+	if def := definitionByKey(Registry, key); def != nil {
+		return def
 	}
 	return customModelDefinition(Registry, key)
 }
 
-// registeredCores tracks assembled Core instances so plugin-declared settings
-// become visible to cores constructed earlier in the startup sequence. The
-// deployment assembly is sequential, so a simple mutex is sufficient.
-var (
-	registerMu      sync.Mutex
-	registeredCores []*Core
-)
+var registerMu sync.Mutex
 
-// RegisterDefinitions appends deployment-assembled definitions to the shared
-// registry. It runs once during startup assembly before requests are served;
-// the registry var is read dynamically, so registered keys resolve everywhere.
-func RegisterDefinitions(defs ...Definition) {
+// RegisterDefinitions publishes plugin settings during startup and updates only
+// the Core being assembled. Later cores inherit the shared definitions in New.
+func (c *Core) RegisterDefinitions(defs ...Definition) {
 	registerMu.Lock()
 	defer registerMu.Unlock()
-	known := map[string]bool{}
-	for _, existing := range Registry {
-		known[existing.Key] = true
-	}
-	fresh := make([]Definition, 0, len(defs))
 	for _, def := range defs {
-		if known[def.Key] {
-			continue
+		if existing := definitionByKey(Registry, def.Key); existing != nil {
+			def = *existing
+		} else {
+			Registry = append(Registry, def)
 		}
-		known[def.Key] = true
-		fresh = append(fresh, def)
-	}
-	Registry = append(Registry, fresh...)
-	for _, core := range registeredCores {
-		coreSeen := map[string]bool{}
-		for _, existing := range core.Definitions {
-			coreSeen[existing.Key] = true
-		}
-		for _, def := range fresh {
-			if !coreSeen[def.Key] {
-				core.Definitions = append(core.Definitions, def)
-			}
+		if !IsAISetting(def.Key) && c.Definition(def.Key) == nil {
+			c.Definitions = append(c.Definitions, def)
 		}
 	}
 }

@@ -11,7 +11,8 @@ import {
   type RuntimeDefinitionReceipt,
 } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
-import { EditorDialog, ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import { runtimeRead } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

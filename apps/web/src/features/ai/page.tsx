@@ -1,3 +1,4 @@
+import { MenuActivated } from "@/features/identity/menu-activation";
 import { Alert } from "@/components/ui/alert";
 import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
@@ -16,6 +17,7 @@ import {
 import type { AIConversation } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
 import { aiDeleteConversation } from "@/lib/capabilities";
+import { pollingInterval } from "@/lib/query-state";
 
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
@@ -75,7 +77,7 @@ export function AiPage() {
     queryFn: ({ signal }) => aiStatus({ signal }),
     meta: workbenchStatusMeta,
     retry: false,
-    enabled: allowed && !observing && !inbox,
+    enabled: pageActive && allowed && !observing && !inbox,
     staleTime: 60000,
     refetchOnMount: "always",
   });
@@ -84,10 +86,10 @@ export function AiPage() {
   const jobsKey = useAiKey("jobs");
   const conversations = useQuery({
     queryKey: conversationsKey,
-    queryFn: () => aiConversations({ limit: 100 }),
+    queryFn: ({ signal }) => aiConversations({ limit: 100 }, { signal }),
     retry: false,
     enabled: pageActive && allowed && !observing && !inbox,
-    refetchInterval: 15000,
+    refetchInterval: ({ state }) => pollingInterval(state.error, 15000),
   });
   const snapshot = status.data?.status === 200 ? status.data.data : undefined;
   const storedTasks =
@@ -195,6 +197,7 @@ export function AiPage() {
 
   return (
     <div className="ai-workspace">
+      <MenuActivated />
       <PageHeading title={t("ai:title")}>
         {snapshot && (
           <Badge variant="outline">

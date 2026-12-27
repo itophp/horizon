@@ -1,14 +1,19 @@
-import type { SessionProfile } from "@/api/generated/models";
+import { storageKey } from "./console-menu-scope";
+import {
+  runtimeLocaleMessageSchema,
+  runtimeMenuPositionSchema,
+} from "@/api/generated/runtime";
 import { z } from "zod";
 
-const storageKey = "baseline.console-menus.v1";
 const menuSchema = z.object({
   to: z.string().regex(/^\/(?!\/)[^\s\\?#]*$/u),
   menuKey: z.string(),
+  applicationLabelKey: z.string(),
+  applicationLabel: runtimeLocaleMessageSchema.optional(),
   labelKey: z.string(),
-  localizedLabel: z.object({ en: z.string(), zhCN: z.string() }).optional(),
+  localizedLabel: runtimeLocaleMessageSchema.optional(),
   iconKey: z.string(),
-  workspace: z.enum(["applications", "system"]),
+  position: runtimeMenuPositionSchema.optional(),
 });
 const snapshotSchema = z.object({
   scope: z.string(),
@@ -16,18 +21,6 @@ const snapshotSchema = z.object({
 });
 
 export type ConsoleMenu = z.infer<typeof menuSchema>;
-
-export function consoleMenuScope(session: SessionProfile) {
-  if (!session.account || !session.authorizationVersion) return undefined;
-  return JSON.stringify([
-    session.tenantId,
-    session.account.id,
-    session.identityBindingId,
-    session.actingOrganizationId,
-    session.portal,
-    session.authorizationVersion,
-  ]);
-}
 
 export function readConsoleMenus(scope: string | undefined) {
   if (!scope) return undefined;
@@ -53,14 +46,5 @@ export function saveConsoleMenus(
     localStorage.setItem(storageKey, JSON.stringify(snapshot.data));
   } catch {
     // Private browsing and quota errors must not block navigation.
-  }
-}
-
-export function clearConsoleMenus(scope: string | undefined) {
-  if (!readConsoleMenus(scope)) return;
-  try {
-    localStorage.removeItem(storageKey);
-  } catch {
-    // Storage may be unavailable.
   }
 }

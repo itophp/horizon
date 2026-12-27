@@ -195,3 +195,28 @@ func TestInstallationKeyAndManagedClassification(t *testing.T) {
 		t.Fatal("accepted an application published under a foreign installation key")
 	}
 }
+
+func TestAuthenticatedProviderIsLimitedToManagedTransientReads(t *testing.T) {
+	manifest := declaredManifest(Manifest{Extensions: []string{"capability"}, Managed: true, Installation: "builtin:widget"})
+	entry := readOnlyEntry("widget.options", "")
+	entry.Definition.Tags = []string{contracts.AuthenticatedProviderTag}
+	entry.Definition.TransientResult = true
+	check := func(m Manifest, e registry.Entry) error {
+		return New(declPlugin{manifest: m, entries: []registry.Entry{e}}).Register(t.Context())
+	}
+	if err := check(manifest, entry); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Manifest, *contracts.Definition){
+		func(m *Manifest, d *contracts.Definition) { m.Managed = false },
+		func(m *Manifest, d *contracts.Definition) { d.TransientResult = false },
+		func(m *Manifest, d *contracts.Definition) { d.Tags = nil },
+		func(m *Manifest, d *contracts.Definition) { d.Permission = "widget:read" },
+	} {
+		m, e := manifest, entry
+		change(&m, &e.Definition)
+		if err := check(m, e); err == nil || !strings.Contains(err.Error(), "permission:") {
+			t.Fatalf("invalid provider permission accepted: %v", err)
+		}
+	}
+}

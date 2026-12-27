@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
+	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	"horizon/internal/repository/dbgen/maildb"
 )
@@ -61,6 +62,15 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
+	}
+	if channel.OwnerInstallation != "" {
+		app, exists := m.messageOwner(channel.OwnerInstallation, channel.OwnerPurpose)
+		if !exists || app.Mode == "send" {
+			return contracts.Output{}, contracts.Problem("forbidden")
+		}
+		if err = m.applicationAvailable(ctx, tx, channel.TenantID, app); err != nil {
+			return contracts.Output{}, err
+		}
 	}
 	lease, err := governance.Token()
 	if err != nil {
@@ -157,9 +167,12 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 			if err != nil {
 				return contracts.Output{}, err
 			}
-			owner, err := m.Identity.PrincipalForTask(ctx, channel.TenantID, channel.OwnerAccountID)
-			if err != nil {
-				return contracts.Output{}, problem(err)
+			var owner *identity.Principal
+			if channel.OwnerAccountID != 0 {
+				owner, err = m.Identity.PrincipalForTaskInTx(ctx, tx, channel.TenantID, channel.OwnerAccountID)
+				if err != nil {
+					return contracts.Output{}, problem(err)
+				}
 			}
 			for _, attachment := range parsed.Attachments {
 				if attachment.Filename == "" {
@@ -171,7 +184,14 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 				if len(attachment.Data) > m.options.MaxAttachmentBytes {
 					return contracts.Output{}, contracts.Invalid("maxBytes", "attachment", strconv.Itoa(m.options.MaxAttachmentBytes))
 				}
-				file, cleanup, err := service.CreateBoundInTx(ctx, tx, owner, clip(attachment.Filename, 255), attachment.MIME, "mail_attachment", attachment.Data)
+				var file dbgen.GovFileRow
+				var cleanup func(context.Context) error
+				name := clip(attachment.Filename, 255)
+				if channel.OwnerAccountID == 0 {
+					file, cleanup, err = service.CreateArchivedInTx(ctx, tx, channel.CreatedBy, name, attachment.MIME, "mail_shared_attachment", attachment.Data)
+				} else {
+					file, cleanup, err = service.CreateBoundInTx(ctx, tx, owner, name, attachment.MIME, "mail_attachment", attachment.Data)
+				}
 				if err != nil {
 					return contracts.Output{}, problem(err)
 				}
@@ -185,9 +205,12 @@ func (m *Module) syncInboxTx(ctx context.Context, tx pgx.Tx, in contracts.Input,
 				}
 			}
 		}
-		events = append(events, mailEvent(MessageReceivedEvent, "mail_message", message.ID, map[string]any{
-			"mailboxId": channel.MailboxID, "messageId": message.ID,
-		}))
+		received := map[string]any{"mailboxId": channel.MailboxID, "messageId": message.ID}
+		if channel.OwnerInstallation != "" {
+			received["ownerInstallation"] = channel.OwnerInstallation
+			received["purpose"] = channel.OwnerPurpose
+		}
+		events = append(events, mailEvent(MessageReceivedEvent, "mail_message", message.ID, received))
 	}
 	next := time.Now().Add(time.Minute)
 	if batch.more {

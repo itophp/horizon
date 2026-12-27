@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { Alert } from "@/components/ui/alert";
 import { useId, useState, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";

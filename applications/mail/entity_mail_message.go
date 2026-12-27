@@ -5,13 +5,13 @@ import "horizon/foundation/kernel/capability/contracts"
 func messageEntity() contracts.Entity {
 	return contracts.Entity{
 		Name: "mail_message", Domain: "mail", Table: "mail_messages",
-		Description: "A normalized inbound or outbound email owned by one account.",
+		Description: "A normalized inbound or outbound email in a personal or shared mailbox.",
 		Key:         "id",
 		Attributes: []contracts.Attribute{
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "tenantId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
 			{Name: "mailboxId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
-			{Name: "ownerAccountId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
+			{Name: "ownerAccountId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Nullable: true},
 			{Name: "direction", Kind: contracts.AttributeBusiness, Type: contracts.TypeEnum, Required: true, Enum: []string{"inbound", "outbound"}},
 			{Name: "folder", Kind: contracts.AttributeBusiness, Type: contracts.TypeEnum, Required: true, Enum: []string{"inbox", "sent"}},
 			{Name: "providerUid", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
@@ -29,8 +29,9 @@ func messageEntity() contracts.Entity {
 		},
 		Relations: []contracts.Relation{
 			{Name: "mailbox", Target: "mail_mailbox", Kind: "one", Via: "mailbox_id", Required: true},
-			{Name: "owner", Target: "account", Kind: "one", Via: "owner_account_id", Required: true},
+			{Name: "owner", Target: "account", Kind: "one", Via: "owner_account_id"},
 			{Name: "recipients", Target: "mail_message_recipient", Kind: "many", Via: "mail_message_recipients"},
+			{Name: "reads", Target: "mail_message_read", Kind: "many", Via: "mail_message_reads"},
 			{Name: "attachments", Target: "mail_message_attachment", Kind: "many", Via: "mail_message_attachments"},
 		},
 	}

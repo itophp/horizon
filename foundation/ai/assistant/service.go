@@ -71,20 +71,49 @@ func (s *Service) Status(ctx context.Context, _ *genassistant.StatusPayload) (re
 	if err != nil {
 		return nil, err
 	}
-	// The embedded launcher uses the workspace agent, including its browser tools.
-	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelWorkspace)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := s.AISetting(ctx, p, "assistant.enabled")
-	if err != nil {
-		return nil, err
-	}
-	enabled, err := governance.Bool(raw)
+	cfg, enabled, err := s.workspace(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	return &genassistant.AssistantStatus{Enabled: enabled, Configured: cfg.Configured(), AgentEnabled: cfg.Enabled, Model: cfg.DisplayName}, nil
+}
+
+func (s *Service) workspace(ctx context.Context, p *identity.Principal) (governance.AIModel, bool, error) {
+	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelWorkspace)
+	if err != nil {
+		return cfg, false, err
+	}
+	raw, err := s.AISetting(ctx, p, "assistant.enabled")
+	if err != nil {
+		return cfg, false, err
+	}
+	enabled, err := governance.Bool(raw)
+	return cfg, enabled, err
+}
+
+// ProposeHome uses the launcher's model without chat history, tools or workspace execution.
+func (s *Service) ProposeHome(ctx context.Context, task, data string) (string, error) {
+	p, err := s.authorize(ctx)
+	if err != nil {
+		return "", governance.PublicError(err)
+	}
+	cfg, enabled, err := s.workspace(ctx, p)
+	if err != nil {
+		return "", governance.PublicError(err)
+	}
+	if !enabled {
+		return "", contracts.Problem("unavailable")
+	}
+	reply, err := s.complete(ctx, cfg, &genassistant.ChatPayload{Messages: []*genassistant.AssistantMessage{
+		{Role: "system", Content: task}, {Role: "user", Content: data},
+	}})
+	if err != nil {
+		return "", governance.PublicError(err)
+	}
+	if len(reply.ToolCalls) != 0 {
+		return "", contracts.Problem("unavailable")
+	}
+	return reply.Content, nil
 }
 
 // Response protocol payloads. Only the fields this gateway actually needs are
@@ -198,6 +227,10 @@ func (s *Service) Chat(ctx context.Context, payload *genassistant.ChatPayload) (
 	if err != nil {
 		return nil, err
 	}
+	return s.complete(ctx, cfg, payload)
+}
+
+func (s *Service) complete(ctx context.Context, cfg governance.AIModel, payload *genassistant.ChatPayload) (*genassistant.AssistantReply, error) {
 	if !cfg.Enabled || !cfg.Configured() {
 		return nil, governance.Problem("unavailable")
 	}

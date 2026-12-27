@@ -1,4 +1,15 @@
 {
+  "home": {
+    "chat": "对话",
+    "adjust": "调整主页",
+    "continue": "在 AI 工作台继续对话",
+    "chatHint": "按 Enter 发送，Shift + Enter 换行",
+    "prompt": "你想如何调整主页组件？",
+    "example": "把最后一个组件移到最上面，再加宽一些。",
+    "hint": "调整前会先预览，确认后才会应用。不会发送组件内的业务数据。",
+    "suggest": "预览调整",
+    "generating": "正在生成布局预览…"
+  },
   "team": {
     "total": "所示任务已报告用量合计 {{tokens}} Token",
     "limitations": "未覆盖范围",

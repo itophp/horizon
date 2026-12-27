@@ -6,7 +6,7 @@ import type { AiTaskGetOutput } from "@/api/generated/capability-ai-config";
 import { Button } from "@/components/ui/button";
 import { ReviewDialog } from "@/features/identity/access-reviews";
 import { RevokeDeviceDialog } from "@/features/identity/security-devices";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { identityReviewList, identitySessions } from "@/lib/capabilities";
 import { formatMoment } from "@/lib/capability";
 import { useAiKey } from "./shared";

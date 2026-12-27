@@ -637,7 +637,7 @@ it("routes the deployment catalog through the V3 protocol renderer", async () =>
   const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
   expect(trail.getByRole("link", { name: "Home" })).toHaveAttribute(
     "href",
-    "/",
+    "/home",
   );
   expect(
     trail.getByRole("heading", { level: 1, name: "Runtime protocol preview" }),
@@ -684,7 +684,7 @@ it("supplies the Runtime page breadcrumb and links only to permitted ancestors",
   const trail = within(screen.getByRole("navigation", { name: "面包屑导航" }));
   expect(trail.getByRole("link", { name: "首页" })).toHaveAttribute(
     "href",
-    "/",
+    "/home",
   );
   expect(trail.getByRole("link", { name: "项目协作" })).toHaveAttribute(
     "href",

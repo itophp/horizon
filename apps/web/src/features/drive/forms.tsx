@@ -6,7 +6,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import { driveMemberAdd } from "@/lib/capabilities";
 import { DriveSelect } from "./select";
 const memberSchema = z.object({

@@ -1,3 +1,4 @@
+import { useWorkspaceActive } from "./workspace";
 import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
@@ -10,7 +11,7 @@ import {
   runtimeDefinitionViewSchema,
 } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -39,6 +40,7 @@ export function ApplicationDesignPage() {
   ]);
   // Creating without proposal authority still requires a reviewer who can
   // read the unpublished candidate. Each flow checks the remaining grants.
+  const active = useWorkspaceActive();
   const canPropose = session.permissions.includes(
     "application.runtime.definition.propose",
   );
@@ -56,7 +58,7 @@ export function ApplicationDesignPage() {
       runtimeDefinitionListSchema.parse(
         await runtimeRead("application.runtime.definition.list", {}, signal),
       ),
-    enabled: canDesign,
+    enabled: active && canDesign,
     retry: false,
   });
   const current = useQuery({
@@ -69,7 +71,7 @@ export function ApplicationDesignPage() {
           signal,
         ),
       ),
-    enabled: canDesign && !isNew,
+    enabled: active && canDesign && !isNew,
     retry: false,
   });
   const parent = current.isSuccess ? current.data : undefined;

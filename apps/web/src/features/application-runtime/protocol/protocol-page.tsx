@@ -1,13 +1,12 @@
+import { MenuActivated } from "@/features/identity/menu-activation";
 import { Alert } from "@/components/ui/alert";
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
 } from "react";
 import { RuntimeRouteParams } from "../route-params";
 import {
@@ -18,7 +17,7 @@ import {
 } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { PageHeading } from "@/components/shared/page-heading";
 import { capabilityDecide } from "@/api/generated/baseline";
 import { runtimeCurrentLayoutVersion } from "@/api/generated/runtime";
@@ -45,7 +44,12 @@ import {
   ProtocolRenderer,
   type ProtocolEventHandler,
 } from "./layout-renderer";
-import { createAdminRegistry } from "./admin-components";
+import { defaultAdminRegistry } from "./admin-components";
+import {
+  ProtocolRuntimeContext,
+  type RuntimePageHeading,
+} from "./runtime-context";
+import { invalidateRuntimeData, runtimeIdentity } from "./runtime-invalidation";
 import { observeLayoutPresence } from "./layout-presence";
 import { coerceProviderInput } from "./data-resolver";
 import {
@@ -57,11 +61,6 @@ import { ProtocolErrorDialog } from "./error-dialog";
 import type { ApplicationV3, EventBinding, PageV3 } from "./types";
 import { hasPageHeading, runtimePageParents } from "./page-navigation";
 import "./protocol.css";
-
-export type RuntimePageHeading = Pick<
-  ComponentProps<typeof PageHeading>,
-  "parents" | "children" | "includeHome"
->;
 
 function useDebouncedValue<T>(value: T, delay: number): T {
   const committed = useRef(value);
@@ -118,7 +117,7 @@ export function ProtocolPage({
   page,
   registry,
   allowed,
-  readOnly = false,
+  readOnly: pageReadOnly = false,
   invocation,
   heading,
 }: {
@@ -162,8 +161,7 @@ export function ProtocolPage({
   } | null>(null);
   const inFlightActions = useRef(new Set<string>());
   const [correlationId] = useState(() => crypto.randomUUID());
-  const defaultRegistry = useMemo(() => createAdminRegistry(), []);
-  const activeRegistry = registry ?? defaultRegistry;
+  const activeRegistry = registry ?? defaultAdminRegistry;
 
   const schemaValid =
     application.schemaVersion === "3.0" &&
@@ -189,7 +187,7 @@ export function ProtocolPage({
     () => (schemaValid ? collectDataSpecs(page.root) : []),
     [page.root, schemaValid],
   );
-  const identity = `${session.tenantId}:${session.account.id}:${session.identityBindingId ?? ""}:${session.authorizationVersion ?? ""}`;
+  const identity = runtimeIdentity(session);
   const scope = useMemo<ProtocolScope>(
     () => ({
       route: { ...previewRouteParams, ...routeParams },
@@ -238,7 +236,9 @@ export function ProtocolPage({
     providers,
     scope: dataScope,
     identity,
+    definitionDigest: invocation?.definitionDigest,
   });
+  const readOnly = pageReadOnly || !!data.refreshError;
 
   const permissionAllowed =
     allowed ??
@@ -437,11 +437,20 @@ export function ProtocolPage({
               setAwaitingApproval(true);
               return false;
             }
+            const refresh = () =>
+              invalidateRuntimeData(
+                queryClient,
+                { application, identity },
+                result.status === "succeeded" ? target.name : undefined,
+                options?.refreshProviders,
+              );
             if (
               options?.ephemeral &&
               options.onResult &&
               result.status === "succeeded"
             ) {
+              if (options.refreshProviders) await refresh();
+              if (options.signal?.aborted) return false;
               options.onResult(result.data, reference);
               continue;
             }
@@ -506,13 +515,7 @@ export function ProtocolPage({
                 [occurrence.key]: value,
               }));
             }
-            await queryClient.invalidateQueries({
-              predicate: ({ queryKey, meta }) =>
-                (queryKey[0] === "protocol-v3" && queryKey[1] === identity) ||
-                (result.status === "succeeded" &&
-                  Array.isArray(meta?.refreshAfter) &&
-                  meta.refreshAfter.includes(target.name)),
-            });
+            await refresh();
           }
         }
         if (executed && !awaitingConfirmation)
@@ -540,7 +543,7 @@ export function ProtocolPage({
       }
     },
     [
-      application.pages,
+      application,
       browser,
       correlationId,
       data,
@@ -563,7 +566,7 @@ export function ProtocolPage({
     return <Alert variant="destructive">{t("denied")}</Alert>;
   if (data.pending) return <Loading />;
   if (data.error)
-    return <ErrorBanner error={data.error} onRetry={data.refetch} />;
+    return <ErrorBanner error={data.error} onRetry={data.retryFailed} />;
 
   const pageHeading = {
     ...heading,
@@ -581,6 +584,9 @@ export function ProtocolPage({
           : undefined
       }
     >
+      {data.refreshError != null && (
+        <ErrorBanner error={data.refreshError} onRetry={data.retryFailed} />
+      )}
       {awaitingApproval && <p role="status">{t("approvalPrefix")}</p>}
       {!readOnly && disclosure?.scope === disclosureScope && (
         <ResultDisclosureDialog
@@ -593,7 +599,7 @@ export function ProtocolPage({
           error={eventError}
           onClose={() => setEventError(null)}
           onRetry={
-            failedEvent
+            failedEvent && !readOnly
               ? () => {
                   void handleEvent(
                     failedEvent.events,
@@ -622,6 +628,7 @@ export function ProtocolPage({
           <PresentationContext.Provider value={presentationContext}>
             <PresentationPermissions.Provider value={session.permissions}>
               <BindingIndex.Provider value={data.bindings}>
+                {invocation && !readOnly && <MenuActivated />}
                 {!hasPageHeading(page.root) && (
                   <PageHeading title={t(page.titleKey)} {...pageHeading} />
                 )}
@@ -655,23 +662,4 @@ async function executeSystemAction(
   const result = await capabilityDecide(input.id, { approve: input.approve });
   if (result.status !== 200) throw new ApiError("unavailable", result.status);
   return result.data;
-}
-
-export type ProtocolRuntimeContextValue = {
-  application: ApplicationV3;
-  pageId: string;
-  identity: string;
-  correlationId: string;
-  readOnly: boolean;
-  invocation?: RuntimeInvocationReference;
-  heading?: RuntimePageHeading;
-};
-
-export const ProtocolRuntimeContext =
-  createContext<ProtocolRuntimeContextValue | null>(null);
-
-export function useProtocolRuntime() {
-  const value = useContext(ProtocolRuntimeContext);
-  if (!value) throw new Error("runtime_context_invalid");
-  return value;
 }

@@ -115,7 +115,13 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	if m.Runtime == nil {
 		m.Runtime = &armodule.Module{}
 	}
-	m.Navigation.AttachRuntimeNavigation(m.Runtime.NavigationCatalog)
+	m.Navigation.AttachRuntimeNavigation(m.Runtime.NavigationCatalogWith)
+	m.Navigation.AdditionalMenus = m.Registration.AdditionalMenus
+	if plugins := m.Registration.Plugins; plugins != nil {
+		if err := m.Navigation.AttachPositions(plugins); err != nil {
+			panic(err)
+		}
+	}
 	entries = append(entries, m.Navigation.Entries()...)
 	entries = append(entries, m.MCP.Entries()...)
 	if m.OutboundMCP == nil {
@@ -166,6 +172,11 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	for _, entry := range entries {
 		m.Runtime.Definitions[entry.Definition.Key()] = entry.Definition
 	}
+	if plugins := m.Registration.Plugins; plugins != nil {
+		if err := m.Navigation.AttachWidgets(plugins, applications, m.Runtime.Definitions, m.Runtime.HomeSources); err != nil {
+			panic(err)
+		}
+	}
 	entries = append(entries, m.Runtime.Entries()...)
 	if err = resolveWorkflowExecutors(entries, m.Registration, m.Orchestration); err != nil {
 		panic(err)
@@ -196,7 +207,7 @@ func RuntimeContributions(registration Registration) []ar.ApplicationV2 {
 		legacyPersonalPreferencesApplication(), personalPreferencesApplication(),
 		legacySystemSettingsApplication(), systemSettingsApplication("1.0.1"), systemSettingsApplication("1.0.2"),
 		systemSettingsApplication("1.0.3"), systemSettingsApplication("1.0.4"), systemSettingsApplication("1.0.5"),
-		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"),
+		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"), systemSettingsApplication("1.0.8"),
 		aiUsageApplication(), legacyAISettingsApplication(), activeAISettingsApplication("1.0.1"), activeAISettingsApplication("1.0.2"), activeAISettingsApplication("1.0.3"),
 		activeAISettingsApplication("1.0.4"), activeAISettingsApplication("1.0.5"), activeAISettingsApplication("1.0.6"), activeAISettingsApplication("1.0.7"), activeAISettingsApplication("1.0.8"),
 		activeAISettingsApplication("1.0.9"),

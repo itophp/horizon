@@ -17,6 +17,7 @@ import (
 )
 
 type Module struct {
+	documents     definitionCache
 	Workflow      *orchestration.Engine
 	Entities      []contracts.Entity
 	Applications  []ar.ApplicationV2
@@ -82,7 +83,8 @@ func (m *Module) Entries() []registry.Entry {
 				return contracts.Output{}, err
 			}
 			apps := []ar.ApplicationV2{}
-			sources, err := m.enabledCatalog(ctx, p)
+			applicationID, _ := in["applicationId"].(string)
+			sources, err := m.enabledCatalogWith(ctx, p, m.Pool, applicationID)
 			if err != nil {
 				return contracts.Output{}, err
 			}
@@ -93,7 +95,7 @@ func (m *Module) Entries() []registry.Entry {
 				if !canOpenRuntime(p, source.Permission) {
 					continue
 				}
-				app := ar.Canonical(source)
+				app := source
 				if app.Protocol == nil {
 					continue
 				}
@@ -105,7 +107,10 @@ func (m *Module) Entries() []registry.Entry {
 				app.Pages = []ar.PageV2{}
 				app.Providers = []ar.Provider{}
 				app.Extensions = []ar.ExtensionV2{}
-				app = ar.Canonical(ar.WithPageGrid(app))
+				app = ar.WithPageGrid(app)
+				if app.Dependencies == nil {
+					app.Dependencies = []string{}
+				}
 				if name == "application.runtime.list" {
 					if in["summaryOnly"] == true {
 						app.Protocol, app.Navigation, app.Components = nil, nil, nil

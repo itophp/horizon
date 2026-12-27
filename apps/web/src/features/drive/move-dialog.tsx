@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { EditorDialog, ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import { driveFolderPath, driveFolders } from "@/lib/capabilities";
 
 export function MoveDialog({

@@ -19,6 +19,7 @@ import type {
   CapabilityApproval,
 } from "@/api/generated/models";
 import { ApiError } from "@/api/client/request";
+import { readQueryData } from "@/lib/query-state";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import { useCapabilityKey } from "@/features/capabilities/shared";
@@ -51,16 +52,21 @@ function identifier() {
 
 export function useWorkbench({
   sessionId,
+  active,
   onTurnComplete,
   onRunState,
 }: {
   sessionId?: string | null;
+  active?: boolean;
   onTurnComplete?: () => void;
   onRunState?: (sessionId: string, title: string, running: boolean) => void;
 }) {
   const { t } = useTranslation("ai");
   const session = useSession();
-  const pageActive = useWorkspaceActive();
+  // Hidden conversations retain their draft and stream. Only the visible
+  // conversation needs a history observer fetching updates.
+  const visible = useWorkspaceActive() && active !== false;
+  const historyActive = visible && !!sessionId;
   const location = useLocation();
   const client = useQueryClient();
   const recordApprovalResult = useRecordApprovalResult();
@@ -71,9 +77,7 @@ export function useWorkbench({
   const [stopped, setStopped] = useState(false);
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [selectedApproval, setApproval] = useState<CapabilityApproval | null>(
-    null,
-  );
+  const [selectedApprovalId, setApprovalId] = useState<number>();
   const [detachedResult, setDetachedResult] =
     useState<ApprovalResultReference>();
   // A reopened task keeps its session id so the server can replay the thread;
@@ -99,6 +103,7 @@ export function useWorkbench({
     queryKey: statusKey,
     queryFn: ({ signal }) => aiStatus({ signal }),
     meta: workbenchStatusMeta,
+    enabled: visible,
     retry: false,
     staleTime: 60000,
   });
@@ -111,11 +116,15 @@ export function useWorkbench({
   const blocked = snapshot?.enabled === false;
   const approvals = useQuery({
     queryKey: approvalsKey,
-    queryFn: () => capabilityApprovals(),
+    queryFn: ({ client, queryKey, signal }) =>
+      readQueryData(client, queryKey, signal, () =>
+        capabilityApprovals({ signal }),
+      ),
+    enabled: visible,
     retry: false,
   });
   const pending =
-    approvals.data?.status === 200
+    !approvals.isError && approvals.data?.status === 200
       ? approvals.data.data
       : ([] as CapabilityApproval[]);
   const historyKey = useAiKey("runs", sessionId ?? "new");
@@ -123,11 +132,11 @@ export function useWorkbench({
     queryKey: historyKey,
     queryFn: ({ signal }) =>
       aiRuns({ sessionId: sessionId ?? undefined, limit: 100 }, { signal }),
-    enabled: pageActive && Boolean(sessionId),
+    enabled: historyActive,
     retry: false,
     refetchInterval: (query) => {
       const data = query.state.data;
-      return pageActive &&
+      return historyActive &&
         !query.state.error &&
         data?.status === 200 &&
         data.data.some(
@@ -146,7 +155,7 @@ export function useWorkbench({
     t("workbench.emptyAnswer"),
   );
   const approval =
-    selectedApproval ??
+    pending.find((card) => card.id === selectedApprovalId) ??
     pending.find((card) =>
       messages.some((turn) =>
         turn.run?.invocations.some(
@@ -298,9 +307,9 @@ export function useWorkbench({
       }
       // The run only carries business invocations; a pending confirmation is a
       // gateway approval, so resolve it by invocation id.
-      const cards = await capabilityApprovals();
+      const { data: cards } = await approvals.refetch();
       const card =
-        cards.status === 200
+        cards?.status === 200
           ? cards.data.find((item) =>
               result.invocations.some(
                 (invocation) => invocation.invocationId === item.invocationId,
@@ -308,12 +317,9 @@ export function useWorkbench({
             )
           : undefined;
       if (abort.signal.aborted || controller.current !== abort) return;
-      setApproval(card ?? null);
+      setApprovalId(card?.id);
       await client.invalidateQueries({ queryKey: runsKey });
       onTurnComplete?.();
-      if (card) {
-        await client.invalidateQueries({ queryKey: approvalsKey });
-      }
     } catch (caught) {
       if (abort.signal.aborted) return;
       setError(caught);
@@ -361,12 +367,13 @@ export function useWorkbench({
       if (!messages.some(belongsToApproval)) setDetachedResult(approval);
       // A decision resumes the business invocation; reload the task trace and
       // the queues instead of guessing the new state on the client.
-      setApproval(null);
-      await client.invalidateQueries({ queryKey: approvalsKey });
-      await client.invalidateQueries({ queryKey: runsKey });
-      await client.invalidateQueries({ queryKey: invocationsKey });
-      await client.invalidateQueries({ queryKey: teamKey });
-      await client.invalidateQueries({ queryKey: historyKey });
+      setApprovalId(undefined);
+      // runsKey covers the selected conversation's history as well.
+      await Promise.all(
+        [approvalsKey, runsKey, invocationsKey, teamKey].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      );
       const ids = turns.flatMap((turn) =>
         turn.run && belongsToApproval(turn) ? [turn.run.id] : [],
       );
@@ -426,7 +433,7 @@ export function useWorkbench({
     error,
     approval,
     detachedResult,
-    setApproval,
+    setApprovalId,
     send,
     appendContinuation,
     decide,

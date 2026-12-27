@@ -1,4 +1,15 @@
 {
+  "home": {
+    "chat": "Chat",
+    "adjust": "Adjust homepage",
+    "continue": "Continue in AI Workbench",
+    "chatHint": "Enter to send · Shift + Enter for a new line",
+    "prompt": "How would you like to arrange your widgets?",
+    "example": "Move the last widget to the top and make it wider.",
+    "hint": "Review the proposed layout before applying it. Widget data is not sent.",
+    "suggest": "Preview changes",
+    "generating": "Preparing a layout preview…"
+  },
   "team": {
     "total": "Reported usage across the tasks shown · {{tokens}} tokens",
     "limitations": "Coverage gaps",

@@ -142,8 +142,15 @@ it("uses the final period for the summary and request Providers and resets the c
   ]);
   await user.click(screen.getByRole("tab", { name: "Model requests" }));
   expect(await screen.findByText("first-page-model")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Next page" }));
+  const table = screen.getByRole("table");
+  const next = screen.getByRole("button", { name: "Next page" });
+  await user.click(next);
+  expect(table).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByText("first-page-model")).not.toBeInTheDocument();
+  expect(next).toBeDisabled();
   expect(await screen.findByText("second-page-model")).toBeVisible();
+  expect(table).toBeInTheDocument();
+  expect(next).toBeInTheDocument();
   expect(runtimeRead).toHaveBeenCalledWith(
     "ai.usage.list",
     expect.objectContaining({
@@ -157,6 +164,7 @@ it("uses the final period for the summary and request Providers and resets the c
   const period = screen.getByRole("combobox", { name: "Date range" });
   await chooseOption(user, period, "Yesterday");
   await chooseOption(user, period, "Last 30 days");
+  expect(table).toBeInTheDocument();
   await waitFor(() => {
     const inputs = (name: string) =>
       vi

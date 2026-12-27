@@ -8,8 +8,21 @@ import { RoleChangePreview } from "@/features/identity/role-change-preview";
 import { useOperationKey } from "@/features/execution-plans/state";
 import { DepartmentMembershipDialog } from "./department-membership-dialog";
 import type { IdentityRolePreviewOutput } from "@/api/generated/capability-identity";
-import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  Fragment,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -88,7 +101,9 @@ import type {
   RuntimeMapping,
 } from "@/api/generated/runtime";
 import { pathValue } from "../expression";
-import { useProtocolRuntime } from "./protocol-page";
+import { ProtocolRuntimeContext, useProtocolRuntime } from "./runtime-context";
+import { invalidateRuntimeData } from "./runtime-invalidation";
+import { useWorkspaceActive, useWorkspaceDraft } from "../workspace";
 import { coerceProviderInput } from "./data-resolver";
 import { ProtocolErrorDialog } from "./error-dialog";
 import {
@@ -256,6 +271,155 @@ function RuntimeFormDialog({
   );
 }
 
+function useWorkbenchCommand() {
+  const runtime = useContext(ProtocolRuntimeContext);
+  const client = useQueryClient();
+  return async (
+    name: string,
+    version: string,
+    input: ProtocolRecord,
+    key: string,
+  ) => {
+    if (!runtime || runtime.readOnly) return;
+    const result = await runtimeExecute(
+      name,
+      version,
+      input,
+      key,
+      runtime.correlationId,
+      runtime.invocation,
+    );
+    if (result.status === "succeeded")
+      await invalidateRuntimeData(client, runtime, name);
+    return result;
+  };
+}
+
+function useRecordDeletion(
+  props: ComponentRendererProps["props"],
+  emit: ComponentRendererProps["emit"],
+  blocked: boolean,
+) {
+  const t = useProtocolTranslation();
+  const execute = useWorkbenchCommand();
+  const key = useOperationKey();
+  const [pending, setPending] = useState(false);
+  const [deleting, setDeleting] = useState<ProtocolRecord | null>(null);
+  const [notice, setNotice] = useState("");
+  const [actionError, setActionError] = useState<unknown>(null);
+
+  // A confirmation must not survive a stale definition or a changed binding.
+  if (blocked && deleting) setDeleting(null);
+  async function remove() {
+    const configuration = props.delete as
+      | {
+          capability?: string;
+          version?: string;
+          idField?: string;
+          event?: string;
+        }
+      | undefined;
+
+    if (blocked || pending || !deleting || !configuration) return;
+    setPending(true);
+    try {
+      if (configuration.event) {
+        if (await emit(configuration.event, deleting)) setDeleting(null);
+        return;
+      }
+      const { capability } = configuration;
+      if (!capability) return;
+      const version = configuration.version || "1.0.0";
+      const field = configuration.idField || "id";
+      const input = { [field]: deleting[field] };
+      const result = await execute(
+        capability,
+        version,
+        input,
+        key.get([capability, version, input]),
+      );
+      if (!result) return;
+      if (
+        result.status !== "succeeded" &&
+        result.status !== "awaiting_approval"
+      )
+        throw ApiError.fromResult(result);
+      key.clear();
+      setDeleting(null);
+      setNotice(
+        t(
+          result.status === "succeeded"
+            ? "admin:feedback.deleted"
+            : "runtime:approvalPrefix",
+        ),
+      );
+    } catch (cause) {
+      setActionError(cause);
+      setDeleting(null);
+    } finally {
+      setPending(false);
+    }
+  }
+  return {
+    open(row: ProtocolRecord) {
+      if (!blocked && !pending && props.delete) setDeleting(row);
+    },
+    feedback: (
+      <>
+        {!blocked && deleting && (
+          <EditorDialog
+            open
+            onOpenChange={(open) => {
+              if (!open && !pending) setDeleting(null);
+            }}
+            title={t("admin:feedback.deleteTitle")}
+            description={t(
+              text(props.deleteDescriptionKey) ||
+                "admin:feedback.deleteDescription",
+              {
+                name: text(
+                  deleting[props.deleteLabelField as string] ?? deleting.name,
+                ),
+                title: text(
+                  deleting[props.deleteLabelField as string] ?? deleting.name,
+                ),
+              },
+            )}
+          >
+            <div className="editor-footer">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => setDeleting(null)}
+              >
+                {t("admin:actions.cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={pending}
+                onClick={() => void remove()}
+              >
+                {t("admin:actions.delete")}
+              </Button>
+            </div>
+          </EditorDialog>
+        )}
+        {notice && (
+          <SuccessNotice message={notice} onClose={() => setNotice("")} />
+        )}
+        {actionError !== null && (
+          <ProtocolErrorDialog
+            error={actionError}
+            onClose={() => setActionError(null)}
+          />
+        )}
+      </>
+    ),
+  };
+}
+
 export function TablePanelComponent({
   listFilter,
   props,
@@ -267,6 +431,8 @@ export function TablePanelComponent({
   panelId,
   events,
   dataRefreshing,
+  dataUnavailable,
+  filtersReadOnly = readOnly,
   children,
   footer,
   renderRowActions,
@@ -282,15 +448,19 @@ export function TablePanelComponent({
   const { field } = useContentFields(dataMap);
   const eventActions = (props.eventActions ?? []) as ContentAction[];
   const session = useSession();
-  const client = useQueryClient();
+  const active = useWorkspaceActive();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const route = useParams();
-  const [deleting, setDeleting] = useState<ProtocolRecord | null>(null);
+  const deletion = useRecordDeletion(
+    props,
+    emit,
+    readOnly || !!dataRefreshing || !!dataUnavailable,
+  );
   const [loadedRecords, setLoadedRecords] = useState<
     Record<string, ProtocolRecord>
   >({});
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
-  const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState<unknown>(null);
   const analysis = useAIAnalysis(emit, componentId);
   const [selection, setSelection] = useState<{
@@ -304,25 +474,25 @@ export function TablePanelComponent({
     failed: number;
     skipped: number;
   }>();
-  const rows = dataset(data, text(props.rowsPath));
+  const rows = useMemo(
+    () => dataset(data, text(props.rowsPath)),
+    [data, props.rowsPath],
+  );
   const references = useMemo(() => {
     const result: Record<string, ProtocolRecord[]> = {};
     const configured = (props.references ?? {}) as Record<string, string>;
-    for (const [name, path] of Object.entries(configured))
+    for (const [name, path] of Object.entries(configured)) {
+      const local = dataset(data, path);
+      const ids = new Set(local.map((row) => String(row.id)));
       result[name] = [
-        ...dataset(data, path),
-        ...dataset(dataMap, path).filter(
-          (row) =>
-            !dataset(data, path).some(
-              (existing) => String(existing.id) === String(row.id),
-            ),
-        ),
+        ...local,
+        ...dataset(dataMap, path).filter((row) => !ids.has(String(row.id))),
       ];
+    }
     return result;
   }, [data, dataMap, props.references]);
   const searchParam = text(props.searchParam) || "q";
   const search = params.get(searchParam) ?? "";
-  const searchFields = (props.searchFields as string[]) ?? [];
   const tabConfig = props.tabs as
     | {
         param?: string;
@@ -349,6 +519,7 @@ export function TablePanelComponent({
   const defaultFilter = filterOptions?.find((option) => option.value === "all");
   const selectValue = params.get(selectParam) || defaultFilter?.value || "";
   const serverPage = props.serverPage === true;
+  const serverSearch = serverPage && props.serverSearch === true;
   const pageParam = text(props.pageParam) || "page";
   const pageSizeParam = text(props.pageSizeParam) || "pageSize";
   const defaultPageSize = Number(props.defaultPageSize ?? 20) || 20;
@@ -384,56 +555,81 @@ export function TablePanelComponent({
   }
 
   const parentField = text(props.parentField) || "parentId";
-  const matches = (row: ProtocolRecord) => {
-    const tabOk =
-      !tabConfig?.field ||
-      !tabValue ||
-      tabValue === "all" ||
-      text(row[tabConfig.field]) === tabValue;
-    const selectOk =
-      !selectConfig?.field ||
-      !selectValue ||
-      selectValue === "all" ||
-      text(row[selectConfig.field]) === selectValue;
-    const searchOk =
-      serverPage && props.serverSearch === true
+  const keyField = text(props.keyField) || "id";
+  const tableRows = useMemo(() => {
+    const searchFields = (props.searchFields as string[]) ?? [];
+    const keyword = search.toLowerCase();
+    const matches = (row: ProtocolRecord) => {
+      const tabOk =
+        !tabConfig?.field ||
+        !tabValue ||
+        tabValue === "all" ||
+        text(row[tabConfig.field]) === tabValue;
+      const selectOk =
+        !selectConfig?.field ||
+        !selectValue ||
+        selectValue === "all" ||
+        text(row[selectConfig.field]) === selectValue;
+      const searchOk = serverSearch
         ? true
         : !searchFields.length ||
           searchFields.some((field) =>
-            text(row[field]).toLowerCase().includes(search.toLowerCase()),
+            text(row[field]).toLowerCase().includes(keyword),
           );
-    return tabOk && selectOk && searchOk;
-  };
-  const flattened = rows.filter(matches);
-  const hierarchical: ProtocolRecord[] = [];
-  if (props.hierarchical === true) {
-    const append = (parent: number, depth: number) => {
-      for (const row of rows.filter(
-        (item) => Number(item[parentField]) === parent,
-      )) {
-        const value = { ...row, depth };
-        if (matches(row)) hierarchical.push(value);
-        if (!collapsed.has(Number(row.id)) || search)
-          append(Number(row.id), depth + 1);
-      }
+      return tabOk && selectOk && searchOk;
     };
-    append(0, 0);
-    for (const row of rows) {
-      if (
-        !hierarchical.some((item) => String(item.id) === String(row.id)) &&
-        !rows.some((parent) => String(parent.id) === String(row[parentField]))
-      ) {
-        if (matches(row)) hierarchical.push({ ...row, depth: 0 });
-        append(Number(row.id), 1);
+    const hierarchical: ProtocolRecord[] = [];
+    if (props.hierarchical === true) {
+      const children = new Map<number, ProtocolRecord[]>();
+      const ids = new Set(rows.map((row) => String(row.id)));
+      const shown = new Set<string>();
+      for (const row of rows) {
+        const parent = Number(row[parentField]);
+        if (Number.isNaN(parent)) continue;
+        const siblings = children.get(parent);
+        if (siblings) siblings.push(row);
+        else children.set(parent, [row]);
+      }
+      const add = (row: ProtocolRecord, depth: number) => {
+        if (!matches(row)) return;
+        shown.add(String(row.id));
+        hierarchical.push({ ...row, depth });
+      };
+      const append = (parent: number, depth: number) => {
+        for (const row of children.get(parent) ?? []) {
+          add(row, depth);
+          if (!collapsed.has(Number(row.id)) || search)
+            append(Number(row.id), depth + 1);
+        }
+      };
+      append(0, 0);
+      for (const row of rows) {
+        if (!shown.has(String(row.id)) && !ids.has(String(row[parentField]))) {
+          add(row, 0);
+          append(Number(row.id), 1);
+        }
       }
     }
-  }
-  const filtered = props.hierarchical === true ? hierarchical : flattened;
-  const keyField = text(props.keyField) || "id";
-  const tableRows = filtered.map((row, index) => {
-    const value = Number(row[keyField] ?? row.id ?? index);
-    return { ...row, id: Number.isFinite(value) ? value : index };
-  });
+    const filtered =
+      props.hierarchical === true ? hierarchical : rows.filter(matches);
+    return filtered.map((row, index) => {
+      const value = Number(row[keyField] ?? row.id ?? index);
+      return { ...row, id: Number.isFinite(value) ? value : index };
+    });
+  }, [
+    rows,
+    keyField,
+    props.searchFields,
+    props.hierarchical,
+    serverSearch,
+    tabConfig?.field,
+    tabValue,
+    selectConfig?.field,
+    selectValue,
+    parentField,
+    collapsed,
+    search,
+  ]);
   const dynamicColumns = useRuntimeTableColumns({
     componentId,
     panelId,
@@ -461,8 +657,12 @@ export function TablePanelComponent({
     tabValue,
     selectValue,
     params.get("sort"),
+    listFilter?.filters,
   ]);
-  if (selection && selection.scope !== selectionScope) setSelection(undefined);
+  if (selection && (selection.scope !== selectionScope || dataUnavailable))
+    setSelection(undefined);
+  if (dataUnavailable && Object.keys(loadedRecords).length)
+    setLoadedRecords({});
   const selectedIds =
     selection?.scope === selectionScope ? selection.ids : new Set<number>();
   async function analyzeRows(
@@ -470,7 +670,7 @@ export function TablePanelComponent({
     candidates: ProtocolRecord[],
   ) {
     const parsed = runtimeAIAnalysisSpecSchema.safeParse(column.analysis);
-    if (!parsed.success || batchRunning) return;
+    if (!parsed.success || batchRunning || dataRefreshing) return;
     const spec = parsed.data;
     setBatchRunning(true);
     setBatchSummary(undefined);
@@ -555,7 +755,7 @@ export function TablePanelComponent({
               </span>
             );
           }
-        : listFilter && !readOnly
+        : listFilter && !filtersReadOnly
           ? () => (
               <FilterableHeading state={listFilter} name={column.name}>
                 {column.labelKey ? t(column.labelKey) : column.name}
@@ -628,6 +828,7 @@ export function TablePanelComponent({
                       variant="ghost"
                       type="button"
                       className="account-cell"
+                      disabled={readOnly}
                       onClick={() =>
                         setParams((old) => {
                           const next = new URLSearchParams(old);
@@ -748,53 +949,18 @@ export function TablePanelComponent({
     });
   }
 
-  async function remove() {
-    const configuration = props.delete as
-      | {
-          capability?: string;
-          version?: string;
-          idField?: string;
-          event?: string;
-        }
-      | undefined;
-    if (!deleting || !configuration || readOnly) return;
-    if (configuration.event) {
-      const succeeded = await emit(configuration.event, deleting);
-      if (succeeded) setDeleting(null);
-      return;
-    }
-    if (!configuration.capability) return;
-    try {
-      const result = await runtimeExecute(
-        configuration.capability,
-        configuration.version || "1.0.0",
-        {
-          [configuration.idField || "id"]:
-            deleting[configuration.idField || "id"],
-        },
-        crypto.randomUUID(),
-        crypto.randomUUID(),
-      );
-      if (
-        result.status !== "succeeded" &&
-        result.status !== "awaiting_approval"
-      )
-        throw ApiError.fromResult(result);
-      await client.invalidateQueries({ queryKey: ["protocol-v3"] });
-      setDeleting(null);
-      setNotice(t("admin:feedback.deleted"));
-    } catch (cause) {
-      setActionError(cause);
-      setDeleting(null);
-    }
-  }
-
   const heading = props.panelHeading as
     { titleKey?: string; icon?: string } | undefined;
   const showSearch = props.search !== false;
   const columnEditor = dynamicColumns.editor(baseColumns);
   const showTotal = Boolean(props.totalKey) && !heading;
-  const summaryCount = serverPage ? total : filtered.length;
+  const summaryCount = serverPage ? total : tableRows.length;
+  const summary =
+    dataUnavailable || !props.totalKey
+      ? null
+      : dataRefreshing
+        ? t("admin:feedback.loading")
+        : t(text(props.totalKey), { count: summaryCount });
   const filterLabel = baseColumns.find(
     (column) => (column.field ?? column.name) === selectConfig?.field,
   )?.labelKey;
@@ -814,20 +980,20 @@ export function TablePanelComponent({
           className={listFilter ? "table-toolbar flex-wrap" : "table-toolbar"}
         >
           {children}
-          {listFilter && <ListFilters state={listFilter} readOnly={readOnly} />}
+          {listFilter && (
+            <ListFilters state={listFilter} readOnly={filtersReadOnly} />
+          )}
           {showSearch && (
             <ListSearch
               value={search}
+              serverSearch={serverSearch && active}
+              navigationKey={location.key}
               onChange={(value) => changeParam(searchParam, value)}
             />
           )}
           {showToolbarActions && (
             <div className="toolbar-right ml-auto">
-              {showTotal && (
-                <span className="muted-text">
-                  {t(props.totalKey as string, { count: summaryCount })}
-                </span>
-              )}
+              {showTotal && <span className="muted-text">{summary}</span>}
               {filterOptions && filterOptions.length > 0 && (
                 <ChoiceSelect
                   className="toolbar-select"
@@ -862,6 +1028,8 @@ export function TablePanelComponent({
       )}
       <DataTable
         rows={tableRows}
+        loading={Boolean(dataRefreshing)}
+        unavailable={dataUnavailable}
         selectable={props.selectable === true || (hasAIColumns && !readOnly)}
         selection={hasAIColumns ? selectedIds : undefined}
         onSelectionChange={
@@ -900,7 +1068,7 @@ export function TablePanelComponent({
                 },
               ]
             : []),
-          ...(actionConfig.length && (!readOnly || !props.openEvent)
+          ...(actionConfig.length && !readOnly
             ? [
                 {
                   id: "actions",
@@ -918,7 +1086,7 @@ export function TablePanelComponent({
                           danger: action.mode === "delete",
                           onClick: () => {
                             if (action.mode === "delete") {
-                              setDeleting(row);
+                              deletion.open(row);
                               return;
                             }
                             if (
@@ -982,27 +1150,35 @@ export function TablePanelComponent({
         ]}
         serverPage={serverPage || props.cursorPagination === true}
       />
-      {serverPage && (
+      {serverPage && !dataUnavailable && (
         <PageControls
           className="table-pagination"
           compact
-          summary={t("admin:feedback.rows", {
-            from: total ? (page - 1) * pageSize + 1 : 0,
-            to: Math.min(page * pageSize, total),
-            total,
-          })}
-          current={t("admin:feedback.page", {
-            page,
-            total: Math.max(1, Math.ceil(total / pageSize)),
-          })}
+          summary={
+            dataRefreshing
+              ? undefined
+              : t("admin:feedback.rows", {
+                  from: total ? (page - 1) * pageSize + 1 : 0,
+                  to: Math.min(page * pageSize, total),
+                  total,
+                })
+          }
+          current={
+            dataRefreshing
+              ? t("admin:feedback.loading")
+              : t("admin:feedback.page", {
+                  page,
+                  total: Math.max(1, Math.ceil(total / pageSize)),
+                })
+          }
           previous={{
             label: t("admin:actions.previous"),
-            disabled: page <= 1,
+            disabled: dataRefreshing || page <= 1,
             to: pageHref(page - 1),
           }}
           next={{
             label: t("admin:actions.next"),
-            disabled: page >= Math.ceil(total / pageSize),
+            disabled: dataRefreshing || page >= Math.ceil(total / pageSize),
             to: pageHref(page + 1),
           }}
         />
@@ -1023,7 +1199,7 @@ export function TablePanelComponent({
             <h2>
               {text(props.panelHeadingTitle) || t(heading.titleKey ?? "")}
             </h2>
-            <p>{t(text(props.totalKey), { count: summaryCount })}</p>
+            <p>{summary}</p>
           </div>
           <Icon name={heading.icon} size={18} />
         </div>
@@ -1042,7 +1218,7 @@ export function TablePanelComponent({
             {tabConfig.options.map((option) => (
               <TabsTrigger key={option.value} value={option.value}>
                 {option.labelKey ? t(option.labelKey) : option.value}
-                {!serverPage && (
+                {!serverPage && !dataRefreshing && !dataUnavailable && (
                   <span className="panel-tab-count">
                     {
                       rows.filter(
@@ -1066,6 +1242,7 @@ export function TablePanelComponent({
       )}
       {!readOnly &&
         accessAllowed &&
+        (!dataRefreshing || dialogMode === "create") &&
         dialogMode &&
         activeDefinition &&
         formMeta[dialogMode] && (
@@ -1107,47 +1284,7 @@ export function TablePanelComponent({
             onClose={closeDialog}
           />
         )}
-      {deleting && (
-        <EditorDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setDeleting(null);
-          }}
-          title={t("admin:feedback.deleteTitle")}
-          description={t(
-            text(props.deleteDescriptionKey) ||
-              "admin:feedback.deleteDescription",
-            {
-              name: text(
-                deleting[props.deleteLabelField as string] ?? deleting.name,
-              ),
-              title: text(
-                deleting[props.deleteLabelField as string] ?? deleting.name,
-              ),
-            },
-          )}
-        >
-          <div className="editor-footer">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeleting(null)}
-            >
-              {t("admin:actions.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => void remove()}
-            >
-              {t("admin:actions.delete")}
-            </Button>
-          </div>
-        </EditorDialog>
-      )}
-      {notice && (
-        <SuccessNotice message={notice} onClose={() => setNotice("")} />
-      )}
+      {deletion.feedback}
       {actionError !== null && (
         <ProtocolErrorDialog
           error={actionError}
@@ -1160,6 +1297,7 @@ export function TablePanelComponent({
 
 export function SearchPickerPanelComponent({
   props,
+  dataRefreshing,
   dataMap,
   readOnly,
   emit,
@@ -1231,7 +1369,11 @@ export function SearchPickerPanelComponent({
             !readOnly &&
             (!text(props.addPermission) ||
               session.permissions.includes(text(props.addPermission))) && (
-              <Button type="button" onClick={() => setOpen(true)}>
+              <Button
+                type="button"
+                disabled={dataRefreshing}
+                onClick={() => setOpen(true)}
+              >
                 <Icon name={text(props.addIcon) || "plus"} size={15} />
                 {t(text(props.addLabelKey))}
               </Button>
@@ -1240,6 +1382,7 @@ export function SearchPickerPanelComponent({
       </div>
       <TablePanelComponent
         props={tableProps}
+        dataRefreshing={dataRefreshing}
         componentId={componentId}
         panelId={panelId}
         data={dataMap}
@@ -1247,7 +1390,7 @@ export function SearchPickerPanelComponent({
         readOnly={readOnly}
         emit={emit}
       />
-      {open && (
+      {open && !readOnly && !dataRefreshing && (
         <EditorDialog
           open
           onOpenChange={(next) => {
@@ -1427,9 +1570,11 @@ export function DetailPanelComponent({
   emit,
 }: ComponentRendererProps) {
   const t = useProtocolTranslation();
+  const runtime = useContext(ProtocolRuntimeContext);
   const session = useSession();
   const [params, setParams] = useSearchParams();
   const [confirming, setConfirming] = useState<DetailAction | null>(null);
+  if (readOnly && confirming) setConfirming(null);
   const [savedRecordId, setSavedRecordId] = useState<unknown>();
   const client = useQueryClient();
   const rawRecord = text(props.recordPath)
@@ -1459,6 +1604,7 @@ export function DetailPanelComponent({
     );
   });
   function execute(action: DetailAction) {
+    if (readOnly) return;
     if (action.mode === "dialog" && action.dialog) {
       setParams((old) => {
         const next = new URLSearchParams(old);
@@ -1467,7 +1613,7 @@ export function DetailPanelComponent({
       });
       return;
     }
-    if (!action.event || readOnly) return;
+    if (!action.event) return;
     if (action.confirmKey) {
       setConfirming(action);
       return;
@@ -1560,7 +1706,7 @@ export function DetailPanelComponent({
           ))}
         </div>
       )}
-      {confirming?.confirmKey && (
+      {!readOnly && confirming?.confirmKey && (
         <EditorDialog
           open
           onOpenChange={(open) => {
@@ -1602,9 +1748,7 @@ export function DetailPanelComponent({
           wide={formMeta[dialogMode].wide}
           presentation={formMeta[dialogMode]}
           onSaved={() => setSavedRecordId(record.id)}
-          onReload={() =>
-            void client.invalidateQueries({ queryKey: ["protocol-v3"] })
-          }
+          onReload={() => void invalidateRuntimeData(client, runtime)}
           onClose={() =>
             setParams((old) => {
               const next = new URLSearchParams(old);
@@ -1746,6 +1890,7 @@ type WorkbenchColumn = {
   relationField?: string;
   relationReference?: string;
   prefixKey?: string;
+  valueLabelPrefix?: string;
 };
 
 function renderWorkbenchCell(
@@ -1816,7 +1961,7 @@ function renderWorkbenchCell(
     case "enumBadge":
       return (
         <Badge variant="outline" className="neutral-badge">
-          {t((column.prefixKey ?? "") + text(value))}
+          {t((column.prefixKey ?? column.valueLabelPrefix ?? "") + text(value))}
         </Badge>
       );
     case "yesno":
@@ -2177,12 +2322,12 @@ export function CardGridPanelComponent({
   props,
   data,
   readOnly,
+  emit,
   componentId,
   panelId,
 }: ComponentRendererProps & { panelId?: string }) {
   const t = useProtocolTranslation();
   const session = useSession();
-  const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState<"grid" | "list">("grid");
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
@@ -2192,9 +2337,7 @@ export function CardGridPanelComponent({
     rowsPath: text(props.rowsPath),
     readOnly,
   });
-  const [deleting, setDeleting] = useState<ProtocolRecord | null>(null);
-  const [notice, setNotice] = useState("");
-  const [actionError, setActionError] = useState<unknown>(null);
+  const deletion = useRecordDeletion(props, emit, readOnly);
   const rows = dataset(data, text(props.rowsPath));
   const search = params.get(text(props.searchParam) || "q") ?? "";
   const fields = (props.searchFields as string[]) ?? [];
@@ -2231,30 +2374,31 @@ export function CardGridPanelComponent({
     });
   }
 
-  async function remove() {
-    const configuration = props.delete as
-      { capability?: string; version?: string } | undefined;
-    if (!deleting || !configuration?.capability) return;
-    try {
-      const result = await runtimeExecute(
-        configuration.capability,
-        configuration.version || "1.0.0",
-        { id: deleting.id },
-        crypto.randomUUID(),
-        crypto.randomUUID(),
-      );
-      if (
-        result.status !== "succeeded" &&
-        result.status !== "awaiting_approval"
-      )
-        throw ApiError.fromResult(result);
-      await client.invalidateQueries({ queryKey: ["protocol-v3"] });
-      setDeleting(null);
-      setNotice(t("admin:feedback.deleted"));
-    } catch (cause) {
-      setActionError(cause);
-      setDeleting(null);
-    }
+  function actionsFor(row: ProtocolRecord) {
+    if (readOnly) return null;
+    return (
+      <RowActions
+        actions={actionConfig
+          .filter((action) => workbenchActionVisible(action, row, session))
+          .map((action) => ({
+            label: t(action.labelKey),
+            icon: <Icon name={action.icon} />,
+            danger: action.mode === "delete",
+            onClick: () => {
+              if (action.mode === "delete") {
+                deletion.open(row);
+                return;
+              }
+              setParams((old) => {
+                const next = new URLSearchParams(old);
+                next.set("dialog", action.mode);
+                next.set("id", String(row[keyField]));
+                return next;
+              });
+            },
+          }))}
+      />
+    );
   }
 
   return (
@@ -2295,7 +2439,8 @@ export function CardGridPanelComponent({
               <List size={15} />
             </Button>
           </div>
-          {Boolean(props.createKey) &&
+          {!readOnly &&
+            Boolean(props.createKey) &&
             (!props.createPermission ||
               session.permissions.includes(text(props.createPermission))) && (
               <Button
@@ -2326,29 +2471,7 @@ export function CardGridPanelComponent({
                 <span className={`role-symbol tone-${Number(row.id) % 5}`}>
                   <ShieldCheck size={22} />
                 </span>
-                <RowActions
-                  actions={actionConfig
-                    .filter((action) =>
-                      workbenchActionVisible(action, row, session),
-                    )
-                    .map((action) => ({
-                      label: t(action.labelKey),
-                      icon: <Icon name={action.icon} />,
-                      danger: action.mode === "delete",
-                      onClick: () => {
-                        if (action.mode === "delete") {
-                          setDeleting(row);
-                          return;
-                        }
-                        setParams((old) => {
-                          const next = new URLSearchParams(old);
-                          next.set("dialog", action.mode);
-                          next.set("id", String(row[keyField]));
-                          return next;
-                        });
-                      },
-                    }))}
-                />
+                {actionsFor(row)}
               </div>
               <h2>{text(row.name)}</h2>
               <p>{text(row.description)}</p>
@@ -2378,11 +2501,13 @@ export function CardGridPanelComponent({
               </div>
               <div className="role-card-footer">
                 <StatusBadge status={text(row.status)} />
-                <Link
-                  to={text(props.detailHref).replace(":id", String(row.id))}
-                >
-                  {t("admin:actions.manageAccess")}
-                </Link>
+                {!readOnly && (
+                  <Link
+                    to={text(props.detailHref).replace(":id", String(row.id))}
+                  >
+                    {t("admin:actions.manageAccess")}
+                  </Link>
+                )}
               </div>
             </Card>
           ))}
@@ -2395,7 +2520,7 @@ export function CardGridPanelComponent({
             </div>
           )}
           <DataTable
-            selectable={dynamic.hasAI}
+            selectable={!readOnly && dynamic.hasAI}
             selection={dynamic.hasAI ? selectedRows : undefined}
             onSelectionChange={dynamic.hasAI ? setSelectedRows : undefined}
             rows={filtered.map((row, index) => {
@@ -2413,41 +2538,21 @@ export function CardGridPanelComponent({
                     renderWorkbenchCell(column, row, {}, t),
                 })),
               ...dynamic.grid(selectedRows),
-              {
-                id: "actions",
-                header: t("admin:fields.actions"),
-                className: "actions-column",
-                cell: (row: ProtocolRecord) => (
-                  <RowActions
-                    actions={actionConfig
-                      .filter((action) =>
-                        workbenchActionVisible(action, row, session),
-                      )
-                      .map((action) => ({
-                        label: t(action.labelKey),
-                        icon: <Icon name={action.icon} />,
-                        danger: action.mode === "delete",
-                        onClick: () => {
-                          if (action.mode === "delete") {
-                            setDeleting(row);
-                            return;
-                          }
-                          setParams((old) => {
-                            const next = new URLSearchParams(old);
-                            next.set("dialog", action.mode);
-                            next.set("id", String(row[keyField]));
-                            return next;
-                          });
-                        },
-                      }))}
-                  />
-                ),
-              },
+              ...(!readOnly
+                ? [
+                    {
+                      id: "actions",
+                      header: t("admin:fields.actions"),
+                      className: "actions-column",
+                      cell: actionsFor,
+                    },
+                  ]
+                : []),
             ]}
           />
         </Card>
       )}
-      {dialogMode && forms[dialogMode] && formMeta[dialogMode] && (
+      {!readOnly && dialogMode && forms[dialogMode] && formMeta[dialogMode] && (
         <RuntimeFormDialog
           definition={forms[dialogMode]}
           mode={dialogMode}
@@ -2459,46 +2564,7 @@ export function CardGridPanelComponent({
           onClose={closeDialog}
         />
       )}
-      {deleting && (
-        <EditorDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setDeleting(null);
-          }}
-          title={t("admin:feedback.deleteTitle")}
-          description={t("admin:feedback.deleteDescription", {
-            name: text(
-              deleting[props.deleteLabelField as string] ?? deleting.name,
-            ),
-          })}
-        >
-          <div className="editor-footer">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeleting(null)}
-            >
-              {t("admin:actions.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => void remove()}
-            >
-              {t("admin:actions.delete")}
-            </Button>
-          </div>
-        </EditorDialog>
-      )}
-      {notice && (
-        <SuccessNotice message={notice} onClose={() => setNotice("")} />
-      )}
-      {actionError !== null && (
-        <ProtocolErrorDialog
-          error={actionError}
-          onClose={() => setActionError(null)}
-        />
-      )}
+      {deletion.feedback}
     </>
   );
 }
@@ -2616,6 +2682,7 @@ export function PageTabsComponent({
 export function MasterDetailPanelComponent({
   props,
   data,
+  readOnly,
 }: ComponentRendererProps) {
   const t = useProtocolTranslation();
   const [params] = useSearchParams();
@@ -2692,6 +2759,7 @@ export function MasterDetailPanelComponent({
             </div>
             <ProtocolRecordForm
               key={JSON.stringify([form.id, selected])}
+              readOnly={readOnly}
               definition={form}
               record={record}
               mode={mode}
@@ -2722,7 +2790,7 @@ function ProtocolRecordForm({
   optionsData,
   onClose,
   onCancel,
-  readOnly = false,
+  readOnly: formReadOnly = false,
   onSaved,
   aiContext,
   presentation,
@@ -2742,7 +2810,9 @@ function ProtocolRecordForm({
 }) {
   const { t } = useTranslation(["runtime", "admin"]);
   const runtime = useProtocolRuntime();
-  const client = useQueryClient();
+  const execute = useWorkbenchCommand();
+  const readOnly = formReadOnly || runtime.readOnly;
+  useWorkspaceDraft(mode !== "view");
   const session = useSession();
   const route = useParams();
   const [params] = useSearchParams();
@@ -2908,7 +2978,6 @@ function ProtocolRecordForm({
     aiContext.events?.includes(assistant.action) &&
     (mode === "create" || mode === "edit") &&
     !readOnly &&
-    !runtime.readOnly &&
     (mode === "create" || hasRecordScope) &&
     assistant.inputFields.every((name) =>
       visibleFields.some((field) => field.name === name),
@@ -3019,14 +3088,13 @@ function ProtocolRecordForm({
         }
         submission.revision = rolePreview.result.revision;
       }
-      const result = await runtimeExecute(
+      const result = await execute(
         command.capability.name,
         command.capability.version,
         submission,
         submissionKey.get([command.capability, submission]),
-        runtime.correlationId,
-        runtime.invocation,
       );
+      if (!result) return;
       if (!roleAssignment || result.status === "succeeded")
         submissionKey.clear();
       if (result.status === "awaiting_approval") {
@@ -3035,7 +3103,6 @@ function ProtocolRecordForm({
       }
       if (result.status !== "succeeded") throw ApiError.fromResult(result);
       aiAdoption.saved(result.invocationId, active);
-      await client.invalidateQueries({ queryKey: ["protocol-v3"] });
       onSaved?.();
       onClose?.();
     } catch (cause) {
@@ -3208,7 +3275,7 @@ function ProtocolRecordForm({
               form={form}
               optionsData={optionsData}
               record={record}
-              disabled={busy || mode === "view"}
+              disabled={busy || readOnly || mode === "view"}
               onSelectMembership={() => setActiveGroup("access")}
               showAccess={tabGroups.length === 0 || activeGroup === "access"}
             />

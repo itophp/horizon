@@ -82,3 +82,30 @@ func TestOwnedWorkflowPlanIsOnlyExecutableAsItsDeploymentDefault(t *testing.T) {
 		t.Fatal("legacy workflow plan interpreted as an owned workflow")
 	}
 }
+
+func TestExistingDefaultCheckedBeforeBindingSelection(t *testing.T) {
+	d := contracts.Definition{Name: "example.record.list", Version: "1.0.0"}
+	for _, executor := range []string{"go:example.record.list", "workflow:list-records@2.0.0"} {
+		d.Executor = executor
+		if _, workflow := d.WorkflowExecutorRef(); workflow {
+			d.WorkflowHash = strings.Repeat("a", 64)
+		}
+		plan := contracts.DefaultExecutionBinding(d).Plan
+		stored := dbgen.CapExecutionPlan{
+			PlanID: plan.PlanID, Version: 1, Capability: d.Name, CapabilityVersion: d.Version,
+			Mode: plan.Mode, ImplementationRef: plan.ImplementationRef, Status: plan.Status,
+			WorkflowHash: plan.WorkflowHash, ContractHash: ContractHash(d),
+		}
+		if err := checkDefaultPlan(stored, plan, d); err != nil {
+			t.Fatal(err)
+		}
+		stored.ContractHash = "changed"
+		if err := checkDefaultPlan(stored, plan, d); (err != nil) != plan.OwnedWorkflow {
+			t.Fatalf("default contract check changed for %s: %v", executor, err)
+		}
+		stored.ImplementationRef = "other@1.0.0"
+		if err := checkDefaultPlan(stored, plan, d); err == nil {
+			t.Fatal("drifted implementation accepted")
+		}
+	}
+}

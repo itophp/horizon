@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChevronRight, ListChecks } from "lucide-react";
+import { ArrowLeft, ChevronRight, ListChecks } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import type { AiJobStartInput } from "@/api/generated/capability-ai-config";
+import { PageControls } from "@/components/shared/page-controls";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isTransientQueryError, readQueryData } from "@/lib/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { aiJobList, aiJobStart } from "@/lib/capabilities";
 import { formatMoment } from "@/lib/capability";
 import { useAiKey } from "./shared";
@@ -64,11 +67,15 @@ export function BackgroundJobs({
   const [params, setParams] = useSearchParams();
   const [cursors, setCursors] = useState<number[]>([]);
   const beforeId = cursors.at(-1);
+  const [loadingRows, setLoadingRows] = useState(4);
   const jobId = Number(params.get("job"));
   const selected = Number.isSafeInteger(jobId) && jobId > 0;
   const list = useQuery({
     queryKey: useAiKey("jobs", "list", beforeId ?? 0),
-    queryFn: ({ signal }) => aiJobList({ beforeId, limit: 20 }, signal),
+    queryFn: ({ client, queryKey, signal }) =>
+      readQueryData(client, queryKey, signal, () =>
+        aiJobList({ beforeId, limit: 20 }, signal),
+      ),
     enabled: !selected,
     retry: false,
     gcTime: 0,
@@ -79,7 +86,13 @@ export function BackgroundJobs({
         ? 5000
         : false,
   });
-  const next = list.data?.nextBeforeId;
+  const page =
+    !list.error || isTransientQueryError(list.error) ? list.data : undefined;
+  const next = page?.nextBeforeId;
+  function changePage(values: number[]) {
+    setLoadingRows(page?.items.length || 4);
+    setCursors(values);
+  }
   function select(id?: number) {
     const updated = new URLSearchParams(params);
     if (id) updated.set("job", String(id));
@@ -118,28 +131,43 @@ export function BackgroundJobs({
               </Button>
               <JobDetail key={jobId} jobId={jobId} openSession={onOpen} />
             </>
-          ) : list.isPending ? (
-            <Loading />
-          ) : list.error ? (
-            <ErrorBanner
-              error={list.error}
-              onRetry={() => void list.refetch()}
-            />
           ) : (
             <>
-              {list.data.items.length === 0 && (
+              {list.isPending && (
+                <span className="sr-only" role="status">
+                  {t("admin:feedback.loading")}
+                </span>
+              )}
+              {list.error && (
+                <ErrorBanner
+                  error={list.error}
+                  onRetry={
+                    list.isFetching
+                      ? undefined
+                      : () => void list.refetch({ cancelRefetch: false })
+                  }
+                />
+              )}
+              {list.isSuccess && page?.items.length === 0 && (
                 <p className="flex items-center gap-2 text-muted-foreground">
                   <ListChecks aria-hidden />
                   {t("jobs.empty")}
                 </p>
               )}
-              <ol className="grid min-w-0 divide-y">
-                {list.data.items.map((job) => (
+              <ol aria-busy={list.isPending} className="grid min-w-0 divide-y">
+                {list.isPending &&
+                  Array.from({ length: loadingRows }, (_, i) => (
+                    <li key={i} aria-hidden className="py-2">
+                      <Skeleton className="h-14" />
+                    </li>
+                  ))}
+                {page?.items.map((job) => (
                   <li key={job.jobId}>
                     <Button
                       type="button"
                       variant="ghost"
                       className="h-auto w-full py-3 text-left"
+                      disabled={!!list.error}
                       onClick={() => select(job.jobId)}
                     >
                       <span className="grid min-w-0 flex-1 gap-1">
@@ -162,28 +190,20 @@ export function BackgroundJobs({
                   </li>
                 ))}
               </ol>
-              <div className="flex flex-wrap gap-2">
-                {beforeId && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setCursors(cursors.slice(0, -1))}
-                  >
-                    <ArrowLeft aria-hidden />
-                    {t("handoff.previous")}
-                  </Button>
-                )}
-                {next && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setCursors([...cursors, next])}
-                  >
-                    {t("handoff.next")}
-                    <ArrowRight aria-hidden />
-                  </Button>
-                )}
-              </div>
+              <PageControls
+                previous={{
+                  label: t("handoff.previous"),
+                  disabled: !beforeId || list.isPending,
+                  onClick: () => changePage(cursors.slice(0, -1)),
+                }}
+                next={{
+                  label: t("handoff.next"),
+                  disabled: !next || !!list.error,
+                  onClick: () => {
+                    if (next) changePage([...cursors, next]);
+                  },
+                }}
+              />
             </>
           )}
         </div>

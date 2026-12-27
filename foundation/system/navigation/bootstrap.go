@@ -10,12 +10,14 @@ import (
 	"horizon/foundation/system/identity"
 )
 
-const BootstrapVersion = "2.0.0"
+const BootstrapVersion = "3.0.0"
 
 // Bootstrap carries the authorized navigation index without page definitions.
 type Bootstrap struct {
-	Items  []MenuItem `json:"items"`
-	Routes []Route    `json:"routes"`
+	Items     []MenuItem `json:"items"`
+	Routes    []Route    `json:"routes"`
+	Revision  string     `json:"revision,omitempty"`
+	Shortcuts []string   `json:"shortcuts,omitzero"`
 }
 
 type MenuItem struct {
@@ -27,6 +29,8 @@ type MenuItem struct {
 	Route               string            `json:"route"`
 	Sort                int               `json:"sort"`
 	Label               *ar.LocaleMessage `json:"label,omitempty"`
+	ApplicationLabel    *ar.LocaleMessage `json:"applicationLabel,omitempty"`
+	Position            *MenuPosition     `json:"position,omitempty"`
 	BadgeSource         *BadgeSource      `json:"badgeSource,omitempty"`
 }
 
@@ -58,14 +62,18 @@ type Route struct {
 	Title         *ar.LocaleMessage `json:"title,omitempty"`
 }
 
+func runtimeCatalogEntities() []string {
+	return []string{"runtime_application_head", "runtime_application_version", "runtime_application_state", "runtime_installation"}
+}
+
 func bootstrapDefinition() contracts.Definition {
 	d := menuReadDefinition()
-	d.Version = BootstrapVersion
+	d.Version = "2.0.0"
 	d.Title = "Read console navigation"
 	d.Description = "Return menus in display order and the signed-in account's authorized Runtime routes. Resolve page definitions only when needed."
 	d.Permission = ""
 	d.Layer = contracts.LayerAtomic
-	d.Entities = append(d.Entities, "runtime_application_head", "runtime_application_version", "runtime_application_state", "runtime_installation")
+	d.Entities = append(d.Entities, runtimeCatalogEntities()...)
 	d.Reads = d.Entities
 	d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
 	d.Tags = []string{"navigation", "read", contracts.OrganizationScopedTag}
@@ -104,7 +112,7 @@ func (m *Module) readBootstrap(ctx context.Context, _ contracts.Input) (contract
 	if m.runtimeNavigation == nil {
 		return contracts.Output{}, contracts.Problem("unavailable")
 	}
-	result, err := m.runtimeNavigation(ctx, p)
+	result, err := m.runtimeNavigation(ctx, p, m.Pool)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -116,6 +124,14 @@ func (m *Module) readBootstrap(ctx context.Context, _ contracts.Input) (contract
 		}
 	}
 	completeBootstrap(&result, orders, p.Can)
+	// Keep the fixed 2.0.0 response free of fields introduced in 3.0.0.
+	for i := range result.Items {
+		result.Items[i].ApplicationLabel = nil
+	}
+	return bootstrapOutput(result)
+}
+
+func bootstrapOutput(result Bootstrap) (contracts.Output, error) {
 	raw, err := json.Marshal(result)
 	if err != nil {
 		return contracts.Output{}, err
@@ -128,6 +144,11 @@ func (m *Module) readBootstrap(ctx context.Context, _ contracts.Input) (contract
 }
 
 func completeBootstrap(result *Bootstrap, orders map[string]int, can func(string) bool) {
+	completeWithMenus(result, orders, can, PlatformMenus())
+	slices.SortStableFunc(result.Items, compareMenuOrder)
+}
+
+func completeWithMenus(result *Bootstrap, orders map[string]int, can func(string) bool, platform []PlatformMenu) {
 	menuRoutes := make(map[string]bool, len(result.Items))
 	pageRoutes := make(map[string]bool, len(result.Routes))
 	for _, route := range result.Routes {
@@ -140,7 +161,7 @@ func completeBootstrap(result *Bootstrap, orders map[string]int, can func(string
 		menuRoutes[result.Items[i].Route] = true
 		result.Items[i].Sort = orders[result.Items[i].Key]
 	}
-	for _, menu := range PlatformMenus() {
+	for _, menu := range platform {
 		if menuRoutes[menu.Route] || (menu.RequiresRuntimePage && !pageRoutes[menu.Route]) || !slices.ContainsFunc(menu.Permissions, can) {
 			continue
 		}
@@ -149,13 +170,14 @@ func completeBootstrap(result *Bootstrap, orders map[string]int, can func(string
 			LabelKey: menu.LabelKey, Icon: menu.Icon, Route: menu.Route, Sort: orders[menu.Key],
 		})
 	}
-	slices.SortStableFunc(result.Items, func(left, right MenuItem) int {
-		if left.Sort == right.Sort {
-			return 0
-		}
-		if left.Sort == 0 || (right.Sort > 0 && left.Sort > right.Sort) {
-			return 1
-		}
-		return -1
-	})
+}
+
+func compareMenuOrder(left, right MenuItem) int {
+	if left.Sort == right.Sort {
+		return 0
+	}
+	if left.Sort == 0 || (right.Sort > 0 && left.Sort > right.Sort) {
+		return 1
+	}
+	return -1
 }

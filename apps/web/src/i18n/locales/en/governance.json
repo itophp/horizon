@@ -422,6 +422,8 @@
   },
   "deliveryErrors": {
     "smtp_failed": "SMTP delivery failed",
+    "sender_unavailable": "The announcement sender is unavailable. Check the mailbox and its binding.",
+    "smtp_ambiguous": "Delivery is uncertain. Check with the mail provider before retrying to avoid duplicates.",
     "recipient_unavailable": "Recipient unavailable",
     "permission_revoked": "Approval permission revoked",
     "preference_disabled": "Disabled in preferences",
@@ -493,7 +495,7 @@
   "markdownHint": "Start typing; headings, lists, tables and links render as you write.",
   "editorLimit": "Up to 50,000 characters. Raw HTML and external images are not supported.",
   "messageFiles": "Notification files",
-  "alsoEmail": "Also send by email (requires configured SMTP)",
+  "alsoEmail": "Also send by email using the linked announcement mailbox, or workspace SMTP if none is linked",
   "notificationValidation": "Enter a title, body and at least one recipient; select at most 200 targets.",
   "reviewSend": "Review and send",
   "confirmSend": "Confirm notification",
@@ -504,7 +506,9 @@
   "notificationTabs": {
     "inbox": "Inbox",
     "sent": "Sent",
-    "deliveries": "Delivery records"
+    "deliveries": "Delivery records",
+    "settings": "Notification settings",
+    "outbox": "Email outbox"
   },
   "recipientKinds": {
     "account": "Accounts",
@@ -631,6 +635,43 @@
     "records": "Read own execution records"
   },
   "menusTab": "Menu management",
+  "placement": {
+    "hint": "Group menus across applications. Changes affect navigation for this workspace and keep existing permissions.",
+    "description": "Drag a menu, choose a destination, or move it within a group. Review the new layout before saving.",
+    "path": "{{domain}} / {{group}}",
+    "destination": "Destination for {{title}}",
+    "edit": "Edit domain and group",
+    "group": "Move to a new group",
+    "domain": "Move to a new domain",
+    "moveHint": "Create a destination for this menu. Lower positions appear first.",
+    "editHint": "Names and positions apply to all entries in this domain or group. Lower positions appear first.",
+    "domainZh": "Domain name in Chinese",
+    "domainEn": "Domain name in English",
+    "domainOrder": "Domain position",
+    "groupZh": "Group name in Chinese",
+    "groupEn": "Group name in English",
+    "groupOrder": "Group position",
+    "icon": "Domain icon",
+    "icons": {
+      "boxes": "Applications",
+      "dashboard": "Dashboard",
+      "users": "People",
+      "network": "Organization",
+      "mail": "Mail",
+      "sparkles": "AI",
+      "book-open": "Knowledge",
+      "settings": "Settings",
+      "shield": "Security"
+    },
+    "pending_one": "Previewing {{count}} unsaved change",
+    "pending_other": "Previewing {{count}} unsaved changes",
+    "preview": "Preview",
+    "cancel": "Cancel",
+    "save": "Save layout",
+    "saved": "Menu layout saved.",
+    "conflict": "The menu layout has changed. Cancel your edits to load the current layout.",
+    "invalid": "Enter names in both languages and valid positions."
+  },
   "menusHint": "Adjust the order of the entries in your sidebar.",
   "menusSave": "Save order",
   "menusApplication": "Application",
@@ -639,5 +680,27 @@
   "menusDefault": "Default order",
   "menusOrdered": "Position {{sort}}",
   "menusMoveUp": "Move up",
-  "menusMoveDown": "Move down"
+  "menusMoveDown": "Move down",
+  "announcementMailbox": {
+    "title": "Announcement mailbox",
+    "help": "Connect an SMTP mailbox and choose one sender for the workspace. Announcements sent by email and direct business emails use the same address.",
+    "write": "Write business email",
+    "unavailable": "No active announcement mailbox is linked. Ask an administrator to link one in Notification settings.",
+    "connectHelp": "Enter the outgoing SMTP server and credentials. After the connection test passes, select Use for announcements.",
+    "editHelp": "Update the name or outgoing server, then test the connection. The email address cannot be changed.",
+    "disableHelp": "Disable {{address}}? If it is linked, announcement emails and direct business emails will be unavailable until it is enabled or replaced.",
+    "bindHelp": "Use {{address}} for announcements and direct business emails? This replaces the current workspace sender.",
+    "unbindHelp": "Unlink {{address}}? Announcement emails will use the workspace SMTP settings. Direct business email will be unavailable.",
+    "status": {
+      "unverified": "Test connections to activate",
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "binding": {
+      "true": "In use",
+      "false": "Not in use"
+    },
+    "bind": "Use for announcements",
+    "unbind": "Remove binding"
+  }
 }

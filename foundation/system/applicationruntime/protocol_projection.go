@@ -68,20 +68,21 @@ func (m *Module) projectProtocol(source ar.ApplicationV3, principal *identity.Pr
 	return &protocol
 }
 
-func (m *Module) allowedEventTargets(principal *identity.Principal, source ar.ApplicationV3) map[string]bool {
+func (m *Module) allowedEventTargets(principal *identity.Principal, source ar.ApplicationV3) func(string) bool {
 	authenticated := source.Permission == ar.AuthenticatedPermission &&
 		principal.Account.ID > 0 && slices.ContainsFunc(m.contributions(), func(app ar.ApplicationV2) bool {
 		return app.ID == source.ID && app.Source == source.Source && app.Permission == ar.AuthenticatedPermission
 	})
-	allowed := map[string]bool{}
-	for key, definition := range m.Definitions {
-		if principal.ActingOrganization.OrganizationID != 0 && !slices.Contains(definition.Tags, contracts.OrganizationScopedTag) {
-			continue
+	// Only evaluate targets referenced by a visible page. An unknown or
+	// out-of-context target never participates in the projection.
+	return func(key string) bool {
+		definition, ok := m.Definitions[key]
+		if !ok || principal.ActingOrganization.OrganizationID != 0 && !slices.Contains(definition.Tags, contracts.OrganizationScopedTag) {
+			return false
 		}
-		allowed[key] = principal.Can(definition.Authority()) || (principal.Account.ID > 0 && isUploadParser(definition)) ||
+		return principal.Can(definition.Authority()) || (principal.Account.ID > 0 && isUploadParser(definition)) ||
 			(authenticated && isAuthenticatedAction(definition))
 	}
-	return allowed
 }
 
 // The Excel parser accepts only bytes supplied by the caller and reads no stored data.
@@ -119,7 +120,7 @@ func protocolLayoutAccessible(node ar.Node, providers map[string]bool) bool {
 
 func projectProtocolNode(
 	node ar.Node,
-	pages, providers, events map[string]bool,
+	pages, providers map[string]bool, events func(string) bool,
 	principal *identity.Principal,
 	module *Module,
 ) {
@@ -161,7 +162,7 @@ func projectProtocolNode(
 					bindings = append(bindings, event)
 				}
 			case "invoke":
-				if name, version, ok := strings.Cut(event.Target, "@"); ok && events[name+"@"+version] {
+				if name, version, ok := strings.Cut(event.Target, "@"); ok && events(name+"@"+version) {
 					bindings = append(bindings, event)
 				}
 			case "setData", "refresh", "system", "browser":
@@ -174,17 +175,17 @@ func projectProtocolNode(
 
 // Tables and trees can pin commands in props as well as in EventBinding.
 // A missing detail read must not turn edit into a partial-row edit.
-func projectTableCommands(props map[string]any, allowed map[string]bool) {
+func projectTableCommands(props map[string]any, allowed func(string) bool) {
 	remove, _ := props["delete"].(map[string]any)
 	name, _ := remove["capability"].(string)
 	version, _ := remove["version"].(string)
-	noDelete := name != "" && !allowed[name+"@"+version]
+	noDelete := name != "" && !allowed(name+"@"+version)
 	if noDelete {
 		delete(props, "delete")
 	}
 	detail, _ := props["detailCapability"].(string)
 	detailVersion, _ := props["detailVersion"].(string)
-	noDetail := detail != "" && !allowed[detail+"@"+detailVersion]
+	noDetail := detail != "" && !allowed(detail+"@"+detailVersion)
 	if noDetail {
 		delete(props, "detailCapability")
 		delete(props, "detailVersion")

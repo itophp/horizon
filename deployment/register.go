@@ -26,12 +26,21 @@ import (
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
+	"horizon/foundation/system/navigation"
+	"horizon/foundation/system/notifications"
 	"horizon/internal/repository/dbgen"
 )
 
 // Register composes the deployment from the builtin plugin catalog.
 func Register(core *governance.Core) app.Registration {
 	return WithPlugins(core, nil)
+}
+
+func notificationMailbox() mail.Application {
+	return mail.Application{
+		Installation: notifications.MailOwnerInstallation, Purpose: notifications.AnnouncementMailPurpose,
+		Prefix: notifications.MailboxPrefix, Mode: "send", Platform: true,
+	}
 }
 
 // WithPlugins builds the runtime registration around the plugin manager.
@@ -62,18 +71,32 @@ func WithPlugins(core *governance.Core, plugins *plugin.Manager) app.Registratio
 		// Application-domain wiring for platform services; see the
 		// Registration field docs. The names are deployment composition data.
 		MemoryActivityPages: []string{"projects"},
+		AdditionalMenus: []navigation.PlatformMenu{
+			{Key: "platform/capabilities", Route: "/capabilities", LabelKey: "capability:nav", Icon: "boxes", Permissions: []string{"example.record.list", "execution.plan.list"}, RequiresRuntimePage: true},
+			{Key: "platform/orchestration", Route: "/orchestration", LabelKey: "orchestration:nav", Icon: "network", Permissions: []string{"orchestration.workflow.list"}},
+		},
 		MemoryEntityScopes: []app.MemoryEntityScope{{
 			Resource: "example_record", Permission: "example.record.get", AggregateType: "example_record", Authority: "example.record.get@1.0.0",
 		}},
 	}
-	// Memory scopes use platform policy groups, with queries and authority
-	// supplied only by installed application code. Runtime and offline tools
-	// consume the same assembled entries.
+	// Configure application-owned mailbox capabilities and delivery together.
+	// Offline catalogs use these same entries even when there is no database.
+	var transport governance.MailTransport
 	for _, instance := range plugins.Plugins() {
+		if sender, ok := instance.(mail.Plugin); ok {
+			if transport != nil {
+				panic("multiple mail transports")
+			}
+			transport = sender
+			registration.Entries = append(registration.Entries, sender.Module.ApplicationEntries(notificationMailbox())...)
+		}
 		if scope, ok := instance.(interface{ MemoryEntries() []registry.Entry }); ok {
+			// Memory scopes use platform policy groups with application-owned
+			// queries and authority. Runtime and offline tools share these entries.
 			registration.Entries = append(registration.Entries, scope.MemoryEntries()...)
 		}
 	}
+	core.MailTransport = transport
 	if err := ValidatePageLayouts(app.RuntimeContributions(registration)); err != nil {
 		panic(err)
 	}
@@ -88,6 +111,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 		panic(err)
 	}
 	exampleModule := example.New(core.Pool)
+	legacyOwner := notificationMailbox()
 	core.Identity.ConfigureTenantProvisioning([]string{identityapp.AccountProfileEntity, "organization"}, ProvisionIdentityTenant)
 	core.Identity.ConfigureApplicationDirectoryReader(identityapp.ReadDirectoryStructure)
 	core.Identity.ConfigureAccountProfileWriter(identityapp.StoreAccountProfile)
@@ -97,7 +121,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 		identityapp.Plugin{IAM: core.Identity, DB: core.Pool},
 		knowledge.Plugin{},
 		projects.Plugin{Module: projects.New(core.Pool)},
-		mail.Plugin{Module: mail.New(core, mailOptions)},
+		mail.Plugin{Module: mail.New(core, mailOptions), LegacyOwner: &legacyOwner},
 		example.Plugin{Module: exampleModule},
 	)
 	if err := manager.Register(context.Background()); err != nil {
@@ -106,7 +130,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	if err := identity.New(nil, false).ConfigurePluginPermissions(manager.Catalog); err != nil {
 		panic(err)
 	}
-	governance.RegisterDefinitions(PluginSettings(manager)...)
+	core.RegisterDefinitions(PluginSettings(manager)...)
 	return manager
 }
 

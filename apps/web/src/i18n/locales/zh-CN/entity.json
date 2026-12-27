@@ -115,6 +115,9 @@
   "memory_event_inbox": {
     "label": "记忆事件处理"
   },
+  "memory_projection": {
+    "label": "待处理记忆事件投影"
+  },
   "memory_item": {
     "label": "记忆",
     "states": {
@@ -417,6 +420,15 @@
   "runtime_menu_order": {
     "label": "菜单排序"
   },
+  "runtime_menu_placement": {
+    "label": "菜单编排"
+  },
+  "runtime_menu_visit": {
+    "label": "个人菜单访问统计"
+  },
+  "runtime_home_layout": {
+    "label": "个人主页布局"
+  },
   "runtime_table_column_revision": {
     "label": "运行时表格列配置修订"
   },
@@ -454,5 +466,17 @@
       "failed": "失败",
       "skipped": "已跳过"
     }
+  },
+  "mail_mailbox_member": {
+    "label": "邮箱成员"
+  },
+  "mail_message_read": {
+    "label": "邮件已读记录"
+  },
+  "mail_application_binding": {
+    "label": "应用邮箱绑定"
+  },
+  "mail_application_upload": {
+    "label": "应用邮件附件上传"
   }
 }

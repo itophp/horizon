@@ -1,3 +1,5 @@
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable } from "./cursor-table";
 import { Spinner } from "@/components/ui/spinner";
 import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +26,6 @@ import {
   previewContextRoleRevocation,
 } from "@/lib/capabilities";
 import {
-  DataTable,
   EditorDialog,
   ErrorBanner,
   Loading,
@@ -61,12 +62,16 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
       return updated;
     });
   const [operation, setOperation] = useState<Operation>();
-  const reviews = useQuery({
-    queryKey: [...queryKey, after, status],
-    retry: false,
-    queryFn: ({ signal }) =>
-      identityReviewList({ after: after || undefined, status }, signal),
-  });
+  const [scope, setScope] = useState({ after, status });
+  if (scope.after !== after || scope.status !== status) {
+    setScope({ after, status });
+    setOperation(undefined);
+  }
+  const reviews = useCursorQuery([...queryKey, after, status], (signal) =>
+    identityReviewList({ after: after || undefined, status }, signal),
+  );
+  if (operation?.kind === "decision" && reviews.isError)
+    setOperation(undefined);
   const statuses: Record<string, string> = {
     pending: t("admin:review.pending"),
     retained: t("admin:review.retained"),
@@ -181,21 +186,11 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
           </SelectContent>
         </Select>
       </div>
-      {reviews.isPending ? (
-        <Loading />
-      ) : reviews.error ? (
-        <ErrorBanner
-          error={reviews.error}
-          onRetry={() => void reviews.refetch()}
-        />
-      ) : (
-        <DataTable
-          framed
-          rows={reviews.data.data.items}
-          columns={columns}
-          serverPage
-        />
-      )}
+      <CursorTable
+        query={reviews}
+        rows={reviews.data?.data.items}
+        columns={columns}
+      />
       <PageControls
         first={{
           label: t("admin:security.workspaceMembers.first"),
@@ -204,7 +199,10 @@ export function AccessReviews({ queryKey }: { queryKey: readonly unknown[] }) {
         }}
         next={{
           label: t("admin:actions.next"),
-          disabled: !reviews.data?.data.nextAfter || reviews.isFetching,
+          disabled:
+            !reviews.data?.data.nextAfter ||
+            reviews.isFetching ||
+            !!reviews.error,
           onClick: () => setAfter(reviews.data?.data.nextAfter ?? 0),
         }}
       />

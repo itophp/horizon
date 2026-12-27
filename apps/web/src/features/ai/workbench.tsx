@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { ApiError } from "@/api/client/request";
 import { capabilityLabel, formatMoment } from "@/lib/capability";
 import { ApprovalCard } from "./shared";
@@ -159,7 +159,10 @@ export function Workbench(props: {
           )}
           {!approvalInConversation && approvalCard}
           {state.detachedResult && (
-            <ApprovalResultMessage reference={state.detachedResult} />
+            <ApprovalResultMessage
+              active={props.active}
+              reference={state.detachedResult}
+            />
           )}
         </div>
         <PromptInput
@@ -219,7 +222,7 @@ export function Workbench(props: {
                     size="sm"
                     disabled={deciding}
                     onClick={() => {
-                      state.setApproval(item);
+                      state.setApprovalId(item.id);
                       requestAnimationFrame(() => {
                         document
                           .getElementById(`approval-${item.invocationId}`)

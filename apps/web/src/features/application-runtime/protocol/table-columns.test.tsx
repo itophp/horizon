@@ -6,7 +6,7 @@ import { I18nextProvider } from "react-i18next";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ApplicationRuntimeTableColumnsReadOutput } from "@/api/generated/capability-table-columns";
 import { changeLanguage, i18n } from "@/i18n";
-import { ProtocolRuntimeContext } from "./protocol-page";
+import { ProtocolRuntimeContext } from "./runtime-context";
 import { tableColumnFormula } from "./table-column-formula";
 import { useRuntimeTableColumns } from "./table-columns";
 import type { ApplicationV3 } from "./types";

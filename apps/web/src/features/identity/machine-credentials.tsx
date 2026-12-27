@@ -1,6 +1,6 @@
-import { PageControls } from "@/components/shared/page-controls";
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable, CursorControls } from "./cursor-table";
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { KeyRound, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityMachineCredentialListOutput } from "@/api/generated/capability-identity";
@@ -14,14 +14,7 @@ import {
 } from "@/lib/capabilities";
 import { ApiError } from "@/api/client/request";
 import { SecurityConfirm } from "./security-confirm";
-import {
-  DataTable,
-  EditorDialog,
-  ErrorBanner,
-  Loading,
-  ShortDate,
-  type AdminColumn,
-} from "./shared";
+import { EditorDialog, ShortDate, type AdminColumn } from "./shared";
 
 type Credential = IdentityMachineCredentialListOutput["items"][number];
 
@@ -47,12 +40,11 @@ export function MachineCredentials({
   }>();
   const [secret, setSecret] = useState("");
   const form = useRef<HTMLFormElement>(null);
-  const credentials = useQuery({
-    queryKey: [...queryKey, "machine-credentials", accountId, after],
-    queryFn: ({ signal }) =>
+  const credentials = useCursorQuery(
+    [...queryKey, "machine-credentials", accountId, after],
+    (signal) =>
       machineCredentialList({ accountId, ...(after ? { after } : {}) }, signal),
-    retry: false,
-  });
+  );
   const columns: AdminColumn<Credential>[] = [
     {
       id: "audience",
@@ -140,35 +132,17 @@ export function MachineCredentials({
         </div>
       ) : (
         <div className="space-y-4">
-          {credentials.isPending ? (
-            <Loading />
-          ) : credentials.error ? (
-            <ErrorBanner
-              error={credentials.error}
-              onRetry={() => void credentials.refetch()}
-            />
-          ) : (
-            <DataTable
-              framed
-              rows={credentials.data.data.items}
-              columns={columns}
-              serverPage
-            />
-          )}
-          {(after || credentials.data?.data.nextAfter) && (
-            <PageControls
-              first={{
-                label: t("admin:security.workspaceMembers.first"),
-                disabled: !after,
-                onClick: () => setAfter(""),
-              }}
-              next={{
-                label: t("admin:actions.next"),
-                disabled: !credentials.data?.data.nextAfter,
-                onClick: () => setAfter(credentials.data?.data.nextAfter ?? ""),
-              }}
-            />
-          )}
+          <CursorTable
+            query={credentials}
+            rows={credentials.data?.data.items}
+            columns={columns}
+          />
+          <CursorControls
+            query={credentials}
+            cursor={after}
+            next={credentials.data?.data.nextAfter}
+            onChange={setAfter}
+          />
           <form
             className="entity-form"
             ref={form}

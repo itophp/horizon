@@ -7,6 +7,8 @@ package maildb
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const iMAPCursorSave = `-- name: IMAPCursorSave :exec
@@ -75,16 +77,23 @@ func (q *Queries) PendingPOP3UIDs(ctx context.Context, arg PendingPOP3UIDsParams
 }
 
 const receiveDue = `-- name: ReceiveDue :one
-SELECT m.id AS mailbox_id, m.tenant_id, m.owner_account_id, c.id AS channel_id,
+SELECT m.id AS mailbox_id, m.tenant_id, COALESCE(m.owner_account_id,0)::bigint AS owner_account_id,
+       COALESCE(m.created_by,0)::bigint AS created_by, m.owner_installation, m.owner_purpose, c.id AS channel_id,
        c.protocol, c.host, c.port, c.tls_mode, c.username, c.imap_uid_validity, c.imap_last_uid,
        cr.ciphertext, cr.version
 FROM mail_channels c JOIN mail_mailboxes m ON m.tenant_id=c.tenant_id AND m.id=c.mailbox_id
-JOIN iam_accounts a ON a.tenant_id=m.tenant_id AND a.id=m.owner_account_id
+LEFT JOIN iam_accounts a ON a.tenant_id=m.tenant_id AND a.id=m.owner_account_id
 JOIN mail_credentials cr ON cr.tenant_id=c.tenant_id AND cr.id=c.credential_id
 WHERE c.tenant_id=$1 AND c.id=$2 AND c.protocol=$3 AND c.direction='receive'
+  AND (m.owner_account_id IS NULL OR a.id IS NOT NULL)
   AND m.status='active' AND (c.next_sync_at IS NULL OR c.next_sync_at<=now())
   AND (c.lease_until IS NULL OR c.lease_until<now())
-FOR UPDATE OF c
+  AND (m.owner_installation='' OR (c.verification_status='ok' AND EXISTS (
+    SELECT 1 FROM mail_application_bindings x
+    WHERE x.tenant_id=m.tenant_id AND x.mailbox_id=m.id
+      AND x.owner_installation=m.owner_installation AND x.purpose=m.owner_purpose FOR SHARE OF x
+  )))
+FOR UPDATE OF c FOR SHARE OF m
 `
 
 type ReceiveDueParams struct {
@@ -94,19 +103,22 @@ type ReceiveDueParams struct {
 }
 
 type ReceiveDueRow struct {
-	MailboxID       int64
-	TenantID        string
-	OwnerAccountID  int64
-	ChannelID       int64
-	Protocol        string
-	Host            string
-	Port            int32
-	TlsMode         string
-	Username        string
-	ImapUidValidity int64
-	ImapLastUid     int64
-	Ciphertext      string
-	Version         int32
+	MailboxID         int64
+	TenantID          string
+	OwnerAccountID    int64
+	CreatedBy         int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	ChannelID         int64
+	Protocol          string
+	Host              string
+	Port              int32
+	TlsMode           string
+	Username          string
+	ImapUidValidity   int64
+	ImapLastUid       int64
+	Ciphertext        string
+	Version           int32
 }
 
 func (q *Queries) ReceiveDue(ctx context.Context, arg ReceiveDueParams) (ReceiveDueRow, error) {
@@ -116,6 +128,9 @@ func (q *Queries) ReceiveDue(ctx context.Context, arg ReceiveDueParams) (Receive
 		&i.MailboxID,
 		&i.TenantID,
 		&i.OwnerAccountID,
+		&i.CreatedBy,
+		&i.OwnerInstallation,
+		&i.OwnerPurpose,
 		&i.ChannelID,
 		&i.Protocol,
 		&i.Host,
@@ -131,20 +146,48 @@ func (q *Queries) ReceiveDue(ctx context.Context, arg ReceiveDueParams) (Receive
 }
 
 const receiveDueIDs = `-- name: ReceiveDueIDs :many
-SELECT c.id, c.protocol FROM mail_channels c JOIN mail_mailboxes m ON m.tenant_id=c.tenant_id AND m.id=c.mailbox_id
+SELECT c.id, c.protocol, c.next_sync_at FROM mail_channels c JOIN mail_mailboxes m ON m.tenant_id=c.tenant_id AND m.id=c.mailbox_id
 WHERE c.tenant_id=$1 AND c.direction='receive' AND c.protocol IN ('pop3', 'imap') AND m.status='active'
   AND (c.next_sync_at IS NULL OR c.next_sync_at<=now())
   AND (c.lease_until IS NULL OR c.lease_until<now())
-ORDER BY c.next_sync_at NULLS FIRST,c.id LIMIT 20
+  AND (m.owner_installation='' OR (c.verification_status='ok' AND EXISTS (
+    SELECT 1 FROM mail_application_bindings x
+    JOIN jsonb_to_recordset($2::jsonb) AS r(installation text, purpose text, platform boolean)
+      ON r.installation=x.owner_installation AND r.purpose=x.purpose
+    WHERE x.tenant_id=m.tenant_id AND x.mailbox_id=m.id
+      AND x.owner_installation=m.owner_installation AND x.purpose=m.owner_purpose
+      AND (r.platform OR EXISTS (
+        SELECT 1 FROM runtime_installations i
+        WHERE i.tenant_id=x.tenant_id AND i.plugin_id=x.owner_installation AND i.status='enabled'
+      ))
+  )))
+ORDER BY (COALESCE(c.next_sync_at,'-infinity'::timestamptz),c.id)
+           <= (COALESCE($3::timestamptz,'-infinity'::timestamptz),$4::bigint),
+         c.next_sync_at NULLS FIRST,c.id LIMIT 20
 `
 
-type ReceiveDueIDsRow struct {
-	ID       int64
-	Protocol string
+type ReceiveDueIDsParams struct {
+	TenantID       string
+	Receivers      []byte
+	AfterSyncAt    pgtype.Timestamptz
+	AfterChannelID int64
 }
 
-func (q *Queries) ReceiveDueIDs(ctx context.Context, tenantID string) ([]ReceiveDueIDsRow, error) {
-	rows, err := q.db.Query(ctx, receiveDueIDs, tenantID)
+type ReceiveDueIDsRow struct {
+	ID         int64
+	Protocol   string
+	NextSyncAt pgtype.Timestamptz
+}
+
+// Resume after the last selected row and wrap, even when an entire
+// batch failed and the original due times were rolled back.
+func (q *Queries) ReceiveDueIDs(ctx context.Context, arg ReceiveDueIDsParams) ([]ReceiveDueIDsRow, error) {
+	rows, err := q.db.Query(ctx, receiveDueIDs,
+		arg.TenantID,
+		arg.Receivers,
+		arg.AfterSyncAt,
+		arg.AfterChannelID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +195,7 @@ func (q *Queries) ReceiveDueIDs(ctx context.Context, tenantID string) ([]Receive
 	items := []ReceiveDueIDsRow{}
 	for rows.Next() {
 		var i ReceiveDueIDsRow
-		if err := rows.Scan(&i.ID, &i.Protocol); err != nil {
+		if err := rows.Scan(&i.ID, &i.Protocol, &i.NextSyncAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -169,21 +212,24 @@ UPDATE mail_channels c SET protocol=$1, host=$2, port=$3,
   last_error_code='', last_verified_at=NULL, updated_at=now(), next_sync_at=NULL,
   imap_uid_validity=0, imap_last_uid=0
 FROM mail_mailboxes m
-WHERE c.tenant_id=m.tenant_id AND c.mailbox_id=m.id AND m.owner_account_id=$6
-  AND c.tenant_id=$7 AND c.mailbox_id=$8 AND c.direction='receive'
+WHERE c.tenant_id=m.tenant_id AND c.mailbox_id=m.id AND m.owner_installation=$6::text AND m.owner_purpose=$7::text AND m.owner_account_id IS NOT DISTINCT FROM (CASE WHEN $8::boolean THEN NULL ELSE $9::bigint END)
+  AND c.tenant_id=$10 AND c.mailbox_id=$11 AND c.direction='receive'
   AND (c.protocol, c.host, c.port, c.tls_mode, c.username) IS DISTINCT FROM
       ($1, $2, $3, $4, $5)
 `
 
 type ReceiveSettingsUpdateParams struct {
-	Protocol       string
-	Host           string
-	Port           int32
-	TlsMode        string
-	Username       string
-	OwnerAccountID int64
-	TenantID       string
-	MailboxID      int64
+	Protocol          string
+	Host              string
+	Port              int32
+	TlsMode           string
+	Username          string
+	OwnerInstallation string
+	OwnerPurpose      string
+	Shared            bool
+	OwnerAccountID    int64
+	TenantID          string
+	MailboxID         int64
 }
 
 func (q *Queries) ReceiveSettingsUpdate(ctx context.Context, arg ReceiveSettingsUpdateParams) error {
@@ -193,6 +239,9 @@ func (q *Queries) ReceiveSettingsUpdate(ctx context.Context, arg ReceiveSettings
 		arg.Port,
 		arg.TlsMode,
 		arg.Username,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.Shared,
 		arg.OwnerAccountID,
 		arg.TenantID,
 		arg.MailboxID,

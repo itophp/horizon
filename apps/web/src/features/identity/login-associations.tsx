@@ -1,7 +1,7 @@
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable, CursorControls } from "./cursor-table";
 import { Spinner } from "@/components/ui/spinner";
-import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Check, Link2, Unlink, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityLoginAssociationListOutput } from "@/api/generated/capability-identity";
@@ -16,10 +16,8 @@ import { useSession } from "./auth";
 import { SecurityConfirm } from "./security-confirm";
 import { LoginMergeReviews } from "./login-merge-reviews";
 import {
-  DataTable,
   EditorDialog,
   ErrorBanner,
-  Loading,
   RowActions,
   ShortDate,
   type AdminColumn,
@@ -38,12 +36,11 @@ export function LoginAssociations({
   const [linkOpen, setLinkOpen] = useState(false);
   const [selected, setSelected] = useState<Association>();
   const [showReviews, setShowReviews] = useState(false);
-  const logins = useQuery({
-    queryKey: [...queryKey, "login-associations", after],
-    queryFn: ({ signal }) =>
-      loginAssociationList(after ? { after } : {}, signal),
-    retry: false,
-  });
+  const logins = useCursorQuery(
+    [...queryKey, "login-associations", after],
+    (signal) => loginAssociationList(after ? { after } : {}, signal),
+  );
+  if (selected && logins.isError) setSelected(undefined);
   const columns: AdminColumn<Association>[] = [
     {
       id: "username",
@@ -107,32 +104,17 @@ export function LoginAssociations({
           </Button>
         )}
       </div>
-      {logins.isPending ? (
-        <Loading />
-      ) : logins.error ? (
-        <ErrorBanner error={logins.error} onRetry={refresh} />
-      ) : (
-        <DataTable
-          framed
-          rows={logins.data.data.items}
-          columns={columns}
-          serverPage
-        />
-      )}
-      {(after || logins.data?.data.nextAfter) && (
-        <PageControls
-          first={{
-            label: t("admin:security.workspaceMembers.first"),
-            disabled: !after,
-            onClick: () => setAfter(""),
-          }}
-          next={{
-            label: t("admin:actions.next"),
-            disabled: !logins.data?.data.nextAfter,
-            onClick: () => setAfter(logins.data?.data.nextAfter ?? ""),
-          }}
-        />
-      )}
+      <CursorTable
+        query={logins}
+        rows={logins.data?.data.items}
+        columns={columns}
+      />
+      <CursorControls
+        query={logins}
+        cursor={after}
+        next={logins.data?.data.nextAfter}
+        onChange={setAfter}
+      />
       {linkOpen && (
         <LinkLogin
           onClose={() => setLinkOpen(false)}

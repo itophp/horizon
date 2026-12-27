@@ -16,7 +16,8 @@ import {
   type RuntimeDefinitionView,
 } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner, Loading, EditorDialog } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import { Button } from "@/components/ui/button";
 import { z } from "zod";
 import { DesignValidation } from "./design-validation";

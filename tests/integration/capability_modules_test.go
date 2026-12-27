@@ -295,7 +295,37 @@ func TestNotificationInboxRequiresSessionWithoutInboxGrant(t *testing.T) {
 	if len(inbox) != 1 || inbox[0].Title != "For the inbox reader" {
 		t.Fatalf("expected only the reader's notification, got %+v", inbox)
 	}
+	const badge = "notification.inbox.unread.count"
+	checkBadge := func(want int) {
+		t.Helper()
+		result := decodeData[map[string]int](t, reader.invoke(t, badge, input, true))
+		if count, ok := result["count"]; !ok || len(result) != 1 || count != want {
+			t.Fatalf("unread projection = %v, want %d", result, want)
+		}
+	}
+	checkBadge(1)
+	// Include muted, read and reviewer-only rows. The oldest unread row
+	// falls outside the window before in-app filtering, matching GovInbox.
+	if _, err = pool.Exec(t.Context(), `
+		WITH requests AS (
+		  INSERT INTO iam_temporary_requests(tenant_id,applicant_id,requested_grants,requested_minutes,reason,status)
+		  SELECT 'tenant-a',$1,'[]',30,'Inbox window','rejected' FROM generate_series(1,501) RETURNING id
+		), events AS (
+		  INSERT INTO gov_events(tenant_id,request_id,event,processed)
+		  SELECT 'tenant-a',id,'rejected',true FROM requests RETURNING id
+		), numbered AS (SELECT id,row_number() OVER (ORDER BY id) AS n FROM events)
+		INSERT INTO gov_notifications(tenant_id,event_id,recipient_id,payload,read_at)
+		SELECT 'tenant-a',id,$1,jsonb_build_object('event',CASE WHEN n=501 THEN 'requested' ELSE 'rejected' END,
+		       'inApp',n<>1),CASE WHEN n=2 THEN now() END FROM numbered ORDER BY n`, account.ID); err != nil {
+		t.Fatal(err)
+	}
+	checkBadge(498)
+	window := decodeData[[]*notifications.InboxMessage](t, reader.invoke(t, inboxCapability, input, true))
+	if len(window) != 499 {
+		t.Fatalf("unexpected visible messages: %d", len(window))
+	}
 	visitor := iamClient{handler: handler}
+	checkStatus(t, visitor.invoke(t, badge, input, false), http.StatusUnauthorized)
 	checkStatus(t, visitor.invoke(t, inboxCapability, input, false), http.StatusUnauthorized)
 	checkStatus(t, visitor.request(t, http.MethodPost, "/api/public/capabilities/"+inboxCapability,
 		map[string]any{"version": "1.0.0", "input": input}, false), http.StatusNotFound)

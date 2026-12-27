@@ -200,7 +200,8 @@
         "Registered settings",
         "Dictionary options and references",
         "Shared file capability client and controlled storage",
-        "Shared governance services"
+        "Shared governance services",
+        "Application mailbox registrations"
       ],
       "gates": ["fast", "security"]
     },

@@ -1,3 +1,4 @@
+import { useWorkspaceDraft } from "./workspace";
 import { ApiError } from "@/api/client/request";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";
 import { runtimeExecute } from "@/lib/capabilities";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { Button } from "@/components/ui/button";
 
 const schema = z.object({
@@ -78,6 +79,7 @@ export function DesignRequest({
     resolver: zodResolver(schema),
     defaultValues: { request: "", slug: "" },
   });
+  useWorkspaceDraft(form.formState.isDirty || form.formState.isSubmitting);
   const slug = useWatch({ control: form.control, name: "slug" });
   return (
     <form

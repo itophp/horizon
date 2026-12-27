@@ -97,10 +97,16 @@ export function UsageRequestList({
   const { t, i18n } = useTranslation("ai");
   const session = useSession();
   const key = useRequestKey();
-  const [selected, setSelected] = useState<string>();
+  const scope = JSON.stringify([key, base, sort, cursors]);
+  const [selection, setSelection] = useState<{ scope: string; id: string }>();
+  const selected =
+    selection?.scope === scope && session.permissions.includes("ai.usage.get")
+      ? selection.id
+      : undefined;
+  if (selection && !selected) setSelection(undefined);
   const detail = useQuery({
     queryKey: [...key, "detail", base, selected],
-    enabled: !!selected && session.permissions.includes("ai.usage.get"),
+    enabled: !!selected,
     queryFn: async ({ signal }) =>
       (await runtimeRead(
         "ai.usage.get",
@@ -119,7 +125,7 @@ export function UsageRequestList({
     t(`usage.origins.${value}`, { defaultValue: value || unknown });
   const status = (value: string) =>
     t(`usage.statuses.${value}`, { defaultValue: value || unknown });
-  const detailRow = detail.data;
+  const detailRow = selected && detail.isSuccess ? detail.data : undefined;
   const detailCache = detailRow && requestCacheUsage(detailRow);
   const rows = (list.data?.items ?? []).map((row) => ({
     ...row,
@@ -127,7 +133,7 @@ export function UsageRequestList({
   }));
   return (
     <>
-      {list.isLoading || list.isError ? (
+      {list.isError ? (
         <UsageCard>
           <QueryState
             loading={list.isLoading}
@@ -137,9 +143,11 @@ export function UsageRequestList({
         </UsageCard>
       ) : (
         <TablePanelComponent
+          dataRefreshing={list.isLoading}
           footer={
-            (cursors.length > 0 || rows.length > 0) && (
+            (list.isLoading || cursors.length > 0 || rows.length > 0) && (
               <Pager
+                loading={list.isLoading}
                 page={cursors.length}
                 next={!!list.data?.nextCursor}
                 onPage={(page) => {
@@ -154,7 +162,7 @@ export function UsageRequestList({
             rows,
             openField: "firstAt",
             onOpenRow: session.permissions.includes("ai.usage.get")
-              ? (row) => setSelected(row.id)
+              ? (row) => setSelection({ scope, id: row.id })
               : undefined,
             columns: [
               {
@@ -212,7 +220,7 @@ export function UsageRequestList({
       <Sheet
         open={!!selected}
         onOpenChange={(open) => {
-          if (!open) setSelected(undefined);
+          if (!open) setSelection(undefined);
         }}
       >
         <SheetContent className="overflow-y-auto">

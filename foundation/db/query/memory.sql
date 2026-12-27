@@ -1,3 +1,8 @@
+-- name: MemoryPendingWork :one
+SELECT EXISTS(SELECT 1 FROM memory_projection_queue) AS projections,
+       EXISTS(SELECT 1 FROM memory_event_inbox WHERE completed_at IS NULL
+              AND dead_at IS NULL AND available_at<=now()) AS events;
+
 -- name: MemoryDiscoverEvents :execrows
 INSERT INTO memory_event_inbox (source_event_id, tenant_id, event_id)
 SELECT e.id, e.tenant_id, e.event_id FROM cap_events e
@@ -275,18 +280,28 @@ UPDATE memory_event_inbox i SET attempts=0, available_at=now(), completed_at=NUL
 FROM selected s WHERE i.tenant_id=sqlc.arg(tenant_id) AND i.source_event_id=s.source_event_id
 RETURNING i.source_event_id;
 
--- Durable execution records are consumed by set reconciliation, not an ID
--- watermark: rows may commit out of order and may become terminal later.
--- Only stable metadata is projected; inputs, outputs and model text stay in
--- their original stores and are never copied into memory events.
+-- name: MemoryReconcileProjections :exec
+SELECT memory_reconcile_projections(sqlc.arg(batch_size)::int);
+
+-- name: MemoryClaimProjections :many
+SELECT id,source_kind FROM memory_projection_queue
+ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(batch_size)::int;
+
+-- name: MemoryFinishProjections :exec
+DELETE FROM memory_projection_queue WHERE id=ANY(sqlc.arg(batch_ids)::bigint[]);
+
+-- The caller holds the queue row locks for the entire projection transaction.
+-- Only stable metadata is projected; prompts and results stay in their stores.
 -- name: MemoryProjectInvocationStarts :execrows
 INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occurred_at, actor_id, actor_type,
  department_id, source_type, source_id, invocation_id, trace_id, correlation_id, causation_id, trigger_depth, candidate_partitions, payload)
 SELECT i.tenant_id, 'inv:' || i.invocation_id || ':started', 'capability.invocation.started', '1.0', i.created_at,
  CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.invocation_id, i.trace_id,
  i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['activity','execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':started')
-ORDER BY i.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id, event_id) DO NOTHING;
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY(sqlc.arg(batch_ids)::bigint[]) AND q.source_kind='invocation'
+ON CONFLICT (tenant_id, event_id) DO NOTHING;
 
 -- name: MemoryProjectInvocationResults :execrows
 INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occurred_at, actor_id, actor_type,
@@ -295,9 +310,10 @@ SELECT i.tenant_id, 'inv:' || i.invocation_id || ':' || i.status,
  CASE WHEN i.status='succeeded' THEN 'capability.invocation.completed' WHEN i.status='cancelled' THEN 'capability.invocation.cancelled' ELSE 'capability.invocation.failed' END,
  '1.0', i.finished_at, CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.status,
  i.invocation_id, i.trace_id, i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['activity','execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
- AND NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':' || i.status)
-ORDER BY i.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id, event_id) DO NOTHING;
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY(sqlc.arg(batch_ids)::bigint[]) AND q.source_kind='invocation' AND i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
+ON CONFLICT (tenant_id, event_id) DO NOTHING;
 
 -- name: MemoryProjectRunStarts :execrows
 INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occurred_at, actor_id, actor_type,
@@ -307,17 +323,20 @@ SELECT r.tenant_id, 'run:' || r.id::text || ':started',
  '1.0', r.created_at, CASE WHEN r.account_id > 0 THEN r.account_id::text ELSE 'unknown' END, CASE WHEN r.account_id > 0 THEN 'user' ELSE 'unknown' END, r.department_id,
  CASE WHEN r.agent='orchestration' THEN 'workflow' ELSE 'agent' END,
  'ai_run', r.id::text, r.id::text, CASE WHEN r.agent='orchestration' THEN r.id::text ELSE '' END, r.trace_id, r.correlation_id, r.causation_id, r.trigger_depth, ARRAY['execution']::text[], '{}'::jsonb
-FROM ai_runs r WHERE NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=r.tenant_id AND m.event_id='run:' || r.id::text || ':started')
-ORDER BY r.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id, event_id) DO NOTHING;
+FROM memory_projection_queue q
+JOIN ai_runs r ON r.id=q.source_id AND r.tenant_id=q.tenant_id
+WHERE q.id=ANY(sqlc.arg(batch_ids)::bigint[]) AND q.source_kind='run'
+ON CONFLICT (tenant_id, event_id) DO NOTHING;
 
 -- name: MemoryProjectAgentToolStarts :execrows
 INSERT INTO memory_events (tenant_id,event_id,event_type,event_version,occurred_at,actor_id,actor_type,department_id,source_type,source_id,invocation_id,trace_id,correlation_id,causation_id,trigger_depth,candidate_partitions,payload)
 SELECT i.tenant_id,'agent-tool:'||i.invocation_id||':started','agent.tool.started','1.0',i.created_at,
  CASE WHEN i.account_id>0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id>0 THEN 'user' ELSE 'unknown' END,
  0,'agent',i.capability,i.invocation_id,i.trace_id,i.correlation_id,i.causation_id,i.trigger_depth,ARRAY['execution']::text[],jsonb_build_object('capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE i.origin='agent' AND NOT EXISTS
- (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='agent-tool:'||i.invocation_id||':started')
-ORDER BY i.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id,event_id) DO NOTHING;
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY(sqlc.arg(batch_ids)::bigint[]) AND q.source_kind='invocation' AND i.origin='agent'
+ON CONFLICT (tenant_id,event_id) DO NOTHING;
 
 -- name: MemoryProjectAgentToolResults :execrows
 INSERT INTO memory_events (tenant_id,event_id,event_type,event_version,occurred_at,actor_id,actor_type,department_id,source_type,source_id,result,invocation_id,trace_id,correlation_id,causation_id,trigger_depth,candidate_partitions,payload)
@@ -325,9 +344,10 @@ SELECT i.tenant_id,'agent-tool:'||i.invocation_id||':'||i.status,
  CASE WHEN i.status='succeeded' THEN 'agent.tool.completed' WHEN i.status='cancelled' THEN 'agent.tool.cancelled' ELSE 'agent.tool.failed' END,
  '1.0',i.finished_at,CASE WHEN i.account_id>0 THEN i.account_id::text ELSE 'unknown' END,CASE WHEN i.account_id>0 THEN 'user' ELSE 'unknown' END,
  0,'agent',i.capability,i.status,i.invocation_id,i.trace_id,i.correlation_id,i.causation_id,i.trigger_depth,ARRAY['execution']::text[],jsonb_build_object('capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE i.origin='agent' AND i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled') AND NOT EXISTS
- (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='agent-tool:'||i.invocation_id||':'||i.status)
-ORDER BY i.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id,event_id) DO NOTHING;
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY(sqlc.arg(batch_ids)::bigint[]) AND q.source_kind='invocation' AND i.origin='agent' AND i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
+ON CONFLICT (tenant_id,event_id) DO NOTHING;
 
 -- name: MemoryProjectRunResults :execrows
 INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occurred_at, actor_id, actor_type,
@@ -340,6 +360,7 @@ SELECT r.tenant_id, 'run:' || r.id::text || ':' || r.status,
  '1.0', r.finished_at, CASE WHEN r.account_id > 0 THEN r.account_id::text ELSE 'unknown' END, CASE WHEN r.account_id > 0 THEN 'user' ELSE 'unknown' END, r.department_id,
  CASE WHEN r.agent='orchestration' THEN 'workflow' ELSE 'agent' END,
  'ai_run', r.id::text, r.id::text, CASE WHEN r.agent='orchestration' THEN r.id::text ELSE '' END, r.status, r.trace_id, r.correlation_id, r.causation_id, r.trigger_depth, CASE WHEN r.status='failed' THEN ARRAY['execution','exception']::text[] ELSE ARRAY['execution']::text[] END, '{}'::jsonb
-FROM ai_runs r WHERE r.finished_at IS NOT NULL AND r.status IN ('completed','failed','cancelled')
- AND NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=r.tenant_id AND m.event_id='run:' || r.id::text || ':' || r.status)
-ORDER BY r.id LIMIT sqlc.arg(batch_size)::int ON CONFLICT (tenant_id, event_id) DO NOTHING;
+FROM memory_projection_queue q
+JOIN ai_runs r ON r.id=q.source_id AND r.tenant_id=q.tenant_id
+WHERE q.id=ANY(sqlc.arg(batch_ids)::bigint[]) AND q.source_kind='run' AND r.finished_at IS NOT NULL AND r.status IN ('completed','failed','cancelled')
+ON CONFLICT (tenant_id, event_id) DO NOTHING;

@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { AiConfigReadOutput } from "@/api/generated/capability-ai-config";
-import { Loading } from "@/features/identity/shared";
+import { Loading } from "@/components/shared/feedback";
 import type { ComponentRendererProps } from "./component-registry";
 import {
   Choice,

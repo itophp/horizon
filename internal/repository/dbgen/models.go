@@ -1446,6 +1446,20 @@ type KbDocument struct {
 	Version   string
 }
 
+type MailApplicationBinding struct {
+	ID                int64
+	TenantID          string
+	OwnerInstallation string
+	Purpose           string
+	MailboxID         int64
+}
+
+type MailApplicationUpload struct {
+	TenantID  string
+	FileID    int64
+	MailboxID int64
+}
+
 type MailChannel struct {
 	ID                 int64
 	TenantID           string
@@ -1496,23 +1510,37 @@ type MailInboxSync struct {
 }
 
 type MailMailbox struct {
-	ID             int64
-	TenantID       string
-	OwnerAccountID int64
-	Name           string
-	EmailAddress   string
-	DefaultSend    bool
-	Status         string
-	Revision       int64
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
+	ID                int64
+	TenantID          string
+	OwnerAccountID    pgtype.Int8
+	Name              string
+	EmailAddress      string
+	DefaultSend       bool
+	Status            string
+	Revision          int64
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	CreatedBy         pgtype.Int8
+	OwnerInstallation string
+	OwnerPurpose      string
+}
+
+type MailMailboxMember struct {
+	ID          int64
+	TenantID    string
+	MailboxID   int64
+	AccountID   int64
+	CanRead     bool
+	CanDownload bool
+	CanSend     bool
+	CanReadSent bool
 }
 
 type MailMessage struct {
 	ID             int64
 	TenantID       string
 	MailboxID      int64
-	OwnerAccountID int64
+	OwnerAccountID pgtype.Int8
 	Direction      string
 	Folder         string
 	ProviderUid    string
@@ -1529,6 +1557,20 @@ type MailMessage struct {
 	UpdatedAt      pgtype.Timestamptz
 }
 
+type MailMessageAccess struct {
+	TenantID          string
+	MessageID         int64
+	MailboxID         int64
+	AccountID         pgtype.Int8
+	Shared            bool
+	CanDownload       bool
+	CanSend           bool
+	ReadAt            pgtype.Timestamptz
+	OwnerInstallation string
+	OwnerPurpose      string
+	Folder            string
+}
+
 type MailMessageAttachment struct {
 	ID          int64
 	TenantID    string
@@ -1542,6 +1584,14 @@ type MailMessageAttachment struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type MailMessageRead struct {
+	ID        int64
+	TenantID  string
+	MessageID int64
+	AccountID int64
+	ReadAt    pgtype.Timestamptz
+}
+
 type MailMessageRecipient struct {
 	ID          int64
 	TenantID    string
@@ -1553,20 +1603,23 @@ type MailMessageRecipient struct {
 }
 
 type MailOutboundDelivery struct {
-	ID            int64
-	TenantID      string
-	MailboxID     int64
-	MessageID     int64
-	Status        string
-	Attempts      int32
-	NextAttemptAt pgtype.Timestamptz
-	LeaseUntil    pgtype.Timestamptz
-	LeaseOwner    string
-	ErrorCode     string
-	SubmittedBy   int64
-	SentAt        pgtype.Timestamptz
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
+	ID                int64
+	TenantID          string
+	MailboxID         int64
+	MessageID         int64
+	Status            string
+	Attempts          int32
+	NextAttemptAt     pgtype.Timestamptz
+	LeaseUntil        pgtype.Timestamptz
+	LeaseOwner        string
+	ErrorCode         string
+	SubmittedBy       int64
+	SentAt            pgtype.Timestamptz
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	IdentityBindingID pgtype.UUID
+	OwnerInstallation string
+	OwnerPurpose      string
 }
 
 type McpCallAudit struct {
@@ -1733,6 +1786,13 @@ type MemoryPartitionPolicy struct {
 	Revision      int64
 	UpdatedBy     int64
 	UpdatedAt     pgtype.Timestamptz
+}
+
+type MemoryProjectionQueue struct {
+	ID         int64
+	TenantID   string
+	SourceKind string
+	SourceID   int64
 }
 
 type MemoryRelation struct {
@@ -1909,6 +1969,17 @@ type RuntimeDeploymentSnapshot struct {
 	CreatedAt       pgtype.Timestamptz
 }
 
+type RuntimeHomeLayout struct {
+	ID                   int64
+	TenantID             string
+	AccountID            int64
+	IdentityBindingID    string
+	ActingOrganizationID int64
+	Portal               string
+	Items                []byte
+	Revision             int64
+}
+
 type RuntimeInstallation struct {
 	TenantID        string
 	PluginID        string
@@ -1951,6 +2022,27 @@ type RuntimeMenuOrder struct {
 	SortValue int32
 	UpdatedBy int64
 	UpdatedAt pgtype.Timestamptz
+}
+
+type RuntimeMenuPlacement struct {
+	TenantID   string
+	Placements []byte
+	Revision   int64
+	UpdatedBy  int64
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type RuntimeMenuVisit struct {
+	ID                   int64
+	TenantID             string
+	AccountID            int64
+	IdentityBindingID    string
+	ActingOrganizationID int64
+	Portal               string
+	VisitedOn            pgtype.Date
+	MenuID               string
+	VisitCount           int64
+	LastVisitedAt        pgtype.Timestamptz
 }
 
 type RuntimeRunDependency struct {

@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import type { PropsWithChildren } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client/request";
 import type {
@@ -13,7 +17,8 @@ import { runtimeNavigationFixture } from "@/features/application-runtime/navigat
 import { runtimeRead } from "@/lib/capabilities";
 import { changeLanguage } from "@/i18n";
 import type { AuthenticatedProfile } from "./auth";
-import { consoleMenuScope, readConsoleMenus } from "./console-menu-cache";
+import { consoleMenuScope } from "./console-menu-scope";
+import { readConsoleMenus } from "./console-menu-cache";
 import { useConsoleMenus } from "./console-menus";
 
 vi.mock("@/lib/capabilities", () => ({ runtimeRead: vi.fn() }));
@@ -84,6 +89,39 @@ async function saveMenusFromServer() {
   first.unmount();
 }
 
+it("checks for external menu changes once a minute and immediately on refocus", async () => {
+  vi.useFakeTimers();
+  vi.mocked(runtimeRead).mockResolvedValue({ items: [], routes: [] });
+  const { result, unmount } = mount();
+  try {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.loading).toBe(false);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(59_999);
+    });
+    expect(runtimeRead).toHaveBeenCalledOnce();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(runtimeRead).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      focusManager.setFocused(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(runtimeRead).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      focusManager.setFocused(true);
+    });
+    expect(runtimeRead).toHaveBeenCalledTimes(3);
+  } finally {
+    unmount();
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
+});
+
 it("shows the saved order while the new catalog is pending and then removes a disabled app", async () => {
   await saveMenusFromServer();
   let resolveCatalog!: (result: RuntimeBootstrap) => void;
@@ -114,6 +152,8 @@ it("keeps the app menu isolated by account, tenant, identity binding, and author
     { ...session, tenantId: "workspace-b" },
     { ...session, account: { ...session.account, id: 2 } },
     { ...session, identityBindingId: "binding-b" },
+    { ...session, actingOrganizationId: 42 },
+    { ...session, portal: "supplier" },
     { ...session, authorizationVersion: "b".repeat(64) },
     { ...session, authorizationVersion: undefined },
   ]) {

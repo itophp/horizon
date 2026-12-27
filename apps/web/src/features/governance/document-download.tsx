@@ -1,10 +1,11 @@
+import { useWorkspaceDraft } from "@/features/application-runtime/workspace";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { ApiError } from "@/api/client/request";
 import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/shared/page-heading";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import {
   documentArtifactId,
   downloadDocumentArtifact,
@@ -19,6 +20,7 @@ function DocumentDownload({ id }: { id: number }) {
   const { t } = useTranslation("governance");
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<DownloadState>({ status: "pending" });
+  useWorkspaceDraft(state.status === "pending");
 
   function retry() {
     setState({ status: "pending" });

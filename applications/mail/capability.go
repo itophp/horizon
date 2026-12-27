@@ -65,6 +65,9 @@ func messageSummarySchema() *contracts.Schema {
 
 func messageDetailSchema() *contracts.Schema {
 	schema := messageSummarySchema()
+	schema.Properties["shared"] = contracts.Bool()
+	schema.Properties["canSend"] = contracts.Bool()
+	schema.Properties["canDownload"] = contracts.Bool()
 	schema.Properties["rfcMessageId"] = contracts.Str(0, 998)
 	schema.Properties["replyTo"] = contracts.Str(0, 320)
 	schema.Properties["bodyText"] = contracts.Str(0, 26214400)
@@ -211,7 +214,7 @@ func connectionTestDefinition() contracts.Definition {
 		Discovery: contracts.Discovery{Keywords: []string{"邮箱连通性", "连得上", "收发测试", "检查邮箱连接"}},
 		Name:      "mail.mailbox.connection.test", Version: version, Title: "Test mailbox connections",
 		Description: "Authenticate one configured external endpoint and record only a stable verification result.",
-		Domain:      "mail", Entity: "mail_channel", Entities: []string{"mail_channel", "mail_credential"},
+		Domain:      "mail", Entity: "mail_channel", Entities: []string{"mail_channel", "mail_credential", "mail_mailbox"},
 		Permission: "mail:configure", Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{ConnectionTestedEvent}, Executor: "go:mail.mailbox.connection.test",
@@ -223,11 +226,11 @@ func connectionTestDefinition() contracts.Definition {
 
 func messageListDefinition() contracts.Definition {
 	return contracts.Definition{
-		Discovery: contracts.Discovery{Keywords: []string{"收件箱", "查收邮件", "查看邮件", "查找邮件", "收到的邮件", "新邮件", "inbox"}},
+		Discovery: contracts.Discovery{Keywords: []string{"收件箱", "查收邮件", "查看邮件", "查找邮件", "收到的邮件", "新邮件", "inbox", "personal mailbox", "mailbox messages"}},
 		Layer:     contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Name: "mail.message.list", Version: version, Title: "List messages",
-		Description: "List the caller's own inbound or sent messages.",
-		Domain:      "mail", Entity: "mail_message", Permission: "mail:read",
+		Description: "List personal messages or select a shared mailbox in the mail UI.",
+		Domain:      "mail", Entity: "mail_message", Entities: []string{"mail_message", "mail_message_read", "mail_mailbox_member"}, Permission: "mail:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:mail.message.list", Tags: []string{"mail", "read"},
 		Input: contracts.Object(map[string]*contracts.Schema{
@@ -248,8 +251,9 @@ func messageListDefinition() contracts.Definition {
 
 func messageGetDefinition() contracts.Definition {
 	d := messageListDefinition()
-	d.Discovery = contracts.Discovery{Keywords: []string{"查看邮件正文", "读取邮件", "邮件详情", "完整内容", "邮件全文", "查看来信", "来信正文", "打开邮件"}}
+	d.Discovery = contracts.Discovery{Keywords: []string{"查看邮件正文", "读取邮件", "邮件详情", "完整内容", "邮件全文", "查看来信", "来信正文", "打开邮件", "read mailbox message"}}
 	d.Name, d.Title, d.Executor = "mail.message.get", "Read a message", "go:mail.message.get"
+	d.Description = "Read a personal email or, in the mail UI, an authorized shared message."
 	d.Input = contracts.Object(map[string]*contracts.Schema{"id": idSchema()}, "id")
 	d.Output = messageDetailSchema()
 	return d
@@ -261,12 +265,12 @@ func unreadCountDefinition() contracts.Definition {
 	return contracts.Definition{
 		Discovery: contracts.Discovery{Keywords: []string{"多少封未读", "未读数", "收件箱未读", "没读", "没看", "未看", "几封", "未读数量"}},
 		Name:      unreadCountCapability, Version: version, Title: "Count unread inbox messages",
-		Description: "Count unread inbox messages across the caller's own mailboxes.",
-		Domain:      "mail", Entity: "mail_message", Permission: "mail:read",
+		Description: "Count the caller's unread personal messages or a selected mailbox in the mail UI.",
+		Domain:      "mail", Entity: "mail_message", Entities: []string{"mail_message", "mail_message_read", "mail_mailbox_member"}, Permission: "mail:read",
 		Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:" + unreadCountCapability, Tags: []string{"mail", "read"},
-		Input:  contracts.Object(map[string]*contracts.Schema{}),
+		Input:  contracts.Object(map[string]*contracts.Schema{"mailboxId": idSchema()}),
 		Output: contracts.Object(map[string]*contracts.Schema{"count": contracts.Int(0, 1<<53-1)}, "count"),
 	}
 }
@@ -275,8 +279,9 @@ func messageFlagDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Discovery: contracts.Discovery{Keywords: []string{"标为已读", "标记邮件已读"}},
 		Name:      "mail.message.flag.update", Version: version, Title: "Mark a message read",
-		Description: "Mark one unread message of the caller as read.",
-		Domain:      "mail", Entity: "mail_message", Permission: "mail:read", Risk: contracts.RiskLow,
+		Description: "Mark a visible message as read for the caller only.",
+		Writes:      []string{"mail_message", "mail_message_read"},
+		Domain:      "mail", Entity: "mail_message", Entities: []string{"mail_message", "mail_message_read", "mail_mailbox_member"}, Permission: "mail:read", Risk: contracts.RiskLow,
 		Approval: contracts.ApprovalAuto, Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{MessageReadEvent}, Executor: "go:mail.message.flag.update",
 		Tags: []string{"mail", "write"}, Input: contracts.Object(map[string]*contracts.Schema{
@@ -291,9 +296,10 @@ func messageSendDefinition() contracts.Definition {
 		Discovery: contracts.Discovery{Keywords: []string{"发邮件", "发封邮件", "写信", "写邮件", "发送邮件", "回信", "send email"}},
 		Layer:     contracts.LayerAtomic, Kind: contracts.KindService,
 		Name: "mail.message.send", Version: version, Title: "Queue an email",
-		Description: "Create an outbound message and durable SMTP delivery job for the caller's mailbox.",
+		Description: "Queue an email from a personal mailbox or, in the mail UI, an authorized shared mailbox.",
 		Domain:      "mail", Entity: "mail_message",
-		Entities:   []string{"mail_message", "mail_message_recipient", "mail_message_attachment", "mail_outbound_delivery"},
+		Entities:   []string{"mail_message", "mail_message_recipient", "mail_message_attachment", "mail_outbound_delivery", "mail_mailbox_member"},
+		Writes:     []string{"mail_message", "mail_message_recipient", "mail_message_attachment", "mail_outbound_delivery"},
 		Permission: "mail:send", Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{MessageSubmittedEvent}, Executor: "go:mail.message.send",
@@ -313,7 +319,7 @@ func messageSendDefinition() contracts.Definition {
 func attachmentReadDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Name: "mail.attachment.read", Version: version, Title: "Read a mail attachment",
-		Description: "Return one managed file bound to a message the caller owns.",
+		Description: "Read a private attachment through the authorized message and attachment binding.",
 		Domain:      "mail", Entity: "mail_message_attachment", Permission: "mail:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:mail.attachment.read", Tags: []string{"mail", "read"},
@@ -332,7 +338,7 @@ func deliveryListDefinition() contracts.Definition {
 		Domain:      "mail", Entity: "mail_outbound_delivery", Permission: "mail:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:mail.delivery.list", Tags: []string{"mail", "read"},
-		Input: contracts.Object(map[string]*contracts.Schema{"filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
+		Input: contracts.Object(map[string]*contracts.Schema{"mailboxId": idSchema(), "filters": contracts.ListFilters(map[string]contracts.ListFilterRule{
 			"subject": {Value: contracts.Str(1, 998), Conditions: messageTextConditions},
 			"status":  {Value: contracts.Enum(deliveryStatuses...), Conditions: []string{"eq", "ne"}},
 		})}),
@@ -369,8 +375,9 @@ func outboundProcessDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindExternal,
 		Name: "mail.outbound.process", Version: version, Title: "Process an outbound email",
 		Description: "Execute one previously submitted SMTP delivery and record its durable outcome.",
+		Writes:      []string{"mail_outbound_delivery"},
 		Domain:      "mail", Entity: "mail_outbound_delivery",
-		Entities:   []string{"mail_outbound_delivery", "mail_message", "mail_channel", "mail_credential"},
+		Entities:   []string{"mail_outbound_delivery", "mail_message", "mail_channel", "mail_credential", "mail_mailbox_member"},
 		Permission: "mail:sync", Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{MessageDeliveredEvent, DeliveryFailedEvent, DeliveryAmbiguous},
@@ -385,8 +392,9 @@ func inboxSyncDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic, Kind: contracts.KindExternal,
 		Name: "mail.inbox.sync", Version: version, Title: "Synchronize a mailbox",
 		Description: "Copy one bounded POP3 inbox batch into the local mailbox.",
+		Writes:      []string{"mail_inbox_sync", "mail_channel", "mail_message", "mail_message_recipient", "mail_message_attachment", "file"},
 		Domain:      "mail", Entity: "mail_inbox_sync",
-		Entities:   []string{"mail_inbox_sync", "mail_channel", "mail_credential", "mail_message", "mail_message_recipient", "mail_mailbox"},
+		Entities:   []string{"mail_inbox_sync", "mail_channel", "mail_credential", "mail_message", "mail_message_recipient", "mail_mailbox", "mail_message_attachment"},
 		Permission: "mail:sync", Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
 		SuccessEvents: []string{MessageReceivedEvent, MailboxSyncedEvent},

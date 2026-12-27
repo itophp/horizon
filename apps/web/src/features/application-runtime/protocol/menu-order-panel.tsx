@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Check, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isConsoleMenuRoute } from "@/features/identity/console-menu-visibility";
-import { Loading } from "@/features/identity/shared";
+import { Loading } from "@/components/shared/feedback";
 import { runtimeNavigationQueryKey } from "../catalog";
 import type { ComponentRendererProps } from "./component-registry";
 

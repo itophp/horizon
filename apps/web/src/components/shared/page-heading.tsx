@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { createContext, Fragment, useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import {
@@ -12,6 +12,8 @@ import {
 
 export type PageBreadcrumb = { label: string; to?: string };
 
+export const MenuPathContext = createContext<readonly PageBreadcrumb[]>([]);
+
 export function PageHeading({
   title,
   parents = [],
@@ -24,8 +26,12 @@ export function PageHeading({
   children?: ReactNode;
 }) {
   const { t } = useTranslation("navigation");
+  const path = useContext(MenuPathContext);
+  const menu = path.filter(
+    (item) => !item.to || !parents.some((parent) => parent.to === item.to),
+  );
   const trail = includeHome
-    ? [{ label: t("home"), to: "/" }, ...parents]
+    ? [{ label: t("home"), to: "/home" }, ...menu, ...parents]
     : parents;
   return (
     <header className="admin-page-heading">

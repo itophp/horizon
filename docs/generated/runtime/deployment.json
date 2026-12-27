@@ -309,6 +309,20 @@
   },
   {
     "dependencyVersions": [],
+    "pluginId": "builtin:system-settings",
+    "version": "1.0.8",
+    "digest": "7cf6919abea88b8b825798b27351ebb9f034b23b10d46699c3580f81c3687b82",
+    "applications": [
+      "system-settings"
+    ],
+    "dependencies": [],
+    "base": true,
+    "labelKeys": {
+      "system-settings": "governance:settings"
+    }
+  },
+  {
+    "dependencyVersions": [],
     "pluginId": "builtin:ai-usage",
     "version": "1.0.0",
     "digest": "36a81c0af8e9953f9edcc3789ab510555d8d4ae091db3b58e679ce90fdf94fd6",
@@ -568,8 +582,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "builtin:mail",
-    "version": "1.1.17",
-    "digest": "6bcb75aa1ff6fb914b2220e3f13bd6071086aa9d5f68ddd25c847fbc3d4610b8",
+    "version": "1.1.19",
+    "digest": "580ef8d138a6c9b333239cb239cf4081dd8e9782cce8fd7ab8a393210a4ba4d9",
     "applications": [
       "mail"
     ],

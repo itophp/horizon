@@ -7,13 +7,50 @@ import (
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/system/identity"
 	"horizon/foundation/system/navigation"
+	"horizon/internal/repository/dbgen"
 )
 
 // NavigationCatalog is the read model used by navigation.menu.read. It shares
 // the Runtime visibility rules and never projects page layouts or actions.
 func (m *Module) NavigationCatalog(ctx context.Context, principal *identity.Principal) (navigation.Bootstrap, error) {
+	return m.NavigationCatalogWith(ctx, principal, m.Pool)
+}
+
+// HomeSources checks the effective tenant snapshot on the caller's connection.
+// A visible provider and a navigable destination are independent privileges.
+func (m *Module) HomeSources(ctx context.Context, p *identity.Principal, db dbgen.DBTX) (map[string]navigation.HomeSource, error) {
+	apps, err := m.enabledCatalogWith(ctx, p, db, "")
+	if err != nil {
+		return nil, err
+	}
+	index := make(map[string]navigation.HomeSource, len(apps))
+	for _, app := range apps {
+		if app.Protocol == nil || !canOpenRuntime(p, app.Permission) {
+			continue
+		}
+		row := navigation.HomeSource{Source: app.Source, Providers: map[string]ar.CapabilityRef{}, Menus: map[string]bool{}}
+		for _, provider := range app.Protocol.Providers {
+			ref := provider.Capability
+			def, ok := m.Definitions[ref.Name+"@"+ref.Version]
+			if ok && def.ReadOnly && provider.Permission == def.Authority() && provider.ResultPath == "" && len(provider.Select) == 0 && m.protocolProviderVisible(provider, p) {
+				row.Providers[provider.ID] = ref
+			}
+		}
+		var catalog navigation.Bootstrap
+		m.appendNavigation(&catalog, app, p)
+		for _, item := range catalog.Items {
+			row.Menus[item.Key] = true
+		}
+		index[app.ID] = row
+	}
+	return index, nil
+}
+
+// NavigationCatalogWith lets a menu write recheck visibility in its own
+// transaction without reserving another connection from the pool.
+func (m *Module) NavigationCatalogWith(ctx context.Context, principal *identity.Principal, db dbgen.DBTX) (navigation.Bootstrap, error) {
 	result := navigation.Bootstrap{Items: []navigation.MenuItem{}, Routes: []navigation.Route{}}
-	sources, err := m.enabledCatalog(ctx, principal)
+	sources, err := m.enabledCatalogWith(ctx, principal, db, "")
 	if err != nil {
 		return result, err
 	}
@@ -73,7 +110,7 @@ func (m *Module) appendNavigation(result *navigation.Bootstrap, source ar.Applic
 		}
 		item := navigation.MenuItem{
 			Key: source.ID + "/" + nav.PageID, ApplicationID: source.ID,
-			ApplicationLabelKey: source.LabelKey, LabelKey: nav.LabelKey,
+			ApplicationLabelKey: source.LabelKey, ApplicationLabel: messages[source.LabelKey], LabelKey: nav.LabelKey,
 			Label: messages[nav.LabelKey], Icon: nav.Icon, Route: route,
 		}
 		if nav.Badge != nil {

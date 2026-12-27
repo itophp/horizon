@@ -35,6 +35,23 @@ FROM runtime_application_heads h JOIN runtime_application_versions v
 ON v.tenant_id=h.tenant_id AND v.application_id=h.application_id AND v.version=h.published_version
 WHERE h.tenant_id=$1 ORDER BY h.application_id;
 
+-- name: RuntimeReadCatalog :many
+-- Only immutable document bytes can be reused. Read every mutable pointer and
+-- revision (including disabled installations) on the caller's connection.
+SELECT h.application_id,h.plugin_id,h.revision,h.compatibility,v.version,v.digest,
+       (CASE WHEN sqlc.arg(known_versions)::jsonb -> h.application_id = jsonb_build_array(v.version,v.digest)
+             THEN NULL ELSE v.definition END)::jsonb AS definition,
+       i.status AS installation_status,i.version AS installation_version,i.revision AS installation_revision,
+       COALESCE(a.enabled,false)::boolean AS enabled,COALESCE(a.revision,0)::bigint AS application_revision,
+       ((SELECT COALESCE(sum(inst.revision),0) FROM runtime_installations inst WHERE inst.tenant_id=sqlc.arg(tenant_id))
+       + (SELECT COALESCE(sum(st.revision),0) FROM runtime_application_states st WHERE st.tenant_id=sqlc.arg(tenant_id)))::bigint AS catalog_revision
+FROM runtime_application_heads h
+JOIN runtime_application_versions v ON v.tenant_id=h.tenant_id AND v.application_id=h.application_id AND v.version=h.published_version
+JOIN runtime_installations i ON i.tenant_id=h.tenant_id AND i.plugin_id=h.plugin_id
+LEFT JOIN runtime_application_states a ON a.tenant_id=h.tenant_id AND a.application_id=h.application_id AND a.plugin_id=h.plugin_id
+WHERE h.tenant_id=sqlc.arg(tenant_id) AND (sqlc.arg(application_id)::text='' OR h.application_id=sqlc.arg(application_id))
+ORDER BY h.application_id;
+
 -- name: RuntimeDefinitionPropose :execrows
 UPDATE runtime_application_heads SET proposal_version=$4,next_configuration=next_configuration+1,revision=revision+1
 WHERE tenant_id=$1 AND application_id=$2 AND revision=$3;

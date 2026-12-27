@@ -239,7 +239,7 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 			return nil, contracts.Problem("forbidden")
 		}
 	}
-	caller := callerOf(p)
+	caller := invocationCaller(p, definition)
 	if !p.MayInvoke(definition) || !caller.Allowed(definition.Authority()) {
 		g.observeDenied(ctx, p, request, definition.Name, "permission")
 		return nil, contracts.Problem("forbidden")
@@ -693,7 +693,7 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 	if err = checkInputAccess(requester, entry.Definition, input); err != nil {
 		return fail(err)
 	}
-	if !requester.MayInvoke(entry.Definition) || !callerOf(requester).Allowed(entry.Definition.Authority()) {
+	if !requester.MayInvoke(entry.Definition) || !invocationCaller(requester, entry.Definition).Allowed(entry.Definition.Authority()) {
 		return fail(contracts.Problem("forbidden"))
 	}
 	// A workflow cancelled while this card waited must not execute afterwards.
@@ -926,6 +926,16 @@ func (g *Gateway) Events(ctx context.Context, limit int) ([]eventhub.Event, erro
 
 func tenantApprovalReviewer(p *identity.Principal) bool {
 	return p.IdentityBindingID == "" && p.MachineCredentialID() == "" && p.HasTenantWideGrant("capability:approve")
+}
+
+// Admission needs the current capability's authority only. Discovery still
+// needs the full set because it considers every registered capability.
+func invocationCaller(p *identity.Principal, d contracts.Definition) contracts.Caller {
+	caller := contracts.Caller{TenantID: p.TenantID, AccountID: p.Account.ID, Admin: p.Account.IsAdmin, RestrictAdmin: true}
+	if authority := d.Authority(); authority != "" && p.Can(authority) {
+		caller.Grants = []string{authority}
+	}
+	return caller
 }
 
 func callerOf(p *identity.Principal) contracts.Caller {

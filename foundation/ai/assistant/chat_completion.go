@@ -63,11 +63,17 @@ func chatCompletion(ctx context.Context, cfg governance.AIModel, payload *genass
 	if err != nil {
 		return nil, governance.Problem("unavailable")
 	}
-	bound, err := chat.WithTools(tools)
-	if err != nil {
-		return nil, contracts.Invalid("agent_tool_unavailable", "tools", "")
+	// Layout suggestions and plain text turns have no tools. The model
+	// adapter rejects an empty binding, so keep those turns unbound.
+	generate := chat.Generate
+	if len(tools) > 0 {
+		bound, err := chat.WithTools(tools)
+		if err != nil {
+			return nil, contracts.Invalid("agent_tool_unavailable", "tools", "")
+		}
+		generate = bound.Generate
 	}
-	reply, err := bound.Generate(ctx, append([]*schema.Message{schema.SystemMessage(instructions)}, messages...))
+	reply, err := generate(ctx, append([]*schema.Message{schema.SystemMessage(instructions)}, messages...))
 	if err != nil || reply == nil {
 		return nil, governance.Problem("unavailable")
 	}

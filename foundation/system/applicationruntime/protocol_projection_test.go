@@ -69,11 +69,11 @@ func TestAuthenticatedActionsRequireTrustedBuiltInAudience(t *testing.T) {
 	module.Definitions[untagged.Key()] = untagged
 
 	projected := module.allowedEventTargets(reader, app)
-	if !projected[allowed.Key()] || projected[untagged.Key()] {
+	if !projected(allowed.Key()) || projected(untagged.Key()) {
 		t.Fatal("unexpected caller-scoped action projection")
 	}
 	app.Source = "tenant:preferences"
-	if module.allowedEventTargets(reader, app)[allowed.Key()] {
+	if module.allowedEventTargets(reader, app)(allowed.Key()) {
 		t.Fatal("a tenant-owned application received a built-in action")
 	}
 }

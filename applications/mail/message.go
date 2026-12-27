@@ -11,11 +11,34 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/files"
 	"horizon/foundation/system/governance"
+	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	"horizon/internal/repository/dbgen/maildb"
 )
+
+// A shared mailbox is accessed interactively. In particular, nested
+// analysis/translation calls cannot read it through mail.message.get.
+func sharedMailUI(ctx context.Context) bool {
+	meta, ok := gateway.CurrentInvocation(ctx)
+	return ok && !meta.ModelContext && meta.Origin == contracts.OriginHumanUI
+}
+
+func sharedMailSender(ctx context.Context, p *identity.Principal) bool {
+	return sharedMailUI(ctx) && p.Can("mail.message.send")
+}
+
+func (m *Module) sendMailbox(ctx context.Context, q *dbgen.Queries, p *identity.Principal, id int64) (dbgen.MailChannelSendGetRow, error) {
+	if app := m.messageApplication; app.Installation != "" {
+		row, err := app.currentSender(ctx, q, p.TenantID, id)
+		return dbgen.MailChannelSendGetRow{MailboxID: row.MailboxID, EmailAddress: row.EmailAddress}, err
+	}
+	return q.MailChannelSendGet(ctx, dbgen.MailChannelSendGetParams{
+		TenantID: p.TenantID, ID: id, AccountID: p.Account.ID, SharedAllowed: sharedMailSender(ctx, p),
+	})
+}
 
 func bindAddresses(field string, list []Address) ([]mail.Address, error) {
 	out := make([]mail.Address, 0, len(list))
@@ -65,14 +88,18 @@ func (m *Module) listMessages(ctx context.Context, in contracts.Input) (contract
 		return contracts.Output{}, err
 	}
 	rows, err := m.Q.MailMessageList(ctx, dbgen.MailMessageListParams{
-		TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Column3: []string{payload.Folder},
-		Column4: payload.MailboxID, Limit: int32(payload.PageSize), Offset: int32((payload.Page - 1) * payload.PageSize), Filters: filters,
+		TenantID: p.TenantID, AccountID: p.Account.ID, Folder: payload.Folder,
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx), Filters: filters,
+		PageSize: int32(payload.PageSize), PageOffset: int32((payload.Page - 1) * payload.PageSize),
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
 	total, err := m.Q.MailMessageCount(ctx, dbgen.MailMessageCountParams{
-		TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Column3: []string{payload.Folder}, Column4: payload.MailboxID, Filters: filters,
+		TenantID: p.TenantID, AccountID: p.Account.ID, Folder: payload.Folder,
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx), Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -82,7 +109,7 @@ func (m *Module) listMessages(ctx context.Context, in contracts.Input) (contract
 		items = append(items, map[string]any{
 			"id": row.ID, "mailboxId": row.MailboxID, "direction": row.Direction, "folder": row.Folder,
 			"subject": messageSubject(row.Direction, row.Subject), "from": row.FromAddress, "snippet": row.Snippet,
-			"occurredAt": governance.Time(row.OccurredAt), "read": row.ReadAt.Valid,
+			"occurredAt": governance.Time(row.OccurredAt), "read": row.IsRead,
 		})
 	}
 	return contracts.Output{Data: map[string]any{
@@ -90,13 +117,19 @@ func (m *Module) listMessages(ctx context.Context, in contracts.Input) (contract
 	}, Summary: fmt.Sprintf("messages=%d", len(items))}, nil
 }
 
-func (m *Module) unreadCount(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
+func (m *Module) unreadCount(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 	p, err := principal(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
+	var payload MessageListInput
+	if err := contracts.Bind(in, &payload); err != nil {
+		return contracts.Output{}, err
+	}
 	count, err := maildb.New(m.Pool).UnreadInboxCount(ctx, maildb.UnreadInboxCountParams{
-		TenantID: p.TenantID, OwnerAccountID: p.Account.ID,
+		TenantID: p.TenantID, AccountID: p.Account.ID,
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx),
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -104,7 +137,7 @@ func (m *Module) unreadCount(ctx context.Context, _ contracts.Input) (contracts.
 	return contracts.Output{Data: map[string]any{"count": count}}, nil
 }
 
-func (m *Module) messageData(ctx context.Context, q *dbgen.Queries, tenant string, owner int64, row dbgen.MailMessageGetRow) (map[string]any, error) {
+func (m *Module) messageData(ctx context.Context, q *dbgen.Queries, tenant string, row dbgen.MailMessageGetRow) (map[string]any, error) {
 	recipients, err := q.MailMessageRecipientsList(ctx, dbgen.MailMessageRecipientsListParams{TenantID: tenant, MessageID: row.ID})
 	if err != nil {
 		return nil, err
@@ -126,7 +159,7 @@ func (m *Module) messageData(ctx context.Context, q *dbgen.Queries, tenant strin
 		"rfcMessageId": row.RfcMessageID, "subject": messageSubject(row.Direction, row.Subject), "from": row.FromAddress,
 		"replyTo": row.ReplyTo, "bodyText": row.BodyText, "bodyHtml": row.BodyHtml,
 		"snippet": row.Snippet, "occurredAt": governance.Time(row.OccurredAt),
-		"read": row.ReadAt.Valid, "createdAt": governance.Time(row.CreatedAt),
+		"read": row.IsRead, "createdAt": governance.Time(row.CreatedAt),
 		"recipients": addressData(recipients), "attachments": attachmentItems,
 	}, nil
 }
@@ -140,13 +173,26 @@ func (m *Module) getMessage(ctx context.Context, in contracts.Input) (contracts.
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
-	row, err := m.Q.MailMessageGet(ctx, dbgen.MailMessageGetParams{TenantID: p.TenantID, ID: payload.ID, OwnerAccountID: p.Account.ID})
+	row, err := m.Q.MailMessageGet(ctx, dbgen.MailMessageGetParams{
+		TenantID: p.TenantID, ID: payload.ID, AccountID: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose, FolderScope: m.messageApplication.messageFolder(),
+	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
-	data, err := m.messageData(ctx, m.Q, p.TenantID, p.Account.ID, row)
+	data, err := m.messageData(ctx, m.Q, p.TenantID, row)
 	if err != nil {
 		return contracts.Output{}, problem(err)
+	}
+	if row.Shared {
+		data["shared"] = true
+		if app := m.messageApplication; app.Installation != "" {
+			data["canSend"] = row.CanSend && app.Mode != "receive" && p.Can(app.sendAuthority())
+			data["canDownload"] = row.CanDownload && p.Can(app.Prefix+".attachment.read")
+		} else {
+			data["canSend"] = row.CanSend && sharedMailSender(ctx, p)
+			data["canDownload"] = row.CanDownload && p.Can("mail.attachment.read")
+		}
 	}
 	return contracts.Output{Data: data}, nil
 }
@@ -163,7 +209,10 @@ func (m *Module) updateMessageFlag(ctx context.Context, tx pgx.Tx, in contracts.
 	if !payload.Read {
 		return contracts.Output{}, contracts.Invalid("enum", "read", "true")
 	}
-	rows, err := dbgen.New(tx).MailMessageMarkRead(ctx, dbgen.MailMessageMarkReadParams{TenantID: p.TenantID, ID: payload.ID, OwnerAccountID: p.Account.ID})
+	rows, err := dbgen.New(tx).MailMessageMarkRead(ctx, dbgen.MailMessageMarkReadParams{
+		TenantID: p.TenantID, ID: payload.ID, AccountID: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose, FolderScope: m.messageApplication.messageFolder(),
+	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
@@ -183,18 +232,11 @@ func (m *Module) fileService() (*files.Service, error) {
 	return service, nil
 }
 
-func managedFile(row dbgen.MailAttachmentFileRow) dbgen.GovFileRow {
-	return dbgen.GovFileRow{
-		ID: row.ID, OwnerID: row.OwnerID, OrganizationID: row.OrganizationID, DepartmentID: row.DepartmentID,
-		StorageProfileID: row.StorageProfileID, StorageKey: row.StorageKey, Name: row.Name, Mime: row.Mime,
-		Size: row.Size, Purpose: row.Purpose, Sha256: row.Sha256, CreatedAt: row.CreatedAt,
-	}
-}
-
-func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tenant string, owner int64, messageID int64, ids []int64) ([]outboundAttachment, []dbgen.MailMessageAttachmentAddParams, error) {
+func (m *Module) outboundAttachments(ctx context.Context, tx pgx.Tx, tenant string, owner, messageID, applicationMailboxID int64, ids []int64) ([]outboundAttachment, []dbgen.MailMessageAttachmentAddParams, error) {
 	if len(ids) > m.options.MaxAttachments {
 		return nil, nil, contracts.Invalid("maxItems", "fileIds", fmt.Sprint(m.options.MaxAttachments))
 	}
+	q := dbgen.New(tx)
 	seen := map[int64]bool{}
 	totalBytes := 0
 	service, err := m.fileService()
@@ -208,7 +250,7 @@ func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tena
 			return nil, nil, contracts.Invalid("duplicate", "fileIds", "")
 		}
 		seen[id] = true
-		file, err := q.MailAttachmentFile(ctx, dbgen.MailAttachmentFileParams{TenantID: tenant, ID: id, OwnerID: owner})
+		file, err := q.MailAttachmentFile(ctx, dbgen.MailAttachmentFileParams{TenantID: tenant, ID: id, OwnerID: owner, ApplicationMailboxID: applicationMailboxID})
 		if err != nil {
 			return nil, nil, problem(err)
 		}
@@ -219,7 +261,7 @@ func (m *Module) outboundAttachments(ctx context.Context, q *dbgen.Queries, tena
 		if totalBytes > m.options.MaxMessageBytes {
 			return nil, nil, contracts.Invalid("maxBytes", "attachments", fmt.Sprint(m.options.MaxMessageBytes))
 		}
-		data, err := service.ReadBound(ctx, tenant, managedFile(file))
+		data, err := service.ReadBoundInTx(ctx, tx, tenant, dbgen.GovFileRow(file))
 		if err != nil {
 			return nil, nil, problem(err)
 		}
@@ -278,7 +320,7 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		}
 	}
 	q := dbgen.New(tx)
-	mailbox, err := q.MailChannelSendGet(ctx, dbgen.MailChannelSendGetParams{TenantID: p.TenantID, ID: payload.MailboxID, OwnerAccountID: p.Account.ID})
+	mailbox, err := m.sendMailbox(ctx, q, p, payload.MailboxID)
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
@@ -294,7 +336,7 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	}
 	uid := governance.Hash(payload.ClientKey + ":" + string(fingerprint))
 	message, err := q.MailMessageCreate(ctx, dbgen.MailMessageCreateParams{
-		TenantID: p.TenantID, MailboxID: mailbox.MailboxID, OwnerAccountID: p.Account.ID,
+		TenantID: p.TenantID, MailboxID: mailbox.MailboxID, OwnerAccountID: mailbox.OwnerAccountID,
 		Direction: "outbound", Folder: "sent", ProviderUid: uid, RfcMessageID: uid,
 		Subject: payload.Subject, FromAddress: mailbox.EmailAddress, ReplyTo: payload.ReplyTo,
 		BodyText: textBody, BodyHtml: htmlBody, Snippet: Snippet(textBody),
@@ -319,7 +361,7 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 			}
 		}
 	}
-	_, bindings, err := m.outboundAttachments(ctx, q, p.TenantID, p.Account.ID, message.ID, payload.FileIDs)
+	_, bindings, err := m.outboundAttachments(ctx, tx, p.TenantID, p.Account.ID, message.ID, m.messageApplication.uploadMailbox(mailbox.MailboxID), payload.FileIDs)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -336,7 +378,8 @@ func (m *Module) sendMessage(ctx context.Context, tx pgx.Tx, in contracts.Input)
 		}
 	}
 	delivery, err := q.MailDeliveryCreate(ctx, dbgen.MailDeliveryCreateParams{
-		TenantID: p.TenantID, MailboxID: mailbox.MailboxID, MessageID: message.ID, SubmittedBy: p.Account.ID,
+		TenantID: p.TenantID, MailboxID: mailbox.MailboxID, MessageID: message.ID, SubmittedBy: p.Account.ID, IdentityBindingID: p.IdentityBindingID,
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -361,34 +404,24 @@ func (m *Module) readAttachment(ctx context.Context, in contracts.Input) (contra
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
-	message, err := m.Q.MailMessageGet(ctx, dbgen.MailMessageGetParams{TenantID: p.TenantID, ID: payload.MessageID, OwnerAccountID: p.Account.ID})
+	file, err := m.Q.MailAttachmentDownload(ctx, dbgen.MailAttachmentDownloadParams{
+		TenantID: p.TenantID, MessageID: payload.MessageID, AttachmentID: payload.AttachmentID,
+		AccountID: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose, FolderScope: m.messageApplication.messageFolder(),
+	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
-	attachments, err := m.Q.MailMessageAttachmentsList(ctx, dbgen.MailMessageAttachmentsListParams{TenantID: p.TenantID, MessageID: message.ID})
+	service, err := m.fileService()
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
-	for _, attachment := range attachments {
-		if attachment.ID != payload.AttachmentID {
-			continue
-		}
-		file, err := m.Q.MailAttachmentFile(ctx, dbgen.MailAttachmentFileParams{TenantID: p.TenantID, ID: attachment.FileID, OwnerID: p.Account.ID})
-		if err != nil {
-			return contracts.Output{}, problem(err)
-		}
-		service, err := m.fileService()
-		if err != nil {
-			return contracts.Output{}, err
-		}
-		data, err := service.ReadBound(ctx, p.TenantID, managedFile(file))
-		if err != nil {
-			return contracts.Output{}, problem(err)
-		}
-		if in["contentPage"] != nil {
-			return files.ContentPage(in, data, map[string]any{"name": file.Name, "mime": file.Mime}, "")
-		}
-		return contracts.Output{Data: map[string]any{"name": file.Name, "mime": file.Mime, "content": data}}, nil
+	data, err := service.ReadBound(ctx, p.TenantID, dbgen.GovFileRow(file))
+	if err != nil {
+		return contracts.Output{}, problem(err)
 	}
-	return contracts.Output{}, contracts.Problem("not_found")
+	if in["contentPage"] != nil {
+		return files.ContentPage(in, data, map[string]any{"name": file.Name, "mime": file.Mime}, "")
+	}
+	return contracts.Output{Data: map[string]any{"name": file.Name, "mime": file.Mime, "content": data}}, nil
 }

@@ -16,8 +16,10 @@ import type {
 import { ApiError, readIssue } from "@/api/client/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
-import { ErrorBanner, errorText } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { errorText } from "@/lib/error-text";
 import { capabilityLabel } from "@/lib/capability";
+import { pollingInterval } from "@/lib/query-state";
 import { useAiKey } from "./shared";
 import { AssistantMarkdown } from "./assistant-markdown";
 import { taskReady, TaskTimeline, useTaskDetail } from "./task-inbox";
@@ -81,6 +83,7 @@ export function orderApprovalContinuations<
 function resultQuery(
   scope: readonly unknown[],
   reference: ApprovalResultReference,
+  visible: boolean,
   invocation?: CapabilityInvocation,
 ) {
   return {
@@ -94,9 +97,17 @@ function resultQuery(
       return fromInvocation(response.data);
     },
     initialData: invocation && fromInvocation(invocation),
-    staleTime: Infinity,
-    refetchInterval: (query: { state: { data?: ApprovalResult } }) =>
-      settled(query.state.data?.status) ? (false as const) : 2500,
+    enabled: visible && !settled(invocation?.status),
+    staleTime: ({ state }: { state: { error: unknown } }) =>
+      state.error ? 0 : Infinity,
+    refetchInterval: ({
+      state,
+    }: {
+      state: { data?: ApprovalResult; error: unknown };
+    }) =>
+      settled(state.data?.status)
+        ? (false as const)
+        : pollingInterval(state.error, 2500),
     retry: false,
   };
 }
@@ -128,15 +139,18 @@ export function useRecordApprovalResult() {
 
 export function ApprovalResultMessage({
   reference,
+  active = true,
 }: {
   reference: ApprovalResultReference;
+  active?: boolean;
 }) {
   const scope = useAiKey("approval-result");
-  const pageActive = useWorkspaceActive();
-  const result = useQuery({
-    ...resultQuery(scope, reference),
-    enabled: pageActive,
-  });
+  const visible = useWorkspaceActive() && active;
+  const result = useQuery(resultQuery(scope, reference, visible));
+  if (result.isError)
+    return (
+      <ErrorBanner error={result.error} onRetry={() => void result.refetch()} />
+    );
   return <ApprovalReceipt reference={reference} outcome={result.data} />;
 }
 
@@ -256,35 +270,42 @@ export function ApprovalResultMessages({
   run,
   followUp,
   onContinuation,
+  active = true,
 }: {
   run?: AIRun;
   followUp?: AIRun;
   onContinuation?: (run: AIRun) => void;
+  active?: boolean;
 }) {
   const { t } = useTranslation("ai");
+  const visible = useWorkspaceActive() && active;
   const resultScope = useAiKey("approval-result");
   const invocations = (run?.invocations ?? []).filter(
     (invocation) => invocation.approvalId > 0,
   );
   const results = useQueries({
     queries: invocations.map((invocation) =>
-      resultQuery(resultScope, invocation, invocation),
+      resultQuery(resultScope, invocation, visible, invocation),
     ),
   });
   const outcomes = invocations.map((invocation, index) =>
-    currentResult(invocation, results[index]?.data),
+    results[index].isError
+      ? undefined
+      : currentResult(invocation, results[index].data),
   );
   const handoff = run?.invocations?.some(
     (item) =>
       item.capability === "ai.task.request" && item.status === "succeeded",
   );
-  const task = useTaskDetail(handoff ? run?.id : undefined);
+  const task = useTaskDetail(handoff ? run?.id : undefined, undefined, visible);
   const key = useAiKey("approval-continuation", run?.id ?? 0);
+  // Visibility gates display reads only. Once ready, follow the original
+  // continuation through completion even if the user switches conversations.
   const enabled = Boolean(
     onContinuation &&
     run?.origin === "human-ui" &&
     run.status !== "running" &&
-    (handoff ? taskReady(task.data) : invocations.length > 0) &&
+    (handoff ? !task.error && taskReady(task.data) : invocations.length > 0) &&
     outcomes.every((outcome) => settled(outcome?.status)) &&
     (!followUp || followUp.status === "running"),
   );
@@ -314,14 +335,24 @@ export function ApprovalResultMessages({
       {handoff && task.error && (
         <ErrorBanner error={task.error} onRetry={() => void task.refetch()} />
       )}
-      {handoff && task.data && <TaskTimeline task={task.data} inline />}
-      {invocations.map((invocation, index) => (
-        <ApprovalReceipt
-          key={invocation.invocationId}
-          reference={invocation}
-          outcome={outcomes[index]}
-        />
-      ))}
+      {handoff && !task.error && task.data && (
+        <TaskTimeline task={task.data} inline />
+      )}
+      {invocations.map((invocation, index) =>
+        results[index].isError ? (
+          <ErrorBanner
+            key={invocation.invocationId}
+            error={results[index].error}
+            onRetry={() => void results[index].refetch()}
+          />
+        ) : (
+          <ApprovalReceipt
+            key={invocation.invocationId}
+            reference={invocation}
+            outcome={outcomes[index]}
+          />
+        ),
+      )}
       {enabled && continuation.isError && (
         <ErrorBanner
           error={continuation.error}
