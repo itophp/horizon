@@ -31,21 +31,31 @@ var (
 )
 
 type Agent struct {
-	Selection      string   `json:"-"`
-	ID             string   `json:"id"`
-	Name           string   `json:"name,omitempty"`
-	Version        int      `json:"version"`
-	Instruction    string   `json:"instruction"`
-	ModelProfile   string   `json:"modelProfile"`
-	Tools          []string `json:"tools"`
-	SceneOnly      bool     `json:"sceneOnly,omitempty"`
-	AllTools       bool     `json:"allTools,omitempty"`
-	ContextSources []string `json:"contextSources,omitempty"`
-	MaxIterations  int      `json:"maxIterations"`
+	Selection      string     `json:"-"`
+	ID             string     `json:"id"`
+	Name           string     `json:"name,omitempty"`
+	Version        int        `json:"version"`
+	Instruction    string     `json:"instruction"`
+	ModelProfile   string     `json:"modelProfile"`
+	Tools          []string   `json:"tools"`
+	SceneOnly      bool       `json:"sceneOnly,omitempty"`
+	AllTools       bool       `json:"allTools,omitempty"`
+	ContextSources []string   `json:"contextSources,omitempty"`
+	MaxIterations  int        `json:"maxIterations"`
+	Collaboration  string     `json:"collaboration,omitempty"`
+	SubAgents      []SubAgent `json:"subAgents,omitempty"`
+	TokenBudget    int        `json:"tokenBudget,omitempty"`
 }
 
 func (a Agent) Ref() string {
 	return a.ID + "@" + strconv.Itoa(a.Version)
+}
+
+func (a Agent) displayName() string {
+	if a.Name != "" {
+		return a.Name
+	}
+	return a.ID
 }
 
 type AgentCatalog struct {
@@ -54,11 +64,12 @@ type AgentCatalog struct {
 }
 
 type PublishedAgentOption struct {
-	IsDefault bool
-	SceneOnly bool
-	Ref       string
-	Name      string
-	Version   int
+	IsDefault     bool
+	SceneOnly     bool
+	Ref           string
+	Name          string
+	Version       int
+	Collaboration string
 }
 
 // WorkbenchAgents includes the pinned default even if a newer version exists.
@@ -107,7 +118,7 @@ func (c AgentCatalog) options(defaultRef string) []PublishedAgentOption {
 		if agent.SceneOnly || (agent.Version != latest[agent.ID].Version && agent.Ref() != defaultRef) {
 			continue
 		}
-		options = append(options, PublishedAgentOption{Ref: agent.Ref(), Name: agent.Name, Version: agent.Version, IsDefault: agent.Ref() == defaultRef})
+		options = append(options, PublishedAgentOption{Ref: agent.Ref(), Name: agent.displayName(), Collaboration: agent.Collaboration, Version: agent.Version, IsDefault: agent.Ref() == defaultRef})
 	}
 	slices.SortFunc(options, func(a, b PublishedAgentOption) int {
 		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Ref, b.Ref))
@@ -131,7 +142,12 @@ func ResolveAgent(ctx context.Context, core *governance.Core, tenant, slot, ref 
 	if slot == "" && ref == "" {
 		return Agent{}, false, nil
 	}
-	catalog, err := loadAgents(ctx, core.Q, tenant)
+	return ResolveAgentTx(ctx, core.Q, tenant, slot, ref)
+}
+
+// ResolveAgentTx resolves the same catalog through the caller's transaction.
+func ResolveAgentTx(ctx context.Context, q *dbgen.Queries, tenant, slot, ref string) (Agent, bool, error) {
+	catalog, err := loadAgents(ctx, q, tenant)
 	if err != nil {
 		return Agent{}, false, err
 	}
@@ -193,6 +209,9 @@ func agentSchema() *contracts.Schema {
 		"sceneOnly":      contracts.Bool(),
 		"maxIterations":  contracts.Int(1, 12),
 		"contextSources": contracts.Array(contracts.Enum("workspace", "entities", "memory"), 0, 3),
+		"collaboration":  contracts.Enum("dynamic", "workflow"),
+		"subAgents":      contracts.Array(subAgentSchema(), 1, 256),
+		"tokenBudget":    contracts.Int(1, 1<<53-1),
 	}, "id", "version", "instruction", "modelProfile", "tools", "maxIterations")
 }
 
@@ -220,17 +239,16 @@ func (c AgentCatalog) searchVersions(in contracts.Input) (contracts.Output, erro
 		return contracts.Output{}, err
 	}
 	keyword := strings.ToLower(strings.TrimSpace(input.Search.Keyword))
-	display := func(agent Agent) string { return agent.Name }
 	slices.SortFunc(c.Agents, func(a, b Agent) int {
-		return cmp.Or(strings.Compare(strings.ToLower(display(a)), strings.ToLower(display(b))), strings.Compare(a.ID, b.ID), cmp.Compare(b.Version, a.Version))
+		return cmp.Or(strings.Compare(strings.ToLower(a.displayName()), strings.ToLower(b.displayName())), strings.Compare(a.ID, b.ID), cmp.Compare(b.Version, a.Version))
 	})
 	options := make([]map[string]any, 0, 31)
 	for _, agent := range c.Agents {
 		selected := agent.Ref() == input.Search.Selected
-		option := map[string]any{"ref": agent.Ref(), "name": display(agent), "version": agent.Version}
+		option := map[string]any{"ref": agent.Ref(), "name": agent.displayName(), "version": agent.Version}
 		if selected {
 			options = append([]map[string]any{option}, options...)
-		} else if len(options) < 30 && strings.Contains(strings.ToLower(display(agent)+" "+agent.Ref()), keyword) {
+		} else if len(options) < 30 && strings.Contains(strings.ToLower(agent.displayName()+" "+agent.Ref()), keyword) {
 			options = append(options, option)
 		}
 	}
@@ -241,7 +259,8 @@ func agentToolOptionSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{
 		"name": {Type: "string"}, "version": {Type: "string"}, "title": {Type: "string"},
 		"application": {Type: "string"}, "applicationLabelKey": {Type: "string"}, "module": {Type: "string"},
-	}, "name", "version", "title", "application", "applicationLabelKey", "module")
+		"write": contracts.Bool(),
+	}, "name", "version", "title", "application", "applicationLabelKey", "module", "write")
 }
 
 func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(string, string) (registry.Entry, bool), discover func(context.Context, []string) ([]contracts.Definition, error), identities *identity.Service) (contracts.Output, error) {
@@ -262,7 +281,7 @@ func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(strin
 		return contracts.Output{}, err
 	}
 	keyword := strings.ToLower(strings.TrimSpace(input.Search.Keyword))
-	options := make([]map[string]string, 0, 30)
+	options := make([]map[string]any, 0, 30)
 	for _, definition := range definitions {
 		registered, ok := lookup(definition.Name, definition.Version)
 		if !ok || !WorkbenchToolAllowed(registered.Definition) ||
@@ -270,9 +289,10 @@ func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(strin
 			continue
 		}
 		application, labelKey, module := identities.CapabilityPermissionGroup(registered.Definition)
-		options = append(options, map[string]string{
+		options = append(options, map[string]any{
 			"name": definition.Name, "version": definition.Version, "title": definition.Title,
 			"application": application, "applicationLabelKey": labelKey, "module": module,
+			"write": !registered.Definition.ReadOnly,
 		})
 		if keyword != "" && len(input.Search.Refs) == 0 && len(options) == 30 {
 			break
@@ -440,6 +460,9 @@ func (c *AgentCatalog) publish(agent Agent, snapshot governance.AIConfiguration,
 	if agent.Tools == nil {
 		agent.Tools = []string{}
 	}
+	if err := c.prepareTeam(&agent, lookup); err != nil {
+		return err
+	}
 	c.Agents = append(c.Agents, agent)
 	return nil
 }
@@ -460,9 +483,7 @@ func WorkbenchToolAllowed(definition contracts.Definition) bool {
 func managedToolCandidate(definition contracts.Definition) bool {
 	kind := definition.Normalized().Kind
 	return definition.Layer == contracts.LayerAtomic && (kind == contracts.KindService || kind == contracts.KindSQL) &&
-		definition.AllowsOrigin(contracts.OriginAgent) && !definition.AllowsAnonymous() &&
-		!slices.Contains(definition.Tags, "internal-only") && !slices.Contains(definition.Tags, "system-only") &&
-		!slices.Contains(definition.Tags, contracts.TagPrivateContext) && !slices.Contains(definition.Tags, "durable-system") && !definition.Output.HasConfidentialFields()
+		registry.Discoverable(definition, contracts.OriginAgent) && !definition.Output.HasConfidentialFields()
 }
 
 func (c *AgentCatalog) bind(slot, ref string) error {

@@ -216,7 +216,7 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 		if purpose == "logo" {
 			img, _, err := image.Decode(bytes.NewReader(content))
 			if err != nil {
-				return "", nil, err
+				return "", nil, contracts.Invalid("imageContent", "content", "")
 			}
 			var b bytes.Buffer
 			if ext == "png" {
@@ -279,29 +279,22 @@ func detect(name, purpose string, content []byte) (string, []byte, error) {
 	}
 	return mime, content, nil
 }
-func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *ManagedFile, err error) {
-	defer apiError(&err)
-	p, scope, err := s.Identity.Authorize(ctx, "file.upload", true)
-	if err != nil {
-		return nil, err
-	}
-	if !scope.All && scope.OwnID != p.Account.ID && !governance.HasInt(scope.OrgIDs, p.Account.OrganizationID) && !governance.HasInt(scope.DeptIDs, p.Account.DepartmentID) {
-		return nil, governance.Problem("forbidden")
-	}
-	if payload.Purpose != "attachment" && payload.Purpose != "logo" {
-		return nil, contracts.Invalid("enum", "purpose", "attachment, logo")
-	}
+func mayUpload(p *identity.Principal, scope identity.Scope) bool {
+	return scope.All || scope.OwnID == p.Account.ID || governance.HasInt(scope.OrgIDs, p.Account.OrganizationID) || governance.HasInt(scope.DeptIDs, p.Account.DepartmentID)
+}
+
+func (s *Service) validateUpload(ctx context.Context, p *identity.Principal, payload *UploadPayload) (string, []byte, error) {
 	raw, err := s.Setting(ctx, p, "files.extensions")
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	var allowed []string
 	if err = json.Unmarshal([]byte(raw), &allowed); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(payload.Name)), ".")
 	if !governance.Has(allowed, ext) {
-		return nil, contracts.Invalid("blockedExtension", "name", "")
+		return "", nil, contracts.Invalid("blockedExtension", "name", "")
 	}
 	key := "files.maxBytes"
 	if payload.Purpose == "logo" {
@@ -309,21 +302,40 @@ func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *Mana
 	}
 	raw, err = s.Setting(ctx, p, key)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	limit, err := governance.Number(raw)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if int64(len(payload.Content)) > limit {
-		return nil, contracts.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
+		return "", nil, contracts.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
 	}
 	mime, data, err := detect(payload.Name, payload.Purpose, payload.Content)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, contracts.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
+		return "", nil, contracts.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
+	}
+	return mime, data, nil
+}
+
+func (s *Service) Upload(ctx context.Context, payload *UploadPayload) (res *ManagedFile, err error) {
+	defer apiError(&err)
+	p, scope, err := s.Identity.Authorize(ctx, "file.upload", true)
+	if err != nil {
+		return nil, err
+	}
+	if !mayUpload(p, scope) {
+		return nil, governance.Problem("forbidden")
+	}
+	if payload.Purpose != "attachment" && payload.Purpose != "logo" {
+		return nil, contracts.Invalid("enum", "purpose", "attachment, logo")
+	}
+	mime, data, err := s.validateUpload(ctx, p, payload)
+	if err != nil {
+		return nil, err
 	}
 	profile, version, err := s.prepareProfile(ctx, p)
 	if err != nil {

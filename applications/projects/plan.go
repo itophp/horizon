@@ -20,6 +20,24 @@ var planTransitions = map[string][]string{
 	"cancelled":   {"pending", "in_progress"},
 }
 
+// Check the owner in a fresh statement after taking the same project lock as
+// member removal. A concurrent removal must either see the plan or finish first.
+func lockPlanOwner(ctx context.Context, q *dbgen.Queries, p *identity.Principal, projectID, ownerID int64) error {
+	if _, err := q.ProjectLockMembership(ctx, dbgen.ProjectLockMembershipParams{TenantID: p.TenantID, ID: projectID, ActorID: p.Account.ID}); err != nil {
+		return problem(err)
+	}
+	member, err := q.ProjectMemberExists(ctx, dbgen.ProjectMemberExistsParams{
+		TenantID: p.TenantID, ProjectID: projectID, AccountID: ownerID,
+	})
+	if err != nil {
+		return err
+	}
+	if !member {
+		return contracts.Invalid("projectMember", "ownerId", "")
+	}
+	return nil
+}
+
 func (m *Module) createPlan(ctx context.Context, q *dbgen.Queries, p *identity.Principal, in contracts.Input) (contracts.Output, error) {
 	projectID, ownerID := integer(in, "projectId"), integer(in, "ownerId")
 	title := text(in, "title")
@@ -50,19 +68,8 @@ func (m *Module) createPlan(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	// Membership of the caller and of the responsible member are both required;
-	// the first is answered as not_found so a project id cannot be probed.
-	if _, err = q.ProjectGet(ctx, dbgen.ProjectGetParams{TenantID: p.TenantID, ID: projectID, AccountID: p.Account.ID}); err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	member, err := q.ProjectMemberExists(ctx, dbgen.ProjectMemberExistsParams{
-		TenantID: p.TenantID, ProjectID: projectID, AccountID: ownerID,
-	})
-	if err != nil {
+	if err := lockPlanOwner(ctx, q, p, projectID, ownerID); err != nil {
 		return contracts.Output{}, err
-	}
-	if !member {
-		return contracts.Output{}, contracts.Invalid("projectMember", "ownerId", "")
 	}
 	id, err := q.ProjectPlanCreate(ctx, dbgen.ProjectPlanCreateParams{
 		TenantID: p.TenantID, ProjectID: projectID, PlanType: planType, Title: title,
@@ -163,14 +170,8 @@ func (m *Module) updatePlan(ctx context.Context, q *dbgen.Queries, p *identity.P
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
-	member, err := q.ProjectMemberExists(ctx, dbgen.ProjectMemberExistsParams{
-		TenantID: p.TenantID, ProjectID: current.ProjectID, AccountID: ownerID,
-	})
-	if err != nil {
+	if err := lockPlanOwner(ctx, q, p, current.ProjectID, ownerID); err != nil {
 		return contracts.Output{}, err
-	}
-	if !member {
-		return contracts.Output{}, contracts.Invalid("projectMember", "ownerId", "")
 	}
 	rows, err := q.ProjectPlanUpdate(ctx, dbgen.ProjectPlanUpdateParams{
 		PlanType: planType, Title: title, Content: text(in, "content"), Priority: priority,

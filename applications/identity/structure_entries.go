@@ -17,7 +17,7 @@ func (p Plugin) Entries() []registry.Entry {
 	entries := append(p.IAM.AdministrationEntries(),
 		registry.Entry{Definition: organizationsReadDefinition(), Handler: contracts.Handler{Execute: p.organizationsRead}},
 		registry.Entry{Definition: departmentsReadDefinition(), Handler: contracts.Handler{Execute: p.departmentsRead}},
-		registry.Entry{Definition: accountsAdminReadDefinition(), Handler: contracts.Handler{Execute: p.accountsAdminRead}},
+		registry.Entry{Definition: accountsAdminReadDefinition(), Handler: contracts.Handler{Execute: p.accountsAdminRead}}.WithListPaging(),
 	)
 	entries = append(entries, p.membershipEntry(true), p.membershipEntry(false))
 	for _, operation := range []struct {

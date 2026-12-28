@@ -10,15 +10,16 @@ import (
 
 // AssembleDeployment checks every retained version against the same authoritative
 // capability/entity catalog. Only versioned presentation contributions coexist.
-func AssembleDeployment(sources []ApplicationV2, entities []contracts.Entity, defs []contracts.Definition) ([]ApplicationV2, []ApplicationV2, error) {
+func AssembleDeployment(sources []ApplicationV2, _ []contracts.Entity, defs []contracts.Definition) ([]ApplicationV2, []ApplicationV2, error) {
+	versions, err := compileApplications(sources, defs)
+	if err != nil {
+		return nil, nil, err
+	}
 	latest := map[string]ApplicationV2{}
+	packages := map[string]ApplicationV2{}
 	seen := map[string]bool{}
-	for _, app := range sources {
-		var err error
-		app, err = NormalizeV21(app)
-		if err != nil {
-			return nil, nil, err
-		}
+	for _, app := range versions {
+		packages[app.Source+"@"+app.PluginVersion] = app
 		key := app.ID + "@" + app.PluginVersion
 		if seen[key] {
 			return nil, nil, fmt.Errorf("schema_invalid: duplicate application version")
@@ -33,15 +34,6 @@ func AssembleDeployment(sources []ApplicationV2, entities []contracts.Entity, de
 			}
 		}
 		latest[app.ID] = app
-	}
-
-	packages := map[string]ApplicationV2{}
-	for _, source := range sources {
-		normalized, err := NormalizeV21(source)
-		if err != nil {
-			return nil, nil, err
-		}
-		packages[normalized.Source+"@"+normalized.PluginVersion] = normalized
 	}
 	visiting, done := map[string]bool{}, map[string]bool{}
 	var visit func(string) error
@@ -71,34 +63,29 @@ func AssembleDeployment(sources []ApplicationV2, entities []contracts.Entity, de
 			return nil, nil, err
 		}
 	}
-	base := []ApplicationV2{}
-	for _, app := range latest {
-		base = append(base, app)
-	}
-	sort.Slice(base, func(i, j int) bool { return base[i].ID < base[j].ID })
-	active, err := Assemble(base, entities, defs)
-	if err != nil {
+	// Validate every historical combination against the latest siblings
+	// without rebuilding unrelated pages, schemas and metadata each time.
+	if err := validateDependencies(latest); err != nil {
 		return nil, nil, err
 	}
-	versions := []ApplicationV2{}
-	for _, source := range sources {
-		candidate := Canonical(base)
-		for i := range candidate {
-			if candidate[i].ID == source.ID {
-				candidate[i] = source
-			}
+	for _, candidate := range versions {
+		current := latest[candidate.ID]
+		if current.PluginVersion == candidate.PluginVersion {
+			continue
 		}
-		built, err := Assemble(candidate, entities, defs)
-		if err != nil {
+		latest[candidate.ID] = candidate
+		if err := validateDependencies(latest); err != nil {
 			return nil, nil, err
 		}
-		for _, app := range built {
-			if app.ID == source.ID {
-				versions = append(versions, app)
-			}
-		}
+		latest[candidate.ID] = current
 	}
-	return active, versions, nil
+	active := make([]ApplicationV2, 0, len(latest))
+	for _, app := range latest {
+		active = append(active, app)
+	}
+	sort.Slice(active, func(i, j int) bool { return active[i].ID < active[j].ID })
+	// Active projections must not share mutable protocol data with snapshots.
+	return Canonical(active), versions, nil
 }
 
 // NewerVersion reports whether left is a newer semantic version than right.

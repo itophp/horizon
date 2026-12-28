@@ -76,12 +76,22 @@ func TestMemoryRecallInteractiveAgents(t *testing.T) {
 	run := decodeBody[genai.AIRun](t, response)
 	hit := false
 	for _, call := range run.Invocations {
+		if call.Capability == "memory.item.list" {
+			t.Fatal("candidate scan appeared as a business tool call")
+		}
 		if call.Capability == "memory.item.get" && call.Origin == "agent" && call.Status == "succeeded" && call.Input.(map[string]any)["id"] != nil {
 			hit = true
 		}
 	}
 	if !hit || strings.Contains(response.Body.String(), "金额保留") {
 		t.Fatalf("incorrect recall trace: %s", response.Body.String())
+	}
+	var scanned bool
+	if err := pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM cap_invocations
+		WHERE tenant_id='tenant-a' AND account_id=$1 AND capability='memory.item.list'
+		AND causation_id=$2 AND correlation_id=$3 AND status='succeeded')`, admin.ID,
+		fmt.Sprintf("run:%d:memory", run.ID), "memory-search:"+run.CorrelationID).Scan(&scanned); err != nil || !scanned {
+		t.Fatalf("missing candidate scan audit: %v", err)
 	}
 	input["sessionId"] = "recall-embedded"
 	checkStatus(t, owner.request(t, "POST", "/api/assistant/agent", input, true), 200)

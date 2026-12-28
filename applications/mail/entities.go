@@ -2,10 +2,14 @@ package mail
 
 import "horizon/foundation/kernel/capability/contracts"
 
-// Entities describes the personal external-mail tables for the schema checker.
+// Entities describes the external-mail tables for the schema checker.
 func Entities() []contracts.Entity {
 	return []contracts.Entity{
 		mailboxEntity(),
+		mailboxMemberEntity(),
+		applicationBindingEntity(),
+		applicationUploadEntity(),
+		messageReadEntity(),
 		credentialEntity(),
 		channelEntity(),
 		messageEntity(),

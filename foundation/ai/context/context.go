@@ -70,12 +70,15 @@ type EntityContext struct {
 	Fields      []string
 	State       string
 	Transitions []string
-	Relations   []string
+	Relations   []contracts.Relation
 	SystemCount int
 }
 
 // Context is the assembled context for one run.
 type Context struct {
+	Collaboration      string
+	TeamModels         map[string]string
+	TeamAuthority      string
 	OmitWorkspace      bool
 	AgentRef           string
 	ModelConfiguration string
@@ -107,15 +110,21 @@ type EventContext struct {
 // JSON is the redacted projection persisted with the run.
 func (c Context) JSON() json.RawMessage {
 	document := struct {
-		Page               Page     `json:"page"`
-		Department         int64    `json:"departmentId"`
-		Admin              bool     `json:"admin"`
-		Permissions        []string `json:"permissions"`
-		AgentRef           string   `json:"agentRef,omitempty"`
-		ModelConfiguration string   `json:"modelConfiguration,omitempty"`
-		ModelProfile       string   `json:"modelProfile,omitempty"`
-		PolicyVersion      int      `json:"policyVersion,omitempty"`
+		Collaboration      string            `json:"collaboration,omitempty"`
+		TeamModels         map[string]string `json:"teamModels,omitempty"`
+		TeamAuthority      string            `json:"teamAuthority,omitempty"`
+		Page               Page              `json:"page"`
+		Department         int64             `json:"departmentId"`
+		Admin              bool              `json:"admin"`
+		Permissions        []string          `json:"permissions"`
+		AgentRef           string            `json:"agentRef,omitempty"`
+		ModelConfiguration string            `json:"modelConfiguration,omitempty"`
+		ModelProfile       string            `json:"modelProfile,omitempty"`
+		PolicyVersion      int               `json:"policyVersion,omitempty"`
 	}{Page: c.Page, Department: c.DepartmentID, Admin: c.Admin, Permissions: c.Permissions, AgentRef: c.AgentRef, ModelConfiguration: c.ModelConfiguration, ModelProfile: c.ModelProfile}
+	document.Collaboration = c.Collaboration
+	document.TeamModels = c.TeamModels
+	document.TeamAuthority = c.TeamAuthority
 	if c.Event != nil {
 		document.PolicyVersion = c.Event.PolicyVersion
 	}
@@ -235,7 +244,15 @@ func renderEntity(entity EntityContext) string {
 		parts = append(parts, "transitions: "+strings.Join(entity.Transitions, "; "))
 	}
 	if len(entity.Relations) > 0 {
-		parts = append(parts, "relations: "+strings.Join(entity.Relations, ", "))
+		relations := make([]string, 0, len(entity.Relations))
+		for _, relation := range entity.Relations {
+			label := relation.Name
+			if relation.Target != relation.Name {
+				label += "->" + relation.Target
+			}
+			relations = append(relations, label)
+		}
+		parts = append(parts, "relations: "+strings.Join(relations, ", "))
 	}
 	if entity.SystemCount > 0 {
 		parts = append(parts, fmt.Sprintf("+%d system", entity.SystemCount))

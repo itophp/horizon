@@ -863,7 +863,14 @@ func (s *Service) Options(ctx context.Context, payload *OptionsPayload) (res []*
 	if err != nil {
 		return nil, err
 	}
-	p, _, err := s.Check(ctx, "dictionary.options.read", "department", current.Account.DepartmentID, false)
+	// A workspace account may have no departmental appointment. Only ALL
+	// authorizes the workspace itself. Existing department scopes and the
+	// separate permissions on dynamic providers still apply.
+	kind, id := "workspace", int64(0)
+	if current.Account.DepartmentID != 0 {
+		kind, id = "department", current.Account.DepartmentID
+	}
+	p, _, err := s.Check(ctx, "dictionary.options.read", kind, id, false)
 	if err != nil {
 		return nil, err
 	}

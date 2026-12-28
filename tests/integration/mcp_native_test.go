@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"testing"
 	"time"
 )
@@ -27,7 +26,10 @@ func TestMCPNativeClients(t *testing.T) {
 	owner := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	response := owner.invoke(t, "mcp.token.create", map[string]interface{}{"name": "native acceptance", "password": "TestOnly!2026Secure", "days": 1}, true)
 	checkStatus(t, response, 200)
-	created := decodeBody[mcp.MCPTokenCreated](t, response)
+	created := decodeData[mcp.MCPTokenCreated](t, response)
+	if created.Secret == "" || created.Token.ID == 0 {
+		t.Fatal("native test credential was not issued")
+	}
 	server := httptest.NewServer(handler)
 	defer server.Close()
 	repo, err := filepath.Abs("../..")
@@ -38,6 +40,7 @@ func TestMCPNativeClients(t *testing.T) {
 	defer cancel()
 	command := exec.CommandContext(ctx, "node", filepath.Join(repo, "scripts/mcp-business-native-check.mjs"))
 	command.Dir = repo
+	command.Env = append(os.Environ(), "HOME="+t.TempDir())
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +72,9 @@ func TestMCPNativeClients(t *testing.T) {
 	if connected.Phase != "connected" || !connected.CodexToolCall || !connected.WorkbuddyConnected {
 		t.Fatalf("native clients not connected: %+v", connected)
 	}
-	checkStatus(t, owner.request(t, "DELETE", "/api/auth/mcp/tokens/"+strconv.FormatInt(created.Token.ID, 10), map[string]string{"password": "TestOnly!2026Secure"}, true), 204)
+	checkSucceeded(t, owner.invoke(t, "mcp.token.revoke", map[string]any{
+		"id": created.Token.ID, "password": "TestOnly!2026Secure",
+	}, true))
 	if _, err = stdin.Write([]byte("revoked\n")); err != nil {
 		t.Fatal(err)
 	}

@@ -25,6 +25,7 @@ import type {
   IdentityMfaActivateInput,
   IdentityMfaActivateOutput,
 } from "@/api/generated/capability-identity";
+import type * as Tasks from "@/api/generated/capability-ai-config";
 import type * as EP from "@/api/generated/capability-execution-plans";
 import type * as IAM from "@/api/generated/capability-identity";
 import type {
@@ -841,6 +842,22 @@ export const identityMfaActivate = (
     signal,
   );
 
+export async function recordMenuVisit(
+  key: string,
+  idempotencyKey: string,
+  signal: AbortSignal,
+) {
+  const response = await capabilityInvoke(
+    "navigation.menu.visit",
+    { input: { key }, idempotencyKey, version: "1.0.0" },
+    { signal },
+  );
+  if (response.status !== 200)
+    throw new ApiError("unavailable", response.status);
+  if (response.data.status !== "succeeded")
+    throw ApiError.fromResult(response.data, response.headers);
+}
+
 export type MemoryPartition = MemoryItemGetOutput["partition"];
 export type MemoryItem = MemoryItemGetOutput;
 export type MemoryEvent = MemoryEventListOutput["events"][number];
@@ -1136,14 +1153,21 @@ export const notificationsAttachment = (id: number, fileId: number) =>
 export const notificationsMessage = (id: number) =>
   invoke<InboxMessage>("notification.message.read", { id });
 
-export const notificationsInbox = () =>
-  invoke<InboxMessage[]>("notification.inbox.read");
+export const notificationsInbox = (signal?: AbortSignal) =>
+  invoke<InboxMessage[]>("notification.inbox.read", {}, undefined, signal);
+export const notificationsUnreadCount = (signal?: AbortSignal) =>
+  invoke<{ count: number }>(
+    "notification.inbox.unread.count",
+    {},
+    undefined,
+    signal,
+  );
 
 export const notificationsRead = (id: number) =>
   invoke<{ id: number }>("notification.inbox.mark_read", { id });
 
-export const notificationsDeliveries = () =>
-  invoke<DeliveryRecord[]>("notification.delivery.read");
+export const notificationsDeliveries = (signal?: AbortSignal) =>
+  invoke<DeliveryRecord[]>("notification.delivery.read", {}, undefined, signal);
 
 export const notificationsRetry = (id: number) =>
   invoke<{ id: number }>("notification.delivery.retry", { id });
@@ -1166,7 +1190,7 @@ export const mcpManagementAdminRevoke = (id: number, value: unknown) =>
   invoke<{ id: number }>("mcp.token.admin_revoke", { id, ...body(value) });
 
 export const mcpManagementCapabilities = () =>
-  invoke<{ tools: string[] }>("mcp.capability.list", {});
+  invoke<string[]>("mcp.capability.list", {});
 
 // ---------------------------------------------------------------- identity
 
@@ -1237,6 +1261,61 @@ export const knowledgeCreate = (input: { title: string; content: string }) =>
 
 export const knowledgeDelete = (id: number) =>
   invoke<{ id: number }>("knowledge.delete", { id });
+
+export const aiTaskList = (
+  input: Tasks.AiTaskListInput,
+  signal?: AbortSignal,
+) => invoke<Tasks.AiTaskListOutput>("ai.task.list", input, undefined, signal);
+export const aiTaskGet = (input: Tasks.AiTaskGetInput, signal?: AbortSignal) =>
+  invoke<Tasks.AiTaskGetOutput>("ai.task.get", input, undefined, signal);
+export const aiTaskChoose = (input: Tasks.AiTaskChooseInput, key: string) =>
+  invoke<Tasks.AiTaskChooseOutput>("ai.task.choose", input, key);
+export const aiTaskCancel = (input: Tasks.AiTaskCancelInput, key: string) =>
+  invoke<Tasks.AiTaskCancelOutput>("ai.task.cancel", input, key);
+
+function teamReceipt<T>(result: CapabilityResult): T {
+  if (result.status === "awaiting_approval")
+    throw new ApiError("approval_required", 409);
+  return result.data as T;
+}
+
+export const aiTeamGet = (input: Tasks.AiTeamGetInput, signal?: AbortSignal) =>
+  runtimeRead(
+    "ai.team.get",
+    input,
+    signal,
+    "1.0.0",
+  ) as Promise<Tasks.AiTeamGetOutput>;
+export const aiTeamCancel = (input: Tasks.AiTeamCancelInput, key: string) =>
+  runtimeSave("ai.team.cancel", input, key).then(
+    teamReceipt<Tasks.AiTeamCancelOutput>,
+  );
+export const aiJobStart = (input: Tasks.AiJobStartInput, key: string) =>
+  runtimeSave("ai.job.start", input, key).then(
+    teamReceipt<Tasks.AiJobStartOutput>,
+  );
+export const aiJobList = (input: Tasks.AiJobListInput, signal?: AbortSignal) =>
+  runtimeRead(
+    "ai.job.list",
+    input,
+    signal,
+    "1.0.0",
+  ) as Promise<Tasks.AiJobListOutput>;
+export const aiJobGet = (input: Tasks.AiJobGetInput, signal?: AbortSignal) =>
+  runtimeRead(
+    "ai.job.get",
+    input,
+    signal,
+    "1.0.0",
+  ) as Promise<Tasks.AiJobGetOutput>;
+export const aiJobCancel = (input: Tasks.AiJobCancelInput, key: string) =>
+  runtimeSave("ai.job.cancel", input, key).then(
+    teamReceipt<Tasks.AiJobCancelOutput>,
+  );
+export const aiJobRetry = (input: Tasks.AiJobRetryInput, key: string) =>
+  runtimeSave("ai.job.retry", input, key).then(
+    teamReceipt<Tasks.AiJobRetryOutput>,
+  );
 
 export const aiDeleteConversation = (sessionId: string) =>
   invoke<Record<string, never>>("ai.conversation.delete", { sessionId });
@@ -1519,6 +1598,22 @@ export type Mailbox = {
   channels: MailChannel[];
 };
 
+export type NotificationMailbox = Mailbox & {
+  mode: "send";
+  bound: boolean;
+};
+
+export type MailboxOption = Pick<
+  Mailbox,
+  "id" | "name" | "emailAddress" | "defaultSend" | "status"
+> & {
+  shared: boolean;
+  canRead: boolean;
+  canSend: boolean;
+  canReadSent: boolean;
+  canDownload: boolean;
+};
+
 export type MailAddress = { address: string; displayName?: string };
 export type MailAttachment = {
   id: number;
@@ -1540,6 +1635,9 @@ export type MailMessageListItem = {
   read: boolean;
 };
 export type MailMessage = MailMessageListItem & {
+  shared?: boolean;
+  canSend?: boolean;
+  canDownload?: boolean;
   rfcMessageId: string;
   replyTo: string;
   bodyText: string;
@@ -1673,6 +1771,80 @@ export const mailDeliveryRetry = (id: number) =>
   invoke<{ id: number; status: string }>("mail.delivery.retry", { id });
 export const mailDeliveryCancel = (id: number) =>
   invoke<{ id: number; status: string }>("mail.delivery.cancel", { id });
+export const mailAttachmentUpload = (input: {
+  mailboxId: number;
+  name: string;
+  content: string;
+}) =>
+  invoke<{ id: number; name: string; mime: string; size: number }>(
+    "mail.attachment.upload",
+    input,
+  );
+
+export const notificationMailboxList = (signal: AbortSignal) =>
+  invoke<{ items: NotificationMailbox[] }>(
+    "notification.mailbox.list",
+    {},
+    undefined,
+    signal,
+  );
+export const notificationMailboxOptions = (signal: AbortSignal) =>
+  invoke<{ items: MailboxOption[] }>(
+    "notification.mailbox.options",
+    {},
+    undefined,
+    signal,
+  );
+export const notificationMailboxDeliveries = (signal: AbortSignal) =>
+  invoke<{ items: MailDelivery[] }>(
+    "notification.mailbox.delivery.list",
+    {},
+    undefined,
+    signal,
+  );
+export const notificationMailboxSend = (
+  input: Parameters<typeof mailMessageSend>[0],
+) =>
+  invoke<{ messageId: number; deliveryId: number; status: string }>(
+    "notification.mailbox.send",
+    input,
+    input.clientKey,
+  );
+export const notificationMailboxUpload: typeof mailAttachmentUpload = (input) =>
+  invoke<{ id: number; name: string; mime: string; size: number }>(
+    "notification.mailbox.attachment.upload",
+    input,
+  );
+export const notificationMailboxOnboard = (input: Record<string, unknown>) =>
+  invoke<{ id: number; status: string }>("notification.mailbox.onboard", input);
+export const notificationMailboxUpdate = (input: Record<string, unknown>) =>
+  invoke<{ id: number; status?: string }>("notification.mailbox.update", input);
+export const notificationMailboxCredential = (input: {
+  mailboxId: number;
+  purpose: MailChannel["protocol"];
+  password: string;
+}) =>
+  invoke<{ mailboxId: number; purpose: string; version: number }>(
+    "notification.mailbox.credential.replace",
+    input,
+  );
+export const notificationMailboxTest = (mailboxId: number) =>
+  invoke<{ mailboxId: number; direction: string; status: string }>(
+    "notification.mailbox.connection.test",
+    { mailboxId, direction: "send" },
+  );
+export const notificationMailboxBind = (mailboxId: number, enabled: boolean) =>
+  invoke<{ mailboxId: number; enabled: boolean }>("notification.mailbox.bind", {
+    mailboxId,
+    enabled,
+  });
+export const notificationMailboxDisable = (id: number) =>
+  invoke<{ id: number; status: string }>("notification.mailbox.disable", {
+    id,
+  });
+export const notificationMailboxEnable = (id: number) =>
+  invoke<{ id: number; status: string }>("notification.mailbox.enable", { id });
+
 export const mailAttachmentRead = (messageId: number, attachmentId: number) =>
   invoke<{ name: string; mime: string; content: string }>(
     "mail.attachment.read",

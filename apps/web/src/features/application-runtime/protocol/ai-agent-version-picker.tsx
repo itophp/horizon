@@ -25,12 +25,16 @@ export function AgentVersionPicker({
   value,
   onChange,
   knownLabel,
+  label,
+  allowed,
   excluded,
 }: {
   value: string;
   onChange: (ref: string) => void;
   knownLabel?: string;
-  excluded: Set<string>;
+  label?: string;
+  allowed?: ReadonlySet<string>;
+  excluded?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation("governance");
   const id = useId();
@@ -63,7 +67,10 @@ export function AgentVersionPicker({
   const items = useMemo(
     () =>
       (options.data ?? [])
-        .filter((item) => !excluded.has(item.ref))
+        .filter(
+          (item) =>
+            (!allowed || allowed.has(item.ref)) && !excluded?.has(item.ref),
+        )
         .map(({ ref, name, version }: AgentOption) => ({
           ref,
           label: t("aiSettings.agents.namedVersion", {
@@ -74,7 +81,7 @@ export function AgentVersionPicker({
             version,
           }),
         })),
-    [options.data, excluded, t],
+    [options.data, allowed, excluded, t],
   );
   const selected = useMemo(
     () =>
@@ -89,7 +96,7 @@ export function AgentVersionPicker({
   );
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{t("aiSettings.agents.version")}</Label>
+      <Label htmlFor={id}>{label ?? t("aiSettings.agents.version")}</Label>
       <Combobox
         items={items}
         value={selected}

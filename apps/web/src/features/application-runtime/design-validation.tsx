@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { runtimeDefinitionValidationSchema } from "@/api/generated/runtime";
 import { runtimeRead } from "@/lib/capabilities";
 import { useSession } from "@/features/identity/auth";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 
 export function DesignValidation({
   applicationId,

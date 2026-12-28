@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { PageControls } from "@/components/shared/page-controls";
 import { Inbox, Send } from "lucide-react";
 import { useSearchParams } from "react-router";
@@ -5,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ShortDate } from "@/features/identity/shared";
 import type { MailMessageListItem } from "@/lib/capabilities";
 import { MailAnalysis } from "./mail-analysis";
@@ -30,6 +32,8 @@ export function MailMessageList({
   const folder = props.folder === "sent" ? "sent" : "inbox";
   const page = data as MessagePage | null;
   const items = page?.items ?? [];
+  const [rowCount, setRowCount] = useState(items.length);
+  if (!dataRefreshing && rowCount !== items.length) setRowCount(items.length);
   const total = page?.total ?? 0;
   const current = page?.page ?? 1;
   const size = page?.pageSize ?? 50;
@@ -43,21 +47,26 @@ export function MailMessageList({
   }
 
   const canRecommend =
-    !readOnly && folder === "inbox" && events?.includes("recommend");
+    !readOnly &&
+    !params.has("mailboxId") &&
+    folder === "inbox" &&
+    events?.includes("recommend");
   const pagination =
-    total > 0 || canGoBack ? (
+    total > 0 || canGoBack || dataRefreshing ? (
       <PageControls
         label={t("message.pagination")}
         className={`mx-0 ms-auto w-auto shrink-0 flex-nowrap items-center gap-2 [&>span]:truncate [&>ul]:shrink-0 ${canRecommend ? "max-w-[45%]" : "max-w-full"}`}
         compact
         summary={
-          items.length
-            ? t("message.range", {
-                start: (current - 1) * size + 1,
-                end: (current - 1) * size + items.length,
-                total,
-              })
-            : undefined
+          dataRefreshing
+            ? t("admin:feedback.loading")
+            : items.length
+              ? t("message.range", {
+                  start: (current - 1) * size + 1,
+                  end: (current - 1) * size + items.length,
+                  total,
+                })
+              : undefined
         }
         previous={{
           label: t("message.previousPage"),
@@ -96,7 +105,19 @@ export function MailMessageList({
           )}
         </div>
       )}
-      {items.length > 0 ? (
+      {dataRefreshing ? (
+        <div aria-hidden="true" className="divide-y divide-border">
+          {Array.from({ length: rowCount || 6 }, (_, index) => (
+            <div
+              key={index}
+              className="flex min-h-10 items-center gap-3 px-3.5"
+            >
+              <Skeleton className="h-4 w-1/5" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          ))}
+        </div>
+      ) : items.length > 0 ? (
         <ul className="divide-y divide-border">
           {items.map((message) => {
             const unread = folder === "inbox" && !message.read;

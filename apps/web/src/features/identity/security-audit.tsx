@@ -1,3 +1,6 @@
+import { useCursorQuery } from "./use-cursor-query";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
+import { CursorTable } from "./cursor-table";
 import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -32,13 +35,7 @@ import {
   SecurityAuditFilters,
   type AuditFilters,
 } from "./security-audit-filters";
-import {
-  DataTable,
-  ErrorBanner,
-  Loading,
-  ShortDate,
-  type AdminColumn,
-} from "./shared";
+import { ErrorBanner, ShortDate, type AdminColumn } from "./shared";
 
 type AuditEvent = IdentityAuditListOutput["items"][number];
 const pageSize = 30;
@@ -72,16 +69,16 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
     limit: pageSize,
     workspace,
   };
-  const events = useQuery({
-    queryKey: [...queryKey, "audit", input],
-    queryFn: ({ signal }) => securityAuditList(input, signal),
-    retry: false,
-  });
+  const events = useCursorQuery([...queryKey, "audit", input], (signal) =>
+    securityAuditList(input, signal),
+  );
   const exportPolicy = useQuery({
+    enabled: useWorkspaceActive(),
     queryKey: ["iam.auditExportPolicy", ...queryKey],
     queryFn: ({ signal }) => readAuditExportPolicy(signal),
     retry: false,
   });
+  if (requestedPage && events.isError) setRequestedPage(undefined);
   const pendingExports = useRef(new Set<AbortController>());
   // A context/cursor change must not complete a download from the old view.
   const context = JSON.stringify([...queryKey, input]);
@@ -91,7 +88,7 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
       for (const controller of pending) controller.abort();
       pending.clear();
     };
-  }, [context]);
+  }, [context, events.isError]);
   const exported = useMutation({
     mutationFn: async () => {
       const items = events.data?.data.items ?? [];
@@ -273,16 +270,7 @@ export function SecurityAudit({ queryKey }: { queryKey: readonly unknown[] }) {
       {exported.error && !exported.isPending && (
         <ErrorBanner error={exported.error} />
       )}
-      {events.isPending ? (
-        <Loading />
-      ) : events.error ? (
-        <ErrorBanner
-          error={events.error}
-          onRetry={() => void events.refetch()}
-        />
-      ) : (
-        <DataTable framed rows={rows} columns={columns} serverPage />
-      )}
+      <CursorTable query={events} rows={rows} columns={columns} />
       <PageControls
         first={{
           label: t("admin:security.audit.latest"),

@@ -2,6 +2,8 @@
 
 需求来源：[Capability 柔性编排功能方案](Capability%20柔性编排功能方案.md)。
 
+> 本文按阶段保留实现和验收记录。当前[能力版本的默认方案](../foundation/kernel/capability/contracts/execution_plan.go)区分普通处理器的 Direct V1 和自有流程的 Workflow V1。操作前核对[生效条件](agent-workflow.md#能力与执行方案开发闭环)、[当前 SQL 执行点](database-conventions.md)与[授权点](security.md#如何核对权限)，早期迁移文件名和策略组示例仅提供历史背景。
+
 ## 当前交付范围
 
 最新增量为 Phase 4 管理工作台：执行方案版本、发布/绑定/回滚、注册实现搜索、编译图、结构预检、版本差异和本人节点轨迹。复用已有 Gateway、Workflow、Eino Graph 和 X6 Viewer；在线 DSL 保存、业务模拟、灰度和更多作用域尚未实现。各阶段细节与验证边界见文末。

@@ -153,8 +153,13 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 					return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: code}}}, nil
 				}
 				data, err := json.Marshal(result)
-				if err != nil || len(data) > 512*1024 {
-					return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: "result_too_large"}}}, nil
+				if err != nil {
+					return nil, errors.New("operation_failed")
+				}
+				if len(data) > 512*1024 {
+					receipt := contracts.Result{InvocationID: result.InvocationID, TraceID: result.TraceID, Status: result.Status,
+						Replayed: result.Replayed, ApprovalID: result.ApprovalID, ErrorCode: "result_too_large"}
+					return &sdk.CallToolResult{IsError: true, StructuredContent: receipt, Content: []sdk.Content{&sdk.TextContent{Text: "result_too_large"}}}, nil
 				}
 				return &sdk.CallToolResult{StructuredContent: result, Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}, nil
 			})

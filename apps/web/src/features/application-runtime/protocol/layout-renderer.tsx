@@ -1,3 +1,5 @@
+import { useWorkspaceDraft } from "../workspace";
+import { keepsListVisible, editorKinds } from "./component-behavior";
 import { Alert } from "@/components/ui/alert";
 import {
   createContext,
@@ -16,9 +18,14 @@ import {
   type ComponentRegistry,
   type ProtocolEventOptions,
 } from "./component-registry";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { Card } from "@/components/ui/card";
-import { resolveRef, type BindingState, type DataMap } from "./data-resolver";
+import {
+  resolveRef,
+  tableReferences,
+  type BindingState,
+  type DataMap,
+} from "./data-resolver";
 import { ListFilters } from "./list-filters";
 import {
   legacyPanelClass,
@@ -55,7 +62,7 @@ export function ProtocolRenderer({
   node: ProtocolNode;
   dataMap: DataMap;
   dataIndex: Record<string, unknown>;
-  registry: ComponentRegistry;
+  registry: Pick<ComponentRegistry, "resolve">;
   onEvent: ProtocolEventHandler;
   readOnly?: boolean;
   layoutPath?: string;
@@ -103,7 +110,7 @@ function LayoutNode({
   spec: LayoutSpec;
   dataMap: DataMap;
   dataIndex: Record<string, unknown>;
-  registry: ComponentRegistry;
+  registry: Pick<ComponentRegistry, "resolve">;
   onEvent: ProtocolEventHandler;
   readOnly: boolean;
   layoutPath: string;
@@ -202,12 +209,13 @@ function ComponentNode({
   dataMap: DataMap;
   dataIndex: Record<string, unknown>;
   layoutPath: string;
-  registry: ComponentRegistry;
+  registry: Pick<ComponentRegistry, "resolve">;
   onEvent: ProtocolEventHandler;
   readOnly: boolean;
 }) {
   const data = resolveRef(spec.data, dataMap);
-  const state = useContext(BindingScope)[spec.data?.slice(1) ?? ""];
+  const bindings = useContext(BindingScope);
+  const state = bindings[spec.data?.slice(1) ?? ""];
   const permissions = useContext(PresentationPermissions);
   const context = useContext(PresentationContext);
   const scope = {
@@ -215,26 +223,38 @@ function ComponentNode({
     record: data,
     context: { ...context, permissions },
   };
-  if (spec.visible?.kind && !evaluate(spec.visible, scope)) return null;
+  const visible = !spec.visible?.kind || Boolean(evaluate(spec.visible, scope));
+  useWorkspaceDraft(visible && editorKinds.has(spec.kind));
+  if (!visible) return null;
   const props = { ...spec.props, ...mapInput(spec.bindings ?? [], scope) };
   const renderer = registry.resolve(spec.kind, spec.version);
   if (!renderer)
     return <MissingComponent kind={spec.kind} version={spec.version} />;
   const listFilter =
     props.listFilters !== false ? state?.listFilter : undefined;
+  const embedded = spec.kind === "table-panel";
+  const persistentList = keepsListVisible(spec.kind);
+  const references = tableReferences(spec).map((name) => bindings[name]);
+  const pending = state?.pending || references.some((ref) => ref?.pending);
+  const failure = state?.error ? state : references.find((ref) => ref?.error);
+  const unavailable = Boolean(failure && (failure !== state || data == null));
   const content = (
     <ComponentDataRef.Provider value={spec.data?.slice(1)}>
       {createElement(renderer, {
         props,
         componentId: spec.id,
         listFilter,
-        dataRefreshing: state?.placeholder,
+        dataRefreshing: pending,
+        dataUnavailable: unavailable,
+        filtersReadOnly: readOnly,
         events: spec.events?.map((event) => event.event),
         data,
         dataMap,
-        readOnly,
+        readOnly: readOnly || Boolean(failure),
         emit: (event, payload, options) =>
-          onEvent(spec.events ?? [], event, payload, options),
+          failure
+            ? Promise.resolve(false)
+            : onEvent(spec.events ?? [], event, payload, options),
         children: spec.content && (
           <LayoutNode
             spec={spec.content}
@@ -251,25 +271,26 @@ function ComponentNode({
             dataIndex={dataIndex}
             registry={registry}
             onEvent={onEvent}
-            readOnly={readOnly}
+            readOnly={readOnly || Boolean(failure)}
             layoutPath={`${layoutPath}/component:${spec.id}`}
           />
         ),
       })}
     </ComponentDataRef.Provider>
   );
-  const body = state?.pending ? (
-    <Loading />
-  ) : state?.error ? (
+  const body = (
     <>
-      <ErrorBanner error={state.error} onRetry={state.refetch} />
-      {data != null && content}
+      {failure && (
+        <ErrorBanner error={failure.error} onRetry={failure.refetch} />
+      )}
+      {pending && !persistentList ? (
+        <Loading />
+      ) : (
+        (!unavailable || embedded) && content
+      )}
     </>
-  ) : (
-    content
   );
-  const embedded = spec.kind === "table-panel";
-  if (!listFilter || (embedded && !(state?.error && data == null))) return body;
+  if (!listFilter || embedded) return body;
   return (
     <div className="grid min-w-0 content-start gap-3">
       <ListFilters state={listFilter} readOnly={readOnly} />

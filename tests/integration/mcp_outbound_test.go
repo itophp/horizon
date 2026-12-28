@@ -133,6 +133,20 @@ func TestMCPOutboundManagementAndIsolation(t *testing.T) {
 			{Permission: "mcp.connection.list", Scope: "ALL", Effect: "allow"},
 		})
 		viewer := loginTenantIAM(t, handler, "mcp-only", "tenant-a")
+		projection := decodeData[struct {
+			Protocol struct{ Providers []struct{ ID string } }
+		}](t,
+			viewer.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "ai-settings"}, true))
+		visible := false
+		for _, provider := range projection.Protocol.Providers {
+			if provider.ID == "ai-configuration" {
+				t.Fatal("MCP-only account was shown the model configuration provider")
+			}
+			visible = visible || provider.ID == "outboundConnections"
+		}
+		if !visible {
+			t.Fatal("MCP-only account lost its connections provider")
+		}
 		read := func(provider string, input map[string]any) map[string]any {
 			return map[string]any{
 				"applicationId": "ai-settings", "pageId": "ai-settings.home", "providerId": provider, "input": input,

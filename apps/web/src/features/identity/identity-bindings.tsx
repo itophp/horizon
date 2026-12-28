@@ -1,19 +1,12 @@
-import { PageControls } from "@/components/shared/page-controls";
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable, CursorControls } from "./cursor-table";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Check, Pause, Unlink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityBindingListOutput } from "@/api/generated/capability-identity";
 import { identityBindingChange, identityBindingList } from "@/lib/capabilities";
 import { IAMDecisionDialog } from "./iam-decision-dialog";
-import {
-  DataTable,
-  ErrorBanner,
-  Loading,
-  RowActions,
-  ShortDate,
-  type AdminColumn,
-} from "./shared";
+import { RowActions, ShortDate, type AdminColumn } from "./shared";
 
 type Binding = IdentityBindingListOutput["items"][number];
 type Action = "approve" | "suspend" | "remove";
@@ -26,12 +19,10 @@ export function IdentityBindings({
   const { t } = useTranslation();
   const [after, setAfter] = useState("");
   const [selected, setSelected] = useState<{ id: string; action: Action }>();
-  const bindings = useQuery({
-    queryKey: [...queryKey, after],
-    queryFn: ({ signal }) =>
-      identityBindingList(after ? { after } : {}, signal),
-    retry: false,
-  });
+  const bindings = useCursorQuery([...queryKey, after], (signal) =>
+    identityBindingList(after ? { after } : {}, signal),
+  );
+  if (selected && bindings.isError) setSelected(undefined);
   const actions = {
     approve: { label: t("admin:bindings.approve"), icon: <Check /> },
     suspend: { label: t("admin:bindings.suspend"), icon: <Pause /> },
@@ -96,32 +87,19 @@ export function IdentityBindings({
       },
     },
   ];
-  if (bindings.isPending) return <Loading />;
-  if (bindings.error)
-    return (
-      <ErrorBanner
-        error={bindings.error}
-        onRetry={() => void bindings.refetch()}
-      />
-    );
-  const { items, nextAfter } = bindings.data.data;
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <DataTable framed rows={items} columns={columns} serverPage />
-      {(after || nextAfter) && (
-        <PageControls
-          first={{
-            label: t("admin:security.workspaceMembers.first"),
-            disabled: !after,
-            onClick: () => setAfter(""),
-          }}
-          next={{
-            label: t("admin:actions.next"),
-            disabled: !nextAfter,
-            onClick: () => setAfter(nextAfter),
-          }}
-        />
-      )}
+      <CursorTable
+        query={bindings}
+        rows={bindings.data?.data.items}
+        columns={columns}
+      />
+      <CursorControls
+        query={bindings}
+        cursor={after}
+        next={bindings.data?.data.nextAfter}
+        onChange={setAfter}
+      />
       {selected && (
         <IAMDecisionDialog
           title={actions[selected.action].label}

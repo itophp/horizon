@@ -12,7 +12,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { capabilityDefinitions } from "@/api/generated/baseline";
 import { useCapabilityKey } from "@/features/capabilities/shared";
-import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import type { Diagram } from "./graph";
 import {
   ancestors,

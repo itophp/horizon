@@ -102,6 +102,7 @@ func Code(err error) string {
 
 type Options struct {
 	RuntimeDevelopment                      bool
+	TaskResumeTenants                       []string
 	KnowledgeRedisURL                       string
 	AITraceDir                              string
 	LocalAITraceKey                         []byte
@@ -128,13 +129,16 @@ type Core struct {
 	Q               *dbgen.Queries
 	Identity        *identity.Service
 	Options         Options
+
+	// Optional deployment transport for application-owned mailboxes.
+	MailTransport MailTransport
 }
 
 func New(pool *pgxpool.Pool, iam *identity.Service, options Options) *Core {
-	c := &Core{Definitions: slices.DeleteFunc(slices.Clone(Registry), func(d Definition) bool { return IsAISetting(d.Key) }), Pool: pool, Identity: iam, Options: options}
 	registerMu.Lock()
-	registeredCores = append(registeredCores, c)
+	definitions := slices.Clone(Registry)
 	registerMu.Unlock()
+	c := &Core{Definitions: slices.DeleteFunc(definitions, func(d Definition) bool { return IsAISetting(d.Key) }), Pool: pool, Identity: iam, Options: options}
 	if pool != nil {
 		c.Q = dbgen.New(pool)
 	}
@@ -634,12 +638,7 @@ func LogStorageFailure(err error) {
 }
 
 func (c *Core) Definition(key string) *Definition {
-	for i := range c.Definitions {
-		if c.Definitions[i].Key == key {
-			return &c.Definitions[i]
-		}
-	}
-	return nil
+	return definitionByKey(c.Definitions, key)
 }
 
 // Audit records only deliberately projected metadata, in the mutation transaction.

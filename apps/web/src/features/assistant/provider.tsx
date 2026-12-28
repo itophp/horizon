@@ -46,6 +46,7 @@ export interface AssistantTurn {
 }
 
 export interface AssistantContextValue {
+  sessionId?: string;
   messages: AssistantTurn[];
   historyLoading: boolean;
   historyFailed: boolean;
@@ -112,7 +113,7 @@ function ScopedAssistantProvider({
   const [restoredId, setRestoredId] = useState(() =>
     allowed ? readConversation(identityKey) : undefined,
   );
-  const sessionId = useRef<string | undefined>(restoredId);
+  const [sessionId, setSessionId] = useState(restoredId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | ApiError | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -192,7 +193,7 @@ function ScopedAssistantProvider({
     setMessages([]);
     setFollowUps([]);
     setRestoredId(undefined);
-    sessionId.current = undefined;
+    setSessionId(undefined);
     rememberConversation(identityKey);
     setError(null);
   }, [identityKey, stop]);
@@ -209,7 +210,8 @@ function ScopedAssistantProvider({
         controller.current
       )
         return;
-      const id = (sessionId.current ??= crypto.randomUUID());
+      const id = sessionId ?? crypto.randomUUID();
+      setSessionId(id);
       rememberConversation(identityKey, id);
       setError(null);
       setBusy(true);
@@ -401,6 +403,7 @@ function ScopedAssistantProvider({
       connection,
       historyLoading,
       identityKey,
+      sessionId,
       liveMessages,
       ready,
       tools,
@@ -409,6 +412,7 @@ function ScopedAssistantProvider({
 
   const value = useMemo<AssistantContextValue>(
     () => ({
+      sessionId,
       messages,
       historyLoading,
       historyFailed,
@@ -424,6 +428,7 @@ function ScopedAssistantProvider({
       clear,
     }),
     [
+      sessionId,
       messages,
       historyLoading,
       historyFailed,

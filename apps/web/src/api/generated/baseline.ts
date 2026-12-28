@@ -3710,6 +3710,11 @@ export type assistantIngestResponse403 = {
   status: 403;
 };
 
+export type assistantIngestResponse409 = {
+  data: IAMProblem;
+  status: 409;
+};
+
 export type assistantIngestResponse500 = {
   data: IAMProblem;
   status: 500;
@@ -3727,6 +3732,7 @@ export type assistantIngestResponseError = (
   | assistantIngestResponse400
   | assistantIngestResponse401
   | assistantIngestResponse403
+  | assistantIngestResponse409
   | assistantIngestResponse500
   | assistantIngestResponse503
 ) & {
@@ -3741,7 +3747,7 @@ export const getAssistantIngestUrl = () => {
 };
 
 /**
- * Index one knowledge document. Requires settings:update and is tenant scoped.
+ * Index one tenant document via knowledge.create. Supply Idempotency-Key to replay a submission.
  * @summary ingest assistant
  */
 export const assistantIngest = async (

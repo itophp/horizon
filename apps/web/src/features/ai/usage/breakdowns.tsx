@@ -83,7 +83,7 @@ export function UsageRankings({
           : text("unknown"),
     },
   ];
-  if (ranking.isLoading || ranking.isError) {
+  if (ranking.isError) {
     return (
       <UsageCard>
         <QueryState
@@ -100,6 +100,7 @@ export function UsageRankings({
         <AgentNameRetry retry={ranking.refetch} />
       )}
       <TablePanelComponent
+        dataRefreshing={ranking.isLoading}
         {...usageTableProps({
           rows,
           columns: [{ field: "agent", cell: agentLabel }, ...metrics],
@@ -140,7 +141,7 @@ export function UsageRuns({
   );
   const rows = runs.data?.items ?? [];
   const startField = onRun ? "runStart" : "firstAt";
-  if (runs.isLoading || runs.isError) {
+  if (runs.isError) {
     return (
       <UsageCard>
         <QueryState
@@ -157,9 +158,11 @@ export function UsageRuns({
         <AgentNameRetry retry={runs.refetch} />
       )}
       <TablePanelComponent
+        dataRefreshing={runs.isLoading}
         footer={
-          (page > 0 || rows.length > 0) && (
+          (runs.isLoading || page > 0 || rows.length > 0) && (
             <Pager
+              loading={runs.isLoading}
               page={page}
               next={runs.data?.hasMore === true}
               onPage={onPage}

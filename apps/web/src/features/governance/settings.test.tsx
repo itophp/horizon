@@ -190,6 +190,147 @@ function show(path = "/settings", preview = false) {
   );
 }
 
+function showMenuSettings(write: boolean) {
+  mocks.permissions = ["settings.workspace.read", "navigation.menu.read"];
+  if (write) mocks.permissions.push("navigation.menu.order");
+  const menus = ["Projects", "Mail"].map((en, i) => ({
+    key: en + "/list",
+    applicationId: en,
+    applicationLabelKey: "governance:settings",
+    labelKey: "governance:settings",
+    route: "/" + en,
+    icon: "boxes",
+    sort: 1,
+    label: { key: "", en, zhCN: en },
+    position: {
+      domain: en,
+      domainLabel: { key: "", en, zhCN: en },
+      domainOrder: i + 1,
+      domainIcon: "boxes",
+      group: "inbox",
+      groupLabel: { key: "", en: "Inbox", zhCN: "收件箱" },
+      groupOrder: 1,
+      workspace: "applications",
+      recommended: false,
+    },
+  }));
+  const read = mocks.read.getMockImplementation()!;
+  mocks.read.mockImplementation(async (name, input, signal, version) => {
+    if (name !== "navigation.menu.read")
+      return read(name, input, signal, version);
+    if (version === "1.0.0")
+      return {
+        items: menus.map(
+          ({
+            key,
+            applicationId,
+            applicationLabelKey,
+            labelKey,
+            route,
+            icon,
+            sort,
+          }) => ({
+            key,
+            applicationId,
+            applicationLabelKey,
+            labelKey,
+            route,
+            icon,
+            sort,
+          }),
+        ),
+      };
+    return {
+      ...runtimeNavigationFixture(applications),
+      items: menus,
+      revision: "7",
+      shortcuts: [],
+    };
+  });
+  show("/settings?tab=menus");
+}
+
+it("previews and saves a cross-application menu placement using the current revision", async () => {
+  showMenuSettings(true);
+  const user = userEvent.setup();
+  await chooseOption(
+    user,
+    await screen.findByRole("combobox", { name: "Destination for Mail" }),
+    "Projects / Inbox",
+  );
+  expect(mocks.execute).not.toHaveBeenCalled();
+  expect(
+    screen.queryByRole("heading", { name: "Mail / Inbox" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("combobox", { name: "Destination for Mail" }),
+  ).toHaveTextContent("Projects / Inbox");
+  await user.click(screen.getByRole("button", { name: "Save layout" }));
+  await waitFor(() =>
+    expect(mocks.execute.mock.calls[0]?.slice(0, 3)).toEqual([
+      "navigation.menu.order",
+      "2.0.0",
+      {
+        revision: "7",
+        orders: [
+          { key: "Mail/list", domain: "Projects", group: "inbox", sort: 2 },
+        ],
+        domains: [],
+        groups: [],
+      },
+    ]),
+  );
+  expect(await screen.findByText("Menu layout saved.")).toBeInTheDocument();
+});
+
+it("previews a new bilingual group and sends only the changed menu and group", async () => {
+  showMenuSettings(true);
+  const user = userEvent.setup();
+  await user.click(
+    (await screen.findAllByRole("button", { name: "Move to a new group" }))[0],
+  );
+  const dialog = within(screen.getByRole("dialog"));
+  await user.type(
+    dialog.getByRole("textbox", { name: "Group name in Chinese" }),
+    "审批",
+  );
+  await user.type(
+    dialog.getByRole("textbox", { name: "Group name in English" }),
+    "Approvals",
+  );
+  await user.click(dialog.getByRole("button", { name: "Preview" }));
+  expect(
+    await screen.findByRole("heading", { name: "Projects / Approvals" }),
+  ).toBeInTheDocument();
+  expect(mocks.execute).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Save layout" }));
+  await waitFor(() => expect(mocks.execute).toHaveBeenCalledOnce());
+  const payload = mocks.execute.mock.calls[0][2] as {
+    groups: { id: string }[];
+  };
+  const id = payload.groups[0].id;
+  expect(id).toMatch(/^custom-/);
+  expect(payload).toEqual({
+    revision: "7",
+    orders: [{ key: "Projects/list", domain: "Projects", group: id, sort: 1 }],
+    domains: [],
+    groups: [
+      { id, domain: "Projects", zhCN: "审批", en: "Approvals", order: 1 },
+    ],
+  });
+});
+
+it("does not allow a menu reader to change tenant placements", async () => {
+  showMenuSettings(false);
+  expect(await screen.findByText("Projects / Inbox")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Save layout" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("combobox", { name: "Destination for Mail" }),
+  ).not.toBeInTheDocument();
+});
+
 it("submits a settings draft from the Runtime route", async () => {
   show();
   expect(
@@ -397,7 +538,7 @@ it("previews a dictionary import and submits a draft from the Runtime table", as
   const csv = "code,labelEn\nurgent,Urgent";
   const file = new File([csv], "priority.csv", { type: "text/csv" });
   Object.defineProperty(file, "text", { value: async () => csv });
-  await user.upload(dialog.getByLabelText("File name"), file);
+  await user.upload(await dialog.findByLabelText("File name"), file);
   expect(
     dialog.getByRole("button", { name: "Save import draft" }),
   ).toBeDisabled();

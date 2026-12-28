@@ -1,97 +1,54 @@
-import enShowcase from "./locales/en/showcase.json";
-import zhShowcase from "./locales/zh-CN/showcase.json";
-import enRuntime from "./locales/en/runtime.json";
-import zhRuntime from "./locales/zh-CN/runtime.json";
-import enAutomation from "./locales/en/automation.json";
-import zhAutomation from "./locales/zh-CN/automation.json";
-import enMail from "./locales/en/mail.json";
-import zhMail from "./locales/zh-CN/mail.json";
 import { frontendExtensions } from "@/app/plugins/builtins";
 import { assertTranslationNamespaces } from "@/app/plugins/registry";
+import * as publicEnglish from "./public-en";
 
-import enAi from "./locales/en/ai.json";
-import zhAi from "./locales/zh-CN/ai.json";
-import enCapability from "./locales/en/capability.json";
-import zhCapability from "./locales/zh-CN/capability.json";
-import enMcp from "./locales/en/mcp.json";
-import zhMcp from "./locales/zh-CN/mcp.json";
-import enWebMcp from "./locales/en/webmcp.json";
-import zhWebMcp from "./locales/zh-CN/webmcp.json";
-import enGovernance from "./locales/en/governance.json";
-import zhGovernance from "./locales/zh-CN/governance.json";
-import enAssistant from "./locales/en/assistant.json";
-import enKnowledge from "./locales/en/knowledge.json";
-import enOrchestration from "./locales/en/orchestration.json";
-import zhAssistant from "./locales/zh-CN/assistant.json";
-import zhKnowledge from "./locales/zh-CN/knowledge.json";
-import zhOrchestration from "./locales/zh-CN/orchestration.json";
-import enAdmin from "./locales/en/admin.json";
-import zhAdmin from "./locales/zh-CN/admin.json";
-import enCommon from "./locales/en/common.json";
-import enEntity from "./locales/en/entity.json";
-import enNavigation from "./locales/en/navigation.json";
-import enValidation from "./locales/en/validation.json";
-import zhCommon from "./locales/zh-CN/common.json";
-import zhEntity from "./locales/zh-CN/entity.json";
-import zhNavigation from "./locales/zh-CN/navigation.json";
-import zhValidation from "./locales/zh-CN/validation.json";
-const pluginResources = {
-  en: Object.assign(
-    {},
-    ...frontendExtensions.translations.map((item) => item.en),
-  ),
-  "zh-CN": Object.assign(
-    {},
-    ...frontendExtensions.translations.map((item) => item["zh-CN"]),
-  ),
-};
-const coreResources = {
-  en: {
-    showcase: enShowcase,
-    runtime: enRuntime,
-    automation: enAutomation,
-    mail: enMail,
-    admin: enAdmin,
-    ai: enAi,
-    capability: enCapability,
-    mcp: enMcp,
-    webmcp: enWebMcp,
-    governance: enGovernance,
-    assistant: enAssistant,
-    knowledge: enKnowledge,
-    orchestration: enOrchestration,
-    common: enCommon,
-    entity: enEntity,
-    navigation: enNavigation,
-    validation: enValidation,
-  },
-  "zh-CN": {
-    showcase: zhShowcase,
-    runtime: zhRuntime,
-    automation: zhAutomation,
-    mail: zhMail,
-    admin: zhAdmin,
-    ai: zhAi,
-    capability: zhCapability,
-    mcp: zhMcp,
-    webmcp: zhWebMcp,
-    governance: zhGovernance,
-    assistant: zhAssistant,
-    knowledge: zhKnowledge,
-    orchestration: zhOrchestration,
-    common: zhCommon,
-    entity: zhEntity,
-    navigation: zhNavigation,
-    validation: zhValidation,
-  },
-};
-assertTranslationNamespaces(coreResources, frontendExtensions.translations);
+type Locale = "en" | "zh-CN";
+type Messages = Record<string, object>;
+const consoleLanguages = new Set<Locale>();
+let publicChineseReady = false;
+const translations = frontendExtensions.translations;
+// Only the sign-in vocabulary and plugin metadata belong to the public shell.
+// Runtime pages can name any console namespace, including through translated
+// permissions and the cross-application menu.
 export const resources = {
-  en: { ...coreResources.en, ...pluginResources.en },
-  "zh-CN": { ...coreResources["zh-CN"], ...pluginResources["zh-CN"] },
+  en: Object.assign({}, ...translations.map((item) => item.en)),
+  "zh-CN": Object.assign({}, ...translations.map((item) => item["zh-CN"])),
 };
+function register(locale: Locale, messages: Messages) {
+  assertTranslationNamespaces(
+    { en: messages, "zh-CN": messages },
+    translations,
+  );
+  Object.assign(resources[locale], messages);
+}
+register("en", publicEnglish);
+
+export async function loadPublicLanguage(language: Locale) {
+  if (language === "zh-CN" && !publicChineseReady) {
+    register(language, await import("./public-zh-CN"));
+    publicChineseReady = true;
+  }
+}
+
+export async function loadConsoleLanguage(language: Locale) {
+  // English remains available for the configured i18next fallback.
+  const [en, zh] = await Promise.all([
+    !consoleLanguages.has("en") && import("./console-en"),
+    language === "zh-CN" &&
+      !consoleLanguages.has("zh-CN") &&
+      import("./console-zh-CN"),
+  ]);
+  if (en) {
+    register("en", en);
+    consoleLanguages.add("en");
+  }
+  if (zh) {
+    register("zh-CN", zh);
+    consoleLanguages.add("zh-CN");
+  }
+}
 export const storageKey = "baseline.language";
-export function preferredLanguage() {
+export function preferredLanguage(): Locale {
   const saved = localStorage.getItem(storageKey);
   return saved === "zh-CN" ? saved : "en";
 }

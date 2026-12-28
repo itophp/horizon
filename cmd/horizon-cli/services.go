@@ -1,26 +1,31 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"time"
 )
 
 type serviceState struct {
-	Service string `json:"service"`
-	Status  string `json:"status"`
-	PID     int    `json:"pid,omitempty"`
-	Log     string `json:"log"`
+	address, http string
+	started       time.Time
+	Service       string `json:"service"`
+	Status        string `json:"status"`
+	PID           int    `json:"pid,omitempty"`
+	Log           string `json:"log"`
 }
 
 type processIdentity struct {
-	PID   int    `json:"pid"`
-	Stamp string `json:"stamp"`
+	Address string    `json:"address"`
+	Started time.Time `json:"started"`
+	PID     int       `json:"pid"`
+	Stamp   string    `json:"stamp"`
 }
 
 func selectServices(args []string) ([]string, error) {
@@ -42,8 +47,9 @@ func developmentLock(root string) (func(), error) {
 	return lockFile(filepath.Join(dir, "lock"))
 }
 
-func services(action string, args []string) error {
-	selected, err := selectServices(args)
+func services(ctx context.Context, action string, args []string, out output) error {
+	begin := time.Now()
+	selected, timeout, err := serviceTargets(action, args)
 	if err != nil {
 		return err
 	}
@@ -52,13 +58,17 @@ func services(action string, args []string) error {
 		return err
 	}
 	dir := filepath.Join(root, ".local", "horizon-cli")
-	unlock, err := developmentLock(root)
-	if err != nil {
-		return err
+	// Status reads atomically replaced records even during a long build.
+	if action != "status" {
+		unlock, err := developmentLock(root)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
-	defer unlock()
 
 	var problems []error
+	var commands map[string]serviceCommand
 	if action == "start" {
 		pending := []string{}
 		for _, name := range selected {
@@ -71,24 +81,33 @@ func services(action string, args []string) error {
 			}
 		}
 		if len(pending) > 0 {
-			commands, err := prepareServices(root, pending)
+			commands, err = prepareServices(root, pending, out)
 			if err != nil {
-				return err
+				return fmt.Errorf("%s preflight failed; no services were stopped or started: %w", action, err)
 			}
-			if err := startPending(dir, pending, commands); err != nil {
+			ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
+			defer stop()
+			if err := startPending(ctx, dir, pending, commands, timeout, out); err != nil {
 				problems = append(problems, err)
 			}
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if action == "stop" {
 		for i := len(selected) - 1; i >= 0; i-- {
 			name := selected[i]
+			out.progress("Stopping %s…", name)
 			if err = stopService(dir, name); err != nil {
 				problems = append(problems, fmt.Errorf("%s: %w", name, err))
+			} else {
+				out.success("%s stopped", name)
 			}
 		}
 	}
+	starting := action == "start"
 	states := make([]serviceState, 0, len(selected))
 	for _, name := range selected {
 		state := serviceState{Service: name, Status: "stopped", Log: filepath.Join(dir, name+".log")}
@@ -99,28 +118,62 @@ func services(action string, args []string) error {
 				state.Status, err = backendStatus(dir)
 			}
 		}
-		if err != nil {
+		switch {
+		case err != nil:
 			state.Status = "unknown"
 			problems = append(problems, fmt.Errorf("%s: %w", name, err))
+		case p.PID == 0:
+			if starting && len(problems) == 0 {
+				problems = append(problems, fmt.Errorf("%s stopped before startup completed; run ./horizon-cli logs %s", name, name))
+			}
+		default:
+			state.address, state.started = p.Address, p.Started
+			_, launched := commands[name]
+			switch {
+			case state.Status != "running" || launched && len(problems) > 0:
+				state.http = "Unconfirmed"
+			case launched && len(problems) == 0:
+				state.http = "Ready"
+			case p.Address != "" && (starting || !out.json && !out.piped):
+				state.http = "Ready"
+				if err := probeHTTP(ctx, name, p.Address, ""); err != nil {
+					state.http = "Unavailable"
+					if starting && !launched {
+						problems = append(problems, fmt.Errorf("%s already running but HTTP check failed: %w; run ./horizon-cli logs %s", name, err, name))
+					} else if out.verbose {
+						out.progress("  %s: %s", name, redact(err.Error()))
+					}
+				}
+			}
 		}
 		states = append(states, state)
 	}
-	return errors.Join(printJSON(states), errors.Join(problems...))
+	return errors.Join(out.serviceTable(states, time.Since(begin), action), errors.Join(problems...))
 }
 
 // Roll back only services created by this invocation. An existing frontend
 // or backend belongs to the earlier start and keeps running.
-func startPending(dir string, pending []string, commands map[string]*exec.Cmd) error {
+func startPending(ctx context.Context, dir string, pending []string, commands map[string]serviceCommand, timeout time.Duration, out output) error {
+	var buildErr error
 	for i, name := range pending {
-		if err := startService(dir, name, commands[name]); err != nil {
+		command := commands[name]
+		started := time.Now()
+		if err := startService(ctx, dir, name, command, timeout, out); err != nil {
+			out.progress("%s %s failed after %s", out.style("31", "✗"), name, time.Since(started).Round(time.Millisecond))
 			result := fmt.Errorf("%s: %w", name, err)
+			if errors.Is(err, errBuildFailed) {
+				// Keep Vite and the watcher alive to pick up the next save.
+				buildErr = result
+				continue
+			}
 			for j := i - 1; j >= 0; j-- {
 				result = errors.Join(result, stopService(dir, pending[j]))
 			}
-			return result
+			return errors.Join(buildErr, result)
 		}
+		out.success("%s HTTP ready · %s (%s)", name, probeURL(name, command.address), time.Since(started).Round(time.Millisecond))
 	}
-	return nil
+	return buildErr
 }
 
 func backendStatus(dir string) (string, error) {
@@ -186,35 +239,49 @@ func readProcess(dir, name string) (processIdentity, error) {
 	return p, err
 }
 
-func startService(dir, name string, cmd *exec.Cmd) error {
+func startService(ctx context.Context, dir, name string, service serviceCommand, timeout time.Duration, out output) error {
+	out.progress("Starting %s on %s…", name, service.address)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := checkListener(service.address); err != nil {
+		return err
+	}
 	if name == "backend" {
 		if err := clearBackendFiles(dir); err != nil {
 			return err
 		}
 	}
-	var p processIdentity
-	logPath := filepath.Join(dir, name+".log")
-	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	cmd, err := backgroundCommand(service.cmd)
+	if err != nil {
+		return err
+	}
+	log, err := openServiceLog(dir, name)
 	if err != nil {
 		return err
 	}
 	defer log.Close()
-	cmd, err = backgroundCommand(cmd)
-	if err != nil {
-		return err
-	}
 	cmd.Stdout, cmd.Stderr = log, log
 	if err = cmd.Start(); err != nil {
-		return err
+		return fmt.Errorf("starting process: %w", err)
 	}
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait() }()
-	p.PID = cmd.Process.Pid
+	p := processIdentity{PID: cmd.Process.Pid, Address: service.address, Started: time.Now()}
 	statePath := filepath.Join(dir, name+".json")
 	p.Stamp, err = processStamp(p.PID)
-	if err != nil || p.Stamp == "" {
-		_ = cmd.Process.Kill()
-		return fmt.Errorf("process exited or could not be identified, see %s", logPath)
+	if err != nil {
+		return errors.Join(fmt.Errorf("identifying process %d: %w", p.PID, err), cmd.Process.Kill())
+	}
+	if p.Stamp == "" {
+		select {
+		case exitErr := <-exited:
+			return startupDiagnostic(log.Name(), name, startupExit(exitErr))
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(timeout):
+			return errors.Join(errors.New("cannot identify new process"), cmd.Process.Kill())
+		}
 	}
 	raw, err := json.Marshal(p)
 	if err == nil {
@@ -224,16 +291,32 @@ func startService(dir, name string, cmd *exec.Cmd) error {
 		err = os.Rename(statePath+".tmp", statePath)
 	}
 	if err != nil {
-		_ = terminateProcess(p)
-		return err
+		return errors.Join(err, terminateProcess(p))
 	}
-	select {
-	case err := <-exited:
-		_ = os.Remove(statePath)
-		return fmt.Errorf("process exited during startup (%v), see %s", err, logPath)
-	case <-time.After(time.Second):
+	if name == "backend" {
+		out.progress("  Compiling and initializing Go API · PID %d", p.PID)
+	}
+	out.progress("  Waiting for %s…", probeURL(name, p.Address))
+	err = waitReady(ctx, name, p, exited, timeout, log.Name(), out)
+	if err == nil {
 		return nil
 	}
+	// A timeout may leave a slow build running. Keep its identity so the
+	// developer can still inspect or stop it with the normal commands.
+	current, readErr := readProcess(dir, name)
+	if readErr == nil && current.PID == 0 {
+		readErr = os.Remove(statePath)
+	}
+	return errors.Join(startupDiagnostic(log.Name(), name, err), readErr)
+}
+
+func startupDiagnostic(path, name string, cause error) error {
+	lines, err := recentLog(path, name, 20)
+	details := ""
+	if lines != "" {
+		details = "\nRecent startup logs\n" + lines
+	}
+	return errors.Join(fmt.Errorf("%w%s\nFull logs: ./horizon-cli logs %s --tail 100 (%s)", cause, details, name, path), err)
 }
 
 func stopService(dir, name string) error {

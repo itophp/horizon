@@ -65,11 +65,8 @@ func (m *Module) lifecycleEntries() []registry.Entry {
 		}
 		d := contracts.Definition{Name: name, Version: "1.0.0", Title: name, Description: "Manage a trusted deployment contribution for the current tenant.", Domain: "runtime", Entity: "runtime_installation", Entities: []string{"runtime_installation", "runtime_application_state", "runtime_installation_history"}, Layer: contracts.LayerAtomic, Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: read, Input: contracts.Object(props, required...), Output: object(), Executor: "go:" + name, Loggable: []string{"pluginId", "version", "revision", "applicationId"}}
 		if action == "list" {
-			d.Output = contracts.Object(map[string]*contracts.Schema{
-				"items":        {Type: "array", Items: installationSchema()},
-				"candidates":   {Type: "array", Items: contracts.FreeObject()},
-				"applications": {Type: "array", Items: contracts.FreeObject()},
-			}, "items", "candidates", "applications")
+			d.Output = ar.ResultSchema[ar.InstallationCatalog]()
+			d.Output.Properties["items"].Items = installationSchema()
 		}
 		if action == "get" {
 			d.Output = contracts.Object(map[string]*contracts.Schema{
@@ -78,7 +75,7 @@ func (m *Module) lifecycleEntries() []registry.Entry {
 			}, "installation", "history")
 		}
 		if action == "check" {
-			d.Output = ar.Schema(ar.CompatibilityReport{})
+			d.Output = ar.ResultSchema[ar.CompatibilityReport]()
 		}
 		if action == "setVersionPolicy" {
 			d.Description = "Pin the installed package or follow newer compatible deployment versions for the current tenant."
@@ -103,7 +100,11 @@ func (m *Module) lifecycleEntries() []registry.Entry {
 				return m.lifecycleWrite(ctx, tx, a, in)
 			}
 		}
-		out = append(out, registry.Entry{Definition: d, Handler: h})
+		entry := registry.Entry{Definition: d, Handler: h}
+		if action == "list" {
+			entry = entry.WithListPaging()
+		}
+		out = append(out, entry)
 	}
 	return out
 }

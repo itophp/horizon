@@ -19,8 +19,8 @@ func (m *Module) setPolicy(ctx context.Context, tx pgx.Tx, in contracts.Input) (
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	partition, _ := in["partition"].(string)
-	days := valueInt(in["retentionDays"])
-	revision, err := dbgen.New(tx).MemorySetPolicy(ctx, dbgen.MemorySetPolicyParams{TenantID: p.TenantID, Partition: partition, RetentionDays: int32(days), UpdatedBy: p.Account.ID, ExpectedRevision: valueInt(in["expectedRevision"])})
+	days := ValueInt(in["retentionDays"])
+	revision, err := dbgen.New(tx).MemorySetPolicy(ctx, dbgen.MemorySetPolicyParams{TenantID: p.TenantID, Partition: partition, RetentionDays: int32(days), UpdatedBy: p.Account.ID, ExpectedRevision: ValueInt(in["expectedRevision"])})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return contracts.Output{}, contracts.Problem("conflict")
 	}

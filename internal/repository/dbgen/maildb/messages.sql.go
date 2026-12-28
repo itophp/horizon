@@ -11,20 +11,33 @@ import (
 
 const unreadInboxCount = `-- name: UnreadInboxCount :one
 SELECT count(*)::bigint
-FROM mail_messages
-WHERE tenant_id = $1
-  AND owner_account_id = $2
-  AND folder = 'inbox'
-  AND read_at IS NULL
+FROM mail_messages m
+JOIN mail_message_access a ON a.tenant_id=m.tenant_id AND a.message_id=m.id
+WHERE m.tenant_id=$1 AND a.account_id=$2::bigint
+  AND a.owner_installation=$3::text AND a.owner_purpose=$4::text
+  AND (NOT a.shared OR a.owner_installation<>'' OR ($5::boolean AND $6::bigint<>0))
+  AND ($6::bigint=0 OR m.mailbox_id=$6)
+  AND m.folder='inbox' AND a.read_at IS NULL
 `
 
 type UnreadInboxCountParams struct {
-	TenantID       string
-	OwnerAccountID int64
+	TenantID          string
+	AccountID         int64
+	OwnerInstallation string
+	OwnerPurpose      string
+	SharedAllowed     bool
+	MailboxID         int64
 }
 
 func (q *Queries) UnreadInboxCount(ctx context.Context, arg UnreadInboxCountParams) (int64, error) {
-	row := q.db.QueryRow(ctx, unreadInboxCount, arg.TenantID, arg.OwnerAccountID)
+	row := q.db.QueryRow(ctx, unreadInboxCount,
+		arg.TenantID,
+		arg.AccountID,
+		arg.OwnerInstallation,
+		arg.OwnerPurpose,
+		arg.SharedAllowed,
+		arg.MailboxID,
+	)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err

@@ -2,7 +2,8 @@ import { render, waitFor } from "@testing-library/react";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { ComponentRegistry } from "./component-registry";
 import { observeLayoutPresence } from "./layout-presence";
-import { ProtocolRenderer } from "./layout-renderer";
+import { collectDataSpecs } from "./data-resolver";
+import { BindingIndex, ProtocolRenderer } from "./layout-renderer";
 import type { LayoutProps, ProtocolNode } from "./types";
 
 function stack(
@@ -157,4 +158,63 @@ it("keeps content direct for registered primitives under a strict layout", () =>
   expect(section?.parentElement).toBe(
     container.querySelector('[data-layout-id="root"]'),
   );
+});
+
+it("keeps a table mounted while its reference data loads in the correct layout scope", () => {
+  const root = stack(
+    "root",
+    {},
+    stack(
+      "child",
+      {},
+      {
+        type: "component",
+        component: {
+          id: "tasks",
+          kind: "table-panel",
+          version: "1.0",
+          data: "$tasks",
+          props: { references: { people: "members.items" } },
+        },
+      },
+    ),
+  );
+  root.layout!.data = [
+    { id: "members", provider: "outer" },
+    { id: "tasks", provider: "tasks" },
+  ];
+  root.layout!.children![0].layout!.data = [
+    { id: "members", provider: "inner" },
+  ];
+  const sources = collectDataSpecs(root);
+  expect(
+    sources.filter((item) => item.list).map((item) => item.spec.provider),
+  ).toEqual(["tasks", "inner"]);
+  const inner = sources.find((item) => item.spec.provider === "inner")!;
+  const testRegistry = new ComponentRegistry().register(
+    "table-panel",
+    "1.0",
+    ({ dataRefreshing }) => (
+      <section aria-label="tasks" aria-busy={dataRefreshing} />
+    ),
+  );
+  const tree = (pending: boolean) => (
+    <BindingIndex.Provider
+      value={{ [inner.key]: { pending, refetch: vi.fn(), error: null } }}
+    >
+      <ProtocolRenderer
+        node={root}
+        registry={testRegistry}
+        dataMap={{}}
+        dataIndex={{}}
+        onEvent={vi.fn()}
+      />
+    </BindingIndex.Provider>
+  );
+  const view = render(tree(false));
+  const panel = view.getByRole("region");
+  view.rerender(tree(true));
+  expect(panel).toHaveAttribute("aria-busy", "true");
+  view.rerender(tree(false));
+  expect(panel).toHaveAttribute("aria-busy", "false");
 });

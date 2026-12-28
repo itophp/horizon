@@ -401,6 +401,56 @@ func (q *Queries) RuntimeDefinitionTenants(ctx context.Context) ([]string, error
 	return items, nil
 }
 
+const runtimeDesignCandidates = `-- name: RuntimeDesignCandidates :many
+SELECT application_id,version,parent_version,digest,correlation_id,definition
+FROM runtime_application_versions
+WHERE tenant_id=$1 AND created_by=$2 AND agent_run_id=$3::bigint
+ORDER BY application_id,version LIMIT 2
+`
+
+type RuntimeDesignCandidatesParams struct {
+	TenantID  string
+	CreatedBy int64
+	RunID     int64
+}
+
+type RuntimeDesignCandidatesRow struct {
+	ApplicationID string
+	Version       string
+	ParentVersion string
+	Digest        string
+	CorrelationID string
+	Definition    []byte
+}
+
+// Ambiguity must remain observable. Two matches are enough to reject a receipt.
+func (q *Queries) RuntimeDesignCandidates(ctx context.Context, arg RuntimeDesignCandidatesParams) ([]RuntimeDesignCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, runtimeDesignCandidates, arg.TenantID, arg.CreatedBy, arg.RunID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RuntimeDesignCandidatesRow{}
+	for rows.Next() {
+		var i RuntimeDesignCandidatesRow
+		if err := rows.Scan(
+			&i.ApplicationID,
+			&i.Version,
+			&i.ParentVersion,
+			&i.Digest,
+			&i.CorrelationID,
+			&i.Definition,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const runtimeDesignDefinitions = `-- name: RuntimeDesignDefinitions :many
 SELECT h.application_id,h.revision,v.version,v.definition,v.digest
 FROM runtime_application_heads h JOIN runtime_application_versions v ON v.tenant_id=h.tenant_id AND v.application_id=h.application_id
@@ -526,6 +576,86 @@ func (q *Queries) RuntimePublishedDefinitions(ctx context.Context, tenantID stri
 	return items, nil
 }
 
+const runtimeReadCatalog = `-- name: RuntimeReadCatalog :many
+SELECT h.application_id,h.plugin_id,h.revision,h.compatibility,v.version,v.digest,h.proposal_version,v.source,i.version_policy,
+       (CASE WHEN $1::jsonb -> h.application_id = jsonb_build_array(v.version,v.digest)
+             THEN NULL ELSE v.definition END)::jsonb AS definition,
+       i.status AS installation_status,i.version AS installation_version,i.revision AS installation_revision,
+       COALESCE(a.enabled,false)::boolean AS enabled,COALESCE(a.revision,0)::bigint AS application_revision,
+       ((SELECT COALESCE(sum(inst.revision),0) FROM runtime_installations inst WHERE inst.tenant_id=$2)
+       + (SELECT COALESCE(sum(st.revision),0) FROM runtime_application_states st WHERE st.tenant_id=$2))::bigint AS catalog_revision
+FROM runtime_application_heads h
+JOIN runtime_application_versions v ON v.tenant_id=h.tenant_id AND v.application_id=h.application_id AND v.version=h.published_version
+JOIN runtime_installations i ON i.tenant_id=h.tenant_id AND i.plugin_id=h.plugin_id
+LEFT JOIN runtime_application_states a ON a.tenant_id=h.tenant_id AND a.application_id=h.application_id AND a.plugin_id=h.plugin_id
+WHERE h.tenant_id=$2 AND ($3::text='' OR h.application_id=$3)
+ORDER BY h.application_id
+`
+
+type RuntimeReadCatalogParams struct {
+	KnownVersions []byte
+	TenantID      string
+	ApplicationID string
+}
+
+type RuntimeReadCatalogRow struct {
+	ApplicationID        string
+	PluginID             string
+	Revision             int64
+	Compatibility        string
+	Version              string
+	Digest               string
+	ProposalVersion      string
+	Source               string
+	VersionPolicy        pgtype.Text
+	Definition           []byte
+	InstallationStatus   string
+	InstallationVersion  string
+	InstallationRevision int64
+	Enabled              bool
+	ApplicationRevision  int64
+	CatalogRevision      int64
+}
+
+// Only immutable document bytes can be reused. Read every mutable pointer and
+// revision (including disabled installations) on the caller's connection.
+func (q *Queries) RuntimeReadCatalog(ctx context.Context, arg RuntimeReadCatalogParams) ([]RuntimeReadCatalogRow, error) {
+	rows, err := q.db.Query(ctx, runtimeReadCatalog, arg.KnownVersions, arg.TenantID, arg.ApplicationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RuntimeReadCatalogRow{}
+	for rows.Next() {
+		var i RuntimeReadCatalogRow
+		if err := rows.Scan(
+			&i.ApplicationID,
+			&i.PluginID,
+			&i.Revision,
+			&i.Compatibility,
+			&i.Version,
+			&i.Digest,
+			&i.ProposalVersion,
+			&i.Source,
+			&i.VersionPolicy,
+			&i.Definition,
+			&i.InstallationStatus,
+			&i.InstallationVersion,
+			&i.InstallationRevision,
+			&i.Enabled,
+			&i.ApplicationRevision,
+			&i.CatalogRevision,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const runtimeRegisterSnapshot = `-- name: RuntimeRegisterSnapshot :execrows
 INSERT INTO runtime_deployment_snapshots(digest,plugin_id,plugin_version,application_id,base_version,definition,contracts_digest)
 VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(digest) DO NOTHING
@@ -555,6 +685,22 @@ func (q *Queries) RuntimeRegisterSnapshot(ctx context.Context, arg RuntimeRegist
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const runtimeRouteExists = `-- name: RuntimeRouteExists :one
+SELECT EXISTS(SELECT 1 FROM runtime_application_heads WHERE tenant_id=$1 AND route_root=$2)
+`
+
+type RuntimeRouteExistsParams struct {
+	TenantID  string
+	RouteRoot string
+}
+
+func (q *Queries) RuntimeRouteExists(ctx context.Context, arg RuntimeRouteExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, runtimeRouteExists, arg.TenantID, arg.RouteRoot)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const runtimeSnapshotByIdentity = `-- name: RuntimeSnapshotByIdentity :one

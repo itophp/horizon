@@ -6,17 +6,16 @@ Payload、Result、Required、Validation、HTTP 映射、Error 和 Security 必�
 
 命名检查下游 TypeScript 内建类型冲突，例如使用 TechnicalRecord 而不是 Record。UTC 时间点用明确格式；租户/owner 不作为客户端可信授权来源。
 
-执行 ./horizon-cli generate，更新非生成目录实现与受影响 SDK 消费者，再 ./horizon-cli check-generated、两端类型/编译和 HTTP 测试。不得手改 OpenAPI 或 SDK 修补不兼容；回到契约或生成器配置。报告字段删除、收紧校验、状态码/权限改变的兼容性影响。
+按[生成范围](../../docs/development-rules.md#执行检查)核对授权后执行 `./horizon-cli generate`，更新手写实现与 SDK 消费者，再执行 `./horizon-cli check-generated`、两端类型或编译和 HTTP 测试。禁止手改产物。说明字段删除、收紧校验、状态或权限改变的兼容性影响。
 
 ## 契约边界
 
-- design 只保留 `identity`（登录、会话、快照、临时权限）、`capability`、`ai`、`assistant`、`branding`（公开投影）与 `system`。
-- 业务模块（settings、dictionaries、files、notifications、mcp、identity 管理）不再声明 Goa 服务；它们的契约是能力定义。新增业务动作时改 `foundation/system/*`、`applications/*` 或 `foundation/integrations/*` 中所属模块的能力定义，不要在这里加 Method。
-- 只有新增/修改能力信封、事件、审批或会话契约才需要修改这里的 Goa DSL 并重新生成 SDK。
+- 先核对现有服务、路由和实际适配器。会话、公开投影、能力调用信封、审批、事件和 AI 传输由 DSL 描述。新增业务动作修改所属模块的能力定义，复用 Gateway，避免为每个动作添加 Method。
+- 已有专用入口与通用能力并存时，核对各自的输入、权限、幂等、审计及事件。历史路径不作为新增绕行的依据，删除前先核对消费者。
 
 ## 能力与 AI 契约
 
 - capability 服务的 `CapabilityContract`、`CapabilityResult`、`CapabilityInvocation`、`CapabilityApproval`、`CapabilityEvent` 是平台公开契约；字段改名或状态枚举变化属于兼容性变更，必须同步生成 SDK、前端与测试。
-- `CapabilityResult.status` 表达业务结果（succeeded/failed/awaiting_approval），请求级拒绝仍用 HTTP 4xx + IAMProblem；不要把两者混用。
-- `input`/`result`/`arguments` 一律是 `Any` 的脱敏投影；不得把完整审批正文放进契约。
+- `CapabilityResult.status` 的取值以 [DSL](capability.go) 为准。区分 requested、executing、awaiting_approval、succeeded、failed 与 cancelled。请求级拒绝与成功传输中的失败结果均保留[可公开原因](../../docs/development-rules.md#错误契约与验收)。
+- `Any` 只表达传输形状。执行输入按能力 Schema 和授权校验，调用历史与审批参数仅返回脱敏投影。公开目录的 `permission` 取 `Authority()`，见[权限语义](../../docs/decisions/019-capability-permissions.md)。
 - ai 服务只包含任务入口与执行记录；能力目录、审批、事件属于 capability 服务，禁止在 ai 服务里复制。

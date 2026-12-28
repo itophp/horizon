@@ -6,6 +6,7 @@ import { runHorizon } from "./horizon-cli.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const roots = [
+  "deployment/generated",
   "docs/generated/workflows",
   "docs/generated/runtime",
   "foundation/gen",

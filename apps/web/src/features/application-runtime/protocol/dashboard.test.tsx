@@ -45,7 +45,8 @@ const applications = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
 ) as RuntimeApplicationV2[];
 const dashboard = applications.find(({ id }) => id === "analytics");
-if (!dashboard) throw new Error("Missing analytics deployment definition");
+if (!dashboard?.protocol)
+  throw new Error("Missing analytics deployment definition");
 const navigation = runtimeNavigationFixture([dashboard]);
 
 const data = {
@@ -120,7 +121,7 @@ it("renders the retained dashboard definition and keeps authorized indicators ac
     "aria-selected",
     "true",
   );
-  const activeAccounts = screen.getByRole("heading", {
+  const activeAccounts = await screen.findByRole("heading", {
     name: "Active accounts",
   });
   expect(activeAccounts).toBeVisible();
@@ -191,7 +192,9 @@ it("shows the department count, footer link, pie, icon navigation and access mod
   );
   mount("/analytics");
   await screen.findByText("6 departments");
-  const bars = screen.getByRole("list", { name: "People by department" });
+  const bars = await screen.findByRole("list", {
+    name: "People by department",
+  });
   const departments = screen.getByRole("link", {
     name: "Department management",
   });
@@ -202,7 +205,7 @@ it("shows the department count, footer link, pie, icon navigation and access mod
   const organization = screen.getByRole("link", {
     name: /Organization structure/,
   });
-  const pie = screen.getByRole("figure", {
+  const pie = await screen.findByRole("figure", {
     name: "Department membership share",
   });
   expect(within(pie).getByText("1 · 100%")).toBeVisible();

@@ -18,13 +18,25 @@ import {
 import { useSession } from "@/features/identity/auth";
 import type { CandidateGroup } from "./installations";
 
+const lifecycle = {
+  check: "application.runtime.installation.check",
+  setVersionPolicy: "application.runtime.installation.setVersionPolicy",
+  install: "application.runtime.installation.install",
+  upgrade: "application.runtime.installation.upgrade",
+  rollback: "application.runtime.installation.rollback",
+  enable: "application.runtime.installation.enable",
+  disable: "application.runtime.installation.disable",
+  uninstall: "application.runtime.installation.uninstall",
+  "application.enable": "application.runtime.application.enable",
+  "application.disable": "application.runtime.application.disable",
+} as const;
+
 export type InstallationChoice = {
   pluginId: string;
   version?: string;
   versionPolicy?: "latest" | "fixed";
   installation?: RuntimeInstallation;
-  action: string;
-  capability: string;
+  action: keyof typeof lifecycle;
   affected: string;
   applicationId?: string;
 };
@@ -44,18 +56,17 @@ export function InstallationActions({
   if (latest?.base || (!latest && !state?.tenantCreated)) return null;
   const actions: ComponentProps<typeof RowActions>["actions"] = [];
   function offer(
-    action: string,
+    action: keyof typeof lifecycle,
     target: Pick<
       InstallationChoice,
       "version" | "versionPolicy" | "applicationId"
     > = {},
   ) {
     const { applicationId, versionPolicy } = target;
-    const capability = applicationId
-      ? `application.runtime.application.${action}`
-      : `application.runtime.installation.${action}`;
-    if (!permissions.includes(capability)) return;
-    const name = t(`installationActions.${versionPolicy ?? action}`);
+    if (!permissions.includes(lifecycle[action])) return;
+    const name = t(
+      `installationActions.${versionPolicy ?? action.replace("application.", "")}`,
+    );
     const Icon =
       versionPolicy === "latest"
         ? RefreshCw
@@ -69,7 +80,6 @@ export function InstallationActions({
       onClick: () =>
         onChoose({
           action,
-          capability,
           pluginId,
           installation,
           ...target,
@@ -108,7 +118,7 @@ export function InstallationActions({
         offer("rollback", { version: installation.previousVersion });
     }
     if (state && (currentAvailable || !latest))
-      offer(state.enabled ? "disable" : "enable", {
+      offer(state.enabled ? "application.disable" : "application.enable", {
         applicationId: state.applicationId,
       });
   } else if (latest) offer("install", { version: latest.version });
@@ -171,13 +181,13 @@ export function InstallationDialog({
       };
       if (action === "check") {
         const report = runtimeCompatibilityReportSchema.parse(
-          await runtimeRead(choice.capability, input),
+          await runtimeRead(lifecycle.check, input),
         );
         setIssues(report.issues.length ? report.issues : ["compatible"]);
         return;
       }
       const result = await runtimeExecute(
-        choice.capability,
+        lifecycle[action],
         "1.0.0",
         input,
         idempotencyKey,
@@ -202,7 +212,9 @@ export function InstallationDialog({
       onOpenChange={(open) => {
         if (!open && !pending) onClose();
       }}
-      title={t(`installationActions.${versionPolicy ?? action}`)}
+      title={t(
+        `installationActions.${versionPolicy ?? action.replace("application.", "")}`,
+      )}
       description={description}
     >
       <p>{choice.affected}</p>

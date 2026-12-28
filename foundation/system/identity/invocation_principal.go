@@ -1,6 +1,21 @@
 package identity
 
-import "context"
+import (
+	"context"
+
+	genidentity "horizon/foundation/gen/identity"
+	"horizon/internal/repository/dbgen"
+)
+
+// IAMSession joins the current active human subject and its tenant placement.
+// Machine grants and organizational profile data never belong to a session.
+func sessionAccount(row dbgen.IAMSessionRow) *genidentity.AccountRecord {
+	return &genidentity.AccountRecord{
+		ID: row.AccountID, Username: row.Username, FullName: row.Username, Status: row.Status, IsAdmin: row.IsAdmin,
+		CreatedAt: timeValue(row.CreatedAt), LastLogin: timeValue(row.LastLogin),
+		RoleIds: []int64{}, Overrides: []*genidentity.PermissionGrant{}, Memberships: []*genidentity.DepartmentMembership{},
+	}
+}
 
 // PrincipalForSessionInvocation rebuilds formal and unexpired session-scoped
 // temporary authority from storage. Temporary grants remain separate from the
@@ -11,7 +26,7 @@ func (s *Service) PrincipalForSessionInvocation(ctx context.Context, current *Pr
 		session.IdentityBindingID.String() != current.IdentityBindingID || !CSRFMatches(current, session.CsrfToken) {
 		return nil, problem("unauthenticated")
 	}
-	principal, err := s.PrincipalForBoundTask(ctx, current.TenantID, current.Account.ID, current.IdentityBindingID)
+	principal, err := s.newWorkPrincipal(ctx, sessionAccount(session), session.TenantID, session.PrincipalID, session.LoginAccountID, session.MembershipID, session.IdentityBindingID)
 	if err != nil {
 		return nil, err
 	}

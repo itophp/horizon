@@ -34,10 +34,11 @@ type Engine struct {
 	cache         map[string]compose.Runnable[map[string]any, map[string]any]
 	// infos keeps the compiled graph of each definition for the read-only
 	// diagram view. It never feeds execution.
-	infos        map[string]*compose.GraphInfo
-	AgentModel   ModelFactory
-	Observations ObservationSink
-	err          error
+	infos           map[string]*compose.GraphInfo
+	AgentModel      ModelFactory
+	Observations    ObservationSink
+	AuthorizeDesign func(context.Context, *dbgen.Queries, *identity.Principal, string, contracts.Input) error
+	err             error
 }
 
 func New(core *governance.Core, definitions []Definition) *Engine {
@@ -202,6 +203,15 @@ func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, kin
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return contracts.Output{}, err
 	}
+	if target := spec.RuntimeDesignTarget(d); target != "" {
+		if kind != runStandalone || meta.Capability+"@"+meta.Version != workflowRun ||
+			meta.Origin != contracts.OriginHumanUI || !humanDesigner(p) || e.AuthorizeDesign == nil {
+			return contracts.Output{}, contracts.Problem("forbidden")
+		}
+		if err := e.AuthorizeDesign(ctx, q, p, target, args); err != nil {
+			return contracts.Output{}, err
+		}
+	}
 	row, err := q.AICreateRun(ctx, dbgen.AICreateRunParams{
 		TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID,
 		Agent: "orchestration", InstructionVersion: d.Hash(), Question: name, TraceID: meta.CorrelationID,
@@ -290,7 +300,7 @@ func (e *Engine) Query(ctx context.Context, in contracts.Input) (contracts.Outpu
 		return contracts.Output{}, err
 	}
 	row, err := dbgen.New(e.Core.Pool).AIGetRun(ctx, dbgen.AIGetRunParams{TenantID: p.TenantID, AccountID: p.Account.ID, ID: id})
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && (row.Agent != "orchestration" || row.IdentityBindingID != p.IdentityBindingID) {
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && (row.Origin != string(contracts.OriginWorkflow) || row.Agent != "orchestration" || row.IdentityBindingID != p.IdentityBindingID) {
 		return contracts.Output{}, contracts.Problem("not_found")
 	}
 	if err != nil {

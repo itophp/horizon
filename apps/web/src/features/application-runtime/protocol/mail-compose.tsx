@@ -1,396 +1,137 @@
-import { FieldError } from "@/components/ui/field";
-import { Spinner } from "@/components/ui/spinner";
-import { FormChoiceSelect } from "@/components/shared/form-choice-select";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useContext, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Controller, useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Paperclip, Send, X } from "lucide-react";
+import { Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
+import { MailComposeForm } from "@/components/shared/mail/compose-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormField } from "@/components/shared/form-field";
 import { ApiError } from "@/api/client/request";
-import { EditorDialog, ErrorBanner } from "@/features/identity/shared";
+import { mailAttachmentUpload, type MailboxOption } from "@/lib/capabilities";
 import {
-  filesUpload,
-  type MailAddress,
-  type Mailbox,
-} from "@/lib/capabilities";
-import type { ComponentRendererProps } from "./component-registry";
+  PresentationPermissions,
+  type ComponentRendererProps,
+} from "./component-registry";
 import { useAIFormAdoption } from "./ai-feedback";
 import { MailComposeAssistant } from "./mail-compose-assistant";
-import { MailHtmlEditor } from "./mail-html-editor";
-
-const composeSchema = z.object({
-  mailboxId: z.number().int().positive(),
-  to: z
-    .string()
-    .trim()
-    .min(3, {
-      error: (issue) => (issue.input === "" ? "required" : "recipientLength"),
-    }),
-  cc: z.string(),
-  subject: z.string().trim().min(1, "required"),
-  html: z.string().min(1, "required").max(100000, "bodyLimit"),
-});
-type ComposeForm = z.infer<typeof composeSchema>;
-type ComposeAttachment = { fileId: number; filename: string };
-
-function parseAddresses(value: string): MailAddress[] {
-  return value
-    .split(/[,;]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .map((address) => ({ address }));
-}
-
-function quoteMarkup(value: string) {
-  if (!value.trim()) return "";
-  const text = value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replace(/\r?\n/g, "<br>");
-  return `<blockquote>${text}</blockquote>`;
-}
-
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string")
-        resolve(reader.result.split(",")[1] ?? "");
-      else reject(new Error("file_unavailable"));
-    };
-    reader.onerror = () => reject(new Error("file_unavailable"));
-    reader.readAsDataURL(file);
-  });
-}
+import { MailboxPicker } from "./mail-mailbox-picker";
+import type { MailPreset } from "./mail-reply";
 
 export function ComposePanel({
   data,
+  preset,
   readOnly,
   events,
   emit,
-}: ComponentRendererProps) {
+}: ComponentRendererProps & { preset: MailPreset }) {
   const { t } = useTranslation("mail");
   const location = useLocation();
   const navigate = useNavigate();
-  const bodyLabel = useId();
-  const [draftKey, setDraftKey] = useState<{ payload: string; key: string }>();
-  const preset = (location.state ?? {}) as {
-    to?: string;
-    cc?: string;
-    subject?: string;
-    quote?: string;
-    returnTo?: "/mail" | "/mail/sent";
-    attachments?: ComposeAttachment[];
-  };
-  const activeMailboxes = useMemo(() => {
-    return ((data as { items: Mailbox[] } | null)?.items ?? []).filter(
-      (item) => item.status === "active",
-    );
-  }, [data]);
-  const defaultMailbox =
-    activeMailboxes.find((item) => item.defaultSend) ?? activeMailboxes[0];
-  const form = useForm<ComposeForm>({
-    resolver: zodResolver(composeSchema),
-    defaultValues: {
-      mailboxId: defaultMailbox?.id ?? 0,
-      to: preset.to ?? "",
-      cc: preset.cc ?? "",
-      subject: preset.subject ?? "",
-      html: quoteMarkup(preset.quote ?? ""),
-    },
-  });
-  const [to, cc, subject, html] = useWatch({
-    control: form.control,
-    name: ["to", "cc", "subject", "html"],
-  });
-  const aiAdoption = useAIFormAdoption();
-  const [insertion, setInsertion] = useState<{
-    text: string;
-    onApplied: (value: string) => void;
-  }>();
-  const [error, setError] = useState<unknown>();
-  const [attachments, setAttachments] = useState<ComposeAttachment[]>(
-    preset.attachments ?? [],
+  const permissions = useContext(PresentationPermissions);
+  const mailboxes = (data as { items: MailboxOption[] } | null)?.items ?? [];
+  const senders = mailboxes.filter(
+    (item) => item.status === "active" && item.canSend,
   );
-  const [uploading, setUploading] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  useEffect(() => {
-    const current = form.getValues("mailboxId");
-    if (!activeMailboxes.some((mailbox) => mailbox.id === current))
-      form.setValue("mailboxId", defaultMailbox?.id ?? 0);
-  }, [activeMailboxes, defaultMailbox, form]);
-  const { errors, isSubmitting, isDirty } = form.formState;
-  const leave = () =>
-    navigate(preset.returnTo === "/mail/sent" ? "/mail/sent" : "/mail");
-  const submit = form.handleSubmit(async (values) => {
-    if (readOnly || uploading) return;
-    setError(undefined);
-    const payload = {
-      mailboxId: values.mailboxId,
-      to: parseAddresses(values.to),
-      cc: parseAddresses(values.cc),
-      subject: values.subject,
-      html: values.html,
-      fileIds: attachments.map((attachment) => attachment.fileId),
-    };
-    const serialized = JSON.stringify(payload);
-    const clientKey =
-      draftKey?.payload === serialized ? draftKey.key : crypto.randomUUID();
-    if (draftKey?.key !== clientKey)
-      setDraftKey({ payload: serialized, key: clientKey });
-    let submissionId: string | undefined;
-    const sent = await emit(
-      "submit",
-      { ...payload, clientKey },
-      {
-        ephemeral: true,
-        onResult: (_data, reference) => {
-          submissionId = reference?.invocationId;
-        },
-        onError: (code, cause) => setError(cause ?? new ApiError(code, 400)),
-      },
+  const personal = senders.filter((item) => !item.shared);
+  const requested = new URLSearchParams(location.search).get("mailboxId");
+  const defaultMailbox =
+    personal.find((item) => item.defaultSend) ?? personal[0];
+  const initialSender =
+    preset.mailboxId ??
+    (requested ? Number(requested) : (defaultMailbox?.id ?? 0));
+  const aiAdoption = useAIFormAdoption();
+  const [queued, setQueued] = useState<number>();
+  const canList = permissions.includes("mail.message.list");
+  const canUpload =
+    permissions.includes("mail.attachment.upload") &&
+    permissions.includes("file.upload");
+  const leave = () => {
+    const back = preset.returnTo === "/mail/sent" ? "/mail/sent" : "/mail";
+    navigate(
+      canList
+        ? back +
+            (preset.mailboxId
+              ? "?mailboxId=" + preset.mailboxId
+              : location.search)
+        : "/",
     );
-    if (sent) {
-      aiAdoption.saved(submissionId, { ...values, body: values.html });
-      await emit("sent");
-    }
-  });
-  return (
-    <form
-      className="entity-form grid w-full max-w-5xl gap-4 rounded-xl border border-border bg-card p-4 sm:p-6"
-      onSubmit={submit}
-      noValidate
-    >
-      {!readOnly && events?.includes("suggest-draft") && (
-        <MailComposeAssistant
-          emit={emit}
-          disabled={isSubmitting}
-          values={{ to, cc, subject }}
-          html={html}
-          getValue={(field) => form.getValues(field)}
-          getHTML={() => form.getValues("html")}
-          setValue={(field, value) =>
-            form.setValue(field, value, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-          insertBody={(text) =>
-            setInsertion({
-              text,
-              onApplied: (value) =>
-                aiAdoption.recordAppliedValue("body", value),
-            })
-          }
-          onApplied={aiAdoption.add}
-        />
-      )}
-      <fieldset disabled={readOnly || isSubmitting}>
-        <div className="mail-compose-fields">
-          <FormField label={t("compose.from")} wide>
-            <FormChoiceSelect
-              className="w-full"
-              control={form.control}
-              name="mailboxId"
-              asNumber
-              disabled={readOnly || isSubmitting}
-              options={[
-                ...(!defaultMailbox
-                  ? [{ value: "0", label: t("compose.noMailbox") }]
-                  : []),
-                ...activeMailboxes.map((mailbox) => ({
-                  value: String(mailbox.id),
-                  label: mailbox.emailAddress,
-                })),
-              ]}
-            />
-          </FormField>
-          <FormField label={t("compose.to")} error={errors.to?.message}>
-            <Input {...form.register("to")} />
-          </FormField>
-          <FormField label={t("compose.cc")} error={errors.cc?.message}>
-            <Input {...form.register("cc")} />
-          </FormField>
-          <FormField
-            label={t("compose.subject")}
-            error={errors.subject?.message}
-            wide
-          >
-            <Input {...form.register("subject")} />
-          </FormField>
-          <div className="editor-field field-wide">
-            <span id={bodyLabel}>{t("compose.body")}</span>
-            <Controller
-              name="html"
-              control={form.control}
-              render={({ field }) => (
-                <MailHtmlEditor
-                  quote={preset.quote ?? ""}
-                  html={field.value}
-                  insertion={insertion}
-                  readOnly={readOnly || isSubmitting}
-                  labelledBy={bodyLabel}
-                  errorId={errors.html ? `${bodyLabel}-error` : undefined}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              )}
-            />
-            {errors.html && (
-              <FieldError className="field-error" id={`${bodyLabel}-error`}>
-                {t(
-                  errors.html.message === "bodyLimit"
-                    ? "compose.bodyLimit"
-                    : "compose.bodyRequired",
-                )}
-              </FieldError>
-            )}
-          </div>
-        </div>
-      </fieldset>
-      {attachments.length > 0 && (
-        <ul className="grid gap-2">
-          {attachments.map((attachment) => (
-            <li
-              key={attachment.fileId}
-              className="flex min-w-0 items-center justify-between gap-2 text-sm"
-            >
-              <span className="break-all">{attachment.filename}</span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={readOnly || isSubmitting}
-                onClick={() =>
-                  setAttachments((current) =>
-                    current.filter((item) => item.fileId !== attachment.fileId),
-                  )
-                }
-              >
-                <X />
-                {t("compose.removeAttachment")}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {error !== undefined && <ErrorBanner error={error} />}
-      <div className="mail-compose-actions">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="submit"
-            disabled={readOnly || isSubmitting || uploading || !defaultMailbox}
-          >
-            {isSubmitting ? (
-              <Spinner
-                aria-hidden
-                className="animate-spin motion-reduce:animate-none"
-              />
-            ) : (
-              <Send />
-            )}
-            {t("compose.send")}
-          </Button>
-          <label className="mail-attachment-picker">
-            {uploading ? (
-              <Spinner aria-hidden className="size-4 animate-spin" />
-            ) : (
-              <Paperclip className="size-4" />
-            )}
-            <span>{t("compose.attachments")}</span>
-            <Input
-              className="sr-only"
-              type="file"
-              multiple
-              disabled={
-                readOnly ||
-                isSubmitting ||
-                uploading ||
-                attachments.length >= 20
-              }
-              onChange={async (event) => {
-                const files = Array.from(event.target.files ?? []).slice(
-                  0,
-                  20 - attachments.length,
-                );
-                event.target.value = "";
-                if (!files.length) return;
-                setUploading(true);
-                setError(undefined);
-                try {
-                  const uploaded = await Promise.all(
-                    files.map(async (file) => ({
-                      file,
-                      response: await filesUpload({
-                        name: file.name,
-                        purpose: "mail_attachment",
-                        content: await readBase64(file),
-                      }),
-                    })),
-                  );
-                  setAttachments((current) => [
-                    ...current,
-                    ...uploaded.map((item) => ({
-                      fileId: item.response.data.id,
-                      filename: item.response.data.name,
-                    })),
-                  ]);
-                } catch (error) {
-                  setError(error);
-                } finally {
-                  setUploading(false);
-                }
-              }}
-            />
-          </label>
-        </div>
+  };
+  if (queued)
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p role="status">{t("shared.queued")}</p>
         <Button
           type="button"
-          variant="outline"
-          disabled={isSubmitting || uploading}
-          onClick={() => {
-            if (
-              isDirty ||
-              attachments.length !== (preset.attachments?.length ?? 0)
-            )
-              setConfirmDiscard(true);
-            else void leave();
-          }}
+          onClick={() =>
+            navigate("/mail/compose?mailboxId=" + queued, { replace: true })
+          }
         >
-          <X />
-          {t("compose.cancel")}
+          <Send />
+          {t("compose.title")}
         </Button>
       </div>
-      <EditorDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title={t("compose.discardTitle")}
-        description={t("compose.discardHelp")}
-      >
-        <div className="flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setConfirmDiscard(false)}
-          >
-            <X />
-            {t("compose.keepEditing")}
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => void leave()}
-          >
-            <X />
-            {t("compose.discard")}
-          </Button>
-        </div>
-      </EditorDialog>
-    </form>
+    );
+  return (
+    <MailComposeForm
+      readOnly={readOnly}
+      preset={preset}
+      senders={senders}
+      initialSender={initialSender}
+      leave={leave}
+      upload={canUpload ? mailAttachmentUpload : undefined}
+      senderField={(field) => (
+        <MailboxPicker {...field} folder="compose" mailboxes={mailboxes} />
+      )}
+      assistant={
+        events?.includes("suggest-draft")
+          ? ({ form, values, html, insertBody }) => (
+              <MailComposeAssistant
+                emit={emit}
+                disabled={form.formState.isSubmitting}
+                values={values}
+                html={html}
+                getValue={(field) => form.getValues(field)}
+                getHTML={() => form.getValues("html")}
+                setValue={(field, value) =>
+                  form.setValue(field, value, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                insertBody={(text) =>
+                  insertBody(text, (value) =>
+                    aiAdoption.recordAppliedValue("body", value),
+                  )
+                }
+                onApplied={aiAdoption.add}
+              />
+            )
+          : undefined
+      }
+      send={async (payload, sender, values) => {
+        let submissionId: string | undefined;
+        let failure: ApiError | undefined;
+        const sent = await emit("submit", payload, {
+          ephemeral: true,
+          refreshProviders: (capability, input) =>
+            (capability === "mail.delivery.list" ||
+              (capability === "mail.message.list" &&
+                input.folder === "sent")) &&
+            (input.mailboxId
+              ? Number(input.mailboxId) === sender.id
+              : !sender.shared),
+          onResult: (_data, reference) => {
+            submissionId = reference?.invocationId;
+          },
+          onError: (code, cause) => {
+            failure = cause ?? new ApiError(code, 400);
+          },
+        });
+        if (!sent) throw failure ?? new ApiError("unavailable", 503);
+        if (!sender.shared)
+          aiAdoption.saved(submissionId, { ...values, body: values.html });
+        if (!canList) setQueued(sender.id);
+        else if (sender.shared) navigate("/mail/sent?mailboxId=" + sender.id);
+        else await emit("sent");
+      }}
+    />
   );
 }

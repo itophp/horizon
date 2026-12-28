@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter } from "react-router";
@@ -16,6 +16,73 @@ vi.mock("@/lib/capabilities", async (original) => ({
 vi.mock("@/features/identity/auth", () => ({
   useSession: () => ({ tenantId: "tenant", account: { id: 1 } }),
 }));
+
+it("keeps the focused filter mounted and replaces results with placeholders until the scoped read completes", async () => {
+  await changeLanguage("en", false);
+  let finish!: () => void;
+  const pending = new Promise<{ items: [] }>((resolve) => {
+    finish = () => resolve({ items: [] });
+  });
+  api.read.mockResolvedValueOnce({ items: [] }).mockReturnValueOnce(pending);
+  const user = userEvent.setup();
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/ai?view=components"]}>
+        <ComponentObservations />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("No matching runs.");
+  const input = screen.getByRole("textbox", { name: "Application ID" });
+  await user.type(input, "projects{Enter}");
+  expect(await screen.findByRole("status")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Application ID" })).toBe(input);
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue("projects");
+  expect(api.read).toHaveBeenLastCalledWith(
+    "application.runtime.ai.observations.list",
+    { applicationId: "projects" },
+    expect.any(AbortSignal),
+  );
+  expect(screen.queryByText("No matching runs.")).toBeNull();
+  expect(screen.queryByText(/Recent runs/)).toBeNull();
+  expect(
+    container.querySelectorAll('[data-slot="skeleton"]').length,
+  ).toBeGreaterThan(1);
+  finish();
+  expect(await screen.findByText("No matching runs.")).toBeVisible();
+});
+
+it("retains the current statistics only for a transient error and clears them after permission denial", async () => {
+  await changeLanguage("en", false);
+  api.read
+    .mockResolvedValueOnce({ items: [] })
+    .mockRejectedValueOnce(new ApiError("internal", 500))
+    .mockRejectedValueOnce(new ApiError("forbidden", 403))
+    .mockRejectedValueOnce(new ApiError("internal", 500));
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <ComponentObservations />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByText(/Recent runs/);
+  const refresh = () =>
+    act(async () => {
+      await client.invalidateQueries();
+    });
+  await refresh();
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByText(/Recent runs/)).toBeVisible();
+  await refresh();
+  await waitFor(() => expect(screen.queryByText(/Recent runs/)).toBeNull());
+  expect(screen.getByRole("alert")).toBeVisible();
+  await refresh();
+  await screen.findByRole("alert");
+  expect(screen.queryByText(/Recent runs/)).toBeNull();
+});
 
 it("shows a load error without zero totals, then shows the empty state after retry succeeds", async () => {
   await changeLanguage("en");

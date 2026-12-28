@@ -28,7 +28,7 @@ func confirmation(kind, title, help, argument, field, capability string) ar.Node
 	}
 	spec.Content = &ar.LayoutSpec{
 		ID: kind + "-confirmation", Kind: "grid",
-		Props:    ar.LayoutProps{ClassName: "form-actions", Gap: "8px"},
+		Props:    ar.LayoutProps{Columns: "repeat(2,max-content)", Gap: "8px"},
 		Children: []ar.Node{close, confirm},
 	}
 	return dialog
@@ -36,6 +36,8 @@ func confirmation(kind, title, help, argument, field, capability string) ar.Node
 
 func mailManagementHeading(backID, title string, actions ...ar.Node) ar.Node {
 	back := pageLink(backID, "/mail", "mail:backToMail", "arrow-left", "ghost", false)
+	canRead := permission("mail.message.list")
+	component(back).Visible = &canRead
 	back.Layout.Props.Justify = "start"
 	labelGroup := ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
 		ID: "mail-management-title", Kind: "grid",
@@ -76,8 +78,8 @@ func deliveriesPage(source string) ar.PageV3 {
 	allowed := permission("mail.delivery.cancel")
 	component(dialog).Visible = &allowed
 	return page(deliveriesPageID, "/mail/deliveries", "mail:deliveries.title", "mail.delivery.list",
-		[]ar.DataSpec{{ID: "deliveries", Provider: source}, {ID: dialogState}},
-		mailManagementHeading("mail-delivery-back", "mail:deliveries.title"), table, dialog)
+		[]ar.DataSpec{{ID: "deliveries", Provider: source}, {ID: dialogState}, {ID: "_mailboxes", Provider: "mail.mailboxes"}},
+		mailManagementHeading("mail-delivery-back", "mail:deliveries.title"), mailboxSwitcher("deliveries"), table, dialog)
 }
 
 func mailboxPage(source string) ar.PageV3 {
@@ -123,6 +125,8 @@ func mailboxPage(source string) ar.PageV3 {
 
 	connect := actionButton("mail-connect", "mail:mailbox.connect", "plus", "default",
 		openDialog("action", "connect", ar.Literal("null")))
+	canConnect := permission("mail.mailbox.onboard")
+	component(connect).Visible = &canConnect
 	connect.Layout.Props.ColumnSpan = new(12)
 	connect.Layout.Props.Justify = "end"
 	feedback := node("mail-feedback", "text", "", props{"role": "status"})
@@ -182,7 +186,7 @@ func mailboxForms() ar.Node {
 }
 
 func messageDetailPage(source, mailboxSource string) ar.PageV3 {
-	optional := permission("mail.mailbox.list")
+	optional := permission("mail.message.send")
 	return page(detailPageID, "/mail/:id", "mail:message.title", "mail.message.get",
 		[]ar.DataSpec{{ID: "message", Provider: source}, {ID: "_mailboxes", Provider: mailboxSource, EnabledWhen: &optional, NonBlocking: true}},
 		node("mail-message-content", "mail-message-content", "$message", props{},

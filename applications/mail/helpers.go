@@ -24,7 +24,7 @@ func requireSystem(ctx context.Context) (*identity.Principal, error) {
 		return nil, err
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || meta.Origin != contracts.OriginEvent || p.Account.ID != 0 || !p.Can("mail.inbox.sync") {
+	if !ok || meta.Origin != contracts.OriginEvent || p.Account.ID != 0 || !p.Can(meta.Capability) {
 		return nil, contracts.Problem("forbidden")
 	}
 	return p, nil

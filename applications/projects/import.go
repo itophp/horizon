@@ -39,6 +39,7 @@ func (m *Module) importEntries() []registry.Entry {
 	}, "rows")
 
 	extract := readBase("project.import.extract", "Extract project rows from Excel", "Extract editable project drafts from a selected workbook sheet.", "project")
+	extract.Discovery = contracts.Discovery{Keywords: []string{"提取项目草稿", "识别项目表格", "预览导入项目"}}
 	extract.Permission = AdminPermission
 	extract.Layer = contracts.LayerOrchestration
 	extract.Kind = contracts.KindExternal

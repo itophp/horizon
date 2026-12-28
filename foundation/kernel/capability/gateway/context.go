@@ -9,6 +9,10 @@ type invocationKey struct{}
 
 // InvocationContext is injected by Gateway, never decoded from business input.
 type InvocationContext struct {
+	// The immediate, versioned caller and inherited model boundary are
+	// populated from the executing context, never from the request.
+	ParentCapability string
+	ModelContext     bool
 	ExecutionBinding contracts.ExecutionBinding
 	Runtime          *contracts.RuntimeReference
 	CausationID      string
@@ -28,6 +32,10 @@ func CurrentInvocation(ctx context.Context) (InvocationContext, bool) {
 }
 
 func withInvocation(ctx context.Context, meta InvocationContext) context.Context {
+	if parent, ok := CurrentInvocation(ctx); ok {
+		meta.ParentCapability = parent.Capability + "@" + parent.Version
+	}
+	meta.ModelContext = modelContext(ctx)
 	return context.WithValue(ctx, invocationKey{}, meta)
 }
 

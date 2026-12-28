@@ -112,8 +112,11 @@ func testWorkbenchPublishedAgentWrites(t *testing.T, allTools bool) {
 	const originalInstruction = "Use the original Agent configuration."
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
-			Messages []struct{ Role, Content string }
-			Tools    []struct{ Function struct{ Name string } }
+			Messages []struct {
+				Role, Content string
+				ToolCallID    string `json:"tool_call_id"`
+			}
+			Tools []struct{ Function struct{ Name string } }
 		}
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Error(err)
@@ -124,13 +127,29 @@ func testWorkbenchPublishedAgentWrites(t *testing.T, allTools bool) {
 		for _, item := range request.Tools {
 			tools[item.Function.Name] = true
 		}
-		if !tools["identity_account_create"] || !tools["notification_send"] || tools["identity_account_delete"] {
+		if !tools["identity_account_create"] || tools["identity_account_delete"] {
 			t.Errorf("incorrect workbench write tools, got %v", tools)
 		}
-		if (allTools && !tools["identity_accounts_read"]) || (!allTools && len(tools) != 2) {
+		if (allTools && (!tools["identity_accounts_read"] || !tools["tool_search"] || len(tools) > 20)) || (!allTools && len(tools) != 2) {
 			t.Errorf("incorrect workbench tool scope, got %v", tools)
 		}
 		w.Header().Set("Content-Type", "application/json")
+		searched := false
+		for _, message := range request.Messages {
+			if message.ToolCallID == "find-notify" {
+				searched = true
+				if !strings.Contains(message.Content, "notification.send") {
+					t.Error("published Agent did not find its authorized write tool")
+				}
+			}
+		}
+		if allTools && !searched {
+			modelSearch(t, w, "find-notify", "notification.send")
+			return
+		}
+		if !tools["notification_send"] {
+			t.Errorf("workbench tool missing after discovery: %v", tools)
+		}
 		for _, message := range request.Messages {
 			if strings.Contains(message.Content, password) {
 				t.Error("secure form password reached the model")
@@ -147,7 +166,7 @@ func testWorkbenchPublishedAgentWrites(t *testing.T, allTools bool) {
 				fmt.Fprint(w, `{"id":"done","choices":[{"index":0,"message":{"role":"assistant","content":"Account created."},"finish_reason":"stop"}]}`)
 				return
 			}
-			if message.Role == "tool" {
+			if message.Role == "tool" && message.ToolCallID != "find-notify" {
 				if !strings.Contains(message.Content, "secure_input_pending") {
 					t.Errorf("expected pending secure input, got %s", message.Content)
 				}

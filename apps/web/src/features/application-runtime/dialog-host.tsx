@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { EditorDialog } from "@/features/identity/shared";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import {
   Sheet,
   SheetContent,

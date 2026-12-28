@@ -11,7 +11,7 @@ import { settingsEffective, settingsPreferences } from "@/lib/capabilities";
 import type { ConfigEntry } from "@/api/generated/models";
 import { useAuth } from "@/features/identity/auth";
 import { changeLanguage } from "@/i18n";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { useTheme } from "@/app/providers/theme";
 export const governanceKey = "governance";
 const RuntimeContext = createContext<ConfigEntry[]>([]);
@@ -61,7 +61,8 @@ export function RuntimeProvider({ children }: PropsWithChildren) {
     },
     enabled: !!profile,
     staleTime: 30000,
-    refetchInterval: 30000,
+    refetchOnWindowFocus: "always",
+    refetchInterval: 60_000,
     retry: false,
   });
   const entries = query.data?.status === 200 ? query.data.data.entries : [];

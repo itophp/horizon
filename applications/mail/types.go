@@ -1,6 +1,7 @@
 package mail
 
 type OnboardInput struct {
+	Mode string `json:"mode"`
 	ReceiveInput
 	Name         string `json:"name"`
 	EmailAddress string `json:"emailAddress"`

@@ -70,9 +70,11 @@ export function serverSettings(mailbox: Mailbox | undefined) {
 export function MailConnectionFields({
   form,
   connecting,
+  mode,
 }: {
   form: UseFormReturn<z.infer<typeof mailboxSchema>>;
   connecting: boolean;
+  mode: "send" | "both";
 }) {
   const { t } = useTranslation("mail");
   const email = useWatch({ control: form.control, name: "emailAddress" });
@@ -169,123 +171,128 @@ export function MailConnectionFields({
           />
         </div>
       </fieldset>
-      <fieldset>
-        <legend className="mb-3 text-sm font-medium">
-          {t("mailbox.receiveSettings")}
-        </legend>
-        <div className="editor-grid">
-          <Controller
-            control={form.control}
-            name="receiveProtocol"
-            render={({ field, fieldState }) => (
-              <FormField
-                label={t("mailbox.receiveProtocol")}
-                error={fieldState.error?.message}
-                wide
-              >
-                <ChoiceSelect
-                  className="w-full"
-                  {...field}
-                  onChange={(value) => {
-                    const next = value === "imap" ? "imap" : "pop3";
-                    const previous = receiveServers[field.value];
-                    const currentHost = form.getValues("receiveHost");
-                    if (
-                      !currentHost ||
-                      currentHost === hostFor(email, previous.prefix)
-                    ) {
-                      form.setValue(
-                        "receiveHost",
-                        hostFor(email, receiveServers[next].prefix),
-                      );
-                    }
-                    if (
-                      form.getValues("receivePort") ===
-                      previous[form.getValues("receiveTls")]
-                    ) {
-                      form.setValue("receivePort", receiveServers[next].tls, {
-                        shouldValidate: true,
-                      });
-                    }
-                    form.setValue("receiveTls", "tls");
-                    field.onChange(next);
-                  }}
-                  options={[
-                    { value: "pop3", label: t("mailbox.popProtocol") },
-                    { value: "imap", label: t("mailbox.imapProtocol") },
-                  ]}
-                />
-              </FormField>
-            )}
-          />
-          <FormField
-            label={t(imap ? "mailbox.imapHost" : "mailbox.popHost")}
-            error={errors.receiveHost?.message}
-          >
-            <Input maxLength={253} {...registerSuggestedField("receiveHost")} />
-          </FormField>
-          <FormField
-            label={t(imap ? "mailbox.imapPort" : "mailbox.popPort")}
-            error={errors.receivePort?.message}
-          >
-            <Input
-              type="number"
-              min={1}
-              max={65535}
-              step={1}
-              {...form.register("receivePort", { valueAsNumber: true })}
-            />
-          </FormField>
-          <FormField
-            label={t(imap ? "mailbox.imapUsername" : "mailbox.popUsername")}
-            error={errors.receiveUsername?.message}
-          >
-            <Input
-              maxLength={200}
-              {...registerSuggestedField("receiveUsername")}
-            />
-          </FormField>
-          {imap ? (
+      {mode !== "send" && (
+        <fieldset>
+          <legend className="mb-3 text-sm font-medium">
+            {t("mailbox.receiveSettings")}
+          </legend>
+          <div className="editor-grid">
             <Controller
               control={form.control}
-              name="receiveTls"
+              name="receiveProtocol"
               render={({ field, fieldState }) => (
                 <FormField
-                  label={t("mailbox.imapEncryption")}
+                  label={t("mailbox.receiveProtocol")}
                   error={fieldState.error?.message}
+                  wide
                 >
                   <ChoiceSelect
                     className="w-full"
                     {...field}
                     onChange={(value) => {
-                      const mode = value === "starttls" ? "starttls" : "tls";
+                      const next = value === "imap" ? "imap" : "pop3";
+                      const previous = receiveServers[field.value];
+                      const currentHost = form.getValues("receiveHost");
                       if (
-                        form.getValues("receivePort") ===
-                        receiveServers.imap[field.value]
+                        !currentHost ||
+                        currentHost === hostFor(email, previous.prefix)
                       ) {
                         form.setValue(
-                          "receivePort",
-                          receiveServers.imap[mode],
-                          { shouldValidate: true },
+                          "receiveHost",
+                          hostFor(email, receiveServers[next].prefix),
                         );
                       }
-                      field.onChange(mode);
+                      if (
+                        form.getValues("receivePort") ===
+                        previous[form.getValues("receiveTls")]
+                      ) {
+                        form.setValue("receivePort", receiveServers[next].tls, {
+                          shouldValidate: true,
+                        });
+                      }
+                      form.setValue("receiveTls", "tls");
+                      field.onChange(next);
                     }}
                     options={[
-                      { value: "tls", label: t("mailbox.implicitTls") },
-                      { value: "starttls", label: t("mailbox.startTls") },
+                      { value: "pop3", label: t("mailbox.popProtocol") },
+                      { value: "imap", label: t("mailbox.imapProtocol") },
                     ]}
                   />
                 </FormField>
               )}
             />
-          ) : (
-            <FormField label={t("mailbox.popEncryption")}>
-              <Input value={t("mailbox.implicitTls")} readOnly />
+            <FormField
+              label={t(imap ? "mailbox.imapHost" : "mailbox.popHost")}
+              error={errors.receiveHost?.message}
+            >
+              <Input
+                maxLength={253}
+                {...registerSuggestedField("receiveHost")}
+              />
             </FormField>
-          )}
-        </div>
-      </fieldset>
+            <FormField
+              label={t(imap ? "mailbox.imapPort" : "mailbox.popPort")}
+              error={errors.receivePort?.message}
+            >
+              <Input
+                type="number"
+                min={1}
+                max={65535}
+                step={1}
+                {...form.register("receivePort", { valueAsNumber: true })}
+              />
+            </FormField>
+            <FormField
+              label={t(imap ? "mailbox.imapUsername" : "mailbox.popUsername")}
+              error={errors.receiveUsername?.message}
+            >
+              <Input
+                maxLength={200}
+                {...registerSuggestedField("receiveUsername")}
+              />
+            </FormField>
+            {imap ? (
+              <Controller
+                control={form.control}
+                name="receiveTls"
+                render={({ field, fieldState }) => (
+                  <FormField
+                    label={t("mailbox.imapEncryption")}
+                    error={fieldState.error?.message}
+                  >
+                    <ChoiceSelect
+                      className="w-full"
+                      {...field}
+                      onChange={(value) => {
+                        const mode = value === "starttls" ? "starttls" : "tls";
+                        if (
+                          form.getValues("receivePort") ===
+                          receiveServers.imap[field.value]
+                        ) {
+                          form.setValue(
+                            "receivePort",
+                            receiveServers.imap[mode],
+                            { shouldValidate: true },
+                          );
+                        }
+                        field.onChange(mode);
+                      }}
+                      options={[
+                        { value: "tls", label: t("mailbox.implicitTls") },
+                        { value: "starttls", label: t("mailbox.startTls") },
+                      ]}
+                    />
+                  </FormField>
+                )}
+              />
+            ) : (
+              <FormField label={t("mailbox.popEncryption")}>
+                <Input value={t("mailbox.implicitTls")} readOnly />
+              </FormField>
+            )}
+          </div>
+        </fieldset>
+      )}
     </>
   );
 }

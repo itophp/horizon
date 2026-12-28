@@ -3,7 +3,6 @@ package applicationruntime
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	ar "horizon/foundation/kernel/applicationruntime"
@@ -131,30 +130,8 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 					if version == current.Version {
 						return contracts.Problem("conflict")
 					}
-					source, baseDigest, e := m.registerDeploymentSnapshot(ctx, q, source)
-					if e != nil {
+					if e := m.ensureDeploymentVersion(ctx, q, p, source, current.Version); e != nil {
 						return e
-					}
-					source.ApplicationVersion = version
-					source, e = m.validateDefinition(ctx, q, p, source, p.Account.ID == 0)
-					if e != nil {
-						return e
-					}
-					// Rollback and subsequent re-upgrade can revisit an immutable .0.
-					prior, e := q.RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{TenantID: p.TenantID, ApplicationID: id, Version: version})
-					switch {
-					case errors.Is(e, pgx.ErrNoRows):
-						raw, e := json.Marshal(source)
-						if e != nil {
-							return e
-						}
-						if e = q.RuntimeDefinitionInsert(ctx, dbgen.RuntimeDefinitionInsertParams{TenantID: p.TenantID, ApplicationID: id, Version: version, ParentVersion: current.Version, BaseDigest: baseDigest, Definition: raw, Digest: contracts.Digest(contracts.Input{"definition": source}), Source: "deployment", CreatedBy: p.Account.ID}); e != nil {
-							return e
-						}
-					case e != nil:
-						return e
-					case prior.Source != "deployment" || prior.BaseDigest != baseDigest:
-						return contracts.Problem("conflict")
 					}
 				}
 				changed, e := q.RuntimeDefinitionPublish(ctx, dbgen.RuntimeDefinitionPublishParams{TenantID: p.TenantID, ApplicationID: id, Revision: head.Revision, PublishedVersion: version})
@@ -196,4 +173,50 @@ func (m *Module) lifecycleDefinitions(ctx context.Context, q *dbgen.Queries, p *
 		}
 	}
 	return nil
+}
+
+// A deployment revision is immutable. Provisioning stores the original
+// snapshot, while upgrades store the assembled, validated definition. Only
+// these two forms of the same deployment may be selected without a review.
+func (m *Module) ensureDeploymentVersion(ctx context.Context, q *dbgen.Queries, p *identity.Principal, source ar.ApplicationV2, parent string) error {
+	source, baseDigest, err := m.registerDeploymentSnapshot(ctx, q, source)
+	if err != nil {
+		return err
+	}
+	source.ApplicationVersion = source.Version + ".0"
+	originalDigest := deploymentDigest(source)
+	validated, err := m.validateDefinition(ctx, q, p, source, p.Account.ID == 0)
+	if err != nil {
+		return err
+	}
+	digest := deploymentDigest(validated)
+	existing, err := q.RuntimeDefinitionGet(ctx, dbgen.RuntimeDefinitionGetParams{
+		TenantID: p.TenantID, ApplicationID: source.ID, Version: source.ApplicationVersion,
+	})
+	if err == nil {
+		if existing.Source != "deployment" || existing.BaseDigest != baseDigest ||
+			(existing.Digest != originalDigest && existing.Digest != digest) {
+			return contracts.Problem("conflict")
+		}
+		saved, err := decodeDefinition(existing.Definition)
+		if err != nil {
+			return err
+		}
+		if deploymentDigest(saved) != existing.Digest {
+			return contracts.Problem("conflict")
+		}
+		return nil
+	}
+	if err != pgx.ErrNoRows {
+		return err
+	}
+	raw, err := json.Marshal(validated)
+	if err != nil {
+		return err
+	}
+	return q.RuntimeDefinitionInsert(ctx, dbgen.RuntimeDefinitionInsertParams{
+		TenantID: p.TenantID, ApplicationID: source.ID, Version: source.ApplicationVersion,
+		ParentVersion: parent, BaseDigest: baseDigest, Definition: raw, Digest: digest,
+		Source: "deployment", CreatedBy: p.Account.ID,
+	})
 }

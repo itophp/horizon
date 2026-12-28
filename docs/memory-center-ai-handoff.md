@@ -1,6 +1,6 @@
 # Memory Center Phase 1 + Phase 2：AI 交接
 
-更新时间：2026-11-05。此文档记录当前工作区快照，不代表阶段验收完成；继续工作前以代码、Git 状态和实际测试结果为准。需求来源为 [技术架构与开发规范](./AI-Native%20Memory%20Center%20技术架构与开发规范.md) 和本任务已确认的 Phase 1 + Phase 2 实施方案。开发前重新阅读根目录及目标目录的 `AGENTS.md` 和适用 Skill。
+更新时间：2026-11-05。此文档记录该日期的工作区快照，不代表阶段验收完成；继续工作前以代码、Git 状态和实际测试结果为准。需求来源为 [技术架构与开发规范](./AI-Native%20Memory%20Center%20技术架构与开发规范.md) 和本任务已确认的 Phase 1 + Phase 2 实施方案。开发前重新阅读根目录及目标目录的 `AGENTS.md` 和适用 Skill。
 
 ## 当前状态
 
@@ -11,7 +11,7 @@
 | 位置 | 内容 |
 | --- | --- |
 | `foundation/kernel/memory/event.go` | Canonical Event Envelope、Collector、事件类型及载荷白名单策略。 |
-| `deployment/database/init.sql`、`foundation/db/query/memory.sql` | 事件、消费进度、记忆、来源、关系、纠正、审计、保留策略，以及租户和范围约束查询。`dbgen` 由 sqlc 生成。 |
+| [部署 SQL 入口](database-conventions.md)、[memory.sql](../foundation/db/query/memory.sql) | 事件、消费进度、记忆、来源、关系、纠正、审计、保留策略，以及租户和范围约束查询。`dbgen` 由 sqlc 生成。 |
 | `foundation/system/memory/` | 能力注册、实体声明、消费器、观察队列、记忆管理、范围授权、保留策略和重放。 |
 | `foundation/runtime/app/capabilities.go`、`entities.go` | 模块及实体装配。 |
 | `foundation/runtime/transport/memory_observation.go`、`foundation/kernel/capability/gateway/observation.go`、`foundation/kernel/workflow/observation.go` | HTTP、Gateway 和 Workflow 观测接入。 |

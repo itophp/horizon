@@ -196,6 +196,59 @@ func (q *Queries) ExecutionCreateDraft(ctx context.Context, arg ExecutionCreateD
 	return version, err
 }
 
+const executionDefaultAndBinding = `-- name: ExecutionDefaultAndBinding :one
+SELECT p.tenant_id, p.plan_id, p.version, p.capability, p.capability_version, p.name, p.mode, p.implementation_ref, p.contract_hash, p.status, p.created_by, p.created_at, p.published_by, p.published_at, p.workflow_hash,COALESCE(b.revision,0)::bigint AS binding_revision,
+       COALESCE(b.plan_tenant_id,'')::text AS bound_tenant_id,
+       COALESCE(b.plan_id,'')::text AS bound_plan_id,
+       COALESCE(b.plan_version,0)::bigint AS bound_plan_version
+FROM cap_execution_plans p
+LEFT JOIN cap_execution_bindings b ON b.tenant_id=$1
+    AND b.capability=p.capability AND b.capability_version=p.capability_version
+WHERE p.tenant_id='' AND p.plan_id=$2 AND p.version=1
+`
+
+type ExecutionDefaultAndBindingParams struct {
+	TenantID string
+	PlanID   string
+}
+
+type ExecutionDefaultAndBindingRow struct {
+	CapExecutionPlan CapExecutionPlan
+	BindingRevision  int64
+	BoundTenantID    string
+	BoundPlanID      string
+	BoundPlanVersion int64
+}
+
+// Keep the platform plan compatibility check and observe the current tenant
+// binding in one snapshot. A missing platform plan still needs initialization.
+func (q *Queries) ExecutionDefaultAndBinding(ctx context.Context, arg ExecutionDefaultAndBindingParams) (ExecutionDefaultAndBindingRow, error) {
+	row := q.db.QueryRow(ctx, executionDefaultAndBinding, arg.TenantID, arg.PlanID)
+	var i ExecutionDefaultAndBindingRow
+	err := row.Scan(
+		&i.CapExecutionPlan.TenantID,
+		&i.CapExecutionPlan.PlanID,
+		&i.CapExecutionPlan.Version,
+		&i.CapExecutionPlan.Capability,
+		&i.CapExecutionPlan.CapabilityVersion,
+		&i.CapExecutionPlan.Name,
+		&i.CapExecutionPlan.Mode,
+		&i.CapExecutionPlan.ImplementationRef,
+		&i.CapExecutionPlan.ContractHash,
+		&i.CapExecutionPlan.Status,
+		&i.CapExecutionPlan.CreatedBy,
+		&i.CapExecutionPlan.CreatedAt,
+		&i.CapExecutionPlan.PublishedBy,
+		&i.CapExecutionPlan.PublishedAt,
+		&i.CapExecutionPlan.WorkflowHash,
+		&i.BindingRevision,
+		&i.BoundTenantID,
+		&i.BoundPlanID,
+		&i.BoundPlanVersion,
+	)
+	return i, err
+}
+
 const executionFinishWorkflow = `-- name: ExecutionFinishWorkflow :execrows
 UPDATE cap_invocations SET status=$4,result=$5,error_code=$6,finished_at=now()
 WHERE tenant_id=$1 AND account_id=$2 AND invocation_id=$3 AND status='executing'
@@ -359,14 +412,21 @@ SELECT r.invocation_id,r.binding,r.run_id,COALESCE(a.status,'')::text AS run_sta
 FROM cap_execution_records r JOIN cap_invocations i USING(tenant_id,invocation_id)
 LEFT JOIN ai_runs a ON a.tenant_id=r.tenant_id AND a.id=r.run_id AND a.account_id=r.account_id
 WHERE r.tenant_id=$1 AND r.account_id=$2 AND ($3::text='' OR (i.capability=$3::text AND i.capability_version=$4::text))
-ORDER BY i.id DESC LIMIT 100
+AND ($5::text='' OR i.id < (
+  SELECT cursor_row.id FROM cap_invocations cursor_row
+  WHERE cursor_row.tenant_id=r.tenant_id AND cursor_row.account_id=r.account_id
+    AND cursor_row.invocation_id=$5::text
+))
+ORDER BY i.id DESC LIMIT $6::int
 `
 
 type ExecutionListRecordsParams struct {
-	TenantID          string
-	AccountID         int64
-	Capability        string
-	CapabilityVersion string
+	TenantID           string
+	AccountID          int64
+	Capability         string
+	CapabilityVersion  string
+	BeforeInvocationID string
+	MaxRows            int32
 }
 
 type ExecutionListRecordsRow struct {
@@ -388,6 +448,8 @@ func (q *Queries) ExecutionListRecords(ctx context.Context, arg ExecutionListRec
 		arg.AccountID,
 		arg.Capability,
 		arg.CapabilityVersion,
+		arg.BeforeInvocationID,
+		arg.MaxRows,
 	)
 	if err != nil {
 		return nil, err

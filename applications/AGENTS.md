@@ -1,6 +1,6 @@
 # 业务应用
 
-继承根规则及 [Go 底座实现规则](../foundation/AGENTS.md) 中适用的能力、安全和数据访问约束。
+继承[根规则](../AGENTS.md)。涉及平台装配、安全或共享存储时再读[底座规则](../foundation/AGENTS.md)的相关部分。
 
 新增或改造应用功能须按 [应用标准功能开发规范](../docs/application-feature-standards.md) 选择相关规则和验证证据。页面使用 Runtime 组合，专业工作区使用注册组件，登录页沿用认证入口。
 
@@ -19,8 +19,8 @@
 
 ## 身份应用与 IAM 的接口
 
-- 身份应用位于 `applications/identity/`，前端位于 `apps/web/src/features/identity/`。应用提供用户登录与管理入口，持有管理员资料、部门、任职和职责范围。其表使用 `identity_`，迁移随应用生命周期执行。
+- 身份应用位于 `applications/identity/`，前端位于 `apps/web/src/features/identity/`。应用提供用户登录与管理入口，持有管理员资料、部门、任职和职责范围。其表使用 `identity_`。部门任职不参与登录身份选择，详见 [IAM 与应用边界](../docs/iam-application-boundary.md)。
 - IAM 内核持有主体、登录账号、Credential、租户成员、授权、访问审查和审计，表使用 `iam_`。身份应用调用内部 IAM 接口，业务能力调用经 Gateway。应用提供可信业务属性并执行资源范围。
-- 账号管理通过 `identity.roleGrant.create` 逐次绑定角色，角色列展示可见账号在租户基础身份下的有效角色。角色编辑、停用与多角色合并遵循[身份授权决策](../docs/decisions/002-identity-access.md)。
+- 账号管理通过 `identity.roleGrant.create` 逐次绑定角色，角色列展示可见账号在租户基础身份下的有效角色。角色编辑、停用与多角色合并按[现行授权规则](../docs/security.md#临时授权与角色合并)核实。
 - 身份应用持有每个租户唯一的组织档案。租户初始化自动创建组织，部门归属由服务端根据当前租户确定。IAM 负责租户访问权限。部门主数据和职责属于应用。
 - 账号与部门的任职由身份应用维护。账号详情和部门成员共用任职写能力，成员目录按可读账号与部门范围投影。应用在任职写事务内核对租户及目标账号、部门。任职关系供其他业务计算部门访问范围。

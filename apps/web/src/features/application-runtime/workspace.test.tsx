@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client/request";
 import {
   QueryClient,
   QueryClientProvider,
@@ -17,7 +18,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { runtimeRead } from "@/lib/capabilities";
 import { useProtocolData } from "./protocol/data-resolver";
 import type { ApplicationV3, ProtocolProvider } from "./protocol/types";
-import { useWorkspaceActive, WorkspaceHost } from "./workspace";
+import {
+  useWorkspaceActive,
+  useWorkspaceDraft,
+  WorkspaceHost,
+} from "./workspace";
 
 vi.mock("@/lib/capabilities", () => ({ runtimeRead: vi.fn() }));
 
@@ -137,6 +142,40 @@ function TestPage() {
 
 afterEach(() => vi.useRealTimers());
 
+it("releases read-only details on departure while preserving the editor draft", async () => {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <WorkspaceHost />,
+        children: [
+          { path: "/edit", element: <input aria-label="Draft" /> },
+          {
+            path: "/notifications/:id",
+            handle: { keepMounted: false },
+            element: <article>Message</article>,
+          },
+        ],
+      },
+    ],
+    { initialEntries: ["/edit"] },
+  );
+  const { container } = render(<RouterProvider router={router} />);
+  await userEvent.setup().type(screen.getByLabelText("Draft"), "Keep this");
+  for (let id = 1; id <= 100; id++) {
+    await act(async () => {
+      await router.navigate(`/notifications/${id}`);
+    });
+  }
+  expect(container.querySelectorAll(".workspace-tab")).toHaveLength(2);
+  expect(screen.getByText("Message")).toBeVisible();
+  await act(async () => {
+    await router.navigate("/edit");
+  });
+  expect(container.querySelectorAll(".workspace-tab")).toHaveLength(1);
+  expect(screen.getByLabelText("Draft")).toHaveValue("Keep this");
+  router.dispose();
+});
+
 it("polls only the visible page and resumes a stale page with its draft intact", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const user = userEvent.setup();
@@ -207,4 +246,97 @@ it("polls only the visible page and resumes a stale page with its draft intact",
   expect(screen.getByText("Data for page 8")).toBeVisible();
   expect(readPage).not.toHaveBeenCalled();
   expect(readShell).toHaveBeenCalledOnce();
+});
+
+it("bounds restorable Runtime views, retaining only live editors beyond the limit", async () => {
+  function Route() {
+    const { id } = useParams();
+    const [draft, setDraft] = useState("");
+    useWorkspaceDraft(draft.length > 0);
+    return (
+      <input
+        aria-label={`Editor ${id}`}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+    );
+  }
+  const router = createMemoryRouter(
+    [
+      {
+        element: <WorkspaceHost />,
+        children: [
+          {
+            path: "/detail/:id",
+            element: <Route />,
+            handle: { runtimePage: true },
+          },
+        ],
+      },
+    ],
+    { initialEntries: ["/detail/0"] },
+  );
+  const { container } = render(<RouterProvider router={router} />);
+  const user = userEvent.setup();
+  const editor = screen.getByLabelText("Editor 0");
+  await user.type(editor, "Keep this");
+  async function visit(id: number) {
+    await act(async () => {
+      await router.navigate(`/detail/${id}`);
+    });
+  }
+  for (let id = 1; id <= 50; id++) await visit(id);
+  expect(container.querySelectorAll(".workspace-tab")).toHaveLength(9);
+  expect(screen.queryByLabelText("Editor 1")).toBeNull();
+  expect(screen.getByLabelText("Editor 43")).not.toBeVisible();
+  await visit(0);
+  expect(editor).toBeVisible();
+  expect(editor).toHaveValue("Keep this");
+  await user.clear(editor);
+  for (let id = 51; id <= 60; id++) await visit(id);
+  expect(container.querySelectorAll(".workspace-tab")).toHaveLength(8);
+  expect(editor).not.toBeInTheDocument();
+  router.dispose();
+});
+
+it("stops provider timers after access is denied and rechecks on activation", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const read = vi
+    .mocked(runtimeRead)
+    .mockReset()
+    .mockRejectedValueOnce(new ApiError("forbidden", 403))
+    .mockResolvedValue("Authorized");
+  const router = createMemoryRouter(
+    [
+      {
+        element: <WorkspaceHost />,
+        children: [
+          { path: "/page/:page", element: <TestPage /> },
+          { path: "/other", element: <span /> },
+        ],
+      },
+    ],
+    { initialEntries: ["/page/1"] },
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(pollInterval * 3);
+  });
+  expect(read).toHaveBeenCalledOnce();
+  await act(async () => {
+    await router.navigate("/other");
+  });
+  await act(async () => {
+    await router.navigate("/page/1");
+  });
+  expect(await screen.findByText("Authorized")).toBeVisible();
+  expect(read).toHaveBeenCalledTimes(2);
+  router.dispose();
 });

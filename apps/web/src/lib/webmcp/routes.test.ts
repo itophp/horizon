@@ -45,7 +45,8 @@ it("inventories every declared route and identifies parameterized pages", () => 
   expect(findWebMcpRoute("/files/123/other")).toBeUndefined();
 });
 
-it("disables WebMCP on the retired statistics route", () => {
+it("disables WebMCP on the personal home and the retired statistics route", () => {
+  expect(findWebMcpRoute("/home")?.connected).toBe(false);
   expect(findWebMcpRoute("/analytics")?.connected).toBe(false);
 });
 

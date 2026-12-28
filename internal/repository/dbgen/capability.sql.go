@@ -37,9 +37,11 @@ func (q *Queries) AITriggerExecutionCreate(ctx context.Context, arg AITriggerExe
 	return id, err
 }
 
-const aITriggerExecutionFinish = `-- name: AITriggerExecutionFinish :exec
-UPDATE ai_trigger_executions SET status = $3, error_code = $4, finished_at = now(), run_id = $5
-WHERE tenant_id = $1 AND id = $2
+const aITriggerExecutionFinish = `-- name: AITriggerExecutionFinish :execrows
+UPDATE ai_trigger_executions
+SET status=$3, error_code=$4, finished_at=now()
+WHERE tenant_id=$1 AND id=$2 AND status IN ('queued','running')
+  AND delivery_protocol=1 AND run_id IS NOT DISTINCT FROM $5::bigint
 `
 
 type AITriggerExecutionFinishParams struct {
@@ -50,15 +52,18 @@ type AITriggerExecutionFinishParams struct {
 	RunID     pgtype.Int8
 }
 
-func (q *Queries) AITriggerExecutionFinish(ctx context.Context, arg AITriggerExecutionFinishParams) error {
-	_, err := q.db.Exec(ctx, aITriggerExecutionFinish,
+func (q *Queries) AITriggerExecutionFinish(ctx context.Context, arg AITriggerExecutionFinishParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aITriggerExecutionFinish,
 		arg.TenantID,
 		arg.ID,
 		arg.Status,
 		arg.ErrorCode,
 		arg.RunID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const aITriggerExecutionList = `-- name: AITriggerExecutionList :many
@@ -74,15 +79,29 @@ type AITriggerExecutionListParams struct {
 	MaxRows  int32
 }
 
-func (q *Queries) AITriggerExecutionList(ctx context.Context, arg AITriggerExecutionListParams) ([]AiTriggerExecution, error) {
+type AITriggerExecutionListRow struct {
+	ID            int64
+	TenantID      string
+	PolicyID      string
+	PolicyVersion int32
+	EventID       string
+	RunID         pgtype.Int8
+	Status        string
+	ErrorCode     string
+	CreatedAt     pgtype.Timestamptz
+	StartedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) AITriggerExecutionList(ctx context.Context, arg AITriggerExecutionListParams) ([]AITriggerExecutionListRow, error) {
 	rows, err := q.db.Query(ctx, aITriggerExecutionList, arg.TenantID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AiTriggerExecution{}
+	items := []AITriggerExecutionListRow{}
 	for rows.Next() {
-		var i AiTriggerExecution
+		var i AITriggerExecutionListRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.TenantID,
@@ -106,20 +125,32 @@ func (q *Queries) AITriggerExecutionList(ctx context.Context, arg AITriggerExecu
 	return items, nil
 }
 
-const aITriggerExecutionStart = `-- name: AITriggerExecutionStart :exec
-UPDATE ai_trigger_executions SET status = 'running', started_at = now(), run_id = $3
-WHERE tenant_id = $1 AND id = $2
+const aITriggerExecutionStart = `-- name: AITriggerExecutionStart :execrows
+UPDATE ai_trigger_executions SET status='running', started_at=now(), run_id=$3
+WHERE tenant_id=$1 AND id=$2 AND policy_id=$4
+  AND event_id=$5 AND status='queued' AND run_id IS NULL AND delivery_protocol=1
 `
 
 type AITriggerExecutionStartParams struct {
 	TenantID string
 	ID       int64
 	RunID    pgtype.Int8
+	PolicyID string
+	EventID  string
 }
 
-func (q *Queries) AITriggerExecutionStart(ctx context.Context, arg AITriggerExecutionStartParams) error {
-	_, err := q.db.Exec(ctx, aITriggerExecutionStart, arg.TenantID, arg.ID, arg.RunID)
-	return err
+func (q *Queries) AITriggerExecutionStart(ctx context.Context, arg AITriggerExecutionStartParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aITriggerExecutionStart,
+		arg.TenantID,
+		arg.ID,
+		arg.RunID,
+		arg.PolicyID,
+		arg.EventID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const aITriggerPoliciesForEvent = `-- name: AITriggerPoliciesForEvent :many
@@ -178,9 +209,30 @@ func (q *Queries) AITriggerPoliciesForEvent(ctx context.Context, arg AITriggerPo
 	return items, nil
 }
 
-const capAppendEvent = `-- name: CapAppendEvent :exec
-INSERT INTO cap_events (tenant_id, event_id, event_type, aggregate_type, aggregate_id, payload, invocation_id, account_id, correlation_id, causation_id, trigger_depth, identity_binding_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12::text, '')::uuid)
+const aITriggerReconcileRuns = `-- name: AITriggerReconcileRuns :execrows
+UPDATE ai_trigger_executions x
+SET status=CASE WHEN r.status IN ('completed','awaiting_approval') THEN 'completed' ELSE 'failed' END,
+    error_code=r.error_code, finished_at=r.finished_at
+FROM ai_runs r
+WHERE x.delivery_protocol=1 AND x.status='running' AND x.started_at < now()-make_interval(secs => $1::int)
+  AND x.tenant_id=r.tenant_id AND x.run_id=r.id AND x.event_id=r.event_id
+  AND x.policy_id=r.trigger_policy AND r.origin='event' AND r.finished_at IS NOT NULL
+  AND r.status IN ('completed','awaiting_approval','failed','cancelled')
+`
+
+// Only a matching durable task outcome proves that an interrupted trigger
+// finished. Never re-run the model or infer a result for an unlinked claim.
+func (q *Queries) AITriggerReconcileRuns(ctx context.Context, ageSeconds int32) (int64, error) {
+	result, err := q.db.Exec(ctx, aITriggerReconcileRuns, ageSeconds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const capAppendEvent = `-- name: CapAppendEvent :execrows
+INSERT INTO cap_events (tenant_id, event_id, event_type, aggregate_type, aggregate_id, payload, invocation_id, account_id, correlation_id, causation_id, trigger_depth, identity_binding_id, delivery_protocol)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12::text, '')::uuid, $13)
 ON CONFLICT (tenant_id, event_id) DO NOTHING
 `
 
@@ -197,10 +249,11 @@ type CapAppendEventParams struct {
 	CausationID       string
 	TriggerDepth      int32
 	IdentityBindingID string
+	DeliveryProtocol  int32
 }
 
-func (q *Queries) CapAppendEvent(ctx context.Context, arg CapAppendEventParams) error {
-	_, err := q.db.Exec(ctx, capAppendEvent,
+func (q *Queries) CapAppendEvent(ctx context.Context, arg CapAppendEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capAppendEvent,
 		arg.TenantID,
 		arg.EventID,
 		arg.EventType,
@@ -213,8 +266,12 @@ func (q *Queries) CapAppendEvent(ctx context.Context, arg CapAppendEventParams) 
 		arg.CausationID,
 		arg.TriggerDepth,
 		arg.IdentityBindingID,
+		arg.DeliveryProtocol,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const capAppendOutbox = `-- name: CapAppendOutbox :exec
@@ -323,7 +380,7 @@ func (q *Queries) CapClaimOutbox(ctx context.Context, maxRows int32) ([]CapClaim
 	return items, nil
 }
 
-const capCompleteApproval = `-- name: CapCompleteApproval :exec
+const capCompleteApproval = `-- name: CapCompleteApproval :execrows
 UPDATE cap_approvals SET status = $3, execution_code = $4
 WHERE tenant_id = $1 AND id = $2 AND status = 'approved'
 `
@@ -335,21 +392,24 @@ type CapCompleteApprovalParams struct {
 	ExecutionCode string
 }
 
-func (q *Queries) CapCompleteApproval(ctx context.Context, arg CapCompleteApprovalParams) error {
-	_, err := q.db.Exec(ctx, capCompleteApproval,
+func (q *Queries) CapCompleteApproval(ctx context.Context, arg CapCompleteApprovalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capCompleteApproval,
 		arg.TenantID,
 		arg.ID,
 		arg.Status,
 		arg.ExecutionCode,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const capCreateApproval = `-- name: CapCreateApproval :one
 INSERT INTO cap_approvals (tenant_id, account_id, capability, capability_version, invocation_id, risk, approval, status, arguments, arguments_digest, expires_at, action_key, identity_binding_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, now() + make_interval(mins => $10::int), $11, NULLIF($12::text, '')::uuid)
 ON CONFLICT (tenant_id, capability, account_id, arguments_digest, action_key, identity_binding_id) WHERE status = 'pending'
-DO UPDATE SET expires_at = cap_approvals.expires_at
+DO NOTHING
 RETURNING id
 `
 
@@ -462,10 +522,20 @@ func (q *Queries) CapCreateInvocation(ctx context.Context, arg CapCreateInvocati
 	return i, err
 }
 
-const capDecideApproval = `-- name: CapDecideApproval :execrows
-UPDATE cap_approvals
-SET status = $3, decided_by = $4, decided_at = now(), decision_note = $5
-WHERE tenant_id = $1 AND id = $2 AND status = 'pending' AND expires_at > now()
+const capDecideApproval = `-- name: CapDecideApproval :one
+WITH decision AS (
+  UPDATE cap_approvals
+  SET status = $3, decided_by = $4, decided_at = now(),
+      decision_note = $5,
+      execution_code = CASE WHEN $3::text = 'rejected' THEN 'rejected' ELSE '' END
+  WHERE cap_approvals.tenant_id = $1 AND cap_approvals.id = $2 AND cap_approvals.status = 'pending' AND cap_approvals.expires_at > now()
+  RETURNING cap_approvals.tenant_id, cap_approvals.invocation_id, cap_approvals.id, cap_approvals.status
+), cancelled AS (
+  UPDATE cap_invocations i SET status='cancelled', error_code='rejected', finished_at=now()
+  FROM decision d WHERE d.status='rejected' AND i.tenant_id=d.tenant_id AND (i.invocation_id=d.invocation_id OR i.approval_id=d.id)
+    AND i.status='awaiting_approval'
+)
+SELECT EXISTS (SELECT 1 FROM decision) AS decided
 `
 
 type CapDecideApprovalParams struct {
@@ -476,23 +546,27 @@ type CapDecideApprovalParams struct {
 	DecisionNote string
 }
 
-func (q *Queries) CapDecideApproval(ctx context.Context, arg CapDecideApprovalParams) (int64, error) {
-	result, err := q.db.Exec(ctx, capDecideApproval,
+func (q *Queries) CapDecideApproval(ctx context.Context, arg CapDecideApprovalParams) (bool, error) {
+	row := q.db.QueryRow(ctx, capDecideApproval,
 		arg.TenantID,
 		arg.ID,
 		arg.Status,
 		arg.DecidedBy,
 		arg.DecisionNote,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var decided bool
+	err := row.Scan(&decided)
+	return decided, err
 }
 
 const capExpireApprovals = `-- name: CapExpireApprovals :exec
-UPDATE cap_approvals SET status = 'expired'
-WHERE tenant_id = $1 AND status = 'pending' AND expires_at <= now()
+WITH expired AS (
+  UPDATE cap_approvals SET status='expired', execution_code='expired'
+  WHERE cap_approvals.tenant_id=$1 AND cap_approvals.status='pending' AND cap_approvals.expires_at <= now()
+  RETURNING cap_approvals.tenant_id, cap_approvals.invocation_id, cap_approvals.id
+)
+UPDATE cap_invocations i SET status='cancelled', error_code='expired', finished_at=now()
+FROM expired a WHERE i.tenant_id=a.tenant_id AND (i.invocation_id=a.invocation_id OR i.approval_id=a.id) AND i.status='awaiting_approval'
 `
 
 func (q *Queries) CapExpireApprovals(ctx context.Context, tenantID string) error {
@@ -569,11 +643,23 @@ func (q *Queries) CapFindIdempotent(ctx context.Context, arg CapFindIdempotentPa
 	return i, err
 }
 
-const capFinishInvocation = `-- name: CapFinishInvocation :exec
-UPDATE cap_invocations
-SET status = $3, result = $4, error_code = $5,
-    duration_ms = $6, finished_at = now()
-WHERE tenant_id = $1 AND invocation_id = $2
+const capFinishInvocation = `-- name: CapFinishInvocation :one
+WITH finished AS (
+  UPDATE cap_invocations
+  SET status = $3, result = $4, error_code = $5,
+      duration_ms = $6, finished_at = now()
+  WHERE cap_invocations.tenant_id = $1 AND cap_invocations.invocation_id = $2 AND cap_invocations.status IN ('executing','awaiting_approval')
+  RETURNING cap_invocations.tenant_id, cap_invocations.invocation_id, cap_invocations.approval_id, cap_invocations.status, cap_invocations.error_code
+), completed AS (
+  UPDATE cap_approvals a
+  SET status = CASE WHEN f.status = 'succeeded' THEN 'executed' ELSE 'failed' END,
+      execution_code = f.error_code
+  FROM finished f
+  WHERE a.tenant_id = f.tenant_id AND a.invocation_id = f.invocation_id
+    AND a.status = 'approved'
+  RETURNING a.id
+)
+SELECT EXISTS (SELECT 1 FROM finished) AS changed
 `
 
 type CapFinishInvocationParams struct {
@@ -585,8 +671,8 @@ type CapFinishInvocationParams struct {
 	DurationMs   int32
 }
 
-func (q *Queries) CapFinishInvocation(ctx context.Context, arg CapFinishInvocationParams) error {
-	_, err := q.db.Exec(ctx, capFinishInvocation,
+func (q *Queries) CapFinishInvocation(ctx context.Context, arg CapFinishInvocationParams) (bool, error) {
+	row := q.db.QueryRow(ctx, capFinishInvocation,
 		arg.TenantID,
 		arg.InvocationID,
 		arg.Status,
@@ -594,7 +680,9 @@ func (q *Queries) CapFinishInvocation(ctx context.Context, arg CapFinishInvocati
 		arg.ErrorCode,
 		arg.DurationMs,
 	)
-	return err
+	var changed bool
+	err := row.Scan(&changed)
+	return changed, err
 }
 
 const capGetApproval = `-- name: CapGetApproval :one
@@ -706,7 +794,7 @@ func (q *Queries) CapGetInvocation(ctx context.Context, arg CapGetInvocationPara
 }
 
 const capInvocationTrace = `-- name: CapInvocationTrace :one
-SELECT trace_id, correlation_id, causation_id, trigger_depth, capability, capability_version, origin,
+SELECT idempotency_key, trace_id, correlation_id, causation_id, trigger_depth, capability, capability_version, origin,
        COALESCE(machine_credential_id::text, '')::text AS machine_credential_id,
        COALESCE(agent_delegation_id::text, '')::text AS agent_delegation_id
 FROM cap_invocations
@@ -719,6 +807,7 @@ type CapInvocationTraceParams struct {
 }
 
 type CapInvocationTraceRow struct {
+	IdempotencyKey      string
 	TraceID             string
 	CorrelationID       string
 	CausationID         string
@@ -734,6 +823,7 @@ func (q *Queries) CapInvocationTrace(ctx context.Context, arg CapInvocationTrace
 	row := q.db.QueryRow(ctx, capInvocationTrace, arg.TenantID, arg.InvocationID)
 	var i CapInvocationTraceRow
 	err := row.Scan(
+		&i.IdempotencyKey,
 		&i.TraceID,
 		&i.CorrelationID,
 		&i.CausationID,
@@ -816,17 +906,52 @@ func (q *Queries) CapListApprovals(ctx context.Context, arg CapListApprovalsPara
 
 const capListEvents = `-- name: CapListEvents :many
 SELECT e.id, e.event_id, e.event_type, e.aggregate_type, e.aggregate_id, e.payload, e.invocation_id,
-       e.account_id, e.correlation_id, e.causation_id, e.trigger_depth, e.created_at,
-       COALESCE((SELECT x.status FROM ai_trigger_executions x
-                 WHERE x.tenant_id = e.tenant_id AND x.event_id = e.event_id
-                 ORDER BY x.id DESC LIMIT 1), '')::text AS ai_status,
-       COALESCE((SELECT x.policy_id FROM ai_trigger_executions x
-                 WHERE x.tenant_id = e.tenant_id AND x.event_id = e.event_id
-                 ORDER BY x.id DESC LIMIT 1), '')::text AS ai_policy,
-       COALESCE((SELECT x.run_id FROM ai_trigger_executions x
-                 WHERE x.tenant_id = e.tenant_id AND x.event_id = e.event_id
-                 ORDER BY x.id DESC LIMIT 1), 0)::bigint AS ai_run_id
+       e.account_id, e.correlation_id, e.causation_id, e.trigger_depth, e.created_at, e.delivery_protocol,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object(
+           'consumer',d.consumer_key,'version',d.consumer_version,'status',d.status,
+           'attempts',d.attempts,'errorCode',d.last_error_code) ORDER BY d.consumer_key)
+         FROM cap_event_deliveries d WHERE d.tenant_id=e.tenant_id AND d.event_id=e.event_id),'[]'::jsonb)::jsonb AS deliveries,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object(
+           'policy',x.policy_id,'version',x.policy_version,'status',x.status,'attempts',x.attempts,
+           'errorCode',x.error_code,'reviewReason',x.review_reason,'runId',COALESCE(r.id,0),'runStatus',COALESCE(r.status,''),
+           'invocations',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+               'invocationId',i.invocation_id,'capability',i.capability,'version',i.capability_version,
+               'status',i.status,'errorCode',i.error_code,
+               'issueReason',CASE WHEN i.status='failed' THEN COALESCE(i.result#>>'{issue,reason}','') ELSE '' END,
+               'approvalId',COALESCE(a.id,0),'approvalStatus',COALESCE(a.status,''),
+               'approvalExpiresAt',a.expires_at,
+               'receipts',COALESCE((SELECT jsonb_agg(o.event_type ORDER BY o.id)
+                 FROM cap_outbox o WHERE o.tenant_id=i.tenant_id AND o.invocation_id=i.invocation_id
+                   AND i.status='succeeded' AND o.account_id=i.account_id
+                   AND o.identity_binding_id IS NOT DISTINCT FROM i.identity_binding_id),'[]'::jsonb)
+             ) ORDER BY i.id)
+             FROM cap_invocations i LEFT JOIN cap_approvals a ON a.tenant_id=i.tenant_id AND a.account_id=i.account_id
+               AND a.id=i.approval_id AND a.invocation_id=i.invocation_id
+               AND a.identity_binding_id IS NOT DISTINCT FROM i.identity_binding_id
+             WHERE i.tenant_id=r.tenant_id AND i.account_id=r.account_id AND i.origin='agent'
+               AND i.identity_binding_id IS NOT DISTINCT FROM r.identity_binding_id
+               AND i.correlation_id=r.correlation_id AND i.causation_id='run:'||r.id::text),'[]'::jsonb)
+         ) ORDER BY x.policy_id)
+         FROM ai_trigger_executions x LEFT JOIN ai_runs r ON r.tenant_id=x.tenant_id AND r.id=x.run_id
+           AND r.origin='event' AND r.trigger_policy=x.policy_id AND r.event_id=e.event_id
+           AND r.account_id=e.account_id AND r.identity_binding_id IS NOT DISTINCT FROM e.identity_binding_id
+         WHERE x.tenant_id=e.tenant_id AND x.event_id=e.event_id),'[]'::jsonb)::jsonb AS executions,
+       COALESCE(triggered.ai_status, '')::text AS ai_status,
+       COALESCE(triggered.policy_id, '')::text AS ai_policy,
+       COALESCE(triggered.run_id, 0)::bigint AS ai_run_id
 FROM cap_events e
+LEFT JOIN LATERAL (
+  SELECT x.policy_id, r.id AS run_id,
+         CASE WHEN x.review_reason<>'' THEN 'needs_review'
+              WHEN x.status='completed' AND r.status='awaiting_approval'
+              THEN r.status ELSE x.status END AS ai_status
+  FROM ai_trigger_executions x
+  LEFT JOIN ai_runs r ON r.tenant_id=x.tenant_id AND r.id=x.run_id AND r.origin='event'
+    AND r.trigger_policy=x.policy_id AND r.event_id=e.event_id AND r.account_id=e.account_id
+    AND r.identity_binding_id IS NOT DISTINCT FROM e.identity_binding_id
+  WHERE x.tenant_id=e.tenant_id AND x.event_id=e.event_id
+  ORDER BY x.id DESC LIMIT 1
+) triggered ON true
 WHERE e.tenant_id = $1 AND ($3::bool OR (
     e.account_id = $2
     AND e.identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
@@ -844,21 +969,24 @@ type CapListEventsParams struct {
 }
 
 type CapListEventsRow struct {
-	ID            int64
-	EventID       string
-	EventType     string
-	AggregateType string
-	AggregateID   string
-	Payload       []byte
-	InvocationID  string
-	AccountID     int64
-	CorrelationID string
-	CausationID   string
-	TriggerDepth  int32
-	CreatedAt     pgtype.Timestamptz
-	AiStatus      string
-	AiPolicy      string
-	AiRunID       int64
+	ID               int64
+	EventID          string
+	EventType        string
+	AggregateType    string
+	AggregateID      string
+	Payload          []byte
+	InvocationID     string
+	AccountID        int64
+	CorrelationID    string
+	CausationID      string
+	TriggerDepth     int32
+	CreatedAt        pgtype.Timestamptz
+	DeliveryProtocol int32
+	Deliveries       []byte
+	Executions       []byte
+	AiStatus         string
+	AiPolicy         string
+	AiRunID          int64
 }
 
 func (q *Queries) CapListEvents(ctx context.Context, arg CapListEventsParams) ([]CapListEventsRow, error) {
@@ -889,6 +1017,9 @@ func (q *Queries) CapListEvents(ctx context.Context, arg CapListEventsParams) ([
 			&i.CausationID,
 			&i.TriggerDepth,
 			&i.CreatedAt,
+			&i.DeliveryProtocol,
+			&i.Deliveries,
+			&i.Executions,
 			&i.AiStatus,
 			&i.AiPolicy,
 			&i.AiRunID,
@@ -1061,32 +1192,51 @@ func (q *Queries) CapListInvocationsByCorrelation(ctx context.Context, arg CapLi
 	return items, nil
 }
 
-const capMarkOutboxFailed = `-- name: CapMarkOutboxFailed :exec
-UPDATE cap_outbox SET status = 'failed' WHERE id = $1
+const capMarkOutboxFailed = `-- name: CapMarkOutboxFailed :execrows
+UPDATE cap_outbox SET status = 'failed'
+WHERE id = $1 AND status='pending' AND attempts=$2
 `
 
-func (q *Queries) CapMarkOutboxFailed(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, capMarkOutboxFailed, id)
-	return err
+type CapMarkOutboxFailedParams struct {
+	ID       int64
+	Attempts int32
 }
 
-const capMarkOutboxPublished = `-- name: CapMarkOutboxPublished :exec
-UPDATE cap_outbox SET status = 'published', published_at = now() WHERE id = $1
+func (q *Queries) CapMarkOutboxFailed(ctx context.Context, arg CapMarkOutboxFailedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capMarkOutboxFailed, arg.ID, arg.Attempts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const capMarkOutboxPublished = `-- name: CapMarkOutboxPublished :execrows
+UPDATE cap_outbox SET status = 'published', published_at = now()
+WHERE id = $1 AND status='pending' AND attempts=$2
 `
 
-func (q *Queries) CapMarkOutboxPublished(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, capMarkOutboxPublished, id)
-	return err
+type CapMarkOutboxPublishedParams struct {
+	ID       int64
+	Attempts int32
+}
+
+func (q *Queries) CapMarkOutboxPublished(ctx context.Context, arg CapMarkOutboxPublishedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capMarkOutboxPublished, arg.ID, arg.Attempts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const capPendingApprovalFor = `-- name: CapPendingApprovalFor :one
 SELECT a.id, a.invocation_id, i.trace_id
 FROM cap_approvals a
 JOIN cap_invocations i ON i.tenant_id = a.tenant_id AND i.invocation_id = a.invocation_id
-WHERE a.tenant_id = $1 AND a.capability = $2 AND a.account_id = $3 AND a.arguments_digest = $4 AND a.action_key = $5 AND a.status = 'pending'
-AND a.identity_binding_id IS NOT DISTINCT FROM NULLIF($6::text, '')::uuid
-AND i.machine_credential_id IS NOT DISTINCT FROM NULLIF($7::text, '')::uuid
-AND i.agent_delegation_id IS NOT DISTINCT FROM NULLIF($8::text, '')::uuid
+WHERE a.tenant_id = $1 AND a.capability = $2 AND a.account_id = $3 AND a.arguments_digest = $4 AND a.action_key = $5 AND a.status = 'pending' AND a.expires_at > now()
+AND a.capability_version = $6 AND i.status = 'awaiting_approval' AND i.approval_id = a.id
+AND a.identity_binding_id IS NOT DISTINCT FROM NULLIF($7::text, '')::uuid
+AND i.machine_credential_id IS NOT DISTINCT FROM NULLIF($8::text, '')::uuid
+AND i.agent_delegation_id IS NOT DISTINCT FROM NULLIF($9::text, '')::uuid
 LIMIT 1
 `
 
@@ -1096,6 +1246,7 @@ type CapPendingApprovalForParams struct {
 	AccountID           int64
 	ArgumentsDigest     string
 	ActionKey           string
+	CapabilityVersion   string
 	IdentityBindingID   string
 	MachineCredentialID string
 	AgentDelegationID   string
@@ -1114,6 +1265,7 @@ func (q *Queries) CapPendingApprovalFor(ctx context.Context, arg CapPendingAppro
 		arg.AccountID,
 		arg.ArgumentsDigest,
 		arg.ActionKey,
+		arg.CapabilityVersion,
 		arg.IdentityBindingID,
 		arg.MachineCredentialID,
 		arg.AgentDelegationID,
@@ -1123,22 +1275,26 @@ func (q *Queries) CapPendingApprovalFor(ctx context.Context, arg CapPendingAppro
 	return i, err
 }
 
-const capRescheduleOutbox = `-- name: CapRescheduleOutbox :exec
+const capRescheduleOutbox = `-- name: CapRescheduleOutbox :execrows
 UPDATE cap_outbox SET available_at = now() + make_interval(secs => $2::int)
-WHERE id = $1 AND status = 'pending'
+WHERE id = $1 AND status='pending' AND attempts=$3
 `
 
 type CapRescheduleOutboxParams struct {
 	ID           int64
 	DelaySeconds int32
+	Attempts     int32
 }
 
-func (q *Queries) CapRescheduleOutbox(ctx context.Context, arg CapRescheduleOutboxParams) error {
-	_, err := q.db.Exec(ctx, capRescheduleOutbox, arg.ID, arg.DelaySeconds)
-	return err
+func (q *Queries) CapRescheduleOutbox(ctx context.Context, arg CapRescheduleOutboxParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capRescheduleOutbox, arg.ID, arg.DelaySeconds, arg.Attempts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const capResumeInvocation = `-- name: CapResumeInvocation :exec
+const capResumeInvocation = `-- name: CapResumeInvocation :execrows
 UPDATE cap_invocations SET status = 'executing' WHERE tenant_id = $1 AND invocation_id = $2 AND status = 'awaiting_approval'
 `
 
@@ -1147,14 +1303,17 @@ type CapResumeInvocationParams struct {
 	InvocationID string
 }
 
-func (q *Queries) CapResumeInvocation(ctx context.Context, arg CapResumeInvocationParams) error {
-	_, err := q.db.Exec(ctx, capResumeInvocation, arg.TenantID, arg.InvocationID)
-	return err
+func (q *Queries) CapResumeInvocation(ctx context.Context, arg CapResumeInvocationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capResumeInvocation, arg.TenantID, arg.InvocationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const capSetInvocationStatus = `-- name: CapSetInvocationStatus :exec
+const capSetInvocationStatus = `-- name: CapSetInvocationStatus :execrows
 UPDATE cap_invocations SET status = $3, approval_id = $4
-WHERE tenant_id = $1 AND invocation_id = $2
+WHERE tenant_id = $1 AND invocation_id = $2 AND status='awaiting_approval'
 `
 
 type CapSetInvocationStatusParams struct {
@@ -1164,14 +1323,17 @@ type CapSetInvocationStatusParams struct {
 	ApprovalID   int64
 }
 
-func (q *Queries) CapSetInvocationStatus(ctx context.Context, arg CapSetInvocationStatusParams) error {
-	_, err := q.db.Exec(ctx, capSetInvocationStatus,
+func (q *Queries) CapSetInvocationStatus(ctx context.Context, arg CapSetInvocationStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capSetInvocationStatus,
 		arg.TenantID,
 		arg.InvocationID,
 		arg.Status,
 		arg.ApprovalID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const exampleRecordArchive = `-- name: ExampleRecordArchive :one

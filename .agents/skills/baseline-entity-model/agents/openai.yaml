@@ -1,3 +1,3 @@
 interface:
   display_name: "实体模型"
-  short_description: "Declare business entities validated against migrations"
+  short_description: "Check entity declarations against deployment SQL and actions"

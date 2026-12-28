@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -91,11 +92,24 @@ func TestWatcherDoesNotAdoptExternalAPI(t *testing.T) {
 	conn.Close()
 }
 
+func devTestAddress(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return addr
+}
+
 func TestDevViteFixture(t *testing.T) {
 	if os.Getenv("HORIZON_TEST_VITE") == "" {
 		return
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", os.Getenv("HORIZON_TEST_VITE"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +117,7 @@ func TestDevViteFixture(t *testing.T) {
 	if err := os.WriteFile("vite", []byte(listener.Addr().String()+"\n"+os.Getenv("HORIZON_DEV_READY_FILE")), 0600); err != nil {
 		t.Fatal(err)
 	}
-	fmt.Fprintln(os.Stdout, "test Vite ready")
+	fmt.Fprintln(os.Stdout, "test Vite ready at http://"+listener.Addr().String()+"/")
 	t.Fatal(http.Serve(listener, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, os.Getpid())
 	})))
@@ -113,15 +127,16 @@ func TestStartFailureStopsOnlyNewServices(t *testing.T) {
 	dir := t.TempDir()
 	service := exec.Command(os.Args[0], "-test.run=^TestDevViteFixture$")
 	service.Dir = dir
-	service.Env = append(os.Environ(), "HORIZON_TEST_VITE=1")
+	webAddr := devTestAddress(t)
+	service.Env = append(os.Environ(), "HORIZON_TEST_VITE="+webAddr)
 	t.Cleanup(func() {
 		if err := stopService(dir, "frontend"); err != nil {
 			t.Error(err)
 		}
 	})
-	err := startPending(dir, []string{"frontend", "backend"}, map[string]*exec.Cmd{
-		"frontend": service, "backend": exec.Command(filepath.Join(dir, "missing-executable")),
-	})
+	err := startPending(t.Context(), dir, []string{"frontend", "backend"}, map[string]serviceCommand{
+		"frontend": {service, webAddr}, "backend": {exec.Command(filepath.Join(dir, "missing-executable")), devTestAddress(t)},
+	}, 15*time.Second, terminalOutput())
 	if err == nil || !strings.Contains(err.Error(), "backend") {
 		t.Fatalf("expected failure to start the second service, got %v", err)
 	}
@@ -192,11 +207,13 @@ func main() {
 	env := &localEnvironment{}
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("REDIS_URL", "")
-	cmds, _ := env.inspect(root, []string{"backend"})
+	out := terminalOutput()
+	cmds, _ := env.inspect(root, []string{"backend"}, out)
 	vite := exec.Command(os.Args[0], "-test.run=^TestDevViteFixture$")
 	vite.Dir = root
-	vite.Env = append(os.Environ(), "HORIZON_TEST_VITE=1", "HORIZON_DEV_READY_FILE="+ready)
-	cmds["frontend"] = vite
+	webAddr := devTestAddress(t)
+	vite.Env = append(os.Environ(), "HORIZON_TEST_VITE="+webAddr, "HORIZON_DEV_READY_FILE="+ready)
+	cmds["frontend"] = serviceCommand{vite, webAddr}
 	both := []string{"backend", "frontend"}
 	t.Cleanup(func() {
 		for _, name := range both {
@@ -205,8 +222,8 @@ func main() {
 			}
 		}
 	})
-	if err := startPending(dir, both, cmds); err != nil {
-		t.Fatal(err)
+	if err := startPending(t.Context(), dir, both, cmds, 2*time.Minute, out); !errors.Is(err, errBuildFailed) {
+		t.Fatalf("expected initial build failure with the watcher alive, got %v", err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
@@ -256,7 +273,7 @@ func main() {
 	}
 	// There is no configured database here. A duplicate start must not even
 	// prepare another backend or frontend.
-	if err := services("start", nil); err != nil {
+	if err := services(t.Context(), "start", nil, out); err != nil {
 		t.Fatal(err)
 	}
 	if current, err := readProcess(dir, "backend"); err != nil || current != backend {
@@ -285,13 +302,13 @@ func main() {
 	if get(webAddr) != web || os.Getenv("HORIZON_RUNTIME_DEV") != "false" {
 		t.Fatal("reload replaced Vite or modified the parent environment")
 	}
-	if err := services("stop", []string{"backend"}); err != nil {
+	if err := services(t.Context(), "stop", []string{"backend"}, out); err != nil {
 		t.Fatal(err)
 	}
 	if get(addr) != "" || get(webAddr) != web || read(ready) != "" {
 		t.Fatal("stopping the API should clean its marker and leave the frontend alone")
 	}
-	if err := services("stop", nil); err != nil {
+	if err := services(t.Context(), "stop", nil, out); err != nil {
 		t.Fatal(err)
 	}
 	if get(webAddr) != "" {

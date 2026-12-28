@@ -1,6 +1,8 @@
 # ADR 009：页面 WebMCP 与 WebSkills
 
-日期：2026-10-29。状态：已实现；验证结果由交付记录说明。
+日期：2026-10-29。下文保留当时的接入决策和工具规划。
+
+> 当前 [WebMcpProvider 的会话键](../../apps/web/src/features/identity/layout.tsx)由租户、账号、可选身份绑定与 CSRF 组成，部门任职不参与。以[页面实际注册](../../apps/web/src/features/webmcp/provider.tsx)和连接后的 `tools/list` 识别可用工具。下文的账号筛选、详情和其他页面搜索描述需按[验证范围](../testing.md#webmcp-验证)分别核实。
 
 ## 决策
 

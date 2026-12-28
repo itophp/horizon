@@ -12,7 +12,7 @@ import { runtimeRead, runtimeExecute } from "@/lib/capabilities";
 import { useSession } from "@/features/identity/auth";
 import { AlertTriangle, GitMerge } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 export function DesignBaseline({
   applicationId,
   identity,

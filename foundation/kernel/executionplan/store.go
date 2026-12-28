@@ -36,7 +36,11 @@ func Seed(ctx context.Context, q *dbgen.Queries, d contracts.Definition) error {
 	if err != nil {
 		return err
 	}
-	if Plan(stored) != plan || (plan.OwnedWorkflow && stored.ContractHash != contractHash) {
+	return checkDefaultPlan(stored, plan, d)
+}
+
+func checkDefaultPlan(stored dbgen.CapExecutionPlan, plan contracts.ExecutionPlan, d contracts.Definition) error {
+	if Plan(stored) != plan || (plan.OwnedWorkflow && (!d.HasResolvedWorkflow() || stored.ContractHash != ContractHash(d))) {
 		return fmt.Errorf("capability %s: %w", d.Key(), contracts.Invalid("planIncompatible", "executor", "an unchanged published default execution plan"))
 	}
 	return nil
@@ -45,18 +49,30 @@ func Seed(ctx context.Context, q *dbgen.Queries, d contracts.Definition) error {
 // Resolve returns an immutable value, never a mutable registry entry. Database
 // failures fail closed; only absence of an override selects the platform plan.
 func Resolve(ctx context.Context, q *dbgen.Queries, tenant string, d contracts.Definition) (contracts.ExecutionBinding, error) {
-	if err := Seed(ctx, q, d); err != nil {
-		return contracts.ExecutionBinding{}, err
-	}
 	b := contracts.DefaultExecutionBinding(d)
-	row, err := q.ExecutionGetBinding(ctx, dbgen.ExecutionGetBindingParams{TenantID: tenant, Capability: d.Name, CapabilityVersion: d.Version})
+	if b.Plan.OwnedWorkflow && !d.HasResolvedWorkflow() {
+		return contracts.ExecutionBinding{}, contracts.Problem("unavailable")
+	}
+	params := dbgen.ExecutionDefaultAndBindingParams{TenantID: tenant, PlanID: b.Plan.PlanID}
+	row, err := q.ExecutionDefaultAndBinding(ctx, params)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return b, nil
+		// The server seeds the registry at startup. Standalone Gateways can
+		// still register a new declaration on its first invocation.
+		if err = Seed(ctx, q, d); err != nil {
+			return contracts.ExecutionBinding{}, err
+		}
+		row, err = q.ExecutionDefaultAndBinding(ctx, params)
 	}
 	if err != nil {
-		return b, err
+		return contracts.ExecutionBinding{}, err
 	}
-	plan, err := q.ExecutionGetPlan(ctx, dbgen.ExecutionGetPlanParams{TenantID: row.PlanTenantID, PlanID: row.PlanID, Version: row.PlanVersion})
+	if err = checkDefaultPlan(row.CapExecutionPlan, b.Plan, d); err != nil {
+		return contracts.ExecutionBinding{}, err
+	}
+	if row.BindingRevision == 0 {
+		return b, nil
+	}
+	plan, err := q.ExecutionGetPlan(ctx, dbgen.ExecutionGetPlanParams{TenantID: row.BoundTenantID, PlanID: row.BoundPlanID, Version: row.BoundPlanVersion})
 	if err != nil {
 		return b, err
 	}
@@ -66,7 +82,7 @@ func Resolve(ctx context.Context, q *dbgen.Queries, tenant string, d contracts.D
 	b.ScopeType = "tenant"
 	b.ScopeID = tenant
 	b.BindingID = d.Key() + ".tenant:" + tenant
-	b.Revision = row.Revision
+	b.Revision = row.BindingRevision
 	b.Plan = Plan(plan)
 	return b, nil
 }

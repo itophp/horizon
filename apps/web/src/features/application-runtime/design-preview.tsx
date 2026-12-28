@@ -4,10 +4,19 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RuntimeDefinitionView } from "@/api/generated/runtime";
 import { RuntimeRouteParams } from "./route-params";
+import { ApplicationMessages } from "./application-messages";
 import { ProtocolPage } from "./protocol";
 import { Button } from "@/components/ui/button";
 
 export function DesignPreview({ current }: { current: RuntimeDefinitionView }) {
+  return (
+    <ApplicationMessages application={current.application}>
+      <PreviewPages current={current} />
+    </ApplicationMessages>
+  );
+}
+
+function PreviewPages({ current }: { current: RuntimeDefinitionView }) {
   const { t } = useTranslation("runtime");
   const [selected, setSelected] = useState("");
   const [inputs, setInputs] = useState<Record<string, string>>({});

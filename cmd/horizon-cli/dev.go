@@ -27,7 +27,7 @@ func watchBackend() error {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	p := project{root: root, env: &localEnvironment{}}
+	p := project{root: root, env: &localEnvironment{}, out: terminalOutput()}
 	return p.watchAPI(ctx)
 }
 

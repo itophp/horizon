@@ -184,7 +184,7 @@ func capabilityPermissions(definitions []contracts.Definition, policies map[stri
 		if definition.AuthorizationMode() != contracts.AuthorizationAuthorized || definition.Name == "" {
 			continue
 		}
-		if previous, ok := newest[definition.Name]; !ok || definition.Version > previous.Version {
+		if previous, ok := newest[definition.Name]; !ok || registry.NewerVersion(definition.Version, previous.Version) {
 			newest[definition.Name] = definition
 		}
 	}
@@ -295,14 +295,21 @@ func (s *Service) BindAuthorizationCatalog(catalog *registry.Registry) {
 // tests that only need principals holding capability grants.
 func (s *Service) BindCapabilityDefinitions(definitions []contracts.Definition) {
 	s.capabilityDefinitions = definitions
+	s.explicitGrants = make(map[string]bool)
+	for _, definition := range definitions {
+		if slices.Contains(definition.Tags, contracts.ExplicitGrantTag) {
+			s.explicitGrants[definition.Authority()] = true
+		}
+	}
 	if s.permissionPolicies == nil {
 		s.permissionPolicies = builtinPermissionPolicies()
 	}
-	if definitions == nil {
-		s.capabilityPermissions = nil
-		return
+	s.capabilityPermissions = nil
+	if definitions != nil {
+		s.capabilityPermissions = capabilityPermissions(definitions, s.permissionPolicies, s.permissionApplication)
 	}
-	s.capabilityPermissions = capabilityPermissions(definitions, s.permissionPolicies, s.permissionApplication)
+	s.catalogCodes = nil
+	s.catalogCodes = s.permissionCodes()
 }
 
 // permissionApplication places one capability in the first tree level. Kernel
@@ -369,6 +376,9 @@ func (s *Service) KnowsPermission(code string) bool {
 }
 
 func (s *Service) permissionCodes() []string {
+	if s.catalogCodes != nil {
+		return slices.Clone(s.catalogCodes)
+	}
 	catalog := s.permissionCatalog()
 	out := make([]string, 0, len(catalog))
 	for _, d := range catalog {

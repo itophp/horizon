@@ -185,7 +185,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.1",
-    digest: "ece893a4cc2bfda2d3773fc51100696dffcfe5fe0a3f6f37a1833b7b6a5cf862",
+    digest: "afcc2ed8f335aa2e96aa6e0cc2698051f12413079019617acaad316e18b257f2",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -197,7 +197,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.2",
-    digest: "ac208082ea458e70882fece6a956221f6a5a708bb55dce39e54b5c015a013838",
+    digest: "b0926ef4f00c1df425ee11cb8ead77bb891673846921b48a60fa4953d63d3b3d",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -209,7 +209,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.3",
-    digest: "e27933a6965fc03b415854df49b910e6cd55c74244d82b382574804214e5f4c0",
+    digest: "34a6f4c6bfb4b9293b3587da57e711c0db9fa7528fda4ae4f9a7f61f206c5b36",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -221,7 +221,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.4",
-    digest: "855fbdf102d53c1b37732e643fc79ad0e42c39c6078fe9d81d02ccf361755ffa",
+    digest: "34b5c277281cff92cd297d425bc51cf63a508b3ba44f9dcfbf3219fc1bcdf48b",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -233,7 +233,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.5",
-    digest: "54a39ad42db3f0a8542a63a89e32047687da6ea10502faf447914827b231d206",
+    digest: "ba1056fd5dbbbc3e8b8a3f5e3c0c5b4f5fac20d21a5ab8e963d621631a3f18f0",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -245,7 +245,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.6",
-    digest: "33aad60cf5779d4e3e1e5f3fb26da073c605ebd2e00607a53a1e633075a44db9",
+    digest: "1555177f3532306c41d0eb164e4244d7470ad8b4f183966b4a4484cb5a4c8321",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -257,7 +257,19 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:system-settings",
     version: "1.0.7",
-    digest: "6baa914cc22201d1a4d1603e96b2ef143d8bf58c72144b0d791ca939da732534",
+    digest: "4f1b7571c4301e83c3a606d19e4d1bef856adec520e327e5a84734da6698c42d",
+    applications: ["system-settings"],
+    dependencies: [],
+    base: true,
+    labelKeys: {
+      "system-settings": "governance:settings",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "builtin:system-settings",
+    version: "1.0.8",
+    digest: "71fba19a4d83617aba71b33281f57f6771def2ace819715094bb0b438f9a5e48",
     applications: ["system-settings"],
     dependencies: [],
     base: true,
@@ -281,7 +293,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.0",
-    digest: "83c569329752e3ca4ab2b48606d3cd186ff92dad32a990763224c1c5b8ee672a",
+    digest: "59974e6d990e4573d5e912b68602d42e556b709d1fc2238265d9bf0d69c81827",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -293,7 +305,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.1",
-    digest: "1ae5e92ef984368e5ccbcd7a23b4b645dc331adc5392c0d499cce1641e0dbe1f",
+    digest: "0f4ed258faea738c2874bf082177125f659b75fb55fb208c3ba51befe9d38d84",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -305,7 +317,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.2",
-    digest: "35eeb545315628f570817d58591b3698c2f4a64ec43fcf99aa4177f78f6c3ec8",
+    digest: "0a9137b83ec1d0a0e0c284452bb12ab15d7a59352468027a7eba85a864e61ecb",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -317,7 +329,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.3",
-    digest: "3c754c34554c1d60a03ead42634bb8179fcc45a57b0889cd1381ecd8104308f3",
+    digest: "16490fc36d1de63e27ce2529895ef828fac8925c2629761f5c87743de705c922",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -329,7 +341,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.4",
-    digest: "074f218f3fcca3318bb61c65547935017f3befa569782a6a5e5821c3a69840a1",
+    digest: "307c6d8c224e155c4645a4db381b5d3dac292f04bcbb8292a001bae04cf9e85f",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -341,7 +353,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.5",
-    digest: "41a620c50ee7254761386760b5457ed31c929c01b6aea63924db50782e66b960",
+    digest: "8d0ca5a132c42ccd081bb79b96ad964b4292e3428a0851964f4960afe107c623",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -353,7 +365,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.6",
-    digest: "06001541ec8f5a033227d66cbd112cb539ac1036f4cd01543c90776183bfa29d",
+    digest: "e99ad5df920f8ed768c47cabf6afa89fdb5e8a0012b4454d7a015f39519fc3d8",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -365,7 +377,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.7",
-    digest: "11e90076a85453efe937b505a275878b271c75641347248d0ae35b355b899824",
+    digest: "cd89f2ad874802bf12ab0fcda094bfc3a2a24df6a306ac7e429fc94dbbf11a17",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -377,7 +389,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.8",
-    digest: "d25830a6fc9813e16f3c1b900d09aef7a29506678fcb333ad2aefa50da999545",
+    digest: "d600d8b1414aa8c5dab468e20f270f81a0636e4f40c7450f1ca9eca91c0505f7",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -389,7 +401,7 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "builtin:ai-settings",
     version: "1.0.9",
-    digest: "2972b24c294b03dcae47fb1b098307c1f3a35b01c0b3c8bff001250ec6ad04c2",
+    digest: "ed30045d1cc813411e9fda833b0eadafd66a69aaab9c303ee783232f33b23ce4",
     applications: ["ai-settings"],
     dependencies: [],
     base: true,
@@ -461,14 +473,20 @@ export const runtimeDeploymentCandidates = [
     dependencyVersions: [],
     pluginId: "system.identity",
     version: "2.3.5",
-    digest: "dcd4a0bf1f7218cfea078b8f67691f91946108d462f4529a1b58acb8c9ac7d25",
-    applications: ["accounts", "organizations", "permissions"],
+    digest: "5af0ca76d5b7bd87e389a783379bacc2fbc05e529570e96aceab3fa889b86e25",
+    applications: [
+      "accounts",
+      "organizations",
+      "permissions",
+      "runtime-protocol",
+    ],
     dependencies: [],
     base: true,
     labelKeys: {
       accounts: "admin:accounts.title",
       organizations: "admin:organizations.title",
       permissions: "admin:permissions.title",
+      "runtime-protocol": "runtime:protocol.heading",
     },
   },
   {
@@ -498,8 +516,8 @@ export const runtimeDeploymentCandidates = [
   {
     dependencyVersions: [],
     pluginId: "builtin:mail",
-    version: "1.1.17",
-    digest: "6bcb75aa1ff6fb914b2220e3f13bd6071086aa9d5f68ddd25c847fbc3d4610b8",
+    version: "1.1.19",
+    digest: "580ef8d138a6c9b333239cb239cf4081dd8e9782cce8fd7ab8a393210a4ba4d9",
     applications: ["mail"],
     dependencies: [],
     base: true,
@@ -2637,6 +2655,20 @@ export const runtimeUIContracts = [
       '{"type":"component","component":{"id":"mail-messages","kind":"mail-message-list","version":"1.0","props":{"folder":"inbox"}}}',
   },
   {
+    name: "mail-mailbox-switcher",
+    version: "1.0",
+    category: "element",
+    description: "Select one authorized mailbox or all personal mailboxes.",
+    propsSchema:
+      '{"type":"object","properties":{"folder":{"type":"string","enum":["inbox","sent","deliveries"]}},"required":["folder"],"additionalProperties":false}',
+    slots: [],
+    events: null,
+    binding: "data",
+    readOnly: "Disable mutations and local file operations.",
+    example:
+      '{"type":"component","component":{"id":"mail-switcher","kind":"mail-mailbox-switcher","version":"1.0","props":{"folder":"inbox"}}}',
+  },
+  {
     name: "mail-compose-form",
     version: "1.0",
     category: "element",
@@ -2723,6 +2755,20 @@ export const runtimeUIContracts = [
       "Preview keeps the projected order and disables moving and saving.",
     example:
       '{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.0","props":{}}}',
+  },
+  {
+    name: "menu-order-panel",
+    version: "1.1",
+    category: "element",
+    description:
+      "Preview and apply versioned menu placements across the visible domains and groups.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: ["save", "saved"],
+    binding: "data",
+    readOnly: "Preview does not load or modify the navigation catalog.",
+    example:
+      '{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.1","props":{}}}',
   },
 ] as const;
 export const runtimeCurrentLayoutVersion = "1.1" as const;
@@ -3195,7 +3241,7 @@ export const platformMenus = [
     requiresRuntimePage: true,
   },
 ] as const;
-export const runtimeNavigationVersion = "2.0.0" as const;
+export const runtimeNavigationVersion = "3.0.0" as const;
 export interface RuntimeUIContract {
   name: string;
   version: string;
@@ -3864,6 +3910,30 @@ export interface RuntimeValidationIssue {
   field?: string;
   constraint?: string;
 }
+export interface RuntimeDefinitionReceipt {
+  runId: number;
+  target: string;
+  status: string;
+  diagnostic: string;
+  validation: string;
+  applicationId: string;
+  version: string;
+  digest: string;
+  parentVersion: string;
+  revision: number;
+  isCurrentProposal: boolean;
+  publishedVersion: string;
+  enabled: boolean;
+  changes: RuntimeDefinitionImpact[];
+  additions: RuntimeDefinitionImpact[];
+  bindings: RuntimeDesignBinding[];
+}
+export interface RuntimeDesignBinding {
+  ref: string;
+  permission: string;
+  readOnly: boolean;
+  available: boolean;
+}
 export interface RuntimeListFilter {
   key: string;
   condition: string;
@@ -3872,6 +3942,8 @@ export interface RuntimeListFilter {
 export interface RuntimeBootstrap {
   items: RuntimeMenuItem[];
   routes: RuntimeRoute[];
+  revision?: string;
+  shortcuts?: string[];
 }
 export interface RuntimeMenuItem {
   key: string;
@@ -3882,7 +3954,20 @@ export interface RuntimeMenuItem {
   route: string;
   sort: number;
   label?: RuntimeLocaleMessage;
+  applicationLabel?: RuntimeLocaleMessage;
+  position?: RuntimeMenuPosition;
   badgeSource?: RuntimeBadgeSource;
+}
+export interface RuntimeMenuPosition {
+  domain: string;
+  domainLabel: RuntimeLocaleMessage;
+  domainIcon: string;
+  domainOrder: number;
+  group: string;
+  groupLabel: RuntimeLocaleMessage;
+  groupOrder: number;
+  workspace: string;
+  recommended: boolean;
 }
 export interface RuntimeBadgeSource {
   metadataVersion: string;
@@ -3907,6 +3992,42 @@ export interface RuntimeRoute {
   route: string;
   titleKey: string;
   title?: RuntimeLocaleMessage;
+}
+export interface RuntimeHomeLayout {
+  revision: string;
+  widgets: RuntimeHomeWidget[];
+  items: RuntimeHomeSlot[];
+  defaults: RuntimeHomeSlot[];
+}
+export interface RuntimeHomeWidget {
+  key: string;
+  version: string;
+  applicationId: string;
+  title: RuntimeLocaleMessage;
+  renderer: string;
+  rendererVersion: string;
+  sizes: string[];
+  defaultSize: string;
+  order: number;
+  menuKey: string;
+}
+export interface RuntimeHomeSlot {
+  key: string;
+  version: string;
+  size: string;
+}
+export interface RuntimeHomeWidgetData {
+  count?: number;
+  rows?: RuntimeHomeRow[];
+}
+export interface RuntimeHomeRow {
+  title: string;
+  status: string;
+  dueDate: string;
+}
+export interface RuntimeHomeProposal {
+  items: RuntimeHomeSlot[];
+  clarification: string;
 }
 export const runtimeUIContractSchema: z.ZodType<RuntimeUIContract> = z
   .object({
@@ -4715,6 +4836,35 @@ export const runtimeValidationIssueSchema: z.ZodType<RuntimeValidationIssue> = z
     constraint: z.string().optional(),
   })
   .strict();
+export const runtimeDefinitionReceiptSchema: z.ZodType<RuntimeDefinitionReceipt> =
+  z
+    .object({
+      runId: z.number().int(),
+      target: z.string(),
+      status: z.string(),
+      diagnostic: z.string(),
+      validation: z.string(),
+      applicationId: z.string(),
+      version: z.string(),
+      digest: z.string(),
+      parentVersion: z.string(),
+      revision: z.number().int(),
+      isCurrentProposal: z.boolean(),
+      publishedVersion: z.string(),
+      enabled: z.boolean(),
+      changes: z.array(z.lazy(() => runtimeDefinitionImpactSchema)),
+      additions: z.array(z.lazy(() => runtimeDefinitionImpactSchema)),
+      bindings: z.array(z.lazy(() => runtimeDesignBindingSchema)),
+    })
+    .strict();
+export const runtimeDesignBindingSchema: z.ZodType<RuntimeDesignBinding> = z
+  .object({
+    ref: z.string(),
+    permission: z.string(),
+    readOnly: z.boolean(),
+    available: z.boolean(),
+  })
+  .strict();
 export const runtimeListFilterSchema: z.ZodType<RuntimeListFilter> = z
   .object({ key: z.string(), condition: z.string(), value: z.unknown() })
   .strict();
@@ -4722,6 +4872,8 @@ export const runtimeBootstrapSchema: z.ZodType<RuntimeBootstrap> = z
   .object({
     items: z.array(z.lazy(() => runtimeMenuItemSchema)),
     routes: z.array(z.lazy(() => runtimeRouteSchema)),
+    revision: z.string().optional(),
+    shortcuts: z.array(z.string()).optional(),
   })
   .strict();
 export const runtimeMenuItemSchema: z.ZodType<RuntimeMenuItem> = z
@@ -4734,7 +4886,22 @@ export const runtimeMenuItemSchema: z.ZodType<RuntimeMenuItem> = z
     route: z.string(),
     sort: z.number().int(),
     label: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+    applicationLabel: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+    position: z.lazy(() => runtimeMenuPositionSchema).optional(),
     badgeSource: z.lazy(() => runtimeBadgeSourceSchema).optional(),
+  })
+  .strict();
+export const runtimeMenuPositionSchema: z.ZodType<RuntimeMenuPosition> = z
+  .object({
+    domain: z.string(),
+    domainLabel: z.lazy(() => runtimeLocaleMessageSchema),
+    domainIcon: z.string(),
+    domainOrder: z.number().int(),
+    group: z.string(),
+    groupLabel: z.lazy(() => runtimeLocaleMessageSchema),
+    groupOrder: z.number().int(),
+    workspace: z.string(),
+    recommended: z.boolean(),
   })
   .strict();
 export const runtimeBadgeSourceSchema: z.ZodType<RuntimeBadgeSource> = z
@@ -4764,5 +4931,45 @@ export const runtimeRouteSchema: z.ZodType<RuntimeRoute> = z
     route: z.string(),
     titleKey: z.string(),
     title: z.lazy(() => runtimeLocaleMessageSchema).optional(),
+  })
+  .strict();
+export const runtimeHomeLayoutSchema: z.ZodType<RuntimeHomeLayout> = z
+  .object({
+    revision: z.string(),
+    widgets: z.array(z.lazy(() => runtimeHomeWidgetSchema)),
+    items: z.array(z.lazy(() => runtimeHomeSlotSchema)),
+    defaults: z.array(z.lazy(() => runtimeHomeSlotSchema)),
+  })
+  .strict();
+export const runtimeHomeWidgetSchema: z.ZodType<RuntimeHomeWidget> = z
+  .object({
+    key: z.string(),
+    version: z.string(),
+    applicationId: z.string(),
+    title: z.lazy(() => runtimeLocaleMessageSchema),
+    renderer: z.string(),
+    rendererVersion: z.string(),
+    sizes: z.array(z.string()),
+    defaultSize: z.string(),
+    order: z.number().int(),
+    menuKey: z.string(),
+  })
+  .strict();
+export const runtimeHomeSlotSchema: z.ZodType<RuntimeHomeSlot> = z
+  .object({ key: z.string(), version: z.string(), size: z.string() })
+  .strict();
+export const runtimeHomeWidgetDataSchema: z.ZodType<RuntimeHomeWidgetData> = z
+  .object({
+    count: z.number().int().optional(),
+    rows: z.array(z.lazy(() => runtimeHomeRowSchema)).optional(),
+  })
+  .strict();
+export const runtimeHomeRowSchema: z.ZodType<RuntimeHomeRow> = z
+  .object({ title: z.string(), status: z.string(), dueDate: z.string() })
+  .strict();
+export const runtimeHomeProposalSchema: z.ZodType<RuntimeHomeProposal> = z
+  .object({
+    items: z.array(z.lazy(() => runtimeHomeSlotSchema)),
+    clarification: z.string(),
   })
   .strict();

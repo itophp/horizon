@@ -136,7 +136,8 @@ func (m *Module) getDefinition() contracts.Definition {
 
 func (m *Module) runNowDefinition() contracts.Definition {
 	return contracts.Definition{
-		Name: "automation.run.now", Version: version, Title: "Run an automation task now",
+		Discovery: contracts.Discovery{Keywords: []string{"手动执行", "运行一次", "马上运行", "手动触发", "执行任务"}},
+		Name:      "automation.run.now", Version: version, Title: "Run an automation task now",
 		Description: "Queue one immediate run of the caller's own automation task. The worker still resolves the caller's current authority.",
 		Domain:      "automation", Entity: "automation_run",
 		Layer: contracts.LayerAtomic, Permission: WritePermission,

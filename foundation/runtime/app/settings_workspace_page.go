@@ -267,7 +267,7 @@ func workspaceActionDialog(kind string) ar.Node {
 		input = append(input, mapping("scheduledAt", fieldPath("event.values.scheduledAt")))
 		fields = append(fields, constant(viewProps{
 			"name": "scheduledAt", "type": "datetime-local", "labelKey": "governance:scheduledAt",
-			"timeZoneKey": "governance:scheduleZone",
+			"timeZoneKey":          "governance:scheduleZone",
 			"defaultOffsetMinutes": 60, "required": true,
 		}))
 	case "rollback":

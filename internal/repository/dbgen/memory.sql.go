@@ -81,35 +81,6 @@ func (q *Queries) MemoryArchivePersonal(ctx context.Context, arg MemoryArchivePe
 	return result.RowsAffected(), nil
 }
 
-const memoryArchiveProject = `-- name: MemoryArchiveProject :execrows
-UPDATE memory_items m SET status='archived', version=m.version+1, updated_at=now()
-WHERE m.tenant_id=$1 AND m.scope_type='project' AND m.scope_id=$2 AND m.id=$3
- AND m.status='active' AND m.version=$4 AND EXISTS
- (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$5)
-`
-
-type MemoryArchiveProjectParams struct {
-	TenantID  string
-	ScopeID   string
-	ID        int64
-	Version   int64
-	AccountID int64
-}
-
-func (q *Queries) MemoryArchiveProject(ctx context.Context, arg MemoryArchiveProjectParams) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryArchiveProject,
-		arg.TenantID,
-		arg.ScopeID,
-		arg.ID,
-		arg.Version,
-		arg.AccountID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const memoryAttachOwnEvent = `-- name: MemoryAttachOwnEvent :execrows
 INSERT INTO memory_sources (tenant_id, memory_id, event_id)
 SELECT m.tenant_id, m.id, e.event_id FROM memory_items m
@@ -137,41 +108,6 @@ func (q *Queries) MemoryAttachOwnEvent(ctx context.Context, arg MemoryAttachOwnE
 		arg.MemoryID,
 		arg.OwnerID,
 		arg.ScopeID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const memoryAttachProjectEvent = `-- name: MemoryAttachProjectEvent :execrows
-INSERT INTO memory_sources (tenant_id, memory_id, event_id)
-SELECT m.tenant_id, m.id, e.event_id FROM memory_items m JOIN memory_events e ON e.tenant_id=m.tenant_id AND e.event_id=$1
-WHERE m.tenant_id=$2 AND m.id=$3 AND m.scope_type='project' AND m.scope_id=$4
- AND ((e.resource_type='project' AND e.resource_id=m.scope_id) OR (e.source_type='domain_event' AND e.resource_type='project_task'
-       AND e.event_type IN ('project.task.created','project.task.updated','project.task.status.changed','project.task.assigned')
-       AND EXISTS (SELECT 1 FROM project_tasks t WHERE t.tenant_id=e.tenant_id
-                   AND t.project_id::text=m.scope_id AND t.id::text=e.resource_id)))
- AND EXISTS
- (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$5)
-ON CONFLICT DO NOTHING
-`
-
-type MemoryAttachProjectEventParams struct {
-	EventID   string
-	TenantID  string
-	MemoryID  int64
-	ScopeID   string
-	AccountID int64
-}
-
-func (q *Queries) MemoryAttachProjectEvent(ctx context.Context, arg MemoryAttachProjectEventParams) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryAttachProjectEvent,
-		arg.EventID,
-		arg.TenantID,
-		arg.MemoryID,
-		arg.ScopeID,
-		arg.AccountID,
 	)
 	if err != nil {
 		return 0, err
@@ -224,6 +160,36 @@ func (q *Queries) MemoryClaimEvent(ctx context.Context) (MemoryClaimEventRow, er
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const memoryClaimProjections = `-- name: MemoryClaimProjections :many
+SELECT id,source_kind FROM memory_projection_queue
+ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $1::int
+`
+
+type MemoryClaimProjectionsRow struct {
+	ID         int64
+	SourceKind string
+}
+
+func (q *Queries) MemoryClaimProjections(ctx context.Context, batchSize int32) ([]MemoryClaimProjectionsRow, error) {
+	rows, err := q.db.Query(ctx, memoryClaimProjections, batchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MemoryClaimProjectionsRow{}
+	for rows.Next() {
+		var i MemoryClaimProjectionsRow
+		if err := rows.Scan(&i.ID, &i.SourceKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const memoryCompleteEvent = `-- name: MemoryCompleteEvent :exec
@@ -348,41 +314,6 @@ func (q *Queries) MemoryCorrectPersonal(ctx context.Context, arg MemoryCorrectPe
 	return result.RowsAffected(), nil
 }
 
-const memoryCorrectProject = `-- name: MemoryCorrectProject :execrows
-UPDATE memory_items m SET verification_status=$1, title=$2, summary=$3, version=m.version+1, updated_at=now()
-WHERE m.tenant_id=$4 AND m.scope_type='project' AND m.scope_id=$5 AND m.id=$6
- AND m.status='active' AND m.version=$7 AND EXISTS
- (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$8)
-`
-
-type MemoryCorrectProjectParams struct {
-	VerificationStatus string
-	Title              string
-	Summary            string
-	TenantID           string
-	ScopeID            string
-	ID                 int64
-	Version            int64
-	AccountID          int64
-}
-
-func (q *Queries) MemoryCorrectProject(ctx context.Context, arg MemoryCorrectProjectParams) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryCorrectProject,
-		arg.VerificationStatus,
-		arg.Title,
-		arg.Summary,
-		arg.TenantID,
-		arg.ScopeID,
-		arg.ID,
-		arg.Version,
-		arg.AccountID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const memoryCreateGroup = `-- name: MemoryCreateGroup :one
 INSERT INTO memory_items (tenant_id,partition,memory_type,scope_type,scope_id,owner_id,title,summary,sensitivity, verification_status,valid_from,valid_to)
 SELECT $1,$2,$3,$4,$5,$6,$7,$8,'internal',$9,COALESCE($10::timestamptz,now()),$11::timestamptz
@@ -485,56 +416,10 @@ func (q *Queries) MemoryCreatePersonal(ctx context.Context, arg MemoryCreatePers
 	return i, err
 }
 
-const memoryCreateProject = `-- name: MemoryCreateProject :one
-INSERT INTO memory_items (tenant_id, partition, memory_type, scope_type, scope_id, owner_id, title, summary, sensitivity, verification_status, valid_from, valid_to)
-SELECT $1, $2, $3, 'project', $4, $5, $6, $7, 'internal',$8, COALESCE($9::timestamptz, now()), $10::timestamptz
-WHERE EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=$1 AND p.project_id::text=$4 AND p.account_id=$5)
-RETURNING id, version
-`
-
-type MemoryCreateProjectParams struct {
-	TenantID           string
-	Partition          string
-	MemoryType         string
-	ScopeID            string
-	OwnerID            int64
-	Title              string
-	Summary            string
-	VerificationStatus string
-	ValidFrom          pgtype.Timestamptz
-	ValidTo            pgtype.Timestamptz
-}
-
-type MemoryCreateProjectRow struct {
-	ID      int64
-	Version int64
-}
-
-// The project scope is passed only by the internal data capability after its
-// registered parent has authorized project.get through the Gateway.
-func (q *Queries) MemoryCreateProject(ctx context.Context, arg MemoryCreateProjectParams) (MemoryCreateProjectRow, error) {
-	row := q.db.QueryRow(ctx, memoryCreateProject,
-		arg.TenantID,
-		arg.Partition,
-		arg.MemoryType,
-		arg.ScopeID,
-		arg.OwnerID,
-		arg.Title,
-		arg.Summary,
-		arg.VerificationStatus,
-		arg.ValidFrom,
-		arg.ValidTo,
-	)
-	var i MemoryCreateProjectRow
-	err := row.Scan(&i.ID, &i.Version)
-	return i, err
-}
-
 const memoryDeleteCorrections = `-- name: MemoryDeleteCorrections :exec
 DELETE FROM memory_corrections c USING memory_items m WHERE c.tenant_id=m.tenant_id AND c.memory_id=m.id
  AND m.tenant_id=$1 AND m.id=$2
- AND ((m.scope_type='user' AND m.owner_id=$3 AND m.scope_id=$3::bigint::text)
- OR (m.scope_type='project' AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$3)))
+ AND m.scope_type='user' AND m.owner_id=$3 AND m.scope_id=$3::bigint::text
 `
 
 type MemoryDeleteCorrectionsParams struct {
@@ -618,40 +503,10 @@ func (q *Queries) MemoryDeletePersonal(ctx context.Context, arg MemoryDeletePers
 	return result.RowsAffected(), nil
 }
 
-const memoryDeleteProject = `-- name: MemoryDeleteProject :execrows
-UPDATE memory_items m SET status='deleted', title='', summary='', version=m.version+1, updated_at=now()
-WHERE m.tenant_id=$1 AND m.scope_type='project' AND m.scope_id=$2 AND m.id=$3
- AND m.status IN ('active','archived') AND m.version=$4 AND EXISTS
- (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$5)
-`
-
-type MemoryDeleteProjectParams struct {
-	TenantID  string
-	ScopeID   string
-	ID        int64
-	Version   int64
-	AccountID int64
-}
-
-func (q *Queries) MemoryDeleteProject(ctx context.Context, arg MemoryDeleteProjectParams) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryDeleteProject,
-		arg.TenantID,
-		arg.ScopeID,
-		arg.ID,
-		arg.Version,
-		arg.AccountID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const memoryDeleteRelations = `-- name: MemoryDeleteRelations :exec
 DELETE FROM memory_relations r USING memory_items m WHERE r.tenant_id=m.tenant_id AND (r.source_memory_id=m.id OR r.target_memory_id=m.id)
  AND m.tenant_id=$1 AND m.id=$2
- AND ((m.scope_type='user' AND m.owner_id=$3 AND m.scope_id=$3::bigint::text)
- OR (m.scope_type='project' AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$3)))
+ AND m.scope_type='user' AND m.owner_id=$3 AND m.scope_id=$3::bigint::text
 `
 
 type MemoryDeleteRelationsParams struct {
@@ -668,8 +523,7 @@ func (q *Queries) MemoryDeleteRelations(ctx context.Context, arg MemoryDeleteRel
 const memoryDeleteSources = `-- name: MemoryDeleteSources :exec
 DELETE FROM memory_sources s USING memory_items m WHERE s.tenant_id=m.tenant_id AND s.memory_id=m.id
  AND m.tenant_id=$1 AND m.id=$2
- AND ((m.scope_type='user' AND m.owner_id=$3 AND m.scope_id=$3::bigint::text)
- OR (m.scope_type='project' AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$3)))
+ AND m.scope_type='user' AND m.owner_id=$3 AND m.scope_id=$3::bigint::text
 `
 
 type MemoryDeleteSourcesParams struct {
@@ -723,6 +577,15 @@ func (q *Queries) MemoryFailEvent(ctx context.Context, arg MemoryFailEventParams
 		arg.DelaySeconds,
 		arg.ErrorCode,
 	)
+	return err
+}
+
+const memoryFinishProjections = `-- name: MemoryFinishProjections :exec
+DELETE FROM memory_projection_queue WHERE id=ANY($1::bigint[])
+`
+
+func (q *Queries) MemoryFinishProjections(ctx context.Context, batchIds []int64) error {
+	_, err := q.db.Exec(ctx, memoryFinishProjections, batchIds)
 	return err
 }
 
@@ -850,61 +713,6 @@ func (q *Queries) MemoryGetPersonal(ctx context.Context, arg MemoryGetPersonalPa
 		&i.ValidTo,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const memoryGetProject = `-- name: MemoryGetProject :one
-SELECT m.id, m.partition, m.memory_type, m.title, m.summary, m.status, m.verification_status, m.version, m.sensitivity, m.valid_from, m.valid_to
-FROM memory_items m WHERE m.tenant_id=$1 AND m.scope_type='project' AND m.scope_id=$2
- AND m.id=$3 AND m.status='active' AND m.valid_from<=now() AND (m.valid_to IS NULL OR m.valid_to>now())
- AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$4)
- AND (NOT $5::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
-`
-
-type MemoryGetProjectParams struct {
-	TenantID   string
-	ScopeID    string
-	ID         int64
-	AccountID  int64
-	RecallOnly bool
-}
-
-type MemoryGetProjectRow struct {
-	ID                 int64
-	Partition          string
-	MemoryType         string
-	Title              string
-	Summary            string
-	Status             string
-	VerificationStatus string
-	Version            int64
-	Sensitivity        string
-	ValidFrom          pgtype.Timestamptz
-	ValidTo            pgtype.Timestamptz
-}
-
-func (q *Queries) MemoryGetProject(ctx context.Context, arg MemoryGetProjectParams) (MemoryGetProjectRow, error) {
-	row := q.db.QueryRow(ctx, memoryGetProject,
-		arg.TenantID,
-		arg.ScopeID,
-		arg.ID,
-		arg.AccountID,
-		arg.RecallOnly,
-	)
-	var i MemoryGetProjectRow
-	err := row.Scan(
-		&i.ID,
-		&i.Partition,
-		&i.MemoryType,
-		&i.Title,
-		&i.Summary,
-		&i.Status,
-		&i.VerificationStatus,
-		&i.Version,
-		&i.Sensitivity,
-		&i.ValidFrom,
-		&i.ValidTo,
 	)
 	return i, err
 }
@@ -1708,224 +1516,6 @@ func (q *Queries) MemoryListPolicies(ctx context.Context, tenantID string) ([]Me
 	return items, nil
 }
 
-const memoryListProject = `-- name: MemoryListProject :many
-SELECT m.id, m.partition, m.memory_type, m.title, m.summary, m.status, m.verification_status, m.version, m.sensitivity, m.valid_from, m.valid_to
-FROM memory_items m WHERE m.tenant_id=$1 AND m.scope_type='project' AND m.scope_id=$2
- AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=$1 AND p.project_id::text=$2 AND p.account_id=$3)
- AND m.status=$4 AND (m.status<>'active' OR (m.valid_from<=now() AND (m.valid_to IS NULL OR m.valid_to>now())))
- AND ($5::timestamptz IS NULL OR m.created_at>=$5)
- AND ($6::timestamptz IS NULL OR m.created_at<$6)
- AND ($7::text='' OR m.partition=$7)
- AND ($8::bigint=0 OR m.owner_id=$8)
- AND ($9::bigint=0 OR m.id<$9)
- AND (NOT $10::boolean OR (m.verification_status='confirmed' AND m.partition<>'activity' AND m.sensitivity='internal'))
-ORDER BY m.id DESC LIMIT $11::int
-`
-
-type MemoryListProjectParams struct {
-	TenantID        string
-	ScopeID         string
-	AccountID       int64
-	StatusFilter    string
-	CreatedFrom     pgtype.Timestamptz
-	CreatedBefore   pgtype.Timestamptz
-	PartitionFilter string
-	OwnerFilter     int64
-	BeforeID        int64
-	RecallOnly      bool
-	MaxRows         int32
-}
-
-type MemoryListProjectRow struct {
-	ID                 int64
-	Partition          string
-	MemoryType         string
-	Title              string
-	Summary            string
-	Status             string
-	VerificationStatus string
-	Version            int64
-	Sensitivity        string
-	ValidFrom          pgtype.Timestamptz
-	ValidTo            pgtype.Timestamptz
-}
-
-func (q *Queries) MemoryListProject(ctx context.Context, arg MemoryListProjectParams) ([]MemoryListProjectRow, error) {
-	rows, err := q.db.Query(ctx, memoryListProject,
-		arg.TenantID,
-		arg.ScopeID,
-		arg.AccountID,
-		arg.StatusFilter,
-		arg.CreatedFrom,
-		arg.CreatedBefore,
-		arg.PartitionFilter,
-		arg.OwnerFilter,
-		arg.BeforeID,
-		arg.RecallOnly,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []MemoryListProjectRow{}
-	for rows.Next() {
-		var i MemoryListProjectRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Partition,
-			&i.MemoryType,
-			&i.Title,
-			&i.Summary,
-			&i.Status,
-			&i.VerificationStatus,
-			&i.Version,
-			&i.Sensitivity,
-			&i.ValidFrom,
-			&i.ValidTo,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const memoryListProjectEvents = `-- name: MemoryListProjectEvents :many
-SELECT e.id, e.event_id, e.event_type, e.occurred_at, e.correlation_id, e.resource_type, e.resource_id
-FROM memory_events e
-WHERE e.tenant_id=$1 AND e.source_type='domain_event'
- AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=e.tenant_id
-             AND p.project_id=$2 AND p.account_id=$3)
- AND ((e.resource_type='project' AND e.resource_id=$2::bigint::text
-       AND e.event_type IN ('project.created','project.status.changed'))
-      OR (e.source_type='domain_event' AND e.resource_type='project_task'
-       AND e.event_type IN ('project.task.created','project.task.updated','project.task.status.changed','project.task.assigned')
-       AND EXISTS (SELECT 1 FROM project_tasks t WHERE t.tenant_id=e.tenant_id
-                   AND t.project_id::text=$2::bigint::text AND t.id::text=e.resource_id)))
- AND ($4::text='' OR e.event_type=$4)
- AND ($5::bigint=0 OR e.id<$5)
-ORDER BY e.id DESC LIMIT $6::int
-`
-
-type MemoryListProjectEventsParams struct {
-	TenantID  string
-	ProjectID int64
-	AccountID int64
-	EventType string
-	BeforeID  int64
-	MaxRows   int32
-}
-
-type MemoryListProjectEventsRow struct {
-	ID            int64
-	EventID       string
-	EventType     string
-	OccurredAt    pgtype.Timestamptz
-	CorrelationID string
-	ResourceType  string
-	ResourceID    string
-}
-
-// List only explicit business event types. Task events must resolve to a task
-// in the same project; aggregate events can use IDs with a different meaning.
-func (q *Queries) MemoryListProjectEvents(ctx context.Context, arg MemoryListProjectEventsParams) ([]MemoryListProjectEventsRow, error) {
-	rows, err := q.db.Query(ctx, memoryListProjectEvents,
-		arg.TenantID,
-		arg.ProjectID,
-		arg.AccountID,
-		arg.EventType,
-		arg.BeforeID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []MemoryListProjectEventsRow{}
-	for rows.Next() {
-		var i MemoryListProjectEventsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.EventID,
-			&i.EventType,
-			&i.OccurredAt,
-			&i.CorrelationID,
-			&i.ResourceType,
-			&i.ResourceID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const memoryListProjectSources = `-- name: MemoryListProjectSources :many
-SELECT e.event_id, e.event_type, e.occurred_at, e.correlation_id
-FROM memory_sources s JOIN memory_items m ON m.tenant_id=s.tenant_id AND m.id=s.memory_id
-JOIN memory_events e ON e.tenant_id=s.tenant_id AND e.event_id=s.event_id
-WHERE m.tenant_id=$1 AND m.id=$2 AND m.scope_type='project' AND m.scope_id=$3
- AND m.status='active' AND m.valid_from<=now() AND (m.valid_to IS NULL OR m.valid_to>now())
- AND ((e.resource_type='project' AND e.resource_id=m.scope_id) OR (e.source_type='domain_event' AND e.resource_type='project_task'
-       AND e.event_type IN ('project.task.created','project.task.updated','project.task.status.changed','project.task.assigned')
-       AND EXISTS (SELECT 1 FROM project_tasks t WHERE t.tenant_id=e.tenant_id
-                   AND t.project_id::text=m.scope_id AND t.id::text=e.resource_id)))
- AND EXISTS
- (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$4)
-ORDER BY e.id DESC LIMIT 100
-`
-
-type MemoryListProjectSourcesParams struct {
-	TenantID  string
-	MemoryID  int64
-	ScopeID   string
-	AccountID int64
-}
-
-type MemoryListProjectSourcesRow struct {
-	EventID       string
-	EventType     string
-	OccurredAt    pgtype.Timestamptz
-	CorrelationID string
-}
-
-func (q *Queries) MemoryListProjectSources(ctx context.Context, arg MemoryListProjectSourcesParams) ([]MemoryListProjectSourcesRow, error) {
-	rows, err := q.db.Query(ctx, memoryListProjectSources,
-		arg.TenantID,
-		arg.MemoryID,
-		arg.ScopeID,
-		arg.AccountID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []MemoryListProjectSourcesRow{}
-	for rows.Next() {
-		var i MemoryListProjectSourcesRow
-		if err := rows.Scan(
-			&i.EventID,
-			&i.EventType,
-			&i.OccurredAt,
-			&i.CorrelationID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const memoryLockConfirmation = `-- name: MemoryLockConfirmation :exec
 SELECT pg_advisory_xact_lock(hashtextextended(tenant_id || ':' || scope_type || ':' || scope_id || ':' ||
  lower(regexp_replace(CASE WHEN btrim(summary)='' THEN title ELSE summary END, '[[:space:]]+', '', 'g')), 0))
@@ -2131,65 +1721,6 @@ func (q *Queries) MemoryLockPersonal(ctx context.Context, arg MemoryLockPersonal
 	return i, err
 }
 
-const memoryLockProject = `-- name: MemoryLockProject :one
-SELECT m.id, m.title, m.summary, m.version, m.status FROM memory_items m
-WHERE m.tenant_id=$1 AND m.scope_type='project' AND m.scope_id=$2 AND m.id=$3
- AND m.status IN ('active','archived') AND EXISTS
- (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$4) FOR UPDATE OF m
-`
-
-type MemoryLockProjectParams struct {
-	TenantID  string
-	ScopeID   string
-	ID        int64
-	AccountID int64
-}
-
-type MemoryLockProjectRow struct {
-	ID      int64
-	Title   string
-	Summary string
-	Version int64
-	Status  string
-}
-
-func (q *Queries) MemoryLockProject(ctx context.Context, arg MemoryLockProjectParams) (MemoryLockProjectRow, error) {
-	row := q.db.QueryRow(ctx, memoryLockProject,
-		arg.TenantID,
-		arg.ScopeID,
-		arg.ID,
-		arg.AccountID,
-	)
-	var i MemoryLockProjectRow
-	err := row.Scan(
-		&i.ID,
-		&i.Title,
-		&i.Summary,
-		&i.Version,
-		&i.Status,
-	)
-	return i, err
-}
-
-const memoryLockProjectMembership = `-- name: MemoryLockProjectMembership :one
-SELECT p.project_id FROM project_members p
-WHERE p.tenant_id=$1 AND p.project_id::text=$2::text AND p.account_id=$3
-FOR SHARE OF p
-`
-
-type MemoryLockProjectMembershipParams struct {
-	TenantID  string
-	ScopeID   string
-	AccountID int64
-}
-
-func (q *Queries) MemoryLockProjectMembership(ctx context.Context, arg MemoryLockProjectMembershipParams) (int64, error) {
-	row := q.db.QueryRow(ctx, memoryLockProjectMembership, arg.TenantID, arg.ScopeID, arg.AccountID)
-	var project_id int64
-	err := row.Scan(&project_id)
-	return project_id, err
-}
-
 const memoryMemberships = `-- name: MemoryMemberships :many
 SELECT m.department_id, m.organization_id
 FROM identity_department_memberships m
@@ -2232,19 +1763,38 @@ func (q *Queries) MemoryMemberships(ctx context.Context, arg MemoryMembershipsPa
 	return items, nil
 }
 
+const memoryPendingWork = `-- name: MemoryPendingWork :one
+SELECT EXISTS(SELECT 1 FROM memory_projection_queue) AS projections,
+       EXISTS(SELECT 1 FROM memory_event_inbox WHERE completed_at IS NULL
+              AND dead_at IS NULL AND available_at<=now()) AS events
+`
+
+type MemoryPendingWorkRow struct {
+	Projections bool
+	Events      bool
+}
+
+func (q *Queries) MemoryPendingWork(ctx context.Context) (MemoryPendingWorkRow, error) {
+	row := q.db.QueryRow(ctx, memoryPendingWork)
+	var i MemoryPendingWorkRow
+	err := row.Scan(&i.Projections, &i.Events)
+	return i, err
+}
+
 const memoryProjectAgentToolResults = `-- name: MemoryProjectAgentToolResults :execrows
 INSERT INTO memory_events (tenant_id,event_id,event_type,event_version,occurred_at,actor_id,actor_type,department_id,source_type,source_id,result,invocation_id,trace_id,correlation_id,causation_id,trigger_depth,candidate_partitions,payload)
 SELECT i.tenant_id,'agent-tool:'||i.invocation_id||':'||i.status,
  CASE WHEN i.status='succeeded' THEN 'agent.tool.completed' WHEN i.status='cancelled' THEN 'agent.tool.cancelled' ELSE 'agent.tool.failed' END,
  '1.0',i.finished_at,CASE WHEN i.account_id>0 THEN i.account_id::text ELSE 'unknown' END,CASE WHEN i.account_id>0 THEN 'user' ELSE 'unknown' END,
  0,'agent',i.capability,i.status,i.invocation_id,i.trace_id,i.correlation_id,i.causation_id,i.trigger_depth,ARRAY['execution']::text[],jsonb_build_object('capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE i.origin='agent' AND i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled') AND NOT EXISTS
- (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='agent-tool:'||i.invocation_id||':'||i.status)
-ORDER BY i.id LIMIT $1::int ON CONFLICT (tenant_id,event_id) DO NOTHING
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY($1::bigint[]) AND q.source_kind='invocation' AND i.origin='agent' AND i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
+ON CONFLICT (tenant_id,event_id) DO NOTHING
 `
 
-func (q *Queries) MemoryProjectAgentToolResults(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryProjectAgentToolResults, batchSize)
+func (q *Queries) MemoryProjectAgentToolResults(ctx context.Context, batchIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, memoryProjectAgentToolResults, batchIds)
 	if err != nil {
 		return 0, err
 	}
@@ -2256,13 +1806,14 @@ INSERT INTO memory_events (tenant_id,event_id,event_type,event_version,occurred_
 SELECT i.tenant_id,'agent-tool:'||i.invocation_id||':started','agent.tool.started','1.0',i.created_at,
  CASE WHEN i.account_id>0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id>0 THEN 'user' ELSE 'unknown' END,
  0,'agent',i.capability,i.invocation_id,i.trace_id,i.correlation_id,i.causation_id,i.trigger_depth,ARRAY['execution']::text[],jsonb_build_object('capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE i.origin='agent' AND NOT EXISTS
- (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='agent-tool:'||i.invocation_id||':started')
-ORDER BY i.id LIMIT $1::int ON CONFLICT (tenant_id,event_id) DO NOTHING
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY($1::bigint[]) AND q.source_kind='invocation' AND i.origin='agent'
+ON CONFLICT (tenant_id,event_id) DO NOTHING
 `
 
-func (q *Queries) MemoryProjectAgentToolStarts(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryProjectAgentToolStarts, batchSize)
+func (q *Queries) MemoryProjectAgentToolStarts(ctx context.Context, batchIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, memoryProjectAgentToolStarts, batchIds)
 	if err != nil {
 		return 0, err
 	}
@@ -2276,13 +1827,14 @@ SELECT i.tenant_id, 'inv:' || i.invocation_id || ':' || i.status,
  CASE WHEN i.status='succeeded' THEN 'capability.invocation.completed' WHEN i.status='cancelled' THEN 'capability.invocation.cancelled' ELSE 'capability.invocation.failed' END,
  '1.0', i.finished_at, CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.status,
  i.invocation_id, i.trace_id, i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
- AND NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':' || i.status)
-ORDER BY i.id LIMIT $1::int ON CONFLICT (tenant_id, event_id) DO NOTHING
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY($1::bigint[]) AND q.source_kind='invocation' AND i.finished_at IS NOT NULL AND i.status IN ('succeeded','failed','cancelled')
+ON CONFLICT (tenant_id, event_id) DO NOTHING
 `
 
-func (q *Queries) MemoryProjectInvocationResults(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryProjectInvocationResults, batchSize)
+func (q *Queries) MemoryProjectInvocationResults(ctx context.Context, batchIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, memoryProjectInvocationResults, batchIds)
 	if err != nil {
 		return 0, err
 	}
@@ -2295,16 +1847,16 @@ INSERT INTO memory_events (tenant_id, event_id, event_type, event_version, occur
 SELECT i.tenant_id, 'inv:' || i.invocation_id || ':started', 'capability.invocation.started', '1.0', i.created_at,
  CASE WHEN i.account_id > 0 THEN i.account_id::text ELSE 'unknown' END, CASE WHEN i.account_id > 0 THEN 'user' ELSE 'unknown' END, 0, 'capability', i.capability, i.invocation_id, i.trace_id,
  i.correlation_id, i.causation_id, i.trigger_depth, ARRAY['execution']::text[], jsonb_build_object('origin',i.origin,'capabilityVersion',i.capability_version)
-FROM cap_invocations i WHERE NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=i.tenant_id AND m.event_id='inv:' || i.invocation_id || ':started')
-ORDER BY i.id LIMIT $1::int ON CONFLICT (tenant_id, event_id) DO NOTHING
+FROM memory_projection_queue q
+JOIN cap_invocations i ON i.id=q.source_id AND i.tenant_id=q.tenant_id
+WHERE q.id=ANY($1::bigint[]) AND q.source_kind='invocation'
+ON CONFLICT (tenant_id, event_id) DO NOTHING
 `
 
-// Durable execution records are consumed by set reconciliation, not an ID
-// watermark: rows may commit out of order and may become terminal later.
-// Only stable metadata is projected; inputs, outputs and model text stay in
-// their original stores and are never copied into memory events.
-func (q *Queries) MemoryProjectInvocationStarts(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryProjectInvocationStarts, batchSize)
+// The caller holds the queue row locks for the entire projection transaction.
+// Only stable metadata is projected; prompts and results stay in their stores.
+func (q *Queries) MemoryProjectInvocationStarts(ctx context.Context, batchIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, memoryProjectInvocationStarts, batchIds)
 	if err != nil {
 		return 0, err
 	}
@@ -2322,13 +1874,14 @@ SELECT r.tenant_id, 'run:' || r.id::text || ':' || r.status,
  '1.0', r.finished_at, CASE WHEN r.account_id > 0 THEN r.account_id::text ELSE 'unknown' END, CASE WHEN r.account_id > 0 THEN 'user' ELSE 'unknown' END, r.department_id,
  CASE WHEN r.agent='orchestration' THEN 'workflow' ELSE 'agent' END,
  'ai_run', r.id::text, r.id::text, CASE WHEN r.agent='orchestration' THEN r.id::text ELSE '' END, r.status, r.trace_id, r.correlation_id, r.causation_id, r.trigger_depth, CASE WHEN r.status='failed' THEN ARRAY['execution','exception']::text[] ELSE ARRAY['execution']::text[] END, '{}'::jsonb
-FROM ai_runs r WHERE r.finished_at IS NOT NULL AND r.status IN ('completed','failed','cancelled')
- AND NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=r.tenant_id AND m.event_id='run:' || r.id::text || ':' || r.status)
-ORDER BY r.id LIMIT $1::int ON CONFLICT (tenant_id, event_id) DO NOTHING
+FROM memory_projection_queue q
+JOIN ai_runs r ON r.id=q.source_id AND r.tenant_id=q.tenant_id
+WHERE q.id=ANY($1::bigint[]) AND q.source_kind='run' AND r.finished_at IS NOT NULL AND r.status IN ('completed','failed','cancelled')
+ON CONFLICT (tenant_id, event_id) DO NOTHING
 `
 
-func (q *Queries) MemoryProjectRunResults(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryProjectRunResults, batchSize)
+func (q *Queries) MemoryProjectRunResults(ctx context.Context, batchIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, memoryProjectRunResults, batchIds)
 	if err != nil {
 		return 0, err
 	}
@@ -2343,16 +1896,27 @@ SELECT r.tenant_id, 'run:' || r.id::text || ':started',
  '1.0', r.created_at, CASE WHEN r.account_id > 0 THEN r.account_id::text ELSE 'unknown' END, CASE WHEN r.account_id > 0 THEN 'user' ELSE 'unknown' END, r.department_id,
  CASE WHEN r.agent='orchestration' THEN 'workflow' ELSE 'agent' END,
  'ai_run', r.id::text, r.id::text, CASE WHEN r.agent='orchestration' THEN r.id::text ELSE '' END, r.trace_id, r.correlation_id, r.causation_id, r.trigger_depth, ARRAY['execution']::text[], '{}'::jsonb
-FROM ai_runs r WHERE NOT EXISTS (SELECT 1 FROM memory_events m WHERE m.tenant_id=r.tenant_id AND m.event_id='run:' || r.id::text || ':started')
-ORDER BY r.id LIMIT $1::int ON CONFLICT (tenant_id, event_id) DO NOTHING
+FROM memory_projection_queue q
+JOIN ai_runs r ON r.id=q.source_id AND r.tenant_id=q.tenant_id
+WHERE q.id=ANY($1::bigint[]) AND q.source_kind='run'
+ON CONFLICT (tenant_id, event_id) DO NOTHING
 `
 
-func (q *Queries) MemoryProjectRunStarts(ctx context.Context, batchSize int32) (int64, error) {
-	result, err := q.db.Exec(ctx, memoryProjectRunStarts, batchSize)
+func (q *Queries) MemoryProjectRunStarts(ctx context.Context, batchIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, memoryProjectRunStarts, batchIds)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const memoryReconcileProjections = `-- name: MemoryReconcileProjections :exec
+SELECT memory_reconcile_projections($1::int)
+`
+
+func (q *Queries) MemoryReconcileProjections(ctx context.Context, batchSize int32) error {
+	_, err := q.db.Exec(ctx, memoryReconcileProjections, batchSize)
+	return err
 }
 
 const memoryRecordAccess = `-- name: MemoryRecordAccess :exec
@@ -2383,8 +1947,7 @@ const memoryRecordCorrection = `-- name: MemoryRecordCorrection :execrows
 INSERT INTO memory_corrections (tenant_id, memory_id, actor_id, previous_version, previous_title, previous_summary)
 SELECT m.tenant_id, m.id, $1, m.version, m.title, m.summary FROM memory_items m
 WHERE m.tenant_id=$2 AND m.id=$3 AND m.version=$4
- AND ((m.scope_type='user' AND m.owner_id=$1 AND m.scope_id=$1::bigint::text)
- OR (m.scope_type='project' AND EXISTS (SELECT 1 FROM project_members p WHERE p.tenant_id=m.tenant_id AND p.project_id::text=m.scope_id AND p.account_id=$1)))
+ AND m.scope_type='user' AND m.owner_id=$1 AND m.scope_id=$1::bigint::text
 `
 
 type MemoryRecordCorrectionParams struct {

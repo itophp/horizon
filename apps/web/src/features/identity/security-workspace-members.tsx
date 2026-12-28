@@ -1,6 +1,7 @@
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable } from "./cursor-table";
 import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -18,14 +19,7 @@ import type { IdentityMembershipListOutput } from "@/api/generated/capability-id
 import { identityMembershipList } from "@/lib/capabilities";
 import { Button } from "@/components/ui/button";
 import { useSession } from "./auth";
-import {
-  DataTable,
-  ErrorBanner,
-  Loading,
-  RowActions,
-  ShortDate,
-  type AdminColumn,
-} from "./shared";
+import { RowActions, ShortDate, type AdminColumn } from "./shared";
 
 import { RevokeMembership } from "./security-membership-revoke";
 import { SecurityLoginStatus } from "./security-login-status";
@@ -61,7 +55,7 @@ export function SecurityWorkspaceMembers({
   }
   return (
     <MemberDirectory
-      key={JSON.stringify([...queryKey, after])}
+      key={JSON.stringify(queryKey)}
       queryKey={queryKey}
       after={after}
       pageHref={pageHref}
@@ -87,12 +81,31 @@ function MemberDirectory({
     member: Member;
     operation: "suspend" | "restore" | "setExpiry";
   }>();
+  // Keep the table mounted but discard dialogs tied to the old cursor
+  // before committing a URL change, including browser back/forward.
+  const [dialogCursor, setDialogCursor] = useState(after);
+  if (dialogCursor !== after) {
+    setDialogCursor(after);
+    setRegistrationOpen(false);
+    setSelected(undefined);
+    setLoginSelected(undefined);
+    setMachineSelected(undefined);
+    setMembershipChange(undefined);
+  }
   const session = useSession();
-  const members = useQuery({
-    queryKey: [...queryKey, "workspace-members", after],
-    queryFn: ({ signal }) => identityMembershipList({ after }, signal),
-    retry: false,
-  });
+  const members = useCursorQuery(
+    [...queryKey, "workspace-members", after],
+    (signal) => identityMembershipList({ after }, signal),
+  );
+  if (
+    members.isError &&
+    (selected || loginSelected || machineSelected || membershipChange)
+  ) {
+    setSelected(undefined);
+    setLoginSelected(undefined);
+    setMachineSelected(undefined);
+    setMembershipChange(undefined);
+  }
   const states: Record<string, string> = {
     active: t("admin:security.workspaceMembers.active"),
     pending: t("admin:security.workspaceMembers.pending"),
@@ -241,21 +254,11 @@ function MemberDirectory({
           {t("admin:actions.refresh")}
         </Button>
       </div>
-      {members.isPending ? (
-        <Loading />
-      ) : members.error ? (
-        <ErrorBanner
-          error={members.error}
-          onRetry={() => void members.refetch()}
-        />
-      ) : (
-        <DataTable
-          framed
-          rows={members.data.data.items}
-          columns={columns}
-          serverPage
-        />
-      )}
+      <CursorTable
+        query={members}
+        rows={members.data?.data.items}
+        columns={columns}
+      />
       <PageControls
         first={{
           label: t("admin:security.workspaceMembers.first"),
@@ -264,7 +267,10 @@ function MemberDirectory({
         }}
         next={{
           label: t("admin:actions.next"),
-          disabled: !members.data?.data.nextAfter || members.isFetching,
+          disabled:
+            !members.data?.data.nextAfter ||
+            members.isFetching ||
+            !!members.error,
           to: pageHref(members.data?.data.nextAfter ?? 0),
         }}
       />

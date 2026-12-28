@@ -13,7 +13,23 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
+
+// The notification service fixes its own mailbox scope. Neither publishers
+// nor queued message payloads can select a different application or purpose.
+const (
+	MailOwnerInstallation   = "builtin:notifications"
+	AnnouncementMailPurpose = "announcement"
+	MailboxPrefix           = "notification.mailbox"
+)
+
+func announcementMailRoute(tenant string) governance.MailRoute {
+	return governance.MailRoute{
+		TenantID: tenant, OwnerInstallation: MailOwnerInstallation, Purpose: AnnouncementMailPurpose,
+	}
+}
 
 func targetKey(t *NotificationTarget) string { return t.Kind + ":" + strconv.FormatInt(t.ID, 10) }
 func (s *Service) audience(ctx context.Context, q *dbgen.Queries, p *identity.Principal, scope identity.Scope) ([]dbgen.GovNotificationAudienceRow, error) {
@@ -120,7 +136,8 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 	}
 	payloadHash := governance.Hash(string(fingerprint))
 	senderDepartment := p.Account.DepartmentID
-	err = s.Transaction(ctx, func(q *dbgen.Queries) error {
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := s.Q.WithTx(tx)
 		rows, e := s.recipients(ctx, q, p, scope, payload.Targets)
 		if e != nil {
 			return e
@@ -139,6 +156,13 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 		res = &SentNotification{ID: created.ID, Title: created.Title, Markdown: created.Markdown, RecipientCount: int(created.RecipientCount), CreatedAt: governance.Time(created.CreatedAt)}
 		if !created.Inserted {
 			return nil
+		}
+		var sender *governance.MailSender
+		if payload.Email && s.MailTransport != nil {
+			sender, e = s.MailTransport.ResolveMailSender(ctx, tx, announcementMailRoute(p.TenantID))
+			if e != nil {
+				return e
+			}
 		}
 		attachments := []*NotificationAttachment{}
 		fileIDs := append([]int64{}, payload.FileIds...)
@@ -159,36 +183,12 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 			}
 			attachments = append(attachments, &NotificationAttachment{ID: id, Name: file.Name, Mime: file.Mime})
 		}
-		for _, r := range rows {
-			values, e := s.ValuesWith(ctx, q, p.TenantID, []string{"workspace:0", governance.TargetKey("account", r.AccountID)})
-			if e != nil {
-				return e
-			}
-			inApp, e := governance.Bool(values["notifications.inApp"].Raw)
-			if e != nil {
-				return e
-			}
-			data := eventPayload{Event: "announcement", Title: payload.Title, Markdown: payload.Markdown, Attachments: attachments, InApp: inApp}
-			raw, e := json.Marshal(data)
-			if e != nil {
-				return e
-			}
-			id, e := q.GovAddAnnouncementMessage(ctx, dbgen.GovAddAnnouncementMessageParams{TenantID: p.TenantID, AnnouncementID: governance.Int(created.ID), RecipientID: r.AccountID, DepartmentID: governance.Int(r.DepartmentID), Payload: raw})
-			if e != nil {
-				return e
-			}
-			status, code := "sent", ""
-			if !inApp {
-				status, code = "skipped", "preference_disabled"
-			}
-			if e = q.GovAddInAppDelivery(ctx, dbgen.GovAddInAppDeliveryParams{TenantID: p.TenantID, MessageID: id, Status: status, ErrorCode: code}); e != nil {
-				return e
-			}
-			if payload.Email {
-				if e = q.GovAddDelivery(ctx, dbgen.GovAddDeliveryParams{TenantID: p.TenantID, MessageID: id, Status: "pending"}); e != nil {
-					return e
-				}
-			}
+		data := eventPayload{
+			Event: "announcement", Title: payload.Title, Markdown: payload.Markdown,
+			Attachments: attachments, Sender: sender,
+		}
+		if e = s.addAnnouncementMessages(ctx, q, p.TenantID, created.ID, rows, data, payload.Email); e != nil {
+			return e
 		}
 		target := governance.Target{Kind: "account", ID: p.Account.ID}
 		if senderDepartment > 0 {
@@ -201,9 +201,59 @@ func (s *Service) Send(ctx context.Context, payload *SendPayload) (res *SentNoti
 	if err != nil {
 		return nil, err
 	}
-	res.Attachments, err = s.announcementFiles(ctx, p.TenantID, res.ID)
+	err = s.loadAnnouncementFiles(ctx, p.TenantID, []*SentNotification{res})
 	return res, err
 }
+
+// Recipients are already deduplicated and authorized in this transaction.
+// Read the same workspace/account preference chain for the whole audience.
+func (s *Service) addAnnouncementMessages(ctx context.Context, q *dbgen.Queries, tenant string, announcement int64, rows []dbgen.GovAnnouncementRecipientsRow, data eventPayload, email bool) error {
+	params := dbgen.GovAddAnnouncementMessagesParams{
+		TenantID: tenant, AnnouncementID: announcement, Email: email,
+		Accounts: make([]int64, len(rows)), Departments: make([]int64, len(rows)),
+		Enabled: make([]bool, len(rows)),
+	}
+	scopes := make([]string, 1+len(rows))
+	scopes[0] = "workspace:0"
+	for i, r := range rows {
+		params.Accounts[i], params.Departments[i] = r.AccountID, r.DepartmentID
+		scopes[i+1] = governance.TargetKey("account", r.AccountID)
+	}
+	preferences, err := q.GovAnnouncementPreferences(ctx, dbgen.GovAnnouncementPreferencesParams{TenantID: tenant, Scopes: scopes})
+	if err != nil {
+		return err
+	}
+	defaultValue := s.Definition("notifications.inApp")
+	if defaultValue == nil {
+		return governance.Problem("internal")
+	}
+	values := map[string]string{scopes[0]: defaultValue.Default}
+	for _, pref := range preferences {
+		values[pref.ScopeKey] = string(pref.ValueJson)
+	}
+	for i, scope := range scopes[1:] {
+		raw, ok := values[scope]
+		if !ok {
+			raw = values[scopes[0]]
+		}
+		params.Enabled[i], err = governance.Bool(raw)
+		if err != nil {
+			return err
+		}
+	}
+	data.InApp = true
+	params.Visible, err = json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	data.InApp = false
+	params.Muted, err = json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	return q.GovAddAnnouncementMessages(ctx, params)
+}
+
 func (s *Service) Sent(ctx context.Context, _ *SentPayload) (res []*SentNotification, err error) {
 	defer apiError(&err)
 	p, _, err := s.Identity.Authorize(ctx, "notification.sent.read", true)
@@ -214,13 +264,12 @@ func (s *Service) Sent(ctx context.Context, _ *SentPayload) (res []*SentNotifica
 	if err != nil {
 		return nil, err
 	}
-	res = []*SentNotification{}
+	res = make([]*SentNotification, 0, len(rows))
 	for _, r := range rows {
-		attachments, e := s.announcementFiles(ctx, p.TenantID, r.ID)
-		if e != nil {
-			return nil, e
-		}
-		res = append(res, &SentNotification{ID: r.ID, Title: r.Title, Markdown: r.Markdown, Attachments: attachments, RecipientCount: int(r.RecipientCount), CreatedAt: governance.Time(r.CreatedAt)})
+		res = append(res, &SentNotification{ID: r.ID, Title: r.Title, Markdown: r.Markdown, RecipientCount: int(r.RecipientCount), CreatedAt: governance.Time(r.CreatedAt)})
+	}
+	if err = s.loadAnnouncementFiles(ctx, p.TenantID, res); err != nil {
+		return nil, err
 	}
 	return res, nil
 }
@@ -237,16 +286,26 @@ func (s *Service) Attachment(ctx context.Context, payload *AttachmentPayload) (r
 	return &FileContent{Name: name, Mime: mime, Content: data}, nil
 }
 
-func (s *Service) announcementFiles(ctx context.Context, tenant string, id int64) ([]*NotificationAttachment, error) {
-	rows, err := s.Q.GovAnnouncementFiles(ctx, dbgen.GovAnnouncementFilesParams{TenantID: tenant, AnnouncementID: id})
+func (s *Service) loadAnnouncementFiles(ctx context.Context, tenant string, sent []*SentNotification) error {
+	if len(sent) == 0 {
+		return nil
+	}
+	ids := make([]int64, len(sent))
+	byID := make(map[int64]*SentNotification, len(sent))
+	for i, item := range sent {
+		ids[i] = item.ID
+		byID[item.ID] = item
+		item.Attachments = []*NotificationAttachment{}
+	}
+	rows, err := s.Q.GovAnnouncementFiles(ctx, dbgen.GovAnnouncementFilesParams{TenantID: tenant, Announcements: ids})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	out := []*NotificationAttachment{}
 	for _, r := range rows {
-		out = append(out, &NotificationAttachment{ID: r.ID, Name: r.Name, Mime: r.Mime})
+		item := byID[r.AnnouncementID]
+		item.Attachments = append(item.Attachments, &NotificationAttachment{ID: r.ID, Name: r.Name, Mime: r.Mime})
 	}
-	return out, nil
+	return nil
 }
 
 func (s *Service) Message(ctx context.Context, payload *MessagePayload) (res *InboxMessage, err error) {

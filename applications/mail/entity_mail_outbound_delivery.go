@@ -19,6 +19,9 @@ func outboundDeliveryEntity() contracts.Entity {
 			{Name: "leaseOwner", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
 			{Name: "errorCode", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
 			{Name: "submittedBy", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
+			{Name: "ownerInstallation", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
+			{Name: "ownerPurpose", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
+			{Name: "identityBindingId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Nullable: true},
 			{Name: "sentAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp, Nullable: true},
 			{Name: "createdAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp, Required: true},
 			{Name: "updatedAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp, Required: true},
@@ -26,6 +29,7 @@ func outboundDeliveryEntity() contracts.Entity {
 		Relations: []contracts.Relation{
 			{Name: "mailbox", Target: "mail_mailbox", Kind: "one", Via: "mailbox_id", Required: true},
 			{Name: "message", Target: "mail_message", Kind: "one", Via: "message_id", Required: true},
+			{Name: "identityBinding", Target: "identity_binding", Kind: "one", Via: "identity_binding_id"},
 			{Name: "submitter", Target: "account", Kind: "one", Via: "submitted_by", Required: true},
 		},
 		States: []contracts.State{{Name: "queued"}, {Name: "sending"}, {Name: "sent"}, {Name: "failed"}, {Name: "ambiguous"}, {Name: "cancelled"}},

@@ -35,36 +35,42 @@ type Conversation struct {
 
 // Run is one AI task: either a user conversation or an event-triggered job.
 type Run struct {
-	ConversationTitle  string
-	ID                 int64
-	TenantID           string
-	AccountID          int64
-	DepartmentID       int64
-	IdentityBindingID  string
-	SessionID          string
-	Agent              string
-	Model              string
-	InstructionVersion string
-	Question           string
-	HasAttachment      bool
-	Answer             string
-	Status             string
-	ErrorCode          string
-	Issue              *contracts.ValidationIssue
-	ToolCalls          int
-	PromptTokens       int
-	CompletionTokens   int
-	Duration           time.Duration
-	TraceID            string
-	Origin             string
-	CorrelationID      string
-	CausationID        string
-	TriggerDepth       int
-	TriggerPolicy      string
-	EventID            string
-	Context            json.RawMessage
-	CreatedAt          time.Time
-	FinishedAt         time.Time
+	plan *taskPlan
+	// Captured from the trusted principal only when creating a turn.
+	taskSubject          string
+	taskOrganization     int64
+	taskPortal           string
+	taskRoot, taskParent int64
+	ConversationTitle    string
+	ID                   int64
+	TenantID             string
+	AccountID            int64
+	DepartmentID         int64
+	IdentityBindingID    string
+	SessionID            string
+	Agent                string
+	Model                string
+	InstructionVersion   string
+	Question             string
+	HasAttachment        bool
+	Answer               string
+	Status               string
+	ErrorCode            string
+	Issue                *contracts.ValidationIssue
+	ToolCalls            int
+	PromptTokens         int
+	CompletionTokens     int
+	Duration             time.Duration
+	TraceID              string
+	Origin               string
+	CorrelationID        string
+	CausationID          string
+	TriggerDepth         int
+	TriggerPolicy        string
+	EventID              string
+	Context              json.RawMessage
+	CreatedAt            time.Time
+	FinishedAt           time.Time
 	// Invocations is filled by detail reads so the UI can render the business
 	// calls the task made without a second, divergent step table.
 	Invocations []audit.Invocation

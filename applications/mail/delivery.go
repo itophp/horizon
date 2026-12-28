@@ -20,11 +20,19 @@ func (m *Module) listDeliveries(ctx context.Context, in contracts.Input) (contra
 	if err != nil {
 		return contracts.Output{}, err
 	}
+	var payload MessageListInput
+	if err := contracts.Bind(in, &payload); err != nil {
+		return contracts.Output{}, err
+	}
 	filters, err := contracts.ListFiltersJSON(in)
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := m.Q.MailDeliveryList(ctx, dbgen.MailDeliveryListParams{TenantID: p.TenantID, SubmittedBy: p.Account.ID, Limit: 100, Filters: filters})
+	rows, err := m.Q.MailDeliveryList(ctx, dbgen.MailDeliveryListParams{
+		TenantID: p.TenantID, SubmittedBy: p.Account.ID, PageSize: 100, Filters: filters,
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx),
+		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
+	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
@@ -62,6 +70,7 @@ func (m *Module) retryDelivery(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 	}
 	rows, err := dbgen.New(tx).MailDeliveryRetry(ctx, dbgen.MailDeliveryRetryParams{
 		TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID, Attempts: int32(limits.RetryMax),
+		SharedAllowed: sharedMailSender(ctx, p),
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -83,7 +92,9 @@ func (m *Module) cancelDelivery(ctx context.Context, tx pgx.Tx, in contracts.Inp
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := dbgen.New(tx).MailDeliveryCancel(ctx, dbgen.MailDeliveryCancelParams{TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID})
+	rows, err := dbgen.New(tx).MailDeliveryCancel(ctx, dbgen.MailDeliveryCancelParams{
+		TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
@@ -103,15 +114,69 @@ func timeout(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
 
-func deliveryOutcome(err error, attempts, retryMax int) (status, code, eventType string) {
-	status, code, eventType = "failed", "unavailable", DeliveryFailedEvent
+func smtpAmbiguityCode(err error) string {
 	if timeout(err) {
-		status, code, eventType = "ambiguous", "timeout", DeliveryAmbiguous
+		return "timeout"
 	}
-	if status == "failed" && attempts < retryMax {
+	if errors.Is(err, errSMTPDataUnconfirmed) {
+		return "smtp_ambiguous"
+	}
+	return ""
+}
+
+func deliveryOutcome(err error, attempts, retryMax int) (status, code, eventType string) {
+	if code := smtpAmbiguityCode(err); code != "" {
+		return "ambiguous", code, DeliveryAmbiguous
+	}
+	status, code, eventType = "failed", "unavailable", DeliveryFailedEvent
+	if attempts < retryMax {
 		status = "queued"
 	}
 	return status, code, eventType
+}
+
+// Check again on every attempt, while holding the membership row through
+// delivery. A revocation is terminal for the current queue entry. A database
+// error must leave it untouched instead of being mistaken for a revocation.
+func (m *Module) senderStillAuthorized(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, row dbgen.MailOutboundClaimRow) (bool, error) {
+	var app Application
+	if row.OwnerInstallation != "" {
+		var registered bool
+		app, registered = m.messageOwner(row.OwnerInstallation, row.OwnerPurpose)
+		if !registered || app.Mode == "receive" {
+			return false, nil
+		}
+		if err := m.applicationAvailable(ctx, tx, row.TenantID, app); err != nil {
+			if governance.Code(err) == "forbidden" || governance.Code(err) == "not_found" {
+				return false, nil
+			}
+			return false, err
+		}
+		current, err := app.currentSender(ctx, q, row.TenantID, row.MailboxID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil || current.EmailAddress != row.FromAddress {
+			return false, err
+		}
+	} else {
+		allowed, err := q.MailOutboundMemberCanSend(ctx, dbgen.MailOutboundMemberCanSendParams{
+			TenantID: row.TenantID, MailboxID: row.MailboxID, AccountID: row.SubmittedBy,
+		})
+		if err != nil || !allowed {
+			return false, err
+		}
+	}
+	sender, err := m.Identity.WithReadQueries(q).PrincipalForBoundTask(ctx, row.TenantID, row.SubmittedBy, row.IdentityBindingID)
+	if err != nil {
+		switch governance.Code(err) {
+		case "forbidden", "not_found", "unauthenticated":
+			return false, nil
+		default:
+			return false, err
+		}
+	}
+	return sender.Can(app.sendAuthority()), nil
 }
 
 func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
@@ -128,20 +193,22 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 		return contracts.Output{}, err
 	}
 	q := dbgen.New(tx)
-	row, err := q.MailOutboundGet(ctx, dbgen.MailOutboundGetParams{TenantID: system.TenantID, ID: payload.ID})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
 	lease, err := governance.Token()
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	started, err := q.MailOutboundStart(ctx, dbgen.MailOutboundStartParams{LeaseOwner: lease, TenantID: row.TenantID, ID: row.DeliveryID})
+	row, err := q.MailOutboundClaim(ctx, dbgen.MailOutboundClaimParams{LeaseOwner: lease, TenantID: system.TenantID, ID: payload.ID})
 	if err != nil {
-		return contracts.Output{}, err
+		return contracts.Output{}, problem(err)
 	}
-	if started != 1 {
-		return contracts.Output{}, contracts.Problem("conflict")
+	if row.Shared {
+		allowed, err := m.senderStillAuthorized(ctx, tx, q, row)
+		if err != nil {
+			return contracts.Output{}, problem(err)
+		}
+		if !allowed {
+			return finishUnsent(ctx, q, row, "failed", "permission_revoked", DeliveryFailedEvent, 0)
+		}
 	}
 	password, err := openCredential(m.Core, row.TenantID, row.MailboxID, "smtp", row.Version, row.Ciphertext)
 	if err != nil {
@@ -167,7 +234,11 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 	for _, attachment := range attachmentRows {
 		attachmentIDs = append(attachmentIDs, attachment.FileID)
 	}
-	attachments, _, err := m.outboundAttachments(ctx, limits, q, row.TenantID, row.OwnerAccountID, row.MessageID, attachmentIDs)
+	var applicationMailboxID int64
+	if row.OwnerInstallation != "" {
+		applicationMailboxID = row.MailboxID
+	}
+	attachments, _, err := m.outboundAttachments(ctx, limits, tx, row.TenantID, row.SubmittedBy, row.MessageID, applicationMailboxID, attachmentIDs)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -188,11 +259,15 @@ func (m *Module) processOutbound(ctx context.Context, tx pgx.Tx, in contracts.In
 			mailEvent(MessageDeliveredEvent, "mail_outbound_delivery", row.DeliveryID, map[string]any{"deliveryId": row.DeliveryID, "status": "sent"}),
 		}}, nil
 	}
-	status, code, eventType := deliveryOutcome(err, int(row.Attempts), limits.RetryMax)
-	delay := time.Duration(1<<uint(row.Attempts)) * time.Minute
+	status, code, eventType := deliveryOutcome(err, int(row.PreviousAttempts), limits.RetryMax)
+	delay := time.Duration(1<<uint(row.PreviousAttempts)) * time.Minute
 	if delay > 30*time.Minute {
 		delay = 30 * time.Minute
 	}
+	return finishUnsent(ctx, q, row, status, code, eventType, delay)
+}
+
+func finishUnsent(ctx context.Context, q *dbgen.Queries, row dbgen.MailOutboundClaimRow, status, code, eventType string, delay time.Duration) (contracts.Output, error) {
 	finished, updateErr := q.MailOutboundFinishRetryable(ctx, dbgen.MailOutboundFinishRetryableParams{
 		Status: status, ErrorCode: code, NextAttemptAt: pgtype.Timestamptz{Time: time.Now().Add(delay), Valid: true},
 		TenantID: row.TenantID, ID: row.DeliveryID,
