@@ -3,8 +3,10 @@ package identityapp
 import (
 	"context"
 	_ "embed"
+	"io/fs"
 	"sort"
 
+	identityschema "horizon/applications/identity/migrations"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/plugin"
 	"horizon/foundation/system/identity"
@@ -23,6 +25,8 @@ type Plugin struct {
 	DB        dbgen.DBTX
 	directory *directoryLink
 }
+
+func (Plugin) SchemaSource() fs.FS { return identityschema.Files }
 
 func (Plugin) Manifest() plugin.Manifest {
 	manifest, err := plugin.ParseManifest(manifestYAML)
@@ -48,7 +52,11 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	}
 	sort.Strings(names)
 	r.Events(names...)
-	r.Applications(AccountsRuntimeApplication(), OrganizationsRuntimeApplication(), PermissionsRuntimeApplication())
+	// The protocol example is part of the same installation. Keep the
+	// original 2.3.1 deployment snapshot and also ship it in this package.
+	protocol := identity.RuntimeProtocolApplication()
+	protocol.PluginVersion, protocol.Version, protocol.Protocol.Version = runtimeVersion, runtimeVersion, runtimeVersion
+	r.Applications(AccountsRuntimeApplication(), OrganizationsRuntimeApplication(), PermissionsRuntimeApplication(), protocol)
 	return nil
 }
 

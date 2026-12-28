@@ -1,10 +1,12 @@
+import { ownsList } from "./component-behavior";
 import { ApiError } from "@/api/client/request";
+import { hashKey, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import {
-  hashKey,
-  keepPreviousData,
-  useQueries,
-  useQueryClient,
-} from "@tanstack/react-query";
+  isTransientQueryError,
+  pollingInterval,
+  readQueryData,
+} from "@/lib/query-state";
 import { readSystemData } from "./system-data";
 import { runtimeRead } from "@/lib/capabilities";
 import { evaluate, validateInput, pathValue } from "../expression";
@@ -12,6 +14,7 @@ import { useWorkspaceActive } from "../workspace";
 import { resolveListFilters, type ListFilterState } from "./list-filter-state";
 import type {
   ApplicationV3,
+  ComponentSpec,
   DataSpec,
   Expression,
   Mapping,
@@ -28,11 +31,11 @@ export interface DataOccurrence {
   key: string;
   path: string;
   spec: DataSpec;
+  list?: boolean;
 }
 
 export type BindingState = {
   pending: boolean;
-  placeholder?: boolean;
   providerInput?: Record<string, unknown>;
   matchesLocalData?: (data: DataMap) => boolean;
   listFilter?: ListFilterState;
@@ -44,37 +47,69 @@ export interface ProtocolDataState {
   values: Record<string, unknown>;
   pending: boolean;
   error: unknown;
+  refreshError?: unknown;
+  retryFailed: () => Promise<void>;
   refetch: () => Promise<void>;
 }
 
 const unsafeKeys = new Set(["__proto__", "prototype", "constructor"]);
 
+// Tables can also read related names from sibling bindings. Keep those
+// requests local to their consumers, including membership picker tables.
+export function tableReferences(component: ComponentSpec): string[] {
+  const paths =
+    component.kind === "search-picker-panel"
+      ? [component.props.existingPath]
+      : component.kind === "table-panel"
+        ? Object.values(component.props.references ?? {})
+        : [];
+  return paths.flatMap((path) =>
+    typeof path === "string" && path ? [path.split(".")[0]] : [],
+  );
+}
+
 export function collectDataSpecs(
   node: ProtocolNode | undefined,
   parentPath = "",
+  inherited?: Map<string, DataOccurrence>,
 ): DataOccurrence[] {
   if (node?.type !== "layout" || !node.layout) return [];
   const layoutPath = parentPath;
   const result: DataOccurrence[] = [];
+  const sources = new Map(inherited);
   node.layout.data?.forEach((spec, index) => {
-    result.push({
+    const occurrence = {
       key: `${layoutPath}:${index}:${spec.id}`,
       path: layoutPath,
       spec,
-    });
+    };
+    result.push(occurrence);
+    sources.set(spec.id, occurrence);
   });
   node.layout.children?.forEach((child, index) => {
+    const component = child.component;
+    // Resolve references with the same shadowing rules as LayoutNode.
+    if (component) {
+      const refs = tableReferences(component);
+      if (component.data?.startsWith("$") && ownsList(component.kind))
+        refs.push(component.data.slice(1));
+      for (const ref of refs) {
+        const source = sources.get(ref);
+        if (source) source.list = true;
+      }
+    }
     if (child.component?.content) {
       result.push(
         ...collectDataSpecs(
           { type: "layout", layout: child.component.content },
           `${layoutPath}/component:${child.component.id}`,
+          sources,
         ),
       );
     }
     if (child.type !== "layout" || !child.layout) return;
     const childPath = `${layoutPath}/${index}:${child.layout.id}`;
-    result.push(...collectDataSpecs(child, childPath));
+    result.push(...collectDataSpecs(child, childPath, sources));
   });
   return result;
 }
@@ -230,167 +265,209 @@ function occurrenceInput(
 
 export function useProtocolData(options: {
   application: ApplicationV3;
-  definitionDigest?: string;
   page: PageV3;
   occurrences: DataOccurrence[];
   providers: ProviderMap;
   scope: ProtocolScope;
   identity: string;
+  definitionDigest?: string;
 }): ProtocolDataState {
-  const { application, page, occurrences, providers, scope, identity } =
-    options;
-  const queryOccurrences = occurrences.filter(
-    (occurrence) => occurrence.spec.provider,
-  );
+  const {
+    application,
+    page,
+    occurrences,
+    providers,
+    scope,
+    identity,
+    definitionDigest,
+  } = options;
   const client = useQueryClient();
   const active = useWorkspaceActive();
-  const resolved = queryOccurrences.map((occurrence) => {
-    const provider = occurrence.spec.provider
-      ? providers.get(occurrence.spec.provider)
-      : undefined;
-    const listFilter = provider?.filters?.length
-      ? resolveListFilters(
-          provider.filters,
-          provider.inputSchema,
-          `filters.${occurrence.path ? `${occurrence.path}.` : ""}${occurrence.spec.id}`,
-          (scope.query ?? {}) as Record<string, unknown>,
-        )
-      : undefined;
-    const input = provider
-      ? occurrenceInput(occurrence, provider, scope, listFilter)
-      : {};
-    const enabled =
-      Boolean(provider) &&
-      (!occurrence.spec.enabledWhen?.kind ||
-        Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope)));
-    return {
-      occurrence,
-      provider,
-      input,
-      listFilter,
-      enabled,
-      queryKey: [
-        "protocol-v3",
-        identity,
-        application.id,
-        application.version,
-        page.id,
-        occurrence.key,
-        occurrence.spec.provider,
-        input,
-        options.definitionDigest,
-        ...(listFilter?.invalid ? ["invalid-filters"] : []),
-      ],
-    };
-  });
-  const queryOptions = resolved.map(
-    ({ occurrence, provider, input, listFilter, queryKey, enabled }) => {
-      return {
-        queryKey,
-        // Hidden pages still need their cached bindings to keep the UI mounted.
-        enabled: active && enabled,
-        queryFn: async ({ signal }: { signal: AbortSignal }) => {
-          if (!provider) throw new Error("provider_not_found");
-          if (listFilter?.invalid)
-            throw listFilter.error ?? new ApiError("list_filter_invalid", 400);
-          return readOccurrence(occurrence, provider, input, scope, signal);
+  const resolved = useMemo(
+    () =>
+      occurrences
+        .filter((occurrence) => occurrence.spec.provider)
+        .map((occurrence) => {
+          const provider = occurrence.spec.provider
+            ? providers.get(occurrence.spec.provider)
+            : undefined;
+          const listFilter = provider?.filters?.length
+            ? resolveListFilters(
+                provider.filters,
+                provider.inputSchema,
+                `filters.${occurrence.path ? `${occurrence.path}.` : ""}${occurrence.spec.id}`,
+                (scope.query ?? {}) as Record<string, unknown>,
+              )
+            : undefined;
+          const input = provider
+            ? occurrenceInput(occurrence, provider, scope, listFilter)
+            : {};
+          const enabled =
+            Boolean(provider) &&
+            (!occurrence.spec.enabledWhen?.kind ||
+              Boolean(evaluateExpression(occurrence.spec.enabledWhen, scope)));
+          return {
+            occurrence,
+            provider,
+            input,
+            listFilter,
+            enabled,
+            nonBlocking:
+              occurrence.spec.nonBlocking === true ||
+              Boolean(listFilter) ||
+              occurrence.list === true,
+            queryKey: [
+              "protocol-v3",
+              identity,
+              application.id,
+              application.version,
+              page.id,
+              occurrence.key,
+              occurrence.spec.provider,
+              input,
+              definitionDigest,
+              ...(listFilter?.invalid ? ["invalid-filters"] : []),
+            ],
+          };
+        }),
+    [
+      application.id,
+      application.version,
+      definitionDigest,
+      identity,
+      occurrences,
+      page.id,
+      providers,
+      scope,
+    ],
+  );
+  const queryOptions = useMemo(
+    () =>
+      resolved.map(
+        ({ occurrence, provider, input, listFilter, queryKey, enabled }) => {
+          return {
+            queryKey,
+            meta: {
+              runtimeSource: application.source,
+              runtimeProvider: provider?.capability.name,
+              runtimeInput: input,
+            },
+            // Hidden pages still need their cached bindings to keep the UI mounted.
+            enabled: active && enabled,
+            queryFn: async ({ signal }: { signal: AbortSignal }) => {
+              if (!provider) throw new Error("provider_not_found");
+              if (listFilter?.invalid)
+                throw (
+                  listFilter.error ?? new ApiError("list_filter_invalid", 400)
+                );
+              return readQueryData(client, queryKey, signal, () =>
+                readOccurrence(occurrence, provider, input, scope, signal),
+              );
+            },
+            staleTime:
+              occurrence.spec.staleMs ??
+              provider?.staleTimeMs ??
+              // The protocol serializes "no polling" as 0, not as a freshness policy.
+              (provider?.pollInterval || 15000),
+            refetchInterval: (query: {
+              state: { data: unknown; error: unknown };
+            }) =>
+              active &&
+              (!occurrence.spec.pollWhen?.kind ||
+                evaluateExpression(occurrence.spec.pollWhen, {
+                  ...scope,
+                  data: {
+                    ...(scope.data as Record<string, unknown>),
+                    ...Object.fromEntries(
+                      resolved.map(({ occurrence, queryKey }) => [
+                        occurrence.spec.id,
+                        client.getQueryData(queryKey),
+                      ]),
+                    ),
+                  },
+                  record: query.state.data,
+                }))
+                ? pollingInterval(
+                    query.state.error,
+                    occurrence.spec.pollMs ?? provider?.pollInterval ?? false,
+                  )
+                : false,
+            retry: false,
+          };
         },
-        staleTime:
-          occurrence.spec.staleMs ??
-          provider?.staleTimeMs ??
-          provider?.pollInterval ??
-          15000,
-        refetchInterval: (query: { state: { data: unknown } }) =>
-          active &&
-          (!occurrence.spec.pollWhen?.kind ||
-            evaluateExpression(occurrence.spec.pollWhen, {
-              ...scope,
-              data: {
-                ...(scope.data as Record<string, unknown>),
-                ...Object.fromEntries(
-                  resolved.map(({ occurrence, queryKey }) => [
-                    occurrence.spec.id,
-                    client.getQueryData(queryKey),
-                  ]),
-                ),
-              },
-              record: query.state.data,
-            }))
-            ? (occurrence.spec.pollMs ?? provider?.pollInterval ?? false)
-            : false,
-        retry: false,
-        placeholderData: keepPreviousData,
-      };
-    },
+      ),
+    [active, application.source, client, resolved, scope],
   );
   const queries = useQueries({ queries: queryOptions });
 
   const bindings: Record<string, BindingState> = {};
   const values: Record<string, unknown> = {};
-  queryOccurrences.forEach((occurrence, index) => {
-    const query = queries[index];
-    if (resolved[index]?.enabled) {
-      const listFilter = resolved[index]?.listFilter;
-      const nonBlocking =
-        occurrence.spec.nonBlocking === true || Boolean(listFilter);
-      bindings[occurrence.key] = {
-        listFilter,
-        matchesLocalData: (data) => {
-          const { provider, input } = resolved[index];
-          if (!provider || !query.isSuccess || query.isPlaceholderData)
-            return false;
-          const latestScope = { ...scope, data };
-          if (
-            occurrence.spec.enabledWhen?.kind &&
-            !evaluateExpression(occurrence.spec.enabledWhen, latestScope)
-          )
-            return false;
-          const expected = occurrenceInput(
-            occurrence,
-            provider,
-            latestScope,
-            listFilter && { ...listFilter, resetParams: [] },
-          );
-          return hashKey([input]) === hashKey([expected]);
-        },
-        providerInput:
-          query.isSuccess && !query.isPlaceholderData
-            ? resolved[index]?.input
-            : undefined,
-        pending: nonBlocking && query.isPending,
-        placeholder: query.isPlaceholderData,
-        error: nonBlocking ? query.error : null,
-        refetch: () => {
-          void query.refetch();
-        },
-      };
-    }
-    values[occurrence.key] =
-      (resolved[index]?.enabled ? queries[index]?.data : undefined) ??
-      occurrence.spec.initial ??
-      null;
-  });
+  resolved.forEach(
+    ({ occurrence, enabled, nonBlocking, listFilter }, index) => {
+      const query = queries[index];
+      if (enabled) {
+        bindings[occurrence.key] = {
+          listFilter,
+          matchesLocalData: (data) => {
+            const { provider, input } = resolved[index];
+            if (!provider || !query.isSuccess) return false;
+            const latestScope = { ...scope, data };
+            if (
+              occurrence.spec.enabledWhen?.kind &&
+              !evaluateExpression(occurrence.spec.enabledWhen, latestScope)
+            )
+              return false;
+            const expected = occurrenceInput(
+              occurrence,
+              provider,
+              latestScope,
+              listFilter && { ...listFilter, resetParams: [] },
+            );
+            return hashKey([input]) === hashKey([expected]);
+          },
+          providerInput: query.isSuccess ? resolved[index]?.input : undefined,
+          pending: nonBlocking && query.isPending,
+          error: nonBlocking ? query.error : null,
+          refetch: () => {
+            if (active) void query.refetch({ cancelRefetch: false });
+          },
+        };
+      }
+      values[occurrence.key] =
+        enabled && query.isError && !isTransientQueryError(query.error)
+          ? null
+          : ((enabled ? query.data : undefined) ??
+            occurrence.spec.initial ??
+            null);
+    },
+  );
 
   const blocking = queries.filter(
-    (_, index) =>
-      resolved[index]?.enabled &&
-      !resolved[index]?.listFilter &&
-      !queryOccurrences[index]?.spec.nonBlocking,
+    (_, index) => resolved[index].enabled && !resolved[index].nonBlocking,
   );
-  const pending = blocking.some((query) => query.isPending);
-  const failed = blocking.find((query) => query.isError);
+  const failed = blocking.find(
+    (query) =>
+      query.isError &&
+      (query.data == null || !isTransientQueryError(query.error)),
+  );
+  async function refetch(failedOnly = false) {
+    if (!active) return;
+    await Promise.all(
+      queries.flatMap((query, index) =>
+        resolved[index].enabled && (!failedOnly || query.isError)
+          ? [query.refetch({ cancelRefetch: false })]
+          : [],
+      ),
+    );
+  }
   return {
     values,
     bindings,
-    pending,
+    pending: blocking.some((query) => query.isPending),
     error: failed?.error,
-    refetch: async () => {
-      await Promise.all(
-        queries.flatMap((query, index) =>
-          resolved[index]?.enabled ? [query.refetch()] : [],
-        ),
-      );
-    },
+    refreshError: blocking.find((query) => query.isError)?.error,
+    retryFailed: () => refetch(true),
+    refetch: () => refetch(),
   };
 }
 

@@ -74,30 +74,51 @@ func JSONSchema(s *contracts.Schema) string {
 // Assemble validates protocol contributions against the immutable capability
 // catalog. The entity parameter remains for the stable assembly API.
 func Assemble(sources []ApplicationV2, _ []contracts.Entity, definitions []contracts.Definition) ([]ApplicationV2, error) {
-	defs := map[string]contracts.Definition{}
+	apps, err := compileApplications(sources, definitions)
+	if err != nil {
+		return nil, err
+	}
+	index := make(map[string]ApplicationV2, len(apps))
+	for _, app := range apps {
+		if _, exists := index[app.ID]; exists {
+			return nil, fmt.Errorf("schema_invalid: application %s", app.ID)
+		}
+		index[app.ID] = app
+	}
+	if err := validateDependencies(index); err != nil {
+		return nil, err
+	}
+	return apps, nil
+}
+
+// Providers, actions and references depend on the capability catalog and the
+// application itself. Only the dependency check needs other applications.
+func compileApplications(sources []ApplicationV2, definitions []contracts.Definition) ([]ApplicationV2, error) {
+	defs := make(map[string]contracts.Definition, len(definitions))
 	for _, d := range definitions {
 		defs[d.Key()] = d
 	}
-	apps := Canonical(sources)
-	ids := map[string]bool{}
-	for ai := range apps {
-		normalized, err := NormalizeV21(apps[ai])
+	apps := make([]ApplicationV2, 0, len(sources))
+	for _, source := range sources {
+		app, err := NormalizeV21(source)
 		if err != nil {
 			return nil, err
 		}
-		apps[ai] = normalized
-		app := &apps[ai]
-		if ids[app.ID] || app.ID == "" || app.Source == "" || app.Permission == "" || app.Protocol == nil {
+		if app.ID == "" || app.Source == "" || app.Permission == "" || app.Protocol == nil {
 			return nil, fmt.Errorf("schema_invalid: application %s", app.ID)
 		}
-		ids[app.ID] = true
-		if err := assembleProtocol(app, defs); err != nil {
+		if err := assembleProtocol(&app, defs); err != nil {
 			return nil, fmt.Errorf("schema_invalid: application %s: %w", app.ID, err)
 		}
-		if err := validateReferences(*app, defs); err != nil {
+		if err := validateReferences(app, defs); err != nil {
 			return nil, err
 		}
+		apps = append(apps, app)
 	}
+	return Canonical(apps), nil
+}
+
+func validateDependencies(index map[string]ApplicationV2) error {
 	visiting, done := map[string]bool{}, map[string]bool{}
 	var visit func(string) error
 	visit = func(id string) error {
@@ -107,30 +128,28 @@ func Assemble(sources []ApplicationV2, _ []contracts.Entity, definitions []contr
 		if done[id] {
 			return nil
 		}
-		if !ids[id] {
+		app, ok := index[id]
+		if !ok {
 			return fmt.Errorf("schema_invalid: missing dependency")
 		}
 		visiting[id] = true
-		for _, a := range apps {
-			if a.ID == id {
-				for _, d := range a.Dependencies {
-					if err := visit(d); err != nil {
-						return err
-					}
-				}
+		for _, dependency := range app.Dependencies {
+			if err := visit(dependency); err != nil {
+				return err
 			}
 		}
 		visiting[id] = false
 		done[id] = true
 		return nil
 	}
-	for id := range ids {
+	for id := range index {
 		if err := visit(id); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return Canonical(apps), nil
+	return nil
 }
+
 func schemaPath(s *contracts.Schema, path string) (*contracts.Schema, error) {
 	if path == "" {
 		return s, nil

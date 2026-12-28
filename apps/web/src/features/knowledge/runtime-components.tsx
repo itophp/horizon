@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { Alert } from "@/components/ui/alert";
 import { PageControls } from "@/components/shared/page-controls";
 import { useState } from "react";
@@ -12,17 +12,14 @@ import type {
 } from "@/api/generated/capability-knowledge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import type {
-  ComponentRegistry,
-  ComponentRendererProps,
-} from "@/features/application-runtime/protocol/component-registry";
+import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
 import { useSession } from "@/features/identity/auth";
 import { KnowledgeSearchForm } from "./search-form";
 import { knowledgeEmbeddingError } from "./errors";
 
 type Search = { keyword: string; cursors: number[]; beforeId?: number };
 
-function KnowledgeSearch({
+export function KnowledgeSearch({
   props,
   data,
   dataMap,
@@ -107,7 +104,7 @@ function KnowledgeSearch({
   );
 }
 
-function KnowledgePagination({
+export function KnowledgePagination({
   props,
   data,
   dataMap,
@@ -132,7 +129,8 @@ function KnowledgePagination({
       : (search?.cursors ?? []);
   const next = result?.nextBeforeId;
   const canAdvance = next !== undefined && !cursors.includes(next);
-  if (readOnly || (!cursors.length && !canAdvance)) return null;
+  if (readOnly || (!dataRefreshing && !cursors.length && !canAdvance))
+    return null;
 
   function move(nextCursors: number[]) {
     if (props.urlCursor === true) {
@@ -174,7 +172,7 @@ function KnowledgePagination({
   );
 }
 
-function KnowledgeDocumentText({ dataMap }: ComponentRendererProps) {
+export function KnowledgeDocumentText({ dataMap }: ComponentRendererProps) {
   const { t } = useTranslation("knowledge");
   const document = dataMap?.document as KnowledgeReadOutput | undefined;
   if (!document) return null;
@@ -187,11 +185,4 @@ function KnowledgeDocumentText({ dataMap }: ComponentRendererProps) {
       </p>
     </Card>
   );
-}
-
-export function registerKnowledgeComponents(registry: ComponentRegistry) {
-  registry
-    .register("knowledge-search", "1.0", KnowledgeSearch)
-    .register("knowledge-pagination", "1.0", KnowledgePagination)
-    .register("knowledge-document-text", "1.0", KnowledgeDocumentText);
 }

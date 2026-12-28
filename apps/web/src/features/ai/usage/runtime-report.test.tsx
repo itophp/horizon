@@ -125,6 +125,8 @@ it("uses the final period for the summary and request Providers and resets the c
   session.permissions.push("ai.usage.list");
   const user = userEvent.setup();
   mount("/ai/usage?zone=UTC&from=2026-01-01&to=2026-01-03");
+  // The dashboard renderers load lazily before the filter can start its provider.
+  await act(() => vi.dynamicImportSettled());
   expect(await screen.findByText("1,234")).toBeVisible();
   expect(runtimeRead).toHaveBeenCalledWith(
     "ai.usage.summary",
@@ -151,8 +153,15 @@ it("uses the final period for the summary and request Providers and resets the c
       "button",
     ),
   ).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Next page" }));
+  const table = screen.getByRole("table");
+  const next = screen.getByRole("button", { name: "Next page" });
+  await user.click(next);
+  expect(table).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByText("first-page-model")).not.toBeInTheDocument();
+  expect(next).toBeDisabled();
   expect(await screen.findByText("second-page-model")).toBeVisible();
+  expect(table).toBeInTheDocument();
+  expect(next).toBeInTheDocument();
   expect(runtimeRead).toHaveBeenCalledWith(
     "ai.usage.list",
     expect.objectContaining({
@@ -166,6 +175,7 @@ it("uses the final period for the summary and request Providers and resets the c
   const period = screen.getByRole("combobox", { name: "Date range" });
   await chooseOption(user, period, "Yesterday");
   await chooseOption(user, period, "Last 30 days");
+  expect(table).toBeInTheDocument();
   await waitFor(() => {
     const inputs = (name: string) =>
       vi

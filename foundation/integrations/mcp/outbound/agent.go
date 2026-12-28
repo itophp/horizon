@@ -182,6 +182,11 @@ type agentTool struct {
 	traceID string
 }
 
+// DiscoveryRef identifies the exact published tool across searches and resumes.
+func (t *agentTool) DiscoveryRef() string {
+	return contracts.Digest(contracts.Input{"connection": t.ID, "revision": t.Revision, "name": t.Tool.Name, "digest": t.Digest})
+}
+
 func (t *agentTool) Info(context.Context) (*schema.ToolInfo, error) {
 	var input einoschema.Schema
 	if err := json.Unmarshal(t.Tool.Schema, &input); err != nil {

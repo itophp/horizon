@@ -1,6 +1,6 @@
 import type { ApplicationRuntimeAiAnalyzeOutput } from "@/api/generated/capability-ai-observations";
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Collapsible,

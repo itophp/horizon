@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ApiError } from "@/api/client/request";
 import { useSession } from "@/features/identity/auth";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
-import { ProtocolRuntimeContext } from "@/features/application-runtime/protocol/protocol-page";
+import { ProtocolRuntimeContext } from "@/features/application-runtime/protocol/runtime-context";
 import { observeAIResult } from "@/features/application-runtime/protocol/ai-feedback";
 
 export type RuntimeProps = ComponentRendererProps;

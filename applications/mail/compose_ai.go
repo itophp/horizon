@@ -15,6 +15,7 @@ const draftSuggestionCapability = "mail.message.suggest-draft"
 func draftSuggestionDefinition() contracts.Definition {
 	def := analysisDefinition(draftSuggestionCapability, "Suggest email draft",
 		"Suggest subject, body, and explicitly supplied recipient addresses from the sender's writing brief.")
+	def.Discovery = contracts.Discovery{Keywords: []string{"拟稿", "草拟", "邮件回复", "回信草稿", "起草邮件", "代拟回复"}}
 	def.Layer = contracts.LayerAtomic
 	def.Permission = "mail:send"
 	def.Input = contracts.Object(map[string]*contracts.Schema{

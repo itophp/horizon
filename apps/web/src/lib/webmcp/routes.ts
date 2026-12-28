@@ -67,6 +67,7 @@ export const webMcpRoutes = [
     connected: true,
   },
   { path: "/", module: "workspace", permission: "", connected: true },
+  { path: "/home", module: "workspace", permission: "", connected: false },
   {
     path: "/capabilities/:name",
     module: "capability",

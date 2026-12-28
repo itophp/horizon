@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	aicontext "horizon/foundation/ai/context"
 	"horizon/foundation/kernel/capability/contracts"
 )
 
@@ -33,7 +34,7 @@ func TestEntityContextProjectsWritableFieldsOnly(t *testing.T) {
 	if strings.Join(got.Transitions, ";") != "new->draft;draft->live" {
 		t.Fatalf("transitions = %v", got.Transitions)
 	}
-	if strings.Join(got.Relations, ",") != "parent->widget" {
+	if !strings.Contains((aicontext.Context{Entities: []aicontext.EntityContext{got}}).Prompt(), "relations: parent->widget") {
 		t.Fatalf("relations = %v", got.Relations)
 	}
 	if got.SystemCount != 1 {

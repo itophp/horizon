@@ -9,6 +9,7 @@ import { ApplicationPage } from "@/features/application-runtime/page";
 import { RuntimeRouteParams } from "@/features/application-runtime/route-params";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { runtimeRead } from "@/lib/capabilities";
+import { pollingInterval } from "@/lib/query-state";
 import { useAiKey } from "./shared";
 
 function automationPath(id?: string, runId?: string) {
@@ -63,9 +64,10 @@ function AutomationContent() {
     queryFn: ({ signal }) => runtimeRead("automation.run.get", { id }, signal),
     enabled: pageActive && Number.isSafeInteger(id) && id > 0,
     retry: false,
-    refetchInterval: 15000,
+    refetchInterval: ({ state }) => pollingInterval(state.error, 15000),
   });
-  const result = run.data as { aiRunId?: number; taskId?: number } | undefined;
+  const result = (run.error ? undefined : run.data) as
+    { aiRunId?: number; taskId?: number } | undefined;
   const parents = [
     { label: t("ai:title"), to: "/ai" },
     ...(runId || taskId

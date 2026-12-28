@@ -11,7 +11,7 @@ import { ApiError } from "@/api/client/request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "./auth";
-import { ErrorBanner, Loading } from "./shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 
 export function LoginIdentityOptions() {
   const { t } = useTranslation();

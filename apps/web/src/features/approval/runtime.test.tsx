@@ -444,7 +444,7 @@ it("opens a template from the Runtime table and resolves the draft using the aut
   expect(
     await screen.findByRole("columnheader", { name: /Draft revision/ }),
   ).toBeVisible();
-  expect(screen.getByText("Equipment")).toBeVisible();
+  expect(await screen.findByText("Equipment")).toBeVisible();
   expect(screen.getByText("Published · Unpublished changes")).toBeVisible();
   expect(screen.getByText("3")).toBeVisible();
   expect(screen.getByRole("button", { name: "New template" })).toBeVisible();

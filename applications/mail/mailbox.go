@@ -14,6 +14,14 @@ import (
 	"horizon/internal/repository/dbgen/maildb"
 )
 
+// The handler registration fixes the scope. A personal request can never
+// choose tenant administration by passing a mailbox ID or a flag.
+type mailboxManager struct {
+	*Module
+	shared      bool
+	application Application
+}
+
 func validateMailboxInput(in *OnboardInput) error {
 	address, err := mail.ParseAddress(in.EmailAddress)
 	if err != nil || address.Address == "" || strings.ContainsAny(in.EmailAddress, "\r\n") {
@@ -23,6 +31,24 @@ func validateMailboxInput(in *OnboardInput) error {
 	if in.Password == "" {
 		return contracts.Invalid("required", "password", "")
 	}
+	if !headerSafe(in.Name) {
+		return contracts.Invalid("mailHeader", "name", "")
+	}
+	if !headerSafe(in.EmailAddress) {
+		return contracts.Invalid("mailHeader", "emailAddress", "")
+	}
+	if in.Mode != "send" {
+		if err := in.ReceiveInput.normalize(in.EmailAddress); err != nil {
+			return err
+		}
+	}
+	if in.Mode == "receive" {
+		return nil
+	}
+	return in.normalizeSMTP()
+}
+
+func (in *OnboardInput) normalizeSMTP() error {
 	if in.SMTPHost == "" {
 		return contracts.Invalid("required", "smtpHost", "")
 	}
@@ -35,12 +61,6 @@ func validateMailboxInput(in *OnboardInput) error {
 	if in.SMTPTLS != "starttls" && in.SMTPTLS != "tls" {
 		return contracts.Invalid("enum", "smtpTls", "tls, starttls")
 	}
-	if !headerSafe(in.Name) {
-		return contracts.Invalid("mailHeader", "name", "")
-	}
-	if !headerSafe(in.EmailAddress) {
-		return contracts.Invalid("mailHeader", "emailAddress", "")
-	}
 	if !headerSafe(in.SMTPHost) {
 		return contracts.Invalid("mailHeader", "smtpHost", "")
 	}
@@ -50,10 +70,10 @@ func validateMailboxInput(in *OnboardInput) error {
 	if in.SMTPUsername == "" {
 		in.SMTPUsername = in.EmailAddress
 	}
-	return in.ReceiveInput.normalize(in.EmailAddress)
+	return nil
 }
 
-func (m *Module) onboard(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
+func (m mailboxManager) onboard(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	p, err := principal(ctx)
 	if err != nil {
 		return contracts.Output{}, err
@@ -62,103 +82,102 @@ func (m *Module) onboard(ctx context.Context, tx pgx.Tx, in contracts.Input) (co
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
+	if !m.shared {
+		payload.Mode = "both"
+	} else if m.application.Installation != "" {
+		payload.Mode = m.application.Mode
+	}
 	if err = validateMailboxInput(&payload); err != nil {
 		return contracts.Output{}, err
 	}
 	q := dbgen.New(tx)
-	existing, err := q.MailMailboxList(ctx, dbgen.MailMailboxListParams{TenantID: p.TenantID, OwnerAccountID: p.Account.ID})
-	if err != nil {
-		return contracts.Output{}, err
-	}
-	defaultSend := len(existing) == 0
-	id, err := q.MailMailboxCreate(ctx, dbgen.MailMailboxCreateParams{
-		TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Name: payload.Name,
-		EmailAddress: strings.ToLower(payload.EmailAddress), DefaultSend: defaultSend,
-	})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	smtpCiphertext, smtpFingerprint, err := sealCredential(m.Core, p.TenantID, id, "smtp", payload.Password)
-	if err != nil {
-		return contracts.Output{}, err
-	}
-	smtpCredential, err := q.MailCredentialCreate(ctx, dbgen.MailCredentialCreateParams{
-		TenantID: p.TenantID, MailboxID: id, Purpose: "smtp", Ciphertext: smtpCiphertext, Fingerprint: smtpFingerprint,
-	})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	receiveCiphertext, receiveFingerprint, err := sealCredential(m.Core, p.TenantID, id, receiveCredentialPurpose, payload.Password)
-	if err != nil {
-		return contracts.Output{}, err
-	}
-	receiveCredential, err := q.MailCredentialCreate(ctx, dbgen.MailCredentialCreateParams{
-		TenantID: p.TenantID, MailboxID: id, Purpose: receiveCredentialPurpose, Ciphertext: receiveCiphertext, Fingerprint: receiveFingerprint,
-	})
-	if err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	if _, err = q.MailChannelCreate(ctx, dbgen.MailChannelCreateParams{
-		TenantID: p.TenantID, MailboxID: id, Direction: "send", Protocol: "smtp", Host: payload.SMTPHost,
-		Port: int32(payload.SMTPPort), TlsMode: payload.SMTPTLS, Username: payload.SMTPUsername, CredentialID: smtpCredential.ID,
-	}); err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	if _, err = q.MailChannelCreate(ctx, dbgen.MailChannelCreateParams{
-		TenantID: p.TenantID, MailboxID: id, Direction: "receive", Protocol: payload.Protocol, Host: payload.Host,
-		Port: int32(payload.Port), TlsMode: payload.TLSMode, Username: payload.Username, CredentialID: receiveCredential.ID,
-	}); err != nil {
-		return contracts.Output{}, problem(err)
-	}
-	if err = m.testSMTPDirect(ctx, smtpEndpoint{
-		Host: payload.SMTPHost, Port: payload.SMTPPort, TLSMode: payload.SMTPTLS,
-		Username: payload.SMTPUsername, Password: payload.Password,
-	}); err != nil {
-		_, _ = q.MailChannelVerificationUpdate(ctx, dbgen.MailChannelVerificationUpdateParams{
-			VerificationStatus: "failed", LastErrorCode: "unavailable", TenantID: p.TenantID, MailboxID: id, Direction: "send",
+	var id int64
+	if m.shared {
+		id, err = maildb.New(tx).SharedMailboxCreate(ctx, maildb.SharedMailboxCreateParams{
+			TenantID: p.TenantID, CreatedBy: p.Account.ID, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, Name: payload.Name, EmailAddress: payload.EmailAddress,
 		})
-		_, _ = q.MailChannelVerificationUpdate(ctx, dbgen.MailChannelVerificationUpdateParams{
-			VerificationStatus: "failed", LastErrorCode: "untested", TenantID: p.TenantID, MailboxID: id, Direction: "receive",
+	} else {
+		existing, e := q.MailMailboxList(ctx, dbgen.MailMailboxListParams{TenantID: p.TenantID, OwnerAccountID: p.Account.ID})
+		if e != nil {
+			return contracts.Output{}, e
+		}
+		id, err = q.MailMailboxCreate(ctx, dbgen.MailMailboxCreateParams{
+			TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Name: payload.Name, EmailAddress: payload.EmailAddress, DefaultSend: len(existing) == 0,
 		})
-		return contracts.Output{Data: map[string]any{"id": id, "status": "unverified"},
-			Events: []contracts.Event{mailEvent(MailboxOnboardedEvent, "mail_mailbox", id, map[string]any{
-				"mailboxId": id, "status": "unverified",
-			})}}, nil
 	}
-	if err = m.testReceiver(ctx, payload.ReceiveInput, payload.Password); err != nil {
-		_, _ = q.MailChannelVerificationUpdate(ctx, dbgen.MailChannelVerificationUpdateParams{
-			VerificationStatus: "failed", LastErrorCode: "unavailable", TenantID: p.TenantID, MailboxID: id, Direction: "receive",
-		})
-		return contracts.Output{Data: map[string]any{"id": id, "status": "unverified"},
-			Events: []contracts.Event{mailEvent(MailboxOnboardedEvent, "mail_mailbox", id, map[string]any{
-				"mailboxId": id, "status": "unverified",
-			})}}, nil
-	}
-	rows, err := q.MailMailboxStatusUpdate(ctx, dbgen.MailMailboxStatusUpdateParams{
-		Status: "active", TenantID: p.TenantID, ID: id, OwnerAccountID: p.Account.ID,
-		Column5: []string{"unverified"},
-	})
 	if err != nil {
-		return contracts.Output{}, err
+		return contracts.Output{}, problem(err)
 	}
-	if rows != 1 {
-		return contracts.Output{}, contracts.Problem("conflict")
+
+	var channels []dbgen.MailChannelCreateParams
+	if payload.Mode != "receive" {
+		channels = append(channels, dbgen.MailChannelCreateParams{
+			TenantID: p.TenantID, MailboxID: id, Direction: "send", Protocol: "smtp", Host: payload.SMTPHost,
+			Port: int32(payload.SMTPPort), TlsMode: payload.SMTPTLS, Username: payload.SMTPUsername,
+		})
 	}
-	if _, err = q.MailChannelVerificationUpdate(ctx, dbgen.MailChannelVerificationUpdateParams{
-		VerificationStatus: "ok", LastErrorCode: "", TenantID: p.TenantID, MailboxID: id, Direction: "send",
-	}); err != nil {
-		return contracts.Output{}, err
+	if payload.Mode != "send" {
+		channels = append(channels, dbgen.MailChannelCreateParams{
+			TenantID: p.TenantID, MailboxID: id, Direction: "receive", Protocol: payload.Protocol, Host: payload.Host,
+			Port: int32(payload.Port), TlsMode: payload.TLSMode, Username: payload.Username,
+		})
 	}
-	if _, err = q.MailChannelVerificationUpdate(ctx, dbgen.MailChannelVerificationUpdateParams{
-		VerificationStatus: "ok", LastErrorCode: "", TenantID: p.TenantID, MailboxID: id, Direction: "receive",
-	}); err != nil {
-		return contracts.Output{}, err
+	verified := true
+	for _, channel := range channels {
+		purpose := "smtp"
+		if channel.Direction == "receive" {
+			purpose = receiveCredentialPurpose
+		}
+		ciphertext, fingerprint, e := sealCredential(m.Core, p.TenantID, id, purpose, payload.Password)
+		if e != nil {
+			return contracts.Output{}, e
+		}
+		credential, e := q.MailCredentialCreate(ctx, dbgen.MailCredentialCreateParams{
+			TenantID: p.TenantID, MailboxID: id, Purpose: purpose, Ciphertext: ciphertext, Fingerprint: fingerprint,
+		})
+		if e != nil {
+			return contracts.Output{}, problem(e)
+		}
+		channel.CredentialID = credential.ID
+		if _, e = q.MailChannelCreate(ctx, channel); e != nil {
+			return contracts.Output{}, problem(e)
+		}
+		status, code := "ok", ""
+		if !verified {
+			status, code = "failed", "untested"
+		} else {
+			if channel.Direction == "send" {
+				e = m.testSMTPDirect(ctx, smtpEndpoint{Host: payload.SMTPHost, Port: payload.SMTPPort, TLSMode: payload.SMTPTLS,
+					Username: payload.SMTPUsername, Password: payload.Password})
+			} else {
+				e = m.testReceiver(ctx, payload.ReceiveInput, payload.Password)
+			}
+			if e != nil {
+				verified = false
+				status, code = "failed", "unavailable"
+			}
+		}
+		if _, err = q.MailChannelVerificationUpdate(ctx, dbgen.MailChannelVerificationUpdateParams{
+			TenantID: p.TenantID, MailboxID: id, Direction: channel.Direction, VerificationStatus: status, LastErrorCode: code,
+		}); err != nil {
+			return contracts.Output{}, err
+		}
 	}
-	return contracts.Output{
-		Data: map[string]any{"id": id, "status": "active"}, Summary: "mailbox=connected",
-		Events: []contracts.Event{mailEvent(MailboxOnboardedEvent, "mail_mailbox", id, map[string]any{
-			"mailboxId": id, "status": "active",
-		})},
+	status := "unverified"
+	if verified {
+		status = "active"
+		n, e := q.MailMailboxStatusUpdate(ctx, dbgen.MailMailboxStatusUpdateParams{
+			Status: status, TenantID: p.TenantID, ID: id, OwnerAccountID: p.Account.ID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode, Statuses: []string{"unverified"},
+		})
+		if e != nil {
+			return contracts.Output{}, e
+		}
+		if n != 1 {
+			return contracts.Output{}, contracts.Problem("conflict")
+		}
+	}
+	return contracts.Output{Data: map[string]any{"id": id, "status": status}, Summary: "mailbox=" + status,
+		Events: []contracts.Event{mailEvent(MailboxOnboardedEvent, "mail_mailbox", id, map[string]any{"mailboxId": id, "status": status})},
 	}, nil
 }
 
@@ -195,7 +214,14 @@ func mailboxData(row dbgen.MailMailboxListRow, channels []dbgen.MailChannelsList
 	}
 }
 
-func (m *Module) listMailboxes(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+func channelMode(channels []dbgen.MailChannelsListRow) string {
+	if len(channels) == 1 {
+		return channels[0].Direction
+	}
+	return "both"
+}
+
+func (m mailboxManager) listMailboxes(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 	p, err := principal(ctx)
 	if err != nil {
 		return contracts.Output{}, err
@@ -204,19 +230,26 @@ func (m *Module) listMailboxes(ctx context.Context, in contracts.Input) (contrac
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	rows, err := m.Q.MailMailboxList(ctx, dbgen.MailMailboxListParams{TenantID: p.TenantID, OwnerAccountID: p.Account.ID, Filters: filters})
+	rows, err := m.Q.MailMailboxList(ctx, dbgen.MailMailboxListParams{TenantID: p.TenantID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, OwnerAccountID: p.Account.ID, Filters: filters})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
 	items := []map[string]any{}
 	for _, row := range rows {
 		channels, err := m.Q.MailChannelsList(ctx, dbgen.MailChannelsListParams{
-			TenantID: p.TenantID, MailboxID: row.ID, OwnerAccountID: p.Account.ID,
+			TenantID: p.TenantID, MailboxID: row.ID, OwnerAccountID: p.Account.ID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode,
 		})
 		if err != nil {
 			return contracts.Output{}, problem(err)
 		}
-		items = append(items, mailboxData(row, channels))
+		item := mailboxData(row, channels)
+		if m.shared {
+			if m.application.Installation != "" {
+				item["bound"] = row.Bound
+			}
+			item["mode"] = channelMode(channels)
+		}
+		items = append(items, item)
 	}
 	return contracts.Output{Data: map[string]any{"items": items}, Summary: "mailboxes=" + strconv.Itoa(len(items))}, nil
 }
@@ -241,7 +274,7 @@ func (m *Module) getMailbox(ctx context.Context, in contracts.Input) (contracts.
 	return contracts.Output{Data: mailboxData(dbgen.MailMailboxListRow(row), channels)}, nil
 }
 
-func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
+func (m mailboxManager) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	p, err := principal(ctx)
 	if err != nil {
 		return contracts.Output{}, err
@@ -259,8 +292,10 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 	}
 	payload.EmailAddress = strings.ToLower(address.Address)
 	legacyReceive := payload.Protocol == ""
-	if err = payload.ReceiveInput.normalize(payload.EmailAddress); err != nil {
-		return contracts.Output{}, err
+	if !m.shared {
+		if err = payload.ReceiveInput.normalize(payload.EmailAddress); err != nil {
+			return contracts.Output{}, err
+		}
 	}
 	if !headerSafe(payload.SMTPHost) {
 		return contracts.Output{}, contracts.Invalid("mailHeader", "smtpHost", "")
@@ -269,7 +304,7 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 		return contracts.Output{}, contracts.Invalid("mailHeader", "smtpUsername", "")
 	}
 	q := dbgen.New(tx)
-	if payload.DefaultSend {
+	if !m.shared && payload.DefaultSend {
 		current, err := q.MailMailboxGet(ctx, dbgen.MailMailboxGetParams{
 			TenantID: p.TenantID, ID: payload.ID, OwnerAccountID: p.Account.ID,
 		})
@@ -291,7 +326,7 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 	}
 	rows, err := q.MailMailboxUpdate(ctx, dbgen.MailMailboxUpdateParams{
 		Name: payload.Name, EmailAddress: strings.ToLower(payload.EmailAddress), DefaultSend: payload.DefaultSend,
-		TenantID: p.TenantID, ID: payload.ID, OwnerAccountID: p.Account.ID, Revision: payload.Revision,
+		TenantID: p.TenantID, ID: payload.ID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, OwnerAccountID: p.Account.ID, Revision: payload.Revision,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -299,9 +334,24 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 	if rows != 1 {
 		return contracts.Output{}, contracts.Problem("conflict")
 	}
-	channels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{TenantID: p.TenantID, MailboxID: payload.ID, OwnerAccountID: p.Account.ID})
+	channels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{TenantID: p.TenantID, MailboxID: payload.ID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode, OwnerAccountID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, problem(err)
+	}
+	if m.shared {
+		mode := channelMode(channels)
+		if mode != "send" {
+			if err = payload.ReceiveInput.normalize(payload.EmailAddress); err != nil {
+				return contracts.Output{}, err
+			}
+		}
+		if mode != "receive" {
+			smtp := OnboardInput{EmailAddress: payload.EmailAddress, SMTPHost: payload.SMTPHost, SMTPPort: payload.SMTPPort, SMTPTLS: payload.SMTPTLS, SMTPUsername: payload.SMTPUsername}
+			if err = smtp.normalizeSMTP(); err != nil {
+				return contracts.Output{}, err
+			}
+			payload.SMTPUsername = smtp.SMTPUsername
+		}
 	}
 	for _, channel := range channels {
 		if channel.Direction == "receive" {
@@ -309,11 +359,15 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 				return contracts.Output{}, contracts.Invalid("legacyPop3", "receiveProtocol", "")
 			}
 			if err = maildb.New(tx).ReceiveSettingsUpdate(ctx, maildb.ReceiveSettingsUpdateParams{
-				TenantID: p.TenantID, MailboxID: payload.ID, OwnerAccountID: p.Account.ID, Protocol: payload.Protocol,
+				TenantID: p.TenantID, MailboxID: payload.ID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, OwnerAccountID: p.Account.ID, Protocol: payload.Protocol,
 				Host: payload.Host, Port: int32(payload.Port), TlsMode: payload.TLSMode, Username: payload.Username,
 			}); err != nil {
 				return contracts.Output{}, problem(err)
 			}
+			continue
+		}
+		if m.shared && channel.Host == payload.SMTPHost && channel.Port == int32(payload.SMTPPort) &&
+			channel.TlsMode == payload.SMTPTLS && channel.Username == payload.SMTPUsername {
 			continue
 		}
 		if _, err = q.MailChannelCreate(ctx, dbgen.MailChannelCreateParams{
@@ -324,12 +378,32 @@ func (m *Module) updateMailbox(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 			return contracts.Output{}, problem(err)
 		}
 	}
+	if err = m.invalidateUnverified(ctx, tx, p.TenantID, payload.ID); err != nil {
+		return contracts.Output{}, problem(err)
+	}
 	return contracts.Output{Data: map[string]any{"id": payload.ID}, Events: []contracts.Event{
 		mailEvent(MailboxUpdatedEvent, "mail_mailbox", payload.ID, map[string]any{"mailboxId": payload.ID}),
 	}}, nil
 }
 
-func (m *Module) replaceCredential(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
+// Serialize verification and rotation with settings changes so results
+// cannot be applied to credentials or endpoints that have since changed.
+func (m mailboxManager) lockShared(ctx context.Context, tx pgx.Tx, tenant string, id int64) error {
+	if !m.shared {
+		return nil
+	}
+	_, err := maildb.New(tx).LockSharedMailbox(ctx, maildb.LockSharedMailboxParams{TenantID: tenant, ID: id, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose})
+	return err
+}
+
+func (m mailboxManager) invalidateUnverified(ctx context.Context, tx pgx.Tx, tenant string, id int64) error {
+	if !m.shared {
+		return nil
+	}
+	return maildb.New(tx).InvalidateSharedMailbox(ctx, maildb.InvalidateSharedMailboxParams{TenantID: tenant, ID: id, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode})
+}
+
+func (m mailboxManager) replaceCredential(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	p, err := principal(ctx)
 	if err != nil {
 		return contracts.Output{}, err
@@ -344,8 +418,11 @@ func (m *Module) replaceCredential(ctx context.Context, tx pgx.Tx, in contracts.
 	if payload.Purpose != "smtp" && payload.Purpose != "pop3" && payload.Purpose != "imap" {
 		return contracts.Output{}, contracts.Invalid("enum", "purpose", "smtp, pop3, imap")
 	}
+	if err = m.lockShared(ctx, tx, p.TenantID, payload.MailboxID); err != nil {
+		return contracts.Output{}, problem(err)
+	}
 	q := dbgen.New(tx)
-	channels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{TenantID: p.TenantID, MailboxID: payload.MailboxID, OwnerAccountID: p.Account.ID})
+	channels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{TenantID: p.TenantID, MailboxID: payload.MailboxID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode, OwnerAccountID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
@@ -370,7 +447,7 @@ func (m *Module) replaceCredential(ctx context.Context, tx pgx.Tx, in contracts.
 	}
 	rows, err := q.MailCredentialReplace(ctx, dbgen.MailCredentialReplaceParams{
 		Ciphertext: ciphertext, Fingerprint: governance.Hash(ciphertext)[:16], TenantID: p.TenantID,
-		MailboxID: payload.MailboxID, Purpose: purpose,
+		MailboxID: payload.MailboxID, Purpose: purpose, Version: nextVersion - 1,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -383,13 +460,16 @@ func (m *Module) replaceCredential(ctx context.Context, tx pgx.Tx, in contracts.
 	}); err != nil {
 		return contracts.Output{}, err
 	}
+	if err = m.invalidateUnverified(ctx, tx, p.TenantID, payload.MailboxID); err != nil {
+		return contracts.Output{}, problem(err)
+	}
 	return contracts.Output{Data: map[string]any{"mailboxId": payload.MailboxID, "purpose": payload.Purpose, "version": nextVersion},
 		Events: []contracts.Event{mailEvent(CredentialRotated, "mail_credential", credentialID, map[string]any{
 			"mailboxId": payload.MailboxID, "purpose": payload.Purpose,
 		})}}, nil
 }
 
-func (m *Module) setMailboxStatus(ctx context.Context, tx pgx.Tx, in contracts.Input, status string, event string) (contracts.Output, error) {
+func (m mailboxManager) setMailboxStatus(ctx context.Context, tx pgx.Tx, in contracts.Input, status string, event string) (contracts.Output, error) {
 	p, err := principal(ctx)
 	if err != nil {
 		return contracts.Output{}, err
@@ -398,12 +478,15 @@ func (m *Module) setMailboxStatus(ctx context.Context, tx pgx.Tx, in contracts.I
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
+	if err = m.lockShared(ctx, tx, p.TenantID, payload.ID); err != nil {
+		return contracts.Output{}, problem(err)
+	}
 	allowed := []string{"active"}
 	if status == "active" {
 		allowed = []string{"disabled", "unverified"}
 	}
 	rows, err := dbgen.New(tx).MailMailboxStatusUpdate(ctx, dbgen.MailMailboxStatusUpdateParams{
-		Status: status, TenantID: p.TenantID, ID: payload.ID, OwnerAccountID: p.Account.ID, Column5: allowed,
+		Status: status, TenantID: p.TenantID, ID: payload.ID, OwnerAccountID: p.Account.ID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode, Statuses: allowed,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -416,15 +499,15 @@ func (m *Module) setMailboxStatus(ctx context.Context, tx pgx.Tx, in contracts.I
 	}}, nil
 }
 
-func (m *Module) enableMailbox(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
+func (m mailboxManager) enableMailbox(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	return m.setMailboxStatus(ctx, tx, in, "active", MailboxEnabledEvent)
 }
 
-func (m *Module) disableMailbox(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
+func (m mailboxManager) disableMailbox(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	return m.setMailboxStatus(ctx, tx, in, "disabled", MailboxDisabledEvent)
 }
 
-func (m *Module) testConnection(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
+func (m mailboxManager) testConnection(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	p, err := principal(ctx)
 	if err != nil {
 		return contracts.Output{}, err
@@ -433,8 +516,11 @@ func (m *Module) testConnection(ctx context.Context, tx pgx.Tx, in contracts.Inp
 	if err = contracts.Bind(in, &payload); err != nil {
 		return contracts.Output{}, err
 	}
+	if err = m.lockShared(ctx, tx, p.TenantID, payload.MailboxID); err != nil {
+		return contracts.Output{}, problem(err)
+	}
 	q := dbgen.New(tx)
-	channels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{TenantID: p.TenantID, MailboxID: payload.MailboxID, OwnerAccountID: p.Account.ID})
+	channels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{TenantID: p.TenantID, MailboxID: payload.MailboxID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode, OwnerAccountID: p.Account.ID})
 	if err != nil {
 		return contracts.Output{}, problem(err)
 	}
@@ -464,6 +550,9 @@ func (m *Module) testConnection(ctx context.Context, tx pgx.Tx, in contracts.Inp
 			}); updateErr != nil {
 				return contracts.Output{}, updateErr
 			}
+			if err = m.invalidateUnverified(ctx, tx, p.TenantID, payload.MailboxID); err != nil {
+				return contracts.Output{}, problem(err)
+			}
 			return contracts.Output{Data: map[string]any{"mailboxId": payload.MailboxID, "direction": payload.Direction, "status": "failed"},
 				Events: []contracts.Event{mailEvent(ConnectionTestedEvent, "mail_channel", channel.ID, map[string]any{
 					"mailboxId": payload.MailboxID, "direction": payload.Direction, "status": "failed",
@@ -475,19 +564,19 @@ func (m *Module) testConnection(ctx context.Context, tx pgx.Tx, in contracts.Inp
 			return contracts.Output{}, err
 		}
 		allChannels, err := q.MailChannelsList(ctx, dbgen.MailChannelsListParams{
-			TenantID: p.TenantID, MailboxID: payload.MailboxID, OwnerAccountID: p.Account.ID,
+			TenantID: p.TenantID, MailboxID: payload.MailboxID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode, OwnerAccountID: p.Account.ID,
 		})
 		if err != nil {
 			return contracts.Output{}, problem(err)
 		}
-		verified := len(allChannels) == 2
+		verified := len(allChannels) == 2 || (m.shared && len(allChannels) == 1)
 		for _, item := range allChannels {
 			verified = verified && item.VerificationStatus == "ok"
 		}
 		if verified {
 			if _, err = q.MailMailboxStatusUpdate(ctx, dbgen.MailMailboxStatusUpdateParams{
-				Status: "active", TenantID: p.TenantID, ID: payload.MailboxID, OwnerAccountID: p.Account.ID,
-				Column5: []string{"unverified"},
+				Status: "active", TenantID: p.TenantID, ID: payload.MailboxID, OwnerAccountID: p.Account.ID, Shared: m.shared, OwnerInstallation: m.application.Installation, OwnerPurpose: m.application.Purpose, ChannelMode: m.application.Mode,
+				Statuses: []string{"unverified"},
 			}); err != nil {
 				return contracts.Output{}, problem(err)
 			}

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { executionPlans } from "@/lib/capabilities";
 import { ApiError } from "@/api/client/request";
-import { ErrorBanner, Loading } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { WorkflowViewer } from "@/features/orchestration/viewer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

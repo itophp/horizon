@@ -19,6 +19,7 @@ const (
 func messageTranslationDefinition() contracts.Definition {
 	def := analysisDefinition(messageTranslationCapability, "Translate an email",
 		"Translate the subject and text of the caller's email while preserving HTML layout.")
+	def.Discovery = contracts.Discovery{Keywords: []string{"译成", "翻成", "外文邮件", "译为", "翻译邮件"}}
 	def.Input = messageAnalysisDefinition().Input
 	def.Output = contracts.Object(map[string]*contracts.Schema{
 		"subject":   contracts.Str(0, 3000),

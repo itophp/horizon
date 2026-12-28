@@ -1,6 +1,12 @@
-import { useEffect, useRef } from "react";
+import type { AdminSnapshot } from "@/api/generated/models";
+import { matchesMenu, type MenuLink } from "./console-menus";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Users,
+  Building2,
+  Network,
+  ShieldCheck,
   Command,
   Search,
   X,
@@ -23,13 +29,85 @@ import {
   PopoverTitle,
 } from "@/components/ui/popover";
 
+export function ConsoleSearchBox({
+  data,
+  links,
+}: {
+  data: AdminSnapshot;
+  links: readonly MenuLink[];
+}) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const matched = search.trim().toLowerCase();
+  const menus = matched
+    ? links.filter((link) => matchesMenu(link, matched)).slice(0, 7)
+    : [];
+  const results = matched
+    ? [
+        ...data.accounts
+          .filter((item) =>
+            `${item.fullName} ${item.username}`.toLowerCase().includes(matched),
+          )
+          .map((item) => ({
+            key: `a-${item.id}`,
+            label: item.fullName,
+            kind: t("admin:nav.accounts"),
+            href: `/accounts?q=${encodeURIComponent(item.username)}`,
+            icon: Users,
+          })),
+        ...data.organizations
+          .filter((item) =>
+            `${item.name} ${item.code}`.toLowerCase().includes(matched),
+          )
+          .map((item) => ({
+            key: `o-${item.id}`,
+            label: item.name,
+            kind: t("admin:nav.organizations"),
+            href: `/organizations?q=${encodeURIComponent(item.code)}`,
+            icon: Building2,
+          })),
+        ...data.departments
+          .filter((item) =>
+            `${item.name} ${item.code}`.toLowerCase().includes(matched),
+          )
+          .map((item) => ({
+            key: `d-${item.id}`,
+            label: item.name,
+            kind: t("admin:nav.departments"),
+            href: `/departments?q=${encodeURIComponent(item.code)}`,
+            icon: Network,
+          })),
+        ...data.roles
+          .filter((item) =>
+            `${item.name} ${item.code}`.toLowerCase().includes(matched),
+          )
+          .map((item) => ({
+            key: `r-${item.id}`,
+            label: item.name,
+            kind: t("admin:nav.roles"),
+            href: `/roles?q=${encodeURIComponent(item.code)}`,
+            icon: ShieldCheck,
+          })),
+      ].slice(0, 7)
+    : [];
+  return (
+    <ConsoleSearch
+      value={search}
+      onChange={setSearch}
+      results={results}
+      menus={menus}
+    />
+  );
+}
 export function ConsoleSearch({
   value,
   onChange,
   results,
+  menus = [],
 }: {
   value: string;
   onChange: (value: string) => void;
+  menus?: readonly MenuLink[];
   results: Array<{
     key: string;
     label: string;
@@ -96,8 +174,8 @@ export function ConsoleSearch({
               }
             }
           }}
-          placeholder={t("admin:search.placeholder")}
-          aria-label={t("admin:search.placeholder")}
+          placeholder={t("navigation:globalSearch")}
+          aria-label={t("navigation:globalSearch")}
           aria-expanded={!!matched}
           aria-controls="workspace-search-results"
           aria-haspopup="dialog"
@@ -128,6 +206,29 @@ export function ConsoleSearch({
             <X size={13} />
           </PopoverClose>
         </div>
+        {menus.length > 0 && (
+          <nav aria-label={t("navigation:matchedMenus")}>
+            <h3>{t("navigation:matchedMenus")}</h3>
+            {menus.map((link) => (
+              <Link
+                key={link.menuKey}
+                to={link.to}
+                onClick={() => onChange("")}
+              >
+                <link.icon size={16} />
+                <span>
+                  <strong>{link.label}</strong>
+                  <small>
+                    {[link.domainLabel, link.groupLabel]
+                      .filter(Boolean)
+                      .join(" / ")}
+                  </small>
+                </span>
+                <ArrowUpRight size={13} />
+              </Link>
+            ))}
+          </nav>
+        )}
         {results.map((result) => (
           <Link key={result.key} to={result.href} onClick={() => onChange("")}>
             <result.icon size={16} />
@@ -138,7 +239,7 @@ export function ConsoleSearch({
             <ArrowUpRight size={13} />
           </Link>
         ))}
-        {!results.length && (
+        {!results.length && !menus.length && (
           <Empty className="p-4">
             <EmptyDescription>{t("admin:search.none")}</EmptyDescription>
           </Empty>

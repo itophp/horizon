@@ -48,11 +48,6 @@ func (p Plugin) staffEntries() []registry.Entry {
 		if d.Name == reviewsName || d.Name == evaluateName {
 			d.Permission = ""
 			d.Authorization = c.AuthorizationAuthenticated
-			if d.ReadOnly {
-				d.Tags = append(d.Tags, c.AuthenticatedProviderTag)
-			} else {
-				d.Tags = append(d.Tags, c.AuthenticatedActionTag)
-			}
 		}
 	}
 	assignment := fields{"jobId": number(), "gradeId": number(), "departmentId": number(), "supervisorId": number()}

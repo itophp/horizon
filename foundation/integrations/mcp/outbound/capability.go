@@ -67,6 +67,7 @@ func (s *Service) Entries() []registry.Entry {
 		contracts.Object(map[string]*contracts.Schema{"items": contracts.Array(item, 0, 50), "nextAfterId": contracts.Int(0, 1<<52)}, "items", "nextAfterId"))
 	list.TransientResult = true
 	probe := definition(probeName, "Test MCP connection", "Verify credentials and discover the tools of a draft connection.", false, base(nil), created)
+	probe.Discovery = contracts.Discovery{Keywords: []string{"连通性", "测试连接", "验证连接", "探测服务"}}
 	probe.TransientResult = true
 	createConfig := maps.Clone(config)
 	createConfig["scope"] = contracts.Enum("personal", "organization", "global", "template")

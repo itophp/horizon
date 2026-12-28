@@ -10,7 +10,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { externalIdentityLink } from "@/lib/capabilities";
 import { useAuth } from "./auth";
-import { BrandMark, ErrorBanner, Loading } from "./shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
+import { BrandMark } from "@/features/identity/brand-mark";
 import { FederationProviders } from "./federation-providers";
 
 const schema = z.object({

@@ -1,6 +1,6 @@
-import { PageControls } from "@/components/shared/page-controls";
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable, CursorControls } from "./cursor-table";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Check, RotateCcw, Users, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityExternalReviewListOutput } from "@/api/generated/capability-identity";
@@ -12,14 +12,7 @@ import {
 } from "@/lib/capabilities";
 import { useSession } from "./auth";
 import { IAMDecisionDialog } from "./iam-decision-dialog";
-import {
-  DataTable,
-  ErrorBanner,
-  Loading,
-  RowActions,
-  ShortDate,
-  type AdminColumn,
-} from "./shared";
+import { RowActions, ShortDate, type AdminColumn } from "./shared";
 
 type Review = IdentityExternalReviewListOutput["items"][number];
 type Action = "confirm" | "apply" | "reject" | "rollback";
@@ -35,16 +28,16 @@ export function ExternalIdentityReviews({
   const [after, setAfter] = useState("");
   const [operation, setOperation] = useState<{ id: string; action: Action }>();
   const canReview = session.permissions.includes("access:manage");
-  const reviews = useQuery({
-    queryKey: [...queryKey, "external-reviews", reviewer, after],
-    enabled: !session.identityBindingId,
-    retry: false,
-    queryFn: ({ signal }) =>
+  const reviews = useCursorQuery(
+    [...queryKey, "external-reviews", reviewer, after],
+    (signal) =>
       identityExternalReviewList(
         { reviewer, ...(after ? { after } : {}) },
         signal,
       ),
-  });
+    !session.identityBindingId,
+  );
+  if (operation && reviews.isError) setOperation(undefined);
   if (session.identityBindingId) return null;
   const labels = {
     confirm: t("admin:externalReview.confirm"),
@@ -137,35 +130,17 @@ export function ExternalIdentityReviews({
           </Button>
         )}
       </div>
-      {reviews.isPending ? (
-        <Loading />
-      ) : reviews.error ? (
-        <ErrorBanner
-          error={reviews.error}
-          onRetry={() => void reviews.refetch()}
-        />
-      ) : (
-        <DataTable
-          framed
-          rows={reviews.data.data.items}
-          columns={columns}
-          serverPage
-        />
-      )}
-      {(after || reviews.data?.data.nextAfter) && (
-        <PageControls
-          first={{
-            label: t("admin:security.workspaceMembers.first"),
-            disabled: !after,
-            onClick: () => setAfter(""),
-          }}
-          next={{
-            label: t("admin:actions.next"),
-            disabled: !reviews.data?.data.nextAfter,
-            onClick: () => setAfter(reviews.data?.data.nextAfter ?? ""),
-          }}
-        />
-      )}
+      <CursorTable
+        query={reviews}
+        rows={reviews.data?.data.items}
+        columns={columns}
+      />
+      <CursorControls
+        query={reviews}
+        cursor={after}
+        next={reviews.data?.data.nextAfter}
+        onChange={setAfter}
+      />
       {operation && (
         <IAMDecisionDialog
           title={labels[operation.action]}

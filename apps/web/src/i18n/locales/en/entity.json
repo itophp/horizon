@@ -134,6 +134,32 @@
   "approval_inbox": {
     "label": "Approval callback inbox"
   },
+  "ai_agent_branch": {
+    "label": "Specialist task",
+    "states": {
+      "running": "Running",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "completed": "Completed",
+      "awaiting_approval": "Awaiting approval"
+    }
+  },
+  "ai_job": {
+    "label": "Background agent job",
+    "states": {
+      "queued": "Queued",
+      "running": "Running",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "completed": "Completed"
+    }
+  },
+  "ai_task_turn": {
+    "label": "Task continuation"
+  },
+  "ai_task_wait": {
+    "label": "Human task"
+  },
   "ai_conversation": {
     "label": "AI conversation"
   },
@@ -229,6 +255,9 @@
   },
   "memory_event_inbox": {
     "label": "Memory event processing"
+  },
+  "memory_projection": {
+    "label": "Pending memory projections"
   },
   "memory_item": {
     "label": "Memory",
@@ -495,6 +524,15 @@
   "runtime_menu_order": {
     "label": "Menu order"
   },
+  "runtime_menu_placement": {
+    "label": "Menu placement"
+  },
+  "runtime_menu_visit": {
+    "label": "Personal menu visits"
+  },
+  "runtime_home_layout": {
+    "label": "Personal home layout"
+  },
   "runtime_table_column_revision": {
     "label": "Runtime table column revision"
   },
@@ -560,5 +598,40 @@
       "effective": "Effective",
       "rejected": "Returned"
     }
+  },
+  "cap_event": {
+    "label": "Business event"
+  },
+  "cap_event_delivery": {
+    "label": "Event delivery",
+    "states": {
+      "pending": "Pending",
+      "leased": "Leased",
+      "retry": "Retry scheduled",
+      "completed": "Completed",
+      "quarantined": "Quarantined"
+    }
+  },
+  "ai_trigger_execution": {
+    "label": "AI trigger execution",
+    "states": {
+      "queued": "Queued",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "skipped": "Skipped"
+    }
+  },
+  "mail_mailbox_member": {
+    "label": "Mailbox member"
+  },
+  "mail_message_read": {
+    "label": "Email read receipt"
+  },
+  "mail_application_binding": {
+    "label": "Application mailbox binding"
+  },
+  "mail_application_upload": {
+    "label": "Application email attachment upload"
   }
 }

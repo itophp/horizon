@@ -59,7 +59,7 @@ func (m *Module) authorizeEntity(ctx context.Context, in contracts.Input) error 
 	if !ok || scope.Authorize == nil {
 		return contracts.Problem("forbidden")
 	}
-	return scope.Authorize(ctx, valueInt(in["scopeId"]))
+	return scope.Authorize(ctx, ValueInt(in["scopeId"]))
 }
 
 func (m *Module) entityFlow(ctx context.Context, name string, in contracts.Input) (contracts.Output, error) {
@@ -92,5 +92,5 @@ func (m *Module) entityFlow(ctx context.Context, name string, in contracts.Input
 	if scope, ok := m.entityScope(resource); ok && scope.AggregateType != "" {
 		aggregate = scope.AggregateType
 	}
-	return contracts.Output{Data: r.Data, Events: []contracts.Event{{Type: name + ".completed", AggregateType: aggregate, AggregateID: strconv.FormatInt(valueInt(in["scopeId"]), 10), Payload: map[string]any{}}}}, nil
+	return contracts.Output{Data: r.Data, Events: []contracts.Event{{Type: name + ".completed", AggregateType: aggregate, AggregateID: strconv.FormatInt(ValueInt(in["scopeId"]), 10), Payload: map[string]any{}}}}, nil
 }

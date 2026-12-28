@@ -23,8 +23,18 @@ const identityVersion = "1.0.0"
 func (s *Service) Entries() []registry.Entry {
 	entries := []registry.Entry{
 		{Definition: analyticsDefinition(), Handler: contracts.Handler{Execute: projected(s.analyticsRead)}},
-		{Definition: rolesReadDefinition(), Handler: contracts.Handler{Execute: projected(s.rolesRead)}},
+		(registry.Entry{Definition: rolesReadDefinition(), Handler: contracts.Handler{Execute: projected(s.rolesRead)}}).WithListPaging(),
 		{Definition: accountsReadDefinition(), Handler: contracts.Handler{Execute: projected(s.accountsRead)}},
+		{Definition: roleCreateDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).createRole)}},
+		{Definition: roleUpdateDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).updateRole)}},
+		{Definition: roleDeleteDefinition(), Handler: contracts.Handler{Execute: projected(s.deleteRole)}},
+		{Definition: contextRoleGrantDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).assignContextRole)}},
+		{Definition: contextRoleRevokeDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).revokeContextRole)}},
+		{Definition: contextRolesListDefinition(), Handler: contracts.Handler{Execute: s.contextRoles}},
+	}
+	// These handlers validate the live login/session, either directly or
+	// through workspaceIAMAdmin. A task principal cannot satisfy that check.
+	session := []registry.Entry{
 		{Definition: membershipInvitationDefinition(), Handler: contracts.Handler{ExecuteTx: s.createMembershipInvitation}},
 		{Definition: membershipAcceptanceDefinition(), Handler: contracts.Handler{ExecuteTx: s.acceptMembershipInvitation}},
 		{Definition: tenantMembershipRevocationDefinition(), Handler: contracts.Handler{ExecuteTx: s.revokeTenantMembership}},
@@ -42,32 +52,30 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: mfaEnrollDefinition(), Handler: contracts.Handler{Execute: s.enrollTOTP}},
 		{Definition: mfaStatusDefinition(), Handler: contracts.Handler{Execute: s.mfaStatus}},
 		{Definition: mfaActivateDefinition(), Handler: contracts.Handler{ExecuteTx: s.activateTOTP}},
-		{Definition: roleCreateDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).createRole)}},
-		{Definition: roleUpdateDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).updateRole)}},
-		{Definition: roleDeleteDefinition(), Handler: contracts.Handler{Execute: projected(s.deleteRole)}},
-		{Definition: contextRoleGrantDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).assignContextRole)}},
-		{Definition: contextRoleRevokeDefinition(), Handler: contracts.Handler{ExecuteTx: s.grantWrite((*Service).revokeContextRole)}},
-		{Definition: contextRolesListDefinition(), Handler: contracts.Handler{Execute: s.contextRoles}},
 	}
-	entries = append(entries, s.policyEntries()...)
+	session = append(session, s.policyEntries()...)
+	session = append(session, s.registrationPolicyEntry(), s.registrationPolicyReadEntry())
+	session = append(session, s.mfaManagementEntries()...)
+	session = append(session, s.mfaReplacementEntries()...)
+	session = append(session, s.contactEntries()...)
+	session = append(session, s.bindingManagementEntries()...)
+	session = append(session, s.membershipManagementEntries()...)
+	session = append(session, s.resourceEntries()...)
+	session = append(session, s.agentDelegationEntries()...)
+	session = append(session, s.machineDirectoryEntries()...)
+	session = append(session, s.externalIdentityEntries()...)
+	session = append(session, s.externalReviewEntries()...)
+	session = append(session, s.loginAssociationEntries()...)
+	session = append(session, s.loginMergeEntries()...)
+	for i := range session {
+		session[i].Definition.Tags = append(session[i].Definition.Tags, contracts.TagSessionRequired)
+	}
+	entries = append(entries, session...)
 	entries = append(entries, s.principalEntries()...)
 	entries = append(entries, s.tenantEntries()...)
-	entries = append(entries, s.registrationPolicyEntry(), s.registrationPolicyReadEntry())
-	entries = append(entries, s.mfaManagementEntries()...)
-	entries = append(entries, s.mfaReplacementEntries()...)
-	entries = append(entries, s.contactEntries()...)
-	entries = append(entries, s.bindingManagementEntries()...)
 	entries = append(entries, s.accessReviewEntries()...)
-	entries = append(entries, s.membershipManagementEntries()...)
 	entries = append(entries, s.securityAuditEntries()...)
-	entries = append(entries, s.resourceEntries()...)
 	entries = append(entries, s.roleReviewEntries()...)
-	entries = append(entries, s.agentDelegationEntries()...)
-	entries = append(entries, s.machineDirectoryEntries()...)
-	entries = append(entries, s.externalIdentityEntries()...)
-	entries = append(entries, s.externalReviewEntries()...)
-	entries = append(entries, s.loginAssociationEntries()...)
-	entries = append(entries, s.loginMergeEntries()...)
 	return append(entries, s.machineEntries()...)
 }
 

@@ -8,7 +8,7 @@
 - 模块维护自己的业务逻辑、`Entries()`、实体和事件。按[内置插件接入](../docs/builtin-plugins.md)在 `deployment/` 装配，保持底座对应用包零依赖。模块存在不代表已注册或当前租户已启用。
 - Runtime 应用定义和内置插件贡献随所属应用维护。业务页面按 [Runtime 开发规范](../docs/application-runtime-development.md) 选型，前端专用组件在 `apps/web`。
 - 业务表变更随应用维护，先核对[空库、存量升级与 SQL 执行点](../docs/database-conventions.md)。Runtime 启停或升级不负责自动运行目录中的 SQL，卸载保留数据。
-- manifest 声明扩展通道、策略组、设置和托管属性。由 Registrar 与可选接口贡献实际能力、实体、事件、Runtime、可信组件和流程。禁止在底座新增业务名或按应用特判。
+- manifest 声明扩展通道、策略组、设置和托管属性。`managed` 只描述部署托管策略，不决定应用或配置是否展示。由 Registrar 与可选接口贡献实际能力、实体、事件、Runtime、可信组件和流程。禁止在底座新增业务名或按应用特判。
 - 先查本模块 `sqlc.yaml` 和 `query/`，已有共享查询按 [SQL 规则](../foundation/db/AGENTS.md)维护。生成物在 `internal/repository/dbgen/`。
 
 ## 应用配置

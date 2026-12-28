@@ -59,7 +59,11 @@ func (m *Module) Entries() []registry.Entry {
 	add("list", "read", "execution_plan", true, fields(), required)
 	add("binding", "read", "execution_binding", true, fields(), required)
 	add("history", "read", "execution_binding_change", true, fields(), required)
-	add("records", "records", "execution_record", true, fields(), nil)
+	records := fields()
+	records["limit"] = contracts.Int(1, 100)
+	records["beforeInvocationId"] = text()
+	records["beforeInvocationId"].Description = "Use nextBeforeInvocationId to read the next page of older records."
+	add("records", "records", "execution_record", true, records, nil)
 	refs := fields()
 	refs["mode"] = &contracts.Schema{Type: "string", Enum: []string{"workflow", "graph"}}
 	refs["query"] = &contracts.Schema{Type: "string", MaxLength: ptr(160)}

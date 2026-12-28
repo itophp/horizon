@@ -5,7 +5,9 @@ import (
 	"horizon/foundation/ai/configuration"
 	"horizon/foundation/ai/harness"
 	"horizon/foundation/ai/knowledge"
+	"horizon/foundation/ai/triggers"
 	"horizon/foundation/ai/usage"
+	"horizon/foundation/kernel/eventhub"
 
 	"horizon/foundation/integrations/mcp"
 	"horizon/foundation/integrations/mcp/outbound"
@@ -35,6 +37,8 @@ func EntitiesWithRegistration(registration Registration) []contracts.Entity {
 	out = append(out, harness.Entities()...)
 	out = append(out, usage.Entities()...)
 	out = append(out, knowledge.Entities()...)
+	out = append(out, eventhub.Entities()...)
+	out = append(out, triggers.Entities()...)
 	out = append(out, registration.Entities...)
 	if plugins := registration.Plugins; plugins != nil {
 		out = append(out, plugins.Catalog.Entities...)

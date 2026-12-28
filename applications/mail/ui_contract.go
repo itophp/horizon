@@ -7,10 +7,18 @@ import "horizon/foundation/kernel/applicationruntime"
 func RegisterUIContract() {
 	applicationruntime.RegisterUIContracts(
 		messageListUIContract(),
+		mailboxSwitcherContract(),
 		mailComponent("mail-compose-form", "Compose fields and local attachment selection. Reads authorized sender choices from its bound Provider.", "submit", "sent", "suggest-draft"),
 		mailComponent("mail-mailbox-form", "Mailbox connection and credential fields with ephemeral submission.", "connect", "update", "replace", "close", "refresh", "feedback"),
 		mailComponent("mail-message-content", "Message headers, sandboxed body, reply preparation and private attachment download.", "read", "analyze", "translate"),
 	)
+}
+
+func mailboxSwitcherContract() applicationruntime.UIContract {
+	contract := mailComponent("mail-mailbox-switcher", "Select one authorized mailbox or all personal mailboxes.")
+	contract.PropsSchema = `{"type":"object","properties":{"folder":{"type":"string","enum":["inbox","sent","deliveries"]}},"required":["folder"],"additionalProperties":false}`
+	contract.Example = `{"type":"component","component":{"id":"mail-switcher","kind":"mail-mailbox-switcher","version":"1.0","props":{"folder":"inbox"}}}`
+	return contract
 }
 
 func messageListUIContract() applicationruntime.UIContract {

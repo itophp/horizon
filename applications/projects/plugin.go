@@ -1,14 +1,14 @@
 package projects
 
 import (
-	workflow "horizon/foundation/kernel/workflow/spec"
-
 	"context"
 	_ "embed"
-	"horizon/foundation/system/governance"
 	"sort"
 
+	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/plugin"
+	workflow "horizon/foundation/kernel/workflow/spec"
+	"horizon/foundation/system/governance"
 )
 
 //go:embed plugin.yaml
@@ -45,8 +45,12 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	r.Events(eventNames...)
 	return nil
 }
-func (p Plugin) Start(context.Context) error { return nil }
-func (p Plugin) Stop(context.Context) error  { return nil }
+
+// MemoryEntries extends the platform memory policy groups, which are owned
+// by the platform and cannot be redeclared by an application manifest.
+func (p Plugin) MemoryEntries() []registry.Entry { return (Memory{p.Module}).Entries() }
+
+func (p Plugin) Stop(context.Context) error { return nil }
 
 // Workflows exposes the application's durable flow assets to the deployment
 // aggregation, which collects them by optional interface.

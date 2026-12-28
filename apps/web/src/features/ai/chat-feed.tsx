@@ -31,12 +31,16 @@ import { formatMoment } from "@/lib/capability";
 import { RunFailure, RunStatusBadge, RunTrace } from "./shared";
 import type { Turn } from "./use-workbench";
 import { RunProgress } from "./run-progress";
+import { TeamTrace } from "./team-trace";
 import { MessageAttachment } from "./message-attachment";
 import { RestoredMessageAttachment } from "./restored-message-attachment";
 import { AIRecordCards } from "./record-cards";
-import { approvalParentId, ApprovalResultMessages } from "./approval-results";
+import {
+  RunAnswer,
+  approvalParentId,
+  ApprovalResultMessages,
+} from "./approval-results";
 import type { AIRun } from "@/api/generated/models";
-import { AssistantMarkdown } from "./assistant-markdown";
 
 export function ChatFeed({
   messages,
@@ -45,6 +49,7 @@ export function ChatFeed({
   onSuggestion,
   onContinuation,
   approval,
+  active = true,
 }: {
   messages: Turn[];
   busy: boolean;
@@ -52,6 +57,7 @@ export function ChatFeed({
   onSuggestion: (value: string) => void;
   onContinuation?: (run: AIRun) => void;
   approval?: { invocationId: string; card: ReactNode };
+  active?: boolean;
 }) {
   const { t, i18n } = useTranslation("ai");
   return (
@@ -116,6 +122,19 @@ export function ChatFeed({
                           : "workbench.assistant",
                       )}
                     </span>
+                    {active &&
+                      turn.role === "assistant" &&
+                      turn.run?.collaboration && (
+                        <TeamTrace
+                          runId={turn.run.id}
+                          status={turn.run.status}
+                          defaultOpen={
+                            index === messages.length - 1 ||
+                            turn.run.status === "running" ||
+                            turn.run.status === "awaiting_approval"
+                          }
+                        />
+                      )}
                     {turn.role === "assistant" &&
                       (turn.run &&
                       turn.run.status !== "running" &&
@@ -164,7 +183,10 @@ export function ChatFeed({
                             </div>
                           ) : (
                             <div className="ai-markdown">
-                              <AssistantMarkdown content={turn.content} />
+                              <RunAnswer
+                                run={turn.run}
+                                content={turn.content}
+                              />
                             </div>
                           )}
                         </BubbleContent>
@@ -196,9 +218,13 @@ export function ChatFeed({
                         </p>
                       )}
                     {turn.run?.invocations.some(
-                      (item) => item.approvalId > 0,
+                      (item) =>
+                        item.approvalId > 0 ||
+                        (item.capability === "ai.task.request" &&
+                          item.status === "succeeded"),
                     ) && (
                       <ApprovalResultMessages
+                        active={active}
                         run={turn.run}
                         followUp={
                           messages.find(

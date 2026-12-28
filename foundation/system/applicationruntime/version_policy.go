@@ -132,14 +132,18 @@ func (m *Module) DevelopmentCompatible(tenant string, installed dbgen.RuntimeIns
 // Policy changes, proposals and publishes take effect without restarting.
 func (m *Module) developmentSource(tenant string, row dbgen.RuntimePublishedDefinitionsRow) developmentDefinition {
 	local := m.developmentPackage(tenant, row.ApplicationID, row.PluginID, row.InstalledVersion.String, row.VersionPolicy)
+	return local.forHead(row.ProposalVersion, row.Source, row.Version, row.Compatibility)
+}
+
+func (local developmentDefinition) forHead(proposal, source, version, compatibility string) developmentDefinition {
 	if local.digest == "" {
 		return developmentDefinition{}
 	}
-	if row.ProposalVersion != "" {
+	if proposal != "" {
 		local.blocked = "pending_proposal"
-	} else if row.Source != "deployment" || row.Version != local.source.Version+".0" {
+	} else if source != "deployment" || version != local.source.Version+".0" {
 		local.blocked = "customized"
-	} else if row.Compatibility != "compatible" && row.Compatibility != "incompatible" {
+	} else if compatibility != "compatible" && compatibility != "incompatible" {
 		local.blocked = "incompatible"
 	}
 	if local.blocked != "" {

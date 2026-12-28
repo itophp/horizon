@@ -37,9 +37,9 @@
 
 ## 信息架构与菜单
 
-- 侧栏从[平台菜单](../../foundation/system/navigation/platform_menus.go)、插件和 Runtime 导航投影核对一级入口、双语标签、权限和安装状态。偏好与通知从顶栏进入，附件管理保留路由。临时访问入口用图标及 aria-label/title，不加装饰性标题。
-- `/` 和 `/analytics` 优先使用会话应用入口，否则有 `assistant:use` 时进入 `/ai`，其余进入 `/account-security`。组织与部门、权限与角色、设置与字典分别在相应页面分标签。账号角色绑定归账号管理。标签按正式读取权限和授权快照选择，保留其他 URL 参数。
-- `/departments`、`/roles`、`/dictionaries`、`/webmcp`、`/mcp-settings` 沿用路由重定向。`/mcp` 承载协作工具，出站连接转到 AI 设置。`/applications` 仅管理业务应用，基本应用由平台托管，不提供租户生命周期和设计操作。
+- 顶栏「全部菜单」、搜索、面包屑、主页快捷入口及当前业务域侧栏共用[授权目录](../../foundation/system/navigation/directory.go)。业务页保留侧栏，按业务域、分组和菜单展示，跨应用归类不改变目标权限或 URL。保留[平台菜单](../../foundation/system/navigation/platform_menus.go)和应用的双语标签、图标和授权徽标。偏好与通知从顶栏进入，附件管理保留路由。临时访问入口用图标及 aria-label/title，不加装饰性标题。
+- `/` 和 `/analytics` 优先使用会话应用入口，否则进入仅需登录的整宽主页 `/home`。保留登录时有效的站内回跳。组织与部门、权限与角色、设置与字典分别在相应页面分标签。账号角色绑定归账号管理。标签按正式读取权限和授权快照选择，保留其他 URL 参数。
+- `/departments`、`/roles`、`/dictionaries`、`/webmcp`、`/mcp-settings` 沿用路由重定向。`/mcp` 承载协作工具，出站连接转到 AI 设置。基本应用由平台托管，不提供租户生命周期和设计操作。
 - `/notifications`、`/notifications/compose` 和 `/notifications/:id` 有显式路由。复用 NotificationComposer、NotificationMarkdown 和现有 MDXEditor 封装，禁止原始 HTML/MDX、任意文件 URL 及额外的上传、源码或差异工具栏。附件按消息绑定下载，预览后发送仍由后端重查受众。设置、字典与排期见[共享能力](../../docs/shared-capabilities.md)。
 
 ## 身份、审批和工具

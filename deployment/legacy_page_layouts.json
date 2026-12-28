@@ -77,6 +77,14 @@
       "analytics.dashboard": "98fb127e35dacdbda3bef5aa4f87353504929a715cb5b2ca9033180c2f79426d"
     }
   },
+  "articles": {
+    "2.0.0": {
+      "article.create-page": "77b92e1a3ef7457d61d657ae35906650802f1e9090706353447cd9f870bf8449",
+      "article.detail": "3345f46e64117f4383d7a2812b14f9cdedb73e210e246342c5204666b67d1a57",
+      "article.edit-page": "25890ec5baed071ea2a442053a14ac0805da50972c1455ce1502e80e98d9a3c7",
+      "article.list": "e878ee29cdc965025b6c744f7b48387ecdb6aa56fafa01129dc13e4b742e2600"
+    }
+  },
   "automation": {
     "1.0.3": {
       "automation.detail": "7fc7c2b7551f783cd774c482eb3ca98348751cffc27a3604852fefdc989c250f",

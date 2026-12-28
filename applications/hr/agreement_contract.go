@@ -61,7 +61,6 @@ func (p Plugin) agreementEntries() []registry.Entry {
 		if d.Name == agMine || d.Name == agDownloadMine {
 			d.Permission = ""
 			d.Authorization = c.AuthorizationAuthenticated
-			d.Tags = append(d.Tags, c.AuthenticatedProviderTag)
 		}
 	}
 	return entries

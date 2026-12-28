@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -182,7 +183,7 @@ func TestQuerySectionsPreserveSchemasAndMappings(t *testing.T) {
 	if len(row) != 6 || row["input"] != d.Input || row["output"] != d.Output {
 		t.Fatalf("unexpected capability projection: %v", row)
 	}
-	if policy["permission"] != d.Permission || policy["authority"] != d.Authority() ||
+	if policy["authorization"] != contracts.AuthorizationAuthorized || policy["permission"] != d.Permission || policy["authority"] != d.Authority() ||
 		policy["risk"] != d.Risk || policy["approval"] != d.Approval || policy["readOnly"] != false ||
 		policy["machineCallable"] != true || policy["delegationResourceId"] != "id" || policy["retrySafe"] != false {
 		t.Fatalf("unexpected policy projection: %v", policy)
@@ -271,5 +272,11 @@ func TestQueryListFormatsStayOnDiscoveryCommands(t *testing.T) {
 				t.Fatalf("expected error mentioning %q, got %v", tc.reason, err)
 			}
 		})
+	}
+}
+
+func TestValidateWorkflowWithDeployedGraph(t *testing.T) {
+	if err := validateWorkflow("../../docs/generated/workflows/example-archive-graph-plan.workflow.json", output{json: true, stdout: io.Discard}); err != nil {
+		t.Fatal(err)
 	}
 }

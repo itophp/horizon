@@ -27,7 +27,13 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function setup(options: { failFirst?: boolean; delayed?: boolean } = {}) {
+function setup(
+  options: {
+    failFirst?: boolean;
+    delayed?: boolean;
+    nextPage?: Promise<void>;
+  } = {},
+) {
   const calls: {
     name: string;
     input: Record<string, unknown>;
@@ -56,7 +62,8 @@ function setup(options: { failFirst?: boolean; delayed?: boolean } = {}) {
       key: payload.idempotencyKey,
       signal: init?.signal,
     });
-    if (name === "identity.membership.list")
+    if (name === "identity.membership.list") {
+      if (payload.input.after) await options.nextPage;
       return Response.json({
         status: "succeeded",
         data: {
@@ -74,6 +81,7 @@ function setup(options: { failFirst?: boolean; delayed?: boolean } = {}) {
           nextAfter: payload.input.after ? 0 : 105,
         },
       });
+    }
     if (name === "identity.membership.revoke") {
       if (options.delayed)
         return new Promise<Response>((resolve) => {
@@ -165,12 +173,57 @@ it("shows authorized names, protects the administrator and requires explicit rev
   view.client.clear();
 });
 
+it.each(["unavailable", "forbidden"])(
+  "discards an open revocation when membership refresh fails with %s",
+  async (errorCode) => {
+    const view = setup();
+    const { user, confirm } = await openRevoke();
+    view.fetch.mockResolvedValueOnce(
+      Response.json({ status: "failed", errorCode }),
+    );
+    await act(async () =>
+      view.client.invalidateQueries({ queryKey: ["iam.security"] }),
+    );
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    if (errorCode === "forbidden")
+      expect(screen.queryByText("partner.login")).not.toBeInTheDocument();
+    else expect(screen.getByText("partner.login")).toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await screen.findByRole("button", { name: "Actions" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      view.calls.some((call) => call.name === "identity.membership.revoke"),
+    ).toBe(false);
+    view.unmount();
+    view.client.clear();
+  },
+);
+
 it("uses server cursors for pagination and can return to the first page", async () => {
-  const view = setup();
+  let finish!: () => void;
+  const view = setup({
+    nextPage: new Promise<void>((resolve) => {
+      finish = resolve;
+    }),
+  });
   const user = userEvent.setup();
   await screen.findByText("partner.login");
+  const table = screen.getByRole("table");
+  const pager = screen.getByRole("navigation");
   await user.click(screen.getByRole("link", { name: "Next" }));
+  await waitFor(() => expect(table).toHaveAttribute("aria-busy", "true"));
+  expect(screen.getByRole("table")).toBe(table);
+  expect(screen.getByRole("navigation")).toBe(pager);
+  expect(screen.queryByText("partner.login")).not.toBeInTheDocument();
+  expect(screen.queryByText("No records to show")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Actions" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  expect(view.calls).toHaveLength(2);
+  finish();
   await screen.findByText("next.login");
+  expect(screen.getByRole("table")).toBe(table);
   expect(view.calls.at(-1)?.input).toEqual({ after: 105 });
   expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
   await user.click(screen.getByRole("link", { name: "First page" }));

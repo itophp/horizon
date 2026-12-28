@@ -32,6 +32,9 @@ func SchemaFiles() fs.FS {
 }
 
 type services struct{ gateway *gateway.Gateway }
+
+func (Plugin) SchemaSource() fs.FS { return SchemaFiles() }
+
 type Plugin struct {
 	Core     *governance.Core
 	People   port.People

@@ -29,22 +29,24 @@ func deploymentDigest(source ar.ApplicationV2) string {
 	return contracts.Digest(contracts.Input{"definition": source})
 }
 
+func matchesDeploymentDigest(source ar.ApplicationV2, digest string) bool {
+	current := deploymentDigest(source)
+	return digest == current || (digest != "" && digest == previousDeploymentDigest(current))
+}
+
 func (m *Module) trustsDeploymentSnapshot(digest string) bool {
 	for _, source := range m.contributions() {
-		current := deploymentDigest(source)
-		if digest == current || (digest != "" && digest == previousDeploymentDigest(current)) {
+		if matchesDeploymentDigest(source, digest) {
 			return true
 		}
 	}
 	return false
 }
 
-func lookupDeploymentSnapshot(ctx context.Context, q *dbgen.Queries, digest string) (dbgen.RuntimeDefinitionSnapshotRow, error) {
-	snapshot, err := q.RuntimeDefinitionSnapshot(ctx, digest)
-	if previous := previousDeploymentDigest(digest); errors.Is(err, pgx.ErrNoRows) && previous != "" {
-		return q.RuntimeDefinitionSnapshot(ctx, previous)
-	}
-	return snapshot, err
+func lookupDeploymentSnapshot(ctx context.Context, q *dbgen.Queries, source ar.ApplicationV2) (dbgen.RuntimeSnapshotByIdentityRow, error) {
+	return q.RuntimeSnapshotByIdentity(ctx, dbgen.RuntimeSnapshotByIdentityParams{
+		PluginID: source.Source, PluginVersion: source.PluginVersion, ApplicationID: source.ID,
+	})
 }
 
 func (m *Module) registerDeploymentSnapshot(ctx context.Context, q *dbgen.Queries, source ar.ApplicationV2) (ar.ApplicationV2, string, error) {
@@ -67,9 +69,7 @@ func (m *Module) registerDeploymentSnapshot(ctx context.Context, q *dbgen.Querie
 	// when this application version was already registered, even if a code change
 	// altered its definition without a version bump. Compatibility with the
 	// current catalog is reported on the application head separately.
-	existing, existingErr := q.RuntimeSnapshotByIdentity(ctx, dbgen.RuntimeSnapshotByIdentityParams{
-		PluginID: source.Source, PluginVersion: source.PluginVersion, ApplicationID: source.ID,
-	})
+	existing, existingErr := lookupDeploymentSnapshot(ctx, q, source)
 	if existingErr == nil {
 		saved, decodeErr := decodeDefinition(existing.Definition)
 		if decodeErr != nil || saved.ID != source.ID || saved.Source != source.Source ||

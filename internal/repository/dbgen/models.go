@@ -23,6 +23,25 @@ type AccountProfileDirectory struct {
 	MachinePrincipalID pgtype.UUID
 }
 
+type AiAgentBranch struct {
+	TenantID         string
+	ID               int64
+	RunID            int64
+	AgentRef         string
+	Model            string
+	Status           string
+	Summary          string
+	Limitations      []byte
+	ErrorCode        string
+	PromptTokens     int32
+	CompletionTokens int32
+	ToolCalls        int32
+	WriteStarted     bool
+	InvocationIds    []byte
+	CreatedAt        pgtype.Timestamptz
+	FinishedAt       pgtype.Timestamptz
+}
+
 type AiConfiguration struct {
 	TenantID   string
 	Revision   int64
@@ -39,6 +58,38 @@ type AiConversation struct {
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
 	DeletedAt  pgtype.Timestamptz
+}
+
+type AiJob struct {
+	ID                int64
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	CausationID       string
+	AgentName         string
+	RunID             int64
+	Status            string
+	Revision          int64
+	Attempts          int32
+	LeaseUntil        pgtype.Timestamptz
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+}
+
+type AiJobScope struct {
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	SessionID         string
+	RunID             int64
 }
 
 type AiModelUsage struct {
@@ -111,18 +162,139 @@ type AiRunEvent struct {
 	CreatedAt pgtype.Timestamptz
 }
 
-type AiTriggerExecution struct {
-	ID            int64
+type AiTaskApproval struct {
+	TenantID          string
+	RunID             int64
+	InvocationID      string
+	Capability        string
+	CapabilityVersion string
+	ApprovalID        int64
+	Status            string
+	ErrorCode         string
+	ExpiresAt         pgtype.Timestamptz
+	ApprovalStatus    string
+	Approval          string
+	Protected         interface{}
+}
+
+type AiTaskInbox struct {
+	TenantID          string
+	RunID             int64
+	RootRunID         int64
+	ParentRunID       pgtype.Int8
+	SubjectID         string
+	OrganizationID    int64
+	Portal            string
+	Status            string
+	Revision          int64
+	ErrorCode         string
+	AccountID         int64
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	SessionID         string
+	CorrelationID     string
+	CreatedAt         pgtype.Timestamptz
+	RunStatus         string
+	PageExpiry        pgtype.Timestamptz
+	PageClaimed       bool
+}
+
+type AiTaskOwner struct {
+	TenantID          string
+	RunID             int64
+	RootRunID         int64
+	ParentRunID       pgtype.Int8
+	SubjectID         string
+	OrganizationID    int64
+	Portal            string
+	Status            string
+	Revision          int64
+	ErrorCode         string
+	AccountID         int64
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	SessionID         string
+	CorrelationID     string
+	CreatedAt         pgtype.Timestamptz
+	RunStatus         string
+}
+
+type AiTaskTurn struct {
+	TenantID       string
+	RunID          int64
+	RootRunID      int64
+	ParentRunID    pgtype.Int8
+	SubjectID      string
+	OrganizationID int64
+	Portal         string
+	Status         string
+	Revision       int64
+	LeaseUntil     pgtype.Timestamptz
+	Attempts       int32
+	ErrorCode      string
+}
+
+type AiTaskWait struct {
+	TenantID          string
+	Ref               pgtype.UUID
+	RunID             int64
+	Kind              string
+	SourceInvocation  string
+	ResourceRef       string
+	Capability        string
+	CapabilityVersion string
+	Status            string
+	Revision          int64
+	ChoiceID          pgtype.Int8
+	ProofInvocation   pgtype.Text
+	ExpiresAt         pgtype.Timestamptz
+}
+
+type AiTaskWorkflow struct {
 	TenantID      string
-	PolicyID      string
-	PolicyVersion int32
-	EventID       string
-	RunID         pgtype.Int8
+	RunID         int64
+	WorkflowRunID int64
+	InvocationID  string
 	Status        string
 	ErrorCode     string
-	CreatedAt     pgtype.Timestamptz
-	StartedAt     pgtype.Timestamptz
-	FinishedAt    pgtype.Timestamptz
+}
+
+type AiTeamScope struct {
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	SessionID         string
+	RunID             int64
+}
+
+type AiTriggerExecution struct {
+	ID                  int64
+	TenantID            string
+	PolicyID            string
+	PolicyVersion       int32
+	EventID             string
+	RunID               pgtype.Int8
+	Status              string
+	ErrorCode           string
+	CreatedAt           pgtype.Timestamptz
+	StartedAt           pgtype.Timestamptz
+	FinishedAt          pgtype.Timestamptz
+	DeliveryProtocol    int32
+	PolicyTenant        string
+	PolicyDigest        string
+	AgentMode           string
+	AgentRef            string
+	AgentDigest         string
+	LeaseEpoch          int64
+	LeaseUntil          pgtype.Timestamptz
+	AvailableAt         pgtype.Timestamptz
+	Attempts            int32
+	DispositionRevision int64
+	ReviewReason        string
 }
 
 type AiTriggerPolicy struct {
@@ -138,6 +310,18 @@ type AiTriggerPolicy struct {
 	MaxDepth    int32
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+}
+
+type AiWorkbenchScope struct {
+	TenantID          string
+	AccountID         int64
+	SubjectID         string
+	DepartmentID      int64
+	IdentityBindingID pgtype.UUID
+	OrganizationID    int64
+	Portal            string
+	SessionID         string
+	RunID             int64
 }
 
 type Article struct {
@@ -228,6 +412,21 @@ type CapEvent struct {
 	TriggerDepth      int32
 	CreatedAt         pgtype.Timestamptz
 	IdentityBindingID pgtype.UUID
+	DeliveryProtocol  int32
+}
+
+type CapEventDelivery struct {
+	TenantID        string
+	EventID         string
+	ConsumerKey     string
+	ConsumerVersion int32
+	Status          string
+	Attempts        int32
+	AvailableAt     pgtype.Timestamptz
+	LeaseUntil      pgtype.Timestamptz
+	LeaseEpoch      int64
+	LastErrorCode   string
+	FinishedAt      pgtype.Timestamptz
 }
 
 type CapExecutionBinding struct {
@@ -1249,6 +1448,20 @@ type KbDocument struct {
 	Version   string
 }
 
+type MailApplicationBinding struct {
+	ID                int64
+	TenantID          string
+	OwnerInstallation string
+	Purpose           string
+	MailboxID         int64
+}
+
+type MailApplicationUpload struct {
+	TenantID  string
+	FileID    int64
+	MailboxID int64
+}
+
 type MailChannel struct {
 	ID                 int64
 	TenantID           string
@@ -1299,23 +1512,37 @@ type MailInboxSync struct {
 }
 
 type MailMailbox struct {
-	ID             int64
-	TenantID       string
-	OwnerAccountID int64
-	Name           string
-	EmailAddress   string
-	DefaultSend    bool
-	Status         string
-	Revision       int64
-	CreatedAt      pgtype.Timestamptz
-	UpdatedAt      pgtype.Timestamptz
+	ID                int64
+	TenantID          string
+	OwnerAccountID    pgtype.Int8
+	Name              string
+	EmailAddress      string
+	DefaultSend       bool
+	Status            string
+	Revision          int64
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	CreatedBy         pgtype.Int8
+	OwnerInstallation string
+	OwnerPurpose      string
+}
+
+type MailMailboxMember struct {
+	ID          int64
+	TenantID    string
+	MailboxID   int64
+	AccountID   int64
+	CanRead     bool
+	CanDownload bool
+	CanSend     bool
+	CanReadSent bool
 }
 
 type MailMessage struct {
 	ID             int64
 	TenantID       string
 	MailboxID      int64
-	OwnerAccountID int64
+	OwnerAccountID pgtype.Int8
 	Direction      string
 	Folder         string
 	ProviderUid    string
@@ -1332,6 +1559,20 @@ type MailMessage struct {
 	UpdatedAt      pgtype.Timestamptz
 }
 
+type MailMessageAccess struct {
+	TenantID          string
+	MessageID         int64
+	MailboxID         int64
+	AccountID         pgtype.Int8
+	Shared            bool
+	CanDownload       bool
+	CanSend           bool
+	ReadAt            pgtype.Timestamptz
+	OwnerInstallation string
+	OwnerPurpose      string
+	Folder            string
+}
+
 type MailMessageAttachment struct {
 	ID          int64
 	TenantID    string
@@ -1345,6 +1586,14 @@ type MailMessageAttachment struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type MailMessageRead struct {
+	ID        int64
+	TenantID  string
+	MessageID int64
+	AccountID int64
+	ReadAt    pgtype.Timestamptz
+}
+
 type MailMessageRecipient struct {
 	ID          int64
 	TenantID    string
@@ -1356,20 +1605,23 @@ type MailMessageRecipient struct {
 }
 
 type MailOutboundDelivery struct {
-	ID            int64
-	TenantID      string
-	MailboxID     int64
-	MessageID     int64
-	Status        string
-	Attempts      int32
-	NextAttemptAt pgtype.Timestamptz
-	LeaseUntil    pgtype.Timestamptz
-	LeaseOwner    string
-	ErrorCode     string
-	SubmittedBy   int64
-	SentAt        pgtype.Timestamptz
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
+	ID                int64
+	TenantID          string
+	MailboxID         int64
+	MessageID         int64
+	Status            string
+	Attempts          int32
+	NextAttemptAt     pgtype.Timestamptz
+	LeaseUntil        pgtype.Timestamptz
+	LeaseOwner        string
+	ErrorCode         string
+	SubmittedBy       int64
+	SentAt            pgtype.Timestamptz
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	IdentityBindingID pgtype.UUID
+	OwnerInstallation string
+	OwnerPurpose      string
 }
 
 type McpCallAudit struct {
@@ -1536,6 +1788,13 @@ type MemoryPartitionPolicy struct {
 	Revision      int64
 	UpdatedBy     int64
 	UpdatedAt     pgtype.Timestamptz
+}
+
+type MemoryProjectionQueue struct {
+	ID         int64
+	TenantID   string
+	SourceKind string
+	SourceID   int64
 }
 
 type MemoryRelation struct {
@@ -1712,6 +1971,17 @@ type RuntimeDeploymentSnapshot struct {
 	CreatedAt       pgtype.Timestamptz
 }
 
+type RuntimeHomeLayout struct {
+	ID                   int64
+	TenantID             string
+	AccountID            int64
+	IdentityBindingID    string
+	ActingOrganizationID int64
+	Portal               string
+	Items                []byte
+	Revision             int64
+}
+
 type RuntimeInstallation struct {
 	TenantID        string
 	PluginID        string
@@ -1755,6 +2025,27 @@ type RuntimeMenuOrder struct {
 	SortValue int32
 	UpdatedBy int64
 	UpdatedAt pgtype.Timestamptz
+}
+
+type RuntimeMenuPlacement struct {
+	TenantID   string
+	Placements []byte
+	Revision   int64
+	UpdatedBy  int64
+	UpdatedAt  pgtype.Timestamptz
+}
+
+type RuntimeMenuVisit struct {
+	ID                   int64
+	TenantID             string
+	AccountID            int64
+	IdentityBindingID    string
+	ActingOrganizationID int64
+	Portal               string
+	VisitedOn            pgtype.Date
+	MenuID               string
+	VisitCount           int64
+	LastVisitedAt        pgtype.Timestamptz
 }
 
 type RuntimeRunDependency struct {

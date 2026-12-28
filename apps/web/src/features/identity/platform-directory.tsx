@@ -1,7 +1,8 @@
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable } from "./cursor-table";
 import { Spinner } from "@/components/ui/spinner";
 import { PageControls } from "@/components/shared/page-controls";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import {
   Check,
@@ -30,10 +31,8 @@ import {
   identityPlatformChange,
 } from "@/lib/capabilities";
 import {
-  DataTable,
   EditorDialog,
   ErrorBanner,
-  Loading,
   RowActions,
   ShortDate,
   type AdminColumn,
@@ -79,19 +78,22 @@ export function PlatformDirectory({
     });
   const [after, setAfter] = useState("");
   const [change, setChange] = useState<Change>();
-  const workspaces = useQuery({
-    queryKey: [...queryKey, "workspaces", tenant ? "" : after],
-    retry: false,
-    queryFn: ({ signal }) =>
-      identityPlatformWorkspaces(tenant ? "" : after, signal),
-  });
-  const principals = useQuery({
-    queryKey: [...queryKey, "principals", tenant, after],
-    enabled: !!tenant && !subject,
-    retry: false,
-    queryFn: ({ signal }) =>
-      identityPlatformPrincipals(tenant ?? "", after, signal),
-  });
+  const [cursorTenant, setCursorTenant] = useState(tenant);
+  if (cursorTenant !== tenant) {
+    setCursorTenant(tenant);
+    setAfter("");
+    setChange(undefined);
+  }
+  const workspaces = useCursorQuery(
+    [...queryKey, "workspaces", tenant ? "" : after],
+    (signal) => identityPlatformWorkspaces(tenant ? "" : after, signal),
+    !tenant,
+  );
+  const principals = useCursorQuery(
+    [...queryKey, "principals", tenant, after],
+    (signal) => identityPlatformPrincipals(tenant ?? "", after, signal),
+    !!tenant && !subject,
+  );
   const workspaceColumns: AdminColumn<Workspace>[] = [
     {
       id: "id",
@@ -118,10 +120,7 @@ export function PlatformDirectory({
             {
               label: t("admin:platform.subjects"),
               icon: <ChevronRight />,
-              onClick: () => {
-                setTenant(row.id);
-                setAfter("");
-              },
+              onClick: () => setTenant(row.id),
             },
             {
               label: t(
@@ -240,6 +239,13 @@ export function PlatformDirectory({
     },
   ];
   const listing = tenant ? principals : workspaces;
+  if (
+    change &&
+    change.operation !== "create" &&
+    change.operation !== "tenant.create" &&
+    listing.isError
+  )
+    setChange(undefined);
   if (tenant && subject)
     return (
       <PlatformPrincipalDetail
@@ -260,10 +266,7 @@ export function PlatformDirectory({
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              setTenant(undefined);
-              setAfter("");
-            }}
+            onClick={() => setTenant(undefined)}
           >
             <X />
             {tenant}
@@ -283,26 +286,17 @@ export function PlatformDirectory({
           {t(createLabel)}
         </Button>
       </div>
-      {listing.isPending ? (
-        <Loading />
-      ) : listing.error ? (
-        <ErrorBanner
-          error={listing.error}
-          onRetry={() => void listing.refetch()}
-        />
-      ) : tenant ? (
-        <DataTable
-          framed
-          rows={principals.data?.data.items ?? []}
+      {tenant ? (
+        <CursorTable
+          query={principals}
+          rows={principals.data?.data.items}
           columns={subjectColumns}
-          serverPage
         />
       ) : (
-        <DataTable
-          framed
-          rows={workspaces.data?.data.items ?? []}
+        <CursorTable
+          query={workspaces}
+          rows={workspaces.data?.data.items}
           columns={workspaceColumns}
-          serverPage
         />
       )}
       <PageControls
@@ -313,7 +307,10 @@ export function PlatformDirectory({
         }}
         next={{
           label: t("admin:actions.next"),
-          disabled: !listing.data?.data.nextAfter || listing.isFetching,
+          disabled:
+            !listing.data?.data.nextAfter ||
+            listing.isFetching ||
+            !!listing.error,
           onClick: () => setAfter(listing.data?.data.nextAfter ?? ""),
         }}
       />

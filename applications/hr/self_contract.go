@@ -40,11 +40,6 @@ func (p Plugin) selfEntries() []registry.Entry {
 		if d.Name == selfGetName || d.Name == selfRequestName {
 			d.Permission = ""
 			d.Authorization = c.AuthorizationAuthenticated
-			if d.ReadOnly {
-				d.Tags = append(d.Tags, c.AuthenticatedProviderTag)
-			} else {
-				d.Tags = append(d.Tags, c.AuthenticatedActionTag)
-			}
 		}
 	}
 	return records

@@ -24,8 +24,9 @@ const (
 
 func updateDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "knowledge.update", Version: "1.0.0", Title: "Update a knowledge document",
-		Description: "Update a knowledge document identified through knowledge_query. Read its current version with knowledge_read first. For a section edit provide replacement with exact text that occurs once and its new text. For a full rewrite provide content instead. Omit title to keep it. AI requests require human confirmation before writing.",
+		Discovery: contracts.Discovery{Keywords: []string{"改错", "修订文档", "纠错", "错字", "修改原文", "局部替换"}},
+		Name:      "knowledge.update", Version: "1.0.0", Title: "Update a knowledge document",
+		Description: "Update a knowledge document. Identify the intended document by keyword and read its current version before editing. For a section edit provide replacement with exact text that occurs once and its new text. For a full rewrite provide content instead. Omit title to keep it. AI requests require human confirmation before writing.",
 		Domain:      "knowledge", Entity: "knowledge_document", Permission: updatePermission,
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalConfirm,
 		Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+document"},
@@ -49,13 +50,31 @@ func updateDefinition() contracts.Definition {
 // CleanUpdatedDocument removes only the old generation after the outbox
 // delivers the committed update. Replayed and out-of-order events are safe.
 func (s *Store) CleanUpdatedDocument(ctx context.Context, event eventhub.Event) {
-	if event.Type != DocumentUpdated || event.AggregateType != "knowledge_document" {
+	if event.DeliveryProtocol == eventhub.DurableProtocol || !IsDocumentUpdate(event) {
 		return
+	}
+	if err := s.CleanupPreviousVersion(ctx, event); err != nil {
+		slog.Warn("knowledge vector cleanup failed", "event_id", event.EventID)
+	}
+}
+
+func IsDocumentUpdate(event eventhub.Event) bool {
+	return event.Type == DocumentUpdated && event.AggregateType == "knowledge_document"
+}
+
+// CleanupPreviousVersion only removes the exact prior generation. No other
+// document or generation is affected if the lease holder repeats this call.
+func (s *Store) CleanupPreviousVersion(ctx context.Context, event eventhub.Event) error {
+	if !IsDocumentUpdate(event) {
+		return contracts.Invalid("knowledge_update_event", "eventType", "")
 	}
 	id, err := strconv.ParseInt(event.AggregateID, 10, 64)
 	previous, ok := event.Payload["previousVersion"].(string)
-	if err != nil || id < 1 || !ok {
-		return
+	if err != nil || id < 1 {
+		return contracts.Invalid("knowledge_document_id", "aggregateId", "")
+	}
+	if !ok {
+		return contracts.Invalid("knowledge_previous_version", "previousVersion", "")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -64,9 +83,7 @@ func (s *Store) CleanUpdatedDocument(ctx context.Context, event eventhub.Event) 
 		defer vector.Client.Close()
 		err = vector.cleanDocumentVersions(ctx, event.TenantID, id, func(version string, _ int) bool { return version == previous })
 	}
-	if err != nil {
-		slog.Warn("knowledge vector cleanup failed", "event_id", event.EventID)
-	}
+	return err
 }
 
 func (s *Service) update(ctx context.Context, tx pgx.Tx, input contracts.Input) (contracts.Output, error) {

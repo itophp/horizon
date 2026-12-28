@@ -195,7 +195,7 @@ func systemSettingsApplication(version string) ar.ApplicationV2 {
 		{"id": "fields", "labelKey": "governance:fieldsTab", "icon": "tree", "permission": "dictionary.list.read"},
 	}}, platformTab("config", workspaceSettingsContent(configActive, version)), platformTab("fields", workspaceDictionaryContent(fieldsActive)))
 	providers := append(workspaceSettingsProviders(), workspaceDictionaryProviders()...)
-	if version == "1.0.6" || version == "1.0.7" {
+	if version == "1.0.6" || version == "1.0.7" || version == "1.0.8" {
 		menusPermission := permits("navigation.menu.read")
 		menusActive := operation("and", menusPermission, operation("or", same("query.tab", "menus"), operation("not", configPermission)))
 		tabs = platformTabs("settings-tabs", viewProps{"param": "tab", "hideSingleTab": true, "tabs": []viewProps{
@@ -204,7 +204,7 @@ func systemSettingsApplication(version string) ar.ApplicationV2 {
 			{"id": "menus", "labelKey": "governance:menusTab", "icon": "list", "permission": "navigation.menu.read"},
 		}}, platformTab("config", workspaceSettingsContent(configActive, version)),
 			platformTab("fields", workspaceDictionaryContent(fieldsActive)),
-			platformTab("menus", workspaceMenuContent(menusActive)))
+			platformTab("menus", workspaceMenuContent(menusActive, version)))
 		providers = append(providers, workspaceMenuProviders(version)...)
 	}
 	application := platformPageVersion("system-settings", "/settings", "governance:settings", "governance:settingsHint", version,

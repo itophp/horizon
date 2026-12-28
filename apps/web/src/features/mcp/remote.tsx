@@ -23,7 +23,8 @@ import {
 } from "@/lib/capabilities";
 import { ApiError } from "@/api/client/request";
 import { useAuth } from "@/features/identity/auth";
-import { EditorDialog, errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

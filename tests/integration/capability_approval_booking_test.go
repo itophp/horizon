@@ -5,6 +5,7 @@ package tests
 import (
 	"context"
 	"testing"
+	"time"
 
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/approval"
@@ -126,4 +127,102 @@ func TestAutomationApprovalBooking(t *testing.T) {
 	if !ok || len(messages) != 1 || messages[0].Title != input["title"] || messages[0].Markdown != input["markdown"] {
 		t.Fatalf("approved payload did not produce exactly one inbox item: %+v", inbox.Data)
 	}
+
+	t.Run("expiry", func(t *testing.T) {
+		input["title"] = "expiry before rebooking"
+		first, err := send("probe-1")
+		if err != nil || first.ApprovalID == 0 {
+			t.Fatal(err)
+		}
+		_, err = pool.Exec(ctx, "UPDATE cap_approvals SET expires_at = now() WHERE id=$1", first.ApprovalID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fresh, err := send("probe-2")
+		if err != nil {
+			t.Fatal(err)
+		}
+		replay, err := send("probe-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var status, invocation string
+		err = pool.QueryRow(ctx, "SELECT a.status,i.status FROM cap_approvals a JOIN cap_invocations i USING (tenant_id,invocation_id) WHERE a.id=$1", first.ApprovalID).Scan(&status, &invocation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first.ApprovalID == fresh.ApprovalID || status != "expired" || invocation != "cancelled" || replay.Status != contracts.StatusCancelled || replay.ErrorCode != "expired" {
+			t.Fatalf("expired card=%d, new card=%d statuses=%s/%s replay=%+v", first.ApprovalID, fresh.ApprovalID, status, invocation, replay)
+		}
+		if _, err = pool.Exec(ctx, "UPDATE cap_approvals SET expires_at = now() WHERE id=$1", fresh.ApprovalID); err != nil {
+			t.Fatal(err)
+		}
+		replay, err = send("probe-2")
+		if err != nil || replay.Status != contracts.StatusCancelled || replay.ErrorCode != "expired" {
+			t.Fatalf("replay before listing expired card: %+v %v", replay, err)
+		}
+	})
+	t.Run("parallel", func(t *testing.T) {
+		input["title"] = "parallel booking"
+		block, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer block.Rollback(ctx)
+		if _, err = block.Exec(ctx, "LOCK TABLE cap_approvals IN SHARE MODE"); err != nil {
+			t.Fatal(err)
+		}
+		type response struct {
+			r *contracts.Result
+			e error
+		}
+		out := make(chan response, 2)
+		for _, key := range []string{"parallel-1", "parallel-2"} {
+			go func() { r, e := send(key); out <- response{r, e} }()
+		}
+		wait, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		ticker := time.NewTicker(20 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			var n int
+			if err = pool.QueryRow(wait, "SELECT count(*) FROM pg_locks WHERE relation='cap_approvals'::regclass AND mode='RowExclusiveLock' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())").Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n == 2 {
+				break
+			}
+			select {
+			case <-ticker.C:
+			case <-wait.Done():
+				t.Fatal(wait.Err())
+			}
+		}
+		if err = block.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		a, b := <-out, <-out
+		if a.e != nil || b.e != nil {
+			t.Fatal(a.e, b.e)
+		}
+		if a.r.ApprovalID == 0 || a.r.ApprovalID != b.r.ApprovalID || a.r.InvocationID != b.r.InvocationID || a.r.TraceID != b.r.TraceID {
+			t.Fatalf("different bookings: %+v / %+v", a.r, b.r)
+		}
+		r, err := dispatcher.Decide(callCtx, a.r.ApprovalID, false, "cancel test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var open, closed int
+		err = pool.QueryRow(ctx, "SELECT count(*) FILTER (WHERE status='awaiting_approval'),count(*) FILTER (WHERE status='cancelled') FROM cap_invocations WHERE approval_id=$1", a.r.ApprovalID).Scan(&open, &closed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if open != 0 || closed != 1 || r.Status != contracts.StatusCancelled {
+			t.Fatalf("decision=%s, awaiting=%d cancelled=%d", r.Status, open, closed)
+		}
+		var reserved int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM cap_invocations WHERE tenant_id='tenant-a' AND idempotency_key IN ('parallel-1','parallel-2')`).Scan(&reserved); err != nil || reserved != 1 {
+			t.Fatalf("expected one reservation, got %d: %v", reserved, err)
+		}
+	})
 }

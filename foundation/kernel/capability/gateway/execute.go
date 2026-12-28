@@ -28,15 +28,52 @@ type storedResult struct {
 	EventIDs         []string                    `json:"eventIds"`
 }
 
+// bookInvocation reserves one idempotency key for all execution modes. A
+// resumed approval already owns its invocation. If a competing request wins,
+// release our connection before reading the winner, including on a size-one pool.
+func (g *Gateway) bookInvocation(ctx context.Context, tx pgx.Tx, p *identity.Principal, d contracts.Definition, request Request, id, trace, digest string, input json.RawMessage, initial contracts.Status) (*contracts.Result, error) {
+	q := dbgen.New(g.pool)
+	if tx != nil {
+		q = dbgen.New(tx)
+	}
+	if request.decision != nil {
+		if tx != nil {
+			return nil, g.resume(ctx, q, p.TenantID, id, request.decision)
+		}
+		// A self-committing handler has no transaction supplied by Gateway.
+		return nil, pgx.BeginFunc(ctx, g.pool, func(tx pgx.Tx) error {
+			return g.resume(ctx, dbgen.New(tx), p.TenantID, id, request.decision)
+		})
+	}
+	_, err := q.CapCreateInvocation(ctx, dbgen.CapCreateInvocationParams{
+		TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID,
+		MachineCredentialID: p.MachineCredentialID(), AgentDelegationID: p.AgentDelegationID(),
+		ActingOrganizationID: p.ActingOrganization.OrganizationID, ActorPortal: p.ActingOrganization.Portal,
+		InvocationID: id, Capability: d.Name, CapabilityVersion: d.Version, Origin: string(request.Origin),
+		IdempotencyKey: request.IdempotencyKey, Status: string(initial), Input: input, InputDigest: digest,
+		CorrelationID: trace, TraceID: trace, CausationID: request.CausationID, TriggerDepth: int32(request.TriggerDepth),
+		ExecutionBinding: bindingJSON(request.executionBinding),
+	})
+	if err == nil || !isUnique(err) || request.IdempotencyKey == "" {
+		return nil, err
+	}
+	if tx != nil {
+		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
+			return nil, rollbackErr
+		}
+	}
+	if replay, found, replayErr := g.replayWait(ctx, p, d, request.IdempotencyKey, digest); replayErr != nil || found {
+		return replay, replayErr
+	}
+	return nil, err
+}
+
 // run books, executes and closes one invocation. The approval resumption path
 // reuses the already booked row instead of creating a second one.
-func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry.Entry, request Request, invocationID, traceID, digest string, redacted json.RawMessage, resumed bool) (*contracts.Result, error) {
-	if entry.Definition.TransientResult && !resumed && request.executionBinding.Plan.Mode != "direct" {
-		return nil, contracts.Problem("unavailable")
-	}
+func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry.Entry, request Request, invocationID, traceID, digest string, redacted json.RawMessage) (*contracts.Result, error) {
 	started := g.now()
 	q := dbgen.New(g.pool)
-	if resumed {
+	if request.decision != nil {
 		raw, err := q.ExecutionGetRecord(ctx, dbgen.ExecutionGetRecordParams{TenantID: p.TenantID, InvocationID: invocationID, AccountID: p.Account.ID})
 		if err != nil {
 			return nil, err
@@ -48,147 +85,153 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 		if err := checkOwnedWorkflowStepBinding(ctx, request.executionBinding); err != nil {
 			return nil, err
 		}
-		if entry.Definition.TransientResult && request.executionBinding.Plan.Mode != "direct" ||
-			p.MachineCredentialID() != "" && request.executionBinding.Plan.Mode != "direct" &&
-				(request.executionBinding.Plan.Mode != "workflow" || request.authorizationOrigin == contracts.OriginWorkflow) {
+		if p.MachineCredentialID() != "" && request.executionBinding.Plan.Mode != "direct" &&
+			(request.executionBinding.Plan.Mode != "workflow" || request.authorizationOrigin == contracts.OriginWorkflow) {
 			return nil, contracts.Problem("unavailable")
 		}
+	}
+	if entry.Definition.TransientResult && request.executionBinding.Plan.Mode != "direct" {
+		return nil, contracts.Problem("unavailable")
+	}
+	if request.executionBinding.Plan.Mode == "workflow" || request.executionBinding.Plan.Mode == "graph" {
+		return g.startWorkflowInvocation(ctx, p, entry, request, invocationID, traceID, digest, redacted)
+	}
 
-		if request.executionBinding.Plan.Mode != "workflow" && request.executionBinding.Plan.Mode != "graph" {
-			if err := q.CapResumeInvocation(ctx, dbgen.CapResumeInvocationParams{TenantID: p.TenantID, InvocationID: invocationID}); err != nil {
-				return nil, err
-			}
+	// Hold the idempotency reservation until the receipt is durable. A savepoint
+	// allows an ordinary handler failure to retain its audit row but no writes.
+	transactional := entry.Handler.ExecuteTx != nil || entry.Handler.ExecuteScopedTx != nil
+	var booking pgx.Tx
+	var err error
+	if transactional {
+		booking, err = g.pool.Begin(ctx)
+		if err != nil {
+			return nil, err
 		}
-	} else if request.executionBinding.Plan.Mode != "workflow" && request.executionBinding.Plan.Mode != "graph" {
-		input := redacted
-		if len(input) == 0 {
-			input = json.RawMessage(`{}`)
-		}
-		if _, err := q.CapCreateInvocation(ctx, dbgen.CapCreateInvocationParams{
-			ActingOrganizationID: p.ActingOrganization.OrganizationID, ActorPortal: p.ActingOrganization.Portal,
-			TenantID: p.TenantID, AccountID: p.Account.ID,
-			IdentityBindingID:   p.IdentityBindingID,
-			MachineCredentialID: p.MachineCredentialID(),
-			AgentDelegationID:   p.AgentDelegationID(),
-			InvocationID:        invocationID, Capability: entry.Definition.Name, CapabilityVersion: entry.Definition.Version,
-			Origin: string(request.Origin), IdempotencyKey: request.IdempotencyKey,
-			Status: string(contracts.StatusExecuting), Input: input, InputDigest: digest,
-			CorrelationID: traceID, CausationID: request.CausationID,
-			TriggerDepth: int32(request.TriggerDepth), TraceID: traceID, ExecutionBinding: bindingJSON(request.executionBinding),
-		}); err != nil {
-			// A concurrent retry with the same key loses the unique index race;
-			// return the winner's stored outcome instead of a 500.
-			if isUnique(err) && request.IdempotencyKey != "" {
-				if replay, found, replayErr := g.replayWait(ctx, p, entry.Definition, request.IdempotencyKey, digest); replayErr == nil && found {
-					return replay, nil
-				}
-			}
+		defer booking.Rollback(ctx)
+		q = dbgen.New(booking)
+	}
+
+	if replay, err := g.bookInvocation(ctx, booking, p, entry.Definition, request, invocationID, traceID, digest, redacted, contracts.StatusExecuting); err != nil || replay != nil {
+		return replay, err
+	}
+
+	var business pgx.Tx
+	if transactional {
+		business, err = booking.Begin(ctx)
+		if err != nil {
 			return nil, err
 		}
 	}
-	if request.executionBinding.Plan.Mode == "workflow" || request.executionBinding.Plan.Mode == "graph" {
-		return g.startWorkflowInvocation(ctx, p, entry, request, invocationID, traceID, digest, redacted, resumed)
-	}
-
 	observation := &aiObservation{}
-	output, eventIDs, err := g.execute(context.WithValue(ctx, aiObservationKey{}, observation), p, entry, request, invocationID, traceID)
-	g.persistAIObservation(ctx, p.TenantID, invocationID, observation, output.Data, err != nil)
+	output, err := g.execute(context.WithValue(ctx, aiObservationKey{}, observation), business, p, entry, request, invocationID, traceID)
+	// Executors owning their own transaction cannot share the business commit.
+	// Their outbox and receipt still commit atomically after the handler returns.
+	if err == nil && !transactional {
+		business, err = g.pool.Begin(ctx)
+	}
+	var eventIDs []string
+	var raw []byte
+	if err == nil {
+		defer business.Rollback(ctx)
+		meta := outbox.Meta{
+			InvocationID: invocationID, AccountID: p.Account.ID,
+			IdentityBindingID: p.IdentityBindingID,
+			CorrelationID:     traceID, CausationID: request.CausationID, Depth: request.TriggerDepth,
+		}
+		eventIDs, err = appendEvents(ctx, dbgen.New(business), entry.Definition, output.Events, p.TenantID, meta)
+	}
+	if err == nil {
+		stored := storedResult{ExecutionBinding: &request.executionBinding, Data: output.Data, Summary: output.Summary, EventIDs: eventIDs}
+		if entry.Definition.TransientResult {
+			stored.Data = nil
+		}
+		if p.IsAnonymous() {
+			stored.Data, stored.Summary = nil, ""
+		}
+		raw, err = json.Marshal(stored)
+	}
 	if err != nil {
-		code := mapCode(err)
-		issue := governance.PublicIssue(err)
-		if finishErr := g.finishFailure(ctx, p.TenantID, invocationID, err, time.Since(started)); finishErr != nil {
+		write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if business != nil {
+			if rollbackErr := business.Rollback(write); rollbackErr != nil {
+				return nil, rollbackErr
+			}
+		}
+		if finishErr := finishFailure(write, q, p.TenantID, invocationID, err, g.now().Sub(started)); finishErr != nil {
 			return nil, finishErr
 		}
-		// A denial is a request level outcome, not a business failure: the caller
-		// must see 401/403 instead of a 200 envelope, exactly like the catalog
-		// check before the executor ran.
+		if booking != nil {
+			if commitErr := booking.Commit(write); commitErr != nil {
+				return nil, commitErr
+			}
+		}
+		g.persistAIObservation(ctx, p.TenantID, invocationID, observation, output.Data, true)
+		code := mapCode(err)
 		if code == "forbidden" || code == "unauthenticated" {
 			return nil, contracts.Problem(code)
 		}
 		return &contracts.Result{
-			InvocationID: invocationID, Status: contracts.StatusFailed, ErrorCode: code, Issue: issue,
+			InvocationID: invocationID, Status: contracts.StatusFailed, ErrorCode: code, Issue: governance.PublicIssue(err),
 			TraceID: traceID, EventIDs: []string{},
 		}, nil
 	}
-	if !p.IsAnonymous() {
-		output.Data, err = projectOutput(p, entry.Definition, output.Data)
-		if err != nil {
-			_ = g.finish(ctx, p.TenantID, invocationID, contracts.StatusFailed, nil, "internal", time.Since(started))
+	if err = finish(ctx, dbgen.New(business), p.TenantID, invocationID, contracts.StatusSucceeded, raw, "", g.now().Sub(started)); err != nil {
+		return nil, err
+	}
+	if err = business.Commit(ctx); err != nil {
+		return nil, err
+	}
+	if booking != nil {
+		if err = booking.Commit(ctx); err != nil {
 			return nil, err
 		}
 	}
-	binding := request.executionBinding
-	stored := storedResult{ExecutionBinding: &binding, Data: output.Data, Summary: output.Summary, EventIDs: eventIDs}
-	if entry.Definition.TransientResult {
-		stored.Data = nil
-	}
-	if p.IsAnonymous() {
-		stored.Data, stored.Summary = nil, ""
-	}
-	raw, marshalErr := json.Marshal(stored)
-	if marshalErr != nil {
-		_ = g.finish(ctx, p.TenantID, invocationID, contracts.StatusFailed, nil, "internal", time.Since(started))
-		return &contracts.Result{InvocationID: invocationID, Status: contracts.StatusFailed, ErrorCode: "internal", TraceID: traceID, EventIDs: []string{}}, nil
-	}
-	if err = g.finish(ctx, p.TenantID, invocationID, contracts.StatusSucceeded, raw, "", time.Since(started)); err != nil {
-		return nil, err
-	}
+	g.persistAIObservation(ctx, p.TenantID, invocationID, observation, output.Data, false)
 	return &contracts.Result{
 		InvocationID: invocationID, Status: contracts.StatusSucceeded, Data: output.Data,
 		EventIDs: eventIDs, TraceID: traceID,
 	}, nil
 }
 
-// execute prefers the transactional path so business data and outbox events
-// commit together. Executors that own their transaction still get events, just
-// in a following transaction; that gap is documented as best effort.
-func (g *Gateway) execute(ctx context.Context, p *identity.Principal, entry registry.Entry, request Request, invocationID, traceID string) (contracts.Output, []string, error) {
+func (g *Gateway) execute(ctx context.Context, tx pgx.Tx, p *identity.Principal, entry registry.Entry, request Request, invocationID, traceID string) (contracts.Output, error) {
 	binding := request.executionBinding
 	if binding.Plan.Mode != "direct" || binding.Plan.ImplementationRef != entry.Definition.Key() {
-		return contracts.Output{}, nil, contracts.Problem("unavailable")
+		return contracts.Output{}, contracts.Problem("unavailable")
 	}
-	transactional := entry.Handler.ExecuteTx != nil || entry.Handler.ExecuteScopedTx != nil
+	transactional := tx != nil
 	var authorization identity.AuthorizationDecision
 	request.authorization = &authorization
 	ctx = audit.WithCorrelation(ctx, traceID)
 	ctx = withInvocation(ctx, InvocationContext{ExecutionBinding: binding, Runtime: request.Runtime, CausationID: request.CausationID, Capability: entry.Definition.Name, Version: entry.Definition.Version, InvocationID: invocationID, CorrelationID: traceID, Depth: request.TriggerDepth, IdempotencyKey: request.IdempotencyKey, Origin: request.Origin, InTransaction: transactional})
-	meta := outbox.Meta{
-		InvocationID: invocationID, AccountID: p.Account.ID,
-		IdentityBindingID: p.IdentityBindingID,
-		CorrelationID:     traceID, CausationID: request.CausationID, Depth: request.TriggerDepth,
-	}
 	if transactional {
-		tx, err := g.pool.Begin(ctx)
-		if err != nil {
-			return contracts.Output{}, nil, err
-		}
-		defer tx.Rollback(ctx)
+		var err error
 		if p.MachineCredentialID() != "" {
 			p, err = g.identity.WithReadQueries(dbgen.New(tx)).RefreshMachine(ctx, p, true)
 			if err != nil {
-				return contracts.Output{}, nil, err
+				return contracts.Output{}, err
 			}
 			if err = checkInputAccess(p, entry.Definition, request.Input); err != nil {
-				return contracts.Output{}, nil, err
+				return contracts.Output{}, err
 			}
 			ctx = identity.WithPrincipal(ctx, p)
 			if task, ok := CurrentTaskReference(ctx); ok || request.Origin == contracts.OriginWorkflow {
 				if !ok || !g.activeMachineRun(ctx, dbgen.New(tx), p, task, request.CausationID) {
-					return contracts.Output{}, nil, contracts.Problem("forbidden")
+					return contracts.Output{}, contracts.Problem("forbidden")
 				}
 			}
 		}
 		if err = g.checkEntry(ctx, dbgen.New(tx), p, entry, request, true); err != nil {
-			return contracts.Output{}, nil, err
+			return contracts.Output{}, err
 		}
 		if request.Runtime != nil {
 			if err = g.runtimeCheck(ctx, request.Runtime, entry.Definition, dbgen.New(tx)); err != nil {
-				return contracts.Output{}, nil, err
+				return contracts.Output{}, err
 			}
 		}
 		if p.AgentDelegationID() != "" {
 			if err = g.identity.ConsumeAgentDelegation(ctx, dbgen.New(tx), p); err != nil {
-				return contracts.Output{}, nil, err
+				return contracts.Output{}, err
 			}
 		}
 		var output contracts.Output
@@ -198,54 +241,28 @@ func (g *Gateway) execute(ctx context.Context, p *identity.Principal, entry regi
 			output, err = entry.Handler.ExecuteTx(ctx, tx, request.Input)
 		}
 		if err != nil {
-			return contracts.Output{}, nil, err
+			return contracts.Output{}, err
 		}
-		if p.IsAnonymous() || p.MachineCredentialID() != "" || len(authorization.MaskedOutput) > 0 {
-			output.Data, err = projectOutput(p, entry.Definition, output.Data, authorization.MaskedOutput...)
-			if err != nil {
-				return contracts.Output{}, nil, err
-			}
+		output.Data, err = projectOutput(p, entry.Definition, output.Data, authorization.MaskedOutput...)
+		if err != nil {
+			return contracts.Output{}, err
 		}
 		if p.MachineCredentialID() != "" {
 			if err = g.identity.AuditMachineExecution(ctx, dbgen.New(tx), p, entry.Definition.Name, traceID); err != nil {
-				return contracts.Output{}, nil, err
+				return contracts.Output{}, err
 			}
 		}
-		eventIDs, eventErr := appendEvents(ctx, dbgen.New(tx), entry.Definition, output.Events, p.TenantID, meta)
-		if eventErr != nil {
-			return contracts.Output{}, nil, eventErr
-		}
-		if err = tx.Commit(ctx); err != nil {
-			return contracts.Output{}, nil, err
-		}
-		return output, eventIDs, nil
+		return output, nil
 	}
 	if err := g.checkEntry(ctx, dbgen.New(g.pool), p, entry, request, false); err != nil {
-		return contracts.Output{}, nil, err
+		return contracts.Output{}, err
 	}
 	output, err := entry.Handler.Execute(ctx, request.Input)
 	if err != nil {
-		return contracts.Output{}, nil, err
+		return contracts.Output{}, err
 	}
-	if p.IsAnonymous() || len(authorization.MaskedOutput) > 0 {
-		output.Data, err = projectOutput(p, entry.Definition, output.Data, authorization.MaskedOutput...)
-		if err != nil {
-			return contracts.Output{}, nil, err
-		}
-	}
-	tx, err := g.pool.Begin(ctx)
-	if err != nil {
-		return contracts.Output{}, nil, err
-	}
-	defer tx.Rollback(ctx)
-	eventIDs, err := appendEvents(ctx, dbgen.New(tx), entry.Definition, output.Events, p.TenantID, meta)
-	if err != nil {
-		return contracts.Output{}, nil, err
-	}
-	if err = tx.Commit(ctx); err != nil {
-		return contracts.Output{}, nil, err
-	}
-	return output, eventIDs, nil
+	output.Data, err = projectOutput(p, entry.Definition, output.Data, authorization.MaskedOutput...)
+	return output, err
 }
 
 // appendEvents enforces the declared event contract before writing the outbox.
@@ -291,7 +308,7 @@ func declared(events []string, eventType string) bool {
 }
 
 // Persist the same public issue returned on the first attempt for idempotent replay.
-func (g *Gateway) finishFailure(ctx context.Context, tenant, invocationID string, cause error, duration time.Duration) error {
+func finishFailure(ctx context.Context, q *dbgen.Queries, tenant, invocationID string, cause error, duration time.Duration) error {
 	var result []byte
 	if issue := governance.PublicIssue(cause); issue != nil {
 		var err error
@@ -302,14 +319,18 @@ func (g *Gateway) finishFailure(ctx context.Context, tenant, invocationID string
 			return err
 		}
 	}
-	return g.finish(ctx, tenant, invocationID, contracts.StatusFailed, result, mapCode(cause), duration)
+	return finish(ctx, q, tenant, invocationID, contracts.StatusFailed, result, mapCode(cause), duration)
 }
 
-func (g *Gateway) finish(ctx context.Context, tenant, invocationID string, status contracts.Status, result []byte, code string, duration time.Duration) error {
-	return dbgen.New(g.pool).CapFinishInvocation(ctx, dbgen.CapFinishInvocationParams{
+func finish(ctx context.Context, q *dbgen.Queries, tenant, invocationID string, status contracts.Status, result []byte, code string, duration time.Duration) error {
+	changed, err := q.CapFinishInvocation(ctx, dbgen.CapFinishInvocationParams{
 		TenantID: tenant, InvocationID: invocationID, Status: string(status),
 		Result: result, ErrorCode: code, DurationMs: int32(duration.Milliseconds()),
 	})
+	if err == nil && !changed {
+		return contracts.Problem("conflict")
+	}
+	return err
 }
 
 // mapCode normalizes domain and infrastructure failures to stable codes.

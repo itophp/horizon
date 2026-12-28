@@ -61,15 +61,6 @@ func (p Plugin) Entries() []registry.Entry {
 		if d.Permission != "" || d.Authorization == c.AuthorizationAuthenticated {
 			d.Tags = append(d.Tags, c.TagPrivateContext)
 		}
-		if d.Authorization == c.AuthorizationAuthenticated {
-			tag := c.AuthenticatedActionTag
-			if d.ReadOnly {
-				tag = c.AuthenticatedProviderTag
-			}
-			if !slices.Contains(d.Tags, tag) {
-				d.Tags = append(d.Tags, tag)
-			}
-		}
 		if len(d.Entities) == 0 && d.Entity != "" {
 			d.Entities = []string{d.Entity}
 		}

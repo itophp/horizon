@@ -1,4 +1,4 @@
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { Alert } from "@/components/ui/alert";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -18,11 +18,12 @@ import { ApiError } from "@/api/client/request";
 import { ErrorBanner, ShortDate } from "@/features/identity/shared";
 import {
   mailAttachmentRead,
-  type Mailbox,
+  type MailboxOption,
   type MailMessage,
 } from "@/lib/capabilities";
+import { prepareReply } from "./mail-reply";
 import { MailAnalysis } from "./mail-analysis";
-import { EmailHtml } from "./email-html";
+import { EmailHtml } from "@/components/shared/mail/email-html";
 import {
   PresentationPermissions,
   type ComponentRendererProps,
@@ -54,11 +55,10 @@ function MessageDetail({
   const { t } = useTranslation("mail");
   const navigate = useNavigate();
   const permissions = useContext(PresentationPermissions);
-  // Replying sends a message from a mailbox the account may manage.
   const canSend =
     !readOnly &&
     permissions.includes("mail.message.send") &&
-    permissions.includes("mail.mailbox.update");
+    (!record.shared || record.canSend === true);
   const [error, setError] = useState<unknown>();
   const [translation, setTranslation] = useState<MailMessageTranslateOutput>();
   const [showTranslation, setShowTranslation] = useState(false);
@@ -68,6 +68,7 @@ function MessageDetail({
   const displayedTranslation = showTranslation ? translation : undefined;
   const canTranslate =
     !readOnly &&
+    !record.shared &&
     events?.includes("translate") &&
     Boolean(
       record.subject?.trim() ||
@@ -111,67 +112,55 @@ function MessageDetail({
 
   const marked = useRef<number>(0);
   useEffect(() => {
-    if (!record.read && !readOnly && marked.current !== record.id) {
+    if (
+      !record.read &&
+      !readOnly &&
+      events?.includes("read") &&
+      marked.current !== record.id
+    ) {
       marked.current = record.id;
       void emit(
         "read",
         { id: record.id },
         {
           ephemeral: true,
+          refreshProviders: (capability, input) =>
+            (capability === "mail.message.get" &&
+              Number(input.id) === record.id) ||
+            (capability === "mail.message.list" &&
+              input.folder === record.folder &&
+              (input.mailboxId
+                ? Number(input.mailboxId) === record.mailboxId
+                : !record.shared)),
           onError: (code, cause) => setError(cause ?? new ApiError(code, 400)),
         },
       );
     }
-  }, [record, readOnly, emit]);
+  }, [record, readOnly, events, emit]);
   const recipients = record.recipients ?? [];
   const attachments = record.attachments ?? [];
-  const bodyText = record.bodyText ?? "";
-  const mailboxes = dataMap?._mailboxes as { items?: Mailbox[] } | undefined;
+  const mailboxes = dataMap?._mailboxes as
+    { items?: MailboxOption[] } | undefined;
   const ownAddress =
     mailboxes?.items?.find((item) => item.id === record.mailboxId)
       ?.emailAddress ?? "";
-  const originalRecipients = recipients
-    .filter((item) => item.kind === "to" || item.kind === "cc")
-    .map((item) => item.address);
-  const otherRecipients = originalRecipients.filter(
-    (address) => address !== ownAddress,
-  );
   const returnTo = record.folder === "sent" ? "/mail/sent" : "/mail";
-  const replyState = {
-    to: record.from,
-    subject: record.subject.startsWith("Re:")
-      ? record.subject
-      : `Re: ${record.subject}`,
-    quote: bodyText,
-    returnTo,
-  };
-  const allState = {
-    to:
-      record.from !== ownAddress && record.from
-        ? record.from
-        : (otherRecipients.shift() ?? ""),
-    cc: otherRecipients.join(", "),
-    subject: record.subject.startsWith("Re:")
-      ? record.subject
-      : `Re: ${record.subject}`,
-    quote: bodyText,
-    returnTo,
-  };
-  const forwardState = {
-    subject: record.subject.startsWith("Fwd:")
-      ? record.subject
-      : `Fwd: ${record.subject}`,
-    quote: bodyText,
-    returnTo,
-    attachments: attachments.map((attachment) => ({
-      fileId: attachment.fileId,
-      filename: attachment.filename,
-    })),
-  };
+  function compose(action: "reply" | "all" | "forward") {
+    navigate("/mail/compose", {
+      state: record.shared
+        ? { sourceId: record.id, action }
+        : prepareReply(record, action, ownAddress),
+    });
+  }
   return (
     <article className="mx-auto grid w-full max-w-6xl min-w-0 overflow-hidden rounded-xl border border-border bg-card">
       <div className="border-b border-border px-3 py-2">
-        <Link className={buttonVariants({ variant: "ghost" })} to={returnTo}>
+        <Link
+          className={buttonVariants({ variant: "ghost" })}
+          to={
+            returnTo + (record.shared ? "?mailboxId=" + record.mailboxId : "")
+          }
+        >
           <ArrowLeft />
           {t(record.folder === "sent" ? "backToSent" : "backToMail")}
         </Link>
@@ -254,7 +243,7 @@ function MessageDetail({
             )}
           </div>
         )}
-        {!readOnly && events?.includes("analyze") && (
+        {!readOnly && !record.shared && events?.includes("analyze") && (
           <MailAnalysis
             key={`analysis-${record.id}`}
             event="analyze"
@@ -267,29 +256,36 @@ function MessageDetail({
               ? displayedTranslation.bodyHtml
               : record.bodyHtml
           }
-          text={displayedTranslation?.body ?? bodyText}
+          text={displayedTranslation?.body ?? record.bodyText ?? ""}
         />
         {!readOnly && attachments.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {attachments.map((attachment) => (
               <li key={attachment.id} className="min-w-0">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setError(undefined);
-                    void downloadAttachment(
-                      record.id,
-                      attachment.id,
-                      attachment.filename,
-                    ).catch(setError);
-                  }}
-                >
-                  <ArrowDownToLine />
-                  <span className="max-w-56 truncate">
+                {!permissions.includes("mail.attachment.read") ||
+                (record.shared && !record.canDownload) ? (
+                  <span className="break-all text-sm">
                     {attachment.filename}
                   </span>
-                </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setError(undefined);
+                      void downloadAttachment(
+                        record.id,
+                        attachment.id,
+                        attachment.filename,
+                      ).catch(setError);
+                    }}
+                  >
+                    <ArrowDownToLine />
+                    <span className="max-w-56 truncate">
+                      {attachment.filename}
+                    </span>
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -299,7 +295,7 @@ function MessageDetail({
             <Button
               type="button"
               variant="outline"
-              onClick={() => navigate("/mail/compose", { state: replyState })}
+              onClick={() => compose("reply")}
             >
               <Reply />
               {t("message.reply")}
@@ -307,19 +303,21 @@ function MessageDetail({
             <Button
               type="button"
               variant="outline"
-              onClick={() => navigate("/mail/compose", { state: allState })}
+              onClick={() => compose("all")}
             >
               <ReplyAll />
               {t("message.replyAll")}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate("/mail/compose", { state: forwardState })}
-            >
-              <Forward />
-              {t("message.forward")}
-            </Button>
+            {!(record.shared && attachments.length > 0) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => compose("forward")}
+              >
+                <Forward />
+                {t("message.forward")}
+              </Button>
+            )}
           </div>
         )}
       </div>

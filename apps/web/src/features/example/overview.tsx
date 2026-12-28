@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { tableFeatures, useTable, type ColumnDef } from "@tanstack/react-table";
 import { Activity, ArrowRight, CheckCircle2, Globe2 } from "lucide-react";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { useSystemEcho, useSystemHealth } from "@/api/generated/baseline";
 import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/shared/page-heading";

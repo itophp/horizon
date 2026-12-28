@@ -71,3 +71,57 @@ func TestFieldPoliciesRejectWritesAndProjectNestedOutputWithoutMutation(t *testi
 		t.Fatal("invalid output silently accepted")
 	}
 }
+
+func TestAgentMemberDiscoveryHonorsPrivateContextSessionAndAssistant(t *testing.T) {
+	var entries []registry.Entry
+	var refs []string
+	for _, tag := range []string{contracts.TagPrivateContext, contracts.TagSessionRequired, contracts.TagAssistantRequired} {
+		d := contracts.Definition{
+			Name: "widget." + tag, Version: "1.0.0", Authorization: contracts.AuthorizationAuthenticated, Tags: []string{tag},
+			Layer: contracts.LayerAtomic, ReadOnly: true, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
+			Input: contracts.Object(nil), Output: contracts.Object(nil), Executor: "go:widget.mine",
+		}
+		refs = append(refs, d.Key())
+		entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{
+			Execute: func(context.Context, contracts.Input) (contracts.Output, error) {
+				t.Fatal("agent discovery executed a capability")
+				return contracts.Output{}, nil
+			},
+		}})
+	}
+	catalog := registry.New(entries)
+	if err := catalog.Err(); err != nil {
+		t.Fatal(err)
+	}
+	g := New(Options{Registry: catalog})
+	for _, tc := range []struct {
+		session, assistant bool
+		want               int
+	}{{false, false, 0}, {true, false, 1}, {false, true, 1}, {true, true, 2}} {
+		var grants []*gen.PermissionGrant
+		if tc.assistant {
+			grants = []*gen.PermissionGrant{{Permission: "assistant:use", Effect: "allow", Scope: "ALL"}}
+		}
+		p, err := identity.NewPrincipal(&gen.AccountRecord{ID: 42}, "tenant-a", grants)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.session {
+			p.TokenHash = "session"
+		}
+		ctx := identity.WithPrincipal(t.Context(), p)
+		for _, discover := range []func(context.Context) ([]contracts.Definition, error){
+			g.AgentDefinitions, func(ctx context.Context) ([]contracts.Definition, error) { return g.AgentDefinitionsFor(ctx, refs) },
+		} {
+			items, err := discover(ctx)
+			if err != nil || len(items) != tc.want {
+				t.Fatalf("agent discovery %+v got %d, %v", tc, len(items), err)
+			}
+			for _, item := range items {
+				if item.Key() == refs[0] || (item.Key() == refs[1] && !tc.session) || (item.Key() == refs[2] && !tc.assistant) {
+					t.Fatalf("agent discovery %+v exposed %s", tc, item.Key())
+				}
+			}
+		}
+	}
+}

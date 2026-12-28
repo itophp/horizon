@@ -34,6 +34,9 @@ type eventPayload struct {
 	DepartmentName string                    `json:"departmentName"`
 	Status         string                    `json:"status"`
 	InApp          bool                      `json:"inApp"`
+
+	// Internal route captured at publication. Never projected into inbox DTOs.
+	Sender *governance.MailSender `json:"sender,omitempty"`
 }
 
 func (s *Service) enabled(ctx context.Context, p *identity.Principal, key string) (bool, error) {
@@ -55,6 +58,22 @@ func (s *Service) Inbox(ctx context.Context, _ *InboxPayload) (res []*InboxMessa
 	}
 	return s.inboxMessages(rows, p)
 }
+
+func (s *Service) readUnreadCount(ctx context.Context, _ contracts.Input) (contracts.Output, error) {
+	p, err := identity.Current(ctx)
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	count, err := s.Q.GovInboxUnreadCount(ctx, dbgen.GovInboxUnreadCountParams{
+		TenantID: p.TenantID, RecipientID: p.Account.ID, DepartmentID: p.Account.DepartmentID,
+		TenantBase: p.IdentityBindingID == "", CanReview: p.CanPermanent("temporary:approve"),
+	})
+	if err != nil {
+		return contracts.Output{}, governance.PublicError(err)
+	}
+	return contracts.Output{Data: map[string]any{"count": count}}, nil
+}
+
 func (s *Service) InboxPage(ctx context.Context, offset, limit int) ([]*InboxMessage, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
@@ -172,20 +191,8 @@ func (s *Service) Test(ctx context.Context, payload *TestPayload) (res *TestResu
 // ProcessOnce handles one event and one delivery. Event fanout and completion share
 // a transaction; unique keys make lease recovery idempotent across worker crashes.
 func (s *Service) ProcessOnce(ctx context.Context) error {
-	if err := s.Available(); err != nil {
+	if err := s.processEvent(ctx); err != nil {
 		return err
-	}
-	if err := s.Q.GovExpireDeliveryLeases(ctx); err != nil {
-		return err
-	}
-	event, err := s.Q.GovClaimEvent(ctx)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
-	if err == nil {
-		if err = s.fanout(ctx, event); err != nil {
-			return err
-		}
 	}
 	delivery, err := s.Q.GovClaimDelivery(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -196,17 +203,64 @@ func (s *Service) ProcessOnce(ctx context.Context) error {
 	}
 	return s.deliver(ctx, delivery)
 }
+
+func (s *Service) processEvent(ctx context.Context) error {
+	if err := s.Available(); err != nil {
+		return err
+	}
+	if err := s.Q.GovExpireDeliveryLeases(ctx); err != nil {
+		return err
+	}
+	event, err := s.Q.GovClaimEvent(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.fanout(ctx, event)
+}
+
+// Claim in database order only when a delivery can start. A lease must never
+// expire in a local backlog while earlier messages wait for the SMTP server.
 func (s *Service) Run(ctx context.Context) {
+	const concurrency = 4
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	for {
+	done := make(chan struct{}, concurrency)
+	active := 0
+	defer func() {
+		for range active {
+			<-done
+		}
+	}()
+	for ctx.Err() == nil {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := s.ProcessOnce(ctx); err != nil {
+			if err := s.processEvent(ctx); err != nil {
 				slog.Error("notification worker failed", "code", governance.Code(err))
+				continue
 			}
+		case <-done:
+			active--
+		}
+		for active < concurrency && ctx.Err() == nil {
+			delivery, err := s.Q.GovClaimDelivery(ctx)
+			if err != nil {
+				if !errors.Is(err, pgx.ErrNoRows) && ctx.Err() == nil {
+					slog.Error("notification claim failed", "code", governance.Code(err))
+				}
+				break
+			}
+			active++
+			go func() {
+				if err := s.deliver(ctx, delivery); err != nil && ctx.Err() == nil {
+					slog.Error("notification delivery failed", "code", governance.Code(err))
+				}
+				done <- struct{}{}
+			}()
 		}
 	}
 }
@@ -304,12 +358,17 @@ func (s *Service) deliver(ctx context.Context, d dbgen.GovClaimDeliveryRow) erro
 	if r.Email == "" {
 		return finish("skipped", "email_missing")
 	}
-	config, err := s.smtpConfiguration(ctx, p)
-	if err != nil {
-		return err
-	}
-	if !config.Enabled {
-		return finish("skipped", "smtp_disabled")
+	var config smtpConfig
+	if data.Sender == nil {
+		config, err = s.smtpConfiguration(ctx, p)
+		if err != nil {
+			return err
+		}
+		if !config.Enabled {
+			return finish("skipped", "smtp_disabled")
+		}
+	} else if data.Event != "announcement" || s.MailTransport == nil {
+		return finish("failed", "sender_unavailable")
 	}
 	language, err := s.Setting(ctx, p, "display.language")
 	if err != nil {
@@ -350,7 +409,22 @@ func (s *Service) deliver(ctx context.Context, d dbgen.GovClaimDeliveryRow) erro
 	}
 	timeout, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	if err = s.send(timeout, config, r.Email, subject, body, governance.Hash(d.TenantID + ":" + strconv.FormatInt(d.ID, 10))[:32], true); err != nil {
+	messageID := governance.Hash(d.TenantID + ":" + strconv.FormatInt(d.ID, 10))[:32]
+	if data.Sender != nil {
+		err = s.MailTransport.SendMail(timeout, governance.MailMessage{
+			Route: announcementMailRoute(d.TenantID), Sender: *data.Sender, To: r.Email,
+			Subject: subject, Markdown: body, MessageID: messageID,
+		})
+		if errors.Is(err, governance.ErrMailSenderUnavailable) {
+			return finish("failed", "sender_unavailable")
+		}
+		if errors.Is(err, governance.ErrMailAmbiguous) {
+			return finish("failed", "smtp_ambiguous")
+		}
+	} else {
+		err = s.send(timeout, config, r.Email, subject, body, messageID, true)
+	}
+	if err != nil {
 		status := "pending"
 		if d.Attempts >= 5 {
 			status = "failed"

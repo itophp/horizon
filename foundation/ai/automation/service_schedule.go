@@ -91,11 +91,13 @@ func (w *Worker) executeService(ctx context.Context, row dbgen.AutomationRunsCla
 			status = "skipped"
 		}
 	}
-	w.finish(ctx, row.TenantID, row.ID, status, code, 0)
-	w.record(ctx, row.TenantID, row.TaskID, status == "failed")
+	// Observers may shut down the worker as soon as the occurrence is
+	// terminal. Disable stale credentials' schedules before publishing it.
 	if status == "skipped" {
 		w.stop(row)
 	}
+	w.record(ctx, row.TenantID, row.TaskID, status == "failed")
+	w.finish(ctx, row.TenantID, row.ID, status, code, 0)
 }
 
 func (w *Worker) invokeService(ctx context.Context, row dbgen.AutomationRunsClaimRow) error {

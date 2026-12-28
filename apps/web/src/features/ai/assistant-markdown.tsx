@@ -10,7 +10,7 @@ import {
   readDocumentArtifact,
 } from "@/features/governance/document-artifact";
 import { useGovKey } from "@/features/governance/shared";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 
 function ArtifactDownloadLink({ id }: { id: number }) {
   const { t } = useTranslation();

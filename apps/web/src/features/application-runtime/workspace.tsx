@@ -3,12 +3,14 @@ import {
   memo,
   useContext,
   useMemo,
+  useLayoutEffect,
   useState,
   type ReactNode,
 } from "react";
 import {
   UNSAFE_LocationContext,
   useLocation,
+  useMatches,
   useOutlet,
   NavigationType,
   type Location,
@@ -16,7 +18,7 @@ import {
 export type WorkspaceInstance = {
   id: string;
   active: boolean;
-  setGuard: (guard: () => boolean) => () => void;
+  retain: () => () => void;
 };
 const WorkspaceContext = createContext<WorkspaceInstance | null>(null);
 export function useWorkspaceInstance() {
@@ -25,28 +27,62 @@ export function useWorkspaceInstance() {
 export function useWorkspaceActive() {
   return useWorkspaceInstance()?.active ?? true;
 }
-type Tab = { id: string; location: Location; outlet: ReactNode };
+// Editors own their lifetime. Each live editor holds its own release handle,
+// including dialogs that share a tab with a list or another editor.
+export function useWorkspaceDraft(editing: boolean) {
+  const instance = useWorkspaceInstance();
+  useLayoutEffect(() => {
+    if (editing) return instance?.retain();
+  }, [instance, editing]);
+}
+
+const recentLimit = 8;
+type Tab = {
+  id: string;
+  location: Location;
+  outlet: ReactNode;
+  keepMounted: boolean | undefined;
+};
 export function WorkspaceHost() {
   const location = useLocation();
   const outlet = useOutlet();
+  const handle = useMatches().at(-1)?.handle;
+  const keepMounted =
+    handle &&
+    typeof handle === "object" &&
+    "keepMounted" in handle &&
+    typeof handle.keepMounted === "boolean"
+      ? handle.keepMounted
+      : undefined;
   const [state, setState] = useState<{ locationKey: string; tabs: Tab[] }>(
     () => ({
       locationKey: location.key,
-      tabs: [{ id: crypto.randomUUID(), location, outlet }],
+      tabs: [{ id: crypto.randomUUID(), location, outlet, keepMounted }],
     }),
   );
-  const guards = useMemo(() => new Map<string, () => boolean>(), []);
+  const [editors] = useState(() => new Map<string, Set<symbol>>());
   if (state.locationKey !== location.key) {
-    const index = state.tabs.findIndex(
+    const previous = state.tabs.find(
       (tab) => tab.location.pathname === location.pathname,
     );
-    const next =
-      index >= 0
-        ? state.tabs.map((tab, at) =>
-            at === index ? { ...tab, location, outlet } : tab,
-          )
-        : [...state.tabs, { id: crypto.randomUUID(), location, outlet }];
-    setState({ locationKey: location.key, tabs: next });
+    const current = {
+      id: previous?.id ?? crypto.randomUUID(),
+      location,
+      outlet,
+      keepMounted,
+    };
+    // The active view is last. Only restorable views compete for the recent
+    // slots. A route may explicitly opt out (downloads) or retain its editor.
+    const candidates = state.tabs.filter(
+      (tab) => tab.id !== current.id && tab.keepMounted !== false,
+    );
+    const pinned = (tab: Tab) =>
+      tab.keepMounted === true || editors.has(tab.id);
+    const recent = new Set(
+      candidates.filter((tab) => !pinned(tab)).slice(1 - recentLimit),
+    );
+    const tabs = candidates.filter((tab) => pinned(tab) || recent.has(tab));
+    setState({ locationKey: location.key, tabs: [...tabs, current] });
   }
   const tabs = state.tabs;
   const active = tabs.find(
@@ -59,7 +95,7 @@ export function WorkspaceHost() {
           key={tab.id}
           tab={tab}
           active={tab.id === active?.id}
-          guards={guards}
+          editors={editors}
         />
       ))}
     </>
@@ -68,24 +104,28 @@ export function WorkspaceHost() {
 const WorkspaceTab = memo(function WorkspaceTab({
   tab,
   active,
-  guards,
+  editors,
 }: {
   tab: Tab;
   active: boolean;
-  guards: Map<string, () => boolean>;
+  editors: Map<string, Set<symbol>>;
 }) {
   const value = useMemo<WorkspaceInstance>(
     () => ({
       id: tab.id,
       active,
-      setGuard: (guard) => {
-        guards.set(tab.id, guard);
+      retain: () => {
+        const token = Symbol();
+        const leases = editors.get(tab.id) ?? new Set<symbol>();
+        leases.add(token);
+        editors.set(tab.id, leases);
         return () => {
-          if (guards.get(tab.id) === guard) guards.delete(tab.id);
+          leases.delete(token);
+          if (!leases.size) editors.delete(tab.id);
         };
       },
     }),
-    [tab.id, active, guards],
+    [tab.id, active, editors],
   );
   return (
     <div className="workspace-tab" hidden={!active}>

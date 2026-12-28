@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="800" viewBox="0 0 1100 800" role="img" aria-labelledby="title desc">
+  <title id="title">Horizon 的应用架构</title>
+  <desc id="desc">网页、内置助手和远程 MCP 通过各自的适配器调用同一个能力网关。网关查找已注册的能力，检查身份、权限和审批，分派到业务处理器或 Eino 编排。编排中的业务动作再次经过网关。Go 服务共用平台服务，PostgreSQL 保存业务数据、调用记录、检查点和待发布事件。</desc>
+  <rect width="1100" height="800" rx="22" fill="#f5f8f6"/>
+  <g font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" fill="#173d35">
+    <!-- Three sources of a capability request. -->
+    <g fill="#fff" stroke="#c9dbd4" stroke-width="1.5">
+      <rect x="32" y="30" width="332" height="102" rx="15"/>
+      <rect x="384" y="30" width="332" height="102" rx="15"/>
+      <rect x="736" y="30" width="332" height="102" rx="15"/>
+    </g>
+    <g fill="none" stroke="#19795e" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(58 64)">
+        <rect x="0" y="0" width="38" height="32" rx="5"/>
+        <path d="M0 10H38M12 10V32M7 5H8M14 5H15"/>
+      </g>
+      <g transform="translate(410 63)">
+        <path d="M7 0H32Q38 0 38 6V21Q38 27 32 27H17L7 35V27Q0 27 0 21V6Q0 0 7 0Z"/>
+        <path d="M10 10H28M10 17H22"/>
+      </g>
+      <g transform="translate(761 63)">
+        <path d="M15 6H7Q1 6 1 12V24Q1 30 7 30H15M24 6H32Q38 6 38 12V24Q38 30 32 30H24M10 18H29M23 12L29 18L23 24"/>
+      </g>
+    </g>
+    <g font-size="24" font-weight="650">
+      <text x="116" y="73">业务页面</text>
+      <text x="468" y="73">AI 工作台与助手</text>
+      <text x="820" y="73">外部客户端</text>
+    </g>
+    <g font-size="19" fill="#46645d">
+      <text x="116" y="104">React · 页面动作</text>
+      <text x="468" y="104">Agent 选择工具</text>
+      <text x="820" y="104">远程 MCP 调用</text>
+    </g>
+
+    <!-- Go process boundary. -->
+    <rect x="32" y="165" width="1036" height="486" rx="21" fill="#e6f0eb" stroke="#bfd5cc" stroke-width="1.5"/>
+    <g stroke="#568373" stroke-width="2.5" fill="none">
+      <path d="M198 132V199M550 132V199M902 132V199"/>
+    </g>
+    <path d="M191 193H205L198 204ZM543 193H557L550 204ZM895 193H909L902 204Z" fill="#568373"/>
+    <text x="58" y="188" font-size="18" font-weight="600" fill="#45695b">Go 服务</text>
+    <rect x="58" y="205" width="984" height="108" rx="14" fill="#124f44"/>
+    <g text-anchor="middle">
+      <text x="550" y="248" fill="#fff" font-size="26" font-weight="650">能力网关 · Capability Gateway</text>
+      <text x="550" y="284" font-size="20" fill="#d5efe5">按名称和版本查能力目录　·　身份与授权　·　参数与幂等　·　审批与审计</text>
+    </g>
+
+    <!-- Both forms of execution enter through the gateway. -->
+    <g fill="none" stroke-width="2.5">
+      <path d="M116 313V379M622 313V379" stroke="#467b68"/>
+      <path d="M991 385V318" stroke="#456b91"/>
+    </g>
+    <path fill="#467b68" d="M109 372H123L116 384ZM615 372H629L622 384Z"/>
+    <path fill="#456b91" d="M984 325H998L991 313Z"/>
+    <g font-size="19" font-weight="550">
+      <text x="134" y="356" fill="#366955">直接执行</text>
+      <text x="640" y="356" fill="#366955">启动编排</text>
+      <text x="974" y="356" text-anchor="end" fill="#345e87">节点调用业务能力</text>
+    </g>
+    <rect x="58" y="385" width="480" height="151" rx="14" fill="#fff" stroke="#bfd5cc"/>
+    <rect x="562" y="385" width="480" height="151" rx="14" fill="#f7fbff" stroke="#bfd1e2"/>
+    <g font-size="24" font-weight="650">
+      <text x="84" y="427">业务应用 · Go 插件</text>
+      <text x="588" y="427" fill="#244f78">流程与智能决策 · Eino</text>
+    </g>
+    <g font-size="20">
+      <text x="84" y="470">项目管理、个人邮箱、知识库等</text>
+      <text x="84" y="504" fill="#47655b">实现业务规则，读写授权范围内的数据</text>
+      <text x="588" y="470" fill="#244f78">Workflow 管理步骤、暂停与恢复</text>
+      <text x="588" y="504" fill="#3b5f7f">Graph 控制循环，ADK 限定工具选择</text>
+    </g>
+    <path d="M58 563H1042" stroke="#bed3c9" stroke-width="1.5"/>
+    <text x="76" y="614" font-size="21" font-weight="650">平台服务</text>
+    <text x="209" y="614" font-size="20" fill="#365e50">应用运行时　·　身份与权限　·　知识与记忆　·　文件与通知　·　事件分发</text>
+    <path d="M544 652V689M556 652V689" stroke="#709886" stroke-width="2"/>
+    <rect x="32" y="689" width="1036" height="82" rx="15" fill="#fff" stroke="#c9dbd4" stroke-width="1.5"/>
+    <g transform="translate(67 711)" fill="none" stroke="#407561" stroke-width="2.4">
+      <ellipse cx="18" cy="7" rx="18" ry="7"/>
+      <path d="M0 7V31C0 40 36 40 36 31V7M0 19C0 28 36 28 36 19"/>
+    </g>
+    <text x="122" y="739" font-size="23" font-weight="650">PostgreSQL</text>
+    <text x="321" y="738" font-size="20" fill="#395b52">业务数据　·　调用与审批记录　·　流程检查点　·　待发布事件</text>
+  </g>
+</svg>

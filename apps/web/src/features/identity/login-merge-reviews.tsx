@@ -1,6 +1,6 @@
-import { PageControls } from "@/components/shared/page-controls";
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable, CursorControls } from "./cursor-table";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, Link2, Undo2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityLoginMergeListOutput } from "@/api/generated/capability-identity";
@@ -18,14 +18,7 @@ import {
 } from "@/lib/capabilities";
 import { useSession } from "./auth";
 import { SecurityConfirm } from "./security-confirm";
-import {
-  DataTable,
-  ErrorBanner,
-  Loading,
-  RowActions,
-  ShortDate,
-  type AdminColumn,
-} from "./shared";
+import { RowActions, ShortDate, type AdminColumn } from "./shared";
 
 type Review = IdentityLoginMergeListOutput["items"][number];
 type Action =
@@ -117,12 +110,13 @@ function MergeQueue({
   const { t } = useTranslation();
   const [before, setBefore] = useState("");
   const [action, setAction] = useState<Action>();
-  const result = useQuery({
-    queryKey: [...queryKey, "login-merges", reviewer, before],
-    queryFn: ({ signal }) =>
+  const result = useCursorQuery(
+    [...queryKey, "login-merges", reviewer, before],
+    (signal) =>
       identityLoginMergeList({ reviewer, before: before || undefined }, signal),
-    retry: false,
-  });
+  );
+  if (action && action.kind !== "request" && result.isError)
+    setAction(undefined);
   const columns: AdminColumn<Review>[] = [
     {
       id: "primary",
@@ -201,35 +195,17 @@ function MergeQueue({
           {t(labels.request)}
         </Button>
       )}
-      {result.isPending ? (
-        <Loading />
-      ) : result.error ? (
-        <ErrorBanner
-          error={result.error}
-          onRetry={() => void result.refetch()}
-        />
-      ) : (
-        <DataTable
-          framed
-          rows={result.data.data.items}
-          columns={columns}
-          serverPage
-        />
-      )}
-      {(before || result.data?.data.nextBefore) && (
-        <PageControls
-          first={{
-            label: t("admin:security.workspaceMembers.first"),
-            disabled: !before,
-            onClick: () => setBefore(""),
-          }}
-          next={{
-            label: t("admin:actions.next"),
-            disabled: !result.data?.data.nextBefore,
-            onClick: () => setBefore(result.data?.data.nextBefore ?? ""),
-          }}
-        />
-      )}
+      <CursorTable
+        query={result}
+        rows={result.data?.data.items}
+        columns={columns}
+      />
+      <CursorControls
+        query={result}
+        cursor={before}
+        next={result.data?.data.nextBefore}
+        onChange={setBefore}
+      />
       {action && (
         <MergeAction
           action={action}
