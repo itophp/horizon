@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"horizon/foundation/ai/automation"
 	"horizon/foundation/ai/configuration"
@@ -31,6 +32,7 @@ import (
 // checks. Each domain still owns its definitions; tools must not copy catalogs.
 // Zero value builds declarations without opening a database or executing them.
 type CapabilityModules struct {
+	Tasks          *harness.TaskModule
 	ExecutionPlans *executionplans.Module
 	Runtime        *armodule.Module
 	Automation     *automation.Module
@@ -99,6 +101,10 @@ func (m CapabilityModules) Entries() []registry.Entry {
 		return registry.Entry{}, false
 	}, m.AgentTools, runtime.AgentSlots(m.Registration.WorkflowDefinitions(), m.Registration.Graphs))...)
 	entries = append(entries, harness.Entries()...)
+	if m.Tasks == nil {
+		m.Tasks = &harness.TaskModule{Core: m.Core}
+	}
+	entries = append(entries, m.Tasks.Entries()...)
 	entries = append(entries, usage.Entries(m.Core)...)
 	entries = append(entries, dictionaries.New(m.Core).Entries()...)
 	entries = append(entries, fileService.Entries()...)
@@ -109,7 +115,13 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	if m.Runtime == nil {
 		m.Runtime = &armodule.Module{}
 	}
-	m.Navigation.AttachRuntimeNavigation(m.Runtime.NavigationCatalog)
+	m.Navigation.AttachRuntimeNavigation(m.Runtime.NavigationCatalogWith)
+	m.Navigation.AdditionalMenus = m.Registration.AdditionalMenus
+	if plugins := m.Registration.Plugins; plugins != nil {
+		if err := m.Navigation.AttachPositions(plugins); err != nil {
+			panic(err)
+		}
+	}
 	entries = append(entries, m.Navigation.Entries()...)
 	entries = append(entries, m.MCP.Entries()...)
 	if m.OutboundMCP == nil {
@@ -144,6 +156,8 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	m.Runtime.Applications = applications
 	m.Runtime.Versions = versions
 	m.Runtime.Pool = m.Core.Pool
+	m.Runtime.Workflow = m.Orchestration
+	m.Orchestration.AuthorizeDesign = m.Runtime.AuthorizeDesign
 	// Base classification: foundation-owned packages plus plugin-declared
 	// managed applications. The set stays deployment composition data.
 	base := BaseApplicationPlugins()
@@ -164,13 +178,26 @@ func (m CapabilityModules) Entries() []registry.Entry {
 	for _, entry := range entries {
 		m.Runtime.Definitions[entry.Definition.Key()] = entry.Definition
 	}
+	if plugins := m.Registration.Plugins; plugins != nil {
+		if err := m.Navigation.AttachWidgets(plugins, applications, m.Runtime.Definitions, m.Runtime.HomeSources); err != nil {
+			panic(err)
+		}
+	}
 	entries = append(entries, m.Runtime.Entries()...)
 	if err = resolveWorkflowExecutors(entries, m.Registration, m.Orchestration); err != nil {
 		panic(err)
 	}
 	m.ExecutionPlans.Definitions = map[string]contracts.Definition{}
-	for _, entry := range entries {
-		m.ExecutionPlans.Definitions[entry.Definition.Key()] = entry.Definition
+	for i := range entries {
+		d := &entries[i].Definition
+		if words := m.Registration.ToolLabels[d.Key()]; len(words) != 0 {
+			d.Discovery.Keywords = append(slices.Clip(d.Discovery.Keywords), words...)
+		}
+		if _, bindable := m.Runtime.Definitions[d.Key()]; bindable {
+			// Use the same resolved workflow and search vocabulary as Gateway.
+			m.Runtime.Definitions[d.Key()] = *d
+		}
+		m.ExecutionPlans.Definitions[d.Key()] = *d
 	}
 	return entries
 }
@@ -186,7 +213,7 @@ func RuntimeContributions(registration Registration) []ar.ApplicationV2 {
 		legacyPersonalPreferencesApplication(), personalPreferencesApplication(),
 		legacySystemSettingsApplication(), systemSettingsApplication("1.0.1"), systemSettingsApplication("1.0.2"),
 		systemSettingsApplication("1.0.3"), systemSettingsApplication("1.0.4"), systemSettingsApplication("1.0.5"),
-		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"),
+		systemSettingsApplication("1.0.6"), systemSettingsApplication("1.0.7"), systemSettingsApplication("1.0.8"),
 		aiUsageApplication(), legacyAISettingsApplication(), activeAISettingsApplication("1.0.1"), activeAISettingsApplication("1.0.2"), activeAISettingsApplication("1.0.3"),
 		activeAISettingsApplication("1.0.4"), activeAISettingsApplication("1.0.5"), activeAISettingsApplication("1.0.6"), activeAISettingsApplication("1.0.7"), activeAISettingsApplication("1.0.8"),
 		activeAISettingsApplication("1.0.9"), activeAISettingsApplication("1.0.10"),

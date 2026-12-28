@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
+	"horizon/internal/repository/dbgen"
 )
 
 // Event types of the knowledge base. They are facts other modules may react to:
@@ -26,7 +28,7 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: queryDefinition(), Handler: contracts.Handler{Execute: s.query}},
 		{Definition: readDefinition(), Handler: contracts.Handler{Execute: s.read}},
 		{Definition: updateDefinition(), Handler: contracts.Handler{ExecuteTx: s.update}},
-		{Definition: createDefinition(), Handler: contracts.Handler{Execute: s.create}},
+		{Definition: createDefinition(), Handler: contracts.Handler{ExecuteTx: s.create}},
 		{Definition: deleteDefinition(), Handler: contracts.Handler{Execute: s.remove}},
 		{Definition: reindexDefinition(), Handler: contracts.Handler{Execute: s.reindex}},
 	}
@@ -40,6 +42,7 @@ func listDefinition() contracts.Definition {
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Executor: "go:knowledge.list", Tags: []string{"knowledge", "read"},
 		Input:    contracts.Object(map[string]*contracts.Schema{}),
+		Output:   &contracts.Schema{Type: "array", Items: documentSchema(false)},
 		Loggable: []string{},
 	}
 }
@@ -57,6 +60,7 @@ func createDefinition() contracts.Definition {
 			"title":   contracts.Str(1, 200),
 			"content": contracts.Str(1, 100000),
 		}, "title", "content"),
+		Output:   documentSchema(false),
 		Loggable: []string{"title"},
 	}
 }
@@ -73,6 +77,7 @@ func deleteDefinition() contracts.Definition {
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"id": contracts.Int(1, 1<<40),
 		}, "id"),
+		Output:   contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, maxDocumentID)}, "id"),
 		Loggable: []string{"id"},
 	}
 }
@@ -87,6 +92,7 @@ func reindexDefinition() contracts.Definition {
 		SuccessEvents: []string{DocumentIndexed},
 		Executor:      "go:knowledge.reindex", Tags: []string{"knowledge", "write"},
 		Input:    contracts.Object(map[string]*contracts.Schema{}),
+		Output:   contracts.Object(map[string]*contracts.Schema{"documents": {Type: "integer"}}, "documents"),
 		Loggable: []string{},
 	}
 }
@@ -117,10 +123,10 @@ func (s *Service) list(ctx context.Context, _ contracts.Input) (contracts.Output
 	}, nil
 }
 
-func (s *Service) create(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+func (s *Service) create(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
 	title, _ := in["title"].(string)
 	content, _ := in["content"].(string)
-	id, err := s.Ingest(ctx, title, content)
+	id, err := s.ingest(ctx, dbgen.New(tx), title, content)
 	if err != nil {
 		return contracts.Output{}, err
 	}

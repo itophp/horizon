@@ -1,3 +1,4 @@
+import { MenuActivated } from "@/features/identity/menu-activation";
 import { Badge } from "@/components/ui/badge";
 import { EmptyDescription } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
@@ -28,10 +29,10 @@ import type {
 import { ApiError, readIssue } from "@/api/client/request";
 import {
   ErrorBanner,
-  errorText,
   Loading,
   SuccessNotice,
-} from "@/features/identity/shared";
+} from "@/components/shared/feedback";
+import { errorText } from "@/lib/error-text";
 import { useSession } from "@/features/identity/auth";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { ApprovalCard, RunStatusBadge } from "@/features/ai/shared";
@@ -174,6 +175,7 @@ export function OrchestrationPage() {
 
   return (
     <>
+      <MenuActivated />
       <PageHeading title={t("title")}>
         <Badge variant="outline" className="ai-badge">
           {t("summary.workflows", { total: workflows.length })}

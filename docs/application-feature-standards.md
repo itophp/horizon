@@ -41,9 +41,15 @@
 
 ## 菜单、权限与数量徽标
 
+- [菜单位置](../foundation/system/navigation/positions.go)可由插件的 `MenuPositions()` 贡献，以自身 `applicationId/pageId` 为键。共享业务域需统一 ID、双语名称、图标、顺序和工作区，共享域内分组需统一组 ID、双语名称和顺序。参见[邮件](../applications/mail/menu_positions.go)与[项目](../applications/projects/menu_positions.go)。未指定位置的业务菜单按来源应用归入「功能页面」。租户可在系统设置中调整显示位置，原应用继续负责发布、授权和停用。
+
 - 菜单归属应用，引用已注册路由、双语标签、图标及页面可见性。权限按导航、页面、Provider、动作与 Gateway 分层投影。旧深链接沿既有迁移策略保留；切换菜单或身份后按当前授权重算。
 - 数量徽标由 `navigation[].badge` 引用本应用的 Provider。Provider 引用固定版本的**低风险、只读、自动审批**能力，可由浏览器调用，输入为空或静态映射，输出的计数字段为必填、非敏感、非负整数。计数能力按当前身份和业务范围聚合，通过 Gateway 供有权入口复用。
 - 菜单授权与徽标授权各自判断。无徽标权限、零值、正在加载、请求失败或非法结果时隐藏徽标，已授权的菜单仍可用。相关写动作按 `refreshAfter` 刷新，切换租户或账号丢弃旧计数。折叠状态仍应可识别数量，超过 99 显示 `99+`，辅助名称读出实际数量。[徽标契约](application-runtime-development.md#菜单数量徽标)
+
+## 个人主页组件
+
+应用可实现 [WidgetContributor](../foundation/system/navigation/home_widget.go)，用 `HomeWidgets()` 绑定本应用只读 Provider 及其确切能力版本。固定查询参数、摘要字段和渲染器由插件声明。展示与下钻菜单各自授权。参见[注册、预览和恢复规则](navigation-home-proposal.md#组件如何接入阶段三)、[计数示例](../applications/mail/home_widgets.go)和[清单示例](../applications/projects/home_widgets.go)。
 
 ## 共享能力、文件和批量录入
 

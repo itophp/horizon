@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="666" viewBox="0 0 1100 666" role="img" aria-labelledby="title desc">
+  <title id="title">从指派任务到写回交接简报</title>
+  <desc id="desc">网关检查指派权限。项目应用核对成员资格后在同一事务内更新负责人、记录待发布事件。提交成功即可返回指派结果。随后 Relay 发布事件，触发器按发起人当前权限尝试启动 AI 任务。Agent 通过网关读取任务，在工具与授权允许时写回简报。后台失败不撤销指派。</desc>
+  <rect width="1100" height="666" rx="22" fill="#f4f8f6"/>
+  <path d="M0 315H1100V644Q1100 666 1078 666H22Q0 666 0 644Z" fill="#eff4fa"/>
+  <path d="M0 315H1100" stroke="#b7cfc9" stroke-width="1.5" stroke-dasharray="7 7"/>
+  <g font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+    <!-- A successful commit permits the response and the later publication. -->
+    <g fill="#143f35">
+      <text x="40" y="56" font-size="26" font-weight="650">指派任务</text>
+      <text x="172" y="55" font-size="20" fill="#477365">用户等待这次请求的结果</text>
+    </g>
+    <rect x="40" y="88" width="275" height="168" rx="14" fill="#fff" stroke="#bfd5cc" stroke-width="1.5"/>
+    <rect x="375" y="88" width="350" height="168" rx="14" fill="#fff" stroke="#79b39b" stroke-width="2"/>
+    <rect x="785" y="88" width="275" height="168" rx="14" fill="#124f44"/>
+    <g fill="#173e35" font-size="23" font-weight="650">
+      <text x="62" y="132">发起指派</text>
+      <text x="400" y="132">在同一事务中提交</text>
+      <text x="807" y="132" fill="#fff">指派成功</text>
+    </g>
+    <g font-size="20" fill="#365c51">
+      <text x="62" y="179">网关检查操作权限</text>
+      <text x="62" y="215">项目应用核对成员</text>
+      <text x="400" y="179">更新任务负责人</text>
+      <text x="400" y="215">把指派事件写入 Outbox</text>
+      <text x="807" y="179" fill="#e3f8ee">负责人已改为小林</text>
+      <text x="807" y="215" fill="#e3f8ee">无需等待模型</text>
+    </g>
+    <g fill="none" stroke="#347961" stroke-width="3" stroke-linecap="round">
+      <path d="M316 172H365M727 172H775"/>
+    </g>
+    <path d="M360 165L373 172L360 179ZM770 165L783 172L770 179Z" fill="#347961"/>
+
+    <!-- The event is separate from the user's response. -->
+    <path d="M550 257V378Q550 392 536 392H191Q177 392 177 406V424" fill="none" stroke="#47769f" stroke-width="3" stroke-dasharray="8 6"/>
+    <path d="M170 418H184L177 431Z" fill="#47769f"/>
+    <rect x="380" y="289" width="340" height="52" rx="26" fill="#fff" stroke="#b4cdd6" stroke-width="1.5"/>
+    <text x="550" y="322" font-family="Menlo,Consolas,monospace" font-size="20" fill="#275775" text-anchor="middle">project.task.assigned</text>
+    <text x="40" y="366" font-size="26" fill="#214d76" font-weight="650">生成交接简报</text>
+    <text x="227" y="365" font-size="20" fill="#44678a">提交后异步处理</text>
+    <g fill="#fff" stroke="#c1d3e4" stroke-width="1.5">
+      <rect x="40" y="432" width="275" height="151" rx="14"/>
+      <rect x="375" y="432" width="350" height="151" rx="14"/>
+      <rect x="785" y="432" width="275" height="151" rx="14"/>
+    </g>
+    <g font-size="23" font-weight="650" fill="#214d76">
+      <text x="62" y="473">发布事件</text>
+      <text x="400" y="473">触发 AI 任务</text>
+      <text x="807" y="473">尝试写回简报</text>
+    </g>
+    <g fill="#3e6181" font-size="20">
+      <text x="62" y="517">Relay 写入事件日志</text>
+      <text x="62" y="551">再通知订阅者</text>
+      <text x="400" y="517">匹配策略，按事件去重</text>
+      <text x="400" y="551">重新核对发起人的权限</text>
+      <text x="807" y="517">Agent 经网关读任务</text>
+      <text x="807" y="551">有权写入时保存</text>
+    </g>
+    <path d="M316 508H365M726 508H775" fill="none" stroke="#47769f" stroke-width="3" stroke-linecap="round"/>
+    <path d="M360 501L373 508L360 515ZM770 501L783 508L770 515Z" fill="#47769f"/>
+    <text x="550" y="633" text-anchor="middle" fill="#284f75" font-size="20" font-weight="550">模型不可用、工具受限或简报写入失败时，已经提交的指派仍然有效。</text>
+  </g>
+</svg>

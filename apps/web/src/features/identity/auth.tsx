@@ -3,9 +3,10 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   type PropsWithChildren,
 } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type Query } from "@tanstack/react-query";
 import {
   identityCompleteFederation,
   identityCompleteSaml,
@@ -24,12 +25,10 @@ import type {
   SessionProfile,
 } from "@/api/generated/models";
 import { ApiError, setCSRFToken } from "@/api/client/request";
-import {
-  runtimeNavigationOptions,
-  runtimeNavigationQueryKey,
-} from "@/features/application-runtime/catalog";
+import { runtimeNavigationOptions } from "@/features/application-runtime/catalog";
+import { runtimeIdentity } from "@/features/application-runtime/protocol/runtime-invalidation";
 import { applicationLogin } from "./application-authentication";
-import { clearConsoleMenus, consoleMenuScope } from "./console-menu-cache";
+import { clearConsoleMenus, consoleMenuScope } from "./console-menu-scope";
 
 export type AuthenticatedProfile = SessionProfile & {
   account: NonNullable<SessionProfile["account"]>;
@@ -54,60 +53,98 @@ interface AuthValue {
   ) => Promise<void>;
 }
 const AuthContext = createContext<AuthValue | null>(null);
+
+function verified(session?: SessionProfile): session is AuthenticatedProfile {
+  return !!session?.account;
+}
+function authority(session?: SessionProfile) {
+  return verified(session)
+    ? runtimeIdentity(session)
+    : session
+      ? "login"
+      : "anonymous";
+}
+function revokeTools() {
+  window.dispatchEvent(new Event("baseline:webmcp-revoke"));
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const client = useQueryClient();
+  const meKey = getIdentityMeQueryKey();
+  const operation = useRef<AbortController | null>(null);
+  useEffect(() => () => operation.current?.abort(), []);
+  function beginOperation() {
+    operation.current?.abort();
+    operation.current = new AbortController();
+    return operation.current.signal;
+  }
+  function currentSession() {
+    const result = client.getQueryData<identityMeResponse>(meKey);
+    return result?.status === 200 ? result.data : undefined;
+  }
+  function discardPrivateData(previous?: SessionProfile) {
+    revokeTools();
+    if (previous) clearConsoleMenus(consoleMenuScope(previous));
+    const privateQueries = {
+      predicate: (item: Query) => item.queryKey[0] !== meKey[0],
+    };
+    void client.cancelQueries(privateQueries);
+    client.removeQueries(privateQueries);
+  }
+  function forgetSession(previous?: SessionProfile) {
+    discardPrivateData(previous);
+    setCSRFToken("");
+    // A failed refetch otherwise keeps the last successful Me result, even
+    // through a subsequent network error.
+    client.setQueryData<identityMeResponse>(meKey, {
+      data: { code: "unauthenticated" },
+      status: 401,
+      headers: new Headers(),
+    });
+  }
   // The token is stored here, before the profile is published: every capability
   // call is a POST and needs the nonce, and a reload must not race it.
   const query = useQuery({
-    queryKey: getIdentityMeQueryKey(),
-    queryFn: async () => {
-      const response = await identityMe();
-      if (response.status === 200) {
-        const previous = client.getQueryData<identityMeResponse>(
-          getIdentityMeQueryKey(),
-        );
+    queryKey: meKey,
+    queryFn: async ({ signal }) => {
+      const previous = currentSession();
+      let response: identityMeResponse;
+      try {
+        response = await identityMe({ signal });
+        signal.throwIfAborted();
+        if (response.status !== 200)
+          throw new ApiError(response.data.code, response.status);
+      } catch (error) {
         if (
-          previous?.status === 200 &&
-          previous.data.authorizationVersion &&
-          previous.data.authorizationVersion !==
-            response.data.authorizationVersion
+          !signal.aborted &&
+          previous &&
+          error instanceof ApiError &&
+          (error.status === 401 || error.status === 403)
         ) {
-          clearConsoleMenus(consoleMenuScope(previous.data));
-          await client.cancelQueries({
-            predicate: (item) =>
-              item.queryKey[0] !== getIdentityMeQueryKey()[0],
-          });
-          client.removeQueries({
-            predicate: (item) =>
-              item.queryKey[0] !== getIdentityMeQueryKey()[0],
-          });
+          operation.current?.abort();
+          forgetSession(previous);
         }
-        setCSRFToken(response.data.csrfToken);
+        throw error;
       }
-      return response as identityMeResponse;
+      if (previous && authority(previous) !== authority(response.data)) {
+        operation.current?.abort();
+        discardPrivateData(previous);
+      } else if (previous && previous.csrfToken !== response.data.csrfToken) {
+        revokeTools();
+      }
+      setCSRFToken(response.data.csrfToken);
+      return response;
     },
+    select: (response: identityMeResponse) =>
+      response.status === 200 ? response.data : undefined,
     retry: false,
     staleTime: 60000,
     refetchOnWindowFocus: true,
     refetchInterval: 30000,
   });
-  const session =
-    query.data?.status === 200 &&
-    !(query.error instanceof ApiError && query.error.status === 401)
-      ? query.data.data
-      : undefined;
-  const profile = session?.account
-    ? { ...session, account: session.account }
-    : undefined;
+  const session = query.data;
+  const profile = verified(session) ? session : undefined;
   const loginOnly = !!session && !session.account;
-  useEffect(() => {
-    setCSRFToken(session?.csrfToken ?? "");
-    void client.invalidateQueries({
-      predicate: (item) =>
-        item.queryKey[0] !== getIdentityMeQueryKey()[0] &&
-        item.queryKey[0] !== runtimeNavigationQueryKey[0],
-    });
-  }, [session?.csrfToken, session?.authorizationVersion, client]);
   useEffect(() => {
     const refresh = () => {
       void client.invalidateQueries({ queryKey: getIdentityMeQueryKey() });
@@ -116,42 +153,42 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () =>
       window.removeEventListener("baseline:unauthenticated", refresh);
   }, [client]);
-  const clearPrivateQueries = () =>
-    client.removeQueries({
-      predicate: (item) => item.queryKey[0] !== getIdentityMeQueryKey()[0],
-    });
   const signIn = async (data: LoginRequestBody, application?: string) => {
-    const response = await applicationLogin(application, data);
+    const signal = beginOperation();
+    const response = await applicationLogin(application, data, { signal });
+    signal.throwIfAborted();
     if (response.status !== 200)
       throw new ApiError("unauthenticated", response.status);
-    await publishSession(response.data.profile, response.headers);
+    publishSession(response.data.profile, response.headers);
   };
-  const publishSession = async (next: SessionProfile, headers: Headers) => {
-    window.dispatchEvent(new Event("baseline:webmcp-revoke"));
-    await client.cancelQueries();
-    clearPrivateQueries();
+  const publishSession = (
+    next: SessionProfile,
+    headers: Headers,
+    renewal = false,
+  ) => {
+    void client.cancelQueries({ queryKey: meKey });
+    const previous = currentSession();
+    const unchanged =
+      renewal && verified(previous) && authority(previous) === authority(next);
+    if (unchanged) revokeTools();
+    else discardPrivateData(previous);
     setCSRFToken(next.csrfToken);
-    client.setQueryData<identityMeResponse>(getIdentityMeQueryKey(), {
+    client.setQueryData<identityMeResponse>(meKey, {
       data: next,
       status: 200,
       headers,
     });
-    if (next.account) {
-      const verified = { ...next, account: next.account };
-      void client.prefetchQuery(runtimeNavigationOptions(verified));
-    }
+    if (verified(next) && !unchanged)
+      void client.prefetchQuery(runtimeNavigationOptions(next));
   };
   const signOut = async () => {
-    window.dispatchEvent(new Event("baseline:webmcp-revoke"));
-    await identityLogout();
-    if (profile) clearConsoleMenus(consoleMenuScope(profile));
-    clearPrivateQueries();
-    setCSRFToken("");
-    client.setQueryData<identityMeResponse>(getIdentityMeQueryKey(), {
-      data: { code: "unauthenticated" },
-      status: 401,
-      headers: new Headers(),
-    });
+    const signal = beginOperation();
+    revokeTools();
+    void client.cancelQueries();
+    await identityLogout({ signal });
+    signal.throwIfAborted();
+    void client.cancelQueries({ queryKey: meKey });
+    forgetSession(currentSession());
   };
   return (
     <AuthContext.Provider
@@ -162,60 +199,61 @@ export function AuthProvider({ children }: PropsWithChildren) {
         error: query.error,
         signIn,
         finishFederation: async (data) => {
-          const response = await identityCompleteFederation(data);
+          const signal = beginOperation();
+          const response = await identityCompleteFederation(data, { signal });
+          signal.throwIfAborted();
           if (response.status !== 200)
             throw new ApiError("unauthenticated", response.status);
           if (response.data.profile)
-            await publishSession(response.data.profile, response.headers);
+            publishSession(response.data.profile, response.headers);
           else if (!response.data.linkProof)
             throw new ApiError("unauthenticated", 401);
           return response.data.linkProof;
         },
         finishSaml: async (data) => {
-          const response = await identityCompleteSaml(data);
+          const signal = beginOperation();
+          const response = await identityCompleteSaml(data, { signal });
+          signal.throwIfAborted();
           if (response.status !== 200)
             throw new ApiError("unauthenticated", response.status);
           if (response.data.profile)
-            await publishSession(response.data.profile, response.headers);
+            publishSession(response.data.profile, response.headers);
           else if (!response.data.linkProof)
             throw new ApiError("unauthenticated", 401);
           return response.data.linkProof;
         },
         signOut,
         renewSession: async (input, signal) => {
-          const response = await identityRefreshSession(input, { signal });
+          const renewal = AbortSignal.any([signal, beginOperation()]);
+          const response = await identityRefreshSession(input, {
+            signal: renewal,
+          });
+          renewal.throwIfAborted();
           if (response.status !== 200)
             throw new ApiError("forbidden", response.status);
-          if (!signal.aborted)
-            await publishSession(response.data.profile, response.headers);
+          publishSession(response.data.profile, response.headers, true);
         },
         selectSignInIdentity: async (identityBindingId) => {
-          window.dispatchEvent(new Event("baseline:webmcp-revoke"));
+          const signal = beginOperation();
+          revokeTools();
           await client.cancelQueries();
-          const response = await identitySelectSignInIdentity({
-            identityBindingId,
-          });
+          signal.throwIfAborted();
+          const response = await identitySelectSignInIdentity(
+            { identityBindingId },
+            { signal },
+          );
+          signal.throwIfAborted();
           if (response.status !== 200)
             throw new ApiError("forbidden", response.status);
-          await publishSession(response.data, response.headers);
+          publishSession(response.data, response.headers);
           return response.data;
         },
         refresh: async () => {
-          await client.invalidateQueries({ queryKey: getIdentityMeQueryKey() });
+          await client.invalidateQueries({ queryKey: meKey });
         },
       }}
     >
-      <Fragment
-        key={JSON.stringify([
-          profile?.tenantId,
-          profile?.account.id,
-          profile?.identityBindingId,
-          profile?.authorizationVersion,
-          loginOnly,
-        ])}
-      >
-        {children}
-      </Fragment>
+      <Fragment key={authority(session)}>{children}</Fragment>
     </AuthContext.Provider>
   );
 }

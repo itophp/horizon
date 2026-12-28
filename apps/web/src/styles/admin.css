@@ -135,21 +135,33 @@ body {
   margin-left: auto;
   color: var(--app-muted);
 }
-.console-workspaces {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 2px;
-  margin-bottom: 12px;
-  border: 1px solid var(--app-line);
-  border-radius: 8px;
+.console-domain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin: 0 10px 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--app-line);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-.console-workspaces button {
-  height: 32px;
-  padding-inline: 4px;
-  font-size: 11px;
-  line-height: 1.15;
-  white-space: normal;
+.console-domain svg {
+  flex-shrink: 0;
+}
+.console-nav > section {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.console-nav h2 {
+  margin: 0;
+  color: var(--app-muted);
+  padding: 10px 11px 3px;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 .console-nav {
   display: flex;
@@ -407,6 +419,7 @@ body {
   text-decoration: none;
   color: var(--app-ink);
 }
+.global-search-results a:focus-visible,
 .global-search-results a:hover {
   background: var(--app-hover);
 }
@@ -1057,8 +1070,8 @@ body {
   white-space: nowrap;
 }
 .admin-table-scroll td {
-  padding: 17px 15px;
-  height: 69px;
+  padding: 12px 15px;
+  /* height: 69px; */
   vertical-align: middle;
   color: var(--app-ink);
   font-size: 10px;
@@ -2001,10 +2014,8 @@ body {
 .navigation-collapsed .sidebar-profile > svg {
   display: none;
 }
-.navigation-collapsed .console-workspaces {
-  grid-template-columns: 1fr;
-}
-.navigation-collapsed .console-workspaces span {
+.navigation-collapsed .console-domain,
+.navigation-collapsed .console-nav h2 {
   display: none;
 }
 .navigation-collapsed .console-nav a {
@@ -2603,10 +2614,8 @@ body {
   .sidebar-profile > svg {
     display: none;
   }
-  .console-workspaces {
-    grid-template-columns: 1fr;
-  }
-  .console-workspaces span {
+  .console-domain,
+  .console-nav h2 {
     display: none;
   }
   .console-nav a {
@@ -2736,18 +2745,19 @@ body {
   }
   .console-topbar {
     top: 0;
-    height: 56px;
-    padding: 0 10px;
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 10px;
     gap: 6px;
     border-radius: 0;
   }
-  .sidebar-toggle,
-  .topbar-actions > button:last-child {
+  .sidebar-toggle {
     display: none;
   }
   .global-search {
+    order: 3;
     width: 100%;
-    height: 30px;
+    height: 32px;
     padding: 0 8px;
     gap: 6px;
   }
@@ -2759,7 +2769,7 @@ body {
   }
   .topbar-actions {
     gap: 3px;
-    margin-left: 0;
+    margin-left: auto;
   }
   .topbar-temporary-access {
     width: 28px;
@@ -2935,10 +2945,10 @@ body {
     font-size: 8px;
   }
   .navigation-collapsed .console-frame {
-    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-columns: 58px minmax(0, 1fr);
   }
   .navigation-collapsed .console-sidebar {
-    display: none;
+    padding: 0 6px;
   }
 }
 .permission-matrix-toolbar {

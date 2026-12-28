@@ -19,10 +19,8 @@ func workspaceMenuProviders(version string) []ar.Provider {
 	return []ar.Provider{provider}
 }
 
-// workspaceMenuContent renders the ordering-only management list. Menu items
-// come from the projected application catalog; the panel persists positions
-// through the atomic ordering capability and never stores menu content.
-func workspaceMenuContent(active ar.Expression) ar.Node {
+// Keep legacy settings snapshots pinned to their original order-only action.
+func workspaceMenuContent(active ar.Expression, version string) ar.Node {
 	key := fieldPath("event.operationKey")
 	panel := componentNode("menu-order-workbench", "menu-order-panel", "$"+menuOrderData, viewProps{
 		"saveLabelKey": "governance:menusSave",
@@ -31,5 +29,16 @@ func workspaceMenuContent(active ar.Expression) ar.Node {
 		IdempotencyKey: &key, Payload: objectValue(mapping("orders", fieldPath("event.orders"))),
 	}, ar.EventBinding{Event: "saved", Action: "refresh", Target: menuOrderData})
 	panel.Layout.Data = []ar.DataSpec{{ID: menuOrderData, Provider: "navigation-menu", EnabledWhen: &active, NonBlocking: true}}
+	if version == "1.0.8" {
+		component := componentOf(panel)
+		component.Version = "1.1"
+		component.Props = viewProps{}
+		component.Events[0].Target = "navigation.menu.order@2.0.0"
+		component.Events[0].Payload = objectValue(
+			mapping("revision", fieldPath("event.revision")), mapping("orders", fieldPath("event.orders")),
+			mapping("domains", fieldPath("event.domains")), mapping("groups", fieldPath("event.groups")),
+		)
+		return browserCard("menu-order-card", "governance:menusTab", "governance:placement.hint", panel)
+	}
 	return browserCard("menu-order-card", "governance:menusTab", "governance:menusHint", panel)
 }

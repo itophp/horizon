@@ -142,9 +142,13 @@ func (m *Module) readMenus(ctx context.Context, _ contracts.Input) (contracts.Ou
 }
 
 func (m *Module) readMenuOrder(ctx context.Context, tenantID string) (map[string]int, error) {
+	return m.menuOrderWith(ctx, tenantID, m.Pool)
+}
+
+func (m *Module) menuOrderWith(ctx context.Context, tenantID string, db dbgen.DBTX) (map[string]int, error) {
 	orders := map[string]int{}
 	if m.Pool != nil {
-		rows, err := dbgen.New(m.Pool).MenuOrderList(ctx, tenantID)
+		rows, err := dbgen.New(db).MenuOrderList(ctx, tenantID)
 		if err != nil {
 			return nil, err
 		}

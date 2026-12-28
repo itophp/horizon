@@ -1,0 +1,301 @@
+.home-layout .console-frame {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home-layout .console-main {
+  border: 0;
+  border-radius: 0;
+}
+.console-topbar .console-brand {
+  padding: 0;
+  flex-shrink: 0;
+  max-width: 24%;
+}
+.console-topbar .console-brand > div {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.console-topbar .console-brand :is(strong, div > span) {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.console-topbar .home-profile {
+  width: auto;
+  max-width: 170px;
+}
+.console-topbar .global-search {
+  min-width: 0;
+}
+.global-search-results nav:not(:last-child) {
+  border-bottom: 1px solid var(--app-line);
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+}
+.global-search-results nav h3 {
+  font-size: 11px;
+  font-weight: 550;
+  padding-inline: 8px;
+}
+.global-search-results nav a {
+  overflow-wrap: anywhere;
+}
+.console-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: calc(100% - 48px);
+  max-width: 1540px;
+  max-height: calc(100dvh - 100px);
+  top: 72px;
+  translate: -50% 0;
+  padding: 20px 24px 24px;
+  box-shadow: 0 16px 48px color-mix(in srgb, var(--app-ink) 12%, transparent);
+}
+.console-directory > [data-slot="dialog-close"] {
+  top: 20px;
+  right: 18px;
+}
+.menu-toolbar,
+.menu-filters,
+.console-home > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.menu-toolbar {
+  flex-shrink: 0;
+  padding-right: 36px;
+}
+.menu-filters {
+  gap: 4px;
+}
+.menu-toolbar [data-slot="input-group"] {
+  margin-inline-start: auto;
+  width: min(100%, 290px);
+}
+.menu-results {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.menu-results > * {
+  flex-shrink: 0;
+}
+.menu-results > section > h3 {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+.menu-domains {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.menu-column {
+  border: 1px solid var(--app-line);
+  border-radius: var(--radius);
+  background: var(--app-panel);
+  padding: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.menu-column h3 button {
+  display: flex;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 8px;
+  font-weight: 600;
+}
+.menu-chevron {
+  margin-inline-start: auto;
+  color: var(--app-muted);
+}
+.menu-column [aria-expanded="false"] .menu-chevron {
+  rotate: -90deg;
+}
+.menu-column section:first-child {
+  margin-top: 8px;
+  border-top: 1px solid var(--app-line);
+}
+.menu-column h4 {
+  margin: 0;
+  padding: 16px 8px 6px;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.menu-column a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  min-height: 36px;
+  text-decoration: none;
+}
+.menu-column a svg {
+  flex-shrink: 0;
+  color: var(--app-muted);
+}
+.menu-column a[aria-current="page"] {
+  background: var(--app-hover);
+  font-weight: 600;
+}
+.menu-column a:hover,
+.console-shortcuts a:hover {
+  background: var(--app-elevated);
+}
+.menu-column a:focus-visible,
+.console-shortcuts a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.console-home {
+  max-width: 1240px;
+  margin-inline: auto;
+  display: grid;
+  gap: 20px;
+  padding-block: clamp(12px, 4vh, 48px);
+}
+.console-home > header {
+  justify-content: space-between;
+}
+.console-home h1 {
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.console-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.console-shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 16px;
+  border: 1px solid var(--app-line);
+  border-radius: var(--radius);
+  background: var(--app-panel);
+  text-decoration: none;
+  color: var(--app-ink);
+  overflow-wrap: anywhere;
+}
+.console-shortcuts .shortcut-icon {
+  display: grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  color: var(--app-ink);
+  background: var(--app-subtle);
+  border-radius: 9px;
+}
+.console-shortcuts strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 550;
+}
+.console-shortcuts small {
+  display: block;
+  color: var(--app-muted);
+  margin-top: 3px;
+  font-size: 12px;
+}
+.console-directory .console-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.console-directory .console-shortcuts a {
+  padding: 5px 9px;
+  gap: 7px;
+  border-radius: 7px;
+}
+.console-directory .shortcut-icon {
+  background: transparent;
+  width: 15px;
+  height: 15px;
+}
+.console-directory .shortcut-icon svg {
+  width: inherit;
+  height: inherit;
+}
+.console-directory .console-shortcuts strong {
+  font-size: 12px;
+  font-weight: 450;
+}
+.console-directory .console-shortcuts small {
+  display: none;
+}
+@media (max-width: 960px) {
+  .console-topbar .console-brand > div,
+  .menu-launcher > span,
+  .menu-launcher > .menu-chevron,
+  .console-topbar .sidebar-toggle {
+    display: none;
+  }
+  .console-topbar .menu-launcher,
+  .console-topbar .home-profile {
+    width: 32px;
+    padding-inline: 0;
+  }
+  .menu-toolbar [data-slot="input-group"] {
+    margin: 0;
+    width: 100%;
+  }
+  .console-home .console-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .console-directory {
+    top: 0;
+    width: 100%;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    padding: 14px;
+    gap: 12px;
+  }
+  .console-directory > [data-slot="dialog-close"] {
+    top: 8px;
+    right: 8px;
+  }
+  .menu-toolbar {
+    padding: 0;
+    gap: 10px;
+  }
+  .menu-toolbar [data-slot="dialog-title"] {
+    width: 100%;
+  }
+  .menu-filters button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .menu-column a,
+  .menu-column h3 button,
+  .console-directory .console-shortcuts a {
+    min-height: 44px;
+  }
+  .console-home .console-shortcuts {
+    gap: 8px;
+  }
+  .console-home .console-shortcuts a {
+    padding: 14px 8px;
+    gap: 8px;
+    flex-direction: column;
+    text-align: center;
+  }
+}

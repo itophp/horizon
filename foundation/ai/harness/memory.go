@@ -120,10 +120,13 @@ func (s *Service) recallMemory(ctx context.Context, p *identity.Principal, run *
 	task := gateway.TaskReference{RunID: run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID}
 	terms := memoryTerms(run.Question)
 	var matches []memoryMatch
-	read := func(name string, input contracts.Input) (map[string]any, error) {
+	// Context reads belong to the run, but are not direct model tool calls.
+	// A pending task can require exactly one terminal call from the model.
+	cause := "run:" + strconv.FormatInt(run.ID, 10) + ":memory"
+	read := func(name string, input contracts.Input, correlation string) (map[string]any, error) {
 		const version = "1.0.0"
 		task.ContextRead = name + "@" + version
-		result, err := s.gateway.Invoke(gateway.WithTaskReference(ctx, task), gateway.Request{Name: name, Version: version, Input: input, Origin: contracts.OriginAgent, CorrelationID: run.CorrelationID, CausationID: "run:" + strconv.FormatInt(run.ID, 10)})
+		result, err := s.gateway.Invoke(gateway.WithTaskReference(ctx, task), gateway.Request{Name: name, Version: version, Input: input, Origin: contracts.OriginAgent, CorrelationID: correlation, CausationID: cause})
 		if err != nil {
 			return nil, err
 		}
@@ -136,6 +139,9 @@ func (s *Service) recallMemory(ctx context.Context, p *identity.Principal, run *
 	if err != nil {
 		return "", err
 	}
+	// Candidate scans are audited under the same run causation, but must not
+	// crowd selected references and approvals out of the task's invocation list.
+	searchCorrelation := "memory-search:" + run.CorrelationID
 	for _, scope := range scopes {
 		if !p.Can(scope.prefix+"list") || !p.Can(scope.prefix+"get") {
 			continue
@@ -143,7 +149,7 @@ func (s *Service) recallMemory(ctx context.Context, p *identity.Principal, run *
 		args := maps.Clone(scope.args)
 		args["limit"] = 100
 		for {
-			data, err := read(scope.prefix+"list", args)
+			data, err := read(scope.prefix+"list", args, searchCorrelation)
 			if err != nil {
 				if governance.Code(err) == "forbidden" || governance.Code(err) == "not_found" {
 					break
@@ -172,7 +178,7 @@ func (s *Service) recallMemory(ctx context.Context, p *identity.Principal, run *
 		}
 		args := maps.Clone(hit.scope.args)
 		args["id"] = hit.id
-		item, err := read(hit.scope.prefix+"get", args)
+		item, err := read(hit.scope.prefix+"get", args, run.CorrelationID)
 		if err != nil {
 			return "", err
 		}

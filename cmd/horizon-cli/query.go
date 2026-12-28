@@ -22,7 +22,7 @@ type catalogQuery struct {
 
 var identityFields = []string{"kind", "id", "version"}
 var summaryFields = []string{"title", "description", "route", "tags"}
-var capabilityFields = []string{"domain", "layer", "risk", "readOnly", "executor", "permission", "approval"}
+var capabilityFields = []string{"domain", "layer", "risk", "readOnly", "executor", "authorization", "permission", "approval"}
 
 func parseQuery(name string, args []string, out output) (catalogQuery, error) {
 	var q catalogQuery
@@ -198,7 +198,7 @@ func (e item) sections(flags []string) map[string]any {
 // These are registered constraints. The offline catalog cannot evaluate a caller's grants.
 func declaredPolicy(d contracts.Definition) map[string]any {
 	policy := map[string]any{
-		"permission": d.Permission, "authority": d.Authority(), "allowedOrigins": d.AllowedOrigins,
+		"authorization": d.AuthorizationMode(), "permission": d.Permission, "authority": d.Authority(), "allowedOrigins": d.AllowedOrigins,
 		"risk": d.Risk, "approval": d.Approval, "readOnly": d.ReadOnly, "idempotency": d.Idempotency,
 		"effect": d.Effect, "retrySafe": d.RetrySafe, "machineCallable": d.MachineCallable,
 		"inputAccess": d.InputAccess, "outputAccess": d.OutputAccess, "secureInputFields": d.SecureInputFields,

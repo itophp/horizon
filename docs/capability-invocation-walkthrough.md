@@ -54,16 +54,16 @@
 ### 风险与确认
 
 - 归档定义为 high + confirm。通过其他检查的会话人工操作可直接执行。Agent、Workflow、嵌套能力、事件、自动化与 API 来源按自动化规则进入确认。自动化不能执行 critical 动作。具体入口还须满足对应允许集合。
-- 需要确认时，`requestApproval` 写调用记录和审批，返回 `awaiting_approval`、`approvalId` 与 `invocationId`。尚未归档。`confirm` 本身不要求异人审批。`four-eyes` 检查审批账号区别，部分动作另有主体分离标签。
+- 需要确认时，`requestApproval` 在同一事务写调用、固定执行方案和审批卡，返回 `awaiting_approval`、`approvalId` 与 `invocationId`。相同权限上下文中，命中同一待审批动作时返回已有卡及原调用。并发竞争失败的申请回滚占位。过期卡不再参与复用。`confirm` 本身不要求异人审批。`four-eyes` 检查审批账号区别，部分动作另有主体分离标签。
 - `Decide` 检查租户、审批者、有效期和重复决定。审批他人请求还要看 `tenantApprovalReviewer` 对租户级 `capability:approve`、身份绑定和机器凭证的条件。拒绝终止原调用，批准后恢复申请人并重新核权。审批人权限不授给申请人。
 
 ## 直接执行、事务与事件
 
 1. [执行器](../foundation/kernel/capability/gateway/execute.go)为新调用建立执行记录。命中自有流程会进入流程路径。以下描述示例归档走默认 Direct 的情况。
 2. [archive](../applications/example/module.go)接收 Gateway 的事务，从可信 Principal 检查 `p.Can("example.record.archive")`。机器调用还要满足该动作的租户级授权。核对正整数 `id`，以可信租户和记录 ID 执行 `ExampleRecordArchive`。当前实现将该查询错误映射为 `conflict`，排障时核实实际数据库原因。
-3. 处理器返回结果和 `example.record.archived`。`appendEvents` 核对声明并写入 Outbox，事务型处理器的业务写入与 Outbox 一起提交。事务执行器内禁止另调 Gateway。旧有自行提交的服务可能随后另写事件，需单独说明提交窗口。
-4. `finish` 更新调用结果。直接执行的业务事务和调用收尾存在先后顺序。若收尾失败，先核对业务行、调用行和事件，避免将请求失败直接当成业务已回滚。相同业务意图重试按契约复用幂等键，同键不同输入须核实冲突。
-5. [Relay](../foundation/kernel/outbox/relay.go)持久化事件并标记发布，[Hub](../foundation/kernel/eventhub/hub.go)在进程内异步分发。[Trigger](../foundation/ai/triggers/engine.go)还需匹配策略、认领、限制深度、恢复身份并执行。按租户、事件、策略和关联标识追踪。逐步验证失败恢复和重复消费，不能只查 Outbox。
+3. 处理器返回结果和 `example.record.archived`。`appendEvents` 核对声明并写入 Outbox。事务执行器内禁止另调 Gateway。
+4. `finish` 在同一事务写入成功回执。成功提交后，幂等键、业务行、事件和结果一起生效。普通业务错误回滚业务保存点并保留失败回执。事务提交结果不明时用原幂等键核对，避免重复发起。自持事务的处理器只能在业务提交后写事件和回执，需另行核对业务事实。
+5. [Relay](../foundation/kernel/outbox/relay.go) 在持锁事务中认领待发布行、去重写入事件并更新发布状态，提交后才通知 [Hub](../foundation/kernel/eventhub/hub.go)。[Trigger](../foundation/ai/triggers/engine.go) 匹配策略后记录开始，按原身份启动 AI 任务。任务与触发记录关联后可按任务终态对账。`awaiting_approval` 表示还需人工决定。按租户、事件、策略和任务标识分别核实各阶段。
 6. [初始化 SQL](../deployment/database/init.sql)中的 `example-record-review` 监听 `example.record.created`，与本次归档事件不同。判断实际是否触发 AI 仍须查运行环境的策略及处理结果。
 
 ## 响应和故障定位

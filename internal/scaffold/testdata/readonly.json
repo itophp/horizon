@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "new-module",
+  "module": "recordview",
+  "plugin": {"id":"com.horizon.recordview","version":"1.0.0"},
+  "application":{"id":"recordview","route":"/recordview"},
+  "actions":[{"ref":"example.record.list@1.0.0","entity":"example_record","kind":"query","reuse":true}],
+  "locales":["en","zh-CN"],
+  "view":{
+    "ref":"example.record.list@1.0.0","rows":"records","key":"id",
+    "title":{"en":"Records","zhCN":"记录"},
+    "empty":{"en":"No records","zhCN":"暂无记录"},
+    "columns":[{"field":"title","label":{"en":"Title","zhCN":"标题"}},{"field":"status","label":{"en":"Status","zhCN":"状态"}}]
+  }
+}

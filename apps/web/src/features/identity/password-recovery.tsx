@@ -9,7 +9,8 @@ import {
 } from "./application-authentication";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EditorDialog, ErrorBanner } from "./shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import { ApiError } from "@/api/client/request";
 
 export function PasswordRecovery({

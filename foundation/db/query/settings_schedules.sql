@@ -1,6 +1,11 @@
 -- name: GovCreateSettingsSchedule :one
 INSERT INTO gov_settings_schedules(tenant_id,draft_id,actor_id,department_id,base_revision,draft_hash,sensitive_confirmed,scheduled_at,identity_binding_id)
-SELECT sqlc.arg(tenant_id),sqlc.arg(draft_id),sqlc.arg(actor_id),NULLIF(sqlc.arg(department_id)::bigint,0),sqlc.arg(base_revision),sqlc.arg(draft_hash),sqlc.arg(sensitive_confirmed)::boolean,sqlc.arg(scheduled_at)::timestamptz,NULLIF(sqlc.arg(binding_id)::text, '')::uuid WHERE sqlc.arg(scheduled_at)::timestamptz>clock_timestamp()+interval '1 minute' AND sqlc.arg(scheduled_at)::timestamptz<=clock_timestamp()+interval '8760 hours' RETURNING id;
+SELECT sqlc.arg(tenant_id),sqlc.arg(draft_id),sqlc.arg(actor_id),NULLIF(sqlc.arg(department_id)::bigint,0),
+       sqlc.arg(base_revision),sqlc.arg(draft_hash),sqlc.arg(sensitive_confirmed)::boolean,
+       sqlc.arg(scheduled_at)::timestamptz,NULLIF(sqlc.arg(binding_id)::text, '')::uuid
+WHERE sqlc.arg(scheduled_at)::timestamptz > clock_timestamp()+interval '1 minute'
+  AND sqlc.arg(scheduled_at)::timestamptz <= clock_timestamp()+interval '8760 hours'
+RETURNING id;
 
 -- name: GovSettingsSchedule :one
 SELECT s.id,s.draft_id,s.actor_id,COALESCE(s.department_id,0)::bigint AS department_id,s.base_revision,s.scheduled_at,s.status,s.error_code,s.version_id,s.created_at,s.finished_at,d.reason

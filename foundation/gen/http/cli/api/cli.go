@@ -148,9 +148,10 @@ func ParseEndpoint(
 		assistantKnowledgeFlags      = flag.NewFlagSet("knowledge", flag.ExitOnError)
 		assistantKnowledgeCookieFlag = new(cliStringFlag)
 
-		assistantIngestFlags      = flag.NewFlagSet("ingest", flag.ExitOnError)
-		assistantIngestBodyFlag   = new(cliStringFlag)
-		assistantIngestCookieFlag = new(cliStringFlag)
+		assistantIngestFlags              = flag.NewFlagSet("ingest", flag.ExitOnError)
+		assistantIngestBodyFlag           = new(cliStringFlag)
+		assistantIngestCookieFlag         = new(cliStringFlag)
+		assistantIngestIdempotencyKeyFlag = new(cliStringFlag)
 
 		capabilityFlags = flag.NewFlagSet("capability", flag.ContinueOnError)
 
@@ -309,6 +310,7 @@ func ParseEndpoint(
 	assistantKnowledgeFlags.Var(assistantKnowledgeCookieFlag, "cookie", "")
 	assistantIngestFlags.Var(assistantIngestBodyFlag, "body", "")
 	assistantIngestFlags.Var(assistantIngestCookieFlag, "cookie", "")
+	assistantIngestFlags.Var(assistantIngestIdempotencyKeyFlag, "idempotency-key", "")
 	capabilityDefinitionsFlags.Var(capabilityDefinitionsCookieFlag, "cookie", "")
 	capabilityInvokeFlags.Var(capabilityInvokeBodyFlag, "body", "")
 	capabilityInvokeFlags.Var(capabilityInvokeNameFlag, "name", "")
@@ -727,7 +729,7 @@ func ParseEndpoint(
 				data, err = assistantc.BuildKnowledgePayload(assistantKnowledgeCookieFlag.value)
 			case "ingest":
 				endpoint = c.Ingest()
-				data, err = assistantc.BuildIngestPayload(assistantIngestBodyFlag.value, assistantIngestCookieFlag.value)
+				data, err = assistantc.BuildIngestPayload(assistantIngestBodyFlag.value, assistantIngestCookieFlag.value, assistantIngestIdempotencyKeyFlag.value)
 			}
 		case "capability":
 			c := capabilityc.NewClient(scheme, host, doer, enc, dec, restore)
@@ -1127,7 +1129,7 @@ func assistantUsage() {
 	fmt.Fprintln(os.Stderr, `    agent: Run the Eino agent for one question. The agent decides whether to search the knowledge base.`)
 	fmt.Fprintln(os.Stderr, `    workflow: Run the retrieval workflow: retrieve, ground the prompt, then answer. Always grounded.`)
 	fmt.Fprintln(os.Stderr, `    knowledge: List indexed knowledge documents for the current tenant.`)
-	fmt.Fprintln(os.Stderr, `    ingest: Index one knowledge document. Requires settings:update and is tenant scoped.`)
+	fmt.Fprintln(os.Stderr, `    ingest: Index one tenant document via knowledge.create. Supply Idempotency-Key to replay a submission.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s assistant COMMAND --help\n", os.Args[0])
@@ -1233,19 +1235,21 @@ func assistantIngestUsage() {
 	fmt.Fprintf(os.Stderr, "%s [flags] assistant ingest", os.Args[0])
 	fmt.Fprint(os.Stderr, " -body JSON")
 	fmt.Fprint(os.Stderr, " -cookie STRING")
+	fmt.Fprint(os.Stderr, " -idempotency-key STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Index one knowledge document. Requires settings:update and is tenant scoped.`)
+	fmt.Fprintln(os.Stderr, `Index one tenant document via knowledge.create. Supply Idempotency-Key to replay a submission.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 	fmt.Fprintln(os.Stderr, `    -cookie STRING: `)
+	fmt.Fprintln(os.Stderr, `    -idempotency-key STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "assistant ingest --body '{\n      \"content\": \"r\",\n      \"title\": \"b4\"\n   }' --cookie \"Aliquid voluptatem dolorum eveniet est repellat.\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "assistant ingest --body '{\n      \"content\": \"r\",\n      \"title\": \"b4\"\n   }' --cookie \"Aliquid voluptatem dolorum eveniet est repellat.\" --idempotency-key \"qa2\"")
 }
 
 // capabilityUsage displays the usage of the capability command and its

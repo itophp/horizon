@@ -33,7 +33,6 @@ import type {
   ComponentRenderer,
   ComponentRendererProps,
 } from "./component-registry";
-import { RuntimeChart } from "./shadcn-chart";
 import { useBoundValue, useUI } from "./shadcn-props";
 
 type DateRange = { from: string; to?: string };
@@ -199,7 +198,6 @@ function PageNumber({
 export const compositeRenderers = {
   calendar: DateControl,
   "date-picker": (p) => <DateControl {...p} picker />,
-  chart: RuntimeChart,
   pagination: function PageNavigation(p) {
     const { label, t, i18n, number, string, disabled } = useUI(p);
     const [params] = useSearchParams();

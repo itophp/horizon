@@ -1,12 +1,14 @@
 import { chooseOption } from "@/test/choose-option";
-import { expect, it, vi } from "vitest";
+import { assert, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { i18n, changeLanguage } from "@/i18n";
+import { notificationsAudience } from "@/lib/capabilities";
 import type { InboxMessage, SentNotification } from "@/api/types";
+import { NotificationBell } from "./notification-bell";
 import { NotificationMarkdown } from "./markdown";
 import { NotificationComposer } from "./notification-composer";
 import { NotificationsPage, NotificationDetailPage } from "./notifications";
@@ -19,6 +21,10 @@ const mocks = vi.hoisted(() => ({
     status: 200,
     data: { name: "secret.txt", mime: "text/plain", content: "c2FmZQ==" },
   })),
+  unread: vi.fn(async () => ({ status: 200, data: { count: 3 } })),
+  deliveries: vi.fn<
+    (signal: AbortSignal) => Promise<{ status: number; data: never[] }>
+  >(async () => ({ status: 200, data: [] })),
   inbox: vi.fn(async () => ({ status: 200, data: [] as InboxMessage[] })),
   sent: vi.fn(async () => ({ status: 200, data: [] as SentNotification[] })),
   message: vi.fn(async () => ({
@@ -53,9 +59,10 @@ vi.mock("@/lib/capabilities", async (original) => ({
     ],
   })),
   notificationsInbox: mocks.inbox,
+  notificationsUnreadCount: mocks.unread,
   notificationsSent: mocks.sent,
   notificationsMessage: mocks.message,
-  notificationsDeliveries: vi.fn(async () => ({ status: 200, data: [] })),
+  notificationsDeliveries: mocks.deliveries,
   notificationsPreview: mocks.preview,
   notificationsSend: mocks.send,
   notificationsAttachment: mocks.attachment,
@@ -79,14 +86,14 @@ vi.mock("./notification-editor", () => ({
     />
   ),
 }));
-function wrapper(children: React.ReactNode, entry = "/notifications") {
+function wrapper(
+  children: React.ReactNode,
+  entry = "/notifications",
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return (
     <I18nextProvider i18n={i18n}>
-      <QueryClientProvider
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      >
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter>
       </QueryClientProvider>
     </I18nextProvider>
@@ -105,6 +112,34 @@ function notificationsApp(entry = "/notifications") {
     entry,
   );
 }
+it("keeps the delivery header and waits for the response before showing an empty list", async () => {
+  await changeLanguage("en");
+  let finish!: () => void;
+  mocks.deliveries.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ status: 200, data: [] });
+      }),
+  );
+  mocks.permissions.push("notification.delivery.read");
+  try {
+    const view = render(notificationsApp("/notifications?tab=deliveries"));
+    const table = await screen.findByRole("table");
+    expect(table).toHaveAttribute("aria-busy", "true");
+    expect(
+      screen.getByRole("columnheader", { name: "Notification title" }),
+    ).toBeVisible();
+    expect(screen.queryByText("No records to show")).not.toBeInTheDocument();
+    expect(mocks.deliveries).toHaveBeenCalledOnce();
+    expect(mocks.deliveries.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
+    finish();
+    expect(await screen.findByText("No records to show")).toBeVisible();
+    expect(screen.getByRole("table")).toBe(table);
+    view.unmount();
+  } finally {
+    mocks.permissions.pop();
+  }
+});
 it("renders GFM while rejecting raw HTML, dangerous URLs, external images and unbound files", async () => {
   await changeLanguage("en");
   const user = userEvent.setup();
@@ -132,7 +167,34 @@ it("previews recipients and submits the editor Markdown via the generated SDK", 
   await changeLanguage("en");
   const user = userEvent.setup();
   const sent = vi.fn();
-  render(wrapper(<NotificationComposer onSent={sent} />));
+  const client = new QueryClient();
+  const settings = ["governance", "runtime", "t", 1];
+  client.setQueryData(settings, {});
+  const previous = render(
+    wrapper(<NotificationsPage />, "/notifications?tab=sent", client),
+  );
+  const [sentList] = client.getQueryCache().findAll({
+    predicate: ({ queryKey }) => queryKey.at(-1) === "sent-notifications",
+  });
+  assert.isDefined(sentList);
+  await waitFor(() => expect(sentList.state.status).toBe("success"));
+  previous.unmount();
+  const otherAccount = sentList.queryKey.map((part, index) =>
+    index === 2 ? 2 : part,
+  );
+  client.setQueryData(otherAccount, {});
+  vi.mocked(notificationsAudience).mockClear();
+  mocks.unread.mockClear();
+  render(
+    wrapper(
+      <>
+        <NotificationBell />
+        <NotificationComposer onSent={sent} />
+      </>,
+      "/notifications/compose",
+      client,
+    ),
+  );
   await user.type(
     screen.getByRole("textbox", { name: "Notification title" }),
     "Maintenance",
@@ -151,6 +213,10 @@ it("previews recipients and submits the editor Markdown via the generated SDK", 
   );
   await user.click(screen.getByRole("button", { name: "Review and send" }));
   await screen.findByRole("dialog", { name: "Confirm notification" });
+  expect(mocks.unread).toHaveBeenCalledOnce();
+  expect(notificationsAudience).toHaveBeenCalledOnce();
+  expect(client.getQueryState(settings)?.isInvalidated).toBe(false);
+  expect(sentList.state.isInvalidated).toBe(false);
   expect(mocks.preview).toHaveBeenCalledWith({
     targets: [
       { kind: "account", id: 2 },
@@ -174,6 +240,11 @@ it("previews recipients and submits the editor Markdown via the generated SDK", 
     ),
   );
   expect(sent).toHaveBeenCalledOnce();
+  await waitFor(() => expect(mocks.unread).toHaveBeenCalledTimes(2));
+  expect(notificationsAudience).toHaveBeenCalledOnce();
+  expect(client.getQueryState(settings)?.isInvalidated).toBe(false);
+  expect(sentList.state.isInvalidated).toBe(true);
+  expect(client.getQueryState(otherAccount)?.isInvalidated).toBe(false);
 });
 it("links the compose button to the standalone editor page instead of a tab", async () => {
   await changeLanguage("en");
@@ -298,4 +369,12 @@ it("keeps the sent body collapsed until it is expanded", async () => {
   expect(
     await screen.findByRole("heading", { name: "Body block" }),
   ).toBeVisible();
+});
+
+it("loads the header count without fetching message bodies", async () => {
+  mocks.inbox.mockClear();
+  render(wrapper(<NotificationBell />));
+  expect(await screen.findByText("3")).toBeVisible();
+  expect(mocks.unread).toHaveBeenCalledWith(expect.any(AbortSignal));
+  expect(mocks.inbox).not.toHaveBeenCalled();
 });

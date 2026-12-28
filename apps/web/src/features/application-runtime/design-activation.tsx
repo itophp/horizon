@@ -8,7 +8,7 @@ import { runtimeInstallationSchema } from "@/api/generated/runtime";
 import { useSession } from "@/features/identity/auth";
 import { Power, PowerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 export function DesignActivation({
   applicationId,
   source,

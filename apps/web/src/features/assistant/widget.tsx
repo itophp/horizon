@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { Alert } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Empty } from "@/components/ui/empty";
@@ -16,15 +16,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Bot, Eraser, Square, X } from "lucide-react";
+import { ArrowUp, Bot, Eraser, Network, Square, X } from "lucide-react";
+import { Link } from "react-router";
 import { useAssistant, type AssistantTurn } from "./provider";
 import { AssistantApprovals } from "./secure-approvals";
-import { approvalParentId } from "@/features/ai/approval-results";
+import { RunAnswer, approvalParentId } from "@/features/ai/approval-results";
 import { AssistantRecordCards } from "@/features/ai/record-cards";
-import { AssistantMarkdown } from "@/features/ai/assistant-markdown";
 import "./assistant.css";
 
-function Turn({ turn }: { turn: AssistantTurn }) {
+export function AssistantMessage({ turn }: { turn: AssistantTurn }) {
   const { t } = useTranslation("assistant");
   const { t: ai } = useTranslation("ai");
   if (turn.role === "tool") {
@@ -51,7 +51,7 @@ function Turn({ turn }: { turn: AssistantTurn }) {
             <p>{turn.content}</p>
           ) : turn.content ? (
             <div className="assistant-markdown">
-              <AssistantMarkdown content={turn.content} />
+              <RunAnswer run={turn.run} content={turn.content} />
             </div>
           ) : turn.run?.status === "failed" ? (
             <Alert variant="destructive" className="text-sm text-destructive">
@@ -149,6 +149,25 @@ export function AssistantLauncher() {
           </div>
           <Button
             variant="ghost"
+            nativeButton={false}
+            render={
+              <Link
+                to={
+                  assistant.sessionId
+                    ? `/ai?session=${encodeURIComponent(assistant.sessionId)}`
+                    : "/ai"
+                }
+              />
+            }
+            className="assistant-icon-button"
+            onClick={() => setOpen(false)}
+            aria-label={t("teamWorkbench")}
+            title={t("teamWorkbench")}
+          >
+            <Network aria-hidden size={15} />
+          </Button>
+          <Button
+            variant="ghost"
             type="button"
             className="assistant-icon-button"
             onClick={assistant.clear}
@@ -200,7 +219,7 @@ export function AssistantLauncher() {
             assistant.messages.map((turn) => (
               <div key={turn.id} className="contents">
                 {(turn.content || turn.run?.status !== "running") && (
-                  <Turn turn={turn} />
+                  <AssistantMessage turn={turn} />
                 )}
                 {turn.role === "assistant" && (
                   <AssistantRecordCards
@@ -209,7 +228,15 @@ export function AssistantLauncher() {
                     tools={turn.tools}
                   />
                 )}
-                {Boolean(turn.approvalIds?.length) && (
+                {Boolean(
+                  turn.approvalIds?.length ||
+                  turn.tools?.includes("ai.task.request") ||
+                  turn.run?.invocations?.some(
+                    (item) =>
+                      item.capability === "ai.task.request" &&
+                      item.status === "succeeded",
+                  ),
+                ) && (
                   <AssistantApprovals
                     ids={turn.approvalIds ?? []}
                     run={turn.run}

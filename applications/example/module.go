@@ -81,6 +81,7 @@ func listDefinition() contracts.Definition {
 func createDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
 		Name: "example.record.create", Version: "1.0.0", Title: "Create example record",
+		Discovery:   contracts.Discovery{Keywords: []string{"保存示例备忘记录"}},
 		Description: "Create one example record in draft status. Emits example.record.created so AI review can run asynchronously.",
 		Domain:      "example", Entity: "example_record", Permission: CreatePermission,
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
@@ -241,7 +242,9 @@ func (m *Module) get(ctx context.Context, in contracts.Input) (contracts.Output,
 	return contracts.Output{Data: map[string]any{"id": row.ID, "title": row.Title, "status": row.Status, "ready": row.Status == "draft" || row.Status == "active"}}, nil
 }
 func getDefinition() contracts.Definition {
-	return contracts.Definition{Layer: contracts.LayerAtomic, Name: "example.record.get", Version: "1.0.0", Title: "Inspect own example record", Description: "Read your reference record and whether it is ready for review; an archived record is not ready.", Domain: "example", Entity: "example_record", Permission: ReadPermission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, Executor: "go:example.get", Input: contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<53)}, "id"), Output: contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "title": {Type: "string"}, "status": {Type: "string"}, "ready": {Type: "boolean"}}, "id", "title", "status", "ready"), Loggable: []string{"id"}}
+	return contracts.Definition{Layer: contracts.LayerAtomic, Name: "example.record.get", Version: "1.0.0", Title: "Inspect own example record",
+		Discovery:   contracts.Discovery{Keywords: []string{"查看示例备忘记录"}},
+		Description: "Read your reference record and whether it is ready for review; an archived record is not ready.", Domain: "example", Entity: "example_record", Permission: ReadPermission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, Executor: "go:example.get", Input: contracts.Object(map[string]*contracts.Schema{"id": contracts.Int(1, 1<<53)}, "id"), Output: contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "title": {Type: "string"}, "status": {Type: "string"}, "ready": {Type: "boolean"}}, "id", "title", "status", "ready"), Loggable: []string{"id"}}
 }
 
 func assessmentDefinition() contracts.Definition {

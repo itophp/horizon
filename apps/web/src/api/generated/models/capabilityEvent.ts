@@ -5,6 +5,8 @@
  * Application infrastructure and technical demonstrations
  * OpenAPI spec version: 0.0.1
  */
+import type { EventDelivery } from "./eventDelivery";
+import type { EventExecution } from "./eventExecution";
 
 /**
  * A business event with the outcome of its AI trigger, when a policy matched.
@@ -18,8 +20,11 @@ export interface CapabilityEvent {
   causationId: string;
   correlationId: string;
   createdAt: string;
+  deliveries: EventDelivery[];
+  deliveryProtocol: number;
   depth: number;
   eventId: string;
+  executions: EventExecution[];
   invocationId: string;
   payload: unknown;
   type: string;

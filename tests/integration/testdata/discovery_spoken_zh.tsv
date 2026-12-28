@@ -1,0 +1,41 @@
+# A second set of conversational requests. The target is the first necessary business action.
+project.create	有个新项目要立项，能帮我办一下吗
+project.task.assign	这条任务以后让小周负责
+project.task.assign.batch	选好的这四项任务都转给王工吧
+project.task.list	项目里还有哪几件任务没做完
+project.member.list	这个项目现在都有哪些人参与
+project.member.add	帮忙把新同事加到这个项目里来
+project.plan.update	把原来我名下的计划交接给同组同事
+project.owner.transfer	这个项目以后换个人负责
+project.task.status.change	开发任务已经做完了，帮我标记一下
+project.task.create	项目里再加个任务，周五前跟客户确认
+mail.message.list	今天收到什么新邮件了
+mail.message.get	我想看刚才那封邮件的完整内容
+mail.message.unread.count	收件箱还有几封没看过
+mail.message.translate	把刚收到的英文邮件译成中文
+mail.message.send	帮我给客户发一封确认邮件
+mail.mailbox.onboard	我想再连一个工作邮箱
+mail.message.suggest-draft	帮我草拟一封邮件回复，先别发
+mail.delivery.retry	上次投递失败的邮件能再发一次吗
+knowledge.query	在知识库文档中找一下包含“报销”这个词的文章
+knowledge.read	把刚找到的知识库文档全文给我看看
+knowledge.update	知识库文档里有个错字需要改
+knowledge.reindex	知识库现在搜不到新内容了，重新建一下索引
+notification.inbox.read	最近收到的系统通知给我看一下
+notification.send	向整个团队发个公告
+notification.inbox.mark_read	这些通知我都看过了，标成已读吧
+notification.sent.read	我之前发出去的公告到哪里看
+automation.run.now	不用等到明天，现在就跑一次这个自动化任务
+automation.task.disable	帮我先把这条自动化任务暂停
+identity.department.create	在组织里加个新部门
+identity.role.copy	照着现有角色拷贝一份给我
+identity.audit.list	我想查查最近的操作审计日志
+file.content.read	这个文件里面写的是什么
+document.excel.parse	帮我读一下这份 Excel 表格里的数据
+document.excel.generate	把这份数据做成 Excel 文件
+dictionary.options.read	这个字典里都有哪些选项
+mcp.connection.probe	外部 MCP 服务还能连上吗，测一下连接
+mcp.connection.tools	能看看这个 MCP 连接现在提供了哪些工具吗
+ai.usage.summary	帮我汇总一下这周 AI 消耗了多少
+orchestration.workflow.cancel	把这次正在跑的工作流停掉
+settings.preferences.update	在个人偏好里改一下显示语言

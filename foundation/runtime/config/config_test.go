@@ -5,11 +5,27 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"horizon/foundation/system/identity"
 )
+
+func TestTaskResumptionRequiresExplicitTenants(t *testing.T) {
+	t.Setenv("API_ADDR", "127.0.0.1:8080")
+	t.Setenv("COOKIE_SECURE", "false")
+	for raw, want := range map[string][]string{"": nil, " , ": nil, "tenant-a, tenant-b, ": {"tenant-a", "tenant-b"}, "*": {"*"}} {
+		t.Setenv("AI_TASK_RESUME_TENANTS", raw)
+		c, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(c.Governance.TaskResumeTenants, want) {
+			t.Fatalf("tenants %q, want %q", c.Governance.TaskResumeTenants, want)
+		}
+	}
+}
 
 func TestLocalStorageUsesExistingLegacyDirectory(t *testing.T) {
 	dir := t.TempDir()

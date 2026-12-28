@@ -203,110 +203,15 @@ func ProtocolRoutes(applications []ApplicationV2) []ProtocolRoute {
 }
 
 func ProtocolCapabilityRefs(app ApplicationV3) []CapabilityRef {
-	result := []CapabilityRef{}
-	seen := map[string]bool{}
-	add := func(ref CapabilityRef) {
-		if ref.Name == "" || ref.Version == "" {
-			return
-		}
-		key := ref.Name + "@" + ref.Version
-		if seen[key] {
-			return
-		}
-		seen[key] = true
-		result = append(result, ref)
-	}
-	var visit func(any)
-	visit = func(value any) {
-		switch node := value.(type) {
-		case map[string]any:
-			if capability, ok := node["capability"].(map[string]any); ok {
-				add(CapabilityRef{Name: textValue(capability["name"]), Version: textValue(capability["version"])})
-			}
-			if action, ok := node["action"].(string); ok && action == "invoke" {
-				if name, version, found := strings.Cut(textValue(node["target"]), "@"); found {
-					add(CapabilityRef{Name: name, Version: version})
-				}
-			}
-			for key, child := range node {
-				// Reauthentication is checked with its consuming action by the
-				// protocol validator. It is not an independent page capability.
-				if key == "reauthenticate" && node["action"] == "invoke" {
-					continue
-				}
-				visit(child)
-			}
-		case []any:
-			for _, child := range node {
-				visit(child)
-			}
-		}
-	}
-	raw, err := json.Marshal(app)
-	if err != nil {
-		return result
-	}
-	var document any
-	if json.Unmarshal(raw, &document) != nil {
-		return result
-	}
-	visit(document)
-	return result
+	return protocolCapabilityRefs(app, false)
 }
 
 func ProtocolPageCapabilityRefs(page PageV3) []CapabilityRef {
-	raw, err := json.Marshal(page)
-	if err != nil {
-		return []CapabilityRef{}
-	}
-	var document any
-	if json.Unmarshal(raw, &document) != nil {
-		return []CapabilityRef{}
-	}
-	result := []CapabilityRef{}
-	seen := map[string]bool{}
-	var visit func(any)
-	visit = func(value any) {
-		switch node := value.(type) {
-		case map[string]any:
-			if capability, ok := node["capability"].(map[string]any); ok {
-				ref := CapabilityRef{Name: textValue(capability["name"]), Version: textValue(capability["version"])}
-				key := ref.Name + "@" + ref.Version
-				if ref.Name != "" && ref.Version != "" && !seen[key] {
-					seen[key] = true
-					result = append(result, ref)
-				}
-			}
-			if name, ok := node["capability"].(string); ok {
-				version, _ := node["version"].(string)
-				key := name + "@" + version
-				if name != "" && version != "" && !seen[key] {
-					seen[key] = true
-					result = append(result, CapabilityRef{Name: name, Version: version})
-				}
-			}
-			if action, ok := node["action"].(string); ok && action == "invoke" {
-				if name, version, found := strings.Cut(textValue(node["target"]), "@"); found {
-					key := name + "@" + version
-					if !seen[key] {
-						seen[key] = true
-						result = append(result, CapabilityRef{Name: name, Version: version})
-					}
-				}
-			}
-			for _, child := range node {
-				visit(child)
-			}
-		case []any:
-			for _, child := range node {
-				visit(child)
-			}
-		}
-	}
-	visit(document)
-	return result
+	return protocolCapabilityRefs(page, true)
 }
 
+// Catalog references, candidate authorization and invocation checks must see
+// the same pinned commands, including those in trusted component properties.
 func textValue(value any) string {
 	if text, ok := value.(string); ok {
 		return text

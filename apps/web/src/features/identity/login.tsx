@@ -27,7 +27,9 @@ import { ApiError } from "@/api/client/request";
 import { useAuth } from "./auth";
 import { LoginVerificationDialog } from "./login-verification-dialog";
 import { sessionLandingPath } from "./session-navigation";
-import { BrandMark, ErrorBanner, validationText } from "./shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { validationText } from "@/lib/error-text";
+import { BrandMark } from "@/features/identity/brand-mark";
 import { FederationProviders } from "./federation-providers";
 import { LoginIdentityOptions } from "./login-identity-options";
 import { PasswordRecovery } from "./password-recovery";
@@ -66,7 +68,7 @@ function LoginForm({ application }: { application?: string }) {
     !requested.startsWith("/login") &&
     !requested.startsWith("/sign-in/")
       ? requested
-      : "/";
+      : "/home";
   const { theme, toggle } = useTheme();
   const [visible, setVisible] = useState(false);
   const [help, setHelp] = useState(false);

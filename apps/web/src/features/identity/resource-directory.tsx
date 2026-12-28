@@ -1,20 +1,13 @@
-import { PageControls } from "@/components/shared/page-controls";
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable, CursorControls } from "./cursor-table";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Eye, Power, RefreshCw, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityResourceListOutput } from "@/api/generated/capability-identity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { listIAMResources, setIAMResourceStatus } from "@/lib/capabilities";
-import {
-  DataTable,
-  EditorDialog,
-  ErrorBanner,
-  Loading,
-  RowActions,
-  type AdminColumn,
-} from "./shared";
+import { EditorDialog, RowActions, type AdminColumn } from "./shared";
 import { SecurityConfirm } from "./security-confirm";
 
 type Resource = IdentityResourceListOutput["items"][number];
@@ -31,15 +24,17 @@ export function ResourceDirectory({
   const [details, setDetails] = useState<Resource>();
   const [change, setChange] = useState<Resource>();
   const [reason, setReason] = useState("");
-  const resources = useQuery({
-    queryKey: [...queryKey, search, after],
-    queryFn: ({ signal }) =>
-      listIAMResources(
-        { after: after || undefined, search: search || undefined },
-        signal,
-      ),
-    retry: false,
-  });
+  const resources = useCursorQuery([...queryKey, search, after], (signal) =>
+    listIAMResources(
+      { after: after || undefined, search: search || undefined },
+      signal,
+    ),
+  );
+  if (resources.isError && (details || change)) {
+    setDetails(undefined);
+    setChange(undefined);
+    setReason("");
+  }
   const columns: AdminColumn<Resource & { id: string }>[] = [
     {
       id: "resource",
@@ -109,41 +104,27 @@ export function ResourceDirectory({
         <Button
           type="button"
           variant="outline"
-          onClick={() => void resources.refetch()}
+          disabled={resources.isFetching}
+          onClick={() => void resources.refetch({ cancelRefetch: false })}
         >
           <RefreshCw />
           {t("admin:actions.refresh")}
         </Button>
       </form>
-      {resources.isPending ? (
-        <Loading />
-      ) : resources.error ? (
-        <ErrorBanner error={resources.error} />
-      ) : (
-        <DataTable
-          framed
-          rows={resources.data.data.items.map((row) => ({
-            ...row,
-            id: row.resource,
-          }))}
-          columns={columns}
-          serverPage
-        />
-      )}
-      {(after || resources.data?.data.nextAfter) && (
-        <PageControls
-          first={{
-            label: t("admin:security.workspaceMembers.first"),
-            disabled: !after,
-            onClick: () => setAfter(""),
-          }}
-          next={{
-            label: t("admin:actions.next"),
-            disabled: !resources.data?.data.nextAfter,
-            onClick: () => setAfter(resources.data?.data.nextAfter ?? ""),
-          }}
-        />
-      )}
+      <CursorTable
+        query={resources}
+        rows={resources.data?.data.items.map((row) => ({
+          ...row,
+          id: row.resource,
+        }))}
+        columns={columns}
+      />
+      <CursorControls
+        query={resources}
+        cursor={after}
+        next={resources.data?.data.nextAfter}
+        onChange={setAfter}
+      />
       {details && (
         <EditorDialog
           open

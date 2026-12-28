@@ -633,7 +633,7 @@ func (q *Queries) GovDepartmentPath(ctx context.Context, arg GovDepartmentPathPa
 }
 
 const govDictionary = `-- name: GovDictionary :one
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND id=$2 AND scope_key=ANY($3::text[]) AND (scope_key=$4 OR (revision>0 AND ($5::boolean OR spec->>'Visibility'='shared')))
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND id=$2 AND scope_key=ANY($3::text[]) AND (scope_key=$4 OR (revision>0 AND ($5::boolean OR (CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared')))
 `
 
 type GovDictionaryParams struct {
@@ -747,7 +747,7 @@ func (q *Queries) GovDictionaryItems(ctx context.Context, arg GovDictionaryItems
 }
 
 const govDictionaryList = `-- name: GovDictionaryList :many
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND scope_key=ANY($2::text[]) AND (scope_key=$3 OR (revision>0 AND ($4::boolean OR spec->>'Visibility'='shared'))) ORDER BY code LIMIT 1000
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND scope_key=ANY($2::text[]) AND (scope_key=$3 OR (revision>0 AND ($4::boolean OR (CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared'))) ORDER BY code LIMIT 1000
 `
 
 type GovDictionaryListParams struct {
@@ -765,6 +765,7 @@ type GovDictionaryListRow struct {
 	Revision int64
 }
 
+// Current dictionary specs use JSON tags. Previously published Goa rows use Visibility.
 func (q *Queries) GovDictionaryList(ctx context.Context, arg GovDictionaryListParams) ([]GovDictionaryListRow, error) {
 	rows, err := q.db.Query(ctx, govDictionaryList,
 		arg.TenantID,
@@ -1323,6 +1324,37 @@ func (q *Queries) GovInboxPage(ctx context.Context, arg GovInboxPageParams) ([]G
 	return items, nil
 }
 
+const govInboxUnreadCount = `-- name: GovInboxUnreadCount :one
+SELECT count(*)::bigint FROM (
+ SELECT n.read_at,n.payload FROM gov_notifications n WHERE n.tenant_id=$1 AND n.recipient_id=$2 AND (n.department_id = $3::bigint
+    OR (n.department_id IS NULL AND $4::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))
+AND (COALESCE(n.payload->>'event','') <> 'requested' OR $5::boolean) ORDER BY n.id DESC LIMIT 500
+) AS inbox WHERE inbox.read_at IS NULL AND inbox.payload->'inApp'='true'::jsonb
+`
+
+type GovInboxUnreadCountParams struct {
+	TenantID     string
+	RecipientID  int64
+	DepartmentID int64
+	TenantBase   bool
+	CanReview    bool
+}
+
+// Count the same window as GovInbox. The in-app and unread filters are
+// applied after LIMIT, just as they are for the recipient's message list.
+func (q *Queries) GovInboxUnreadCount(ctx context.Context, arg GovInboxUnreadCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, govInboxUnreadCount,
+		arg.TenantID,
+		arg.RecipientID,
+		arg.DepartmentID,
+		arg.TenantBase,
+		arg.CanReview,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const govItemOverrides = `-- name: GovItemOverrides :many
 SELECT item_id,scope_key,spec FROM gov_dictionary_overrides WHERE tenant_id=$1 AND dictionary_id=$2 AND scope_key=ANY($3::text[]) ORDER BY scope_key,item_id
 `
@@ -1700,7 +1732,7 @@ func (q *Queries) GovRevision(ctx context.Context, arg GovRevisionParams) (int64
 }
 
 const govRuntimeDictionary = `-- name: GovRuntimeDictionary :one
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND code=$2 AND scope_key=ANY($3::text[]) AND revision>0 AND (spec->>'Visibility'='shared' OR $4::boolean OR scope_key=ANY($5::text[]))
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND code=$2 AND scope_key=ANY($3::text[]) AND revision>0 AND ((CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared' OR $4::boolean OR scope_key=ANY($5::text[]))
 `
 
 type GovRuntimeDictionaryParams struct {

@@ -1,7 +1,8 @@
 import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { ApiError } from "@/api/client/request";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
@@ -47,6 +48,7 @@ vi.mock("@/features/identity/auth", () => ({
       "identity.role.preview",
       "identity.roleGrant.create",
       "identity.role.update",
+      "identity.role.delete",
       "access:manage",
     ].filter((permission) => !api.missingPermissions.has(permission)),
   }),
@@ -171,14 +173,13 @@ const account = {
   isAdmin: false,
 };
 
-function mount(path: string) {
+function mount(
+  path: string,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <I18nextProvider i18n={i18n}>
-      <QueryClientProvider
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      >
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
           <DynamicApplicationRoute />
         </MemoryRouter>
@@ -311,13 +312,54 @@ it("opens role assignment from the signed-in account's row menu", async () => {
   );
   mount("/accounts");
   const table = within(await screen.findByRole("table"));
-  await user.click(table.getByRole("button", { name: "Actions" }));
+  await user.click(await table.findByRole("button", { name: "Actions" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Assign role" }),
   );
   expect(
     await screen.findByRole("dialog", { name: "Assign role" }),
   ).toBeVisible();
+});
+
+it("retains the pinned account deletion and key across a network retry", async () => {
+  const user = userEvent.setup();
+  const definition = applications.find((item) => item.id === "accounts")!;
+  api.application.mockResolvedValue(definition);
+  const read = api.read.getMockImplementation()!;
+  api.read.mockImplementation(async (name, input) => {
+    const result = await read(name, input);
+    return name === "identity.accounts.admin.read"
+      ? { ...result, items: [{ ...account, id: 8 }] }
+      : result;
+  });
+  api.execute.mockRejectedValueOnce(new ApiError("request_network_failure", 0));
+  mount("/accounts");
+  async function remove() {
+    await user.click(await screen.findByRole("button", { name: "Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+  }
+  await remove();
+  expect(await screen.findByRole("alert")).toBeVisible();
+  await user.keyboard("{Escape}");
+  await remove();
+  expect(
+    await screen.findByText(i18n.t("admin:feedback.deleted")),
+  ).toBeVisible();
+  expect(api.execute).toHaveBeenCalledTimes(2);
+  expect(api.execute.mock.calls[1]).toEqual(api.execute.mock.calls[0]);
+  expect(api.execute).toHaveBeenCalledWith(
+    "identity.account.delete",
+    "1.0.0",
+    { id: 8 },
+    expect.any(String),
+    expect.any(String),
+    expect.objectContaining({
+      applicationId: "accounts",
+      pageId: definition.protocol!.pages[0].id,
+      applicationVersion: definition.applicationVersion,
+    }),
+  );
 });
 
 it("assigns a second role from the account row and refreshes the role column", async () => {
@@ -328,7 +370,9 @@ it("assigns a second role from the account row and refreshes the role column", a
   api.read.mockImplementation((name, input) =>
     name === "identity.accounts.admin.read"
       ? Promise.resolve({
-          items: [member],
+          // Each server read returns an independent snapshot. Mutating the
+          // fixture below must not also change the cached response.
+          items: [structuredClone(member)],
           roles: [adminRole, extra],
           departments: [],
           organizations: [],
@@ -346,7 +390,7 @@ it("assigns a second role from the account row and refreshes the role column", a
   mount("/accounts");
   const table = within(await screen.findByRole("table"));
   expect(await table.findByText(adminRole.name)).toBeVisible();
-  await user.click(table.getByRole("button", { name: "Actions" }));
+  await user.click(await table.findByRole("button", { name: "Actions" }));
   await user.click(
     await screen.findByRole("menuitem", { name: "Assign role" }),
   );
@@ -375,6 +419,11 @@ it("assigns a second role from the account row and refreshes the role column", a
   );
   expect(await table.findByText(extra.name)).toBeVisible();
   expect(table.getByText(adminRole.name)).toBeVisible();
+  expect(
+    api.read.mock.calls.filter(
+      ([name]) => name === "identity.accounts.admin.read",
+    ),
+  ).toHaveLength(2);
 });
 
 it("hides the role assignment control when the operator lacks its permission", async () => {
@@ -385,7 +434,7 @@ it("hides the role assignment control when the operator lacks its permission", a
   );
   mount("/accounts");
   const table = within(await screen.findByRole("table"));
-  await user.click(table.getByRole("button", { name: "Actions" }));
+  await user.click(await table.findByRole("button", { name: "Actions" }));
   expect(
     screen.queryByRole("menuitem", { name: "Assign role" }),
   ).not.toBeInTheDocument();
@@ -586,6 +635,92 @@ it("renders the V3 permissions role gallery and detail tabs", async () => {
   mount("/permissions?type=roles");
   expect(await screen.findByText("Administrator")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Roles/i })).toBeInTheDocument();
+});
+
+async function expireDefinition(client: QueryClient) {
+  api.application.mockRejectedValueOnce(new ApiError("unavailable", 503));
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ["runtime-definition"] });
+  });
+  await screen.findByText(i18n.t("runtime:definitionExpired"));
+}
+
+it.each(["grid", "list"])(
+  "revokes an open %s deletion when the role page becomes read-only",
+  async (view) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+    api.application.mockResolvedValue(
+      applications.find((item) => item.id === "permissions"),
+    );
+    mount("/permissions?type=roles", client);
+    await screen.findByText("Administrator");
+    if (view === "list")
+      await user.click(screen.getByRole("button", { name: "List view" }));
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByRole("button", { name: "Delete" })).toBeEnabled();
+    await expireDefinition(client);
+    expect(screen.getByText("Administrator")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Actions" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: i18n.t("admin:roles.create") }),
+    ).toBeNull();
+    expect(api.execute).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps the role matrix visible but blocks edits after a failed refresh", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  api.application.mockResolvedValue(
+    applications.find((item) => item.id === "permissions"),
+  );
+  mount("/permissions?type=role&id=4", client);
+  expect(
+    await screen.findByRole("button", { name: "Save changes" }),
+  ).toBeEnabled();
+  await expireDefinition(client);
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  expect(
+    screen.getByRole("checkbox", { name: "Accounts · Read" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  expect(api.previewRole).not.toHaveBeenCalled();
+  expect(api.execute).not.toHaveBeenCalled();
+});
+
+it("pins role deletion to the loaded page and does not claim a pending approval succeeded", async () => {
+  const user = userEvent.setup();
+  const definition = applications.find((item) => item.id === "permissions")!;
+  api.application.mockResolvedValue(definition);
+  api.execute.mockResolvedValueOnce({ status: "awaiting_approval" });
+  mount("/permissions?type=roles");
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  await user.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(
+    await screen.findByText(i18n.t("runtime:approvalPrefix")),
+  ).toBeVisible();
+  expect(screen.queryByText(i18n.t("admin:feedback.deleted"))).toBeNull();
+  expect(api.execute).toHaveBeenCalledWith(
+    "identity.role.delete",
+    "1.0.0",
+    { id: role.id },
+    expect.any(String),
+    expect.any(String),
+    expect.objectContaining({
+      applicationId: "permissions",
+      pageId: "permissions.console",
+      metadataVersion: definition.metadataVersion,
+      applicationVersion: definition.applicationVersion,
+      definitionDigest: definition.definitionDigest,
+      installationRevision: definition.installationRevision ?? 1,
+    }),
+  );
 });
 
 it("opens AI column settings in the roles list and generates without a parent record", async () => {

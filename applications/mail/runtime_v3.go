@@ -66,7 +66,7 @@ func navigation(active string) ar.Node {
 		{mailboxPageID, "/mail/mailboxes", "mail:mailboxes", "settings", "mail.mailbox.list"},
 	}
 	compose := pageLink(composePageID+"-link", "/mail/compose", "mail:compose.title", "pencil", "default", false)
-	canCompose := ar.Condition("and", permission("mail.message.send"), permission("mail.mailbox.update"))
+	canCompose := permission("mail.message.send")
 	component(compose).Visible = &canCompose
 	children := []ar.Node{compose}
 	for _, link := range links {
@@ -88,9 +88,14 @@ func navigation(active string) ar.Node {
 }
 
 func pageLink(id, route, label, icon, variant string, current bool) ar.Node {
+	href := ar.Literal(strconv.Quote(route))
+	if route == "/mail" || route == "/mail/sent" || route == "/mail/compose" || route == "/mail/deliveries" {
+		selected := ar.Path("query.mailboxId")
+		href = ar.Condition("if", ar.Condition("exists", selected), ar.Condition("concat", href, ar.Literal(`"?mailboxId="`), ar.Condition("encode", selected)), href)
+	}
 	return node(id, "button", "", props{"action": props{
 		"id": id, "labelKey": label, "icon": icon, "variant": variant, "current": current,
-		"href": ar.Literal(strconv.Quote(route)),
+		"href": href,
 	}})
 }
 
@@ -106,10 +111,10 @@ func mailLayout(id string, layoutProps ar.LayoutProps, children ...ar.Node) ar.N
 
 func page(id, route, title, grant string, data []ar.DataSpec, children ...ar.Node) ar.PageV3 {
 	return ar.PageV3{
-		SchemaVersion: "3.0", ID: id, Route: route, TitleKey: title,
+		SchemaVersion: "3.0", LayoutVersion: ar.CurrentLayoutVersion, ID: id, Route: route, TitleKey: title,
 		SubtitleKey: "mail:description", Permission: grant,
 		Root: ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
-			ID: id + "-root", Kind: "stack", Props: ar.LayoutProps{Gap: "14px", Width: "full"}, Data: data,
+			ID: id + "-root", Kind: "stack", Props: ar.LayoutProps{Gap: "12px", Width: "full"}, Data: data,
 			Children: children,
 		}},
 	}
@@ -130,12 +135,12 @@ func messagesPage(id, route, title, source string) ar.PageV3 {
 	}
 	content := mailLayout("mail-folder-content", ar.LayoutProps{
 		Gap: "12px", ColumnSpan: new(12), Responsive: map[string]ar.LayoutProps{"lg": {ColumnSpan: new(20)}},
-	}, mailHeading(title), node("mail-messages", "mail-message-list", "$messages", props{"folder": folder}, events...))
+	}, mailHeading(title), mailboxSwitcher(folder), node("mail-messages", "mail-message-list", "$messages", props{"folder": folder}, events...))
 	workspace := mailLayout("mail-folder-workspace", ar.LayoutProps{
 		GridColumns: new(12), Gap: "16px", Align: "start",
 		Responsive: map[string]ar.LayoutProps{"lg": {GridColumns: new(24)}},
 	}, navigation(id), content)
-	return page(id, route, title, "mail.message.list", []ar.DataSpec{{ID: "messages", Provider: source}}, workspace)
+	return page(id, route, title, "mail.message.list", []ar.DataSpec{{ID: "messages", Provider: source}, {ID: "_mailboxes", Provider: "mail.mailboxes"}}, workspace)
 }
 
 var messageTextConditions = []string{"eq", "ne", "contains", "notContains"}
@@ -148,9 +153,13 @@ func mailStatusFilter(label, prefix string, statuses []string) ar.ListFilterFiel
 	return ar.ListFilterField{Key: "status", LabelKey: label, ValueType: "enum", Conditions: []string{"eq", "ne"}, DefaultCondition: "eq", DefaultVisible: true, Options: options}
 }
 
+func mailboxSwitcher(folder string) ar.Node {
+	return node("mail-switcher", "mail-mailbox-switcher", "$_mailboxes", props{"folder": folder})
+}
+
 func RuntimeApplication() ar.ApplicationV2 {
-	inbox := provider("mail.inbox", "mail.message.list", ar.Const("folder", `"inbox"`), ar.Bind("page", "query.page"), ar.Bind("pageSize", "query.pageSize"))
-	sent := provider("mail.sent", "mail.message.list", ar.Const("folder", `"sent"`), ar.Bind("page", "query.page"), ar.Bind("pageSize", "query.pageSize"))
+	inbox := provider("mail.inbox", "mail.message.list", ar.Const("folder", `"inbox"`), ar.Bind("mailboxId", "query.mailboxId"), ar.Bind("page", "query.page"), ar.Bind("pageSize", "query.pageSize"))
+	sent := provider("mail.sent", "mail.message.list", ar.Const("folder", `"sent"`), ar.Bind("mailboxId", "query.mailboxId"), ar.Bind("page", "query.page"), ar.Bind("pageSize", "query.pageSize"))
 	inbox.Pagination, inbox.PageSize = "server", 50
 	sent.Pagination, sent.PageSize = "server", 50
 	fields := []ar.ListFilterField{
@@ -158,12 +167,12 @@ func RuntimeApplication() ar.ApplicationV2 {
 		{Key: "read", LabelKey: "mail:message.status", ValueType: "boolean", Conditions: []string{"eq", "ne"}, DefaultCondition: "eq"},
 	}
 	inbox.Filters, sent.Filters = fields, fields
-	deliveries := provider("mail.deliveries", "mail.delivery.list")
+	deliveries := provider("mail.deliveries", "mail.delivery.list", ar.Bind("mailboxId", "query.mailboxId"))
 	deliveries.Filters = []ar.ListFilterField{
 		{Key: "subject", LabelKey: "mail:deliveries.subject", ValueType: "string", Conditions: messageTextConditions, DefaultCondition: "contains"},
 		mailStatusFilter("mail:deliveries.statusLabel", "mail:deliveries.status.", deliveryStatuses),
 	}
-	mailboxes := provider("mail.mailboxes", "mail.mailbox.list")
+	mailboxes := provider("mail.mailboxes", "mail.mailbox.options")
 	managedMailboxes := provider("mail.managed-mailboxes", "mail.mailbox.list")
 	managedMailboxes.Filters = []ar.ListFilterField{
 		{Key: "name", LabelKey: "mail:mailbox.name", ValueType: "string", Conditions: messageTextConditions, DefaultCondition: "contains"},
@@ -174,13 +183,13 @@ func RuntimeApplication() ar.ApplicationV2 {
 	unread.KeyField = "count"
 
 	protocol := &ar.ApplicationV3{
-		SchemaVersion: "3.0", ID: "mail", Version: "1.0.16", Source: "builtin:mail",
-		RuntimeCompatibility: "3.0", LabelKey: "mail:heading", Permission: "mail.message.list", Route: "/mail",
+		SchemaVersion: "3.0", ID: "mail", Version: "1.0.18", Source: "builtin:mail",
+		RuntimeCompatibility: "3.0", LabelKey: "mail:heading", Permission: ar.AuthenticatedPermission, Route: "/mail",
 		Pages: []ar.PageV3{
 			messagesPage(inboxPageID, "/mail", "mail:inbox", inbox.ID),
 			messagesPage(sentPageID, "/mail/sent", "mail:sent", sent.ID),
 			page(composePageID, "/mail/compose", "mail:compose.title", "mail.message.send", []ar.DataSpec{{ID: "mailboxes", Provider: mailboxes.ID}},
-				mailLayout("mail-compose-workspace", ar.LayoutProps{Width: "reading", Gap: "14px", ClassName: "w-full mx-auto"}, mailHeading("mail:compose.title"),
+				mailLayout("mail-compose-workspace", ar.LayoutProps{Width: "reading", Gap: "12px"}, mailHeading("mail:compose.title"),
 					node("mail-compose-form", "mail-compose-form", "$mailboxes", props{}, invoke("suggest-draft", draftSuggestionCapability, object(ar.Bind("sourceText", "event.sourceText"), ar.Bind("locale", "event.locale"), ar.Bind("includeSubject", "event.includeSubject"), ar.Bind("includeTo", "event.includeTo"), ar.Bind("includeCc", "event.includeCc"))),
 						invoke("submit", "mail.message.send", ar.Expression{}),
 						navigate("sent", sentPageID, ar.Expression{})))),
@@ -189,13 +198,16 @@ func RuntimeApplication() ar.ApplicationV2 {
 			messageDetailPage(detail.ID, mailboxes.ID),
 		},
 		Providers: []ar.Provider{inbox, sent, detail, deliveries, mailboxes, managedMailboxes, unread},
-		Navigation: []ar.Navigation{{
-			PageID: inboxPageID, LabelKey: "mail:heading", Icon: "mail",
-			Badge: &ar.NavigationBadge{
-				Provider: unread.ID, Field: "count", LabelKey: "mail:unreadCount",
-				RefreshAfter: []string{"mail.message.flag.update"},
+		Navigation: []ar.Navigation{
+			{
+				PageID: inboxPageID, LabelKey: "mail:heading", Icon: "mail",
+				Badge: &ar.NavigationBadge{
+					Provider: unread.ID, Field: "count", LabelKey: "mail:unreadCount",
+					RefreshAfter: []string{"mail.message.flag.update"},
+				},
 			},
-		}},
+			{PageID: composePageID, LabelKey: "mail:compose.title", Icon: "mail"},
+		},
 	}
 	return ar.ApplicationV2{
 		Protocol: protocol, SchemaVersion: "3.0", ID: protocol.ID, Version: protocol.Version,

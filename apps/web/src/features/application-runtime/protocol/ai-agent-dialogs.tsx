@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAiKey } from "@/features/ai/shared";
@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AgentToolScope, type ToolScope } from "./ai-agent-tool-picker";
+import { AgentTeamEditor, AgentTeamDetails } from "./ai-agent-team";
+import { teamInput, useAgentTeam } from "./ai-agent-team-form";
 import { Choice, SaveForm } from "./ai-model-settings-controls";
 
 type Agent = NonNullable<AiConfigReadOutput["agents"]>[number];
@@ -25,12 +27,14 @@ type Agent = NonNullable<AiConfigReadOutput["agents"]>[number];
 export function AgentPublishForm({
   agent,
   workspace,
+  agents,
   models,
   publish,
   close,
 }: {
   agent?: Agent;
   workspace: AiConfigReadOutput;
+  agents: Agent[];
   models: { id: string; label: string }[];
   publish: (
     input: Omit<AiConfigAgentPublishInput, "baseRevision">,
@@ -56,6 +60,7 @@ export function AgentPublishForm({
     agent?.allTools ? "all" : agent?.tools.length ? "selected" : "none",
   );
   const [error, setError] = useState<string | ApiError>();
+  const team = useAgentTeam(agent);
 
   const draft: Omit<AiConfigAgentPublishInput, "baseRevision"> = {
     ...(agent ? { id: agent.id } : {}),
@@ -77,8 +82,13 @@ export function AgentPublishForm({
       setError("chooseRequired");
       return false;
     }
+    const assignment = teamInput(team.getValues());
+    if (typeof assignment === "string") {
+      setError(assignment);
+      return false;
+    }
     setError(undefined);
-    const result = await publish(draft, (code, cause) =>
+    const result = await publish({ ...draft, ...assignment }, (code, cause) =>
       setError(
         code === "conflict" && !cause?.issue
           ? "conflict"
@@ -173,6 +183,12 @@ export function AgentPublishForm({
           onChange={(e) => setMaxIterations(e.target.value)}
         />
       </div>
+      <AgentTeamEditor
+        form={team}
+        agents={agents}
+        owner={agent?.id}
+        tools={mode === "selected" ? tools : []}
+      />
       <AgentChangePreview before={agent} after={draft} workspace={workspace} />
       {error && (
         <Alert variant="destructive">
@@ -185,10 +201,12 @@ export function AgentPublishForm({
 
 export function AgentVersionDetails({
   history,
+  agents,
   modelLabel,
   canReadUsage,
 }: {
   history: Agent[];
+  agents: Agent[];
   modelLabel: (profile: string) => string;
   canReadUsage: boolean;
 }) {
@@ -250,6 +268,9 @@ export function AgentVersionDetails({
           </dd>
         </div>
       </dl>
+      {version.collaboration && (
+        <AgentTeamDetails agent={version} agents={agents} />
+      )}
       <AgentToolScope
         mode={
           version.allTools ? "all" : version.tools.length ? "selected" : "none"

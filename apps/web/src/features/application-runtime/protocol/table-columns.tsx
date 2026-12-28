@@ -37,7 +37,8 @@ import {
 } from "@/features/identity/shared";
 import { runtimeExecute, runtimeRead, runtimeSave } from "@/lib/capabilities";
 import { ChoiceSelect } from "@/components/shared/choice-select";
-import { ProtocolRuntimeContext } from "./protocol-page";
+import { useWorkspaceActive } from "../workspace";
+import { ProtocolRuntimeContext } from "./runtime-context";
 import { BindingScope, ComponentDataRef } from "./layout-renderer";
 import { observeAIResult } from "./ai-feedback";
 import { tableColumnFormula } from "./table-column-formula";
@@ -174,7 +175,7 @@ export function useRuntimeTableColumns({
       : undefined;
   const query = useQuery({
     queryKey: ["runtime-table-columns", context?.identity, input],
-    enabled: Boolean(input) && !readOnly,
+    enabled: useWorkspaceActive() && Boolean(input) && !readOnly,
     queryFn: async ({ signal }) =>
       tableColumnSnapshot(
         await runtimeRead(capability + "read", { ...input }, signal),
@@ -245,7 +246,7 @@ export function useRuntimeTableColumns({
     revision: number,
     fromHeader = false,
   ) {
-    if (!input || !canGenerate || source?.placeholder) return;
+    if (!input || !canGenerate || source?.pending) return;
     const entries = rows.map((row) => {
       const { key, signature } = cellIdentity(column, row, revision);
       return {
@@ -416,7 +417,7 @@ export function useRuntimeTableColumns({
                       disabled={
                         loading ||
                         refreshing ||
-                        source?.placeholder ||
+                        source?.pending ||
                         targets.length === 0 ||
                         targets.length > selectionLimit
                       }
@@ -488,7 +489,7 @@ export function useRuntimeTableColumns({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  disabled={refreshing || source?.placeholder}
+                  disabled={refreshing || source?.pending}
                   aria-label={t("columns.generateCell", {
                     action: label,
                     column: column.name,

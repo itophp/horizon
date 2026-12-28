@@ -12,7 +12,13 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { Mail } from "lucide-react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+} from "react-router";
 import { useState, type ReactElement } from "react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { i18n } from "@/i18n";
@@ -20,7 +26,8 @@ import { ApiError } from "@/api/client/request";
 import { ConsoleMenuLink } from "@/features/identity/console-menu-link";
 import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 import { DynamicApplicationRoute } from "../route";
-import { EmailHtml } from "./email-html";
+import { WorkspaceHost } from "../workspace";
+import { EmailHtml } from "@/components/shared/mail/email-html";
 import { ProtocolPage } from "./protocol-page";
 
 const api = vi.hoisted(() => {
@@ -33,11 +40,14 @@ const api = vi.hoisted(() => {
   ];
   const mailSend = [
     "mail.message.send",
+    "mail.attachment.upload",
+    "file.upload",
     "mail.delivery.retry",
     "mail.delivery.cancel",
   ];
   const mailConfigure = [
     "mail.mailbox.list",
+    "mail.mailbox.onboard",
     "mail.mailbox.update",
     "mail.mailbox.credential.replace",
     "mail.mailbox.connection.test",
@@ -72,7 +82,7 @@ vi.mock("@/lib/capabilities", async (original) => ({
   runtimeApplication: async () => mailDefinition,
   runtimeRead: api.read,
   runtimeExecute: api.execute,
-  filesUpload: api.upload,
+  mailAttachmentUpload: api.upload,
 }));
 
 const mailDefinition = (
@@ -113,6 +123,35 @@ const mailbox = {
     },
   ],
 };
+const sender = {
+  id: mailbox.id,
+  name: mailbox.name,
+  emailAddress: mailbox.emailAddress,
+  defaultSend: true,
+  status: "active",
+  shared: false,
+  canSend: true,
+  canRead: true,
+  canDownload: true,
+  canReadSent: true,
+};
+const sharedBox = {
+  ...mailbox,
+  id: 9,
+  name: "People",
+  emailAddress: "hr@example.test",
+  mode: "both",
+  defaultSend: false,
+};
+const sharedOption = {
+  ...sender,
+  id: 9,
+  name: sharedBox.name,
+  emailAddress: sharedBox.emailAddress,
+  defaultSend: false,
+  shared: true,
+  canDownload: false,
+};
 const delivery = {
   id: 12,
   mailboxId: 8,
@@ -146,6 +185,8 @@ beforeEach(() => {
       if (name === "navigation.menu.read")
         return runtimeNavigationFixture([mailDefinition]);
       if (name === "mail.mailbox.list") return { items: [mailbox] };
+      if (name === "mail.mailbox.options")
+        return { items: [sender, sharedOption] };
       if (name === "mail.delivery.list") return { items: [delivery] };
       if (name === "mail.message.unread.count") {
         if (api.unreadError) throw new Error("Unread count unavailable");
@@ -222,7 +263,7 @@ function mailMenu() {
     <ConsoleMenuLink
       link={{
         to: "/mail",
-        label: "Mail",
+        label: "Personal mail",
         icon: Mail,
         menuKey: "mail/mail.inbox",
         badgeSource: {
@@ -267,14 +308,19 @@ it("shows the count when collapsed and refreshes after the mail read action", as
   );
   expect(await screen.findByText("99+")).toBeVisible();
   expect(
-    screen.getByRole("link", { name: "Mail" }),
+    screen.getByRole("link", { name: "Personal mail" }),
   ).toHaveAccessibleDescription("102 unread emails");
   await user.click(
     await screen.findByRole("button", { name: message.subject }),
   );
   expect(await screen.findByText("98")).toBeVisible();
+  // The inbox and the detail each load sender options once. Marking a
+  // message as read changes neither set of options.
   expect(
-    screen.getByRole("link", { name: "Mail" }),
+    api.read.mock.calls.filter(([name]) => name === "mail.mailbox.options"),
+  ).toHaveLength(2);
+  expect(
+    screen.getByRole("link", { name: "Personal mail" }),
   ).toHaveAccessibleDescription("98 unread emails");
 });
 
@@ -303,7 +349,7 @@ it("hides a failed count and clears the previous count on identity change", asyn
   await userEvent.click(screen.getByRole("button", { name: "Switch account" }));
   expect(screen.queryByText("5")).toBeNull();
   await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
-  expect(screen.getByRole("link", { name: "Mail" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Personal mail" })).toHaveAttribute(
     "href",
     "/mail",
   );
@@ -311,7 +357,7 @@ it("hides a failed count and clears the previous count on identity change", asyn
 
 it("leaves the mail link available without polling an unauthorized badge", () => {
   view(mailMenu());
-  const link = screen.getByRole("link", { name: "Mail" });
+  const link = screen.getByRole("link", { name: "Personal mail" });
   expect(link).toBeVisible();
   expect(link.querySelector(".console-nav-external")).toBeNull();
   expect(api.read).not.toHaveBeenCalled();
@@ -475,6 +521,7 @@ it("puts paging beside the recommendation action and updates the range", async (
   const user = userEvent.setup();
   api.read
     .mockResolvedValueOnce({ items: [message], total: 2, page: 1, pageSize: 1 })
+    .mockResolvedValueOnce({ items: [sender, sharedOption] })
     .mockResolvedValueOnce({
       items: [{ ...message, id: 21 }],
       total: 2,
@@ -871,6 +918,120 @@ it("displays a retryable Runtime Provider error", async () => {
   expect(await screen.findByText(mailbox.emailAddress)).toBeVisible();
 });
 
+function enterMessageBody() {
+  const editor = screen.getByRole("textbox", { name: "Message body" });
+  const lexical = getNearestEditorFromDOMNode(editor);
+  if (!lexical) throw new Error("Missing mounted HTML editor");
+  act(() =>
+    lexical.update(
+      () => {
+        $getRoot().selectEnd();
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection))
+          throw new Error("Missing editor selection");
+        selection.insertText("Good morning");
+      },
+      { discrete: true },
+    ),
+  );
+}
+
+it.each([sender, sharedOption])(
+  "refreshes cached sent and delivery lists after sending from $emailAddress",
+  async (box) => {
+    const user = userEvent.setup();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const suffix = box.shared ? "?mailboxId=" + box.id : "";
+    const router = createMemoryRouter(
+      [
+        {
+          element: <WorkspaceHost />,
+          children: [{ path: "*", element: <DynamicApplicationRoute /> }],
+        },
+      ],
+      { initialEntries: ["/mail/sent" + suffix] },
+    );
+    onTestFinished(() => {
+      router.dispose();
+      client.clear();
+    });
+    const baseRead = api.read.getMockImplementation()!;
+    const reads = (name: string) =>
+      api.read.mock.calls.filter(([target]) => name === target).length;
+    api.read.mockImplementation(
+      (name: string, input: Record<string, unknown>, ...rest: unknown[]) => {
+        const sent = api.execute.mock.calls.some(
+          ([target]) => target === "mail.message.send",
+        );
+        if (name === "mail.message.list" && input.folder === "sent") {
+          return {
+            items: [
+              {
+                ...message,
+                mailboxId: box.id,
+                folder: "sent",
+                direction: "outbound",
+                subject: sent ? "New test message" : "Old test message",
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 50,
+          };
+        }
+        if (name === "mail.delivery.list")
+          return {
+            items: [
+              {
+                ...delivery,
+                mailboxId: box.id,
+                subject: sent ? "New delivery" : "Old delivery",
+              },
+            ],
+          };
+        return baseRead(name, input, ...rest);
+      },
+    );
+    render(
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={client}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    await screen.findByText("Old test message");
+    const go = (path: string) =>
+      act(async () => {
+        await router.navigate(path + suffix);
+      });
+    await go("/mail/deliveries");
+    await screen.findByText("Old delivery");
+    await go("/mail/compose");
+    expect(
+      await screen.findByRole("combobox", { name: "From" }),
+    ).toHaveTextContent(box.emailAddress);
+    await user.type(screen.getByLabelText("To"), "alex@example.test");
+    await user.type(screen.getByLabelText("Subject"), "New test message");
+    enterMessageBody();
+    const mailboxReads = reads("mail.mailbox.options");
+    await user.click(screen.getByRole("button", { name: "Send email" }));
+    expect(
+      await screen.findByRole("button", { name: "New test message" }),
+    ).toBeVisible();
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      "/mail/sent" + suffix,
+    );
+    expect(reads("mail.message.list")).toBe(2);
+    expect(reads("mail.delivery.list")).toBe(1);
+    await go("/mail/deliveries");
+    expect(await screen.findByText("New delivery")).toBeVisible();
+    expect(reads("mail.delivery.list")).toBe(2);
+    expect(reads("mail.mailbox.options")).toBe(mailboxReads);
+  },
+);
+
 it("uploads a private attachment and submits its ID through the Runtime action", async () => {
   const rangeGeometry = Object.getOwnPropertyDescriptor(
     Range.prototype,
@@ -927,7 +1088,8 @@ it("uploads a private attachment and submits its ID through the Runtime action",
   expect(api.upload).toHaveBeenCalledWith(
     expect.objectContaining({
       name: "evidence.txt",
-      purpose: "mail_attachment",
+      mailboxId: mailbox.id,
+      content: "ZXZpZGVuY2U=",
     }),
   );
   await waitFor(() =>
@@ -987,6 +1149,9 @@ it("uses the AI form to fill the subject and rich-text draft for manual sending"
   expect(screen.getByLabelText("Cc")).toHaveValue(
     "reviewer@example.test, lead@example.test",
   );
+  expect(
+    api.read.mock.calls.filter(([name]) => name === "mail.mailbox.options"),
+  ).toHaveLength(1);
   await user.click(screen.getByRole("button", { name: "Send email" }));
   await waitFor(() =>
     invoked(
@@ -1163,3 +1328,150 @@ it.each([
     );
   },
 );
+
+it("scopes mail and compose to the selected business mailbox without granting configuration", async () => {
+  const user = userEvent.setup();
+  api.permissions = [...api.mailRead, "mail.message.send"];
+  open("/mail");
+  expect(await screen.findByRole("link", { name: "Compose" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Business mailboxes" })).toBeNull();
+  const picker = await screen.findByRole("combobox", {
+    name: "Switch mailbox",
+  });
+  await chooseOption(user, picker, /Business · People/);
+  await waitFor(() =>
+    expect(api.read).toHaveBeenCalledWith(
+      "mail.message.list",
+      expect.objectContaining({ folder: "inbox", mailboxId: 9 }),
+      expect.anything(),
+      "1.0.0",
+    ),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Find emails worth reading" }),
+  ).toBeNull();
+  expect(screen.getByRole("link", { name: "Delivery queue" })).toHaveAttribute(
+    "href",
+    "/mail/deliveries?mailboxId=9",
+  );
+  await user.click(screen.getByRole("link", { name: "Compose" }));
+  expect(
+    await screen.findByRole("combobox", { name: "From" }),
+  ).toHaveTextContent("hr@example.test");
+  expect(screen.queryByRole("button", { name: "Draft with AI" })).toBeNull();
+  expect(api.read.mock.calls.map(([name]) => name)).not.toContain(
+    "mail.mailbox.list",
+  );
+});
+
+it("keeps a shared reply on its original sender and withholds AI and unauthorized attachment actions", async () => {
+  const user = userEvent.setup();
+  api.permissions = [
+    ...api.mailRead,
+    "mail.message.send",
+    "mail.attachment.read",
+  ];
+  const sharedMessage = {
+    ...message,
+    mailboxId: 9,
+    read: true,
+    shared: true,
+    canSend: true,
+    canDownload: false,
+    bodyText: "Application",
+    recipients: [
+      { kind: "to", address: sharedBox.emailAddress, displayName: "HR" },
+    ],
+    attachments: [
+      {
+        id: 12,
+        fileId: 55,
+        filename: "resume.pdf",
+        mime: "application/pdf",
+        size: 28,
+        disposition: "attachment",
+      },
+    ],
+  };
+  api.read.mockImplementation(async (name: string) => {
+    if (name === "mail.message.get") return sharedMessage;
+    if (name === "mail.mailbox.options")
+      return { items: [sender, sharedOption] };
+    throw new Error("Unexpected Provider");
+  });
+  open("/mail/20");
+  expect(await screen.findByText("resume.pdf")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "resume.pdf" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Analyze email" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Translate with AI" }),
+  ).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Reply" }));
+  const field = await screen.findByRole("combobox", { name: "From" });
+  expect(field).toHaveTextContent("hr@example.test");
+  expect(field).toBeDisabled();
+  expect(
+    api.read.mock.calls.filter(([name]) => name === "mail.message.get"),
+  ).toHaveLength(2);
+  expect(screen.getByLabelText("To")).toHaveValue(message.from);
+  expect(screen.queryByRole("button", { name: "Draft with AI" })).toBeNull();
+});
+
+it("does not substitute the personal default for a revoked business sender", async () => {
+  api.permissions = ["mail.message.send"];
+  api.read.mockResolvedValueOnce({ items: [sender] });
+  open("/mail/compose?mailboxId=9");
+  expect(
+    await screen.findByRole("combobox", { name: "From" }),
+  ).toHaveTextContent("Mailbox unavailable");
+  expect(screen.getByRole("button", { name: "Send email" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Draft with AI" })).toBeNull();
+});
+
+it("queues a business email for senders without read or configuration permissions", async () => {
+  const user = userEvent.setup();
+  api.permissions = ["mail.message.send"];
+  open("/mail/compose?mailboxId=9");
+  await user.type(await screen.findByLabelText("To"), "alex@example.test");
+  await user.type(screen.getByLabelText("Subject"), "Welcome");
+  enterMessageBody();
+  await user.click(screen.getByRole("button", { name: "Send email" }));
+  expect(
+    await screen.findByText("Your email is queued for delivery."),
+  ).toBeVisible();
+  invoked(
+    "mail.message.send",
+    expect.objectContaining({ mailboxId: 9, subject: "Welcome" }),
+  );
+  expect(api.read.mock.calls.map(([name]) => name)).not.toContain(
+    "mail.message.list",
+  );
+  await user.click(screen.getByRole("button", { name: "Compose" }));
+  expect(await screen.findByLabelText("To")).toHaveValue("");
+});
+
+it("keeps personal mail and standalone compose without business administration", async () => {
+  api.permissions = ["mail.message.send"];
+  expect(application.navigation?.map((item) => item.pageId)).toEqual([
+    "mail.inbox",
+    "mail.compose-page",
+  ]);
+  expect(application.pages.some((page) => page.route === "/mail/shared")).toBe(
+    false,
+  );
+  expect(
+    application.pages.find((page) => page.id === "mail.compose-page")
+      ?.permission,
+  ).toBe("mail.message.send");
+  view(
+    <Routes>
+      <Route path="/mail/*" element={<DynamicApplicationRoute />} />
+    </Routes>,
+    "/mail/compose",
+  );
+  expect(await screen.findByRole("heading", { name: "Compose" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Back to inbox" })).toBeNull();
+  expect(api.read.mock.calls.map(([name]) => name)).not.toContain(
+    "mail.message.list",
+  );
+});

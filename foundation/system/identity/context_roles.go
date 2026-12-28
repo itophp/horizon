@@ -21,6 +21,7 @@ func (s *Service) newWorkPrincipal(ctx context.Context, account *genidentity.Acc
 		return nil, err
 	}
 	var grants []*genidentity.PermissionGrant
+	codes := s.permissionCodes()
 	if candidate.IdentityBindingID == "" {
 		admin, err := s.repo.q.IAMTenantAccountAuthority(ctx, dbgen.IAMTenantAccountAuthorityParams{TenantID: tenant, AccountID: account.ID})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -31,7 +32,10 @@ func (s *Service) newWorkPrincipal(ctx context.Context, account *genidentity.Acc
 		}
 		account.IsAdmin = admin
 		if admin {
-			for _, permission := range s.permissionCodes() {
+			for _, permission := range codes {
+				if s.explicitGrants[permission] {
+					continue
+				}
 				grants = append(grants, &genidentity.PermissionGrant{Permission: permission, Effect: "allow", Scope: "ALL"})
 			}
 		}
@@ -57,7 +61,7 @@ func (s *Service) newWorkPrincipal(ctx context.Context, account *genidentity.Acc
 		return nil, err
 	}
 	grants = append(grants, roleGrants...)
-	principal, err := newPrincipal(account, tenant, subjectID.String(), grants, s.permissionCodes())
+	principal, err := newPrincipal(account, tenant, subjectID.String(), grants, codes)
 	if err != nil {
 		return nil, safe(err)
 	}

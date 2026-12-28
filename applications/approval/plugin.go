@@ -42,6 +42,8 @@ type Plugin struct {
 	link      *gatewayLink
 }
 
+func (Plugin) SchemaSource() fs.FS { return SchemaFiles() }
+
 type gatewayLink struct{ gw *gateway.Gateway }
 
 func NewPlugin(core *governance.Core, cfg port.Directory) Plugin {

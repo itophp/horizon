@@ -30,7 +30,8 @@ type Service interface {
 	Workflow(context.Context, *WorkflowPayload) (res *AssistantAgentReply, err error)
 	// List indexed knowledge documents for the current tenant.
 	Knowledge(context.Context, *KnowledgePayload) (res []*KnowledgeDocument, err error)
-	// Index one knowledge document. Requires settings:update and is tenant scoped.
+	// Index one tenant document via knowledge.create. Supply Idempotency-Key to
+	// replay a submission.
 	Ingest(context.Context, *IngestPayload) (res *KnowledgeIngested, err error)
 }
 
@@ -148,9 +149,10 @@ type IAMProblem struct {
 
 // IngestPayload is the payload type of the assistant service ingest method.
 type IngestPayload struct {
-	Cookie  string
-	Title   string
-	Content string
+	Cookie         string
+	Title          string
+	Content        string
+	IdempotencyKey *string
 }
 
 type KnowledgeDocument struct {

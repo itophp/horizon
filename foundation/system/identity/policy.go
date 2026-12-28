@@ -23,12 +23,16 @@ var Permissions = func() []string {
 const policyModel = `[request_definition]
 r = sub, permission
 [policy_definition]
-p = sub, permission, eft
+p = sub, eft
 [policy_effect]
 e = some(where (p.eft == allow)) && !some(where (p.eft == deny))
 [matchers]
-m = r.sub == p.sub && r.permission == p.permission
+m = r.sub == p.sub && hasGrant(r.permission, p.eft)
 `
+
+// Each principal has its own exact-match grant index. Both effects remain
+// independent: Casbin resolves explicit denies, including temporary overlap.
+type grantEffects struct{ allow, deny bool }
 
 type Principal struct {
 	Account                   *genidentity.AccountRecord
@@ -50,6 +54,7 @@ type Principal struct {
 	enforcer                  *casbin.Enforcer
 	policySubject             string
 	permissionCodes           []string
+	grantIndex                map[string]grantEffects
 	system                    bool
 	systemCapability          string
 	anonymous                 bool
@@ -126,41 +131,46 @@ func newPrincipal(account *genidentity.AccountRecord, tenant, subjectID string, 
 	}
 	p := &Principal{Account: account, TenantID: tenant, SubjectID: subjectID, Grants: append([]*genidentity.PermissionGrant{}, grants...),
 		PermanentGrants: grants, delegableGrants: grants, TemporaryScopes: map[string][]Scope{}, enforcer: e,
-		policySubject: subject, permissionCodes: append([]string(nil), codes...), system: account.ID == 0}
-	rules := make([][]string, 0, len(grants))
-	seen := make(map[[2]string]struct{}, len(grants))
+		policySubject: subject, permissionCodes: slices.Clone(codes), system: account.ID == 0,
+		grantIndex: make(map[string]grantEffects, len(codes))}
+	for _, code := range codes {
+		p.grantIndex[code] = grantEffects{}
+	}
 	for _, g := range grants {
 		if g == nil {
 			return nil, errors.New("invalid stored policy")
 		}
-		key := [2]string{g.Permission, g.Effect}
-		if _, duplicate := seen[key]; !duplicate {
-			seen[key] = struct{}{}
-			rules = append(rules, []string{subject, g.Permission, g.Effect})
-		}
+		p.indexGrant(g)
 	}
-	if len(rules) > 0 {
-		if _, err = e.AddPolicies(rules); err != nil {
-			return nil, err
-		}
+	// Match the requested permission in constant time rather than evaluating
+	// every unrelated policy row. No decision is cached.
+	e.AddFunction("hasGrant", func(args ...any) (any, error) {
+		effects := p.grantIndex[args[0].(string)]
+		return args[1] == "allow" && effects.allow || args[1] == "deny" && effects.deny, nil
+	})
+	if _, err = e.AddPolicies([][]string{{subject, "allow"}, {subject, "deny"}}); err != nil {
+		return nil, err
 	}
 	return p, nil
 }
+
+func (p *Principal) indexGrant(grant *genidentity.PermissionGrant) {
+	effects, known := p.grantIndex[grant.Permission]
+	// Dedicated workers receive grants directly, outside the editable catalog.
+	if !known && !p.system {
+		return
+	}
+	switch grant.Effect {
+	case "allow":
+		effects.allow = true
+	case "deny":
+		effects.deny = true
+	}
+	p.grantIndex[grant.Permission] = effects
+}
+
 func (p *Principal) Can(permission string) bool {
-	if p == nil || p.enforcer == nil {
-		return false
-	}
-	// In-process worker principals (account zero) receive their grants from
-	// calling code instead of the editable catalog, so every granted
-	// permission is known without catalog membership.
-	known := p.system
-	for _, code := range p.permissionCodes {
-		if code == permission {
-			known = true
-			break
-		}
-	}
-	if !known {
+	if p == nil || p.enforcer == nil || !p.grantIndex[permission].allow {
 		return false
 	}
 	allowed, err := p.enforcer.Enforce(p.policySubject, permission)
@@ -184,6 +194,9 @@ func (p *Principal) IsAuthenticatedMember() bool {
 func (p *Principal) MayInvoke(definition contracts.Definition) bool {
 	if p.IsAnonymous() {
 		return definition.AllowsAnonymous()
+	}
+	if slices.Contains(definition.Tags, contracts.TagAssistantRequired) && (!p.Can("assistant:use") || p.MachineCredentialID() != "" || p.AgentDelegationID() != "") {
+		return false
 	}
 	switch definition.AuthorizationMode() {
 	case contracts.AuthorizationAuthenticated:
@@ -271,6 +284,16 @@ func MergeGrants(roles, overrides []*genidentity.PermissionGrant) []*genidentity
 		}
 	}
 	return append(out, overrides...)
+}
+
+// PermanentAccess builds a single non-temporary authorization snapshot for
+// projecting a catalog. The returned predicate exposes no mutable principal.
+func (p *Principal) PermanentAccess() (func(string) bool, error) {
+	base, err := p.permanent()
+	if err != nil {
+		return nil, err
+	}
+	return base.Can, nil
 }
 
 // CanPermanent excludes temporary grants for installation and governance operations.

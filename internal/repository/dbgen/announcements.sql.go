@@ -11,70 +11,79 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const govAddAnnouncementMessage = `-- name: GovAddAnnouncementMessage :one
-INSERT INTO gov_notifications(tenant_id,announcement_id,recipient_id,department_id,payload) VALUES($1,$2,$3,$4,$5)
-ON CONFLICT(tenant_id,announcement_id,recipient_id) DO UPDATE SET announcement_id=EXCLUDED.announcement_id RETURNING id
+const govAddAnnouncementMessages = `-- name: GovAddAnnouncementMessages :exec
+WITH recipients AS (
+    SELECT unnest($2::bigint[]) AS account_id,
+           unnest($3::bigint[]) AS department_id,
+           unnest($4::boolean[]) AS in_app
+), messages AS (
+    INSERT INTO gov_notifications(tenant_id,announcement_id,recipient_id,department_id,payload)
+    SELECT $5::text,$6::bigint,r.account_id,r.department_id,
+           CASE WHEN r.in_app THEN $7::jsonb ELSE $8::jsonb END
+    FROM recipients r ORDER BY r.account_id
+    ON CONFLICT(tenant_id,announcement_id,recipient_id) DO UPDATE SET announcement_id=EXCLUDED.announcement_id
+    RETURNING tenant_id,id,recipient_id
+)
+INSERT INTO gov_deliveries(tenant_id,message_id,channel,status,error_code)
+SELECT m.tenant_id,m.id,c.channel,
+       CASE WHEN c.channel='smtp' THEN 'pending' WHEN r.in_app THEN 'sent' ELSE 'skipped' END,
+       CASE WHEN c.channel='in_app' AND NOT r.in_app THEN 'preference_disabled' ELSE '' END
+FROM messages m JOIN recipients r ON r.account_id=m.recipient_id
+CROSS JOIN (VALUES ('in_app'),('smtp')) c(channel)
+WHERE c.channel='in_app' OR $1::boolean
+ORDER BY m.id,c.channel
+ON CONFLICT DO NOTHING
 `
 
-type GovAddAnnouncementMessageParams struct {
+type GovAddAnnouncementMessagesParams struct {
+	Email          bool
+	Accounts       []int64
+	Departments    []int64
+	Enabled        []bool
 	TenantID       string
-	AnnouncementID pgtype.Int8
-	RecipientID    int64
-	DepartmentID   pgtype.Int8
-	Payload        []byte
+	AnnouncementID int64
+	Visible        []byte
+	Muted          []byte
 }
 
-func (q *Queries) GovAddAnnouncementMessage(ctx context.Context, arg GovAddAnnouncementMessageParams) (int64, error) {
-	row := q.db.QueryRow(ctx, govAddAnnouncementMessage,
+// The three arrays come from the same ordered, authorized recipient list.
+// Only two variants of the announcement body cross the wire.
+func (q *Queries) GovAddAnnouncementMessages(ctx context.Context, arg GovAddAnnouncementMessagesParams) error {
+	_, err := q.db.Exec(ctx, govAddAnnouncementMessages,
+		arg.Email,
+		arg.Accounts,
+		arg.Departments,
+		arg.Enabled,
 		arg.TenantID,
 		arg.AnnouncementID,
-		arg.RecipientID,
-		arg.DepartmentID,
-		arg.Payload,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
-}
-
-const govAddInAppDelivery = `-- name: GovAddInAppDelivery :exec
-INSERT INTO gov_deliveries(tenant_id,message_id,channel,status,error_code) VALUES($1,$2,'in_app',$3,$4) ON CONFLICT DO NOTHING
-`
-
-type GovAddInAppDeliveryParams struct {
-	TenantID  string
-	MessageID int64
-	Status    string
-	ErrorCode string
-}
-
-func (q *Queries) GovAddInAppDelivery(ctx context.Context, arg GovAddInAppDeliveryParams) error {
-	_, err := q.db.Exec(ctx, govAddInAppDelivery,
-		arg.TenantID,
-		arg.MessageID,
-		arg.Status,
-		arg.ErrorCode,
+		arg.Visible,
+		arg.Muted,
 	)
 	return err
 }
 
 const govAnnouncementFiles = `-- name: GovAnnouncementFiles :many
-SELECT f.id,f.name,f.mime FROM gov_announcement_files b JOIN gov_files f ON f.tenant_id=b.tenant_id AND f.id=b.file_id WHERE b.tenant_id=$1 AND b.announcement_id=$2 AND f.deleted_at IS NULL
+SELECT b.announcement_id,f.id,f.name,f.mime FROM gov_announcement_files b
+JOIN gov_files f ON f.tenant_id=b.tenant_id AND f.id=b.file_id
+WHERE b.tenant_id=$1 AND b.announcement_id=ANY($2::bigint[])
+  AND f.deleted_at IS NULL
+ORDER BY b.announcement_id,f.id
 `
 
 type GovAnnouncementFilesParams struct {
-	TenantID       string
-	AnnouncementID int64
+	TenantID      string
+	Announcements []int64
 }
 
 type GovAnnouncementFilesRow struct {
-	ID   int64
-	Name string
-	Mime string
+	AnnouncementID int64
+	ID             int64
+	Name           string
+	Mime           string
 }
 
 func (q *Queries) GovAnnouncementFiles(ctx context.Context, arg GovAnnouncementFilesParams) ([]GovAnnouncementFilesRow, error) {
-	rows, err := q.db.Query(ctx, govAnnouncementFiles, arg.TenantID, arg.AnnouncementID)
+	rows, err := q.db.Query(ctx, govAnnouncementFiles, arg.TenantID, arg.Announcements)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +91,48 @@ func (q *Queries) GovAnnouncementFiles(ctx context.Context, arg GovAnnouncementF
 	items := []GovAnnouncementFilesRow{}
 	for rows.Next() {
 		var i GovAnnouncementFilesRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Mime); err != nil {
+		if err := rows.Scan(
+			&i.AnnouncementID,
+			&i.ID,
+			&i.Name,
+			&i.Mime,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const govAnnouncementPreferences = `-- name: GovAnnouncementPreferences :many
+SELECT scope_key,value_json FROM gov_values
+WHERE tenant_id=$1 AND config_key='notifications.inApp'
+  AND scope_key=ANY($2::text[])
+`
+
+type GovAnnouncementPreferencesParams struct {
+	TenantID string
+	Scopes   []string
+}
+
+type GovAnnouncementPreferencesRow struct {
+	ScopeKey  string
+	ValueJson []byte
+}
+
+func (q *Queries) GovAnnouncementPreferences(ctx context.Context, arg GovAnnouncementPreferencesParams) ([]GovAnnouncementPreferencesRow, error) {
+	rows, err := q.db.Query(ctx, govAnnouncementPreferences, arg.TenantID, arg.Scopes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GovAnnouncementPreferencesRow{}
+	for rows.Next() {
+		var i GovAnnouncementPreferencesRow
+		if err := rows.Scan(&i.ScopeKey, &i.ValueJson); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

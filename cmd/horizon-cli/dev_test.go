@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -91,6 +92,19 @@ func TestWatcherDoesNotAdoptExternalAPI(t *testing.T) {
 	conn.Close()
 }
 
+func devTestAddress(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return addr
+}
+
 func TestDevViteFixture(t *testing.T) {
 	addr := os.Getenv("HORIZON_TEST_VITE")
 	if addr == "" {
@@ -104,7 +118,7 @@ func TestDevViteFixture(t *testing.T) {
 	if err := os.WriteFile("vite", []byte(listener.Addr().String()+"\n"+os.Getenv("HORIZON_DEV_READY_FILE")), 0600); err != nil {
 		t.Fatal(err)
 	}
-	fmt.Fprintf(os.Stdout, "test Vite ready at http://%s/\n", addr)
+	fmt.Fprintln(os.Stdout, "test Vite ready at http://"+listener.Addr().String()+"/")
 	t.Fatal(http.Serve(listener, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, os.Getpid())
 	})))
@@ -112,12 +126,7 @@ func TestDevViteFixture(t *testing.T) {
 
 func viteFixture(t *testing.T, dir, ready string) serviceCommand {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := listener.Addr().String()
-	listener.Close()
+	addr := devTestAddress(t)
 	service := exec.Command(os.Args[0], "-test.run=^TestDevViteFixture$")
 	service.Dir = dir
 	service.Env = append(os.Environ(), "HORIZON_TEST_VITE="+addr, "HORIZON_DEV_READY_FILE="+ready)
@@ -133,7 +142,7 @@ func TestStartFailureStopsOnlyNewServices(t *testing.T) {
 	})
 	err := startPending(t.Context(), dir, []string{"frontend", "backend"}, map[string]serviceCommand{
 		"frontend": viteFixture(t, dir, ""),
-		"backend":  {exec.Command(filepath.Join(dir, "missing-executable")), "127.0.0.1:0"},
+		"backend":  {exec.Command(filepath.Join(dir, "missing-executable")), devTestAddress(t)},
 	}, 15*time.Second, terminalOutput())
 	if err == nil || !strings.Contains(err.Error(), "backend") {
 		t.Fatalf("expected failure to start the second service, got %v", err)
@@ -187,12 +196,7 @@ func main() {
 }
 `
 	write("cmd/api/main.go", "invalid Go")
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := listener.Addr().String()
-	listener.Close()
+	addr := devTestAddress(t)
 	t.Setenv("API_ADDR", addr)
 	t.Setenv("HORIZON_RUNTIME_DEV", "false")
 	if os.Getenv("GOCACHE") == "" {
@@ -221,8 +225,8 @@ func main() {
 			}
 		}
 	})
-	if err := startPending(t.Context(), dir, both, cmds, 2*time.Minute, out); err != nil {
-		t.Fatal(err)
+	if err := startPending(t.Context(), dir, both, cmds, 2*time.Minute, out); !errors.Is(err, errBuildFailed) {
+		t.Fatalf("expected initial build failure with the watcher alive, got %v", err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

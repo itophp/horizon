@@ -13,9 +13,10 @@ import { AIFormAssistant } from "./ai-form-assistant";
 type Column =
   ApplicationRuntimeTableColumnsSavePersonalInput["columns"][number];
 
+const action = "application.runtime.tableColumns.suggest";
 const assistant: RuntimeAIFormAssistant = {
   labelKey: "columns.aiFill",
-  action: "application.runtime.tableColumns.suggest",
+  action,
   inputFields: ["sourceText"],
   targetFields: ["name", "output", "prompt", "labels"],
   prompt: "",
@@ -66,7 +67,7 @@ export function TableColumnAssistant({
         };
         const requestId = crypto.randomUUID();
         const result = await runtimeExecute(
-          assistant.action,
+          action,
           "1.0.0",
           payload,
           requestId,

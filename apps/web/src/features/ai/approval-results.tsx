@@ -16,9 +16,13 @@ import type {
 import { ApiError, readIssue } from "@/api/client/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
-import { ErrorBanner, errorText } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
+import { errorText } from "@/lib/error-text";
 import { capabilityLabel } from "@/lib/capability";
+import { pollingInterval } from "@/lib/query-state";
 import { useAiKey } from "./shared";
+import { AssistantMarkdown } from "./assistant-markdown";
+import { taskReady, TaskTimeline, useTaskDetail } from "./task-inbox";
 
 type ApprovalResult = Pick<
   CapabilityResult,
@@ -79,6 +83,7 @@ export function orderApprovalContinuations<
 function resultQuery(
   scope: readonly unknown[],
   reference: ApprovalResultReference,
+  visible: boolean,
   invocation?: CapabilityInvocation,
 ) {
   return {
@@ -92,9 +97,17 @@ function resultQuery(
       return fromInvocation(response.data);
     },
     initialData: invocation && fromInvocation(invocation),
-    staleTime: Infinity,
-    refetchInterval: (query: { state: { data?: ApprovalResult } }) =>
-      settled(query.state.data?.status) ? (false as const) : 2500,
+    enabled: visible && !settled(invocation?.status),
+    staleTime: ({ state }: { state: { error: unknown } }) =>
+      state.error ? 0 : Infinity,
+    refetchInterval: ({
+      state,
+    }: {
+      state: { data?: ApprovalResult; error: unknown };
+    }) =>
+      settled(state.data?.status)
+        ? (false as const)
+        : pollingInterval(state.error, 2500),
     retry: false,
   };
 }
@@ -126,15 +139,18 @@ export function useRecordApprovalResult() {
 
 export function ApprovalResultMessage({
   reference,
+  active = true,
 }: {
   reference: ApprovalResultReference;
+  active?: boolean;
 }) {
   const scope = useAiKey("approval-result");
-  const pageActive = useWorkspaceActive();
-  const result = useQuery({
-    ...resultQuery(scope, reference),
-    enabled: pageActive,
-  });
+  const visible = useWorkspaceActive() && active;
+  const result = useQuery(resultQuery(scope, reference, visible));
+  if (result.isError)
+    return (
+      <ErrorBanner error={result.error} onRetry={() => void result.refetch()} />
+    );
   return <ApprovalReceipt reference={reference} outcome={result.data} />;
 }
 
@@ -220,34 +236,76 @@ function ApprovalReceipt({
   );
 }
 
+// Localize a terminal choice only when this continuation carries its own
+// matching Gateway receipt. A model message alone never creates a receipt.
+export function RunAnswer({ run, content }: { run?: AIRun; content: string }) {
+  const { t } = useTranslation("ai");
+  if (run && approvalParentId(run) && run.answer === content) {
+    const receipt = run.invocations.find(
+      (call) =>
+        call.origin === "agent" &&
+        call.causationId === "run:" + run.id &&
+        content === call.capability + "@" + call.version + " · " + call.status,
+    );
+    if (
+      receipt?.status === "succeeded" &&
+      run.status === "completed" &&
+      !receipt.approvalId
+    ) {
+      return (
+        <ApprovalReceipt
+          reference={receipt}
+          outcome={fromInvocation(receipt)}
+        />
+      );
+    }
+    if (receipt?.status === "awaiting_approval" && receipt.approvalId) {
+      return <p>{t("handoff.state.awaiting_approval")}</p>;
+    }
+  }
+  return <AssistantMarkdown content={content} />;
+}
+
 export function ApprovalResultMessages({
   run,
   followUp,
   onContinuation,
+  active = true,
 }: {
   run?: AIRun;
   followUp?: AIRun;
   onContinuation?: (run: AIRun) => void;
+  active?: boolean;
 }) {
   const { t } = useTranslation("ai");
+  const visible = useWorkspaceActive() && active;
   const resultScope = useAiKey("approval-result");
   const invocations = (run?.invocations ?? []).filter(
     (invocation) => invocation.approvalId > 0,
   );
   const results = useQueries({
     queries: invocations.map((invocation) =>
-      resultQuery(resultScope, invocation, invocation),
+      resultQuery(resultScope, invocation, visible, invocation),
     ),
   });
   const outcomes = invocations.map((invocation, index) =>
-    currentResult(invocation, results[index]?.data),
+    results[index].isError
+      ? undefined
+      : currentResult(invocation, results[index].data),
   );
+  const handoff = run?.invocations?.some(
+    (item) =>
+      item.capability === "ai.task.request" && item.status === "succeeded",
+  );
+  const task = useTaskDetail(handoff ? run?.id : undefined, undefined, visible);
   const key = useAiKey("approval-continuation", run?.id ?? 0);
+  // Visibility gates display reads only. Once ready, follow the original
+  // continuation through completion even if the user switches conversations.
   const enabled = Boolean(
     onContinuation &&
     run?.origin === "human-ui" &&
     run.status !== "running" &&
-    invocations.length > 0 &&
+    (handoff ? !task.error && taskReady(task.data) : invocations.length > 0) &&
     outcomes.every((outcome) => settled(outcome?.status)) &&
     (!followUp || followUp.status === "running"),
   );
@@ -262,8 +320,7 @@ export function ApprovalResultMessages({
     enabled,
     staleTime: Infinity,
     refetchInterval: (query) =>
-      query.state.status === "success" &&
-      (!query.state.data || query.state.data.status === "running")
+      query.state.status === "success" && query.state.data?.status === "running"
         ? 2500
         : false,
     retry: false,
@@ -275,13 +332,27 @@ export function ApprovalResultMessages({
 
   return (
     <>
-      {invocations.map((invocation, index) => (
-        <ApprovalReceipt
-          key={invocation.invocationId}
-          reference={invocation}
-          outcome={outcomes[index]}
-        />
-      ))}
+      {handoff && task.error && (
+        <ErrorBanner error={task.error} onRetry={() => void task.refetch()} />
+      )}
+      {handoff && !task.error && task.data && (
+        <TaskTimeline task={task.data} inline />
+      )}
+      {invocations.map((invocation, index) =>
+        results[index].isError ? (
+          <ErrorBanner
+            key={invocation.invocationId}
+            error={results[index].error}
+            onRetry={() => void results[index].refetch()}
+          />
+        ) : (
+          <ApprovalReceipt
+            key={invocation.invocationId}
+            reference={invocation}
+            outcome={outcomes[index]}
+          />
+        ),
+      )}
       {enabled && continuation.isError && (
         <ErrorBanner
           error={continuation.error}
@@ -290,7 +361,7 @@ export function ApprovalResultMessages({
       )}
       {enabled &&
         !continuation.isError &&
-        (!next || next.status === "running") && (
+        (continuation.isPending || next?.status === "running") && (
           <div
             role="status"
             className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"

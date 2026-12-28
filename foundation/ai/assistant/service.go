@@ -96,6 +96,44 @@ func (s *Service) Status(ctx context.Context, _ *genassistant.StatusPayload) (re
 	return &genassistant.AssistantStatus{Enabled: enabled, Configured: cfg.Configured(), AgentEnabled: cfg.Enabled, Model: cfg.DisplayName}, nil
 }
 
+func (s *Service) workspace(ctx context.Context, p *identity.Principal) (governance.AIModel, bool, error) {
+	cfg, err := s.ResolveAIModel(ctx, p, governance.ModelWorkspace)
+	if err != nil {
+		return cfg, false, err
+	}
+	raw, err := s.AISetting(ctx, p, "assistant.enabled")
+	if err != nil {
+		return cfg, false, err
+	}
+	enabled, err := governance.Bool(raw)
+	return cfg, enabled, err
+}
+
+// ProposeHome uses the launcher's model without chat history, tools or workspace execution.
+func (s *Service) ProposeHome(ctx context.Context, task, data string) (string, error) {
+	p, err := s.authorize(ctx)
+	if err != nil {
+		return "", governance.PublicError(err)
+	}
+	cfg, enabled, err := s.workspace(ctx, p)
+	if err != nil {
+		return "", governance.PublicError(err)
+	}
+	if !enabled {
+		return "", contracts.Problem("unavailable")
+	}
+	reply, err := s.complete(ctx, cfg, configuration.Agent{}, &genassistant.ChatPayload{Messages: []*genassistant.AssistantMessage{
+		{Role: "system", Content: task}, {Role: "user", Content: data},
+	}})
+	if err != nil {
+		return "", governance.PublicError(err)
+	}
+	if len(reply.ToolCalls) != 0 {
+		return "", contracts.Problem("unavailable")
+	}
+	return reply.Content, nil
+}
+
 // Response protocol payloads. Only the fields this gateway actually needs are
 // modelled; unknown fields from the provider are ignored.
 type responseTool struct {
@@ -203,7 +241,7 @@ func (s *Service) Chat(ctx context.Context, payload *genassistant.ChatPayload) (
 	if err != nil {
 		return nil, err
 	}
-	profile, bound, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, configuration.ChatSlot, "")
+	profile, _, err := configuration.ResolveAgent(ctx, s.Core, p.TenantID, configuration.ChatSlot, "")
 	if err != nil {
 		return nil, err
 	}
@@ -211,11 +249,15 @@ func (s *Service) Chat(ctx context.Context, payload *genassistant.ChatPayload) (
 	if err != nil {
 		return nil, err
 	}
+	return s.complete(ctx, cfg, profile, payload)
+}
+
+func (s *Service) complete(ctx context.Context, cfg governance.AIModel, profile configuration.Agent, payload *genassistant.ChatPayload) (*genassistant.AssistantReply, error) {
 	if !cfg.Enabled || !cfg.Configured() {
 		return nil, governance.Problem("unavailable")
 	}
 	attr := usage.Attribution{Origin: "assistant", Scene: configuration.ChatSlot, AgentSource: "direct"}
-	if bound {
+	if profile.ID != "" {
 		attr.Agent, attr.Version, attr.AgentSource = profile.ID, strconv.Itoa(profile.Version), "binding"
 	}
 	ctx = usage.WithRecorder(usage.WithAttribution(ctx, attr), s.Q)

@@ -1,6 +1,6 @@
-import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 import { runtimeNavigationFixture } from "@/features/application-runtime/navigation-fixture.test-utils";
 import { readFileSync } from "node:fs";
+import type { RuntimeApplicationV2 } from "@/api/generated/runtime";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   render,
@@ -306,7 +306,7 @@ beforeEach(async () => {
   const fixture = deploymentApplications.find(
     (item) => item.id === "runtime-protocol",
   );
-  if (!fixture) throw new Error("Missing Runtime protocol deployment");
+  if (!fixture?.protocol) throw new Error("Missing generated Runtime protocol");
   api.application.mockResolvedValue(fixture);
   api.read.mockImplementation(async (name: string) =>
     name === "navigation.menu.read"
@@ -732,7 +732,7 @@ it("routes the deployment catalog through the V3 protocol renderer", async () =>
   const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
   expect(trail.getByRole("link", { name: "Home" })).toHaveAttribute(
     "href",
-    "/",
+    "/home",
   );
   expect(
     trail.getByRole("heading", { level: 1, name: "Runtime protocol preview" }),
@@ -779,7 +779,7 @@ it("supplies the Runtime page breadcrumb and links only to permitted ancestors",
   const trail = within(screen.getByRole("navigation", { name: "面包屑导航" }));
   expect(trail.getByRole("link", { name: "首页" })).toHaveAttribute(
     "href",
-    "/",
+    "/home",
   );
   expect(trail.getByRole("link", { name: "项目协作" })).toHaveAttribute(
     "href",

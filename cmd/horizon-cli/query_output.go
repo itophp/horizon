@@ -64,6 +64,7 @@ func (e item) summary(fields []string) map[string]any {
 	if d, ok := e.Definition.(contracts.Definition); ok {
 		row["domain"], row["layer"], row["executor"] = d.Domain, d.Layer, d.Executor
 		row["risk"], row["readOnly"] = d.Risk, d.ReadOnly
+		row["authorization"] = d.AuthorizationMode()
 		row["permission"], row["approval"] = d.Permission, d.Approval
 	}
 	if len(fields) > 0 {

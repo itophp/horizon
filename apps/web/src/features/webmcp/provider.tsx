@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
   type PropsWithChildren,
@@ -71,20 +72,25 @@ export class WebMcpConnection {
    */
   async ensureLocalTools() {
     if (this.localReady && this.registry.isActive()) return;
+    const generation = this.generation;
     const { initializeBuiltinWebMCP } = await import("@opentiny/next-sdk/core");
+    if (generation !== this.generation) return;
     initializeBuiltinWebMCP();
     const context = (document as Document & { modelContext?: ModelContext })
       .modelContext;
     if (!context) throw new Error("webmcp_unavailable");
     await this.registry.activate(context);
+    if (generation !== this.generation) return;
     if (!this.registry.isActive()) throw new Error("webmcp_unavailable");
     this.localReady = true;
   }
   async connect(port: number, token: string) {
     endpoint(port);
     if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("invalid_pairing_key");
-    await this.disconnect();
-    const generation = ++this.generation;
+    const closing = this.disconnect();
+    const generation = this.generation;
+    await closing;
+    if (generation !== this.generation) return;
     this.update("connecting");
     let candidate: { close: () => Promise<void> } | undefined;
     try {
@@ -167,8 +173,16 @@ export class WebMcpConnection {
 }
 const Context = createContext<WebMcpConnection | null>(null);
 export function WebMcpProvider({ children }: PropsWithChildren) {
-  const [connection] = useState(() => new WebMcpConnection());
-  useEffect(() => {
+  // Renew the connection and registrations without remounting the workspace.
+  const { csrfToken } = useSession();
+  const [current, setCurrent] = useState(() => ({
+    csrfToken,
+    connection: new WebMcpConnection(),
+  }));
+  if (current.csrfToken !== csrfToken)
+    setCurrent({ csrfToken, connection: new WebMcpConnection() });
+  const { connection } = current;
+  useLayoutEffect(() => {
     const revoke = () => {
       void connection.disconnect().catch(() => {
         console.error(

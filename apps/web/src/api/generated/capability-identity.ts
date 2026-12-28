@@ -30,7 +30,9 @@ export type IdentityAccountUpdateInput = {
 };
 export type IdentityAccountUpdateOutput = { id?: number };
 
-export type IdentityAccountsAdminReadInput = {};
+export type IdentityAccountsAdminReadInput = {
+  page?: { limit: number; offset: number };
+};
 export type IdentityAccountsAdminReadOutput = {
   catalog?: Array<Record<string, unknown>>;
   departments: Array<{
@@ -63,6 +65,7 @@ export type IdentityAccountsAdminReadOutput = {
     status: string;
     username: string;
   }>;
+  nextOffset?: number;
   organizations: Array<{
     code?: string;
     id: number;
@@ -1100,7 +1103,11 @@ export type IdentityPrincipalSuspendInput = {
 };
 export type IdentityPrincipalSuspendOutput = { id: string };
 
-export type IdentityResourceListInput = { after?: string; search?: string };
+export type IdentityResourceListInput = {
+  after?: string;
+  limit?: number;
+  search?: string;
+};
 export type IdentityResourceListOutput = {
   items: Array<{
     actions: Array<{
@@ -1139,6 +1146,8 @@ export type IdentityReviewConfigureOutput = { nextAt: string };
 
 export type IdentityReviewDecideInput = {
   decision: "retain" | "revoke";
+  handoffRef?: string;
+  handoffRevision?: number;
   id: number;
   reason: string;
 };
@@ -1255,7 +1264,9 @@ export type IdentityRoleGrantPreviewRevokeOutput = {
 export type IdentityRoleGrantRevokeInput = { id: string };
 export type IdentityRoleGrantRevokeOutput = { id: string };
 
-export type IdentityRolesReadInput = {};
+export type IdentityRolesReadInput = {
+  page?: { limit: number; offset: number };
+};
 export type IdentityRolesReadOutput = {
   catalog: Array<Record<string, unknown>>;
   items: Array<{
@@ -1268,6 +1279,7 @@ export type IdentityRolesReadOutput = {
     name: string;
     status: string;
   }>;
+  nextOffset?: number;
   total: number;
 };
 
@@ -1290,7 +1302,12 @@ export type IdentitySessionReauthenticateInput = {
 };
 export type IdentitySessionReauthenticateOutput = { proof: string };
 
-export type IdentitySessionRevokeInput = { id: string; proof: string };
+export type IdentitySessionRevokeInput = {
+  handoffRef?: string;
+  handoffRevision?: number;
+  id: string;
+  proof: string;
+};
 export type IdentitySessionRevokeOutput = { id: string };
 
 export type IdentityTenantCreateInput = {

@@ -4,6 +4,7 @@ package tests
 
 import (
 	"encoding/json"
+	"net/http"
 	"slices"
 	"testing"
 
@@ -33,30 +34,39 @@ func TestMenuOrderingOnAnExistingDatabase(t *testing.T) {
 	}) {
 		t.Fatal("the settings page must bind the menu list to the ordering panel")
 	}
-	read := func() []string {
+	read := func(version string) []string {
 		t.Helper()
 		menus := decodeData[struct {
 			Items []struct{ Key string }
-		}](t, client.invoke(t, "navigation.menu.read", map[string]any{}, true))
+		}](t, client.request(t, http.MethodPost, "/api/capabilities/navigation.menu.read", map[string]any{
+			"version": version, "input": map[string]any{},
+		}, true))
 		keys := make([]string, 0, len(menus.Items))
 		for _, item := range menus.Items {
 			keys = append(keys, item.Key)
 		}
 		return keys
 	}
-	before := read()
+	// Exercise the original flat contracts still pinned by legacy settings.
+	before := read("2.0.0")
 	for _, key := range []string{"platform/applications", "platform/ai", "platform/knowledge", "platform/ai-settings", "platform/settings", "accounts/accounts.console"} {
 		if !slices.Contains(before, key) {
 			t.Errorf("missing sidebar menu %s in %v", key, before)
 		}
 	}
 	const first = "platform/settings"
-	checkSucceeded(t, client.invoke(t, "navigation.menu.order", map[string]any{
-		"orders": []map[string]any{{"key": first, "sort": 1}},
+	checkSucceeded(t, client.request(t, http.MethodPost, "/api/capabilities/navigation.menu.order", map[string]any{
+		"version": "1.0.0", "idempotencyKey": "legacy-menu-order",
+		"input": map[string]any{"orders": []map[string]any{{"key": first, "sort": 1}}},
 	}, true))
 	upgrade()
-	if got := read(); len(got) == 0 || len(got) != len(before) || got[0] != first || !slices.Contains(got, "platform/applications") {
+	if got := read("2.0.0"); len(got) == 0 || len(got) != len(before) || got[0] != first || !slices.Contains(got, "platform/applications") {
 		t.Fatalf("saved order and catalog items should survive another upgrade: %v", got)
+	}
+	// Grouped navigation preserves the saved order within the original group.
+	grouped := read("3.0.0")
+	if i := slices.Index(grouped, first); i < 0 || i >= slices.Index(grouped, "platform/applications") {
+		t.Fatalf("lost existing settings order inside the configuration group: %v", grouped)
 	}
 }
 
@@ -142,7 +152,9 @@ func TestManagedMailMenuBadgeUpgrade(t *testing.T) {
 		WITH legacy AS (
 			INSERT INTO runtime_application_versions (tenant_id, application_id, version, base_digest, definition, digest, source, created_by)
 			SELECT v.tenant_id, v.application_id, '1.0.14.0', v.base_digest,
-			       (jsonb_set(v.definition, '{protocol,version}', '"1.0.14"') #- '{navigation,0,badge}'
+			       (jsonb_set(v.definition, '{protocol,version}', '"1.0.14"')
+			         #- '{navigation,2}' #- '{navigation,1}' #- '{navigation,0,badge}'
+			         #- '{protocol,navigation,2}' #- '{protocol,navigation,1}'
 			         #- '{protocol,navigation,0,badge}' #- '{protocol,providers,-1}')
 			         || jsonb_build_object('version', '1.0.14', 'applicationVersion', '1.0.14.0', 'pluginVersion', '1.1.15'),
 			       'legacy-' || v.digest, 'deployment', 0
@@ -177,7 +189,9 @@ func TestManagedMailMenuBadgeUpgrade(t *testing.T) {
 
 	upgraded := loginTenantIAM(t, newRuntimeHandler(pool, "tenant-a"), root.Username, "tenant-a")
 	after := decodeData[ar.ApplicationV2](t, upgraded.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "mail"}, true))
-	if after.PluginVersion != "1.1.17" || len(after.Navigation) != 1 || after.Navigation[0].Badge == nil {
-		t.Fatalf("the managed upgrade should publish the mail badge: version=%s navigation=%+v", after.PluginVersion, after.Navigation)
+	if after.PluginVersion != "1.1.19" || len(after.Navigation) != 2 ||
+		after.Navigation[0].PageID != "mail.inbox" || after.Navigation[0].Badge == nil ||
+		after.Navigation[1].PageID != "mail.compose-page" || after.Navigation[1].Badge != nil {
+		t.Fatalf("the managed upgrade should publish the inbox badge and the compose entry without a third management entry: version=%s navigation=%+v", after.PluginVersion, after.Navigation)
 	}
 }

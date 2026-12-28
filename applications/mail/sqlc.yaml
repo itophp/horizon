@@ -2,7 +2,12 @@ version: "2"
 sql:
   - engine: postgresql
     queries: query
-    schema: ../../deployment/database/init.sql
+    schema:
+      - ../../deployment/database/init.sql
+      - migrations/00002_shared.sql
+      - migrations/00003_message_access.sql
+      - migrations/00004_application_mailboxes.sql
+      - migrations/00005_application_access.sql
     gen:
       go:
         package: maildb

@@ -7,7 +7,7 @@ import {
 } from "@/api/generated/baseline";
 import { ApiError } from "@/api/client/request";
 import { Button } from "@/components/ui/button";
-import { ErrorBanner, Loading } from "./shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
 
 export function FederationProviders({
   purpose,

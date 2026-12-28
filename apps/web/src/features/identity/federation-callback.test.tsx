@@ -7,7 +7,7 @@ import { I18nextProvider } from "react-i18next";
 import { i18n, changeLanguage } from "@/i18n";
 import { ThemeProvider } from "@/app/providers/theme";
 import type { SessionProfile } from "@/api/generated/models";
-import { AuthBoundary, RequireSession } from "./layout";
+import { AuthBoundary, RequireSession } from "./session-boundary";
 import { FederationCallbackPage } from "./federation-callback";
 
 const profile: SessionProfile = {

@@ -1,13 +1,13 @@
 import { ApiError } from "@/api/client/request";
 import { MultiChoiceSelect } from "@/components/shared/choice-select";
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { filesUpload } from "@/lib/capabilities";
 import { downloadFile } from "@/features/governance/files";
-import { ErrorBanner } from "@/features/identity/shared";
-import { RegisteredControl, type ControlProps } from "./components";
+import { ErrorBanner } from "@/components/shared/feedback";
+import type { ControlProps } from "./components";
 import type { Json } from "./expression";
 export function PreciseControl(p: ControlProps) {
   const type =
@@ -55,7 +55,10 @@ export function MultiControl(p: ControlProps) {
     />
   );
 }
-export function SubtableControl(p: ControlProps) {
+export function SubtableControl({
+  Control,
+  ...p
+}: ControlProps & { Control: ComponentType<ControlProps> }) {
   const { t } = useTranslation("runtime");
   const rows = Array.isArray(p.value) ? p.value : [];
   const fields = p.definition.children ?? [];
@@ -80,7 +83,7 @@ export function SubtableControl(p: ControlProps) {
           {fields.map((field) => (
             <label key={field.name} htmlFor={`${p.id}-${index}-${field.name}`}>
               {t(field.labelKey)}
-              <RegisteredControl
+              <Control
                 definition={field}
                 id={`${p.id}-${index}-${field.name}`}
                 name={`${p.name}.${index}.${field.name}`}

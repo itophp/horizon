@@ -6,18 +6,21 @@ import { X } from "lucide-react";
 import { Controller, useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   notificationsAudience,
   notificationsPreview,
   notificationsSend,
 } from "@/lib/capabilities";
-import { ErrorBanner, Loading, EditorDialog } from "@/features/identity/shared";
+import { ErrorBanner, Loading } from "@/components/shared/feedback";
+import { EditorDialog } from "@/components/shared/editor-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useGovKey, useGovTask } from "./shared";
+import { useWorkspaceActive } from "@/features/application-runtime/workspace";
+import { useGovKey } from "./shared";
+import { useNotificationListsKey } from "./notification-keys";
 // 富文本编辑器只在发起通知页按需加载，避免把 Lexical/CodeMirror 带进主包。
 const NotificationEditor = lazy(() =>
   import("./notification-editor").then((module) => ({
@@ -37,7 +40,13 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 export function NotificationComposer({ onSent }: { onSent: () => void }) {
   const { t } = useTranslation("governance");
-  const task = useGovTask();
+  const client = useQueryClient();
+  const listsKey = useNotificationListsKey();
+  const pageActive = useWorkspaceActive();
+  const task = useMutation({
+    mutationFn: (action: () => Promise<void>) => action(),
+    retry: false,
+  });
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("account");
   const [clientKey, setClientKey] = useState(() => crypto.randomUUID());
@@ -58,9 +67,10 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
   const q = useQuery({
     queryKey: useGovKey("notification-audience"),
     queryFn: () => notificationsAudience(),
+    enabled: pageActive,
     retry: false,
   });
-  const audience = q.data?.status === 200 ? q.data.data : [];
+  const audience = !q.error && q.data?.status === 200 ? q.data.data : [];
   const targets = (keys: string[]) =>
     keys.map((key) => {
       const found = audience.find((a) => `${a.kind}:${a.id}` === key);
@@ -251,6 +261,7 @@ export function NotificationComposer({ onSent }: { onSent: () => void }) {
                     setConfirmation(null);
                     form.reset();
                     setClientKey(crypto.randomUUID());
+                    void client.invalidateQueries({ queryKey: listsKey });
                     onSent();
                   }
                 })

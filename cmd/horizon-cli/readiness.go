@@ -105,7 +105,7 @@ func probeHTTP(ctx context.Context, name, address, startupLog string) error {
 		evidence = "request_id=" + res.Header.Get("X-Request-ID")
 	}
 	if startupLog != "" {
-		// A different process can acquire a free port during go run. Correlate
+		// A different process can acquire a free port during a build. Correlate
 		// the API request or Vite's bound URL with this new child's own log.
 		log, err := recentLog(startupLog, name, 100)
 		if err != nil {
@@ -124,6 +124,8 @@ func startupExit(err error) error {
 	}
 	return fmt.Errorf("process exited during startup: %w", err)
 }
+
+var errBuildFailed = errors.New("API build failed; watcher will retry on a source change")
 
 func waitReady(ctx context.Context, name string, p processIdentity, exited <-chan error, timeout time.Duration, logPath string, out output) (result error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -149,16 +151,13 @@ func waitReady(ctx context.Context, name string, p processIdentity, exited <-cha
 			}
 			return fmt.Errorf("HTTP readiness timed out after %s at %s%s\nCheck ./horizon-cli status %s or ./horizon-cli stop %s", timeout, probeURL(name, p.Address), last, name, name)
 		case <-tick.C:
-			// A compile error leaves the watcher alive to retry on the next
-			// edit. Allow Vite to start, but never report HTTP readiness.
 			if name == "backend" {
 				status, err := backendStatus(filepath.Dir(logPath))
 				if err != nil {
 					return err
 				}
 				if status == "build_failed" {
-					out.progress("  API build failed. Watching for changes. See ./horizon-cli logs backend")
-					return nil
+					return errBuildFailed
 				}
 			}
 			err := probeHTTP(ctx, name, p.Address, logPath)
@@ -175,7 +174,6 @@ func waitReady(ctx context.Context, name string, p processIdentity, exited <-cha
 						return fmt.Errorf("process identity changed during startup: %w", ctx.Err())
 					}
 				}
-				out.success("%s HTTP ready · %s (%s)", name, probeURL(name, p.Address), time.Since(started).Round(time.Millisecond))
 				return nil
 			}
 			if ctx.Err() == nil {

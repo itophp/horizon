@@ -77,7 +77,7 @@ func (o output) commands(names []string) error {
 	for _, name := range names {
 		group := "Development"
 		switch {
-		case name == "start", name == "stop", name == "status":
+		case name == "start", name == "stop", name == "status", name == "logs", name == "env":
 			continue
 		case strings.HasPrefix(name, "test"), strings.HasPrefix(name, "ci"):
 			group = "Tests & CI"

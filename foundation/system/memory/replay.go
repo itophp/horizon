@@ -37,7 +37,7 @@ func (m *Module) replayRange(ctx context.Context, tx pgx.Tx, in contracts.Input)
 	if !p.Can("memory.ingestion.replay_range") {
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
-	first, last, limit := valueInt(in["firstSourceId"]), valueInt(in["lastSourceId"]), valueInt(in["limit"])
+	first, last, limit := ValueInt(in["firstSourceId"]), ValueInt(in["lastSourceId"]), ValueInt(in["limit"])
 	if first < 1 || last < first || limit < 1 || limit > 100 {
 		return contracts.Output{}, contracts.Invalid("sourceInterval", "", "")
 	}
