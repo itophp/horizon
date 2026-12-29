@@ -2829,7 +2829,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "agent-collaboration",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "source": "builtin:agent-collaboration",
       "runtimeCompatibility": "3.0",
       "labelKey": "mcp:hub.title",
@@ -2838,6 +2838,7 @@
       "pages": [
         {
           "schemaVersion": "3.0",
+          "layoutVersion": "1.1",
           "id": "agent-collaboration.home",
           "route": "/mcp",
           "titleKey": "mcp:hub.title",
@@ -2893,7 +2894,9 @@
                           "content": {
                             "id": "agent-collaboration-tabs-content",
                             "kind": "grid",
-                            "props": {},
+                            "props": {
+                              "gap": "0"
+                            },
                             "children": [
                               {
                                 "type": "layout",
@@ -2948,22 +2951,20 @@
                                                       "content": {
                                                         "id": "credential-management-content",
                                                         "kind": "grid",
-                                                        "props": {},
+                                                        "props": {
+                                                          "gap": "0"
+                                                        },
                                                         "children": [
                                                           {
                                                             "type": "layout",
                                                             "layout": {
                                                               "id": "credential-toolbar",
-                                                              "kind": "grid",
+                                                              "kind": "stack",
                                                               "props": {
-                                                                "columns": "minmax(0, 1fr)",
                                                                 "gap": "8px",
-                                                                "className": "webmcp-actions",
-                                                                "responsive": {
-                                                                  "md": {
-                                                                    "columns": "repeat(2, max-content)"
-                                                                  }
-                                                                }
+                                                                "align": "center",
+                                                                "direction": "row",
+                                                                "wrap": "wrap"
                                                               },
                                                               "children": [
                                                                 {
@@ -3000,6 +3001,53 @@
                                                                                       "kind": "literal",
                                                                                       "path": "",
                                                                                       "literal": "\"create\"",
+                                                                                      "items": [],
+                                                                                      "fields": []
+                                                                                    }
+                                                                                  }
+                                                                                ]
+                                                                              }
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                },
+                                                                {
+                                                                  "type": "layout",
+                                                                  "layout": {
+                                                                    "id": "add-app-credential-layout",
+                                                                    "kind": "grid",
+                                                                    "props": {},
+                                                                    "children": [
+                                                                      {
+                                                                        "type": "component",
+                                                                        "component": {
+                                                                          "id": "add-app-credential",
+                                                                          "kind": "button",
+                                                                          "version": "1.0",
+                                                                          "props": {
+                                                                            "labelKey": "mcp:addAppToken",
+                                                                            "variant": "outline"
+                                                                          },
+                                                                          "events": [
+                                                                            {
+                                                                              "event": "click",
+                                                                              "action": "setData",
+                                                                              "target": "_credentialSelection",
+                                                                              "payload": {
+                                                                                "kind": "object",
+                                                                                "path": "",
+                                                                                "literal": "",
+                                                                                "items": [],
+                                                                                "fields": [
+                                                                                  {
+                                                                                    "target": "kind",
+                                                                                    "value": {
+                                                                                      "kind": "literal",
+                                                                                      "path": "",
+                                                                                      "literal": "\"create-app\"",
                                                                                       "items": [],
                                                                                       "fields": []
                                                                                     }
@@ -3145,6 +3193,18 @@
                                                                           "display": "mono",
                                                                           "labelKey": "mcp:prefix",
                                                                           "name": "prefix"
+                                                                        },
+                                                                        {
+                                                                          "display": "",
+                                                                          "fields": [
+                                                                            {
+                                                                              "fallbackKey": "mcp:personalScope",
+                                                                              "format": "list",
+                                                                              "path": "allowedCapabilities"
+                                                                            }
+                                                                          ],
+                                                                          "labelKey": "mcp:tokenScope",
+                                                                          "name": "allowedCapabilities"
                                                                         },
                                                                         {
                                                                           "display": "date",
@@ -3736,7 +3796,7 @@
                                                                                           }
                                                                                         ]
                                                                                       },
-                                                                                      "inputSchema": "{\"type\":\"object\",\"properties\":{\"days\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":90,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"password\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128,\"additionalProperties\":false}},\"required\":[\"days\",\"name\",\"password\"],\"additionalProperties\":false}"
+                                                                                      "inputSchema": "{\"type\":\"object\",\"properties\":{\"allowedCapabilities\":{\"type\":\"array\",\"description\":\"Exact capability names with @version. Omit for a personal token.\",\"items\":{\"type\":\"string\",\"additionalProperties\":false},\"minItems\":1,\"additionalProperties\":false},\"days\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":90,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"password\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128,\"additionalProperties\":false}},\"required\":[\"days\",\"name\",\"password\"],\"additionalProperties\":false}"
                                                                                     },
                                                                                     {
                                                                                       "event": "success",
@@ -3776,6 +3836,371 @@
                                                                     "props": {
                                                                       "descriptionKey": "mcp:tokenLimits",
                                                                       "titleKey": "mcp:createTitle",
+                                                                      "wide": true
+                                                                    },
+                                                                    "events": [
+                                                                      {
+                                                                        "event": "close",
+                                                                        "action": "setData",
+                                                                        "target": "_credentialSelection",
+                                                                        "payload": {
+                                                                          "kind": "literal",
+                                                                          "path": "",
+                                                                          "literal": "null",
+                                                                          "items": [],
+                                                                          "fields": []
+                                                                        }
+                                                                      }
+                                                                    ]
+                                                                  }
+                                                                }
+                                                              ]
+                                                            }
+                                                          },
+                                                          {
+                                                            "type": "layout",
+                                                            "layout": {
+                                                              "id": "create-app-credential-dialog-layout",
+                                                              "kind": "grid",
+                                                              "props": {},
+                                                              "children": [
+                                                                {
+                                                                  "type": "component",
+                                                                  "component": {
+                                                                    "bindings": [
+                                                                      {
+                                                                        "target": "open",
+                                                                        "value": {
+                                                                          "kind": "eq",
+                                                                          "path": "",
+                                                                          "literal": "",
+                                                                          "items": [
+                                                                            {
+                                                                              "kind": "path",
+                                                                              "path": "data._credentialSelection.kind",
+                                                                              "literal": "",
+                                                                              "items": [],
+                                                                              "fields": []
+                                                                            },
+                                                                            {
+                                                                              "kind": "literal",
+                                                                              "path": "",
+                                                                              "literal": "\"create-app\"",
+                                                                              "items": [],
+                                                                              "fields": []
+                                                                            }
+                                                                          ],
+                                                                          "fields": []
+                                                                        }
+                                                                      }
+                                                                    ],
+                                                                    "content": {
+                                                                      "id": "create-app-credential-content",
+                                                                      "kind": "grid",
+                                                                      "props": {},
+                                                                      "data": [
+                                                                        {
+                                                                          "enabledWhen": {
+                                                                            "kind": "eq",
+                                                                            "path": "",
+                                                                            "literal": "",
+                                                                            "items": [
+                                                                              {
+                                                                                "kind": "path",
+                                                                                "path": "data._credentialSelection.kind",
+                                                                                "literal": "",
+                                                                                "items": [],
+                                                                                "fields": []
+                                                                              },
+                                                                              {
+                                                                                "kind": "literal",
+                                                                                "path": "",
+                                                                                "literal": "\"create-app\"",
+                                                                                "items": [],
+                                                                                "fields": []
+                                                                              }
+                                                                            ],
+                                                                            "fields": []
+                                                                          },
+                                                                          "nonBlocking": true,
+                                                                          "id": "credential-options",
+                                                                          "provider": "credential-options",
+                                                                          "transform": {
+                                                                            "kind": "",
+                                                                            "path": "",
+                                                                            "literal": "",
+                                                                            "items": [],
+                                                                            "fields": []
+                                                                          }
+                                                                        }
+                                                                      ],
+                                                                      "children": [
+                                                                        {
+                                                                          "type": "layout",
+                                                                          "layout": {
+                                                                            "id": "create-app-credential-form-layout",
+                                                                            "kind": "grid",
+                                                                            "props": {},
+                                                                            "children": [
+                                                                              {
+                                                                                "type": "component",
+                                                                                "component": {
+                                                                                  "bindings": [
+                                                                                    {
+                                                                                      "target": "fields",
+                                                                                      "value": {
+                                                                                        "kind": "array",
+                                                                                        "path": "",
+                                                                                        "literal": "",
+                                                                                        "items": [
+                                                                                          {
+                                                                                            "kind": "literal",
+                                                                                            "path": "",
+                                                                                            "literal": "{\"invalidKey\":\"mcp:validation.name\",\"labelKey\":\"mcp:name\",\"maxLength\":100,\"name\":\"name\",\"required\":true,\"type\":\"text\"}",
+                                                                                            "items": [],
+                                                                                            "fields": []
+                                                                                          },
+                                                                                          {
+                                                                                            "kind": "literal",
+                                                                                            "path": "",
+                                                                                            "literal": "{\"defaultValue\":30,\"invalidKey\":\"mcp:validation.days\",\"labelKey\":\"mcp:days\",\"max\":90,\"min\":1,\"name\":\"days\",\"required\":true,\"type\":\"integer\"}",
+                                                                                            "items": [],
+                                                                                            "fields": []
+                                                                                          },
+                                                                                          {
+                                                                                            "kind": "literal",
+                                                                                            "path": "",
+                                                                                            "literal": "{\"invalidKey\":\"mcp:validation.password\",\"labelKey\":\"mcp:password\",\"maxLength\":128,\"minLength\":1,\"name\":\"password\",\"required\":true,\"type\":\"password\"}",
+                                                                                            "items": [],
+                                                                                            "fields": []
+                                                                                          },
+                                                                                          {
+                                                                                            "kind": "object",
+                                                                                            "path": "",
+                                                                                            "literal": "",
+                                                                                            "items": [],
+                                                                                            "fields": [
+                                                                                              {
+                                                                                                "target": "name",
+                                                                                                "value": {
+                                                                                                  "kind": "literal",
+                                                                                                  "path": "",
+                                                                                                  "literal": "\"allowedCapabilities\"",
+                                                                                                  "items": [],
+                                                                                                  "fields": []
+                                                                                                }
+                                                                                              },
+                                                                                              {
+                                                                                                "target": "type",
+                                                                                                "value": {
+                                                                                                  "kind": "literal",
+                                                                                                  "path": "",
+                                                                                                  "literal": "\"multiselect\"",
+                                                                                                  "items": [],
+                                                                                                  "fields": []
+                                                                                                }
+                                                                                              },
+                                                                                              {
+                                                                                                "target": "labelKey",
+                                                                                                "value": {
+                                                                                                  "kind": "literal",
+                                                                                                  "path": "",
+                                                                                                  "literal": "\"mcp:appCapabilities\"",
+                                                                                                  "items": [],
+                                                                                                  "fields": []
+                                                                                                }
+                                                                                              },
+                                                                                              {
+                                                                                                "target": "required",
+                                                                                                "value": {
+                                                                                                  "kind": "literal",
+                                                                                                  "path": "",
+                                                                                                  "literal": "true",
+                                                                                                  "items": [],
+                                                                                                  "fields": []
+                                                                                                }
+                                                                                              },
+                                                                                              {
+                                                                                                "target": "invalidKey",
+                                                                                                "value": {
+                                                                                                  "kind": "literal",
+                                                                                                  "path": "",
+                                                                                                  "literal": "\"mcp:validation.capabilities\"",
+                                                                                                  "items": [],
+                                                                                                  "fields": []
+                                                                                                }
+                                                                                              },
+                                                                                              {
+                                                                                                "target": "options",
+                                                                                                "value": {
+                                                                                                  "kind": "path",
+                                                                                                  "path": "data.credential-options",
+                                                                                                  "literal": "",
+                                                                                                  "items": [],
+                                                                                                  "fields": []
+                                                                                                }
+                                                                                              }
+                                                                                            ]
+                                                                                          }
+                                                                                        ],
+                                                                                        "fields": []
+                                                                                      }
+                                                                                    },
+                                                                                    {
+                                                                                      "target": "disabled",
+                                                                                      "value": {
+                                                                                        "kind": "not",
+                                                                                        "path": "",
+                                                                                        "literal": "",
+                                                                                        "items": [
+                                                                                          {
+                                                                                            "kind": "exists",
+                                                                                            "path": "",
+                                                                                            "literal": "",
+                                                                                            "items": [
+                                                                                              {
+                                                                                                "kind": "path",
+                                                                                                "path": "data.credential-options",
+                                                                                                "literal": "",
+                                                                                                "items": [],
+                                                                                                "fields": []
+                                                                                              }
+                                                                                            ],
+                                                                                            "fields": []
+                                                                                          }
+                                                                                        ],
+                                                                                        "fields": []
+                                                                                      }
+                                                                                    }
+                                                                                  ],
+                                                                                  "id": "create-app-credential-form",
+                                                                                  "kind": "action-form",
+                                                                                  "version": "1.0",
+                                                                                  "props": {
+                                                                                    "cancelKey": "mcp:cancel",
+                                                                                    "errorPrefix": "mcp:failure",
+                                                                                    "fields": [
+                                                                                      {
+                                                                                        "invalidKey": "mcp:validation.password",
+                                                                                        "labelKey": "mcp:password",
+                                                                                        "maxLength": 128,
+                                                                                        "minLength": 1,
+                                                                                        "name": "password",
+                                                                                        "required": true,
+                                                                                        "type": "password"
+                                                                                      }
+                                                                                    ],
+                                                                                    "submitKey": "mcp:create"
+                                                                                  },
+                                                                                  "data": "$credential-options",
+                                                                                  "events": [
+                                                                                    {
+                                                                                      "idempotencyKey": {
+                                                                                        "kind": "path",
+                                                                                        "path": "event.operationKey",
+                                                                                        "literal": "",
+                                                                                        "items": [],
+                                                                                        "fields": []
+                                                                                      },
+                                                                                      "disclosure": {
+                                                                                        "field": "secret",
+                                                                                        "titleKey": "mcp:secretOnce",
+                                                                                        "copyLabelKey": "mcp:copyToken",
+                                                                                        "dismissKey": "mcp:dismiss",
+                                                                                        "copySuccessKey": "mcp:tokenCopied",
+                                                                                        "copyErrorKey": "mcp:copyTokenFailed"
+                                                                                      },
+                                                                                      "event": "submit",
+                                                                                      "action": "invoke",
+                                                                                      "target": "mcp.token.create@1.0.0",
+                                                                                      "payload": {
+                                                                                        "kind": "object",
+                                                                                        "path": "",
+                                                                                        "literal": "",
+                                                                                        "items": [],
+                                                                                        "fields": [
+                                                                                          {
+                                                                                            "target": "name",
+                                                                                            "value": {
+                                                                                              "kind": "path",
+                                                                                              "path": "event.values.name",
+                                                                                              "literal": "",
+                                                                                              "items": [],
+                                                                                              "fields": []
+                                                                                            }
+                                                                                          },
+                                                                                          {
+                                                                                            "target": "days",
+                                                                                            "value": {
+                                                                                              "kind": "path",
+                                                                                              "path": "event.values.days",
+                                                                                              "literal": "",
+                                                                                              "items": [],
+                                                                                              "fields": []
+                                                                                            }
+                                                                                          },
+                                                                                          {
+                                                                                            "target": "password",
+                                                                                            "value": {
+                                                                                              "kind": "path",
+                                                                                              "path": "event.values.password",
+                                                                                              "literal": "",
+                                                                                              "items": [],
+                                                                                              "fields": []
+                                                                                            }
+                                                                                          },
+                                                                                          {
+                                                                                            "target": "allowedCapabilities",
+                                                                                            "value": {
+                                                                                              "kind": "path",
+                                                                                              "path": "event.values.allowedCapabilities",
+                                                                                              "literal": "",
+                                                                                              "items": [],
+                                                                                              "fields": []
+                                                                                            }
+                                                                                          }
+                                                                                        ]
+                                                                                      },
+                                                                                      "inputSchema": "{\"type\":\"object\",\"properties\":{\"allowedCapabilities\":{\"type\":\"array\",\"description\":\"Exact capability names with @version. Omit for a personal token.\",\"items\":{\"type\":\"string\",\"additionalProperties\":false},\"minItems\":1,\"additionalProperties\":false},\"days\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":90,\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":100,\"additionalProperties\":false},\"password\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128,\"additionalProperties\":false}},\"required\":[\"days\",\"name\",\"password\"],\"additionalProperties\":false}"
+                                                                                    },
+                                                                                    {
+                                                                                      "event": "success",
+                                                                                      "action": "setData",
+                                                                                      "target": "_credentialSelection",
+                                                                                      "payload": {
+                                                                                        "kind": "literal",
+                                                                                        "path": "",
+                                                                                        "literal": "null",
+                                                                                        "items": [],
+                                                                                        "fields": []
+                                                                                      }
+                                                                                    },
+                                                                                    {
+                                                                                      "event": "cancel",
+                                                                                      "action": "setData",
+                                                                                      "target": "_credentialSelection",
+                                                                                      "payload": {
+                                                                                        "kind": "literal",
+                                                                                        "path": "",
+                                                                                        "literal": "null",
+                                                                                        "items": [],
+                                                                                        "fields": []
+                                                                                      }
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              }
+                                                                            ]
+                                                                          }
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    "id": "create-app-credential-dialog",
+                                                                    "kind": "dialog",
+                                                                    "version": "1.0",
+                                                                    "props": {
+                                                                      "descriptionKey": "mcp:appTokenHelp",
+                                                                      "titleKey": "mcp:addAppToken",
                                                                       "wide": true
                                                                     },
                                                                     "events": [
@@ -4682,7 +5107,9 @@
                                                       "content": {
                                                         "id": "remote-local-helper-content",
                                                         "kind": "grid",
-                                                        "props": {},
+                                                        "props": {
+                                                          "gap": "12px"
+                                                        },
                                                         "children": [
                                                           {
                                                             "type": "layout",
@@ -5150,11 +5577,12 @@
                                                                     ],
                                                                     "content": {
                                                                       "id": "remote-install-actions",
-                                                                      "kind": "grid",
+                                                                      "kind": "stack",
                                                                       "props": {
-                                                                        "columns": "repeat(2, max-content)",
                                                                         "gap": "8px",
-                                                                        "className": "form-actions"
+                                                                        "direction": "row",
+                                                                        "wrap": "wrap",
+                                                                        "justifyContent": "end"
                                                                       },
                                                                       "children": [
                                                                         {
@@ -5492,7 +5920,9 @@
                                                       "content": {
                                                         "id": "mcp-audit-content",
                                                         "kind": "grid",
-                                                        "props": {},
+                                                        "props": {
+                                                          "gap": "12px"
+                                                        },
                                                         "children": [
                                                           {
                                                             "type": "layout",
@@ -5649,7 +6079,9 @@
                                                       "content": {
                                                         "id": "page-connection-content",
                                                         "kind": "grid",
-                                                        "props": {},
+                                                        "props": {
+                                                          "gap": "12px"
+                                                        },
                                                         "children": [
                                                           {
                                                             "type": "layout",
@@ -6285,7 +6717,9 @@
                                                       "content": {
                                                         "id": "page-client-setup-content",
                                                         "kind": "grid",
-                                                        "props": {},
+                                                        "props": {
+                                                          "gap": "12px"
+                                                        },
                                                         "children": [
                                                           {
                                                             "type": "layout",
@@ -6812,7 +7246,9 @@
                                                       "content": {
                                                         "id": "page-skills-content",
                                                         "kind": "grid",
-                                                        "props": {},
+                                                        "props": {
+                                                          "gap": "12px"
+                                                        },
                                                         "children": [
                                                           {
                                                             "type": "layout",
@@ -7027,7 +7463,9 @@
                                                       "content": {
                                                         "id": "business-skill-content",
                                                         "kind": "grid",
-                                                        "props": {},
+                                                        "props": {
+                                                          "gap": "12px"
+                                                        },
                                                         "children": [
                                                           {
                                                             "type": "layout",
@@ -7201,7 +7639,7 @@
       "providers": [
         {
           "adapter": "capability",
-          "outputSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"expiresAt\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"lastUsedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"prefix\":{\"type\":\"string\",\"additionalProperties\":false},\"revokedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"revokedBy\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"id\",\"name\",\"prefix\"],\"additionalProperties\":false},\"additionalProperties\":false}",
+          "outputSchema": "{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"allowedCapabilities\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"additionalProperties\":false},\"additionalProperties\":false},\"createdAt\":{\"type\":\"string\",\"additionalProperties\":false},\"expiresAt\":{\"type\":\"string\",\"additionalProperties\":false},\"id\":{\"type\":\"integer\",\"additionalProperties\":false},\"lastUsedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"name\":{\"type\":\"string\",\"additionalProperties\":false},\"prefix\":{\"type\":\"string\",\"additionalProperties\":false},\"revokedAt\":{\"type\":\"string\",\"additionalProperties\":false},\"revokedBy\":{\"type\":\"integer\",\"additionalProperties\":false}},\"required\":[\"id\",\"name\",\"prefix\"],\"additionalProperties\":false},\"additionalProperties\":false}",
           "permission": "authenticated",
           "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
           "id": "tokens",
@@ -7236,14 +7674,33 @@
           "pageSize": 0,
           "pollInterval": 0,
           "tags": []
+        },
+        {
+          "adapter": "capability",
+          "outputSchema": "{\"type\":\"object\",\"properties\":{\"items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"additionalProperties\":false},\"value\":{\"type\":\"string\",\"additionalProperties\":false}},\"required\":[\"label\",\"value\"],\"additionalProperties\":false},\"additionalProperties\":false}},\"required\":[\"items\"],\"additionalProperties\":false}",
+          "permission": "authenticated",
+          "inputSchema": "{\"type\":\"object\",\"additionalProperties\":false}",
+          "id": "credential-options",
+          "capability": {
+            "name": "mcp.capability.options",
+            "version": "1.0.0"
+          },
+          "input": [],
+          "resultPath": "items",
+          "keyField": "value",
+          "labelField": "label",
+          "pagination": "none",
+          "pageSize": 0,
+          "pollInterval": 0,
+          "tags": []
         }
       ]
     },
-    "pluginVersion": "1.0.5",
+    "pluginVersion": "1.0.6",
     "schemaVersion": "3.0",
     "id": "agent-collaboration",
-    "version": "1.0.5",
-    "metadataVersion": "a6bbd5cc50db5de9fd633807d0d86fd6937fb17f1fa0c7490f9d3309f6f49ee5",
+    "version": "1.0.6",
+    "metadataVersion": "7a170c4c7aef71322a4b040547c1a7b9057b56ccc3b9b638da90345d317c5a33",
     "source": "builtin:agent-collaboration",
     "runtimeCompatibility": "3.0",
     "labelKey": "mcp:hub.title",

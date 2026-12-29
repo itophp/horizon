@@ -1625,15 +1625,16 @@ type MailOutboundDelivery struct {
 }
 
 type McpCallAudit struct {
-	ID         int64
-	TenantID   string
-	AccountID  int64
-	TokenID    int64
-	Tool       string
-	ResultCode string
-	DurationMs int64
-	RequestID  string
-	CreatedAt  pgtype.Timestamptz
+	ID           int64
+	TenantID     string
+	AccountID    int64
+	TokenID      int64
+	Tool         string
+	ResultCode   string
+	DurationMs   int64
+	RequestID    string
+	CreatedAt    pgtype.Timestamptz
+	InvocationID pgtype.Text
 }
 
 type McpConnection struct {
@@ -1677,18 +1678,19 @@ type McpConnectionRevision struct {
 }
 
 type McpToken struct {
-	ID                int64
-	TenantID          string
-	AccountID         int64
-	Name              string
-	TokenHash         string
-	TokenPrefix       string
-	CreatedAt         pgtype.Timestamptz
-	ExpiresAt         pgtype.Timestamptz
-	RevokedAt         pgtype.Timestamptz
-	LastUsedAt        pgtype.Timestamptz
-	RevokedBy         pgtype.Int8
-	IdentityBindingID pgtype.UUID
+	ID                  int64
+	TenantID            string
+	AccountID           int64
+	Name                string
+	TokenHash           string
+	TokenPrefix         string
+	CreatedAt           pgtype.Timestamptz
+	ExpiresAt           pgtype.Timestamptz
+	RevokedAt           pgtype.Timestamptz
+	LastUsedAt          pgtype.Timestamptz
+	RevokedBy           pgtype.Int8
+	IdentityBindingID   pgtype.UUID
+	AllowedCapabilities []string
 }
 
 type McpTokenTool struct {

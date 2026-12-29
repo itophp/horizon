@@ -184,7 +184,7 @@ func builtinUIContracts() []UIContract {
 	actionField := object(map[string]any{
 		"name": stringProp, "labelKey": stringProp, "invalidKey": stringProp,
 		"format":   map[string]any{"type": "string", "enum": []string{"hex"}},
-		"type":     map[string]any{"type": "string", "enum": []string{"text", "integer", "password", "select", "datetime-local", "boolean", "records"}},
+		"type":     map[string]any{"type": "string", "enum": []string{"text", "integer", "password", "select", "multiselect", "datetime-local", "boolean", "records"}},
 		"required": map[string]any{"type": "boolean"},
 		"min":      numberProp, "max": numberProp, "minLength": numberProp, "maxLength": numberProp,
 		"defaultValue": map[string]any{"type": []string{"string", "number", "boolean"}},

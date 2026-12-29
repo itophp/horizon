@@ -52,6 +52,9 @@ const (
 	// session, not just a durable account or role grant.
 	TagSessionRequired   = "session-required"
 	TagAssistantRequired = "assistant-required"
+	// TagRemoteMCPRequired identifies actions that depend on a remote
+	// credential context unavailable in a model session or workflow.
+	TagRemoteMCPRequired = "remote-mcp-required"
 )
 
 const (

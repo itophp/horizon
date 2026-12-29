@@ -80,6 +80,9 @@ func TestWorkbenchWriteRequiresCapabilityOptInAndConfirmation(t *testing.T) {
 	}
 	for _, change := range []func(*contracts.Definition){
 		func(d *contracts.Definition) { d.Tags = nil },
+		func(d *contracts.Definition) {
+			d.Tags = []string{contracts.TagWorkbenchWrite, contracts.TagRemoteMCPRequired}
+		},
 		func(d *contracts.Definition) { d.Approval = contracts.ApprovalAuto },
 		func(d *contracts.Definition) { d.Risk = contracts.RiskCritical },
 		func(d *contracts.Definition) { d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI} },

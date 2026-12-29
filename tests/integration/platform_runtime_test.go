@@ -61,8 +61,10 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 				}
 			}
 		}
-		if providers := protocol(root, "agent-collaboration")["providers"].([]any); len(providers) != 2 {
-			t.Fatalf("administrator missing audit provider: %v", providers)
+		if providers := protocol(root, "agent-collaboration")["providers"].([]any); len(providers) != 3 ||
+			providers[0].(map[string]any)["id"] != "tokens" || providers[1].(map[string]any)["id"] != "audits" ||
+			providers[2].(map[string]any)["id"] != "credential-options" {
+			t.Fatalf("administrator missing credential or audit provider: %v", providers)
 		}
 		for _, name := range []string{"mcp.token.list", "mcp.audit.list"} {
 			res := root.invoke(t, name, map[string]any{}, true)
@@ -182,7 +184,8 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 			},
 		}, true))
 		providers := protocol(reader, "agent-collaboration")["providers"].([]any)
-		if len(providers) != 1 || providers[0].(map[string]any)["id"] != "tokens" {
+		if len(providers) != 2 || providers[0].(map[string]any)["id"] != "tokens" ||
+			providers[1].(map[string]any)["id"] != "credential-options" {
 			t.Fatalf("unexpected providers for ordinary account: %v", providers)
 		}
 		checkSucceeded(t, reader.invoke(t, "mcp.token.list", map[string]any{}, true))

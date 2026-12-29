@@ -174,6 +174,7 @@ func (evidence channelEvidence) channelCatalog(t *testing.T, ctx context.Context
 		}
 		if !d.AllowsOrigin(contracts.OriginAgent) {
 			browserOnly := []string{
+				"mcp.capability.options",
 				"navigation.menu.visit",
 				"navigation.home.read", "navigation.home.save", "navigation.home.widget", "navigation.home.propose",
 				"ai.task.choose", "ai.task.cancel", "ai.team.get", "ai.team.cancel",

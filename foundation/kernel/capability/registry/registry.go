@@ -16,7 +16,7 @@ import (
 
 // Version changes whenever a registered definition changes shape. Runs store it
 // so a trace can be read against the catalog that produced it.
-const Version = "2026-12-26.1"
+const Version = "2026-12-28.1"
 
 // Entry binds one definition to its implementation.
 type Entry struct {

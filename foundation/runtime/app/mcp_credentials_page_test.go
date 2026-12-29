@@ -30,7 +30,9 @@ func TestCredentialPanelCompilesAndProjectsForCurrentAccount(t *testing.T) {
 	const provider = "tokens"
 	application := platformPage("agent-collaboration", "/mcp", "mcp:hub.title", "mcp:hub.subtitle", []ar.Provider{
 		{ID: provider, Capability: ar.Ref("mcp.token.list"), KeyField: "id", Pagination: "none"},
-	}, mcpCredentialPanel(provider, nil))
+		mcpCredentialOptionsProvider(),
+	}, mcpCredentialPanelVersion(provider, nil, false, true, true))
+	application.Protocol.Pages[0].LayoutVersion = ar.CurrentLayoutVersion
 	catalog, err := ar.Assemble([]ar.ApplicationV2{application}, nil, definitions)
 	if err != nil {
 		t.Fatal(err)
@@ -73,10 +75,12 @@ func TestCredentialPanelCompilesAndProjectsForCurrentAccount(t *testing.T) {
 			if err := json.Unmarshal(raw, &projected); err != nil {
 				t.Fatal(err)
 			}
-			if projected.Protocol == nil || len(projected.Protocol.Pages) != 1 || len(projected.Protocol.Providers) != 1 {
-				t.Fatal("the authorized page or its token provider was removed")
+			if projected.Protocol == nil || len(projected.Protocol.Pages) != 1 || len(projected.Protocol.Providers) != 2 ||
+				projected.Protocol.Providers[1].Capability.Name != "mcp.capability.options" {
+				t.Fatal("the authorized page or its credential providers were removed")
 			}
 			actual := map[string]bool{}
+			scopedCreate := false
 			var visit func(ar.Node)
 			visit = func(node ar.Node) {
 				if node.Layout != nil {
@@ -95,12 +99,19 @@ func TestCredentialPanelCompilesAndProjectsForCurrentAccount(t *testing.T) {
 						t.Fatalf("unsafe or untyped invocation: %s", event.Target)
 					}
 					actual[event.Target] = event.Disclosure != nil
+					if node.Component.ID == "create-app-credential-form" {
+						scopedCreate = event.Target == "mcp.token.create@1.0.0" && event.Disclosure != nil &&
+							node.Component.Data == "$"+mcpCredentialOptions
+					}
 				}
 				if node.Component.Content != nil {
 					visit(ar.Node{Type: "layout", Layout: node.Component.Content})
 				}
 			}
 			visit(projected.Protocol.Pages[0].Root)
+			if !scopedCreate {
+				t.Fatal("the application token form lost its scope provider or one-time disclosure")
+			}
 			if !maps.Equal(actual, tc.want) {
 				t.Fatalf("projected invocations and disclosures = %v, want %v", actual, tc.want)
 			}

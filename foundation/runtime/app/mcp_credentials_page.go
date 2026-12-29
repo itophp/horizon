@@ -5,19 +5,18 @@ import ar "horizon/foundation/kernel/applicationruntime"
 const (
 	mcpCredentialSelection   = "_credentialSelection"
 	mcpCredentialNotice      = "_credentialRevoked"
+	mcpCredentialOptions     = "credential-options"
 	mcpRotatePermission      = "mcp.token.rotate"
 	mcpRevokePermission      = "mcp.token.revoke"
 	mcpAdminRevokePermission = "mcp.token.admin_revoke"
 )
 
-// mcpCredentialPanel is the declarative credential section of the next Agent
-// collaboration definition. The local connection sections can be composed next
-// to it without giving them access to passwords or issued secrets.
-func mcpCredentialPanel(provider string, enabledWhen *ar.Expression) ar.Node {
-	return mcpCredentialPanelVersion(provider, enabledWhen, false, true)
+func mcpCredentialOptionsProvider() ar.Provider {
+	return ar.Provider{ID: mcpCredentialOptions, Capability: ar.Ref("mcp.capability.options"),
+		ResultPath: "items", KeyField: "value", LabelField: "label", Pagination: "none"}
 }
 
-func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, legacy, tenantContext bool) ar.Node {
+func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, legacy, tenantContext, scoped bool) ar.Node {
 	const tokenData = "credentials"
 	open := func(event, kind string) ar.EventBinding {
 		return ar.EventBinding{
@@ -33,10 +32,20 @@ func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, lega
 		"labelKey": "mcp:emergencyRevoke", "variant": "outline",
 	}, open("click", "emergency"))
 	componentOf(emergency).Visible = &allowed
+	buttons := []ar.Node{add}
+	if scoped {
+		buttons = append(buttons, componentNode("add-app-credential", "button", "", viewProps{
+			"labelKey": "mcp:addAppToken", "variant": "outline",
+		}, open("click", "create-app")))
+	}
 	actions := layoutNode("credential-toolbar", ar.LayoutProps{
 		ClassName: "webmcp-actions", Columns: "minmax(0, 1fr)", Gap: "8px",
 		Responsive: map[string]ar.LayoutProps{"md": {Columns: "repeat(2, max-content)"}},
-	}, add, emergency)
+	}, append(buttons, emergency)...)
+	if scoped {
+		actions.Layout.Kind = "stack"
+		actions.Layout.Props = ar.LayoutProps{Direction: "row", Wrap: "wrap", Align: "center", Gap: "8px"}
+	}
 
 	active := same("record.revokedAt", "")
 	revocation := platformColumn("revokedBy", "mcp:revokedBy", "")
@@ -56,7 +65,12 @@ func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, lega
 		},
 		"search": false,
 	}, credentialRowAction("rotate"), credentialRowAction("revoke"))
-	if tenantContext {
+	if scoped {
+		columns := componentOf(table).Props["columns"].([]viewProps)
+		scope := platformColumn("allowedCapabilities", "mcp:tokenScope", "")
+		scope["fields"] = []viewProps{{"path": "allowedCapabilities", "format": "list", "fallbackKey": "mcp:personalScope"}}
+		columns[2] = scope
+	} else if tenantContext {
 		columns := componentOf(table).Props["columns"].([]viewProps)
 		componentOf(table).Props["columns"] = append(columns[:2], columns[3:]...)
 	}
@@ -105,8 +119,30 @@ func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, lega
 		fields = append(fields, department)
 		payload = append(payload, mapping("departmentId", fieldPath("event.values.departmentId")))
 	}
-	form.Bindings = []ar.Mapping{mapping("fields", operation("array", append(fields, constant(credentialField(legacy, credentialPassword("password"))))...))}
-	form.Events[0].Payload = objectValue(append(payload, mapping("password", fieldPath("event.values.password")))...)
+	fields = append(fields, constant(credentialField(legacy, credentialPassword("password"))))
+	payload = append(payload, mapping("password", fieldPath("event.values.password")))
+	form.Bindings = []ar.Mapping{mapping("fields", operation("array", fields...))}
+	form.Events[0].Payload = objectValue(payload...)
+	createDialogs := []ar.Node{create}
+	if scoped {
+		// Keep the personal form independent of the option request. The scoped
+		// form must always send an explicit, nonempty list of pinned versions.
+		appDialog := credentialDialog("create-app", "addAppToken", "appTokenHelp", "create", "mcp.token.create", true)
+		componentOf(appDialog).Props["wide"] = true
+		appForm := componentOf(componentOf(appDialog).Content.Children[0])
+		appForm.Data = "$" + mcpCredentialOptions
+		picker := objectValue(mapping("name", constant("allowedCapabilities")), mapping("type", constant("multiselect")),
+			mapping("labelKey", constant("mcp:appCapabilities")), mapping("required", constant(true)),
+			mapping("invalidKey", constant("mcp:validation.capabilities")), mapping("options", fieldPath("data."+mcpCredentialOptions)))
+		appForm.Bindings = []ar.Mapping{
+			mapping("fields", operation("array", append(fields, picker)...)),
+			mapping("disabled", operation("not", operation("exists", fieldPath("data."+mcpCredentialOptions)))),
+		}
+		appForm.Events[0].Payload = objectValue(append(payload, mapping("allowedCapabilities", fieldPath("event.values.allowedCapabilities")))...)
+		openAppDialog := same("data."+mcpCredentialSelection+".kind", "create-app")
+		componentOf(appDialog).Content.Data = []ar.DataSpec{{ID: mcpCredentialOptions, Provider: mcpCredentialOptions, EnabledWhen: &openAppDialog, NonBlocking: true}}
+		createDialogs = append(createDialogs, appDialog)
+	}
 
 	rotate := credentialDialog("rotate", "rotateTitle", "rotateHelp", "confirmRotate", "mcp.token.rotate", true)
 	revoke := credentialDialog("revoke", "revokeTitle", "revokeHelp", "confirmRevoke", "mcp.token.revoke", false)
@@ -138,7 +174,11 @@ func mcpCredentialPanelVersion(provider string, enabledWhen *ar.Expression, lega
 			}
 		}
 	}
-	root := panel("credential-management", "webmcp-section", actions, table, notice, create, rotate, revoke, emergencyDialog)
+	sections := append([]ar.Node{actions, table, notice}, createDialogs...)
+	root := panel("credential-management", "webmcp-section", append(sections, rotate, revoke, emergencyDialog)...)
+	if scoped {
+		componentOf(root).Content.Props.Gap = "0"
+	}
 	componentOf(root).Props["titleKey"] = "mcp:tokens"
 	componentOf(root).Props["descriptionKey"] = "mcp:tokenLimits"
 	root.Layout.Data = []ar.DataSpec{

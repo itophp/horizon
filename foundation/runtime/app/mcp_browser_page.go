@@ -104,7 +104,7 @@ func webMcpContent(legacy bool) []ar.Node {
 	}
 }
 
-func remoteMcpClientContent(tenantContext bool) []ar.Node {
+func remoteMcpClientContent(tenantContext, currentLayout bool) []ar.Node {
 	origin := fieldPath("context.browser.origin")
 	code := func(id, before, after string) ar.Node {
 		return browserMarkdown(id, constant("```\n"+before), origin, constant(after+"\n```"))
@@ -155,6 +155,10 @@ func remoteMcpClientContent(tenantContext bool) []ar.Node {
 		mapping("descriptionArgs", fieldPath("context.browser.prepared")),
 	}
 	componentOf(dialog).Content = layoutNode("remote-install-actions", ar.LayoutProps{ClassName: "form-actions", Columns: "repeat(2, max-content)", Gap: "8px"}, confirm, cancel).Layout
+	if currentLayout {
+		componentOf(dialog).Content.Kind = "stack"
+		componentOf(dialog).Content.Props = ar.LayoutProps{Direction: "row", Wrap: "wrap", JustifyContent: "end", Gap: "8px"}
+	}
 	status := componentNode("remote-helper-status", "text", "", viewProps{"role": "status"})
 	componentOf(status).Bindings = []ar.Mapping{mapping("textKey", operation("concat", constant("mcp:helperStatus."),
 		operation("if", busy, constant("busy"), operation("coalesce", fieldPath("context.browser.helperStatus"), constant("ready")))))}

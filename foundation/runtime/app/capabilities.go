@@ -209,7 +209,7 @@ func RuntimeContributions(registration Registration) []ar.ApplicationV2 {
 		identity.SecurityRuntimeApplication(),
 		identity.GovernanceRuntimeApplication(),
 		identity.RuntimeProtocolApplication(), analyticsRuntimeApplication("1.0.0"), AnalyticsRuntimeApplication(),
-		legacyAgentCollaborationApplication(), agentCollaborationVersion("1.0.1"), agentCollaborationVersion("1.0.2"), agentCollaborationVersion("1.0.3"), agentCollaborationVersion("1.0.4"), agentCollaborationApplication(),
+		legacyAgentCollaborationApplication(), agentCollaborationVersion("1.0.1"), agentCollaborationVersion("1.0.2"), agentCollaborationVersion("1.0.3"), agentCollaborationVersion("1.0.4"), agentCollaborationVersion("1.0.5"), agentCollaborationApplication(),
 		legacyPersonalPreferencesApplication(), personalPreferencesApplication(),
 		legacySystemSettingsApplication(), systemSettingsApplication("1.0.1"), systemSettingsApplication("1.0.2"),
 		systemSettingsApplication("1.0.3"), systemSettingsApplication("1.0.4"), systemSettingsApplication("1.0.5"),
