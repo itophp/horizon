@@ -11,6 +11,64 @@
 
 配对用 `mcp_context_get` 核对租户、账号和可选身份绑定。通过标准 `tools/list` 发现当前可用工具。字典选项按 `dictionary.options.read` 及来源权限核对，通知收件范围限本人。MCP 不继承临时授权。验证失效时检查 Token、账号和绑定的实际状态，网页退出与显式撤销分开处理。
 
+## Horizon App
+
+把 `horizon-app.exe` 放入项目目录，打开 PowerShell 7。Linux 和 macOS 使用对应平台的 `./horizon-app`。客户端不需要本地 Horizon 源码或数据库。源码构建可在仓库根执行 `go build -trimpath -o horizon-app.exe ./cmd/horizon-app`。
+
+服务端需先部署带有应用 CLI 协议的版本，并通过既有数据库初始化链执行 [凭据升级](../deployment/database/mcp_app_tokens.sql)。反向代理保留精确 `/mcp`、Host、Authorization 和 `X-Horizon-App: 1`。客户端会拒绝未返回版本化契约的服务。仅数字回环地址允许 HTTP。
+
+### 首次连接
+
+在远程站点切换到目标身份，打开「Agent 协作」中的「MCP Server」。使用「添加应用专用 Token」选择所需的能力版本，例如 `project.list@1.0.0` 和 `project.create@2.0.0`，完成当前密码验证。在可信终端中把一次性显示的 Token 输入隐藏提示。个人 Token 也可连接，其目录随账号正式权限变化。专用 Token 保留选定的精确版本上限。授权组合入口时应了解其内部动作。若需用 Runtime 动态指定 Provider 或 Action，还要选中具体目标版本。
+
+```powershell
+.\horizon-app.exe init --profile dev --endpoint https://dev.example.com/mcp
+.\horizon-app.exe whoami
+.\horizon-app.exe doctor
+.\horizon-app.exe application list
+.\horizon-app.exe capability list --app projects --read-only --jsonl
+.\horizon-app.exe capability get project.create@2.0.0 --json
+.\horizon-app.exe capability schema project.list
+.\horizon-app.exe call project.list --input '{"page":1,"pageSize":20}' --json
+```
+
+初始化在当前目录写入 `horizon-app.yaml`，自动记录租户、账号和可选的身份绑定。每次业务调用前都会重新比对。Windows 默认使用当前用户的 DPAPI 保护令牌。Linux 和 macOS 初始化须指定凭据来源，可按下节使用环境变量，或执行 `./horizon-app init --profile dev --endpoint https://dev.example.com/mcp --store file`。各平台的 `--store file` 都会将令牌存入用户配置目录下的独立明文文件，请限制本机目录访问。
+
+移动配置文件后用 `auth login` 重新绑定。`auth logout` 删除该项目的本地凭据，远程撤销仍在页面完成。为同一文件增加新连接时用新的 `--profile` 执行 `init`。用 `profile list` 查看连接，`profile use dev` 切换默认连接，或用 `--profile dev` 指定单次请求。用 `--config` 显式选择配置文件。
+
+### 脚本和无人值守
+
+CI 密钥服务可注入 `HORIZON_DEV_TOKEN` 及独立可信变量 `HORIZON_DEV_TOKEN_ENDPOINT`，后者必须与完整服务 URL 相同。用 `init --endpoint https://dev.example.com/mcp --profile dev --token-env HORIZON_DEV_TOKEN` 验证并生成配置，或按实际身份填写以下示例。若使用身份绑定，需要把 `identityBindingId` 也写入 profile。不要把真实 Token 放入项目 YAML、URL、日志或命令参数。也可以在初始化或本地重新登录时同时提供 `--token-stdin` 和可信 `--endpoint`，通过管道一次性传入密钥。
+
+```yaml
+version: 1
+default: dev
+profiles:
+  dev:
+    endpoint: https://dev.example.com/mcp
+    tenantId: tenant-a
+    accountId: 42
+    tokenEnv: HORIZON_DEV_TOKEN
+```
+
+能力目录支持 `--search`、`--risk`、`--app`、`--read-only`。应用列表按可见能力的应用标识汇总，平台级无应用标识的能力仍可通过能力列表查找。`get` 提供当前身份可见的输入、输出、风险、审批声明和幂等要求。实际审批以执行回执为准。可使用能力原名或目录的工具别名，如 `project_list`。只授权了非默认版本时须显式传 `@版本`。
+
+### 写入和异步回执
+
+以下命令会创建真实项目，请仅在获得授权的环境中执行。一次业务操作使用一个稳定的 `--key`，最多 128 字节。支持 `--input`、`--file` 或 `--stdin` 三选一传入 JSON 对象。未传时输入为空对象。
+
+```powershell
+$receipt = .\horizon-app.exe call project.create@2.0.0 --input '{"code":"P001","name":"测试项目"}' --key project-P001 --json | ConvertFrom-Json
+if ($LASTEXITCODE -eq 3) {
+  .\horizon-app.exe invocation wait $receipt.invocationId --timeout 2m --json
+}
+.\horizon-app.exe invocation list --limit 10 --jsonl
+```
+
+默认输出可读表格或缩进 JSON。`--json` 输出单个 JSON，列表的 `--jsonl` 逐条输出。诊断写入标准错误。退出码 0 表示成功，1 表示错误、失败或取消，2 表示参数错误，3 表示已请求或执行中，4 表示等待网页审批。等待到期返回最近状态，停止等待不会取消业务。
+
+`invocation get <ID>`、`wait` 和 `list` 仅返回当前凭据仍有权查询的状态回执。查询不包含原始参数或结果正文。若需要取回可重放写入的结果，保持同一凭据、版本、输入和键重放。写入超时、结果超限或审计失败均可能发生在业务提交后，不要更换幂等键直接重试。专用 Token 轮换后保留授权和到期时间，但不继承旧 Token 的幂等键和历史记录，先核实在途业务。详细边界见[远程 CLI 授权](security.md#远程应用-cli-的授权)。
+
 ## 点击安装
 
 在需要接入客户端的电脑、仓库根启动：

@@ -23,6 +23,7 @@ sql:
       - ../deployment/database/agent_jobs.sql
       - ../deployment/database/agent_branches.sql
       - ../deployment/database/memory_projection_queue.sql
+      - ../deployment/database/mcp_app_tokens.sql
       - ../applications/mail/migrations/00002_shared.sql
       - ../applications/mail/migrations/00003_message_access.sql
       - ../applications/mail/migrations/00004_application_mailboxes.sql

@@ -135,6 +135,9 @@ func (m *Module) providerCall(ctx context.Context, app ar.ApplicationV2, id stri
 		if !ok || !d.ReadOnly {
 			return nil, contracts.Invalid("runtime_read_capability", "provider.capability", "")
 		}
+		if !gateway.AllowsRemoteTarget(ctx, d.Name, d.Version) {
+			return nil, contracts.Problem("forbidden")
+		}
 		if err := d.Input.Validate(input); err != nil {
 			return nil, err
 		}
@@ -363,7 +366,8 @@ func (m *Module) dispatchData(ctx context.Context, kind string, in contracts.Inp
 			if action.ID != in["actionId"] {
 				continue
 			}
-			if !p.Can(action.Permission) || !action.WebMCP || action.Capability.Name == "" || action.Type == "custom" {
+			if !p.Can(action.Permission) || !action.WebMCP || action.Capability.Name == "" || action.Type == "custom" ||
+				!gateway.AllowsRemoteTarget(ctx, action.Capability.Name, action.Capability.Version) {
 				return contracts.Output{}, contracts.Problem("forbidden")
 			}
 			visible, e := ar.Evaluate(action.When, scope)

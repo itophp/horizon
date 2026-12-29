@@ -315,6 +315,8 @@ var ToolLabels = map[string][]string{
 	"mcp.connection.tools@1.0.0":                              {"Connection", "External MCP connection", "List Tools", "MCP Connections", "MCP 连接", "列出工具", "外部 MCP 连接", "连接"},
 	"mcp.connection.update@1.0.0":                             {"Connection", "External MCP connection", "MCP Connections", "MCP 连接", "Update", "外部 MCP 连接", "更新", "连接"},
 	"mcp.context.get@1.0.0":                                   {"MCP token", "MCP 令牌", "View", "查看"},
+	"mcp.invocation.get@1.0.0":                                {"MCP audit", "MCP 调用审计", "View", "查看"},
+	"mcp.invocation.list@1.0.0":                               {"List", "MCP audit", "MCP 调用审计", "列表"},
 	"mcp.token.admin_revoke@1.0.0":                            {"Admin Revoke", "MCP token", "MCP 令牌", "Tokens", "令牌", "管理端撤销"},
 	"mcp.token.create@1.0.0":                                  {"Create", "MCP token", "MCP 令牌", "Tokens", "令牌", "创建"},
 	"mcp.token.list@1.0.0":                                    {"List", "MCP token", "MCP 令牌", "Tokens", "令牌", "列表"},

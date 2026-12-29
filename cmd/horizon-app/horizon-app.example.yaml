@@ -1,0 +1,12 @@
+# Running 'horizon-app init' creates horizon-app.yaml automatically.
+# For unattended use, provide the secret through HORIZON_DEV_TOKEN and set
+# HORIZON_DEV_TOKEN_ENDPOINT independently to the trusted endpoint below.
+version: 1
+default: dev
+profiles:
+  dev:
+    endpoint: https://dev.example.com/mcp
+    tenantId: tenant-a
+    accountId: 42
+    # identityBindingId: "your-current-binding-id"
+    tokenEnv: HORIZON_DEV_TOKEN

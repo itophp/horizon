@@ -484,7 +484,8 @@ func WorkbenchToolAllowed(definition contracts.Definition) bool {
 func managedToolCandidate(definition contracts.Definition) bool {
 	kind := definition.Normalized().Kind
 	return definition.Layer == contracts.LayerAtomic && (kind == contracts.KindService || kind == contracts.KindSQL) &&
-		registry.Discoverable(definition, contracts.OriginAgent) && !definition.Output.HasConfidentialFields()
+		registry.Discoverable(definition, contracts.OriginAgent) && !slices.Contains(definition.Tags, contracts.TagRemoteMCPRequired) &&
+		!definition.Output.HasConfidentialFields()
 }
 
 func (c *AgentCatalog) bind(slot, ref string) error {

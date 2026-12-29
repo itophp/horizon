@@ -22,7 +22,8 @@ const version = "1.0.0"
 // executors only delegate: password verification, department binding, the
 // active token quota and the transaction stay in the service methods.
 func (s *Service) Entries() []registry.Entry {
-	return []registry.Entry{
+	return append([]registry.Entry{
+		s.optionsEntry(),
 		{Definition: s.createTokenDefinition(), Handler: contracts.Handler{Execute: s.createToken}},
 		{Definition: s.listTokensDefinition(), Handler: contracts.Handler{Execute: s.listTokens}},
 		{Definition: s.revokeTokenDefinition(), Handler: contracts.Handler{Execute: s.revokeToken}},
@@ -31,7 +32,7 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: s.capabilitiesDefinition(), Handler: contracts.Handler{Execute: s.listCapabilities}},
 		{Definition: s.contextDefinition(), Handler: contracts.Handler{Execute: s.currentContext}},
 		{Definition: s.auditDefinition(), Handler: contracts.Handler{Execute: s.listAudits}},
-	}
+	}, s.invocationEntries()...)
 }
 
 func idSchema() *contracts.Schema { return contracts.Int(1, 1<<40) }
@@ -47,14 +48,15 @@ func stringListSchema() *contracts.Schema {
 
 func tokenSchema() *contracts.Schema {
 	return contracts.Object(map[string]*contracts.Schema{
-		"id":         {Type: "integer"},
-		"name":       {Type: "string"},
-		"prefix":     {Type: "string"},
-		"createdAt":  {Type: "string"},
-		"expiresAt":  {Type: "string"},
-		"revokedAt":  {Type: "string"},
-		"revokedBy":  {Type: "integer"},
-		"lastUsedAt": {Type: "string"},
+		"allowedCapabilities": stringListSchema(),
+		"id":                  {Type: "integer"},
+		"name":                {Type: "string"},
+		"prefix":              {Type: "string"},
+		"createdAt":           {Type: "string"},
+		"expiresAt":           {Type: "string"},
+		"revokedAt":           {Type: "string"},
+		"revokedBy":           {Type: "integer"},
+		"lastUsedAt":          {Type: "string"},
 	}, "id", "name", "prefix")
 }
 
@@ -71,9 +73,10 @@ func auditSchema() *contracts.Schema {
 }
 
 func (s *Service) createTokenDefinition() contracts.Definition {
+	minGrants := 1
 	return contracts.Definition{Layer: contracts.LayerAtomic,
 		Name: "mcp.token.create", Version: version, Title: "Create an MCP token",
-		Description: "Mint a personal MCP credential bound to the current tenant and identity context. The secret is returned once.",
+		Description: "Mint a personal or capability-scoped application credential for the current tenant and identity. The secret is returned once.",
 		Domain:      "mcp", Entity: "mcp_token", Authorization: contracts.AuthorizationAuthenticated,
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm, TransientResult: true,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
@@ -83,6 +86,8 @@ func (s *Service) createTokenDefinition() contracts.Definition {
 			"password": passwordSchema(),
 			"name":     contracts.Str(1, 100),
 			"days":     contracts.Int(1, 90),
+			"allowedCapabilities": {Type: "array", MinItems: &minGrants, Items: contracts.Text(),
+				Description: "Exact capability names with @version. Omit for a personal token."},
 		}, "password", "name", "days"),
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"token": tokenSchema(), "secret": {Type: "string"},

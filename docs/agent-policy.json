@@ -316,6 +316,7 @@
       "instructions": ["AGENTS.md", "foundation/AGENTS.md"],
       "tools": [
         "MCP protocol adapter",
+        "horizon-app for remote discovery, pinned calls and credential-scoped invocation receipts",
         "Personal token lifecycle",
         "Scoped application services",
         "Shared authorized capability discovery and published outbound MCP tools",

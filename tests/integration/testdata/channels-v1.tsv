@@ -284,6 +284,7 @@ mail.shared.onboard@1.0.0	W	-	confidential_input	de4cd0a7549e14e7004a1dd921e57d0
 mail.shared.update@1.0.0	WAM	-	formal_grant	c32116571db520cb4405efe6b46251d1c76f0fb031a060c967540bdd2c6404c6
 mcp.audit.list@1.0.0	WAM	-	formal_grant	6f71c40c6fdee40327ce4b3dfd260300e58c3f761ff49d8917b957a71241851e
 mcp.capability.list@1.0.0	WAM	WAM	authenticated_scope	a69fc68fa970827c813a06e5f239b563956ff1af29e45891b794b75457f66cbc
+mcp.capability.options@1.0.0	W	W	session_required	4023c9b7e476486ed8f4e8f1cb03d8123f9bc70ad030f241b90d3f68760db4d2
 mcp.connection.accountOptions@1.0.0	WAM	-	formal_grant	5107efc9a1ac64744f8977de126f364834c1477fea882687243b1fdf4319790c
 mcp.connection.create@1.0.0	WAM	-	formal_grant	698c62ee7f55edf2537d72cc18a718210a7f2526c3dc028e9ab78db15f8eb73e
 mcp.connection.disable@1.0.0	WAM	-	formal_grant	9a37692a08680c663786f4a04a6a80a45a5735605deb1ff391970e70a167c07d
@@ -298,11 +299,13 @@ mcp.connection.setCredential@1.0.0	WA	-	secure_form	0d85d2426125164af1402b11cd41
 mcp.connection.tools@1.0.0	WAM	-	formal_grant	ff98eaaac630bf4e1f498b9788bd2c30daf417797100ac46f3c6204c24144887
 mcp.connection.update@1.0.0	WAM	-	formal_grant	9bc9052e1d385038f68ab94adae937ed3c0a4021d014756165bf04c50749f56e
 mcp.context.get@1.0.0	WAM	WAM	authenticated_scope	882f80e278087e2bcf4899b8e2b0782f02f66cc9751669a703ddbea00eab3cfa
+mcp.invocation.get@1.0.0	-	-	remote_cli_context	c03961e1bf392a9fa12006ad5a1187cc06e9f10f9d1909b7cdbd62dbbba26801
+mcp.invocation.list@1.0.0	-	-	remote_cli_context	f24c6a5490921952291a767803d6c52b92b16e0be071dd8f26653ab5ad81056d
 mcp.token.admin_revoke@1.0.0	W	-	confidential_input	bb6a7d12967e2861e109500235e1f1fee9726b8f4806557b5fef7467d5f7a27e
-mcp.token.create@1.0.0	W	W	confidential_result	104da3636eda9c149a5728d8f83e449939c7078b18155487d6ee4bda3a35a19d
-mcp.token.list@1.0.0	WAM	WAM	authenticated_scope	12a244614e61a06b1549dc3ef4149b11fd29e46b27c492dd9aae4a14a8a913a8
+mcp.token.create@1.0.0	W	W	confidential_result	706969b6593366820a2024d20e40afe9d56ac151956ea7deafded5c784655560
+mcp.token.list@1.0.0	WAM	WAM	authenticated_scope	eb5e0b7bfd5d25af8a17022ca14b6a53dd490cb2324adcd260537874ef6f2cd0
 mcp.token.revoke@1.0.0	W	-	confidential_input	02481e02ccb7742453058ba8474382846a71f05c3d7c0972dcc23cfcd420dcc4
-mcp.token.rotate@1.0.0	W	-	confidential_result	f96af357d208111459778ab324c90efbcb17f068d523239b8ab9d4f3d5fb4d8f
+mcp.token.rotate@1.0.0	W	-	confidential_result	8d96737d24d7a0831caba7930c5d70b6a1a0a2b0cb354e1f731266ba390ec062
 memory.entity.archive@1.0.0	W	-	private_context	429d6911c269c990984f671baf9ba2a9a2a8d2ecd8cbc94bdee58c8ff082b337
 memory.entity.correct@1.0.0	W	-	private_context	7ed6069ecaa43763b78b6f8df5c2366ef1fdaeb70c9845e00e2a3023f23e6c89
 memory.entity.create@1.0.0	W	-	private_context	adc281e05802248e990be3353720d933867d628fa15d379d3f31eb85da639b49

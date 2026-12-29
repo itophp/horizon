@@ -1,18 +1,18 @@
 -- name: MCPCreateToken :one
-INSERT INTO mcp_tokens (tenant_id, account_id, name, token_hash, token_prefix, expires_at, identity_binding_id)
+INSERT INTO mcp_tokens (tenant_id, account_id, name, token_hash, token_prefix, expires_at, identity_binding_id, allowed_capabilities)
 SELECT subject.tenant_id, subject.account_id, sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(token_prefix),
        COALESCE(sqlc.narg(preserved_expiry)::timestamptz, now() + make_interval(days => sqlc.arg(valid_days)::int)),
-       NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
+       NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid, sqlc.narg(allowed_capabilities)::text[]
 FROM iam_active_account_subjects subject
 WHERE subject.tenant_id = sqlc.arg(tenant_id) AND subject.account_id = sqlc.arg(account_id)
 AND (sqlc.arg(identity_binding_id)::text = '' OR EXISTS (
     SELECT 1 FROM iam_active_identity_bindings binding
     WHERE binding.tenant_id = subject.tenant_id AND binding.principal_id = subject.principal_id
       AND binding.id = NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid))
-RETURNING id, name, token_prefix, created_at, expires_at;
+RETURNING id, name, token_prefix, created_at, expires_at, allowed_capabilities;
 
 -- name: MCPListTokens :many
-SELECT id, name, token_prefix, created_at, expires_at, revoked_at, last_used_at, COALESCE(revoked_by,0)::bigint AS revoked_by
+SELECT id, name, token_prefix, created_at, expires_at, revoked_at, last_used_at, COALESCE(revoked_by,0)::bigint AS revoked_by, allowed_capabilities
 FROM mcp_tokens WHERE tenant_id = $1 AND account_id = $2
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
 ORDER BY (revoked_at IS NULL AND expires_at>now()) DESC, id DESC LIMIT 100;
@@ -24,15 +24,15 @@ AND identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(identity_binding_id
 RETURNING id;
 
 -- name: MCPAuthenticateToken :one
-SELECT id, tenant_id, account_id, token_hash, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id
+SELECT id, tenant_id, account_id, token_hash, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id, allowed_capabilities
 FROM mcp_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now();
 
 -- name: MCPTouchToken :exec
 UPDATE mcp_tokens SET last_used_at = now() WHERE id = $1 AND revoked_at IS NULL AND expires_at > now();
 
 -- name: MCPInsertAudit :exec
-INSERT INTO mcp_call_audits (tenant_id, account_id, token_id, tool, result_code, duration_ms, request_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO mcp_call_audits (tenant_id, account_id, token_id, tool, result_code, duration_ms, request_id, invocation_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF(sqlc.arg(invocation_id)::text, ''));
 
 -- name: MCPListAudits :many
 SELECT audit.id, audit.token_id, audit.tool, audit.result_code, audit.duration_ms, audit.request_id, audit.created_at
@@ -42,7 +42,7 @@ AND token.identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(identity_bind
 ORDER BY audit.id DESC LIMIT 100;
 
 -- name: MCPTokenForRotation :one
-SELECT name, expires_at FROM mcp_tokens
+SELECT name, expires_at, allowed_capabilities FROM mcp_tokens
 WHERE tenant_id = $1 AND account_id = $2 AND id = $3 AND revoked_at IS NULL AND expires_at > now()
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(identity_binding_id)::text, '')::uuid
 FOR UPDATE;

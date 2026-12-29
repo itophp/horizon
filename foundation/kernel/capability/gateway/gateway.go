@@ -236,6 +236,9 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	if !definition.AllowsOrigin(request.Origin) {
 		return nil, contracts.Problem("forbidden")
 	}
+	if slices.Contains(definition.Tags, contracts.TagRemoteMCPRequired) && !remoteMCP(ctx) {
+		return nil, contracts.Problem("forbidden")
+	}
 	if modelContext(ctx) && slices.Contains(definition.Tags, contracts.TagPrivateContext) &&
 		(!definition.ReadOnly || task.ContextRead != definition.Key() || task.RunID <= 0 || task.TenantID != p.TenantID || task.AccountID != p.Account.ID || task.IdentityBindingID != p.IdentityBindingID) {
 		return nil, contracts.Problem("forbidden")
@@ -764,6 +767,24 @@ func (g *Gateway) AgentDefinitions(ctx context.Context) ([]contracts.Definition,
 	return g.definitions(ctx, true, nil)
 }
 
+// AgentVersions projects individually addressable versions. The default for
+// unpinned calls is selected by source before grants, just as in discovery.
+func (g *Gateway) AgentVersions(ctx context.Context) ([]contracts.Definition, map[string]string, error) {
+	candidates := []contracts.Definition{}
+	defaults := map[string]string{}
+	for _, d := range g.registry.All() {
+		if !registry.Discoverable(d, contracts.OriginAgent) {
+			continue
+		}
+		if current := defaults[d.Name]; current == "" || registry.NewerVersion(d.Version, current) {
+			defaults[d.Name] = d.Version
+		}
+		candidates = append(candidates, d)
+	}
+	defs, err := g.definitions(ctx, true, candidates)
+	return defs, defaults, err
+}
+
 // AgentDefinitionsFor projects exact published references through the same
 // discovery, permission, installation and field checks as the live catalog.
 func (g *Gateway) AgentDefinitionsFor(ctx context.Context, refs []string) ([]contracts.Definition, error) {
@@ -857,6 +878,9 @@ func agentSessionAvailable(p *identity.Principal, d contracts.Definition, approv
 // Discovery must not advertise a call that always fails at the model boundary.
 // Optional protected fields are omitted from ModelInput, leaving the action usable.
 func allowsAgent(ctx context.Context, p *identity.Principal, caller contracts.Caller, d contracts.Definition) bool {
+	if slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) && !remoteMCP(ctx) {
+		return false
+	}
 	decision := policy.Admit(d, caller, contracts.OriginAgent)
 	if p.IsAnonymous() || p.IsDedicatedWorker() || !decision.Allowed || d.Output.HasConfidentialFields() ||
 		(d.TransientResult && !d.ReadOnly && decision.Approval != contracts.ApprovalAuto) {

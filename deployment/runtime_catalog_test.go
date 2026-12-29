@@ -43,11 +43,29 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"application.runtime.definition.compile@1.0.0": contracts.OriginWorkflow,
 		"application.runtime.definition.receipt@1.0.0": contracts.OriginHumanUI,
 	}
+	// Credential selection requires a browser session. Status projections
+	// require the original MCP credential and never perform business actions.
+	credentialReads := map[string]contracts.Origin{
+		"mcp.capability.options@1.0.0": contracts.OriginHumanUI,
+		"mcp.invocation.get@1.0.0":     contracts.OriginAgent,
+		"mcp.invocation.list@1.0.0":    contracts.OriginAgent,
+	}
 	columnDraftSeen := false
 	for _, entry := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
 		d := entry.Definition
 		if slices.Contains(d.Tags, "manual-only") || slices.Contains(d.Tags, "runtime-tool-only") {
 			t.Errorf("%s declares an entry-point-specific catalog tag", d.Name)
+		}
+		if origin, ok := credentialReads[d.Key()]; ok || slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) {
+			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
+				slices.Contains(d.Tags, contracts.TagSessionRequired) != (origin == contracts.OriginHumanUI) ||
+				slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) != (origin == contracts.OriginAgent) ||
+				d.AuthorizationMode() != contracts.AuthorizationAuthenticated || !d.ReadOnly || !d.TransientResult ||
+				d.Layer != contracts.LayerAtomic || d.Idempotency.Required || len(d.SuccessEvents) != 0 || len(d.Writes) != 0 {
+				t.Errorf("unexpected credential projection policy for %s", d.Key())
+			}
+			delete(credentialReads, d.Key())
+			continue
 		}
 		if origin, ok := design[d.Key()]; ok || slices.Contains(d.Tags, contracts.ExplicitGrantTag) {
 			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
@@ -140,6 +158,9 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 	}
 	for ref := range teamControls {
 		t.Errorf("missing team control %s", ref)
+	}
+	for ref := range credentialReads {
+		t.Errorf("missing credential projection %s", ref)
 	}
 	for ref := range handoffs {
 		t.Errorf("missing handoff control %s", ref)
