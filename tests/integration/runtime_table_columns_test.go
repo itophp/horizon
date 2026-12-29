@@ -302,7 +302,7 @@ func TestRuntimeTableColumnsUpgradeInitializedSchema(t *testing.T) {
 	var available bool
 	var version string
 	if err := conn.QueryRow(ctx, `SELECT to_regclass('runtime_table_column_revisions') IS NOT NULL, version
-		FROM runtime_installation_templates WHERE plugin_id='com.horizon.projects'`).Scan(&available, &version); err != nil || !available || version != "2.0.8" {
+		FROM runtime_installation_templates WHERE plugin_id='com.horizon.projects'`).Scan(&available, &version); err != nil || !available || version != "2.0.11" {
 		t.Fatal(available, version, err)
 	}
 }

@@ -1,7 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Graph, type Node, type Edge } from "@antv/x6";
 import { register } from "@antv/x6-react-shape";
@@ -12,6 +12,7 @@ import {
   connectionCondition,
   connectionId,
   conditionValue,
+  separateConnections,
 } from "./connections";
 import type { AddRequest, DraftStep } from "./draft";
 
@@ -42,6 +43,7 @@ export type DiagramNode = {
 };
 
 export type DiagramEdge = {
+  display?: { id: string; label: string };
   from: string;
   to: string;
   // branch wins over control/data: exclusivity is the fact a reader needs.
@@ -190,6 +192,7 @@ export function buildWorkflow(
       source: edge.from,
       target: edge.to,
       kind: edge.kind,
+      label: edge.display?.label,
       condition: connectionCondition(diagram, edge),
     }));
   return { nodes, edges };
@@ -199,8 +202,10 @@ export function buildWorkflow(
 // data is refreshed so a 2s run poll never resets the viewport.
 export function WorkflowGraph({
   diagram,
+  ariaLabel,
   done = [],
   selected,
+  revealSelection = false,
   onSelect,
   selectedEdge,
   onSelectEdge,
@@ -211,8 +216,10 @@ export function WorkflowGraph({
   onRemove,
 }: {
   diagram: Diagram;
+  ariaLabel?: string;
   done?: string[];
   selected?: string;
+  revealSelection?: boolean;
   onSelect?: (id: string) => void;
   selectedEdge?: string;
   onSelectEdge?: (id: string) => void;
@@ -237,6 +244,15 @@ export function WorkflowGraph({
     add.current = onAdd;
   }, [onAdd]);
   const editable = !!onAdd;
+  const positioned = useRef(false);
+  const reveal = useEffectEvent(() => {
+    const canvas = graph.current;
+    if (!revealSelection || !selected || !canvas || !positioned.current) return;
+    const cell = canvas.getCellById(selected);
+    if (cell?.isNode() && !canvas.getGraphArea().containsRect(cell.getBBox())) {
+      canvas.centerCell(cell);
+    }
+  });
 
   useEffect(() => {
     const host = container.current;
@@ -372,36 +388,56 @@ export function WorkflowGraph({
         edge.removeTools(),
       );
     }
+    const separate = separateConnections(diagram.edges);
     for (const edge of model.edges) {
       const style = EDGE_STYLE[edge.kind];
+      const useBends = separate.has(edge.id);
+      const label =
+        edge.label ??
+        (edge.condition
+          ? t("viewer.branchLabel", {
+              field: edge.condition.field,
+              value: conditionValue(edge.condition.equals),
+            })
+          : "");
       canvas.addEdge({
         id: edge.id,
-        source: {
-          cell: edge.source,
-          anchor: { name: direction === "TB" ? "bottom" : "right" },
-        },
-        target: {
-          cell: edge.target,
-          anchor: { name: direction === "TB" ? "top" : "left" },
-        },
-        router: {
-          name: "manhattan",
-          args: {
-            padding: 12,
-            startDirections: [direction === "TB" ? "bottom" : "right"],
-            endDirections: [direction === "TB" ? "top" : "left"],
-          },
-        },
+        source: useBends
+          ? edge.source
+          : {
+              cell: edge.source,
+              anchor: { name: direction === "TB" ? "bottom" : "right" },
+            },
+        target: useBends
+          ? edge.target
+          : {
+              cell: edge.target,
+              anchor: { name: direction === "TB" ? "top" : "left" },
+            },
+        router: useBends
+          ? undefined
+          : {
+              name: "manhattan",
+              args: {
+                padding: 12,
+                startDirections: [direction === "TB" ? "bottom" : "right"],
+                endDirections: [direction === "TB" ? "top" : "left"],
+              },
+            },
         connector: { name: "rounded", args: { radius: 8 } },
-        labels: edge.condition
+        labels: label
           ? [
               {
                 position: { distance: 0.5, offset: -14 },
                 attrs: {
                   label: {
-                    text: t("viewer.branchLabel", {
-                      field: edge.condition.field,
-                      value: conditionValue(edge.condition.equals),
+                    text: label,
+                    ...(edge.label && {
+                      textWrap: {
+                        width: direction === "LR" ? 78 : NODE_W,
+                        height: 18,
+                        ellipsis: true,
+                      },
                     }),
                     class: "orchestration-edge-label",
                     fontSize: 11,
@@ -435,6 +471,7 @@ export function WorkflowGraph({
         rankdir: direction,
         nodesep: editable ? 88 : 32,
         ranksep: 88,
+        ...(separate.size && { edgesep: direction === "TB" ? 112 : 56 }),
         nodeSize: [NODE_W, NODE_H],
       });
       await layout.execute({
@@ -452,22 +489,48 @@ export function WorkflowGraph({
           cell.position(node.x - NODE_W / 2, node.y - NODE_H / 2);
         }
       });
+      if (separate.size) {
+        layout.forEachEdge(({ id, points }) => {
+          if (!separate.has(String(id)) || !points) return;
+          const cell = canvas.getCellById(String(id));
+          if (cell?.isEdge()) {
+            cell.setVertices(points.slice(1, -1).map(([x, y]) => ({ x, y })));
+          }
+        });
+      }
       // A seven step flow is wider than the panel: fitting it without a floor
       // shrinks labels to nothing. Keep a readable scale and let the reader pan.
-      canvas.zoomToFit({ padding: 24, maxScale: 1, minScale: 0.8 });
-      canvas.positionContent(direction === "TB" ? "top" : "left", {
-        padding: 32,
-      });
+      if (revealSelection) {
+        // positionContent aligns flush to the viewport. Allow room for the
+        // selection ring and keep the top node below the toolbar.
+        canvas.zoomToFit({ padding: 16, maxScale: 1, minScale: 0.75 });
+        const bounds = canvas.getContentArea();
+        if (direction === "TB")
+          canvas.positionPoint(bounds.getTopCenter(), "50%", 50);
+        else canvas.positionPoint(bounds.getLeftMiddle(), 16, "50%");
+      } else {
+        canvas.zoomToFit({ padding: 24, maxScale: 1, minScale: 0.8 });
+        canvas.positionContent(direction === "TB" ? "top" : "left", {
+          padding: 32,
+        });
+      }
+      positioned.current = true;
+      reveal();
     })().catch(() => {
       if (!disposed) setLayoutError(true);
     });
 
     return () => {
       disposed = true;
+      positioned.current = false;
       canvas.dispose();
       graph.current = null;
     };
-  }, [diagram, t, direction, editable, insertOnly]);
+  }, [diagram, t, direction, editable, insertOnly, revealSelection]);
+
+  useEffect(() => {
+    reveal();
+  }, [revealSelection, selected]);
 
   useEffect(() => {
     const canvas = graph.current;
@@ -478,7 +541,15 @@ export function WorkflowGraph({
     return () => {
       canvas.off("edge:click", select);
     };
-  }, [diagram, t, direction, onSelectEdge]);
+  }, [
+    diagram,
+    t,
+    direction,
+    editable,
+    insertOnly,
+    revealSelection,
+    onSelectEdge,
+  ]);
 
   useEffect(() => {
     for (const edge of diagram.edges) {
@@ -490,7 +561,15 @@ export function WorkflowGraph({
           strokeWidth: selectedEdge === id ? 3 : EDGE_STYLE[edge.kind].width,
         });
     }
-  }, [diagram, t, direction, selectedEdge]);
+  }, [
+    diagram,
+    t,
+    direction,
+    editable,
+    insertOnly,
+    revealSelection,
+    selectedEdge,
+  ]);
 
   useEffect(() => {
     const finished = new Set(done);
@@ -508,17 +587,31 @@ export function WorkflowGraph({
           removeLabel: t("editor.remove"),
         });
     }
-  }, [diagram, done, selected, onSelect, onRemove, t, direction]);
+  }, [
+    diagram,
+    done,
+    selected,
+    onSelect,
+    onRemove,
+    t,
+    direction,
+    editable,
+    insertOnly,
+    revealSelection,
+  ]);
 
   return (
     <div className="orchestration-canvas">
       <div
         className="orchestration-graph"
         role="group"
-        aria-label={t("graph.label", {
-          name: diagram.name,
-          version: diagram.version,
-        })}
+        aria-label={
+          ariaLabel ??
+          t("graph.label", {
+            name: diagram.name,
+            version: diagram.version,
+          })
+        }
         ref={container}
       />
       {layoutError && (

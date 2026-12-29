@@ -5,6 +5,8 @@ sql:
     schema:
       - ../../deployment/database/init.sql
       - migrations/00001_assignment_revision.sql
+      - migrations/00002_requirements.sql
+      - migrations/00003_story_library.sql
     gen:
       go:
         package: projectdb

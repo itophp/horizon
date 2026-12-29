@@ -134,6 +134,9 @@
   "notFound": "This project does not exist, or you are not a member.",
   "searchHint": "Search by code or name",
   "tabs": {
+    "stories": "User stories",
+    "scope": "Plan scope",
+    "requirements": "Requirements",
     "overview": "Overview",
     "plans": "Plans",
     "tasks": "Tasks",

@@ -414,6 +414,12 @@ project.plan.get@1.0.0	WAM	-	formal_grant	bae7d79f878ea112ce163f7c2cc963fb484ed7
 project.plan.list@1.0.0	WAM	-	formal_grant	2276135d3fcfe00ded5ffd26fe7dc2c2e24f327ba8157c75a2415cc9cf7e2a2a
 project.plan.status.change@1.0.0	WAM	-	formal_grant	fd8afc1034437c6e55592811e9a9d1945259e6d3e8e93bfe2c48b46339b59245
 project.plan.update@1.0.0	WAM	-	formal_grant	ab9a620b19a3a6a2c8c36d2c27b92e19810f65be784ed00771d623b9b1c94a2e
+project.requirement.baselineConfirm@1.0.0	WAM	-	formal_grant	8b0edbfde87e3f431072edd0477247a4c49c2bdc7082e019f68bc9c0f967ff2b
+project.requirement.batchApply@1.0.0	WAM	-	formal_grant	b3d457c6b4f316ed203fd1aced34b1eacacff55b7889f345973c5a18006b2581
+project.requirement.libraryGet@1.0.0	WAM	-	formal_grant	a1fdcc6d93a094d02b4cd09670c1b6982ffc0f9e0b68583ec5e831b5acefe2c9
+project.requirement.librarySave@1.0.0	WAM	-	formal_grant	26f2a7270093bdeb15b03fc53d3f7db5d433361574167b15e6e1099377206e72
+project.requirement.planSearch@1.0.0	WAM	-	formal_grant	cb1e43f6694ab59ce339991030327a174118b255c24b0242235a67135f4fb0ad
+project.requirement.workspaceGet@1.0.0	WAM	-	formal_grant	a03cb185357755b974495db30b2df32524eb6b1cb49db2ffde8c4bca69f573b0
 project.status.change@1.0.0	WAM	-	formal_grant	5379d7d3ccb0ba2feed2bc81c0cbbc122815d1c9f4a8544862558c05ccacc9aa
 project.task.assign.batch@1.0.0	WAM	-	formal_grant	05a124d85142ca710332eff5f7b0f0858c4ba3275db78a9594cfb17d3040747d
 project.task.assign@1.0.0	WAM	-	formal_grant	73658d805e1fb889bd30a311ca3fe6c9607324adebe3e9d23312079eedce8daa

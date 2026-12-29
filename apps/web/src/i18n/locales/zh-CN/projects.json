@@ -134,6 +134,9 @@
   "notFound": "项目不存在，或你不是该项目成员。",
   "searchHint": "按编号或名称搜索",
   "tabs": {
+    "stories": "用户故事",
+    "scope": "计划范围",
+    "requirements": "需求工作台",
     "overview": "概览",
     "plans": "计划",
     "tasks": "任务",

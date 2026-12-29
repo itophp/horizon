@@ -706,6 +706,42 @@ export const runtimeDeploymentCandidates = [
       projects: "projects:heading",
     },
   },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.9",
+    digest: "153b7b6aedde8e7c5b7bdafaafa493ccaf84539bec1851a3f3f08ff9af45c671",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.10",
+    digest: "f2921f22080ec0ba99da5289fc8379e0cec6ba9f02fb570ee00f21ae8fa72a59",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.projects",
+    version: "2.0.11",
+    digest: "30cdf388c24e844a03137ef885ca2cd4c08a181a56b2abb60c96670893b0d19c",
+    applications: ["projects"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      projects: "projects:heading",
+    },
+  },
 ] as const;
 export const runtimeUIContracts = [
   {
@@ -3291,6 +3327,34 @@ export const runtimeUIContracts = [
     readOnly: "Disable mutations and local file operations.",
     example:
       '{"type":"component","component":{"id":"mail-message-content","kind":"mail-message-content","version":"1.0","props":{}}}',
+  },
+  {
+    name: "project-requirements",
+    version: "1.0",
+    category: "element",
+    description:
+      "Plan-scoped requirements, editable grid and linked process views.",
+    propsSchema: '{"type":"object","additionalProperties":false}',
+    slots: [],
+    events: ["plans", "load", "save", "confirm"],
+    binding: "data",
+    readOnly: "Do not load private requirements or send actions in preview.",
+    example:
+      '{"type":"component","component":{"id":"requirements","kind":"project-requirements","version":"1.0","props":{}}}',
+  },
+  {
+    name: "project-story-library",
+    version: "1.0",
+    category: "element",
+    description: "Project stories, requirements and linked processes.",
+    propsSchema:
+      '{"type":"object","properties":{"view":{"type":"string","enum":["stories","flows"]}},"additionalProperties":false}',
+    slots: [],
+    events: ["load", "save"],
+    binding: "data",
+    readOnly: "No access to project data during preview.",
+    example:
+      '{"type":"component","component":{"id":"stories","kind":"project-story-library","version":"1.0","props":{"view":"stories"}}}',
   },
   {
     name: "identity-security-panel",

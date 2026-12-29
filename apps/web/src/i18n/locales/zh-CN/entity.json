@@ -327,6 +327,21 @@
       "cancelled": "已取消"
     }
   },
+  "project_requirement_library": {
+    "label": "项目需求库"
+  },
+  "project_requirement_manifest": {
+    "label": "计划需求清单"
+  },
+  "project_requirement_item_revision": {
+    "label": "需求条目修订"
+  },
+  "project_requirement_manifest_item": {
+    "label": "需求清单明细"
+  },
+  "project_requirement_baseline": {
+    "label": "计划需求基线"
+  },
   "project_task": {
     "label": "项目任务",
     "states": {

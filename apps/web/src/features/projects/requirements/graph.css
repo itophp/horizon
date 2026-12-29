@@ -1,0 +1,139 @@
+.requirement-graph {
+  --flow-tint: color-mix(in srgb, var(--app-green) 10%, var(--app-panel));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--app-ink);
+  background: var(--app-panel);
+}
+
+.requirement-graph > header,
+.requirement-graph > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 6px 8px;
+  gap: 2px;
+}
+
+.requirement-graph > header {
+  border-bottom: 1px solid var(--app-line);
+}
+
+.requirement-graph > header [aria-pressed="true"] {
+  background: var(--app-subtle);
+  box-shadow: inset 0 -2px var(--app-green);
+}
+
+.requirement-graph-frame {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--app-bg);
+  background-image: radial-gradient(
+    var(--app-strong-line) 0.85px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
+}
+
+.requirement-graph-surface {
+  width: 100%;
+  height: 100%;
+}
+
+.requirement-graph-surface:focus-visible {
+  outline: 2px solid var(--app-green);
+  outline-offset: -2px;
+}
+
+.requirement-graph-surface [data-flow-cell] {
+  cursor: pointer;
+  transition: opacity 120ms;
+}
+
+.requirement-graph-surface [data-flow-cell]:is(:hover, :focus-visible) {
+  opacity: 1;
+  outline: none;
+}
+
+.requirement-graph-surface
+  [data-flow-cell]:is(:hover, :focus-visible)
+  :is(rect, path[fill="none"]:last-child) {
+  stroke: var(--app-green);
+  stroke-width: 2.5;
+}
+
+.requirement-graph-surface [data-flow-cell]:focus-visible {
+  outline: 2px solid var(--app-ink);
+  outline-offset: 3px;
+}
+
+.requirement-graph-tools {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--app-line);
+  border-radius: 9px;
+  background: var(--app-panel);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--app-ink) 6%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.requirement-graph-status {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  font-size: 13px;
+  color: var(--app-muted);
+}
+
+.requirement-graph-frame > .requirement-graph-status {
+  position: absolute;
+  inset: 0;
+  background: var(--app-panel);
+}
+
+.requirement-graph-status[role="alert"] {
+  color: var(--destructive);
+}
+
+.requirement-graph > footer {
+  gap: 6px 14px;
+  border-top: 1px solid var(--app-line);
+  font-size: 11px;
+  color: var(--app-muted);
+}
+
+.requirement-graph > footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.requirement-graph > footer :is(.is-selected, .is-related)::before {
+  content: "";
+  width: 12px;
+  height: 9px;
+  border: 1px solid var(--app-green);
+  border-radius: 3px;
+}
+
+.requirement-graph > footer .is-selected::before {
+  border-width: 2px;
+  background: var(--flow-tint);
+}
+
+.requirement-graph > footer .is-cross::before {
+  content: "";
+  width: 18px;
+  border-top: 1.5px dashed var(--app-muted);
+}

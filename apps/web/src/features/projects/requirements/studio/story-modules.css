@@ -1,0 +1,20 @@
+.oa-story-modules .oa-folder small {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+.oa-story-modules .oa-folder[aria-current="true"] {
+  background: var(--app-hover);
+  color: var(--app-ink);
+  font-weight: 500;
+}
+.oa-story-modules .oa-folder:hover {
+  color: var(--app-ink);
+}
+@container oa (max-width:670px) {
+  .oa-story-modules .oa-module-line {
+    max-width: 100%;
+  }
+  .oa-story-modules .oa-folder {
+    padding-inline: 6px;
+  }
+}

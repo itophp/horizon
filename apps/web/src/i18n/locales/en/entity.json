@@ -327,6 +327,21 @@
       "cancelled": "Cancelled"
     }
   },
+  "project_requirement_library": {
+    "label": "Project requirements"
+  },
+  "project_requirement_manifest": {
+    "label": "Plan requirement manifest"
+  },
+  "project_requirement_item_revision": {
+    "label": "Requirement item revision"
+  },
+  "project_requirement_manifest_item": {
+    "label": "Requirement manifest item"
+  },
+  "project_requirement_baseline": {
+    "label": "Plan requirement baseline"
+  },
   "project_task": {
     "label": "Project task",
     "states": {

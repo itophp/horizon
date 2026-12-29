@@ -1,7 +1,23 @@
 import type { Diagram, DiagramEdge } from "./graph";
 
 export function connectionId(edge: DiagramEdge) {
-  return JSON.stringify([edge.from, edge.to, edge.kind]);
+  return edge.display?.id ?? JSON.stringify([edge.from, edge.to, edge.kind]);
+}
+
+// Projected branches can share both endpoints. Keep Dagre's separate paths
+// for them and for self-loops, leaving compiled workflow routing untouched.
+export function separateConnections(edges: DiagramEdge[]) {
+  const previous = new Map<string, string>();
+  const separate = new Set<string>();
+  for (const { from, to, display } of edges) {
+    if (!display) continue;
+    const pair = JSON.stringify([from, to]);
+    const other = previous.get(pair);
+    if (other !== undefined) separate.add(other);
+    if (other !== undefined || from === to) separate.add(display.id);
+    previous.set(pair, display.id);
+  }
+  return separate;
 }
 
 // A target's condition belongs only to the branch from its declared source.

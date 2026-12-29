@@ -1,4 +1,5 @@
 import { projectTranslations } from "./translations";
+import "./project-detail.css";
 import {
   scopedPermissionModule,
   type FrontendPlugin,
@@ -20,6 +21,7 @@ export const projectFrontendPlugin: FrontendPlugin = {
     projects: "projects:heading",
     [projectsModule("project")]: "projects:permissionModules.project",
     [projectsModule("plan")]: "projects:tabs.plans",
+    [projectsModule("requirement")]: "projects:tabs.requirements",
     [projectsModule("task")]: "projects:tabs.tasks",
     [projectsModule("member")]: "projects:tabs.members",
     [projectsModule("import")]: "projects:permissionModules.import",

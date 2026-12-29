@@ -815,5 +815,47 @@
     "labelKeys": {
       "projects": "projects:heading"
     }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "com.horizon.projects",
+    "version": "2.0.9",
+    "digest": "153b7b6aedde8e7c5b7bdafaafa493ccaf84539bec1851a3f3f08ff9af45c671",
+    "applications": [
+      "projects"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "projects": "projects:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "com.horizon.projects",
+    "version": "2.0.10",
+    "digest": "f2921f22080ec0ba99da5289fc8379e0cec6ba9f02fb570ee00f21ae8fa72a59",
+    "applications": [
+      "projects"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "projects": "projects:heading"
+    }
+  },
+  {
+    "dependencyVersions": [],
+    "pluginId": "com.horizon.projects",
+    "version": "2.0.11",
+    "digest": "30cdf388c24e844a03137ef885ca2cd4c08a181a56b2abb60c96670893b0d19c",
+    "applications": [
+      "projects"
+    ],
+    "dependencies": [],
+    "base": false,
+    "labelKeys": {
+      "projects": "projects:heading"
+    }
   }
 ]

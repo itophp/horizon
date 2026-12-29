@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed migrations/00001_assignment_revision.sql
+//go:embed migrations/00001_assignment_revision.sql migrations/00002_requirements.sql migrations/00003_story_library.sql
 var migrations embed.FS
 
 func (Plugin) SchemaSource() fs.FS {
@@ -20,10 +20,10 @@ func (Plugin) SchemaSource() fs.FS {
 	return source
 }
 
-// Start runs the same forward migration used by sqlc and the entity checker.
-// A failed migration rolls back both tables before the server accepts traffic.
+// Start runs the same forward migrations used by sqlc and the entity checker.
+// A failed migration rolls back the whole upgrade before accepting traffic.
 func (p Plugin) Start(ctx context.Context) error {
-	raw, err := migrations.ReadFile("migrations/00001_assignment_revision.sql")
+	files, err := migrations.ReadDir("migrations")
 	if err != nil {
 		return err
 	}
@@ -36,8 +36,14 @@ func (p Plugin) Start(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, "SELECT set_config('search_path', quote_ident(current_schema()) || ', pg_temp', true)"); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, string(raw)); err != nil {
-			return fmt.Errorf("upgrade project assignments: %w", err)
+		for _, file := range files {
+			raw, err := migrations.ReadFile("migrations/" + file.Name())
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, string(raw)); err != nil {
+				return fmt.Errorf("upgrade projects (%s): %w", file.Name(), err)
+			}
 		}
 		return nil
 	})

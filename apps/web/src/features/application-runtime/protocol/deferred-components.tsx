@@ -26,6 +26,19 @@ export function registerDeferredComponents(registry: ComponentRegistry) {
     async () => (await import("./shadcn-chart")).RuntimeChart,
   );
   register(
+    "project-story-library",
+    "1.0",
+    async () =>
+      (await import("@/features/projects/requirements/library")).StoryLibrary,
+  );
+  register(
+    "project-requirements",
+    "1.0",
+    async () =>
+      (await import("@/features/projects/requirements/workspace"))
+        .RequirementWorkspace,
+  );
+  register(
     "batch-import",
     "1.0",
     async () => (await import("./batch-import")).BatchImport,
