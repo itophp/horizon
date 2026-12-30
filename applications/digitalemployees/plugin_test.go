@@ -1,0 +1,70 @@
+package digitalemployees
+
+import (
+	"slices"
+	"testing"
+
+	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/registry"
+	"horizon/foundation/kernel/plugin/plugintest"
+	"horizon/foundation/system/identity"
+	"horizon/foundation/system/navigation"
+)
+
+func TestDigitalEmployeesPlugin(t *testing.T) {
+	p := Plugin{Module: New(nil)}
+	manager := plugintest.Contract(t, p)
+	catalog := manager.Catalog
+	if len(catalog.Applications) != 2 || len(catalog.Managed) != 0 || p.Manifest().Version != "1.1.0" {
+		t.Fatal("digital employees must be a separately installable application")
+	}
+	for i, version := range []string{"1.0.0", "1.1.0"} {
+		app := catalog.Applications[i]
+		if app.ID != "digitalemployees" || app.Source != "com.horizon.digitalemployees" || app.Version != version || app.PluginVersion != version {
+			t.Fatalf("missing digital employee deployment %s", version)
+		}
+	}
+	if err := new(navigation.Module).AttachPositions(manager); err != nil {
+		t.Fatal(err)
+	}
+	iam := identity.New(nil, false)
+	if err := iam.ConfigurePluginPermissions(catalog); err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Permissions) != 1 || catalog.Permissions[0].Code != "digitalEmployees:manage" ||
+		catalog.Permissions[0].ScopeConfigurable || catalog.Permissions[0].TemporaryEligible {
+		t.Fatalf("unexpected policy groups: %+v", catalog.Permissions)
+	}
+	if len(catalog.Entities) == 0 || len(catalog.Entries) == 0 || len(p.Workers()) != 1 {
+		t.Fatal("missing digital employee capabilities, entities or worker")
+	}
+	actions := registry.New(catalog.Entries)
+	if err := actions.Err(); err != nil {
+		t.Fatal(err)
+	}
+	iam.BindAuthorizationCatalog(actions)
+	if iam.KnowsPermission("digitalEmployees:manage") {
+		t.Fatal("the policy group must not be a user grant")
+	}
+	system := []string{reviewDue, autoFile, advance}
+	for _, name := range system {
+		if _, ok := actions.Resolve(name, "1.0.0"); !ok {
+			t.Fatalf("missing trusted worker action %s", name)
+		}
+	}
+	for _, e := range catalog.Entries {
+		d := e.Definition
+		if d.Installation != "com.horizon.digitalemployees" || d.Application != "digitalemployees" {
+			t.Errorf("%s has no digital employee installation guard", d.Key())
+		}
+		if slices.Contains(system, d.Name) {
+			if !slices.Contains(d.Tags, "system-only") || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginEvent}) || iam.KnowsPermission(d.Name) || d.Permission != "" {
+				t.Errorf("%s must be restricted to the trusted worker", d.Key())
+			}
+			continue
+		}
+		if d.Permission != "digitalEmployees:manage" || !iam.KnowsPermission(d.Name) {
+			t.Errorf("%s must have a separately grantable management action", d.Key())
+		}
+	}
+}

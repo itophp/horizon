@@ -102,12 +102,18 @@ func requestDetailSchema(item *contracts.Schema) *contracts.Schema {
 		"role": contracts.Text(), "content": contracts.Text(), "redacted": contracts.Bool(),
 		"toolCallId": contracts.Text(), "toolCalls": {Type: "array", Items: call},
 	}, "role")
+	receipt := contracts.Object(map[string]*contracts.Schema{
+		"capability": contracts.Text(), "version": contracts.Text(), "status": contracts.Text(),
+		"durationMs": contracts.Int(0, 1<<53), "input": contracts.Text(), "output": contracts.Text(),
+		"invocationId": contracts.Text(), "errorCode": contracts.Text(),
+		"approvalId": contracts.Int(1, 1<<53), "toolCallId": contracts.Text(),
+	}, "capability", "version", "status", "durationMs", "input", "output")
 	detail := *item
 	detail.Properties = maps.Clone(item.Properties)
 	detail.Properties["traceStatus"] = contracts.Enum("available", "disabled", "missing", "expired", "error")
 	detail.Properties["trace"] = contracts.Object(map[string]*contracts.Schema{
 		"request": {Type: "array", Items: message}, "response": {Type: "array", Items: message},
-		"partial": contracts.Bool(),
+		"partial": contracts.Bool(), "capabilityCalls": {Type: "array", Items: receipt},
 	}, "request", "response", "partial")
 	return &detail
 }

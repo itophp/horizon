@@ -459,6 +459,30 @@ export const runtimeDeploymentCandidates = [
   },
   {
     dependencyVersions: [],
+    pluginId: "com.horizon.digitalemployees",
+    version: "1.0.0",
+    digest: "76e459e10ca385d0e37648572322db8f38bafbd468c64a32865889bc24d5ceb0",
+    applications: ["digitalemployees"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      digitalemployees: "digitalEmployees:title",
+    },
+  },
+  {
+    dependencyVersions: [],
+    pluginId: "com.horizon.digitalemployees",
+    version: "1.1.0",
+    digest: "911e9889392e1d9f78822a8b257e94fe05e3e7c51be6161d41528d60444fc3dc",
+    applications: ["digitalemployees"],
+    dependencies: [],
+    base: false,
+    labelKeys: {
+      digitalemployees: "digitalEmployees:title",
+    },
+  },
+  {
+    dependencyVersions: [],
     pluginId: "com.horizon.example",
     version: "1.0.2",
     digest: "c06db88841dd08793ff74455e6ec54466242bf080ca59a5b885b1a31b217237d",
@@ -2612,6 +2636,22 @@ export const runtimeUIContracts = [
       '{"type":"component","component":{"id":"ai-usage-requests","kind":"ai-usage-requests","version":"1.0","props":{}}}',
   },
   {
+    name: "digital-employee-workspace",
+    version: "1.0",
+    category: "element",
+    description:
+      "Configure digital employees, inspect agent executions and review their drafts.",
+    propsSchema:
+      '{"type":"object","properties":{"view":{"type":"string","enum":["employees","runs","detail","review"]}},"required":["view"],"additionalProperties":false}',
+    slots: [],
+    events: [],
+    binding: "",
+    readOnly:
+      "Disable consultation, configuration changes, execution, publishing and draft review.",
+    example:
+      '{"type":"component","component":{"id":"employees-workspace","kind":"digital-employee-workspace","version":"1.0","props":{"view":"employees"}}}',
+  },
+  {
     name: "knowledge-search",
     version: "1.0",
     category: "element",
@@ -3083,6 +3123,30 @@ export const runtimeProtocolRoutes = [
     pageId: "capabilities.console",
     route: "/capabilities",
     permission: "authenticated",
+  },
+  {
+    applicationId: "digitalemployees",
+    pageId: "post.list",
+    route: "/digital-employees",
+    permission: "digitalEmployee.post.list",
+  },
+  {
+    applicationId: "digitalemployees",
+    pageId: "run.list",
+    route: "/digital-employees/runs",
+    permission: "digitalEmployee.run.list",
+  },
+  {
+    applicationId: "digitalemployees",
+    pageId: "run.detail",
+    route: "/digital-employees/runs/:id",
+    permission: "digitalEmployee.run.get",
+  },
+  {
+    applicationId: "digitalemployees",
+    pageId: "draft.review",
+    route: "/digital-employees/drafts/:id",
+    permission: "digitalEmployee.draft.get",
   },
   {
     applicationId: "example-playground",

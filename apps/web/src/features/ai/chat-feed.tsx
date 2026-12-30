@@ -31,7 +31,7 @@ import { formatMoment } from "@/lib/capability";
 import { RunFailure, RunStatusBadge, RunTrace } from "./shared";
 import type { Turn } from "./use-workbench";
 import { RunProgress } from "./run-progress";
-import { TeamTrace } from "./team-trace";
+import { TeamTrace, WorkbenchCalls } from "./team-trace";
 import { MessageAttachment } from "./message-attachment";
 import { RestoredMessageAttachment } from "./restored-message-attachment";
 import { AIRecordCards } from "./record-cards";
@@ -128,6 +128,7 @@ export function ChatFeed({
                         <TeamTrace
                           runId={turn.run.id}
                           status={turn.run.status}
+                          workbench={turn.run.origin === "human-ui"}
                           defaultOpen={
                             index === messages.length - 1 ||
                             turn.run.status === "running" ||
@@ -143,6 +144,15 @@ export function ChatFeed({
                       ) : (
                         <RunProgress events={turn.progress ?? []} />
                       ))}
+                    {active &&
+                      turn.role === "assistant" &&
+                      turn.run?.origin === "human-ui" &&
+                      !approvalParentId(turn.run) &&
+                      turn.run.status !== "running" && (
+                        <div>
+                          <WorkbenchCalls task={turn.run} />
+                        </div>
+                      )}
                     {busy &&
                       index === messages.length - 1 &&
                       turn.role === "assistant" &&

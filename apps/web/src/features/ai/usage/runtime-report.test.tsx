@@ -252,7 +252,22 @@ it("opens the selected run in request order, loads one exchange at a time and cl
         ? {
             ...first,
             traceStatus: "available",
-            trace: { request: [prompt], response: [tools], partial: false },
+            trace: {
+              request: [prompt],
+              response: [tools],
+              partial: false,
+              capabilityCalls: [
+                {
+                  capability: "project.get",
+                  version: "1.0.0",
+                  status: "succeeded",
+                  durationMs: 9,
+                  toolCallId: call.id,
+                  input: '{"key":"[redacted]"}',
+                  output: '{"project":"Project A"}',
+                },
+              ],
+            },
           }
         : {
             ...second,
@@ -294,14 +309,23 @@ it("opens the selected run in request order, loads one exchange at a time and cl
   await user.click(within(request).getByRole("button"));
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByText(prompt.content)).toBeVisible();
+  expect(dialog.getByText("project.get@1.0.0")).toBeVisible();
+  expect(dialog.getByText('{"key":"[redacted]"}')).toBeVisible();
+  expect(dialog.getByText('{"project":"Project A"}')).toBeVisible();
   expect(dialog.queryByText(call.arguments)).toBeNull();
-  await user.click(dialog.getByRole("button", { name: "Tool call · lookup" }));
+  await user.click(
+    dialog.getByRole("button", { name: "Model requested tool · lookup" }),
+  );
   expect(await dialog.findByText(call.arguments)).toBeVisible();
   await user.click(dialog.getByRole("button", { name: "Next request" }));
   expect(await dialog.findByText(answer)).toBeVisible();
   expect(dialog.queryByRole("img")).toBeNull();
   expect(dialog.getByText("Protected content is hidden.")).toBeVisible();
   expect(dialog.getByText(/This record is incomplete/)).toBeVisible();
+  expect(dialog.queryByText("project.get@1.0.0")).toBeNull();
+  expect(
+    dialog.getByText(/unclear whether any capabilities were called/),
+  ).toBeVisible();
   expect(dialog.queryByText(call.arguments)).toBeNull();
   expect(dialog.queryByText(first.id)).toBeNull();
   expect(dialog.getByText(second.id)).toBeVisible();

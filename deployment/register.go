@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"horizon/applications/aiusage"
+	"horizon/applications/digitalemployees"
 	"horizon/applications/documents"
 	"horizon/applications/example"
 	identityapp "horizon/applications/identity"
@@ -123,6 +124,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	core.Identity.ConfigureAccountProfileWriter(identityapp.StoreAccountProfile)
 	manager := plugin.New(
 		aiusage.Plugin{},
+		digitalemployees.Plugin{Module: digitalemployees.New(core.Pool)},
 		documents.Plugin{Core: core},
 		identityapp.Plugin{IAM: core.Identity, DB: core.Pool},
 		knowledge.Plugin{},

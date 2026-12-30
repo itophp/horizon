@@ -31,8 +31,8 @@ vi.mock("@/features/home/api", () => ({
   }),
   useSaveHome: () => ({ isPending: false }),
 }));
-vi.mock("@/features/home/home-assistant", () => ({
-  HomeAssistant: () => null,
+vi.mock("@/features/home/layout-suggestion", () => ({
+  LayoutSuggestion: () => null,
 }));
 
 function localized(en: string, zhCN = en) {
@@ -300,8 +300,12 @@ it("uses the same filtered shortcut order in the home page and menu, and keeps s
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
   expect(quick()).toEqual(["/mail", "/projects"]);
-  expect(screen.getByRole("link", { name: "AI Workbench" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "AI Workbench" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "All menus" }));
+  expect(screen.getByRole("link", { name: "AI Workbench" })).toHaveAttribute(
+    "href",
+    "/ai",
+  );
   expect(quick()).toEqual(["/mail", "/projects"]);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

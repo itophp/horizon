@@ -1,4 +1,42 @@
 {
+  "digital_employee_post": {
+    "label": "数字员工岗位"
+  },
+  "digital_employee_run": {
+    "label": "数字员工执行记录"
+  },
+  "digital_employee_draft": {
+    "label": "数字员工试验草稿"
+  },
+  "digital_employee": {
+    "label": "数字员工档案"
+  },
+  "digital_employee_duty": {
+    "label": "数字员工职责版本"
+  },
+  "digital_employee_item": {
+    "label": "数字员工工作事项"
+  },
+  "digital_employee_record": {
+    "label": "数字员工工作记录"
+  },
+  "digital_employee_approval": {
+    "label": "数字员工自动入账授权"
+  },
+  "digital_employee_receipt": {
+    "label": "数字员工试验回执"
+  },
+  "digital_employee_task": {
+    "label": "数字员工任务",
+    "states": {
+      "open": "待办理",
+      "held": "已接手",
+      "waiting": "等待跟单",
+      "done": "已办结",
+      "declined": "已退回",
+      "superseded": "已被替代"
+    }
+  },
   "ai_agent_branch": {
     "label": "子 Agent 任务",
     "states": {

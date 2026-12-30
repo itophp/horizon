@@ -45,6 +45,7 @@ func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuratio
 	if meta, ok := gateway.CurrentInvocation(ctx); ok && meta.Origin == contracts.OriginHumanUI {
 		ctx = usage.WithExchangeRecording(ctx, s.Core)
 	}
+	defer usage.FinishCapabilities(ctx)
 	return s.runComponent(ctx, profile, governance.ModelRuntimeDesign, task, data, image, available)
 }
 

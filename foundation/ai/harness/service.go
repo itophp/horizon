@@ -434,6 +434,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	modelCtx := ctx
 	if origin == "workbench" {
 		modelCtx = usage.WithExchangeRecording(ctx, s.Core)
+		defer usage.FinishCapabilities(modelCtx)
 	}
 	model, err := modelclient.NewChat(modelCtx, cfg)
 	if err != nil {
@@ -511,7 +512,7 @@ func (s *Service) loop(ctx context.Context, p *identity.Principal, cfg governanc
 	messages = append(messages, reports...)
 	_, streaming := ctx.Value(progressKey{}).(progressHandler)
 	emitProgress(ctx, Progress{Kind: "planning"})
-	iterator := runtimeAgent.Run(ctx, &adk.AgentInput{Messages: messages, EnableStreaming: streaming})
+	iterator := runtimeAgent.Run(modelCtx, &adk.AgentInput{Messages: messages, EnableStreaming: streaming})
 	for {
 		event, ok := iterator.Next()
 		if !ok {

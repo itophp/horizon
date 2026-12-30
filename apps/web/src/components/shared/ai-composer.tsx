@@ -232,7 +232,7 @@ export function AIComposer({
             )}
             <InputGroupText
               id={`${id}-hint`}
-              className="hidden text-xs sm:inline"
+              className="ai-composer-hint hidden text-xs sm:inline"
             >
               {hint}
             </InputGroupText>

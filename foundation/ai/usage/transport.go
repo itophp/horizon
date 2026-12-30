@@ -32,10 +32,16 @@ type attributionKey struct{}
 type recorderKey struct{}
 type exchangeKey struct{}
 
-// WithExchangeRecording opts a model client into file recording. Other clients
-// sharing the metering transport (e.g. background jobs) remain metadata-only.
+// WithExchangeRecording creates one scope per agent. Its model and tool
+// dispatchers share this context. Sibling agents must have independent scopes.
 func WithExchangeRecording(ctx context.Context, core *governance.Core) context.Context {
-	return context.WithValue(ctx, exchangeKey{}, core)
+	return context.WithValue(ctx, exchangeKey{}, &exchangeRecording{core: core})
+}
+
+// WithoutExchangeRecording keeps nested Gateway executors from inheriting
+// the caller's private exchange. It leaves attribution and metering intact.
+func WithoutExchangeRecording(ctx context.Context) context.Context {
+	return context.WithValue(ctx, exchangeKey{}, (*exchangeRecording)(nil))
 }
 
 func WithAttribution(ctx context.Context, value Attribution) context.Context {
@@ -119,9 +125,11 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		ModelConfiguration: t.configuration, StartedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
 	}
 	var capture *exchangeCapture
-	core, _ := t.fallback.Value(exchangeKey{}).(*governance.Core)
-	if core != nil && core.Options.AITraceDir != "" && p.MachineCredentialID() == "" &&
+	var round *capabilityRound
+	recording, _ := t.fallback.Value(exchangeKey{}).(*exchangeRecording)
+	if recording != nil && recording.core != nil && recording.core.Options.AITraceDir != "" && p.MachineCredentialID() == "" &&
 		(attr.Origin == "workbench" || attr.Origin == "component") {
+		round = recording.begin(record)
 		capture = newExchange(req)
 		if n := len(capture.request); record.Purpose == "generation" && n > 0 && capture.request[n-1].Role == "tool" {
 			record.Purpose = "continuation"
@@ -133,9 +141,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if capture != nil {
 			value := capture.result()
 			value.Partial = value.Partial || status != "succeeded"
-			if err := saveExchange(core, record, value); err != nil {
-				slog.Error("AI exchange write failed", "request_id", id.String())
-			}
+			recording.complete(round, value)
 		}
 		write(ctx, func(ctx context.Context) error {
 			return q.AIModelUsageFinish(ctx, dbgen.AIModelUsageFinishParams{

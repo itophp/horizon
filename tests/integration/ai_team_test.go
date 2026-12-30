@@ -13,6 +13,7 @@ import (
 
 	"horizon/deployment"
 	genai "horizon/foundation/gen/ai"
+	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/system/identity"
 )
 
@@ -36,8 +37,45 @@ func inspectTeam(t *testing.T, owner iamClient, run int64) teamTree {
 	return decodeData[teamTree](t, r)
 }
 
+type teamExchange struct {
+	Agent, Version, RunRef, SessionRef, TraceStatus string
+	Trace                                           struct {
+		Request  json.RawMessage
+		Response []struct {
+			Content   string
+			ToolCalls []struct{ ID, Name string }
+		}
+		CapabilityCalls []struct{ Capability, Version, Status, InvocationID, ToolCallID, Output string }
+	}
+}
+
+func teamExchanges(t *testing.T, owner, observer iamClient, ref, agent string) [2]teamExchange {
+	t.Helper()
+	now := time.Now().UTC()
+	filter := map[string]any{"scope": "own", "runRef": ref, "zone": "UTC", "sort": "sequence",
+		"from": now.Add(-time.Hour).Format(time.RFC3339Nano), "to": now.Add(time.Hour).Format(time.RFC3339Nano)}
+	type list struct{ Items []struct{ ID string } }
+	items := decodeData[list](t, owner.invoke(t, "ai.usage.list", filter, true)).Items
+	if len(items) != 2 || len(decodeData[list](t, observer.invoke(t, "ai.usage.list", filter, true)).Items) != 0 {
+		t.Fatalf("wrong owner scope for %s: got %d owner requests", ref, len(items))
+	}
+	delete(filter, "sort")
+	var turns [2]teamExchange
+	for i, item := range items {
+		filter["id"] = item.ID
+		failedTaskAction(t, observer.invoke(t, "ai.usage.get", filter, true), "not_found")
+		detail := decodeData[teamExchange](t, owner.invoke(t, "ai.usage.get", filter, true))
+		if detail.Agent != agent || detail.Version != "1" || detail.RunRef != ref || detail.SessionRef != "test-team" ||
+			detail.TraceStatus != "available" || len(detail.Trace.Response) != 1 || detail.Trace.CapabilityCalls == nil {
+			t.Fatalf("missing or misattributed exchange %d for %s", i, ref)
+		}
+		turns[i] = detail
+	}
+	return turns
+}
+
 func TestTeamDelegatesInParallelAndIsolatesHistory(t *testing.T) {
-	handler, pool, admin := iamFixture(t)
+	handler, pool, admin := iamFixtureWithTraceDir(t, t.TempDir())
 	owner := loginTenantIAM(t, handler, admin.Username, "tenant-a")
 	both := make(chan struct{})
 	arrived := make(chan string, 2)
@@ -122,9 +160,59 @@ func TestTeamDelegatesInParallelAndIsolatesHistory(t *testing.T) {
 	if len(tree.Items) != 2 || tree.Items[0].ID == tree.Items[1].ID {
 		t.Fatalf("wrong tree %+v", tree)
 	}
+	observerID := createIAMGovernanceUser(t, owner, "team-usage-reader")
+	seedTenantRole(t, pool, "tenant-a", "team-usage-reader", admin.ID, observerID, []*genidentity.PermissionGrant{
+		{Permission: "ai.usage.list", Effect: "allow", Scope: "ALL"},
+		{Permission: "ai.usage.get", Effect: "allow", Scope: "ALL"},
+		{Permission: "assistant:use", Effect: "allow", Scope: "ALL"},
+	})
+	observer := loginTenantIAM(t, handler, "team-usage-reader", "tenant-a")
+	lead := teamExchanges(t, owner, observer, fmt.Sprintf("ai:%d", run.ID), "manager")
+	proposals := lead[0].Trace.Response[0].ToolCalls
+	if len(proposals) != 2 || proposals[0].Name != "delegate_1" || proposals[1].Name != "delegate_2" ||
+		len(lead[0].Trace.CapabilityCalls) != 0 || len(lead[1].Trace.CapabilityCalls) != 0 {
+		t.Fatal("delegate proposals must not count as Gateway invocations")
+	}
+	// Both specialists use the same model tool call ID. Only the actual Gateway
+	// invocation ID from that branch may appear in its final evidence.
+	seen := map[string]bool{}
 	for _, b := range tree.Items {
 		if b.Status != "completed" || b.ToolCalls != 1 || b.EvidenceCount != 1 || b.Summary != strings.TrimSuffix(b.AgentRef, "@1")+"-summary" || b.CanCancel {
 			t.Fatalf("unexpected specialist result %+v", b)
+		}
+		side := strings.TrimSuffix(b.AgentRef, "@1")
+		turns := teamExchanges(t, owner, observer, fmt.Sprintf("branch:%d", b.ID), side)
+		for _, turn := range turns {
+			request := string(turn.Trace.Request)
+			if !strings.Contains(request, "scope-"+side) || strings.Contains(request, "root-only") ||
+				strings.Contains(request, "scope-left") && strings.Contains(request, "scope-right") {
+				t.Fatalf("private assignment crossed into the %s exchange", side)
+			}
+		}
+		tools, calls := turns[0].Trace.Response[0].ToolCalls, turns[0].Trace.CapabilityCalls
+		if len(tools) != 1 || len(calls) != 1 || len(turns[1].Trace.CapabilityCalls) != 0 {
+			t.Fatalf("wrong turn for the %s invocation", side)
+		}
+		call := calls[0]
+		var stored struct {
+			OK           bool
+			InvocationID string
+		}
+		var report struct{ EvidenceRefs []string }
+		if call.Capability != "example.record.list" || call.Version != "1.0.0" || call.Status != "succeeded" ||
+			tools[0].Name != "example_record_list" || call.ToolCallID == "" || call.ToolCallID != tools[0].ID ||
+			call.InvocationID == "" || seen[call.InvocationID] || json.Unmarshal([]byte(call.Output), &stored) != nil ||
+			!stored.OK || stored.InvocationID != call.InvocationID || json.Unmarshal([]byte(turns[1].Trace.Response[0].Content), &report) != nil ||
+			len(report.EvidenceRefs) != 1 || report.EvidenceRefs[0] != call.InvocationID {
+			t.Fatalf("wrong Gateway receipt in the %s exchange", side)
+		}
+		seen[call.InvocationID] = true
+		var executed bool
+		if err := pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM cap_invocations
+			WHERE tenant_id='tenant-a' AND account_id=$1 AND origin='agent' AND invocation_id=$2
+			AND capability='example.record.list' AND capability_version='1.0.0' AND status='succeeded')`,
+			admin.ID, call.InvocationID).Scan(&executed); err != nil || !executed {
+			t.Fatalf("missing audited %s tool execution: %v", side, err)
 		}
 	}
 	if _, err := identity.BootstrapWithTenantProvisioning(t.Context(), pool, "tenant-b", "team-other", "TestOnly!2026Secure", deployment.ProvisionIdentityTenant); err != nil {

@@ -36,9 +36,36 @@ it("registers the authenticated home outside runtime permission selection", () =
   expect(home?.handle).toEqual({
     titleKey: "navigation:home",
     keepMounted: true,
+    workspaceKey: "workbench",
+  });
+  const workbench = matchRoutes(router.routes, "/ai")?.at(-1)?.route;
+  expect(workbench?.path).toBe("/ai");
+  expect(workbench?.element).toEqual(home?.element);
+  expect(workbench?.handle).toEqual({
+    titleKey: "ai:title",
+    keepMounted: true,
+    workspaceKey: "workbench",
   });
   expect(sessionLandingPath(undefined, "/home")).toBe("/home");
   expect(sessionLandingPath(undefined, "/projects/7")).toBe("/projects/7");
+});
+
+it("routes legacy automation links outside the retained workbench and preserves session links", async () => {
+  const testRouter = createMemoryRouter(router.routes, {
+    initialEntries: ["/home"],
+  });
+  try {
+    await testRouter.navigate("/ai?session=existing");
+    expect(testRouter.state.location.pathname).toBe("/ai");
+    expect(testRouter.state.location.search).toBe("?session=existing");
+    await testRouter.navigate("/ai?tab=automation&run=42&from=menu");
+    expect(testRouter.state.location.pathname).toBe("/automation");
+    expect(testRouter.state.location.search).toBe(
+      "?tab=automation&run=42&from=menu",
+    );
+  } finally {
+    testRouter.dispose();
+  }
 });
 
 it("uses the default landing route for old analytics links", () => {

@@ -24754,6 +24754,243 @@
   {
     "protocol": {
       "schemaVersion": "3.0",
+      "id": "digitalemployees",
+      "version": "1.1.0",
+      "source": "com.horizon.digitalemployees",
+      "runtimeCompatibility": "3.0",
+      "labelKey": "digitalEmployees:title",
+      "permission": "digitalEmployee.post.list",
+      "route": "/digital-employees",
+      "pages": [
+        {
+          "schemaVersion": "3.0",
+          "layoutVersion": "1.1",
+          "id": "post.list",
+          "route": "/digital-employees",
+          "titleKey": "digitalEmployees:work.employees",
+          "subtitleKey": "digitalEmployees:work.description.employees",
+          "permission": "digitalEmployee.post.list",
+          "root": {
+            "type": "layout",
+            "layout": {
+              "id": "employees-root",
+              "kind": "grid",
+              "props": {
+                "gridColumns": 12,
+                "width": "full"
+              },
+              "children": [
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "employees-workspace-region",
+                    "kind": "stack",
+                    "props": {
+                      "columnSpan": 12,
+                      "direction": "column"
+                    },
+                    "children": [
+                      {
+                        "type": "component",
+                        "component": {
+                          "id": "employees-workspace",
+                          "kind": "digital-employee-workspace",
+                          "version": "1.0",
+                          "props": {
+                            "view": "employees"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "schemaVersion": "3.0",
+          "layoutVersion": "1.1",
+          "id": "run.list",
+          "route": "/digital-employees/runs",
+          "titleKey": "digitalEmployees:work.runs",
+          "subtitleKey": "digitalEmployees:work.description.runs",
+          "permission": "digitalEmployee.run.list",
+          "root": {
+            "type": "layout",
+            "layout": {
+              "id": "runs-root",
+              "kind": "grid",
+              "props": {
+                "gridColumns": 12,
+                "width": "full"
+              },
+              "children": [
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "runs-workspace-region",
+                    "kind": "stack",
+                    "props": {
+                      "columnSpan": 12,
+                      "direction": "column"
+                    },
+                    "children": [
+                      {
+                        "type": "component",
+                        "component": {
+                          "id": "runs-workspace",
+                          "kind": "digital-employee-workspace",
+                          "version": "1.0",
+                          "props": {
+                            "view": "runs"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "schemaVersion": "3.0",
+          "layoutVersion": "1.1",
+          "id": "run.detail",
+          "route": "/digital-employees/runs/:id",
+          "titleKey": "digitalEmployees:work.detail",
+          "subtitleKey": "digitalEmployees:work.description.detail",
+          "permission": "digitalEmployee.run.get",
+          "root": {
+            "type": "layout",
+            "layout": {
+              "id": "detail-root",
+              "kind": "grid",
+              "props": {
+                "gridColumns": 12,
+                "width": "full"
+              },
+              "children": [
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "detail-workspace-region",
+                    "kind": "stack",
+                    "props": {
+                      "columnSpan": 12,
+                      "direction": "column"
+                    },
+                    "children": [
+                      {
+                        "type": "component",
+                        "component": {
+                          "id": "detail-workspace",
+                          "kind": "digital-employee-workspace",
+                          "version": "1.0",
+                          "props": {
+                            "view": "detail"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "schemaVersion": "3.0",
+          "layoutVersion": "1.1",
+          "id": "draft.review",
+          "route": "/digital-employees/drafts/:id",
+          "titleKey": "digitalEmployees:work.review",
+          "subtitleKey": "digitalEmployees:work.description.review",
+          "permission": "digitalEmployee.draft.get",
+          "root": {
+            "type": "layout",
+            "layout": {
+              "id": "review-root",
+              "kind": "grid",
+              "props": {
+                "gridColumns": 12,
+                "width": "full"
+              },
+              "children": [
+                {
+                  "type": "layout",
+                  "layout": {
+                    "id": "review-workspace-region",
+                    "kind": "stack",
+                    "props": {
+                      "columnSpan": 12,
+                      "direction": "column"
+                    },
+                    "children": [
+                      {
+                        "type": "component",
+                        "component": {
+                          "id": "review-workspace",
+                          "kind": "digital-employee-workspace",
+                          "version": "1.0",
+                          "props": {
+                            "view": "review"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "providers": [],
+      "navigation": [
+        {
+          "pageId": "post.list",
+          "labelKey": "digitalEmployees:work.employees",
+          "icon": "users"
+        },
+        {
+          "pageId": "run.list",
+          "labelKey": "digitalEmployees:work.runs",
+          "icon": "list"
+        }
+      ]
+    },
+    "pluginVersion": "1.1.0",
+    "navigation": [
+      {
+        "pageId": "post.list",
+        "labelKey": "digitalEmployees:work.employees",
+        "icon": "users"
+      },
+      {
+        "pageId": "run.list",
+        "labelKey": "digitalEmployees:work.runs",
+        "icon": "list"
+      }
+    ],
+    "schemaVersion": "3.0",
+    "id": "digitalemployees",
+    "version": "1.1.0",
+    "metadataVersion": "912ad4509f630f7fdf6fb636d4d7963866c2520cf628a5207e6cfbbc07d672d1",
+    "source": "com.horizon.digitalemployees",
+    "runtimeCompatibility": "3.0",
+    "labelKey": "digitalEmployees:title",
+    "permission": "digitalEmployee.post.list",
+    "route": "/digital-employees",
+    "dependencies": [],
+    "pages": [],
+    "providers": [],
+    "extensions": []
+  },
+  {
+    "protocol": {
+      "schemaVersion": "3.0",
       "id": "example-playground",
       "version": "1.0.3",
       "source": "com.horizon.example",

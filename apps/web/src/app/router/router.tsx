@@ -61,9 +61,6 @@ const ApplicationDesignPage = lazyPage(
     (await import("@/features/application-runtime/design-page"))
       .ApplicationDesignPage,
 );
-const AiPage = lazyPage(
-  async () => (await import("@/features/ai/page")).AiPage,
-);
 const AutomationView = lazyPage(
   async () => (await import("@/features/ai/automation-view")).AutomationView,
 );
@@ -161,15 +158,6 @@ function LegacyDesignRedirect() {
   );
 }
 
-function WorkbenchRoute() {
-  const [params] = useSearchParams();
-  return params.get("tab") === "automation" ? (
-    <LegacyAutomationRedirect />
-  ) : (
-    <AiPage />
-  );
-}
-
 function PublicAuthLayout() {
   const { t } = useTranslation();
   const brand = useBranding();
@@ -222,7 +210,11 @@ export const router = createBrowserRouter([
               {
                 path: "/home",
                 element: <HomePage />,
-                handle: { titleKey: "navigation:home", keepMounted: true },
+                handle: {
+                  titleKey: "navigation:home",
+                  keepMounted: true,
+                  workspaceKey: "workbench",
+                },
               },
               {
                 path: "/applications",
@@ -261,8 +253,20 @@ export const router = createBrowserRouter([
               },
               {
                 path: "/ai",
-                element: <WorkbenchRoute />,
-                handle: { titleKey: "ai:title", keepMounted: true },
+                // Redirect before switching the shared workbench, so an old
+                // automation link cannot unmount a live conversation.
+                loader: ({ request }) => {
+                  const url = new URL(request.url);
+                  return url.searchParams.get("tab") === "automation"
+                    ? replace(`/automation${url.search}`)
+                    : null;
+                },
+                element: <HomePage />,
+                handle: {
+                  titleKey: "ai:title",
+                  keepMounted: true,
+                  workspaceKey: "workbench",
+                },
               },
               {
                 path: "/ai/automation",

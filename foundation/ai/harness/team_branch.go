@@ -198,6 +198,11 @@ func (b *branch) runSpecialist(ctx context.Context, cfg governance.AIModel, requ
 	p := b.principal
 	s := b.service
 	ctx = usage.WithRun(ctx, b.agent.ID, strconv.Itoa(b.agent.Version), "specialist", branchRef(b.id), b.run.SessionID)
+	if b.run.Origin == string(contracts.OriginHumanUI) {
+		// Specialists may run in parallel with the lead and reuse tool call IDs.
+		ctx = usage.WithExchangeRecording(ctx, s.Core)
+		defer usage.FinishCapabilities(ctx)
+	}
 	chat, err := modelclient.NewChat(ctx, cfg)
 	if err != nil {
 		return nil, err

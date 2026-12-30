@@ -56,8 +56,7 @@
   right: 18px;
 }
 .menu-toolbar,
-.menu-filters,
-.console-home > header {
+.menu-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -163,11 +162,34 @@
   max-width: 1240px;
   margin-inline: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   padding-block: clamp(12px, 4vh, 48px);
 }
-.console-home > header {
-  justify-content: space-between;
+.console-home-main:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 20px;
+  container-type: inline-size;
+}
+@media (min-width: 961px) {
+  .workspace-tab:has(> .console-home > .ai-workspace:not([hidden])) {
+    block-size: 100%;
+  }
+  .console-home:has(> .ai-workspace:not([hidden])) {
+    max-width: 1760px;
+    block-size: 100%;
+    min-block-size: 28rem;
+    padding-block: 0;
+    grid-template-columns: minmax(0, 1fr) clamp(24rem, 34%, 34rem);
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: clamp(16px, 2vw, 32px);
+  }
+  .console-home:has(> .ai-workspace:not([hidden])) > .console-home-main {
+    overflow-y: auto;
+    padding-block: 8px;
+  }
 }
 .console-home h1 {
   font-weight: 600;
@@ -178,6 +200,11 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+@container (max-width: 740px) {
+  .console-home-main .console-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .console-shortcuts a {
   display: flex;
