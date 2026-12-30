@@ -112,6 +112,20 @@ func bit(b bool) int {
 	return 0
 }
 
+var controlTypes = map[string]string{
+	"text": "Text", "phone": "Text", "formula": "Text",
+	"textarea": "Textarea", "punch": "Textarea", "shift": "Textarea",
+	"single": "Selector", "multi": "Selector", "number": "Number", "money": "Money",
+	"file": "File", "image": "File", "date": "Date", "datetime": "Date", "table": "Table",
+	"member": "Contact", "department": "Contact", "duration": "DateRange", "tips": "Tips",
+	"location": "Location", "related": "RelatedApproval", "bank": "BankAccount",
+	"vacation": "Vacation", "business_trip": "Attendance", "out": "Attendance", "overtime": "Attendance",
+}
+
+// ControlType selects the same WeCom control for template IDs, properties and
+// submitted values. Unknown types have no mapping and cannot be published.
+func ControlType(kind string) string { return controlTypes[kind] }
+
 func buildControls(fields []Field, inTable bool) ([]Control, error) {
 	controls := make([]Control, 0, len(fields))
 	for _, field := range fields {
@@ -126,23 +140,15 @@ func buildControls(fields []Field, inTable bool) ([]Control, error) {
 			v.Property.Required = 1
 		}
 		config := map[string]any{}
-		switch field.Type {
-		case "text":
-			v.Property.Type = "Text"
-		case "textarea":
-			v.Property.Type = "Textarea"
-		case "single", "multi":
-			v.Property.Type = "Selector"
+		v.Property.Type = ControlType(field.Type)
+		switch v.Property.Type {
+		case "Text", "Textarea", "Money", "Number", "RelatedApproval", "BankAccount", "Vacation":
+			// These controls have no additional template configuration.
+		case "Selector":
 			config["selector"] = Selector{Type: field.Type, Options: field.Options}
-		case "money":
-			v.Property.Type = "Money"
-		case "number":
-			v.Property.Type = "Number"
-		case "file", "image":
-			v.Property.Type = "File"
+		case "File":
 			config["file"] = map[string]int{"is_only_photo": bit(field.Type == "image")}
-		case "member", "department":
-			v.Property.Type = "Contact"
+		case "Contact":
 			mode, kind := "user", "single"
 			if field.Type == "department" {
 				mode = "department"
@@ -151,15 +157,9 @@ func buildControls(fields []Field, inTable bool) ([]Control, error) {
 				kind = "multi"
 			}
 			config["contact"] = map[string]string{"mode": mode, "type": kind}
-		case "location":
-			v.Property.Type = "Location"
+		case "Location":
 			config["location"] = map[string]int{"distance": field.Distance}
-		case "related":
-			v.Property.Type = "RelatedApproval"
-		case "bank":
-			v.Property.Type = "BankAccount"
-		case "tips":
-			v.Property.Type = "Tips"
+		case "Tips":
 			parts := []any{}
 			if field.Tip != "" {
 				parts = append(parts, map[string]any{"type": 1, "content": map[string]any{"plain_text": map[string]string{"content": field.Tip}}})
@@ -168,32 +168,26 @@ func buildControls(fields []Field, inTable bool) ([]Control, error) {
 				parts = append(parts, map[string]any{"type": 2, "content": map[string]any{"link": map[string]string{"title": field.LinkTitle, "url": field.LinkURL}}})
 			}
 			config["tips"] = map[string]any{"tips_content": []any{map[string]any{"lang": "zh_CN", "text": map[string]any{"sub_text": parts}}}}
-		case "vacation":
-			v.Property.Type = "Vacation"
-		case "business_trip", "out", "overtime", "duration":
+		case "Attendance", "DateRange":
 			precision := field.DateType
 			if precision == "day" {
 				precision = "halfday"
 			}
 			period := map[string]any{"type": precision, "official_holiday": bit(field.Workdays), "perday_duration": field.PerDaySeconds}
-			if field.Type == "duration" {
-				v.Property.Type = "DateRange"
+			if v.Property.Type == "DateRange" {
 				config["date_range"] = period
 			} else {
-				v.Property.Type = "Attendance"
 				config["attendance"] = map[string]any{"type": field.Attendance, "date_range": period}
 			}
-		case "date", "datetime":
-			v.Property.Type = "Date"
+		case "Date":
 			if field.DateType != "day" && field.DateType != "hour" {
 				return nil, errors.New("approval: invalid date precision")
 			}
 			config["date"] = map[string]string{"type": field.DateType}
-		case "table":
+		case "Table":
 			if inTable || len(field.Children) == 0 {
 				return nil, errors.New("approval: invalid table children")
 			}
-			v.Property.Type = "Table"
 			children, err := buildControls(field.Children, true)
 			if err != nil {
 				return nil, err

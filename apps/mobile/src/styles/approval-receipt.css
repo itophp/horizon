@@ -1,0 +1,178 @@
+/* Received requests and the applicant's receipt have different Runtime
+   layouts. Only group their top-level sections, never each child step. */
+:is(
+    [data-layout-id="inbox-detail-layout"],
+    [data-layout-id="approval-instance-list-layout"]
+  )
+  > section {
+  --group-bg: color-mix(in srgb, var(--surface) 68%, var(--paper));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-block-end: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  & > * {
+    margin-block: 0;
+  }
+  & > section,
+  & > div:has(> header) {
+    padding: 16px;
+    background: var(--group-bg);
+    border: 0;
+    border-radius: 20px;
+  }
+  & header :is(h2, strong) {
+    font-size: 20px;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  & :is(h2, h3) {
+    font-size: 17px;
+  }
+  & button,
+  & a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    height: auto;
+    color: var(--mobile-accent);
+    white-space: normal;
+    font-size: 15px;
+  }
+  & button {
+    border-radius: 999px;
+    border: 0;
+    background: color-mix(in srgb, var(--mobile-accent) 10%, transparent);
+  }
+  & button:active {
+    background: color-mix(in srgb, var(--mobile-accent) 19%, transparent);
+  }
+  & button svg {
+    width: 18px;
+    height: 18px;
+  }
+  & > p,
+  & :is(dt, time) {
+    font-size: 14px;
+    color: var(--soft-ink);
+  }
+
+  /* Drop the desktop field subgrid, including inside repeatable rows. */
+  & dl {
+    display: block;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  & dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: baseline;
+    gap: 12px;
+    padding-block: 12px;
+    border-block-start: 1px solid var(--border);
+  }
+  & dt {
+    margin: 0;
+    max-width: none;
+  }
+  & dd {
+    color: var(--foreground);
+    min-width: 0;
+    text-align: end;
+  }
+  & dd time {
+    font: inherit;
+    color: inherit;
+  }
+  & dl > div:has(dl) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & dd:has(dl) {
+    display: grid;
+    gap: 10px;
+    text-align: start;
+  }
+  & dd > div:has(> dl) {
+    margin: 0;
+    padding: 12px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--paper);
+  }
+  & dd > div > strong + dl {
+    margin-block-start: 8px;
+  }
+  & dl:last-child > div:last-child {
+    padding-block-end: 0;
+  }
+}
+
+[data-layout-id="inbox-detail-layout"] {
+  & header + dl {
+    margin-block-end: 0;
+  }
+  & section > section > div + div {
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--border);
+  }
+}
+
+[data-layout-id="approval-instance-list-layout"] {
+  & #approval-status {
+    font-size: 16px;
+    margin-block-end: 12px;
+  }
+  & #approval-status > strong {
+    border-radius: 999px;
+    font-size: 14px;
+  }
+  & #approval-status > span {
+    flex-basis: 100%;
+    color: var(--soft-ink);
+    font-size: 14px;
+  }
+  & section[aria-label]:has(ol),
+  & article {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  & li > span[aria-hidden] {
+    background: var(--mobile-accent);
+    color: var(--paper);
+    box-shadow: 0 0 0 4px var(--group-bg);
+  }
+  & article > div {
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  & article > p {
+    padding-inline-start: 0;
+  }
+  & :is(article, li):target {
+    background: color-mix(in srgb, var(--mobile-accent) 9%, transparent);
+  }
+  /* Attachments keep the full name and source, including deep links. */
+  & section > h3 ~ div:has(> span.break-all) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    border-block-start: 1px solid var(--border);
+    padding-block-start: 12px;
+    & > span:first-child {
+      word-break: normal;
+    }
+    & > span:nth-child(2) {
+      grid-area: 2 / 1;
+      font-size: 14px;
+    }
+    & > :last-child {
+      grid-area: 1 / 2 / span 2;
+      max-width: 8em;
+    }
+  }
+}

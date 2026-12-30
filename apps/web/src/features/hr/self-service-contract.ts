@@ -33,6 +33,7 @@ const request = ack.extend({
   profile: profile.optional(),
   reason: z.string().optional(),
   effectiveDate: z.string().optional(),
+  lastWorkingDay: z.string().optional(),
   note: z.string().optional(),
   certificate: z.string().optional(),
   changeStatus: z.string().optional(),

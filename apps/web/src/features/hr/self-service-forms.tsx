@@ -45,33 +45,41 @@ export function RequestEditor({
       z.object({
         profile,
         reason: z.string().trim(),
+        lastWorkingDay: z.string(),
         effectiveDate: departure ? z.string().min(1, "required") : z.string(),
       }),
     ),
-    defaultValues: { profile: original.profile, reason: "", effectiveDate: "" },
+    defaultValues: {
+      profile: original.profile,
+      reason: "",
+      effectiveDate: "",
+      lastWorkingDay: "",
+    },
   });
   const contacts = useFieldArray({
     control: form.control,
     name: "profile.contacts",
   });
-  const submit = form.handleSubmit(({ profile, reason, effectiveDate }) =>
-    api.run("request", async (signal) => {
-      await api.request(
-        "request",
-        {
-          revision: original.employee.revision,
-          kind,
-          ...(personal ? { profile } : {}),
-          ...(departure ? { effectiveDate } : {}),
-          ...(!personal && reason ? { reason } : {}),
-        },
-        ack,
-        signal,
-        true,
-      );
-      saved();
-      await api.emit("reload");
-    }),
+  const submit = form.handleSubmit(
+    ({ profile, reason, effectiveDate, lastWorkingDay }) =>
+      api.run("request", async (signal) => {
+        await api.request(
+          "request",
+          {
+            revision: original.employee.revision,
+            kind,
+            ...(personal ? { profile } : {}),
+            ...(departure ? { effectiveDate } : {}),
+            ...(departure && lastWorkingDay ? { lastWorkingDay } : {}),
+            ...(!personal && reason ? { reason } : {}),
+          },
+          ack,
+          signal,
+          true,
+        );
+        saved();
+        await api.emit("reload");
+      }),
   );
   return (
     <LifecycleDialog
@@ -165,12 +173,22 @@ export function RequestEditor({
       ) : (
         <>
           {departure && (
+            <FormField label={t("departure.lastWorkingDay")}>
+              <Input type="date" {...form.register("lastWorkingDay")} />
+            </FormField>
+          )}
+          {departure && (
             <FormField
               label={t("selfService.proposedDate")}
               error={form.formState.errors.effectiveDate?.message}
             >
               <Input type="date" required {...form.register("effectiveDate")} />
             </FormField>
+          )}
+          {departure && (
+            <p className="text-sm text-muted-foreground">
+              {t("departure.dateHint")}
+            </p>
           )}
           <FormField
             label={t(

@@ -61,9 +61,46 @@ func TestHRRosterTemplateMatchesImport(t *testing.T) {
 	if err = input.Validate(rows); err != nil {
 		t.Fatal(err)
 	}
+	actual := values["actualDate"]
+	delete(values, "actualDate")
+	if err = input.Validate(rows); err == nil {
+		t.Fatal("workbook import must still require an arrival date")
+	}
+	values["actualDate"] = actual
 	values["accountId"] = 23
 	if err = input.Validate(rows); err == nil {
 		t.Fatal("import must not accept account links from a workbook")
+	}
+}
+
+func TestDirectoryEmployeeDateContracts(t *testing.T) {
+	definitions := map[string]c.Definition{}
+	for _, entry := range (Plugin{}).Entries() {
+		definitions[entry.Definition.Name] = entry.Definition
+	}
+	for name, field := range map[string]*c.Schema{
+		rosterName:       definitions[rosterName].Output.Properties["items"].Items.Properties["actualDate"],
+		rosterExportName: definitions[rosterExportName].Output.Properties["items"].Items.Properties["actualDate"],
+		staffGetName:     definitions[staffGetName].Output.Properties["actualDate"],
+		payerListName:    definitions[payerListName].Output.Properties["unassigned"].Items.Properties["day"],
+	} {
+		for _, day := range []string{"", "2024-02-29"} {
+			if err := field.ValidateValue(day); err != nil {
+				t.Errorf("%s rejected %q: %v", name, day, err)
+			}
+		}
+		if field.ValidateValue("2025-02-29") == nil {
+			t.Errorf("%s accepted an invalid date", name)
+		}
+	}
+	for name, field := range map[string]*c.Schema{
+		confirmName:      definitions[confirmName].Input.Properties["actualDate"],
+		rosterImportName: definitions[rosterImportName].Input.Properties["rows"].Items.Properties["values"].Properties["actualDate"],
+		payerAssignName:  definitions[payerAssignName].Input.Properties["day"],
+	} {
+		if field.ValidateValue("") == nil {
+			t.Errorf("%s accepted a blank date", name)
+		}
 	}
 }
 

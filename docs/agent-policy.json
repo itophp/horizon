@@ -3,6 +3,7 @@
   "instructions": [
     "AGENTS.md",
     ".agents/skills/AGENTS.md",
+    "apps/mobile/AGENTS.md",
     "apps/web/AGENTS.md",
     "apps/web/src/components/ui/AGENTS.md",
     "apps/web/src/i18n/AGENTS.md",
@@ -228,6 +229,22 @@
         "Zod",
         "TanStack Table",
         "E2E paused by default. Map with --dry-run and select one relevant spec per docs/testing.md"
+      ],
+      "gates": ["fast", "e2e-changed", "e2e"]
+    },
+    {
+      "id": "mobile",
+      "skills": [
+        "baseline-application-runtime",
+        "baseline-ui-design",
+        "baseline-web-development",
+        "baseline-internationalization"
+      ],
+      "instructions": ["apps/mobile/AGENTS.md"],
+      "tools": [
+        "ApplicationRuntime navigation, authorization and business logic shared with desktop",
+        "Mobile layouts, controls and touch interactions",
+        "Targeted Vitest and package checks with pnpm --filter @baseline/mobile"
       ],
       "gates": ["fast", "e2e-changed", "e2e"]
     },

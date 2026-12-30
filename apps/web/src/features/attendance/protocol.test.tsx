@@ -41,8 +41,16 @@ vi.mock("@/features/governance/runtime", () => ({
 const apps = JSON.parse(
   readFileSync("../../docs/generated/runtime/applications.json", "utf8"),
 ) as RuntimeApplicationV2[];
-const app = apps.find((item) => item.id === "attendance")!.protocol!;
-function mount(path: string, data: unknown, permissions: string[] = []) {
+const current = apps.find(
+  (item) => item.id === "attendance" && item.version === "1.1.0",
+)!.protocol!;
+
+function mount(
+  path: string,
+  data: unknown,
+  permissions: string[] = [],
+  app = current,
+) {
   api.permissions = permissions;
   api.read.mockImplementation(async (name: string) =>
     name === "application.runtime.tableColumns.read"
@@ -53,7 +61,9 @@ function mount(path: string, data: unknown, permissions: string[] = []) {
           global: { revision: 0, hidden: [], columns: [] },
           personal: { revision: 0, hidden: [], columns: [] },
         }
-      : data,
+      : typeof data === "function"
+        ? data(name)
+        : data,
   );
   render(
     <I18nextProvider i18n={i18n}>
@@ -92,29 +102,9 @@ function mount(path: string, data: unknown, permissions: string[] = []) {
   );
 }
 
-const day = {
-  id: "1",
-  date: "2026-12-11",
-  employeeNo: "E023",
-  displayName: "Robin",
-  payType: "monthly",
-  holiday: "none",
-  issue: "missing_out",
-  punches: "08:40:00",
-};
+const day = { date: "2026-12-11" };
 const page = { page: 1, pageSize: 20, total: 1 };
-const review = {
-  ...day,
-  employeeId: 23,
-  revision: 0,
-  basis: "b".repeat(64),
-  ready: true,
-  minutes: 0,
-  holidayMinutes: 0,
-  attendance: "none",
-  holidayWork: "none",
-  reason: "",
-};
+const period = { month: "2026-11", latestMonth: "2026-12" };
 
 beforeEach(async () => {
   vi.resetAllMocks();
@@ -122,290 +112,403 @@ beforeEach(async () => {
   await changeLanguage("zh-CN", false);
 });
 
-it("keeps all missing punches visible when browsing a later page of personal records", async () => {
-  mount("/attendance?page=2", {
-    ...page,
-    page: 2,
-    total: 21,
-    reminders: [
-      { id: "1", date: "2026-12-24", punches: "16:15:00", issue: "missing_in" },
-    ],
-    items: [{ ...day, id: "21", issue: "not_due", remind: false }],
-  });
-  expect(await screen.findByText("缺上班卡")).toBeVisible();
-  expect(screen.getByText("待核对打卡")).toBeVisible();
-  expect(screen.getByText("08:40:00")).toBeVisible();
-  expect(
-    api.read.mock.calls.find(([name]) => name === "attendance.self.list")?.[1],
-  ).toEqual({ filters: [], page: 2, pageSize: 20 });
-  expect(screen.queryByText("认定出勤")).not.toBeInTheDocument();
-});
-
-it("distinguishes an empty reminder queue from an incomplete day", async () => {
-  mount("/attendance", {
-    ...page,
-    reminders: [],
-    items: [{ ...day, issue: "pending", remind: false }],
-  });
-  expect(await screen.findByText("当前日期范围内没有缺卡待办。")).toBeVisible();
-  expect(screen.getByText("待核实")).toBeVisible();
-  expect(api.execute).not.toHaveBeenCalled();
-});
-
-const request = {
-  id: "42",
+const resultDay = {
+  id: "10",
+  employeeNo: "E023",
+  displayName: "Robin",
+  department: "Production",
   date: day.date,
-  revision: 3,
-  kind: "correction",
-  period: "pm",
-  time: "17:33",
-  direction: "out",
-  reason: "Check reader log",
-  exempt: false,
-  route: "Manager",
-  stage: "preview",
-  previewId: "example-preview",
+  payType: "monthly",
+  punches: "08:40 17:20",
+  issue: "pending",
+  workIntervals: "08:40–12:00, 13:00–17:20",
+  actual: "7:40",
+  lateDuration: "0:40",
+  earlyDuration: "0:10",
+  reviewHours: "0:00",
+  usedExtra: "0:00",
+  offset: "0:00",
+  normal: "7:40",
+  extra: "0:00",
+  leave: "0:30",
+  outing: "",
+  corrections: "",
+  ruleName: "Workshop",
+  remind: false,
+};
+const report = {
+  ...period,
+  items: [
+    {
+      id: "7",
+      employeeNo: "E023",
+      displayName: "Robin",
+      department: "Production",
+      month: period.month,
+      payType: "monthly",
+      days: "19.5",
+      target: "8:00",
+      saturdays: "11:00",
+      hours: "166:30",
+      normal: "156:00",
+      extra: "10:30",
+      personal: "4:00",
+      offset: "3:30",
+      net: "0:30",
+      remaining: "0:00",
+      leave: "0.5",
+      balances: "2026-07-04 – 2027-07-03",
+      billable: "7:00",
+      confirmation: "pending",
+      fullAttendance: "no",
+      basis: "a".repeat(64),
+      difference: "",
+      ruleName: "Day",
+    },
+  ],
 };
 
-it("asks the employee to confirm the unchanged approval preview before dispatch", async () => {
+it("uses only the current three menus and excludes legacy application and manual review paths", () => {
+  expect(current.pages.map((item) => item.route)).toEqual([
+    "/attendance",
+    "/attendance/workbench",
+    "/attendance/settings",
+  ]);
+  expect(current.navigation?.map((item) => item.pageId)).toEqual(
+    current.pages.map((item) => item.id),
+  );
+  expect(JSON.stringify(current)).not.toMatch(
+    /attendance\.(request|device|coverage)\.|(hourly|monthly)\.confirm|previewId/,
+  );
+});
+
+it("opens personal day evidence without loading applications, monthly data or a missing-punch inbox", async () => {
   const user = userEvent.setup();
-  mount("/attendance/requests?dialog=edit&id=42", { items: [request] });
+  mount("/attendance", { ...page, items: [resultDay] }, [], current);
+  expect(await screen.findByText("待同步")).toBeVisible();
+  expect(screen.queryByText("待核对打卡")).not.toBeInTheDocument();
+  expect(screen.queryByText("我的考勤申请")).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "我的月报" })).toBeVisible();
+  expect(
+    api.read.mock.calls
+      .filter(([name]) => name.startsWith("attendance."))
+      .map(([name]) => name),
+  ).toEqual(["attendance.day.mine"]);
+  await user.click(screen.getByText(resultDay.date));
   const dialog = within(await screen.findByRole("dialog"));
-  expect(dialog.getByDisplayValue("Manager")).toBeDisabled();
+  expect(dialog.getByText(resultDay.workIntervals)).toBeVisible();
+  expect(dialog.getByText("Workshop")).toBeVisible();
   expect(api.execute).not.toHaveBeenCalled();
-  await user.click(dialog.getByRole("button", { name: "提交审批" }));
+});
+
+it("shows original and net leave and confirms the displayed report revision", async () => {
+  const user = userEvent.setup();
+  const { month, latestMonth, items } = report;
+  mount(
+    "/attendance?tab=report&month=2026-11",
+    (name: string) =>
+      name === "attendance.report.mine"
+        ? { month, latestMonth, items }
+        : { ...page, items: [], total: 0 },
+    [],
+    current,
+  );
+  expect(await screen.findByText("166:30")).toBeVisible();
+  expect(screen.getByText("加班计费时长")).toBeVisible();
+  await user.click(screen.getByText("3:30"));
+  const detail = within(await screen.findByRole("dialog"));
+  expect(detail.getByText("4:00")).toBeVisible();
+  expect(detail.getByText("0:30")).toBeVisible();
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  await user.click(
+    screen.getByRole("button", { name: i18n.t("admin:fields.actions") }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "确认月报" }));
   await waitFor(() => expect(api.execute).toHaveBeenCalled());
   expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
-    "attendance.request.submit",
+    "attendance.report.confirm",
     "1.0.0",
-    {
-      id: "42",
-      revision: 3,
-      previewId: "example-preview",
-    },
+    { month, basis: items[0].basis },
   ]);
 });
 
-it("queues a refresh against the string request ID without resubmitting", async () => {
+it("limits payroll access to review and keeps payable overtime off hourly results", async () => {
+  const { month, latestMonth } = report;
+  mount(
+    "/attendance/workbench?tab=staff",
+    { month, latestMonth, items: [{ ...report.items[0], payType: "hourly" }] },
+    ["attendance.workbench.open", "attendance.report.list"],
+    current,
+  );
+  expect(await screen.findByText("166:30")).toBeVisible();
+  expect(screen.queryByText("加班计费时长")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("tab", { name: "人员考勤" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText("月报异议")).not.toBeInTheDocument();
+  expect(
+    api.read.mock.calls
+      .filter(([name]) => name.startsWith("attendance."))
+      .map(([name]) => name),
+  ).toEqual(["attendance.report.list"]);
+});
+
+it("submits the questioned date and report basis without a request workflow", async () => {
   const user = userEvent.setup();
-  mount("/attendance/requests", {
-    items: [{ ...request, stage: "submitted" }],
-  });
+  mount(
+    "/attendance?tab=report&month=2026-11",
+    (name: string) =>
+      name === "attendance.report.mine"
+        ? report
+        : { ...page, items: [], total: 0 },
+    [],
+    current,
+  );
   await user.click(
     await screen.findByRole("button", { name: i18n.t("admin:fields.actions") }),
   );
-  const refresh = await screen.findByRole("menuitem", { name: "请求刷新审批" });
-  expect(
-    screen.queryByRole("menuitem", { name: "提交审批" }),
-  ).not.toBeInTheDocument();
-  await user.click(refresh);
-  await waitFor(() => expect(api.execute).toHaveBeenCalled());
-  expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
-    "attendance.request.sync",
-    "1.0.0",
-    { id: "42", revision: 3 },
-  ]);
-});
-
-it("submits reviewed minutes with the selected employee, day and evidence revision", async () => {
-  const user = userEvent.setup();
-  mount(
-    "/attendance/hourly?dialog=edit&id=1",
-    {
-      ...page,
-      items: [{ ...review, issue: "hourly_pending", payType: "hourly" }],
-    },
-    ["attendance.hourly.list", "attendance.hourly.confirm"],
-  );
+  await user.click(await screen.findByRole("menuitem", { name: "提出异议" }));
   const dialog = within(await screen.findByRole("dialog"));
-  expect(dialog.queryByText("普通出勤")).not.toBeInTheDocument();
-  const total = dialog.getByRole("spinbutton", { name: /总工时/ });
-  await user.clear(total);
-  await user.type(total, "450");
+  fireEvent.change(dialog.getByLabelText("考勤日期"), {
+    target: { value: "2026-11-09" },
+  });
   await user.type(
     dialog.getByRole("textbox", { name: /说明与依据/ }),
-    "Work log",
+    "Please check the clock-out time",
   );
-  await user.click(dialog.getByRole("button", { name: "认定工时" }));
-  await waitFor(() => expect(api.execute).toHaveBeenCalled());
-  expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
-    "attendance.hourly.confirm",
-    "1.0.0",
-    {
-      employeeId: 23,
-      date: day.date,
-      revision: 0,
-      basis: review.basis,
-      minutes: 450,
-      holidayMinutes: 0,
-      reason: "Work log",
-    },
-  ]);
-});
-
-it("keeps minute fields and coverage controls off a salaried view with only review access", async () => {
-  mount("/attendance/monthly", { ...page, items: [review] }, [
-    "attendance.monthly.list",
-  ]);
-  expect(await screen.findByText(day.displayName)).toBeVisible();
-  expect(screen.getByText("普通出勤")).toBeVisible();
-  expect(screen.queryByText(/总工时/)).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "确认来源到齐" }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: i18n.t("admin:fields.actions") }),
-  ).not.toBeInTheDocument();
-});
-
-const period = {
-  month: "2026-11",
-  latestMonth: "2026-12",
-  state: "calculated",
-  version: 7,
-};
-const row = {
-  id: "1",
-  payType: "monthly",
-  displayName: day.displayName,
-  employeeNo: day.employeeNo,
-  department: "Production",
-  state: "calculated",
-  days: "19.5",
-  saturdays: "2",
-  target: "2",
-  delta: "0",
-  holidayWork: "0.5",
-  hours: "",
-  holidayHours: "",
-  pending: 0,
-};
-
-it("separates monthly credits from hourly time and closes only the displayed calculation", async () => {
-  const user = userEvent.setup();
-  mount(
-    "/attendance/period?month=2026-11",
-    {
-      ...period,
-      items: [
-        row,
-        {
-          ...row,
-          id: "2",
-          payType: "hourly",
-          hours: "7:30",
-          holidayHours: "0:00",
-        },
-      ],
-    },
-    ["attendance.period.list", "attendance.period.close"],
-  );
-  const hours = await screen.findByText("7:30");
-  const monthly = screen.getByText("19.5");
-  expect(hours.closest("table")).not.toBe(monthly.closest("table"));
-  expect(
-    within(hours.closest("table")!).queryByText("周六标准（天）"),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "核算本月" }),
-  ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "确认封账" }));
-  const dialog = within(await screen.findByRole("dialog"));
-  expect(api.execute).not.toHaveBeenCalled();
-  await user.click(dialog.getByRole("button", { name: "确认封账" }));
-  await waitFor(() => expect(api.execute).toHaveBeenCalled());
-  expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
-    "attendance.period.close",
-    "1.0.0",
-    { month: period.month, version: 7 },
-  ]);
-});
-
-it("hides the close action for stale results and resolves English labels", async () => {
-  await changeLanguage("en", false);
-  mount(
-    "/attendance/period?month=2026-11",
-    { ...period, state: "stale", items: [] },
-    [
-      "attendance.period.list",
-      "attendance.period.calculate",
-      "attendance.period.close",
-    ],
-  );
-  expect(await screen.findByText("Recalculation required")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Calculate month" })).toBeEnabled();
-  expect(
-    screen.queryByRole("button", { name: "Close month" }),
-  ).not.toBeInTheDocument();
-});
-
-it("keeps conflicting imports out of the confirmation path", async () => {
-  mount(
-    "/attendance/batches/9",
-    {
-      id: 9,
-      source: "device",
-      from: day.date,
-      until: day.date,
-      devices: "K1",
-      createdAt: day.date,
-      status: "preview",
-      total: 1,
-      matched: 0,
-      duplicates: 0,
-      conflicts: 1,
-      errors: 0,
-      items: [
-        {
-          line: 2,
-          employeeNo: day.employeeNo,
-          deviceId: "K1",
-          personNo: "P2",
-          punchedAt: day.date + " 08:40:00",
-          direction: "in",
-          sourceType: "",
-          sourceNo: "S1",
-          status: "conflict",
-          issue: "changed",
-        },
-      ],
-    },
-    ["attendance.batch.get", "attendance.device.commit"],
-  );
-  expect(await screen.findByText("同一流水号的内容已变更")).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "确认导入" }),
-  ).not.toBeInTheDocument();
-});
-
-it("previews multiline device data without committing it or fetching WeCom batches", async () => {
-  const user = userEvent.setup();
-  mount("/attendance/device", { items: [], total: 0 }, [
-    "attendance.batch.list",
-    "attendance.device.preview",
-  ]);
-  await user.click(await screen.findByRole("button", { name: "预览导入" }));
-  const dialog = within(await screen.findByRole("dialog"));
-  const csv =
-    "employeeNo,deviceId,personNo,punchedAt,direction,sourceNo\nE023,K1,4,2026-12-11 08:40:00,in,S1";
-  fireEvent.change(dialog.getByLabelText("起始日期"), {
-    target: { value: day.date },
-  });
-  fireEvent.change(dialog.getByLabelText("截止日期"), {
-    target: { value: day.date },
-  });
-  await user.type(dialog.getByRole("textbox", { name: "设备编号" }), "K1");
-  fireEvent.change(dialog.getByRole("textbox", { name: /CSV 内容/ }), {
-    target: { value: csv },
-  });
-  await user.click(dialog.getByRole("button", { name: "预览导入" }));
+  await user.click(dialog.getByRole("button", { name: "提出异议" }));
   await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
   expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
-    "attendance.device.preview",
+    "attendance.feedback.create",
     "1.0.0",
-    { from: day.date, until: day.date, devices: "K1", csv },
+    {
+      date: "2026-11-09",
+      reason: "Please check the clock-out time",
+      basis: report.items[0].basis,
+    },
+  ]);
+});
+
+it("shortens only effective leave using the displayed employee and evidence", async () => {
+  const user = userEvent.setup();
+  const leaveBasis = "c".repeat(64);
+  mount(
+    "/attendance/workbench?tab=staff",
+    {
+      ...page,
+      items: [{ ...resultDay, employeeId: 23, leaveBasis, returnable: true }],
+    },
+    [
+      "attendance.workbench.open",
+      "attendance.day.list",
+      "attendance.leave.shorten",
+    ],
+    current,
+  );
+  await user.click(
+    await screen.findByRole("button", { name: i18n.t("admin:fields.actions") }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "办理销假" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByDisplayValue("Robin")).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText("实际返岗时间"), {
+    target: { value: "11:30" },
+  });
+  await user.click(dialog.getByRole("button", { name: "办理销假" }));
+  await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+  expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
+    "attendance.leave.shorten",
+    "1.0.0",
+    { employeeId: 23, date: day.date, endTime: "11:30", basis: leaveBasis },
+  ]);
+});
+
+it("uses HRM read-only collection without exposing settings editing or a file import", async () => {
+  const user = userEvent.setup();
+  mount(
+    "/attendance/settings?tab=rules",
+    { items: [], total: 0 },
+    [
+      "attendance.settings.open",
+      "attendance.batch.list",
+      "attendance.hrm.sync",
+    ],
+    current,
+  );
+  expect(await screen.findByRole("tab", { name: "数据同步" })).toBeVisible();
+  expect(
+    screen.queryByRole("tab", { name: "规则与日历" }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    await screen.findByRole("button", { name: "读取原 HRM 记录" }),
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.queryByText(/CSV/)).not.toBeInTheDocument();
+  for (const label of ["起始日期", "截止日期"]) {
+    fireEvent.change(dialog.getByLabelText(label), {
+      target: { value: day.date },
+    });
+  }
+  await user.click(dialog.getByRole("button", { name: "读取原 HRM 记录" }));
+  await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+  expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
+    "attendance.hrm.sync",
+    "1.0.0",
+    { from: day.date, until: day.date },
   ]);
   expect(
-    api.read.mock.calls.find(([name]) => name === "attendance.batch.list")?.[1],
-  ).toEqual({ source: "device" });
+    api.read.mock.calls.some(([name]) => name.startsWith("attendance.policy.")),
+  ).toBe(false);
+});
+
+it("shows the rules and work calendar independently of sync grants", async () => {
+  const user = userEvent.setup();
+  await changeLanguage("en", false);
+  mount(
+    "/attendance/settings",
+    (name: string) =>
+      name === "attendance.policy.list"
+        ? { items: [] }
+        : { ...page, items: [], total: 0 },
+    [
+      "attendance.settings.open",
+      "attendance.policy.list",
+      "attendance.calendar.entries",
+      "attendance.calendar.revise",
+    ],
+    current,
+  );
+  expect(
+    await screen.findByRole("tab", { name: "Rules and calendar" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Add rule" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "View work calendar" }));
+  expect(
+    await screen.findByRole("button", { name: "Add calendar entry" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("tab", { name: "Data sync" }),
+  ).not.toBeInTheDocument();
+});
+
+it("reads WeCom differences only on demand and hides rule changes from sync readers", async () => {
+  const user = userEvent.setup();
+  mount(
+    "/attendance/settings?tab=sync",
+    (name: string) =>
+      name === "attendance.wecom.ruleCheck"
+        ? {
+            date: day.date,
+            total: 1,
+            items: [
+              {
+                id: "1",
+                employeeNo: "E023",
+                target: "Day",
+                actual: "Evening",
+                status: "different",
+                detail: "hours",
+              },
+            ],
+          }
+        : { items: [], total: 0 },
+    [
+      "attendance.settings.open",
+      "attendance.batch.list",
+      "attendance.wecom.ruleCheck",
+    ],
+    current,
+  );
+  const wecom = await screen.findByRole("button", { name: "查看企微同步" });
+  expect(
+    api.read.mock.calls.some(([name]) => name === "attendance.wecom.ruleCheck"),
+  ).toBe(false);
+  await user.click(wecom);
+  expect(await screen.findByText("工作时段不同")).toBeVisible();
+  expect(screen.getByText("存在差异")).toBeVisible();
+  expect(screen.queryByText("同步企微规则")).not.toBeInTheDocument();
+  expect(api.execute).not.toHaveBeenCalled();
+});
+
+it("publishes a later revision of a disabled hourly rule with the original scope", async () => {
+  const user = userEvent.setup();
+  const inputs = {
+    id: "18",
+    name: "Workshop hours",
+    effectiveDate: "2026-10-01",
+    payType: "hourly",
+    mode: "fixed",
+    standardMinutes: 480,
+    windows: "08:00-12:00,13:00-17:00",
+    breaks: "12:00-13:00",
+    weekend: "double",
+    outingDays: 2,
+    overtimeStart: "18:00",
+    overtimeAfter: 0,
+    flexibleUntil: "",
+    mandatoryPay: false,
+    paidOvertime: false,
+    correctionDays: 5,
+    correctionLimit: 0,
+    extraCorrectionDays: 3,
+    extraCorrectionLimit: 1,
+    sharedLimit: false,
+    freeCount: 0,
+    gapMinutes: 3,
+    employeeId: 23,
+    departmentId: 0,
+    jobId: 0,
+    wecomGroupId: 0,
+  };
+  const policy = {
+    ...inputs,
+    employeeName: "Robin",
+    departmentName: "",
+    jobName: "",
+    scopeName: "Robin (E023)",
+    disabled: true,
+    revision: 18,
+  };
+  mount(
+    "/attendance/settings?tab=rules",
+    (name: string) =>
+      name === "attendance.policy.list"
+        ? { items: [policy] }
+        : { items: [], total: 0 },
+    [
+      "attendance.settings.open",
+      "attendance.policy.list",
+      "attendance.policy.disable",
+      "attendance.policy.save",
+      "attendance.wecom.ruleGroups",
+    ],
+    current,
+  );
+  await user.click(
+    await screen.findByRole("button", { name: i18n.t("admin:fields.actions") }),
+  );
+  expect(
+    screen.queryByRole("menuitem", { name: "停用规则" }),
+  ).not.toBeInTheDocument();
+  await user.click(await screen.findByRole("menuitem", { name: "修订规则" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByDisplayValue(policy.scopeName)).toBeDisabled();
+  const effectiveDate = "2026-12-01";
+  fireEvent.change(dialog.getByLabelText("生效日期"), {
+    target: { value: effectiveDate },
+  });
+  await user.click(dialog.getByRole("button", { name: "工作与休息时段" }));
+  expect(dialog.queryByText("计发加班费")).not.toBeInTheDocument();
+  await user.click(dialog.getByRole("button", { name: "修订规则" }));
+  await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+  expect(api.execute.mock.calls[0].slice(0, 3)).toEqual([
+    "attendance.policy.save",
+    "1.0.0",
+    { ...inputs, effectiveDate },
+  ]);
 });

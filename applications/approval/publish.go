@@ -175,6 +175,9 @@ func (p Plugin) publishTemplate(ctx context.Context, in c.Input) (c.Output, erro
 	if err = c.Bind(in["design"].(map[string]any), &design); err != nil {
 		return c.Output{}, err
 	}
+	if err = validateFormulaDefinitions(design.Fields, "design.fields"); err != nil {
+		return c.Output{}, err
+	}
 	if err = p.validateRules(ctx, design, publishAction); err != nil {
 		return c.Output{}, err
 	}

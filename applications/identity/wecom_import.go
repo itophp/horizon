@@ -19,19 +19,24 @@ const (
 	importedEvent     = "identity.wecomSync.imported"
 	addedAssignment   = "identity.departmentMembership.added"
 	removedAssignment = "identity.departmentMembership.removed"
+	employeeCreated   = "identity.wecomSync.employeeCreated"
 )
 
 func (p Plugin) importEntry() registry.Entry {
-	d := structureWrite(importSnapshot, "Import reviewed WeCom directory", "Create or update departments, linked accounts and assignments from the reviewed snapshot.",
+	d := structureWrite(importSnapshot, "Import reviewed WeCom directory", "Import departments, linked accounts, assignments and missing employee records from the reviewed snapshot.",
 		snapshotEntity, "accounts:create", []string{importedEvent, syncEvent, "identity.department.created", "identity.department.updated", "identity.account.created", "identity.account.updated", addedAssignment, removedAssignment},
 		c.Object(map[string]*c.Schema{"digest": c.Str(64, 64)}, "digest"), "digest")
 	d.Entities = []string{snapshotEntity, "department", "identity_wecom_account", AccountProfileEntity, "account", "security_principal", "login_account", "password_credential", "tenant_membership"}
 	d.Kind = c.KindSQL
+	if p.Employees != nil {
+		d.Entities = append(d.Entities, "hr_employee")
+		d.SuccessEvents = append(d.SuccessEvents, employeeCreated)
+	}
 	counts := map[string]*c.Schema{}
-	for _, key := range []string{"revision", "departmentsCreated", "departmentsUpdated", "accountsCreated", "accountsUpdated", "assignmentsAdded", "assignmentsRemoved"} {
+	for _, key := range []string{"revision", "departmentsCreated", "departmentsUpdated", "accountsCreated", "accountsUpdated", "assignmentsAdded", "assignmentsRemoved", "employeesCreated"} {
 		counts[key] = &c.Schema{Type: "integer"}
 	}
-	d.Output = c.Object(counts, "revision", "departmentsCreated", "departmentsUpdated", "accountsCreated", "accountsUpdated", "assignmentsAdded", "assignmentsRemoved")
+	d.Output = c.Object(counts, "revision", "departmentsCreated", "departmentsUpdated", "accountsCreated", "accountsUpdated", "assignmentsAdded", "assignmentsRemoved", "employeesCreated")
 	return registry.Entry{Definition: d, Handler: c.Handler{ExecuteTx: p.IAM.AuthorizedWrite(p.importDirectory)}}
 }
 
@@ -68,7 +73,7 @@ func (p Plugin) importDirectory(service *iam.Service, ctx context.Context, tx pg
 	if err = json.Unmarshal(row.Directory, &data); err != nil {
 		return c.Output{}, err
 	}
-	plan, err := planImport(ctx, q, a, conn, data, row.Revision)
+	plan, err := p.planImport(ctx, tx, a, conn, data, row.Revision)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -105,6 +110,17 @@ func (p Plugin) importDirectory(service *iam.Service, ctx context.Context, tx pg
 		}
 		counts["assignmentsAdded"] += int64(len(change.add))
 		counts["assignmentsRemoved"] += int64(len(change.remove))
+	}
+	counts["employeesCreated"] = 0
+	if len(plan.newEmployees) > 0 {
+		created, err := p.Employees.CreateDirectoryEmployees(ctx, tx, plan.source.Corp, plan.newEmployees)
+		if err != nil {
+			return c.Output{}, err
+		}
+		counts["employeesCreated"] = int64(len(created))
+		for _, id := range created {
+			events = append(events, c.Event{Type: employeeCreated, AggregateType: "hr_employee", AggregateID: number(id), Payload: map[string]any{"id": number(id), "revision": 1}})
+		}
 	}
 	events = append(events, c.Event{Type: importedEvent, AggregateType: snapshotEntity, AggregateID: plan.digest, Payload: map[string]any{"counts": counts}})
 	return c.Output{Data: counts, Events: events}, nil

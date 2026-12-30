@@ -34,7 +34,7 @@ func TestIdentityReporting(t *testing.T) {
 		t.Fatal("missing directory upgrade", err)
 	}
 	var version string
-	if err := h.pool.QueryRow(t.Context(), `SELECT version FROM runtime_installation_templates WHERE plugin_id='system.identity'`).Scan(&version); err != nil || version != "2.3.9" {
+	if err := h.pool.QueryRow(t.Context(), `SELECT version FROM runtime_installation_templates WHERE plugin_id='system.identity'`).Scan(&version); err != nil || version != "2.3.10" {
 		t.Fatalf("identity template %q err=%v", version, err)
 	}
 	employee := h.account(t, "report-employee")

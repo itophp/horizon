@@ -3,6 +3,7 @@ package approval
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
@@ -55,11 +56,106 @@ func TestOfficialControls(t *testing.T) {
 	if sameControls(rows, altered) {
 		t.Fatal("changed date precision")
 	}
-	for _, kind := range []string{"formula", "punch", "shift", "phone"} {
+}
+
+func TestUnknownControlsRejected(t *testing.T) {
+	for _, kind := range []string{"unknown", "Formula", "PhoneNumber", "PunchCorrection"} {
+		_, _, err := compilePublication("Form", []publishedField{{Type: kind, Key: "entry", Label: "Entry"}}, nil)
+		if issue := c.IssueOf(err); issue == nil || issue.Reason != "approvalControl" || issue.Field != "design.fields[0]" || issue.Constraint != kind {
+			t.Fatal(err)
+		}
 		_, _, err = compilePublication("Form", []publishedField{{Type: "table", Key: "items", Label: "Items", Children: []publishedField{{Type: kind}}}}, nil)
 		if issue := c.IssueOf(err); issue == nil || issue.Reason != "approvalControl" || issue.Field != "design.fields[0].children[0]" || issue.Constraint != kind {
 			t.Fatal(err)
 		}
+	}
+}
+
+type textControlProvider struct {
+	controlProvider
+	sent []channel.Content
+}
+
+func (p *textControlProvider) Submit(_ context.Context, s channel.Submission) (string, error) {
+	p.sent = s.Contents
+	return "accepted-1", nil
+}
+
+func TestTextControlsThroughPublicationAndSubmission(t *testing.T) {
+	for _, tc := range []struct {
+		input         port.Content
+		control, text string
+	}{
+		{port.Content{Kind: "phone", Text: "+86 01234567890"}, "Text", "+86 01234567890"},
+		{port.Content{Kind: "formula", Text: "0.00"}, "Text", "0.00"},
+		{port.Content{Kind: "punch", Punch: &port.Punch{Time: "2026-01-02T08:04", Direction: "in", Reason: "忘记打卡"}}, "Textarea", "补卡时间：2026-01-02 08:04\n打卡方向：上班\n补卡原因：忘记打卡"},
+		{port.Content{Kind: "shift", Shift: &port.Shift{Date: "2026-01-02", From: "早班", To: "晚班", Reason: "临时调整"}}, "Textarea", "调班日期：2026-01-02\n原班次：早班\n新班次：晚班\n调班原因：临时调整"},
+	} {
+		t.Run(tc.input.Kind, func(t *testing.T) {
+			fields := []publishedField{
+				{Key: "main", Type: tc.input.Kind, Label: "Main", Required: true, Hint: "Example"},
+				{Key: "items", Type: "table", Label: "Items", Children: []publishedField{{Key: "line", Type: tc.input.Kind, Label: "Line"}}},
+			}
+			form, ids, err := compilePublication("Form", fields, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			main := form.Content.Controls[0].Property
+			var nested struct {
+				Table struct {
+					Children []channel.Control `json:"children"`
+				} `json:"table"`
+			}
+			if err = json.Unmarshal(form.Content.Controls[1].Config, &nested); err != nil {
+				t.Fatal(err)
+			}
+			line := nested.Table.Children[0].Property
+			if main.Type != tc.control || main.ID != tc.control+"-1" || main.Required != 1 || chineseText(main.Placeholder) != "Example" ||
+				line.Type != tc.control || line.ID != tc.control+"-2" || line.Required != 0 || ids["main"] != main.ID || ids["items.line"] != line.ID {
+				t.Fatalf("incorrect text mapping: %+v, %+v", main, line)
+			}
+			provider := &textControlProvider{controlProvider: controlProvider{template: form}}
+			if binding := sendPublication(t.Context(), provider, form, ids, []int64{1}, nil); binding.Status != "active" {
+				t.Fatal(binding)
+			}
+			updated, retained, err := compilePublication("Form", []publishedField{fields[1], fields[0]}, ids)
+			if err != nil || !reflect.DeepEqual(retained, ids) || !sameControls(form.Content.Controls[1:], updated.Content.Controls[:1]) {
+				t.Fatalf("reordered fields lost IDs: %v, %v", retained, err)
+			}
+			nested.Table.Children[0].Property.Type = "Number"
+			updated.Content.Controls[0].Config, err = json.Marshal(nested)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sameControls(form.Content.Controls[1:], updated.Content.Controls[:1]) {
+				t.Fatal("readback accepted the wrong child control")
+			}
+			top, child := tc.input, tc.input
+			top.ID, child.ID = main.ID, line.ID
+			empty := port.Content{Kind: tc.input.Kind, ID: line.ID}
+			p := plan{Provider: provider, values: []port.Content{top, {Kind: "table", ID: ids["items"], Rows: [][]port.Content{{child}, {empty}}}}}
+			_, _, digest := p.DigestInput()
+			if _, status, _ := p.Submit(t.Context()); status != "accepted" || !reflect.DeepEqual(digest, provider.sent) {
+				t.Fatal("submission disagrees with preview")
+			}
+			rows := provider.sent[1].Value.Rows
+			for id, item := range map[string]channel.Content{main.ID: provider.sent[0], line.ID: rows[0].List[0]} {
+				if item.ID != id || item.Control != tc.control || !reflect.DeepEqual(item.Value, channel.Value{Text: tc.text}) {
+					t.Fatalf("unexpected text payload: %+v", item)
+				}
+			}
+			if item := rows[1].List[0]; item.ID != line.ID || item.Control != tc.control || !reflect.DeepEqual(item.Value, channel.Value{}) {
+				t.Fatalf("incorrect empty cell: %+v", item)
+			}
+		})
+	}
+}
+
+func TestAttendanceTextOmitsMissingParts(t *testing.T) {
+	punch := port.Content{Kind: "punch", Punch: &port.Punch{Time: "2026-01-02T18:31", Direction: "out"}}
+	shift := port.Content{Kind: "shift", Shift: &port.Shift{Date: "2026-01-02", From: "晚班", To: "早班", Reason: " "}}
+	if attendanceText(punch) != "补卡时间：2026-01-02 18:31\n打卡方向：下班" || attendanceText(shift) != "调班日期：2026-01-02\n原班次：晚班\n新班次：早班" {
+		t.Fatal("missing reason should not add an empty line")
 	}
 }
 

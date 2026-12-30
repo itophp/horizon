@@ -7,11 +7,20 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"horizon/applications/identity/port"
 	c "horizon/foundation/kernel/capability/contracts"
 	iam "horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 	"horizon/internal/repository/dbgen/identitydb"
 )
+
+// DirectoryEmployees participates in the same reviewed transaction as the
+// account import. Only the personnel application owns employee data.
+type DirectoryEmployees interface {
+	PlanDirectoryEmployees(context.Context, dbgen.DBTX, []string, []int64) ([]string, error)
+	CreateDirectoryEmployees(context.Context, pgx.Tx, string, []string) ([]int64, error)
+}
 
 type importPlan struct {
 	source        directorySnapshot
@@ -20,20 +29,23 @@ type importPlan struct {
 	members       []memberChange
 	digest, issue string
 	pending       int
+	newEmployees  []string
 }
 
 type memberChange struct {
-	member  port.Member
-	account identitydb.WecomImportAccountsRow
-	action  string
-	add     []int64 // external department IDs, resolved after department creation
-	remove  []int64 // existing local department IDs
+	member   port.Member
+	account  identitydb.WecomImportAccountsRow
+	action   string
+	employee string
+	add      []int64 // external department IDs, resolved after department creation
+	remove   []int64 // existing local department IDs
 }
 
 // Same username alphabet and length as IAM. IAM validates again on creation.
 var importLogin = regexp.MustCompile("^[A-Za-z0-9_.@-]{3,80}$")
 
-func planImport(ctx context.Context, q *identitydb.Queries, actor *iam.Principal, conn port.Directory, data directoryData, revision int64) (importPlan, error) {
+func (p Plugin) planImport(ctx context.Context, db dbgen.DBTX, actor *iam.Principal, conn port.Directory, data directoryData, revision int64) (importPlan, error) {
+	q := identitydb.New(db)
 	source := directorySnapshot{Tenant: actor.TenantID, Actor: actor.Account.ID, Corp: conn.CorpKey(), Connection: conn.Key(), Departments: data.Departments}
 	local, err := q.WecomLocalDepartments(ctx, source.Tenant)
 	if err != nil {
@@ -107,6 +119,42 @@ func planImport(ctx context.Context, q *identitydb.Queries, actor *iam.Principal
 			plan.pending++
 		}
 		plan.members = append(plan.members, change)
+	}
+	if p.Employees != nil {
+		users := make([]string, len(plan.members))
+		linked := make([]int64, len(plan.members))
+		for i, change := range plan.members {
+			users[i], linked[i] = change.member.UserID, change.account.AccountID
+		}
+		actions, err := p.Employees.PlanDirectoryEmployees(ctx, db, users, linked)
+		if err != nil {
+			return importPlan{}, err
+		}
+		if actions != nil {
+			plan.digest = c.Digest(c.Input{"directory": plan.digest, "employees": actions})
+		}
+		for i, action := range actions {
+			change := &plan.members[i]
+			change.employee = action
+			switch action {
+			case "create":
+				plan.newEmployees = append(plan.newEmployees, users[i])
+				if change.action == "unchanged" {
+					plan.pending++
+				}
+			case "conflict":
+				if plan.issue == "" {
+					plan.issue = "hrDuplicateEmployee"
+				}
+			case "departed":
+				// The departed marker invalidates older previews. A fresh
+				// snapshot must never restore the person's assignments, but
+				// an unchanged member does not block unrelated imports.
+				if change.action != "unchanged" && plan.issue == "" {
+					plan.issue = "hrDepartedEmployee"
+				}
+			}
+		}
 	}
 	return plan, nil
 }

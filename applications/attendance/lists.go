@@ -71,7 +71,7 @@ func (q *query) dayWindow() error {
 }
 func (q query) matches(v port.Posting) bool {
 	for _, word := range q.keywords {
-		if !strings.Contains(strings.ToLower(v.EmployeeNo+" "+v.Name), word) {
+		if !strings.Contains(strings.ToLower(v.EmployeeNo+" "+v.Name+" "+v.Department), word) {
 			return false
 		}
 	}
@@ -83,32 +83,37 @@ func (q query) output(items []object) c.Output {
 	return c.Output{Data: object{"items": items[first:min(n, first+q.size)], "page": q.page, "pageSize": q.size, "total": n}}
 }
 
-func (p Plugin) listHolidays(ctx context.Context, in c.Input) (c.Output, error) {
-	s, err := p.authorize(ctx, "attendance.calendar.list")
-	if err != nil {
-		return c.Output{}, err
-	}
-	q, err := p.query(ctx, s, in)
-	if err != nil {
-		return c.Output{}, err
-	}
-	rows, err := p.Core.Pool.Query(ctx, `SELECT DISTINCT ON (day) id::text,day::text AS date_key,label,period,revision FROM attendance_holidays
- WHERE tenant_id=$1 AND organization_id=$2 AND ($3::text='' OR day>=nullif($3::text,'')::date) AND ($4::text='' OR day<=nullif($4::text,'')::date)
- ORDER BY day DESC,revision DESC`, s.tenant, s.org, q.from, q.until)
-	if err != nil {
-		return c.Output{}, err
-	}
-	defer rows.Close()
-	items := []object{}
-	for rows.Next() {
-		var id, date, label, period string
-		var revision int64
-		if err = rows.Scan(&id, &date, &label, &period, &revision); err != nil {
+func (p Plugin) listHolidays(action string) c.Executor {
+	return func(ctx context.Context, in c.Input) (c.Output, error) {
+		s, err := p.authorize(ctx, "attendance."+action)
+		if err != nil {
 			return c.Output{}, err
 		}
-		items = append(items, object{"id": id, "date": date, "label": label, "period": period, "revision": revision})
+		q, err := p.query(ctx, s, in)
+		if err != nil {
+			return c.Output{}, err
+		}
+		rows, err := p.Core.Pool.Query(ctx, `SELECT DISTINCT ON (day) id::text,day::text AS date_key,label,period,revision FROM attendance_holidays
+ WHERE tenant_id=$1 AND organization_id=$2 AND ($3::text='' OR day>=nullif($3::text,'')::date) AND ($4::text='' OR day<=nullif($4::text,'')::date)
+ ORDER BY day DESC,revision DESC`, s.tenant, s.org, q.from, q.until)
+		if err != nil {
+			return c.Output{}, err
+		}
+		defer rows.Close()
+		items := []object{}
+		for rows.Next() {
+			var id, date, label, period string
+			var revision int64
+			if err = rows.Scan(&id, &date, &label, &period, &revision); err != nil {
+				return c.Output{}, err
+			}
+			if action == "calendar.list" && period == "makeup" {
+				continue
+			}
+			items = append(items, object{"id": id, "date": date, "label": label, "period": period, "revision": revision})
+		}
+		return q.output(items), rows.Err()
 	}
-	return q.output(items), rows.Err()
 }
 
 func (p Plugin) records(ctx context.Context, in c.Input) (c.Output, error) {

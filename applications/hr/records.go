@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	c "horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	"horizon/internal/repository/dbgen/hrdb"
 )
@@ -20,7 +21,11 @@ type access struct {
 }
 
 func (p Plugin) authorize(ctx context.Context, action string) (access, error) {
-	a, s, err := p.Core.Identity.Authorize(ctx, action, true)
+	return authorizeHR(ctx, p.Core.Identity, action)
+}
+
+func authorizeHR(ctx context.Context, service *identity.Service, action string) (access, error) {
+	a, s, err := service.Authorize(ctx, action, true)
 	if err != nil {
 		return access{}, err
 	}
@@ -193,6 +198,18 @@ func (p Plugin) create(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, er
 		return c.Output{}, err
 	}
 	profile := in["profile"].(object)
+	resume, withResume := in["resume"].(object)
+	_, withSupplement := in["supplementToken"]
+	if withResume || withSupplement {
+		if err = required(profile, []string{"departmentId"}); err != nil {
+			return c.Output{}, err
+		}
+	}
+	if withResume {
+		if _, err = p.authorize(ctx, uploadName); err != nil {
+			return c.Output{}, err
+		}
+	}
 	if err = p.checkReferences(ctx, tx, profile); err != nil {
 		return c.Output{}, err
 	}
@@ -207,7 +224,25 @@ func (p Plugin) create(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, er
 	if err != nil {
 		return c.Output{}, readError(err)
 	}
-	return changed(row.ID, row.Revision, "hr.onboarding.created"), nil
+	out := changed(row.ID, row.Revision, "hr.onboarding.created")
+	if withSupplement {
+		expires, err := issueSupplement(ctx, tx, scope.tenant, row.ID, str(in, "supplementToken"))
+		if err != nil {
+			return c.Output{}, err
+		}
+		out.Data.(object)["supplementExpiresAt"] = expires
+	}
+	if withResume {
+		fileID, cleanup, err := p.newHRFile(ctx, tx, resume, scope.actor, purpose)
+		if err != nil {
+			return c.Output{}, err
+		}
+		if err = hrdb.New(tx).BindDocument(ctx, hrdb.BindDocumentParams{TenantID: scope.tenant, OnboardingID: row.ID, FileID: fileID, Category: "resume"}); err != nil {
+			return c.Output{}, errors.Join(err, cleanup(context.WithoutCancel(ctx)))
+		}
+		out.Events = append(out.Events, changed(row.ID, row.Revision, "hr.document.uploaded").Events...)
+	}
+	return out, nil
 }
 func approvalChanged(a, b object) bool {
 	for _, k := range []string{"name", "departmentId", "job", "jobId", "grade", "gradeId", "supervisorId", "employment", "plannedDate", "workplace", "probation", "contract", "note", "employer", "category"} {
@@ -295,6 +330,9 @@ func (p Plugin) cancel(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, er
 	}
 	if strings.TrimSpace(in["reason"].(string)) == "" {
 		return c.Output{}, c.Invalid("required", "reason", "")
+	}
+	if err = revokeSupplement(ctx, tx, r); err != nil {
+		return c.Output{}, err
 	}
 	r.stage = "cancelled"
 	return r.store(ctx, tx, "hr.onboarding.cancelled", object{"reason": str(in, "reason")})

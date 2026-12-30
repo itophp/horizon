@@ -90,33 +90,35 @@ func (p Plugin) listRules(kind string) c.Executor {
 	}
 }
 
-func (p Plugin) saveHoliday(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
-	s, err := p.writeScope(ctx, tx, "calendar.save")
-	if err != nil {
-		return c.Output{}, err
-	}
-	date, label, period := str(in, "date"), str(in, "label"), str(in, "period")
-	if err = openDate(ctx, tx, s, date); err != nil {
-		return c.Output{}, err
-	}
-	if label == "" {
-		return c.Output{}, c.Invalid("required", "label", "")
-	}
-	var latest, id int64
-	err = tx.QueryRow(ctx, `SELECT coalesce(max(revision),0) FROM attendance_holidays
+func (p Plugin) saveHoliday(action string) c.TxExecutor {
+	return func(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
+		s, err := p.writeScope(ctx, tx, action)
+		if err != nil {
+			return c.Output{}, err
+		}
+		date, label, period := str(in, "date"), str(in, "label"), str(in, "period")
+		if err = openDate(ctx, tx, s, date); err != nil {
+			return c.Output{}, err
+		}
+		if label == "" {
+			return c.Output{}, c.Invalid("required", "label", "")
+		}
+		var latest, id int64
+		err = tx.QueryRow(ctx, `SELECT coalesce(max(revision),0) FROM attendance_holidays
  WHERE tenant_id=$1 AND organization_id=$2 AND day=$3::text::date`, s.tenant, s.org, date).Scan(&latest)
-	if err != nil {
-		return c.Output{}, err
-	}
-	if latest != integer(in, "revision") || latest == 0 && period == "none" {
-		return c.Output{}, c.Problem("conflict")
-	}
-	err = tx.QueryRow(ctx, `INSERT INTO attendance_holidays(tenant_id,organization_id,day,period,label,revision,created_by)
+		if err != nil {
+			return c.Output{}, err
+		}
+		if latest != integer(in, "revision") || latest == 0 && period == "none" {
+			return c.Output{}, c.Problem("conflict")
+		}
+		err = tx.QueryRow(ctx, `INSERT INTO attendance_holidays(tenant_id,organization_id,day,period,label,revision,created_by)
  VALUES ($1,$2,$3::text::date,$4,$5,$6,$7) RETURNING id`, s.tenant, s.org, date, period, label, latest+1, s.actor).Scan(&id)
-	if err != nil {
-		return c.Output{}, err
+		if err != nil {
+			return c.Output{}, err
+		}
+		return receipt(id, holidayEntity, holidayEvent), nil
 	}
-	return receipt(id, holidayEntity, holidayEvent), nil
 }
 
 func (p Plugin) cover(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {

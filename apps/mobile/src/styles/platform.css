@@ -1,0 +1,309 @@
+.platform {
+  position: relative;
+  height: 100%;
+}
+.platform main {
+  position: relative;
+  isolation: isolate;
+  overflow: auto;
+  height: 100%;
+  padding: env(safe-area-inset-top) var(--mobile-gutter)
+    calc(110px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  scrollbar-width: none;
+}
+.platform-sky {
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(264px + env(safe-area-inset-top));
+  background: center / 100% 100% no-repeat url("./horizon.svg");
+  mask-image: linear-gradient(#000 65%, transparent);
+}
+.dark .platform-sky {
+  background-image:
+    radial-gradient(
+      ellipse 53% 69% at 76% 54%,
+      #1e47842e,
+      #102955aa 40%,
+      #0b1d3ee8 90%
+    ),
+    url("./horizon.svg");
+  mask-image: linear-gradient(#0009, #000 53%, transparent);
+}
+.dark .platform-header p,
+.dark .profile-account p {
+  color: #d9e7fc;
+}
+.dark .profile-account .entity-status {
+  background: #222b3b;
+  color: #e2e9f6;
+}
+.dark .profile-account .entity-status.is-active {
+  background: #103b37;
+  color: #83f6cf;
+}
+.platform h1 {
+  font-size: 29px;
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.platform h2 {
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 650;
+  margin: 0 0 15px;
+  letter-spacing: -0.02em;
+}
+.platform-header {
+  min-height: 246px;
+  padding: 16px 4px 28px;
+}
+.platform-header h1 {
+  margin: 36px 0 8px;
+  max-width: 77%;
+}
+.platform-header p,
+.mobile-settings p,
+.mobile-apps p[role="status"] {
+  font-size: 15px;
+  color: var(--soft-ink);
+}
+.platform-brand,
+.profile-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.platform-brand .console-brand {
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  gap: 9px;
+}
+.platform-brand .console-brand strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  letter-spacing: -0.02em;
+}
+.platform-brand :is(.console-brand-mark, .gov-brand-logo) {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 10px;
+}
+.platform-brand a,
+.platform-dock .launcher-search {
+  position: relative;
+  z-index: 1;
+  border-radius: 50%;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+}
+.mobile-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  aspect-ratio: 1;
+  color: white;
+  background: linear-gradient(145deg, #5074ba, #1b315c);
+  font-size: 16px;
+  font-weight: 580;
+  border-radius: 50%;
+  flex: none;
+}
+.app-tile {
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface) 64%, var(--paper));
+}
+.app-tile {
+  position: relative;
+}
+.app-tile a {
+  display: flex;
+  align-items: center;
+  padding: 16px 46px 16px 16px;
+  gap: 16px;
+  color: inherit;
+  font-size: 17px;
+  text-decoration: none;
+  min-height: 84px;
+  border-radius: inherit;
+}
+.app-tile .console-nav-icon {
+  display: block;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(145deg, #69b9ff, #1462f2 83%);
+  box-shadow:
+    0 4px 10px -5px #1462f2aa,
+    inset 0 1px 1px #ffffff9e;
+}
+.app-tile .console-nav-label {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.app-tile .console-nav-count {
+  margin-inline-start: auto;
+}
+.app-tile > svg {
+  pointer-events: none;
+  position: absolute;
+  inset: 50% 14px auto auto;
+  translate: 0 -50%;
+  color: var(--soft-ink);
+  width: 20px;
+  opacity: 0.75;
+}
+.mobile-shortcuts {
+  margin-top: 34px;
+}
+.mobile-shortcuts > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.mobile-shortcuts a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 500;
+  padding-block: 4px;
+}
+.mobile-shortcuts span {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  border-radius: 17px;
+  color: var(--mobile-accent);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.mobile-shortcuts a:has(.lucide-clock-3) span {
+  color: light-dark(#ca7100, #ffbc63);
+}
+.mobile-shortcuts a:has(.lucide-send) span {
+  color: light-dark(#00877f, #56ddc2);
+}
+.mobile-shortcuts a:has(.lucide-at-sign) span {
+  color: light-dark(#8551db, #bc99ff);
+}
+.mobile-shortcuts svg {
+  stroke-width: 1.9;
+}
+.platform-dock {
+  max-width: 335px;
+  margin: auto;
+}
+.platform-dock .launcher-search {
+  background: transparent;
+  color: var(--foreground);
+  width: 62px;
+  height: 62px;
+  border: none;
+}
+.platform-dock .launcher-search > svg {
+  width: 24px;
+  height: 24px;
+}
+.mobile-settings {
+  padding-top: 26px;
+}
+.mobile-settings h1 {
+  font-size: 25px;
+}
+.profile-account {
+  margin: 42px 0 87px;
+}
+.profile-account .mobile-avatar {
+  width: 66px;
+  font-size: 26px;
+  box-shadow:
+    0 0 0 4px #ffffff90,
+    0 6px 18px #12264b20;
+}
+.profile-account > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.profile-account strong {
+  font-size: 22px;
+  font-weight: 630;
+}
+.profile-account .entity-status {
+  flex: none;
+  font-size: 12px;
+  min-height: 23px;
+  border-radius: 999px;
+}
+.mobile-settings button.sign-out:not([role="switch"]) {
+  margin-top: 28px;
+  width: 100%;
+  min-height: 52px;
+  color: var(--destructive);
+  border-radius: 18px;
+  font-size: 16px;
+}
+@media (max-height: 655px) {
+  .platform-sky {
+    height: calc(200px + env(safe-area-inset-top));
+  }
+  .platform-header {
+    min-height: 185px;
+    padding-bottom: 16px;
+  }
+  .platform-header h1 {
+    margin-top: 16px;
+    font-size: 24px;
+  }
+  .mobile-shortcuts {
+    margin-top: 22px;
+  }
+  .profile-account {
+    margin: 30px 0 45px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .platform a,
+  .launcher-search {
+    transition:
+      scale 0.18s,
+      background-color 0.22s;
+  }
+  .platform a:active,
+  .launcher-search:active {
+    scale: 0.95;
+  }
+  .platform main {
+    animation: mobile-enter 0.22s ease-out;
+  }
+}

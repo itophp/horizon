@@ -18,7 +18,8 @@ import (
 
 func listSchema() *c.Schema {
 	item := c.Object(fields{"caseNo": caseKey(), "name": c.Text(), "department": c.Text(), "job": c.Text(), "plannedDate": c.Text(), "arrivalDate": c.Text(), "status": c.Text(), "provision": c.Text(), "actualDate": c.Text(), "owner": c.Text(), "updatedAt": c.Text(), "issue": c.Text(), "employeeNo": c.Text()}, "caseNo", "name", "status", "department", "job", "arrivalDate", "provision", "owner")
-	shape := fields{"items": many(item)}
+	item.Properties["supplement"] = c.Enum("none", "waiting", "expired", "submitted")
+	shape := fields{"items": many(item), "registration": c.FreeObject()}
 	for _, key := range []string{"all", "draft", "approval", "ready", "employees", "exceptions", "today", "overdue", "returned", "cancelled", "total"} {
 		shape[key] = c.Int(0, 1<<53-1)
 	}
@@ -74,6 +75,11 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
  COALESCE(h.profile->>'job',''),COALESCE(h.profile->>'plannedDate',''),
  COALESCE(h.appointments->-1->>'arrivalDate',h.profile->>'plannedDate',''),
  COALESCE((SELECT full_name FROM account_profile_directory op WHERE op.tenant_id=h.tenant_id AND op.id=h.owner_id),''),
+ CASE WHEN h.stage<>'draft' THEN 'none'
+      WHEN h.supplement_expires_at>now() THEN 'waiting'
+      WHEN h.supplement_expires_at IS NOT NULL THEN 'expired'
+      WHEN h.history @> '[{"event":"hr.onboarding.supplemented"}]'::jsonb THEN 'submitted'
+      ELSE 'none' END,
  h.updated_at,COALESCE(e.actual_date::text,''),COALESCE(e.employee_no,''),
  COALESCE(e.provision->>'state',''),COALESCE(e.provision->>'issue',''),`+obsoleteAccess+","+outcome+linked+`
  AND ($5::bigint=0 OR h.department_id=$5) AND ($6::bigint=0 OR h.owner_id=$6)
@@ -91,9 +97,9 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 	view := str(in, "view")
 	for rows.Next() {
 		var r record
-		var name, department, job, planned, arrival, owner, state, issue string
+		var name, department, job, planned, arrival, owner, state, issue, supplement string
 		var updated time.Time
-		if err = rows.Scan(&r.id, &r.stage, &name, &department, &job, &planned, &arrival, &owner, &updated, &r.actualDate, &r.employeeNo, &state, &issue, &r.obsolete, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason); err != nil {
+		if err = rows.Scan(&r.id, &r.stage, &name, &department, &job, &planned, &arrival, &owner, &supplement, &updated, &r.actualDate, &r.employeeNo, &state, &issue, &r.obsolete, &r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason); err != nil {
 			return c.Output{}, err
 		}
 		r.provision = object{"state": state, "issue": issue}
@@ -120,12 +126,19 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 		if view != "" && !matches[view] {
 			continue
 		}
-		items = append(items, object{"caseNo": r.id, "name": name, "department": department, "job": job, "plannedDate": planned, "arrivalDate": arrival, "status": status, "provision": state, "issue": issue, "owner": owner, "actualDate": r.actualDate, "employeeNo": r.employeeNo, "updatedAt": updated.Format(time.RFC3339)})
+		item := object{"caseNo": r.id, "name": name, "department": department, "job": job, "plannedDate": planned, "arrivalDate": arrival, "status": status, "provision": state, "issue": issue, "owner": owner, "actualDate": r.actualDate, "employeeNo": r.employeeNo, "updatedAt": updated.Format(time.RFC3339)}
+		if meta.Origin == c.OriginHumanUI {
+			item["supplement"] = supplement
+		}
+		items = append(items, item)
 	}
 	if err = rows.Err(); err != nil {
 		return c.Output{}, err
 	}
 	data := object{"items": items, "total": len(items)}
+	if meta.Origin == c.OriginHumanUI {
+		data["registration"] = registration
+	}
 	for k, n := range counts {
 		data[k] = n
 	}

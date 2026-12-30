@@ -16,13 +16,19 @@ const (
 
 var rosterViews = []string{"dashboard", "staff", "current", "active", "probation", "due", "late", "pending", "regularization", "transfer", "departure"}
 
+// Keep string projections for employee views and CSV. An unknown date is
+// blank on read, never an alternative input for confirmation or import.
+func actualDateOutput() *c.Schema {
+	return &c.Schema{AnyOf: []*c.Schema{dateSchema(), c.Enum("")}}
+}
+
 func (p Plugin) rosterEntries() []registry.Entry {
 	filters, _ := rosterFilters()
-	base := fields{"name": c.Text(), "employeeNo": c.Text(), "department": c.Text(), "job": c.Text(), "status": c.Text(), "actualDate": dateSchema()}
+	base := fields{"name": c.Text(), "employeeNo": c.Text(), "department": c.Text(), "job": c.Text(), "status": c.Text(), "actualDate": actualDateOutput()}
 	export := entry(rosterExportName, "Export the filtered basic employee register", "read", c.Object(fields{"filters": filters}),
 		c.Object(fields{"items": c.ConfidentialField(many(c.Object(base, "name", "employeeNo", "department", "job", "status", "actualDate")))}, "items"),
 		c.Handler{Execute: p.exportRoster})
-	row := fields{"id": caseKey(), "employeeId": caseKey(), "supervisor": c.Text(), "category": c.Text(), "employment": c.Text(), "grade": c.Text(), "probationDue": c.Text(), "remaining": c.Text(),
+	row := fields{"changeId": caseKey(), "settlementStage": c.Text(), "wecomState": c.Text(), "lastWorkingDay": c.Text(), "id": caseKey(), "employeeId": caseKey(), "supervisor": c.Text(), "category": c.Text(), "employment": c.Text(), "grade": c.Text(), "probationDue": c.Text(), "remaining": c.Text(),
 		"kind": c.Text(), "effectiveDate": dateSchema(), "step": c.Text(), "openTasks": c.Int(0, 1<<53-1)}
 	for k, v := range base {
 		row[k] = v
@@ -32,15 +38,17 @@ func (p Plugin) rosterEntries() []registry.Entry {
 	for _, key := range dashboardMetrics {
 		out[key] = c.Int(0, 1<<53-1)
 	}
+	views := append(append([]string{}, rosterViews...), departureViews...)
+	listFilters, _ := departureFilters()
 	list := entry(rosterName, "List employees, probation dates and personnel cases", "read",
-		c.Object(fields{"view": c.Enum(rosterViews...), "page": c.Int(1, 1000000), "pageSize": c.Int(1, 100), "filters": filters}, "view"),
+		c.Object(fields{"view": c.Enum(views...), "page": c.Int(1, 1000000), "pageSize": c.Int(1, 100), "filters": listFilters}, "view"),
 		c.Object(out, "items", "total", "page", "pageSize"), c.Handler{Execute: p.roster})
 	return []registry.Entry{list, export, p.rosterImportEntry()}
 }
 
 // Filters operate on the current assignment only. Original onboarding and
 // approval snapshots must never replace the employee's effective assignment.
-const rosterFrom = `
+const rosterFilterStart = `
  LEFT JOIN identity_departments d ON d.tenant_id=e.tenant_id AND d.organization_id=e.organization_id
   AND d.id=(e.assignment->>'departmentId')::bigint
  WHERE ` + staffScope + `
@@ -52,16 +60,17 @@ const rosterFrom = `
    WHEN 'job' THEN position(lower(f.value) in lower(coalesce(e.assignment->>'job','')))>0
    WHEN 'category' THEN position(lower(f.value) in lower(coalesce(e.assignment->>'category','')))>0
    WHEN 'status' THEN e.status=f.value
-   WHEN 'actualDate' THEN CASE f.condition
+   WHEN 'actualDate' THEN e.actual_date IS NOT NULL AND CASE f.condition
      WHEN 'gte' THEN e.actual_date>=f.value::date
      WHEN 'lte' THEN e.actual_date<=f.value::date
      ELSE e.actual_date=f.value::date END
-   ELSE false END
+`
+const rosterFrom = rosterFilterStart + `   ELSE false END
  )`
 
 const rosterBasic = `e.employee_no AS "employeeNo", coalesce(e.assignment->>'name','') AS name,
  coalesce(d.name,'') AS department, coalesce(e.assignment->>'job','') AS job,
- e.status, e.actual_date::text AS "actualDate"`
+ e.status, coalesce(e.actual_date::text,'') AS "actualDate"`
 
 const openTaskCount = `(SELECT count(*) FROM jsonb_each(x.tasks) t WHERE coalesce(t.value->>'result','')='')`
 const pendingCases = `(x.stage IN ('draft','preview','submitted') OR (x.stage='applied' AND ` + openTaskCount + `>0))`
@@ -130,7 +139,9 @@ func (p Plugin) roster(ctx context.Context, in c.Input) (c.Output, error) {
 	}
 	selection := employeesPage
 	switch view {
-	case "pending", "regularization", "transfer", "departure":
+	case "departure", "departureSettlement", "departureConfirm", "departureWaiting", "departureDue", "departureExceptions":
+		selection = departuresPage
+	case "pending", "regularization", "transfer":
 		selection = casesPage
 	}
 	// Unpaged counts and the requested page share one statement and snapshot.

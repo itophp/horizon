@@ -22,6 +22,16 @@ import (
 // when reattaching the gateway for the installed attendance plugin.
 func newAttendance(t *testing.T, configure ...func(*attendance.Plugin)) *hireFixture {
 	t.Helper()
+	return attendanceFixture(t, "1.0.0", configure...)
+}
+
+func newAttendanceV2(t *testing.T, configure ...func(*attendance.Plugin)) *hireFixture {
+	t.Helper()
+	return attendanceFixture(t, "1.1.0", configure...)
+}
+
+func attendanceFixture(t *testing.T, version string, configure ...func(*attendance.Plugin)) *hireFixture {
+	t.Helper()
 	f := newHire(t)
 	seq := f.seq
 	h := buildProjectHarness(t, f.pool, f.iam, f.rootAccount, func(_ *governance.Core, m *plugin.Manager) *plugin.Manager {
@@ -56,7 +66,7 @@ func newAttendance(t *testing.T, configure ...func(*attendance.Plugin)) *hireFix
 	})
 	h.seq = seq
 	f.projectHarness = h
-	f.run(t, "application.runtime.installation.install", hrObj{"pluginId": "builtin:attendance", "version": "1.0.0"})
+	f.run(t, "application.runtime.installation.install", hrObj{"pluginId": "builtin:attendance", "version": version})
 	f.run(t, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:attendance", "revision": 1})
 	return f
 }

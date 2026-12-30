@@ -20,7 +20,7 @@ func (p Plugin) selfEntries() []registry.Entry {
 		"mobile": contact["mobile"], "email": contact["email"], "address": contact["address"], "contacts": contact["contacts"],
 	}, "mobile", "email", "address", "contacts"))
 	request := c.Object(fields{"revision": number(), "kind": c.Enum("profile", "certificate", "departure"),
-		"profile": profile, "effectiveDate": dateSchema(), "reason": c.ConfidentialField(c.Str(0, 1000))}, "revision", "kind")
+		"profile": profile, "effectiveDate": dateSchema(), "lastWorkingDay": dateSchema(), "reason": c.ConfidentialField(c.Str(0, 1000))}, "revision", "kind")
 	decision := changeInput(fields{"decision": c.Enum("approve", "reject"), "note": c.ConfidentialField(c.Str(0, 1000)), "certificate": c.ConfidentialField(c.Str(0, 4000))}, "decision")
 	items := c.ConfidentialField(many(c.FreeObject()))
 	self := c.Object(fields{"linked": c.Bool(), "employee": c.ConfidentialField(c.FreeObject()), "profile": profile,

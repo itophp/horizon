@@ -1,4 +1,16 @@
 {
+  "attendance_policy": {
+    "label": "Attendance policy and scope"
+  },
+  "attendance_confirmation": {
+    "label": "Employee report confirmation"
+  },
+  "attendance_feedback": {
+    "label": "Attendance feedback"
+  },
+  "attendance_leave_return": {
+    "label": "Early return from leave"
+  },
   "attendance_rule": {
     "label": "Attendance rule version"
   },
@@ -562,6 +574,27 @@
   },
   "mcp_connection_grant": {
     "label": "MCP connection grant"
+  },
+  "hr_departure_settlement": {
+    "label": "Departure settlement",
+    "states": {
+      "draft": "Draft",
+      "pending": "Awaiting review",
+      "returned": "Returned",
+      "approved": "Approved"
+    }
+  },
+  "hr_departure_wecom": {
+    "label": "WeCom member removal",
+    "states": {
+      "pending": "Pending",
+      "sending": "Removing",
+      "failed": "Failed",
+      "unknown": "Uncertain",
+      "removed": "Removed",
+      "verified": "Manually verified",
+      "notApplicable": "Not applicable"
+    }
   },
   "hr_change": {
     "label": "Personnel change",

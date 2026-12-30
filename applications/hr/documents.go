@@ -57,44 +57,11 @@ func (p Plugin) upload(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, er
 }
 
 func (p Plugin) newHRFile(ctx context.Context, tx pgx.Tx, in c.Input, actorID int64, filePurpose string) (int64, func(context.Context) error, error) {
-	store, ok := p.Core.Logos.(*files.Service)
-	if !ok {
-		return 0, nil, c.Problem("unavailable")
-	}
-	actor, s, err := store.Identity.Authorize(ctx, "file.upload", true)
+	store, actor, data, err := p.readHRUpload(ctx, tx, in, actorID)
 	if err != nil {
 		return 0, nil, err
-	}
-	if !s.All && s.OwnID != actorID && !governance.HasInt(s.OrgIDs, actor.Account.OrganizationID) && !governance.HasInt(s.DeptIDs, actor.Account.DepartmentID) {
-		return 0, nil, c.Problem("forbidden")
 	}
 	name := str(in, "name")
-	raw, err := store.SettingInTx(ctx, tx, actor, "files.extensions")
-	if err != nil {
-		return 0, nil, err
-	}
-	var allowed []string
-	if err = json.Unmarshal([]byte(raw), &allowed); err != nil {
-		return 0, nil, err
-	}
-	if !governance.Has(allowed, strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")) {
-		return 0, nil, c.Invalid("blockedExtension", "name", "")
-	}
-	raw, err = store.SettingInTx(ctx, tx, actor, "files.maxBytes")
-	if err != nil {
-		return 0, nil, err
-	}
-	limit, err := governance.Number(raw)
-	if err != nil {
-		return 0, nil, err
-	}
-	data, err := base64.StdEncoding.DecodeString(in["content"].(string))
-	if err != nil {
-		return 0, nil, c.Invalid("fileContentMismatch", "content", "")
-	}
-	if int64(len(data)) > limit {
-		return 0, nil, c.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
-	}
 	mime, err := files.ValidateAttachment(name, data)
 	if err != nil {
 		return 0, nil, err
@@ -104,6 +71,56 @@ func (p Plugin) newHRFile(ctx context.Context, tx pgx.Tx, in c.Input, actorID in
 		return 0, nil, err
 	}
 	return row.ID, cleanup, nil
+}
+
+// Recognition checks the same upload policy without creating a file. A later
+// submission checks the current policy inside the transaction that binds it.
+func (p Plugin) readHRUpload(ctx context.Context, tx pgx.Tx, in c.Input, actorID int64) (*files.Service, *identity.Principal, []byte, error) {
+	store, ok := p.Core.Logos.(*files.Service)
+	if !ok {
+		return nil, nil, nil, c.Problem("unavailable")
+	}
+	actor, s, err := store.Identity.Authorize(ctx, "file.upload", true)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !s.All && s.OwnID != actorID && !governance.HasInt(s.OrgIDs, actor.Account.OrganizationID) && !governance.HasInt(s.DeptIDs, actor.Account.DepartmentID) {
+		return nil, nil, nil, c.Problem("forbidden")
+	}
+	setting := func(key string) (string, error) {
+		if tx == nil {
+			return store.Setting(ctx, actor, key)
+		}
+		return store.SettingInTx(ctx, tx, actor, key)
+	}
+	name := str(in, "name")
+	raw, err := setting("files.extensions")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var allowed []string
+	if err = json.Unmarshal([]byte(raw), &allowed); err != nil {
+		return nil, nil, nil, err
+	}
+	if !governance.Has(allowed, strings.TrimPrefix(strings.ToLower(filepath.Ext(name)), ".")) {
+		return nil, nil, nil, c.Invalid("blockedExtension", "name", "")
+	}
+	raw, err = setting("files.maxBytes")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	limit, err := governance.Number(raw)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	data, err := base64.StdEncoding.DecodeString(in["content"].(string))
+	if err != nil {
+		return nil, nil, nil, c.Invalid("fileContentMismatch", "content", "")
+	}
+	if int64(len(data)) > limit {
+		return nil, nil, nil, c.Invalid("maxBytes", "content", strconv.FormatInt(limit, 10))
+	}
+	return store, actor, data, nil
 }
 
 func (p Plugin) original(ctx context.Context, r record, id int64, resume bool) (string, string, []byte, error) {

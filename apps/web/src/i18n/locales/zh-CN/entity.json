@@ -1,4 +1,16 @@
 {
+  "attendance_policy": {
+    "label": "考勤规则与适用范围"
+  },
+  "attendance_confirmation": {
+    "label": "员工月报确认"
+  },
+  "attendance_feedback": {
+    "label": "考勤异议"
+  },
+  "attendance_leave_return": {
+    "label": "提前返岗销假"
+  },
   "attendance_rule": {
     "label": "考勤规则版本"
   },
@@ -562,6 +574,27 @@
   },
   "mcp_connection_grant": {
     "label": "MCP 连接授权"
+  },
+  "hr_departure_settlement": {
+    "label": "离职结算单",
+    "states": {
+      "draft": "草稿",
+      "pending": "待复核",
+      "returned": "已退回",
+      "approved": "复核通过"
+    }
+  },
+  "hr_departure_wecom": {
+    "label": "离职企微成员移除",
+    "states": {
+      "pending": "待处理",
+      "sending": "移除中",
+      "failed": "移除失败",
+      "unknown": "待核实",
+      "removed": "已移除",
+      "verified": "已人工核实",
+      "notApplicable": "不适用"
+    }
   },
   "hr_change": {
     "label": "人事变更单",

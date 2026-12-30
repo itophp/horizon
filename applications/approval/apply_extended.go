@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"horizon/applications/approval/port"
+	"horizon/applications/approval/routing"
 	c "horizon/foundation/kernel/capability/contracts"
 )
 
@@ -58,9 +60,39 @@ func coordinate(s string, limit float64) bool {
 	return err == nil && math.Abs(n) <= limit && !strings.ContainsAny(s, "eEpP") && len(fraction) <= 6
 }
 
+var phonePattern = regexp.MustCompile(`^\+?[0-9 ()-]*[0-9][0-9 ()-]*$`)
+
 func (e *applyEncoding) extended(item *port.Content, f applyField, raw any, path string) error {
 	invalid := func() error { return c.Invalid("contractMismatch", path, "") }
 	switch f.Type {
+	case "phone":
+		value, ok := raw.(string)
+		if !ok || !phonePattern.MatchString(value) {
+			return c.Invalid("approvalPhone", path, "")
+		}
+		item.Text = value
+	case "punch":
+		var p port.Punch
+		if !decodeObject(raw, &p) {
+			return invalid()
+		}
+		_, timeErr := time.Parse(routing.DateTimeLayout, p.Time)
+		if (p.Time != "" || e.complete) && timeErr != nil ||
+			(p.Direction != "" || e.complete) && p.Direction != "in" && p.Direction != "out" {
+			return c.Invalid("approvalPunch", path, "")
+		}
+		item.Punch = &p
+	case "shift":
+		var s port.Shift
+		if !decodeObject(raw, &s) {
+			return invalid()
+		}
+		_, dateErr := time.Parse(time.DateOnly, s.Date)
+		if (s.Date != "" || e.complete) && dateErr != nil ||
+			e.complete && (strings.TrimSpace(s.From) == "" || strings.TrimSpace(s.To) == "") {
+			return c.Invalid("approvalShift", path, "")
+		}
+		item.Shift = &s
 	case "member", "department", "related":
 		values, ok := raw.([]any)
 		if !ok || f.Type != "related" && !f.Multiple && len(values) > 1 {
@@ -149,7 +181,7 @@ func (e *applyEncoding) extended(item *port.Content, f applyField, raw any, path
 		}
 		v.Unit = unit
 		parse := func(s string) (time.Time, bool) {
-			dt, err := time.ParseInLocation("2006-01-02T15:04", s, e.zone)
+			dt, err := time.ParseInLocation(routing.DateTimeLayout, s, e.zone)
 			return dt, err == nil && (unit != "day" || dt.Minute() == 0 && dt.Hour()%12 == 0)
 		}
 		var ok bool

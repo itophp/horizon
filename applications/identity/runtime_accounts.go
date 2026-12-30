@@ -35,7 +35,7 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 						ID: "accounts-heading", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"},
 						Children: []ar.Node{{Type: "component", Component: &ar.ComponentSpec{
 							ID: "heading", Kind: "page-heading", Version: "1.0",
-							Props: map[string]any{"titleKey": "admin:accounts.title", "subtitleKey": "admin:accounts.subtitle", "actions": []map[string]any{wecomSyncLink("members"), {"labelKey": "admin:accounts.create", "icon": "plus", "permission": "identity.account.create", "dialog": "create"}}},
+							Props: map[string]any{"titleKey": "admin:accounts.title", "subtitleKey": "admin:accounts.subtitle", "actions": []map[string]any{{"labelKey": "admin:accounts.create", "icon": "plus", "permission": "identity.account.create", "dialog": "create"}}},
 						}}},
 					}},
 					{Type: "layout", Layout: &ar.LayoutSpec{
@@ -90,8 +90,8 @@ func AccountsRuntimeApplication() ar.ApplicationV2 {
 					}},
 				},
 			}},
-		}, wecomReviewPage()},
-		Providers:  []ar.Provider{accounts, organizations, departments, roles, {ID: "protocol.wecom.snapshot", Capability: ar.Ref(readSnapshot), KeyField: "revision", Pagination: "none", Tags: []string{"identity"}}},
+		}},
+		Providers:  []ar.Provider{accounts, organizations, departments, roles},
 		Navigation: []ar.Navigation{{PageID: "accounts.console", LabelKey: "admin:nav.accounts", Icon: "users"}},
 	}
 	return ar.ApplicationV2{

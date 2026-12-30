@@ -34,6 +34,8 @@ type hireContacts struct {
 	connection     *channel.Connection
 	member         port.Member
 	creates, reads int
+	deleted        []string
+	deleteErr      error
 	failure        error
 	afterCreate    func()
 }
@@ -159,7 +161,7 @@ func newHire(t *testing.T, configure ...func(*hr.Plugin)) *hireFixture {
 	})
 	h.seq = seq
 	enableWeCom(t, h)
-	for _, app := range []struct{ name, version string }{{"approval", "1.7.3"}, {"hr", "1.4.0"}} {
+	for _, app := range []struct{ name, version string }{{"approval", "1.7.3"}, {"hr", hr.RuntimeApplication().Version}} {
 		h.ok(t, h.root, "application.runtime.installation.install", hrObj{"pluginId": "builtin:" + app.name, "version": app.version})
 		h.ok(t, h.root, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:" + app.name, "revision": 1})
 	}
@@ -511,7 +513,7 @@ func TestHRPrivateResume(t *testing.T) {
 	if strings.Contains(fmt.Sprint(preview["lines"]), "13800000000") || preview["contacts"].(hrObj)["mobile"] != "13800000000" {
 		t.Fatal("local contact crossed the model boundary")
 	}
-	f.verifyResumeModel(t, uploaded, preview)
+	f.verifyResumeModel(t, uploaded, preview, encoded)
 	f.run(t, "hr.document.verify", hrObj{"id": draft["id"], "fileId": fileID, "revision": uploaded["revision"], "verification": "verified"})
 	if _, err = f.call(t, f.root, "hr.resume.prepare", uploaded); err == nil {
 		t.Fatal("stale resume preview")
@@ -529,7 +531,7 @@ func (f *hireFixture) foreignHR(t *testing.T) projectActor {
 		t.Fatal(err)
 	}
 	foreign := projectActor{id: foreignAccount.ID, ctx: identity.WithPrincipal(t.Context(), principal)}
-	f.ok(t, foreign, "application.runtime.installation.install", hrObj{"pluginId": "builtin:hr", "version": "1.4.0"})
+	f.ok(t, foreign, "application.runtime.installation.install", hrObj{"pluginId": "builtin:hr", "version": hr.RuntimeApplication().Version})
 	f.ok(t, foreign, "application.runtime.installation.enable", hrObj{"pluginId": "builtin:hr", "revision": 1})
 	return foreign
 }
@@ -555,7 +557,7 @@ func (f *hireFixture) verifyTenantIsolation(t *testing.T, id any, file hrObj) {
 	}
 }
 
-func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj) {
+func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encoded string) {
 	t.Helper()
 	chats := make(chan string, 4)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -571,6 +573,9 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj) {
 		body := call.Messages[1].Content
 		chats <- body
 		reply := `{"items":[{"group":"education","values":{"school":"Example College"},"lines":[1]}]}`
+		if strings.Contains(body, "Example Candidate") {
+			reply = `{"items":[{"group":"personal","values":{"name":"Example Candidate"},"lines":[1]},{"group":"education","values":{"school":"Example College"},"lines":[2]}]}`
+		}
 		if strings.Contains(body, "educationCount") {
 			reply = `{"summary":"Check planned assignment","reminders":["Review optional items"]}`
 		}
@@ -619,5 +624,104 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj) {
 	current := f.run(t, "hr.onboarding.get", hrObj{"id": file["id"]})
 	if current["revision"] != file["revision"] || len(current["profile"].(hrObj)) != 0 {
 		t.Fatal("automatic save without review")
+	}
+
+	// A new hire has no dossier or file ID. Only the selected file is sent
+	// to this transient action, and the model must never see its contacts.
+	const recognize = "hr.resume.recognize"
+	upload := hrObj{"name": "private.docx", "content": encoded}
+	result, err := f.call(t, f.root, recognize, upload)
+	rejected(t, result, err, "forbidden")
+	req := gateway.Request{Name: recognize, Version: "1.0.0", Origin: c.OriginHumanUI, Runtime: ref, Input: upload}
+	result, err = f.gw.Invoke(f.root.ctx, req)
+	rejected(t, result, err, "conflict")
+	ref.PageID = "hr.workspace"
+	template := f.run(t, "hr.onboarding.list", hrObj{"view": "all"})["registration"].(hrObj)
+	if len(template["groups"].([]any)) == 0 {
+		t.Fatal("missing intake form before dossier creation")
+	}
+	agentList, err := f.callWith(t, f.root, "hr.onboarding.list", hrObj{"view": "all"}, "", c.OriginAgent)
+	if err != nil || decodePayload[hrObj](t, agentList.Data)["registration"] != nil {
+		t.Fatalf("unexpected registration template in the agent progress projection: %v", err)
+	}
+	withoutAssistant := f.account(t, "resume-no-assistant", "hr.onboarding.list", recognize, "hr.onboarding.create", "hr.document.upload", "file.upload")
+	result, err = f.gw.Invoke(withoutAssistant.ctx, req)
+	rejected(t, result, err, "forbidden")
+	if len(chats) != 0 {
+		t.Fatal("unauthorized recognition contacted the model")
+	}
+	counts := func() [3]int {
+		t.Helper()
+		var n [3]int
+		if err := f.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM hr_onboardings), (SELECT count(*) FROM hr_documents), (SELECT count(*) FROM gov_files)`).Scan(&n[0], &n[1], &n[2]); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := counts()
+	suggestions := invoke(recognize, upload)
+	if len(chats) != 1 || len(suggestions["items"].([]any)) != 2 || suggestions["contacts"].(hrObj)["mobile"] != "13800000000" {
+		t.Fatal("missing automatic suggestions or local contact")
+	}
+	body = <-chats
+	if strings.Contains(body, "13800000000") || strings.Contains(body, "private.docx") || !strings.Contains(body, "Example Candidate") || !strings.Contains(body, "Example College") {
+		t.Fatal("unexpected automatic recognition evidence")
+	}
+	if counts() != before {
+		t.Fatal("recognition created a dossier or file before HR submitted the form")
+	}
+	profile := hrObj{"name": "Reviewed name", "mobile": suggestions["contacts"].(hrObj)["mobile"], "departmentId": f.production}
+	f.root.ctx = identity.WithInteractiveTenant(f.root.ctx, "tenant-a")
+	token := newSupplementToken()
+	create := hrObj{"profile": profile, "resume": upload, "supplementToken": token}
+	limited := f.account(t, "intake-no-upload", "hr.onboarding.create", "file.upload")
+	result, err = f.call(t, limited, "hr.onboarding.create", create)
+	rejected(t, result, err, "forbidden")
+	for _, bad := range []hrObj{
+		{"profile": hrObj{"name": "No department"}, "resume": upload},
+		{"profile": profile, "resume": hrObj{"name": "invalid.docx", "content": "bad-base64"}, "supplementToken": token},
+	} {
+		if _, err := f.call(t, f.root, "hr.onboarding.create", bad); err == nil || counts() != before {
+			t.Fatal("incomplete or invalid upload left a record")
+		}
+	}
+	for range 2 {
+		result, err = f.callWith(t, f.root, "hr.onboarding.create", create, "intake-with-resume", c.OriginHumanUI)
+		if err != nil || result.Status != c.StatusSucceeded {
+			t.Fatalf("create with resume: %v %+v", err, result)
+		}
+	}
+	if after := counts(); after != [3]int{before[0] + 1, before[1] + 1, before[2] + 1} || f.writer.creates != 0 {
+		t.Fatalf("unexpected intake side effects: %v -> %v", before, after)
+	}
+	receipt := decodePayload[hrObj](t, result.Data)
+	if receipt["supplementExpiresAt"] == nil || receipt["supplementToken"] != nil {
+		t.Fatal("expected a replayable expiry without the private token")
+	}
+	item := f.run(t, "hr.onboarding.get", hrObj{"id": receipt["id"]})
+	if item["profile"].(hrObj)["name"] != "Reviewed name" || item["department"] != "Production" || item["documents"].([]any)[0].(hrObj)["category"] != "resume" {
+		t.Fatal("reviewed profile or resume not saved")
+	}
+	checkStatus := func(want string) {
+		t.Helper()
+		list := f.run(t, "hr.onboarding.list", hrObj{"id": receipt["id"]})
+		if list["items"].([]any)[0].(hrObj)["supplement"] != want {
+			t.Fatalf("missing %s progress", want)
+		}
+	}
+	checkStatus("waiting")
+	public := identity.WithInteractiveTenant(t.Context(), "tenant-a")
+	result, err = f.gw.InvokeAnonymous(public, hrSupplementSave, "1.0.0", c.Input{"token": token, "profile": hrObj{"address": "Example address"}}, "73ac4c9f-0cfb-42b9-9113-000000000001", "")
+	succeeded(t, result, err)
+	checkStatus("submitted")
+	item = f.run(t, "hr.onboarding.get", hrObj{"id": receipt["id"]})
+	if item["profile"].(hrObj)["address"] != "Example address" || f.writer.creates != 0 {
+		t.Fatal("supplement was not visible to HR or created an account prematurely")
+	}
+	ref.PageID = "hr.dossier"
+	invoke("hr.onboarding.review", hrObj{"id": receipt["id"], "revision": item["revision"], "locale": "zh-CN"})
+	body = <-chats
+	if !strings.Contains(body, "missing") || strings.Contains(body, "Example address") || strings.Contains(body, "Reviewed name") || strings.Contains(body, "13800000000") {
+		t.Fatal("review must report omissions without sending employee details")
 	}
 }

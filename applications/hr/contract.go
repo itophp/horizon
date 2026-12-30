@@ -93,6 +93,10 @@ func humanDecision(e registry.Entry) registry.Entry {
 }
 func (p Plugin) Entries() []registry.Entry {
 	profile := c.ConfidentialField(profileSchema())
+	resume := c.ConfidentialField(c.Object(fields{"name": c.Str(1, 255), "content": c.Text()}, "name", "content"))
+	createInput := c.Object(fields{"profile": profile, "resume": resume, "supplementToken": c.ConfidentialField(c.Str(64, 64))}, "profile")
+	created := ack()
+	created.Properties["supplementExpiresAt"] = c.Text()
 	filters, _ := listFilters()
 	detail := c.Object(fields{"id": caseKey(), "revision": number(), "stage": c.Text(), "status": c.Text(), "profile": profile, "department": c.Text(), "supervisor": c.Text(), "approval": c.ConfidentialField(c.FreeObject()), "history": many(c.FreeObject()), "appointments": many(c.FreeObject()), "documents": many(c.FreeObject()), "employee": c.ConfidentialField(c.FreeObject()), "issues": many(c.FreeObject()), "assignments": many(c.FreeObject()), "registration": c.FreeObject(), "duplicate": c.Bool()}, "id", "revision", "status", "profile", "stage")
 	list := entry(listName, "List onboarding progress and confirmed employees", "read", c.Object(fields{
@@ -104,12 +108,13 @@ func (p Plugin) Entries() []registry.Entry {
 	entries := []registry.Entry{
 		list, opts,
 		entry(getName, "Open a private HR dossier", "dossier", c.Object(fields{"id": caseKey()}, "id"), detail, c.Handler{Execute: p.get}),
-		entry(createName, "Create a pre-employment draft", "write", c.Object(fields{"profile": profile}, "profile"), ack(), c.Handler{ExecuteTx: p.create}, "hr.onboarding.created"),
+		entry(createName, "Create an onboarding record with the reviewed profile and resume", "write", createInput, created, c.Handler{ExecuteTx: p.create}, "hr.onboarding.created", "hr.document.uploaded"),
 		entry(saveName, "Save a reviewed personnel record", "write", changeInput(fields{"profile": profile}, "profile"), ack(), c.Handler{ExecuteTx: p.save}, "hr.onboarding.saved"),
 		entry(rescheduleName, "Reschedule an expected arrival", "write", changeInput(fields{"arrivalDate": dateSchema(), "reason": c.ConfidentialField(c.Str(1, 1000))}, "arrivalDate", "reason"), ack(), c.Handler{ExecuteTx: p.reschedule}, "hr.onboarding.rescheduled"),
 		entry(cancelName, "Close an onboarding case without hiring", "write", changeInput(fields{"reason": c.ConfidentialField(c.Str(1, 1000))}, "reason"), ack(), c.Handler{ExecuteTx: p.cancel}, "hr.onboarding.cancelled"),
 	}
 	entries = append(entries, p.approvalEntries()...)
+	entries = append(entries, p.supplementEntries()...)
 	entries = append(entries, p.fileEntries()...)
 	entries = append(entries, p.confirmationEntries()...)
 	entries = append(entries, p.provisionEntries()...)
@@ -125,11 +130,13 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.payerEntries()...)
 	entries = append(entries, p.payPlanEntries()...)
 	entries = append(entries, p.salaryEntries()...)
+	entries = append(entries, p.settlementEntries()...)
+	entries = append(entries, p.departureWeComEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
 		// Only the progress projection may enter a model's context. The Gateway
 		// also enforces this boundary on nested calls made by model tools.
-		if d.Name != listName && (d.Permission != "" || d.Authorization == c.AuthorizationAuthenticated) {
+		if d.Name != listName && !slices.Contains(d.Tags, "internal-only") {
 			d.Tags = append(d.Tags, c.TagPrivateContext)
 		}
 		if len(d.Entities) == 0 {
@@ -144,10 +151,22 @@ func (p Plugin) Entries() []registry.Entry {
 		if d.Name == applyName || d.Name == applyRecordName {
 			d.Entities = append(d.Entities, payTypeDecisionEntity)
 		}
+		if slices.Contains([]string{staffGetName, rosterName, applyName, applyRecordName}, d.Name) {
+			d.Entities = append(d.Entities, settlementEntity, departureWeComEntityName)
+		}
+		if d.Name == taskName {
+			d.Entities = append(d.Entities, departureWeComEntityName)
+		}
+		if d.Name == staffGetName {
+			d.Entities = append(d.Entities, "organization")
+		}
+		if d.Name == staffGetName || d.Name == applyRecordName {
+			d.Entities = append(d.Entities, "identity_wecom_account")
+		}
 		if slices.Contains([]string{createName, saveName, requestName}, d.Name) {
 			d.Entities = append(d.Entities, catalogEntity)
 		}
-		if slices.Contains([]string{getName, uploadName, inspectName, downloadName, prepareName, extractName, reviewName}, d.Name) {
+		if slices.Contains([]string{createName, getName, uploadName, inspectName, downloadName, prepareName, extractName, reviewName}, d.Name) {
 			d.Entities = append(d.Entities, document, "file")
 		}
 	}

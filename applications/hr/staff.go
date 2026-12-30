@@ -41,7 +41,7 @@ func (p Plugin) staff(ctx context.Context, db dbgen.DBTX, action string, in c.In
 		return staffRecord{}, c.Problem("not_found")
 	}
 	r := staffRecord{access: scope, id: id}
-	sql := `SELECT e.revision,e.organization_id,e.status,e.actual_date::text,COALESCE(e.probation_due::text,''),
+	sql := `SELECT e.revision,e.organization_id,e.status,COALESCE(e.actual_date::text,''),COALESCE(e.probation_due::text,''),
     e.employee_no,COALESCE(e.onboarding_id,''),CASE WHEN h.id IS NOT NULL AND ` + obsoleteAccess + ` THEN 'review' ELSE e.provision->>'state' END,
     COALESCE(d.name,''),COALESCE(sup.full_name,''),e.assignment,e.probation,e.history,e.confirmed_at,e.confirmed_by` + staffJoins + `
     LEFT JOIN hr_onboardings h ON h.tenant_id=e.tenant_id AND h.id=e.onboarding_id WHERE ` + staffScope + " AND e.id=$5"
@@ -69,8 +69,15 @@ func (p Plugin) getStaff(ctx context.Context, in c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	changes, err := r.listChanges(ctx, p.Core.Pool)
+	focus := str(in, "changeId")
+	changes, err := r.listChanges(ctx, p.Core.Pool, focus)
 	if err != nil {
+		return c.Output{}, err
+	}
+	if focus != "" && len(changes) == 0 {
+		return c.Output{}, c.Problem("not_found")
+	}
+	if err = p.enrichDepartureWeCom(ctx, p.Core.Pool, r.tenant, changes); err != nil {
 		return c.Output{}, err
 	}
 	var contact object
@@ -96,7 +103,7 @@ func (p Plugin) getStaff(ctx context.Context, in c.Input) (c.Output, error) {
 		delete(item, "actorId")
 		delete(item, "actorName")
 	}
-	return c.Output{Data: object{
+	data := object{
 		"id": strconv.FormatInt(r.id, 10), "revision": r.revision, "name": str(r.assignment, "name"), "employeeNo": r.employeeNo,
 		"mobile": contact["mobile"], "email": contact["email"], "address": contact["address"], "contacts": contact["contacts"],
 		"department": r.department, "supervisor": r.supervisor, "assignment": r.assignment, "actualDate": r.actualDate,
@@ -104,7 +111,11 @@ func (p Plugin) getStaff(ctx context.Context, in c.Input) (c.Output, error) {
 		"employment": str(r.assignment, "employment"), "category": str(r.assignment, "category"), "employer": str(r.assignment, "employer"),
 		"probationDue": r.due, "probation": r.probation, "provision": r.provision, "onboardingId": r.onboardingID,
 		"status": r.status, "today": today, "history": r.history, "changes": changes,
-	}}, nil
+	}
+	if focus != "" {
+		data["focusedChangeId"] = focus
+	}
+	return c.Output{Data: data}, nil
 }
 
 func employeeEvent(id, rev int64, event string) c.Output {
@@ -128,7 +139,7 @@ func (p Plugin) planProbation(ctx context.Context, tx pgx.Tx, in c.Input) (c.Out
 		if err = parseDay(due, "probationDue"); err != nil {
 			return c.Output{}, err
 		}
-		if due < r.actualDate {
+		if r.actualDate != "" && due < r.actualDate {
 			return c.Output{}, c.Invalid("hrBeforeArrival", "probationDue", "")
 		}
 		r.probation["goals"] = goals
@@ -169,7 +180,7 @@ func (p Plugin) listReviews(ctx context.Context, _ c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	rows, err := p.Core.Pool.Query(ctx, `SELECT e.id::text,e.revision,e.assignment->>'name',COALESCE(d.name,''),e.assignment->>'job',
+	rows, err := p.Core.Pool.Query(ctx, `SELECT e.id::text,e.revision,e.assignment->>'name',COALESCE(d.name,''),COALESCE(e.assignment->>'job',''),
         e.probation_due::text,COALESCE(e.probation->>'goals',''),COALESCE(e.probation->>'selfReview',''),
         CASE WHEN `+isManager+` THEN COALESCE(e.probation->>'managerReview','') ELSE '' END,`+isSelf+`,`+isManager+
 		staffJoins+` WHERE `+reviewScope+` AND (`+isSelf+` OR (`+isManager+`)) ORDER BY e.probation_due,e.id`, s.tenant, s.org, s.actor)

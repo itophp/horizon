@@ -151,7 +151,7 @@ func (p Plugin) saveApplication(ctx context.Context, tx pgx.Tx, in c.Input) (c.O
 		return c.Output{}, err
 	}
 	if len(req.ApproverChoices) > 0 || len(req.AdditionalCcAccountIDs) > 0 {
-		facts := design.facts(req.Values, actor.Account.ID, req.DepartmentID, live.OrganizationID)
+		facts := design.facts(enc.ruleValues(req.Values), actor.Account.ID, req.DepartmentID, live.OrganizationID)
 		facts.ApproverChoices = req.ApproverChoices
 		facts.AdditionalCcAccountIDs = req.AdditionalCcAccountIDs
 		if err = routing.ValidateDraftChoices(ctx, p.participantDirectory(tx), facts, design.Branches); err != nil {

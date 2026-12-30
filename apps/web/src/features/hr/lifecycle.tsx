@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Check,
   ClipboardList,
+  FilePenLine,
   FilePlus2,
   FolderOpen,
   LogOut,
@@ -31,6 +32,7 @@ import {
   kinds,
 } from "./lifecycle-contract";
 import { RequestEditor } from "./lifecycle-request";
+import { CompletionEditor } from "./lifecycle-completion";
 import { DecisionEditor } from "./lifecycle-decision";
 import { ChangeDetails } from "./lifecycle-change";
 import { ProbationNotes } from "./probation-review";
@@ -44,12 +46,14 @@ export function EmployeeLifecycle(props: RuntimeProps) {
     return <Alert variant="destructive">{t("invalid")}</Alert>;
   return (
     <PersonnelActions
-      key={scope + parsed.data.id}
+      key={JSON.stringify([scope, parsed.data.id, parsed.data.focusedChangeId])}
       record={parsed.data}
       runtime={props}
     />
   );
 }
+
+type StaffAction = Decision | { event: "complete" };
 
 function PersonnelActions({
   record,
@@ -62,10 +66,19 @@ function PersonnelActions({
   const { t } = useTranslation("hr");
   const [search, setSearch] = useSearchParams();
   const [editing, setEditing] = useState<{
-    decision: Decision;
+    decision: StaffAction;
     original: Employee;
   }>();
   const [saved, setSaved] = useState(false);
+  const canComplete =
+    !record.actualDate &&
+    !record.onboardingId &&
+    record.provision === "complete" &&
+    api.can("complete", "hr.employee.complete") &&
+    api.permissions.includes("hr.employee.import") &&
+    api.permissions.includes("hr.employee.get") &&
+    ((!!record.assignment.departmentId && !!record.assignment.supervisorId) ||
+      api.can("options", "hr.directory.options"));
   const canPlan = api.can("plan", "hr.probation.plan");
   const canRequest =
     api.can("request", "hr.lifecycle.request") && record.status !== "departed";
@@ -74,7 +87,9 @@ function PersonnelActions({
     api.can("options", "hr.directory.options") &&
     api.permissions.includes("approval.template.create");
   const { changes, status, probation } = record;
-  const tab = search.get("section") === "probation" ? "probation" : "changes";
+  const focused = !!record.focusedChangeId;
+  const tab =
+    !focused && search.get("section") === "probation" ? "probation" : "changes";
   function choose(value: string) {
     setSearch(
       (prev) => {
@@ -85,7 +100,7 @@ function PersonnelActions({
       { replace: true },
     );
   }
-  function open(decision: Decision) {
+  function open(decision: StaffAction) {
     api.clear();
     setSaved(false);
     setEditing({ decision, original: record });
@@ -113,9 +128,17 @@ function PersonnelActions({
   return (
     <Card className="grid min-w-0 gap-4 p-4 sm:p-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">{t("lifecycle.heading")}</h2>
+        <h2 className="font-semibold">
+          {t(focused ? "roster.departure" : "lifecycle.heading")}
+        </h2>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {status === "active" && canPlan && (
+          {!focused && canComplete && (
+            <Button type="button" onClick={() => open({ event: "complete" })}>
+              <FilePenLine />
+              {t("staff.complete")}
+            </Button>
+          )}
+          {!focused && status === "active" && canPlan && (
             <>
               <Button
                 type="button"
@@ -134,7 +157,7 @@ function PersonnelActions({
               </Button>
             </>
           )}
-          {canRequest && (
+          {!focused && canRequest && (
             <>
               {status === "probation" && (
                 <Button
@@ -175,7 +198,7 @@ function PersonnelActions({
               {t("lifecycle.dossier")}
             </Button>
           )}
-          {canTemplate && (
+          {!focused && canTemplate && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={<Button type="button" variant="outline" />}
@@ -220,23 +243,34 @@ function PersonnelActions({
           {t("lifecycle.saved")}
         </p>
       )}
+      {focused && (
+        <p className="text-sm">
+          {t("departure.person", {
+            name: record.name,
+            employeeNo: record.employeeNo,
+            department: record.department,
+          })}
+        </p>
+      )}
       <Tabs
         value={tab}
         onValueChange={(value) => choose(String(value))}
         className="min-w-0 gap-4"
       >
-        <div className="overflow-x-auto">
-          <TabsList aria-label={t("lifecycle.heading")} variant="line">
-            <TabsTrigger value="changes">
-              <ClipboardList />
-              {t("lifecycle.cases")}
-            </TabsTrigger>
-            <TabsTrigger value="probation">
-              <CalendarClock />
-              {t("lifecycle.probation")}
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        {!focused && (
+          <div className="overflow-x-auto">
+            <TabsList aria-label={t("lifecycle.heading")} variant="line">
+              <TabsTrigger value="changes">
+                <ClipboardList />
+                {t("lifecycle.cases")}
+              </TabsTrigger>
+              <TabsTrigger value="probation">
+                <CalendarClock />
+                {t("lifecycle.probation")}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+        )}
         <TabsContent value="changes" className="min-w-0">
           {!changes.length && (
             <p className="text-muted-foreground">{t("lifecycle.noChanges")}</p>
@@ -245,6 +279,7 @@ function PersonnelActions({
             {changes.map((change) => (
               <ChangeDetails
                 key={change.id}
+                focused={focused}
                 readOnly={runtime.readOnly}
                 record={record}
                 change={change}
@@ -276,7 +311,15 @@ function PersonnelActions({
         </TabsContent>
       </Tabs>
       {editing &&
-        (editing.decision.event === "request" ? (
+        (editing.decision.event === "complete" ? (
+          <CompletionEditor
+            api={api}
+            record={editing.original}
+            close={close}
+            saved={done}
+            stale={stale}
+          />
+        ) : editing.decision.event === "request" ? (
           <RequestEditor
             api={api}
             kind={editing.decision.kind}

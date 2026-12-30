@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -116,9 +117,59 @@ func TestResumeSuggestionsCannotCreateBusinessFactsOrInventFields(t *testing.T) 
 		`{"group":"education","values":{},"lines":[]}`,
 		`null`,
 	} {
-		if _, err := decodeResume(`{"items":[`+item+`]}`, source); err == nil {
+		if _, err := decodeResume(`{"items":[`+item+`]}`, source, "fileId"); err == nil {
 			t.Errorf("accepted %v", item)
 		}
+	}
+}
+
+func TestRecognizeResumeIsPrivateAndTransient(t *testing.T) {
+	for _, e := range (Plugin{}).Entries() {
+		d := e.Definition
+		if d.Name != recognizeName {
+			continue
+		}
+		if d.Authority() != recognizeName || !d.ReadOnly || !d.TransientResult || !slices.Equal(d.AllowedOrigins, []c.Origin{c.OriginHumanUI}) || !slices.Contains(d.Tags, c.TagPrivateContext) {
+			t.Fatal("recognition must require the HR action and stay inside the private human UI")
+		}
+		if !d.Input.Properties["name"].Confidential || !d.Input.Properties["content"].Confidential || !d.Output.Properties["items"].Confidential || !d.Output.Properties["contacts"].Confidential {
+			t.Fatal("resume content, file name and results must be confidential")
+		}
+		input := c.Input{"name": "sample.docx", "content": "abc"}
+		if err := d.Input.Validate(input); err != nil {
+			t.Fatal(err)
+		}
+		input["fileId"] = 1
+		if d.Input.Validate(input) == nil {
+			t.Fatal("recognition must not read arbitrary file IDs")
+		}
+		return
+	}
+	t.Fatal("missing resume recognition capability")
+}
+
+func TestAutomaticResumeSuggestionsUseOnlyRedactedEvidence(t *testing.T) {
+	p := New(nil, nil, nil)
+	lines, contacts := resumeText("姓名 王甲\n手机 13900000001\n邮箱 hire@example.org\n通讯地址 私密路\n教育经历 示例学院")
+	if contacts["mobile"] != "13900000001" || contacts["email"] != "hire@example.org" {
+		t.Fatal("local contacts missing")
+	}
+	reply := `{"items":[{"group":"personal","values":{"name":"王甲"},"lines":[1]}]}`
+	p.generate = func(_ context.Context, _ *identity.Principal, _ string, _ string, input object, _ *c.Schema) (string, error) {
+		raw, err := json.Marshal(input)
+		if err != nil || strings.Contains(string(raw), "13900000001") || strings.Contains(string(raw), "@") || strings.Contains(string(raw), "私密路") || !strings.Contains(string(raw), "示例学院") {
+			t.Fatal("wrong projection for automatic recognition")
+		}
+		return reply, nil
+	}
+	out, err := p.suggestResume(t.Context(), nil, lines, "content")
+	if err != nil || array(out.Data.(object), "items")[0].(object)["evidence"] != "姓名 王甲" {
+		t.Fatal("lost original evidence", err)
+	}
+	reply = `{"items":[{"group":"personal","values":{"name":"王乙"},"lines":[1]}]}`
+	_, err = p.suggestResume(t.Context(), nil, lines, "content")
+	if issue := c.IssueOf(err); issue == nil || issue.Reason != "hrModelEvidence" || issue.Field != "content" {
+		t.Fatal("invalid suggestion should identify the uploaded content", err)
 	}
 }
 
@@ -143,5 +194,29 @@ func TestReviewFlagsAreAdvisory(t *testing.T) {
 	}
 	if err := checkArrival(profile, "2026-03-12"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestReviewEvidenceDoesNotExposeEmployeeSupplement(t *testing.T) {
+	profile := object{
+		"name": "Private Name", "mobile": "13800000001", "idNumber": "Private ID", "address": "Private Address",
+		"contacts":  []any{object{"name": "Private Contact", "phone": "13800000002"}},
+		"family":    []any{object{"name": "Private Relative"}},
+		"education": []any{object{"school": "Private School", "start": "2025-04", "end": "2024-03"}},
+		"job":       "Technician", "note": "Private Note",
+	}
+	evidence := reviewEvidence(profile, []string{"resume"}, "2026-03-12", "zh-CN")
+	raw, err := json.Marshal(evidence)
+	if err != nil || strings.Contains(string(raw), "Private") || strings.Contains(string(raw), "1380000") {
+		t.Fatal("private profile values in review request")
+	}
+	if evidence["educationCount"] != 1 || evidence["job"] != "Technician" || evidence["locale"] != "zh-CN" {
+		t.Fatal("missing review context")
+	}
+	issues := evidence["issues"].([]object)
+	for _, check := range []object{{"field": "education[0]", "code": "dates"}, {"field": "employeeNo", "code": "missing"}} {
+		if !slices.ContainsFunc(issues, func(issue object) bool { return reflect.DeepEqual(issue, check) }) {
+			t.Fatalf("review omitted %v", check)
+		}
 	}
 }

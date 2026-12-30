@@ -1,0 +1,202 @@
+/* The app shell owns navigation. Runtime still mounts the authorized page,
+   its providers, page-level actions and each registered approval component. */
+.approval-stack [data-layout-id="workspace-navigation-layout"],
+.approval-stack [data-layout-id="heading-layout"],
+.approval-stack [data-layout-id="header"]:not(:has(button)) {
+  display: none !important;
+}
+.approval-stack [data-layout-id^="approval."] > .protocol-layout {
+  grid-column: 1/-1 !important;
+  min-width: 0;
+}
+.approval-stack .protocol-page {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.approval-stack [data-layout-id="header"]:has(button) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.approval-stack [data-layout-id="header"] button {
+  min-height: 44px;
+  border-radius: 15px;
+  font-size: 14px;
+  white-space: normal;
+}
+.approval-stack [data-layout-id="request-feed-layout"] > section {
+  display: flex;
+  flex-direction: column;
+}
+.approval-stack
+  [data-layout-id="request-feed-layout"]
+  > section
+  > div:first-child {
+  display: none;
+  padding: 2px 0 10px;
+  align-items: center;
+  border: 0;
+}
+.approval-stack[data-tool]
+  [data-layout-id="request-feed-layout"]
+  > section
+  > div:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.approval-stack[data-tool="search"]
+  [data-layout-id="request-feed-layout"]
+  div:has(> div > input[type="search"])
+  > :not(div:has(> input[type="search"])),
+.approval-stack[data-tool="filters"]
+  [data-layout-id="request-feed-layout"]
+  div:has(> input[type="search"]) {
+  display: none;
+}
+[data-layout-id="request-feed-layout"] div:has(> input[type="search"]) {
+  max-width: none;
+  width: 100%;
+}
+[data-layout-id="request-feed-layout"] input[type="search"] {
+  height: 46px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  padding-inline-start: 38px;
+}
+[data-layout-id="request-feed-layout"] div:has(> input[type="search"]) > svg {
+  left: 12px;
+  width: 18px;
+  height: 18px;
+}
+[data-layout-id="request-feed-layout"] button:not(li button) {
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  border-radius: 14px;
+}
+/* Give the applicant search its own line, including its clear action. */
+[data-layout-id="request-feed-layout"] div:has(> div > input[type="search"]) {
+  gap: 8px;
+  & > :is([aria-haspopup="menu"], [aria-haspopup="dialog"]),
+  & [data-slot="input-group"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    background: var(--surface);
+    border-color: transparent;
+    border-radius: 14px;
+    color: var(--foreground);
+    font-size: 16px;
+  }
+  & > button[aria-haspopup] {
+    justify-content: space-between;
+    padding: 10px 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & > button[aria-haspopup] > span {
+    white-space: normal;
+    text-align: start;
+  }
+  & > div:has(input[role="combobox"]) {
+    flex-basis: 100%;
+  }
+}
+body:has(.approval-stack[data-tool="filters"])
+  [data-slot="popover-content"]:has([data-slot="calendar"]) {
+  border-radius: 20px;
+  & > div:last-child > button {
+    min-height: 44px;
+    flex: 1;
+    border-radius: 999px;
+    font-size: 16px;
+  }
+}
+[data-layout-id="request-feed-layout"] > section > p {
+  text-wrap: balance;
+  padding: 8px 4px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--soft-ink);
+}
+[data-layout-id="request-feed-layout"] [data-slot="empty"] {
+  padding: clamp(18px, calc((100dvh - 520px) * 0.34), 176px) 0 0;
+  min-height: 0;
+  gap: 14px;
+}
+[data-layout-id="request-feed-layout"] [data-slot="empty-icon"] {
+  width: 168px;
+  height: 136px;
+  margin: 0;
+  background: url("./inbox.svg") center / contain no-repeat;
+}
+[data-layout-id="request-feed-layout"] [data-slot="empty-icon"] svg {
+  display: none;
+}
+[data-layout-id="request-feed-layout"] [data-slot="empty-title"] {
+  color: var(--foreground);
+  font-weight: 620;
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+[data-layout-id="request-feed-layout"] > section:has([data-slot="empty"]) > p {
+  order: 1;
+  text-align: center;
+  align-self: center;
+  max-width: 17em;
+  padding: 9px 0 0;
+  text-wrap: balance;
+  line-height: 1.65;
+}
+[data-layout-id="request-feed-layout"] li {
+  min-height: 78px;
+  padding-block: 16px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+[data-layout-id="request-feed-layout"] li:has(button):active {
+  background: var(--surface);
+}
+[data-layout-id="request-feed-layout"] li strong {
+  font-size: 17px;
+}
+[data-layout-id="request-feed-layout"] li > div:nth-child(2) {
+  font-size: 13px;
+  color: var(--soft-ink);
+}
+:is(
+    [data-layout-id="request-feed-layout"],
+    [data-layout-id="inbox-detail-layout"],
+    [data-layout-id="approval-instance-list-layout"]
+  )
+  [data-slot="badge"] {
+  height: auto;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+[data-layout-id="request-feed-layout"] li dl {
+  font-size: 15px;
+  color: var(--soft-ink);
+  gap: 6px;
+}
+[data-layout-id="request-feed-layout"] li dd {
+  color: var(--foreground);
+}
+[data-layout-id="request-feed-layout"] li button svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-height: 570px) {
+  [data-layout-id="request-feed-layout"] [data-slot="empty-icon"] {
+    width: 120px;
+    height: 88px;
+  }
+}

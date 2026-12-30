@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +10,7 @@ import {
   History,
   LoaderCircle,
   Save,
+  RefreshCw,
   Sparkles,
   Undo2,
   UserRound,
@@ -35,6 +36,7 @@ import {
 import { useHR, useScopeKey, type RuntimeProps } from "./runtime";
 import { Handling } from "./handling";
 import { RegistrationGroup } from "./registration";
+import { ReissueCode } from "./supplement-code";
 import { Documents } from "./documents";
 
 const sections = [
@@ -103,6 +105,25 @@ function CaseEditor({
     );
   const disabled = !!api.busy || !editable || stale;
   const advice = review?.revision === record.revision ? review.data : undefined;
+  const canReview =
+    editable &&
+    record.stage !== "confirmed" &&
+    api.ai &&
+    api.can("review", "hr.onboarding.review");
+  const submitted =
+    record.stage === "draft" &&
+    record.history.at(-1)?.event === "hr.onboarding.supplemented";
+  const reviewed = useRef<number | null>(null);
+  const checkSubmitted = useEffectEvent(() => {
+    if (reviewed.current === record.revision) return;
+    reviewed.current = record.revision;
+    summarize();
+  });
+  useEffect(() => {
+    if (!submitted || !canReview || disabled || dirty) return;
+    const timer = window.setTimeout(checkSubmitted, 0);
+    return () => window.clearTimeout(timer);
+  }, [submitted, canReview, disabled, dirty, record.revision]);
   function update(next: Profile) {
     if (disabled) return;
     if (!dirty) setEditRevision(record.revision);
@@ -180,6 +201,29 @@ function CaseEditor({
                 aria-label={t("working")}
               />
             )}
+            {record.stage === "draft" && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={dirty || !!api.busy}
+                  onClick={() => void api.emit("reload")}
+                >
+                  <RefreshCw />
+                  {t("supplement.refresh")}
+                </Button>
+                {api.can(
+                  "issueSupplement",
+                  "hr.onboarding.issueSupplement",
+                ) && (
+                  <ReissueCode
+                    api={api}
+                    record={record}
+                    disabled={dirty || !!api.busy}
+                  />
+                )}
+              </>
+            )}
             {dirty && (
               <Button
                 type="button"
@@ -205,20 +249,17 @@ function CaseEditor({
                   {t("resumeEntry")}
                 </Button>
               )}
-            {editable &&
-              record.stage !== "confirmed" &&
-              api.ai &&
-              api.can("review", "hr.onboarding.review") && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={disabled || dirty}
-                  onClick={summarize}
-                >
-                  <Sparkles />
-                  {t("review")}
-                </Button>
-              )}
+            {canReview && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || dirty}
+                onClick={summarize}
+              >
+                <Sparkles />
+                {t("review")}
+              </Button>
+            )}
             {editable && (
               <Button
                 type="button"
@@ -234,6 +275,17 @@ function CaseEditor({
             )}
           </div>
         </div>
+        {submitted && (
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-2 text-sm"
+          >
+            <Check size={15} />
+            {t("supplement.submitted")}
+            {api.busy === "review" && t("supplement.reviewing")}
+            {!canReview && t("supplement.noAI")}
+          </p>
+        )}
         {saved && !dirty && (
           <p role="status" className="flex items-center gap-1 text-sm">
             <Check size={15} />

@@ -6,7 +6,8 @@ import (
 	ar "horizon/foundation/kernel/applicationruntime"
 )
 
-func RuntimeApplication() ar.ApplicationV2 {
+// LegacyRuntimeApplication is retained for installations pinned to 1.0.0.
+func LegacyRuntimeApplication() ar.ApplicationV2 {
 	app := &ar.ApplicationV3{
 		SchemaVersion: "3.0", RuntimeCompatibility: "3.0", ID: "attendance", Version: version,
 		Source: "builtin:attendance", LabelKey: "attendance:heading", Permission: ar.AuthenticatedPermission, Route: "/attendance",
@@ -76,15 +77,15 @@ func tableProps(paged bool, names ...string) object {
 		switch name {
 		case "displayName":
 			col["display"], col["titleField"], col["subtitleField"] = "avatar", "displayName", "employeeNo"
-		case "remind", "ready", "exempt":
+		case "remind", "ready", "exempt", "disabled", "paidOvertime", "sharedLimit":
 			col["display"] = "yesno"
-		case "payType", "direction", "source", "issue", "kind", "stage", "state", "status":
+		case "payType", "direction", "source", "issue", "kind", "stage", "state", "status", "confirmation", "fullAttendance", "mode", "weekend", "detail":
 			col["display"], col["prefixKey"] = "enumBadge", "attendance:"+name+"."
 		case "holidayDays":
 			col["name"] = "holidayWork"
 		case "period", "holiday", "attendance", "holidayWork":
 			col["display"], col["prefixKey"] = "enumBadge", "attendance:period."
-		case "punches", "route", "reason", "description", "devices":
+		case "punches", "route", "reason", "description", "devices", "workIntervals", "leave", "reply", "difference", "windows":
 			col["className"] = "whitespace-normal break-words min-w-40"
 		}
 		cols = append(cols, col)

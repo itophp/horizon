@@ -1,6 +1,7 @@
 package hr
 
 import (
+	"slices"
 	"strconv"
 
 	ar "horizon/foundation/kernel/applicationruntime"
@@ -41,10 +42,10 @@ func registerContracts() {
 		{deskKind, "Decide an employee request and review the linked personnel record.", []string{"decide", "staff", "reload"}},
 		{"hr-salary-editor", "Check assignment history and submit or confirm a salary version for one employee.", []string{"context", "planOptions", "request", "decide", "apply", "reload"}},
 		{"hr-salary-import", "Prepare and submit initial salaries for independent review.", []string{"payerOptions", "import", "reload"}},
-		{lifecycleKind, "Manage probation, review changes and record handover results for one employee.", []string{"options", "jobOptions", "gradeOptions", "plan", "request", "template", "preview", "submit", "cancelChange", "apply", "task", "dossier", "reload"}},
+		{lifecycleKind, "Manage probation, review changes and record handover results for one employee.", []string{"options", "jobOptions", "gradeOptions", "plan", "request", "template", "preview", "submit", "cancelChange", "apply", "task", "dossier", "reload", "complete", "settlementGet", "settlementSave", "settlementReview", "settlementPay", "settlementAdjust", "departureRemove", "departureReconcile"}},
 		{reviewKind, "Submit a self-assessment or a review of a direct report.", []string{"evaluate", "reload"}},
-		{launchKind, "Create a pre-employment case or prepare a tenant-specific template draft.", []string{"create", "template", "options", "open", "reload"}},
-		{editorKind, "Review private resume evidence, edit personnel information and handle the current arrival.", []string{"options", "jobOptions", "gradeOptions", "save", "upload", "download", "inspect", "prepare", "extract", "review", "preview", "submit", "reschedule", "cancel", "confirm", "provision", "reload"}},
+		{launchKind, "Recognize a resume and create an onboarding record or prepare an approval template.", []string{"create", "recognize", "template", "options", "jobOptions", "gradeOptions", "open", "reload"}},
+		{editorKind, "Review private resume evidence, edit personnel information and handle the current arrival.", []string{"options", "jobOptions", "gradeOptions", "save", "upload", "download", "inspect", "prepare", "extract", "review", "issueSupplement", "preview", "submit", "reschedule", "cancel", "confirm", "provision", "reload"}},
 		{accessKind, "Check and recover access for a confirmed employee without opening the personnel dossier.", []string{"provision", "reload"}},
 	} {
 		ar.RegisterUIContracts(ar.UIContract{Name: spec.name, Version: "1.0", Category: "element", Description: spec.description,
@@ -100,12 +101,15 @@ func listFilters() (*c.Schema, []ar.ListFilterField) {
 	}
 	return c.ListFilters(rules), fields
 }
-func table(view string) ar.Node {
+func table(view string, withSupplement bool) ar.Node {
 	cols := []object{{"name": "name", "labelKey": "hr:fields.name", "display": "fallback", "emptyKey": "hr:unnamed"}, {"name": "department", "labelKey": "hr:fields.departmentId"}, {"name": "job", "labelKey": "hr:fields.job"}}
 	if view == "employees" || view == "exceptions" {
 		cols = append(cols, object{"name": "employeeNo", "labelKey": "hr:fields.employeeNo", "display": "mono"}, object{"name": "actualDate", "labelKey": "hr:actualDate"})
 	} else {
 		cols = append(cols, object{"name": "arrivalDate", "labelKey": "hr:arrivalDate"}, object{"name": "status", "labelKey": "hr:progress", "display": "enumBadge", "prefixKey": "hr:status."})
+	}
+	if withSupplement && (view == "all" || view == "draft") {
+		cols = append(cols, object{"name": "supplement", "labelKey": "hr:supplement.column", "display": "enumBadge", "prefixKey": "hr:supplement.status."})
 	}
 	cols = append(cols, object{"name": "provision", "labelKey": "hr:access", "display": "enumBadge", "prefixKey": "hr:provision."})
 	if view == "exceptions" {
@@ -153,14 +157,18 @@ func metricStrip(source, idPrefix, labelPrefix string, fields []string, placemen
 	return metricPanel(source, items)
 }
 
-func workbenchMetrics(source, labelPrefix, permission string, views []string) ar.Node {
+func workbenchMetrics(source, labelPrefix, permission string, views []string, pendingTab bool) ar.Node {
 	items := make([]ar.Node, 0, len(views))
 	for _, view := range views {
 		value := metricValue("metric-"+view, labelPrefix+view, "data."+source+"."+view)
+		open := nav("action", "hr."+view)
+		if pendingTab && view == "pending" {
+			open = ar.EventBinding{Event: "action", Action: "setData", Target: rosterTab, Payload: ar.Literal(`"pending"`)}
+		}
 		link := region("show-"+view, "button", "", object{"action": object{
 			"id": "show-" + view, "labelKey": "hr:viewList", "permission": permission,
 			"variant": "ghost", "icon": "chevron-right", "iconOnly": true, "className": "metric-strip-action",
-		}}, nav("action", "hr."+view))
+		}}, open)
 		link.Layout.Props.Align = "center"
 		items = append(items, ar.Node{Type: "layout", Layout: &ar.LayoutSpec{
 			ID: "tile-" + view, Kind: "grid", Children: []ar.Node{value, link},
@@ -197,7 +205,58 @@ func dossier() ar.Node {
 	return edit
 }
 func RuntimeApplication() ar.ApplicationV2 {
-	app := &ar.ApplicationV3{SchemaVersion: "3.0", ID: "hr", Version: "1.4.0", Source: "builtin:hr", RuntimeCompatibility: "3.0", LabelKey: "hr:heading", Permission: ar.AuthenticatedPermission, Route: "/hr",
+	app := personnelWithDeparture("1.6.0")
+	for _, page := range app.Protocol.Pages {
+		if page.ID == dossierPage {
+			panel, _ := ar.FindAIComponent(page.Root, editorKind)
+			panel.Events = append(panel.Events, action("issueSupplement", issueSupplementName, true, "id", "revision", "supplementToken"))
+		}
+		if panel, _ := ar.FindAIComponent(page.Root, launchKind); panel != nil {
+			panel.Data = "$cases"
+			extendEvent(panel, "create", "resume", "supplementToken")
+			panel.Events = append(panel.Events,
+				action("recognize", recognizeName, false, "name", "content"),
+				action("jobOptions", catalogName("job", "options"), false, "search", "ids"),
+				action("gradeOptions", catalogName("grade", "options"), false, "search", "ids"))
+		}
+	}
+	return app
+}
+
+func personnelWithDeparture(version string) ar.ApplicationV2 {
+	app := personnelMenu(version)
+	addDepartureRuntime(app.Protocol)
+	return app
+}
+
+func personnelMenu(version string) ar.ApplicationV2 {
+	app := personnelApplication(version)
+	addWecomPage(app.Protocol)
+	if version != "1.4.1" {
+		addStaffCompletion(app.Protocol)
+	}
+	app.Protocol.Navigation = slices.DeleteFunc(app.Protocol.Navigation, func(item ar.Navigation) bool {
+		switch item.PageID {
+		case "hr.pending":
+			return version != "1.4.1"
+		case capacityPage,
+			payTypePage, jobPayTypePage, payerPage, payPlanPage, salaryPage,
+			performancePage, performanceTemplatePage, reviewsPage,
+			servicePage, selfPage:
+			return true
+		}
+		return false
+	})
+	return app
+}
+
+// Keep the published menu available to installations pinned to 1.4.0.
+func runtimeApplicationV140() ar.ApplicationV2 {
+	return personnelApplication("1.4.0")
+}
+
+func personnelApplication(appVersion string) ar.ApplicationV2 {
+	app := &ar.ApplicationV3{SchemaVersion: "3.0", ID: "hr", Version: appVersion, Source: "builtin:hr", RuntimeCompatibility: "3.0", LabelKey: "hr:heading", Permission: ar.AuthenticatedPermission, Route: "/hr",
 		Navigation: []ar.Navigation{
 			{PageID: "hr.dashboard", LabelKey: "hr:roster.dashboard", Icon: "dashboard"},
 			{PageID: homePage, LabelKey: "hr:views.all", Icon: "users"},
@@ -228,14 +287,14 @@ func RuntimeApplication() ar.ApplicationV2 {
 		if view == "all" {
 			id, route = homePage, "/hr"
 			body = append(body, workbenchMetrics("cases", "views.", listName,
-				[]string{"today", "overdue", "draft", "approval", "ready", "exceptions"}))
+				[]string{"today", "overdue", "draft", "approval", "ready", "exceptions"}, false))
 			commands = append(commands, rosterLink("dashboard"), goTo("roster", "views.employees", "hr.employees", listName), goTo("returns", "views.returned", "hr.returned", listName), goTo("closed", "views.cancelled", "hr.cancelled", listName))
 		} else {
 			commands = append(commands, goTo("back", "views.all", homePage, listName))
 		}
 		commands = append(commands, region(launchKind, launchKind, "", object{}, action("create", createName, true, "profile"), action("template", templateName, true, "hrManagerId"), action("options", referenceName, false, "source", "search", "ids"), nav("open", dossierPage, ar.Bind("id", "event.id")), ar.EventBinding{Event: "reload", Action: "refresh", Target: "cases"}))
 		app.Providers = append(app.Providers, ar.Provider{ID: id, Capability: ar.Ref(listName), KeyField: "caseNo", Pagination: "none", Input: []ar.Mapping{ar.Const("view", strconv.Quote(view))}, Filters: filters})
-		app.Pages = append(app.Pages, page(id, route, "views."+view, listName, "cases", commands, append(body, table(view))))
+		app.Pages = append(app.Pages, page(id, route, "views."+view, listName, "cases", commands, append(body, table(view, appVersion == "1.6.0"))))
 	}
 	app.Providers = append(app.Providers, ar.Provider{ID: dossierPage, Capability: ar.Ref(getName), KeyField: "id", Pagination: "none", Input: []ar.Mapping{ar.Bind("id", "route.id")}})
 	app.Pages = append(app.Pages, page(dossierPage, "/hr/onboarding/:id", "dossier", getName, "dossier", []ar.Node{goTo("back", "views.all", homePage, listName)}, []ar.Node{dossier()}))

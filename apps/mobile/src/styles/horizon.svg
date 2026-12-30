@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 268" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#a6d6ff"/><stop offset=".53" stop-color="#e6f4ff"/><stop offset=".7" stop-color="#ffefde"/><stop offset="1" stop-color="#d7ebff"/>
+  </linearGradient>
+  <radialGradient id="light">
+    <stop stop-color="#ffdaa5"/><stop offset=".55" stop-color="#ffe5c9" stop-opacity=".72"/><stop offset="1" stop-color="#fff5eb" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="lake" x2="0" y2="1">
+    <stop stop-color="#c5dcfa"/><stop offset=".27" stop-color="#f3effe"/><stop offset="1" stop-color="#b9e0ff"/>
+  </linearGradient>
+  <linearGradient id="hill" x2="1" y2="0">
+    <stop stop-color="#7ab5ed"/><stop offset=".7" stop-color="#85a8ef"/><stop offset="1" stop-color="#4c8ee2"/>
+  </linearGradient>
+  <linearGradient id="mist" x2="1" y2="0">
+    <stop stop-color="#f8fbff" stop-opacity=".86"/><stop offset=".49" stop-color="#f5fcff" stop-opacity=".53"/><stop offset=".76" stop-color="white" stop-opacity="0"/>
+  </linearGradient>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h430v268H0z"/>
+ <ellipse cx="330" cy="146" rx="144" ry="119" fill="url(#light)"/>
+ <circle cx="328" cy="143" r="26" fill="#fffdf1"/>
+ <path fill="#d4dafa" d="M0 160q59-14 117 10t114 0c38-19 39-24 63-12l33 13c40 7 43-42 103-54v99H0z"/>
+ <path fill="#acbff4" d="M0 170c73-11 121 4 180 14s96-10 118-10 27 3 54-9 46-34 78-31v78H0z"/>
+ <path fill="url(#hill)" d="M0 123c87 7 106 61 166 63l84 6 91-11c32-5 56-30 89-25v48H0z"/>
+ <path fill="url(#lake)" d="M0 185h430v83H0z"/>
+ <path fill="#fffaf1" d="m281 185 101 1-64 2 32 2-47 1 22 2-62 1 62 1-13 2h42l-14-2 39-2-43-1 43-4-31-1z"/>
+ <path fill="#77afea" d="M0 153q37 1 86 20c30 11 83 10 115 23l-201 1z"/>
+ <path fill="#5486d6" d="M430 167c-22 0-40 15-67 19l67 2z"/>
+ <path fill="#609ade" d="M0 179q52 20 112 24l22 5 73 3-207 9z"/>
+ <path d="M237 203h50m34-3h44m-73 6h47m34 2h57m-209 5h104" stroke="#fff" stroke-opacity=".78" stroke-linecap="round"/>
+ <path fill="#6a99e7" d="M430 195c-51 27-134 24-203 39L0 222v46h430z"/>
+ <path fill="#91cefa" d="M0 203c101 7 127 30 243 36s161-18 187-24v53H0z"/>
+ <path fill="url(#mist)" d="M0 0h430v268H0z"/>
+</svg>

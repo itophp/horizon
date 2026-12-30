@@ -163,6 +163,118 @@ it("renders the generated HR workspace and opens a scoped account task without a
   ).toEqual({ id: key.id });
   expect(api.execute).not.toHaveBeenCalled();
 });
+it("recognizes a resume before creating an onboarding record and shows its supplement QR code", async () => {
+  const user = userEvent.setup();
+  api.permissions = [
+    "hr.onboarding.list",
+    "hr.onboarding.create",
+    "hr.onboarding.get",
+    "hr.directory.options",
+    "hr.resume.recognize",
+    "hr.document.upload",
+    "file.upload",
+    "assistant:use",
+  ];
+  const registration = {
+    groups: [
+      { key: "personal", fields: ["name", "mobile"] },
+      { key: "appointment", fields: ["departmentId", "job"] },
+      { key: "education", multiple: true, fields: ["school"] },
+    ],
+    materials: ["resume"],
+    approvalFields: ["name", "departmentId", "job"],
+    arrivalFields: ["mobile"],
+  };
+  api.read.mockImplementation(async (name: string) => {
+    if (name === "application.runtime.tableColumns.read")
+      return selfServiceColumns;
+    if (name === "hr.onboarding.list") return { ...list, registration };
+    throw new Error(name);
+  });
+  const candidate = { name: "陈晓岚", mobile: "13800000021" };
+  const education = { school: "示例大学" };
+  api.execute.mockImplementation(async (name: string) => {
+    if (name === "hr.resume.recognize")
+      return {
+        status: "succeeded",
+        data: {
+          items: [
+            {
+              group: "personal",
+              values: { name: candidate.name },
+              evidence: candidate.name,
+            },
+            {
+              group: "education",
+              values: education,
+              evidence: education.school,
+            },
+          ],
+          contacts: { mobile: candidate.mobile },
+        },
+      };
+    if (name === "hr.directory.options")
+      return {
+        status: "succeeded",
+        data: { items: [{ id: 18, code: "D18", label: "制造部" }] },
+      };
+    if (name !== "hr.onboarding.create") throw new Error(name);
+    return {
+      status: "succeeded",
+      data: {
+        id: "new-hire",
+        revision: 1,
+        supplementExpiresAt: "2027-01-02T08:00:00Z",
+      },
+    };
+  });
+  mount("/hr");
+  await user.click(await screen.findByRole("button", { name: "新建入职" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const file = new File(["%PDF-1.4"], "简历.pdf", { type: "application/pdf" });
+  const resume = { name: file.name, content: btoa("%PDF-1.4") };
+  const actions = () =>
+    api.execute.mock.calls.filter(([name]) => name !== "hr.directory.options");
+  expect(actions()).toHaveLength(0);
+  await user.upload(dialog.getByLabelText("上传简历"), file);
+  const nameField = await dialog.findByDisplayValue(candidate.name);
+  expect(nameField).toBeVisible();
+  expect(dialog.getByDisplayValue(candidate.mobile)).toBeVisible();
+  expect(actions().map(([name, , input]) => [name, input])).toEqual([
+    ["hr.resume.recognize", resume],
+  ]);
+  const create = dialog.getByRole("button", { name: "创建入职" });
+  expect(create).toBeDisabled();
+  await user.clear(nameField);
+  await user.type(nameField, "陈晓蓝");
+  await user.click(dialog.getByRole("combobox", { name: "入职部门" }));
+  await user.click(await screen.findByRole("option", { name: "制造部 · D18" }));
+  expect(actions()).toHaveLength(1);
+  expect(create).toBeEnabled();
+  await user.click(create);
+  const qr = await screen.findByRole("img", { name: "入职资料补充二维码" });
+  expect(qr).toBeVisible();
+  expect(qr.getAttribute("src")).toMatch(/^data:image\/svg\+xml,/);
+  expect(actions()).toHaveLength(2);
+  const [action, , input, requestId] = actions()[1];
+  expect(action).toBe("hr.onboarding.create");
+  expect(input).toEqual({
+    profile: {
+      name: "陈晓蓝",
+      mobile: candidate.mobile,
+      departmentId: 18,
+      education: [education],
+    },
+    resume,
+    supplementToken: expect.stringMatching(/^[0-9a-f]{64}$/),
+  });
+  expect(requestId).toEqual(expect.any(String));
+  for (const call of actions())
+    expect(call[5]).toMatchObject({
+      applicationId: "hr",
+      pageId: "hr.workspace",
+    });
+});
 it("maps confirmation and committed revision into distinct Runtime calls", async () => {
   const user = userEvent.setup();
   api.permissions.push("hr.onboarding.get", "hr.onboarding.confirm");
@@ -324,6 +436,62 @@ const staff = {
   changes: [],
 };
 
+it("completes an imported employee with a missing main department through the Runtime action", async () => {
+  const user = userEvent.setup();
+  api.permissions = [
+    "hr.employee.get",
+    "hr.employee.import",
+    "hr.employee.complete",
+    "hr.directory.options",
+  ];
+  const record = {
+    ...staff,
+    status: "active",
+    actualDate: "",
+    onboardingId: "",
+    department: "",
+    assignment: { job: "技术员", supervisorId: 45, employment: "全职" },
+  };
+  api.read.mockResolvedValue(record);
+  api.execute.mockImplementation(async (name: string) => {
+    if (name === "hr.directory.options")
+      return {
+        status: "succeeded",
+        data: { items: [{ id: 18, code: "D18", label: "制造部" }] },
+      };
+    if (name !== "hr.employee.complete") throw new Error(name);
+    return {
+      status: "succeeded",
+      data: { id: record.id, revision: record.revision + 1 },
+    };
+  });
+  mount("/hr/staff/" + record.id);
+  await user.click(await screen.findByRole("button", { name: "补齐员工资料" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("实际入职日"), {
+    target: { value: "2024-07-01" },
+  });
+  await user.click(dialog.getByRole("combobox", { name: "所在部门" }));
+  await user.click(await screen.findByRole("option", { name: "制造部 · D18" }));
+  await user.click(dialog.getByRole("button", { name: "保存资料" }));
+  const writes = () =>
+    api.execute.mock.calls.filter(([name]) => name === "hr.employee.complete");
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  const [, version, input, operation, , invocation] = writes()[0];
+  expect(version).toBe("1.0.0");
+  expect(input).toEqual({
+    id: record.id,
+    revision: record.revision,
+    actualDate: "2024-07-01",
+    assignment: { departmentId: 18 },
+  });
+  expect(operation).toEqual(expect.any(String));
+  expect(invocation).toMatchObject({
+    applicationId: "hr",
+    pageId: "hr.staffDetail",
+  });
+});
+
 it("opens a personnel case by employee ID and submits an early confirmation draft without reading the original dossier", async () => {
   const user = userEvent.setup();
   api.permissions = [
@@ -407,6 +575,7 @@ it("requires HR to confirm a due departure and downloads only the applied record
     id: "leave-1",
     revision: 7,
     kind: "departure",
+    settlementStage: "approved",
     status: "ready",
     effectiveDate: staff.today,
     before: { job: staff.job },
@@ -437,12 +606,16 @@ it("requires HR to confirm a due departure and downloads only the applied record
     };
   });
   mount("/hr/staff/27");
-  await user.click(await screen.findByRole("button", { name: "确认生效" }));
+  await user.click(await screen.findByRole("button", { name: "确认离职" }));
   expect(screen.queryByText("离职证明草稿")).not.toBeInTheDocument();
   expect(api.execute).not.toHaveBeenCalled();
   const confirm = within(await screen.findByRole("dialog"));
-  expect(confirm.getByText(/登记结果不会更改/)).toBeVisible();
-  await user.click(confirm.getByRole("button", { name: "确认生效" }));
+  expect(confirm.getByText(/企微成员将保留/)).toBeVisible();
+  expect(confirm.getByText(/登录及权限回收由账号管理员/)).toBeVisible();
+  expect(confirm.queryByRole("checkbox")).toBeNull();
+  await user.click(
+    confirm.getByRole("button", { name: "确认离职，企微待处理" }),
+  );
   await user.click(await screen.findByRole("button", { name: "离职证明草稿" }));
   const [action, , input, requestId] = api.execute.mock.calls[0];
   expect(action).toBe("hr.lifecycle.apply");
@@ -487,6 +660,281 @@ const dashboard = {
   late: 0,
   pending: 0,
 };
+it("loads each departure stage on demand and opens the selected case with the original member token", async () => {
+  const user = userEvent.setup();
+  api.permissions = [
+    "hr.employee.get",
+    "hr.employee.list",
+    "hr.lifecycle.apply",
+    "hr.departure.remove",
+  ];
+  const wecom = {
+    target: "a".repeat(64),
+    member: "E***7",
+    company: "A Corp",
+    state: "pending",
+    issue: "",
+    code: 0,
+    at: "",
+  };
+  const item = {
+    ...register.items[0],
+    id: "leave-1",
+    changeId: "leave-1",
+    employeeId: staff.id,
+    name: staff.name,
+    kind: "departure",
+    effectiveDate: staff.today,
+    lastWorkingDay: "2026-12-25",
+    step: "ready",
+    settlementStage: "approved",
+    wecomState: "pending",
+    openTasks: 1,
+  };
+  const change = {
+    id: item.id,
+    revision: 7,
+    kind: item.kind,
+    effectiveDate: item.effectiveDate,
+    settlementStage: item.settlementStage,
+    status: item.step,
+    before: { job: staff.job },
+    after: { job: staff.job },
+    details: { lastWorkingDay: item.lastWorkingDay },
+    tasks: { wecom: {} },
+    approval: {},
+    wecom,
+  };
+  api.read.mockImplementation(async (name: string) => {
+    if (name === "application.runtime.tableColumns.read")
+      return selfServiceColumns;
+    if (name === "hr.employee.list") return { ...register, items: [item] };
+    if (name === "hr.employee.get")
+      return { ...staff, focusedChangeId: item.id, changes: [change] };
+    throw new Error(name);
+  });
+  api.execute.mockResolvedValue({
+    status: "succeeded",
+    data: { id: item.id, revision: 8 },
+  });
+  mount("/hr/departure");
+  const views = () =>
+    api.read.mock.calls
+      .filter(([name]) => name === "hr.employee.list")
+      .map(([, payload]) => payload.view);
+  expect(await screen.findByRole("tab", { name: "离职申请" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await waitFor(() => expect(views()).toEqual(["departure"]));
+  await user.click(screen.getByRole("tab", { name: "离职结算" }));
+  await waitFor(() =>
+    expect(views()).toEqual(["departure", "departureSettlement"]),
+  );
+  await user.click(screen.getByRole("tab", { name: "确认离职" }));
+  await waitFor(() =>
+    expect(views()).toEqual([
+      "departure",
+      "departureSettlement",
+      "departureConfirm",
+    ]),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: i18n.t("admin:fields.actions") }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: i18n.t("hr:roster.review") }),
+  );
+  await user.click(await screen.findByRole("button", { name: "确认离职" }));
+  expect(
+    api.read.mock.calls.find(([name]) => name === "hr.employee.get")?.[1],
+  ).toEqual({ id: staff.id, changeId: item.id });
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.click(dialog.getByRole("checkbox"));
+  await user.click(
+    dialog.getByRole("button", { name: "确认离职并移除企微成员" }),
+  );
+  await waitFor(() => expect(api.execute).toHaveBeenCalledTimes(1));
+  const [action, , input, , , invocation] = api.execute.mock.calls[0];
+  expect(action).toBe("hr.lifecycle.apply");
+  expect(input).toEqual({
+    id: item.id,
+    revision: 7,
+    wecomTarget: wecom.target,
+    mailboxChecked: true,
+  });
+  expect(invocation).toMatchObject({
+    applicationId: "hr",
+    pageId: "hr.departureDetail",
+  });
+});
+it("follows a dashboard exception to a departed employee and records a payment without member access", async () => {
+  const user = userEvent.setup();
+  api.permissions = [
+    "hr.employee.list",
+    "hr.employee.get",
+    "hr.settlement.get",
+    "hr.settlement.pay",
+  ];
+  const change = {
+    id: "case-payment",
+    revision: 8,
+    kind: "departure",
+    effectiveDate: staff.today,
+    settlementStage: "approved",
+    status: "applied",
+    before: { job: staff.job },
+    after: {},
+    details: {},
+    tasks: { wecom: {} },
+    approval: {},
+    wecom: {
+      target: "",
+      member: "",
+      company: "",
+      state: "unknown",
+      issue: "uncertain",
+      code: 0,
+      at: "",
+    },
+  };
+  const item = {
+    ...register.items[0],
+    id: change.id,
+    changeId: change.id,
+    employeeId: staff.id,
+    kind: change.kind,
+    step: change.status,
+    effectiveDate: change.effectiveDate,
+    settlementStage: change.settlementStage,
+    wecomState: change.wecom.state,
+    openTasks: 1,
+  };
+  api.read.mockImplementation(async (name: string, payload) => {
+    if (name === "application.runtime.tableColumns.read")
+      return selfServiceColumns;
+    if (name === "hr.employee.list") {
+      if (payload.view === "departureExceptions")
+        return { ...register, items: [item] };
+      if (
+        payload.view === "departureDue" ||
+        payload.view === "departureWaiting"
+      )
+        return { ...register, items: [], total: 0 };
+      return dashboard;
+    }
+    if (name === "hr.employee.get")
+      return {
+        ...staff,
+        status: "departed",
+        focusedChangeId: change.id,
+        changes: [change],
+      };
+    throw new Error(name);
+  });
+  api.execute.mockImplementation(async (name: string) => {
+    if (name === "hr.settlement.get")
+      return {
+        status: "succeeded",
+        data: {
+          id: change.id,
+          revision: 3,
+          own: false,
+          stage: "approved",
+          canEdit: false,
+          canPay: true,
+          start: "2026-12-10",
+          cutoff: "2026-12-25",
+          days: "10",
+          minutes: "",
+          fullDays: "",
+          differenceReason: "",
+          attendance: "A",
+          note: "",
+          lines: [
+            {
+              kind: "earning",
+              name: "工资",
+              period: "12",
+              quantity: "10",
+              unitPrice: "150",
+              amount: "1500.00",
+              source: "A",
+            },
+          ],
+          gross: "1500.00",
+          deduction: "0.00",
+          net: "1500.00",
+          paid: "0.00",
+          due: "1500.00",
+          basis: "B",
+          trial: "1500.00",
+          reviewNote: "",
+          salaries: [
+            {
+              payer: "A",
+              basis: "daily",
+              day: "2026-12-10",
+              plan: "A",
+              standard: "150.00",
+            },
+          ],
+          history: [],
+          payments: [],
+          adjustments: [],
+        },
+      };
+    if (name === "hr.settlement.pay")
+      return { status: "succeeded", data: { id: change.id, revision: 4 } };
+    throw new Error(name);
+  });
+  mount("/hr/dashboard");
+  for (const [label, view] of [
+    ["待复核结算", "departureWaiting"],
+    ["到期待确认", "departureDue"],
+    ["企微移除异常", "departureExceptions"],
+  ]) {
+    await user.click(await screen.findByRole("tab", { name: label }));
+    await waitFor(() =>
+      expect(
+        api.read.mock.calls
+          .filter(([name]) => name === "hr.employee.list")
+          .at(-1)?.[1],
+      ).toMatchObject({ view }),
+    );
+  }
+  await user.click(
+    await screen.findByRole("button", { name: i18n.t("admin:fields.actions") }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: i18n.t("hr:roster.review") }),
+  );
+  await user.click(await screen.findByRole("button", { name: "查看结算单" }));
+  await user.click(await screen.findByRole("button", { name: "登记实际付款" }));
+  fireEvent.change(screen.getByLabelText("实际支付日"), {
+    target: { value: staff.today },
+  });
+  await user.type(screen.getByLabelText("金额（元）"), "1500.00");
+  await user.type(screen.getByLabelText("付款凭证"), "B01");
+  await user.click(screen.getByRole("button", { name: "登记实际付款" }));
+  await waitFor(() =>
+    expect(
+      api.execute.mock.calls.map(([name, , payload]) => [name, payload]),
+    ).toEqual([
+      ["hr.settlement.get", { id: change.id }],
+      [
+        "hr.settlement.pay",
+        {
+          id: change.id,
+          revision: 3,
+          amount: "1500.00",
+          day: staff.today,
+          reference: "B01",
+        },
+      ],
+    ]),
+  );
+});
 it("links the HR dashboard to the register without exposing ungranted import, export or detail actions", async () => {
   const user = userEvent.setup();
   api.permissions = ["hr.employee.list"];

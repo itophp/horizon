@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ApprovalDatePicker } from "./date-picker";
 import { Reference } from "./references";
 import { replaceAt, type Field, type Rule, type Predicate } from "./design";
 
@@ -13,6 +14,7 @@ const operators: Record<string, string[]> = {
   number: compare,
   money: compare,
   date: compare,
+  datetime: compare,
   text: ["eq", "ne", "contains", "excludes"],
   textarea: ["eq", "ne", "contains", "excludes"],
   single: ["eq", "ne", "in", "notIn"],
@@ -32,7 +34,8 @@ const directory = {
 } as const;
 
 function operatorPath(field: Field | undefined, op: string) {
-  return field?.type === "date" && ["gt", "gte", "lt", "lte"].includes(op)
+  return (field?.type === "date" || field?.type === "datetime") &&
+    ["gt", "gte", "lt", "lte"].includes(op)
     ? `rule.dateOps.${op}`
     : `rule.ops.${op}`;
 }
@@ -67,11 +70,14 @@ export function ConditionSummary({
       return t("rule.stale");
     const pieces = [field.label || t("fieldName"), operator];
     if (!["empty", "filled"].includes(p.op)) {
-      const values = p.values?.map((v) =>
-        ["multi", "single"].includes(field.type)
-          ? (field.options?.find((o) => o.key === v)?.label ?? t("rule.stale"))
-          : v,
-      );
+      const values = p.values?.map((v) => {
+        if (field.type === "datetime") return v.replace("T", " ");
+        if (field.type === "multi" || field.type === "single")
+          return (
+            field.options?.find((o) => o.key === v)?.label ?? t("rule.stale")
+          );
+        return v;
+      });
       pieces.push(values?.join(", ") || t("rule.completeRule"));
     }
     return pieces.join(" ");
@@ -114,6 +120,12 @@ function Criterion({
         : []
       : ["in", "notIn"];
   const values = item.values ?? [];
+  function setOperand(index: number, value?: string) {
+    const next =
+      item.op === "between" ? [values[0] ?? "", values[1] ?? ""] : [""];
+    next[index] = value ?? "";
+    change({ ...item, values: next });
+  }
   const ids = item.ids ?? [];
   const sources = [
     ...Object.keys(directory).map((value) => ({
@@ -257,29 +269,39 @@ function Criterion({
                 )}
               </div>
             ) : (
-              Array.from({ length: item.op === "between" ? 2 : 1 }, (_, i) => (
-                <Input
-                  key={i}
-                  className="min-w-28 flex-1"
-                  aria-label={t(i ? "rule.upper" : "rule.value")}
-                  placeholder={t(i ? "rule.upper" : "rule.value")}
-                  type={field.type === "date" ? "date" : "text"}
-                  inputMode={
-                    ["money", "number"].includes(field.type)
-                      ? "decimal"
-                      : undefined
-                  }
-                  value={values[i] ?? ""}
-                  onChange={(e) => {
-                    const next =
-                      item.op === "between"
-                        ? [values[0] ?? "", values[1] ?? ""]
-                        : [""];
-                    next[i] = e.target.value;
-                    change({ ...item, values: next });
-                  }}
-                />
-              ))
+              Array.from({ length: item.op === "between" ? 2 : 1 }, (_, i) => {
+                const label = t(i ? "rule.upper" : "rule.value");
+                return field.type === "datetime" ? (
+                  <fieldset
+                    key={i}
+                    className="min-w-40 flex-1"
+                    disabled={disabled}
+                  >
+                    <ApprovalDatePicker
+                      type="datetime"
+                      label={label}
+                      hint={label}
+                      value={values[i]}
+                      onChange={(value) => setOperand(i, value)}
+                    />
+                  </fieldset>
+                ) : (
+                  <Input
+                    key={i}
+                    className="min-w-28 flex-1"
+                    aria-label={label}
+                    placeholder={label}
+                    type={field.type === "date" ? "date" : "text"}
+                    inputMode={
+                      ["money", "number"].includes(field.type)
+                        ? "decimal"
+                        : undefined
+                    }
+                    value={values[i] ?? ""}
+                    onChange={(e) => setOperand(i, e.target.value)}
+                  />
+                );
+              })
             ))
           )}
         </div>

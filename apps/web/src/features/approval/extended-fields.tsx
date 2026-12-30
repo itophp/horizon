@@ -1,6 +1,6 @@
 import { formatDate } from "@/lib/format";
 import { useTranslation } from "react-i18next";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -36,7 +36,15 @@ export const isExtended = (type: string) =>
     "location",
     "tips",
     "bank",
+    "punch",
+    "shift",
   ].includes(type);
+
+function inputLabel(type: Field["type"], key: string) {
+  if (type === "punch" && key === "time") return "control.punchTime";
+  if (type === "shift" && key === "date") return "control.shiftDate";
+  return "control." + key;
+}
 function Instructions({ field }: { field: Field }) {
   return (
     <p className="whitespace-pre-wrap">
@@ -80,15 +88,16 @@ export function ExtendedInput(
     update(Object.keys(data).length ? data : undefined);
   }
   function input(k: string, type = "text", data = v, save = change) {
+    const label = t(inputLabel(f.type, k));
     if (type === "date" || type === "datetime")
       return (
         <div
           className="grid min-w-0 content-start gap-1 text-sm font-medium"
           key={k}
         >
-          {t("control." + k)}
+          {label}
           <ApprovalDatePicker
-            label={t("control." + k)}
+            label={label}
             type={type}
             value={data[k]}
             onChange={(next) => save({ [k]: next })}
@@ -97,7 +106,7 @@ export function ExtendedInput(
       );
     return (
       <Label className="grid content-start gap-1" key={k}>
-        {t("control." + k)}
+        {label}
         <Input
           type={type}
           value={String(data[k] ?? "")}
@@ -120,6 +129,35 @@ export function ExtendedInput(
   }
   return (
     <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+      {(f.type === "punch" || f.type === "shift") && f.hint && (
+        <p className="col-span-full text-sm text-muted-foreground">{f.hint}</p>
+      )}
+      {f.type === "punch" && (
+        <>
+          {input("time", "datetime")}
+          <Label className="grid content-start gap-1">
+            {t("control.direction")}
+            <ChoiceSelect
+              aria-label={t("control.direction")}
+              value={typeof v.direction === "string" ? v.direction : null}
+              options={[
+                { value: "in", label: t("control.clockIn") },
+                { value: "out", label: t("control.clockOut") },
+              ]}
+              onChange={(direction) => change({ direction })}
+            />
+          </Label>
+          {input("reason")}
+        </>
+      )}
+      {f.type === "shift" && (
+        <>
+          {input("date", "date")}
+          {input("from")}
+          {input("to")}
+          {input("reason")}
+        </>
+      )}
       {f.type === "location" &&
         locationNames.map((k) =>
           input(k, "text", v, (d) =>
@@ -254,7 +292,10 @@ export function ExtendedInput(
           variant="ghost"
           onClick={() => update(undefined)}
         >
-          {t("rule.clear")}
+          <X />
+          {f.type === "punch" || f.type === "shift"
+            ? t("control.clear", { label: f.label })
+            : t("rule.clear")}
         </Button>
       )}
     </div>
@@ -272,9 +313,38 @@ export function ExtendedValue(props: ControlProps) {
   const line = (key: string, text: unknown) =>
     text == null || text === "" ? null : (
       <div key={key} className="flex flex-wrap gap-2">
-        <span className="text-muted-foreground">{t("control." + key)}</span>
+        <span className="text-muted-foreground">
+          {t(inputLabel(f.type, key))}
+        </span>
         {String(text)}
       </div>
+    );
+  if (f.type === "punch")
+    return (
+      <>
+        {line(
+          "time",
+          typeof v.time === "string" ? v.time.replace("T", " ") : undefined,
+        )}
+        {line(
+          "direction",
+          v.direction === "in"
+            ? t("control.clockIn")
+            : v.direction === "out"
+              ? t("control.clockOut")
+              : undefined,
+        )}
+        {line("reason", v.reason)}
+      </>
+    );
+  if (f.type === "shift")
+    return (
+      <>
+        {line("date", v.date)}
+        {line("from", v.from)}
+        {line("to", v.to)}
+        {line("reason", v.reason)}
+      </>
     );
   if (f.type === "bank") {
     const number = String(v.accountNumber ?? "");

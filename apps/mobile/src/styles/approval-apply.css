@@ -1,0 +1,687 @@
+/* Empty groups, missing assignments and unavailable templates retain their
+   distinct, localized explanations from the approval components. */
+[data-layout-id="available-cards-layout"] > div > p[role="status"],
+[data-layout-id="available-cards-layout"] > p[role="alert"],
+[data-layout-id="approval-application-form-layout"] > p[role="alert"] {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 18px;
+  min-height: 36dvh;
+  padding: 24px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--foreground);
+
+  &::before {
+    content: "";
+    width: 30px;
+    height: 36px;
+    color: var(--muted-foreground);
+    border: 2px solid;
+    border-radius: 7px;
+    background:
+      linear-gradient(currentColor 0 0) 6px 9px / 14px 2px no-repeat,
+      linear-gradient(currentColor 0 0) 6px 15px / 14px 2px no-repeat,
+      linear-gradient(currentColor 0 0) 6px 21px / 9px 2px no-repeat;
+  }
+}
+
+/* Keep template search and grouping in the Runtime component and its URL. */
+[data-layout-id="available-cards-layout"] {
+  & > div > div:has([data-slot="toggle-group"]) {
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  & [data-slot="toggle-group"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    border-radius: 0;
+    gap: 6px;
+  }
+
+  & [data-slot="toggle-group-item"] {
+    height: auto;
+    min-height: 44px;
+    padding-inline: 16px;
+    border-radius: 999px;
+    background: var(--muted);
+    outline-offset: -3px;
+  }
+
+  & [data-slot="toggle-group-item"][aria-pressed="true"] {
+    color: var(--background);
+    background: var(--foreground);
+  }
+
+  & div:has(> input[type="search"]) {
+    width: 100%;
+  }
+
+  & input[type="search"] {
+    min-height: 46px;
+    border-radius: 14px;
+    background: var(--muted);
+    border-color: transparent;
+  }
+
+  & section > h2 {
+    font-size: 0.875rem;
+    margin-block-end: 4px;
+  }
+
+  & section > .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  & section button {
+    min-height: 60px;
+    padding: 10px 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  & section button + button {
+    border-block-start: 1px solid var(--border);
+  }
+
+  & section button > [aria-hidden] {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  & section button::after {
+    content: "";
+    flex: none;
+    margin-inline-start: auto;
+    margin-inline-end: 4px;
+    width: 8px;
+    height: 8px;
+    rotate: 45deg;
+    border-block-start: 1.5px solid var(--muted-foreground);
+    border-inline-end: 1.5px solid var(--muted-foreground);
+  }
+
+  & section button:active {
+    background: var(--muted);
+  }
+}
+
+/* Keep the last group above the glass action bar, including the safe area. */
+.approval-stack[data-page="approval.apply"] {
+  --form-card: var(--paper);
+  --form-line: color-mix(in srgb, var(--soft-ink) 16%, transparent);
+  --form-pad: 16px;
+  --action-bottom: calc(12px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse 85% 245px at 10% -60px, #76baff30, transparent),
+    color-mix(in srgb, var(--surface) 78%, var(--paper));
+}
+.dark .approval-stack[data-page="approval.apply"] {
+  --form-card: #202125;
+  background:
+    radial-gradient(ellipse 100% 192px at 12% -76px, #4d90de36, transparent),
+    #101114;
+}
+.approval-stack[data-page="approval.apply"] .workspace-tab:not([hidden]) {
+  padding: 4px var(--mobile-gutter) calc(94px + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(94px + env(safe-area-inset-bottom));
+  animation: none;
+}
+.approval-stack [data-layout-id="approval.apply-root"] {
+  gap: 0 !important;
+}
+.approval-stack
+  [data-layout-id="approval.apply-root"]
+  [data-layout-id="header"] {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: var(--mobile-gutter);
+  z-index: 3;
+}
+.approval-stack
+  [data-layout-id="approval.apply-root"]
+  [data-layout-id="mine-layout"]
+  button {
+  border: 0;
+  background: none;
+  padding: 0 3px;
+  color: var(--mobile-accent);
+  font-size: 15px;
+  box-shadow: none;
+  gap: 5px;
+}
+[data-layout-id="approval-application-form-layout"] {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.5;
+
+  & > div {
+    padding-bottom: 0;
+  }
+  & .sm\:grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & :is(fieldset, label, .grid > *, [data-slot="input-group"]) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  & :is(input, textarea, button) {
+    font-size: 16px;
+    scroll-margin-block: 12px;
+  }
+  &
+    :is(
+      button:not([role="checkbox"], [role="radio"], [role="switch"]),
+      label:has(> [role="checkbox"])
+    ) {
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+  }
+  & :is(fieldset, section) h3 {
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  & [data-slot="select-trigger"] {
+    max-width: 100%;
+    width: 100%;
+    box-shadow: none;
+    border-radius: 12px;
+  }
+  & [data-slot="select-value"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & textarea {
+    min-height: 94px;
+    resize: none;
+    line-height: 1.55;
+    padding: 12px;
+    border-radius: 14px;
+    font-weight: 400;
+  }
+  & [role="alert"] {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  & > div > fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: center;
+    column-gap: 10px;
+  }
+  & > div > fieldset > * {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  & > div > fieldset > p[role="alert"] {
+    padding-block: 12px;
+  }
+  & > div > fieldset > div,
+  & > div > div[role="status"] {
+    padding: var(--form-pad);
+    border: 0;
+    border-radius: 20px;
+    background: var(--form-card);
+    min-width: 0;
+  }
+
+  /* The title and brief share the first row. Opening the brief expands
+     in place above the data, with no second copy of the editable values. */
+  & > div > fieldset > div:has(> .mobile-brief) {
+    grid-area: 1/2;
+    justify-self: end;
+    background: transparent;
+    padding: 0;
+    margin: 0 0 14px;
+  }
+  & > div > fieldset > div:has(> .mobile-brief[data-open]) {
+    grid-area: auto / 1 / auto / -1;
+    justify-self: stretch;
+    padding: 0 var(--form-pad) 16px;
+    background: var(--form-card);
+  }
+  & .mobile-brief:not([data-open]) {
+    margin: 0;
+  }
+  & .mobile-brief:not([data-open]) ~ * {
+    display: none;
+  }
+  & .mobile-brief [data-slot="collapsible-trigger"] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+    min-height: 44px;
+    cursor: pointer;
+    color: var(--mobile-accent);
+    font-weight: 550;
+    font-size: 15px;
+  }
+  & .mobile-brief [data-slot="collapsible-trigger"] svg {
+    width: 17px;
+  }
+  & .mobile-brief [data-slot="collapsible-trigger"] svg:last-child {
+    width: 14px;
+  }
+  & .mobile-brief[data-open] [data-slot="collapsible-trigger"] svg:last-child {
+    rotate: 180deg;
+  }
+  & .mobile-brief label {
+    font-size: 15px;
+    margin-top: 5px;
+  }
+  & .mobile-brief + button {
+    width: 100%;
+    border-radius: 99px;
+    font-size: 15px;
+  }
+  & > div > fieldset > div:has(> .grid > div > h2),
+  & > div > fieldset > div > .grid:has(> div > h2) {
+    display: contents;
+  }
+  & > div > fieldset > div > .grid:has(> div > h2) > div:has(> h2) {
+    grid-area: 1/1;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    margin: 0 0 14px;
+  }
+  &
+    > div
+    > fieldset:not(:has(.mobile-brief:not([data-open])))
+    > div
+    > .grid
+    > div:has(> h2) {
+    grid-column: 1/-1;
+  }
+  & .grid > div:has(> h2) > p {
+    display: none;
+  }
+  & h2 {
+    font-size: 26px;
+    font-weight: 680;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+  }
+  & > div > fieldset > div > .grid:has(> div > h2) > div:not(:has(h2)) {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 6px var(--form-pad);
+    min-height: 60px;
+    margin: 0 0 14px;
+    background: var(--form-card);
+    border-radius: 18px;
+    & > p:first-child {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 500;
+    }
+    & > p[role="alert"] {
+      width: 100%;
+    }
+    & output {
+      flex: 1;
+      text-align: end;
+      color: var(--soft-ink);
+      font-weight: 400;
+    }
+    & > div {
+      gap: 0;
+    }
+    & button:first-child {
+      color: var(--mobile-accent);
+      padding: 0;
+      justify-content: flex-end;
+      background: transparent;
+      box-shadow: none;
+      border: 0;
+    }
+    & button:first-child > span {
+      overflow-wrap: anywhere;
+      white-space: normal;
+      text-align: end;
+    }
+    & button + button {
+      margin-inline-end: -12px;
+      color: var(--soft-ink);
+      padding: 0;
+    }
+  }
+  & > div > fieldset > div > [data-slot="select-trigger"] {
+    grid-column: 1/-1;
+    margin: 0 0 14px;
+    padding-inline: var(--form-pad);
+    border: 0;
+    border-radius: 18px;
+    min-height: 54px;
+    background: var(--form-card);
+  }
+  /* Group simple fields as inset rows. Repeating and structured fields
+     retain their labels and can grow vertically as new lines are added. */
+  & .mobile-answer-fields {
+    grid-column: 1/-1;
+    min-width: 0;
+    margin: 0;
+  }
+  & .mobile-answer-fields > .grid {
+    grid-column: 1/-1;
+    gap: 0;
+    background: var(--form-card);
+    border-radius: 20px;
+    padding-inline: var(--form-pad);
+    margin: 0;
+    &:empty {
+      display: none;
+    }
+    & > * {
+      margin: 0;
+      min-height: 60px;
+      padding-block: 9px;
+      align-content: center;
+    }
+    & > * + * {
+      border-top: 1px solid var(--form-line);
+    }
+    &
+      > :is(label, div):has(
+        > input,
+        > .mobile-date,
+        > [data-slot="select-trigger"]
+      ),
+    & label:has(> .mobile-attachment) {
+      display: grid;
+      grid-template-columns: fit-content(45%) minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      padding-block: 6px;
+      min-height: 60px;
+    }
+    & .grid:has(> .mobile-date) {
+      padding-block: 6px;
+    }
+    & > :is(label, div, section) > span:first-child,
+    & label > span:first-child,
+    & > fieldset > legend > span {
+      font-size: 16px;
+      line-height: 1.45;
+      font-weight: 500;
+    }
+    & span > .text-destructive[aria-hidden] {
+      display: inline-block;
+      vertical-align: middle;
+      font-size: 0;
+    }
+    & span > .text-destructive[aria-hidden]::before {
+      content: "*";
+      font-size: 16px;
+      line-height: 1.1;
+    }
+    & > label:has(> input) > input {
+      padding: 0;
+      min-height: 46px;
+      border: 0;
+      box-shadow: none;
+      background: none;
+      text-align: end;
+      font-weight: 400;
+    }
+    & > label:has(> input):focus-within {
+      box-shadow: inset 0 -2px var(--mobile-accent);
+    }
+    & > div > [data-slot="select-trigger"] {
+      justify-content: flex-end;
+      border: 0;
+      background: none;
+      padding: 0;
+      color: var(--mobile-accent);
+    }
+    & > label:has(> textarea) {
+      padding-block: 14px;
+      display: grid;
+    }
+    & > label > textarea {
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      background: none;
+      min-height: 82px;
+    }
+    & > div:has(> label > .mobile-attachment) {
+      padding-block: 0;
+    }
+    & input:not([type="file"]) {
+      min-height: 44px;
+    }
+    & .text-xs {
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    & button:has(.lucide-trash-2) {
+      margin-inline-start: auto;
+    }
+  }
+  & .mobile-attachment {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    color: var(--mobile-accent);
+    font-size: 16px;
+    min-height: 46px;
+  }
+  & .mobile-attachment span {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    justify-content: flex-end;
+    text-align: end;
+  }
+  & .mobile-attachment svg {
+    width: 18px;
+    flex: none;
+  }
+  & .mobile-attachment input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  & .mobile-attachment:has(:disabled) {
+    opacity: 0.5;
+  }
+  & .mobile-attachment:focus-within {
+    outline: 2px solid var(--mobile-accent);
+    border-radius: 10px;
+  }
+
+  & > div > fieldset > div > div:has(> section[aria-busy]) {
+    grid-column: 1/-1;
+    margin: 24px 0 8px;
+    & > section {
+      border: none;
+      padding: 0;
+      font-size: 16px;
+    }
+    & > section > div:first-child {
+      margin-bottom: 12px;
+    }
+    & > section > ol,
+    & > section:not([aria-busy]) {
+      background: var(--form-card);
+      padding: 18px var(--form-pad);
+      border-radius: 20px;
+    }
+    & > section > ol > li {
+      padding-inline-start: 20px;
+      padding-bottom: 17px;
+      margin-inline-start: 6px;
+      border-color: var(--form-line);
+    }
+    & > section > ol > li:last-child {
+      border: 0;
+      padding-bottom: 0;
+    }
+    & > section > ol > li > span[aria-hidden] {
+      top: 7px;
+      width: 10px;
+      height: 10px;
+      left: -5px;
+      background: var(--mobile-accent);
+      box-shadow: 0 0 0 4px
+        color-mix(in srgb, var(--mobile-accent) 12%, var(--form-card));
+    }
+    & > section > ol > li > div:first-of-type {
+      gap: 5px 9px;
+    }
+    & > section > ol > li > div:first-of-type > span:first-child {
+      font-size: 16px;
+      font-weight: 620;
+    }
+    & .text-xs {
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    & > section > ol > li > div > .rounded-md {
+      border-radius: 7px;
+    }
+    & .mobile-directory-row button {
+      padding-inline: 0;
+    }
+    & > section > ol > li > fieldset > div {
+      gap: 5px;
+    }
+    & > section > ol > li > fieldset {
+      margin: 0;
+    }
+    & > section > ol > li > div:has(+ fieldset) {
+      margin-bottom: 4px;
+    }
+    & > section > ol > li:has(> p + span) {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    & > section > ol > li > p:first-of-type {
+      margin: 0;
+    }
+    & > section:not([aria-busy]) {
+      padding-top: 10px;
+    }
+    & > section:not([aria-busy]) > div:first-child button {
+      color: var(--mobile-accent);
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      padding-inline: 0;
+      font-size: 15px;
+    }
+  }
+  & .mobile-submit-bar {
+    position: absolute;
+    z-index: 5;
+    inset: auto var(--mobile-gutter) var(--action-bottom);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    border-radius: 32px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--paper) 70%, #9da3b34f);
+    gap: 6px;
+    background: color-mix(in srgb, var(--form-card) 78%, transparent);
+    backdrop-filter: blur(22px) saturate(175%);
+    -webkit-backdrop-filter: blur(22px) saturate(175%);
+    box-shadow:
+      inset 0 1.5px 1px #ffffff52,
+      inset 0 -1px 3px #99b3db3d,
+      0 5px 24px #13244620,
+      0 0 0 0.6px #8196ba40;
+    margin: 0;
+    & > button {
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      min-height: 48px;
+      padding-inline: 10px;
+      font-size: 16px;
+      font-weight: 580;
+      border-radius: 99px;
+    }
+    & > button:last-child {
+      color: white;
+      background: #1665e8;
+      box-shadow: inset 0 1px 1px #ffffff66;
+    }
+    & > button:disabled {
+      opacity: 0.62;
+    }
+    & > button:last-child:disabled {
+      background: color-mix(
+        in srgb,
+        var(--mobile-accent) 17%,
+        var(--form-card)
+      );
+      color: var(--mobile-accent);
+      opacity: 0.82;
+    }
+    & > button:active:not(:disabled) {
+      scale: 0.97;
+    }
+    & > button svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+  & > div > div[role="status"] > button {
+    min-height: 50px;
+    width: 100%;
+    font-size: 16px;
+    border-radius: 99px;
+  }
+}
+.department-sheet [role="tree"] > div {
+  min-width: 0;
+  border-radius: 0;
+}
+.department-sheet [role="tree"] button {
+  min-height: var(--mobile-touch);
+  min-width: var(--mobile-touch);
+}
+.department-sheet [role="tree"] [role="treeitem"] {
+  height: auto;
+  min-height: var(--mobile-row);
+  font-size: var(--mobile-body-size);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.department-sheet [role="treeitem"] > span {
+  font-size: 14px;
+}

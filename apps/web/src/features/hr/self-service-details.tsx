@@ -129,6 +129,12 @@ export function RequestDetails({
           )}
         </div>
       )}
+      {departure && item.lastWorkingDay && (
+        <p>
+          {t("departure.lastWorkingDay")}{" "}
+          <time dateTime={item.lastWorkingDay}>{item.lastWorkingDay}</time>
+        </p>
+      )}
       {departure && item.effectiveDate && (
         <p>
           {t("selfService.proposedDate")}{" "}

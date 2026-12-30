@@ -208,7 +208,7 @@ func (p plan) DigestInput() (map[int64]string, int64, any) {
 func (m mappedContacts) encode(fields []port.Content) []channel.Content {
 	result := make([]channel.Content, 0, len(fields))
 	for _, f := range fields {
-		item := channel.Content{ID: f.ID, Control: controls[f.Kind]}
+		item := channel.Content{ID: f.ID, Control: channel.ControlType(f.Kind)}
 		value := channel.Value{Text: f.Text, Number: f.Number, Money: f.Money}
 		if len(f.Choices) > 0 {
 			value.Selector = &channel.Selector{Type: f.Kind}

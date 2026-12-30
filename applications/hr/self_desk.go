@@ -11,7 +11,7 @@ import (
 
 const serviceBase = `jsonb_build_object(
 	'id',r.id,'employeeId',e.id::text,'employeeNo',e.employee_no,'name',e.assignment->>'name',
-	'job',e.assignment->>'job','department',COALESCE(d.name,''),'revision',r.revision,
+	'job',COALESCE(e.assignment->>'job',''),'department',COALESCE(d.name,''),'revision',r.revision,
 	'kind',r.kind,'status',r.status,'createdAt',r.created_at,'reviewedAt',r.reviewed_at)`
 const serviceJoin = ` JOIN hr_service_requests r ON r.tenant_id=e.tenant_id AND r.employee_id=e.id `
 
@@ -142,6 +142,9 @@ func (p Plugin) decideService(ctx context.Context, tx pgx.Tx, in c.Input) (c.Out
 			// actions and must still preview, submit and confirm the original flow.
 			draft := c.Input{"id": strconv.FormatInt(employeeID, 10), "revision": staffRevision, "kind": "departure",
 				"effectiveDate": details["effectiveDate"], "reason": details["reason"], "type": "主动离职"}
+			if last, ok := details["lastWorkingDay"]; ok {
+				draft["lastWorkingDay"] = last
+			}
 			staff, err := p.staff(ctx, tx, requestName, draft, true)
 			if err != nil {
 				return c.Output{}, err

@@ -62,7 +62,17 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	entries := p.Entries()
 	r.Capabilities(entries)
 	r.Entities(entities())
-	r.Applications(RuntimeApplication())
+	previous := runtimeApplicationV140()
+	previous.PluginVersion = previous.Version
+	menu := personnelMenu("1.4.1")
+	menu.PluginVersion = menu.Version
+	completion := personnelMenu("1.4.2")
+	completion.PluginVersion = completion.Version
+	dashboard := personnelMenu("1.4.3")
+	dashboard.PluginVersion = dashboard.Version
+	departure := personnelWithDeparture("1.5.0")
+	departure.PluginVersion = departure.Version
+	r.Applications(previous, menu, completion, dashboard, departure, RuntimeApplication())
 	var events []string
 	for _, e := range entries {
 		for _, v := range e.Definition.SuccessEvents {

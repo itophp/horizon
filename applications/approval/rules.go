@@ -35,6 +35,23 @@ func (d applyDesign) facts(values map[string]any, applicant, department, org int
 	return f
 }
 
+// Empty/filled predicates on a calculated field must see the same result
+// throughout simulation, draft evaluation and submission. Keep input rows
+// intact: computed table projections only contain row IDs and formula cells.
+func (e *applyEncoding) ruleValues(values map[string]any) map[string]any {
+	if len(e.computed) == 0 {
+		return values
+	}
+	out := make(map[string]any, len(values)+len(e.computed))
+	maps.Copy(out, values)
+	for key, result := range e.computed {
+		if text, ok := result.(string); ok {
+			out[key] = text
+		}
+	}
+	return out
+}
+
 func (p Plugin) validateRules(ctx context.Context, d applyDesign, authority string) error {
 	fields := d.facts(nil, 0, 0, 0).Fields
 	refs := map[string][]int64{}
@@ -142,6 +159,7 @@ func (p Plugin) evaluateEntry() registry.Entry {
 		"templateCc": copies, "additionalCc": copies,
 	})
 	outSchema.Properties["branchName"] = c.Text()
+	outSchema.Properties["computedValues"] = c.ConfidentialField(c.FreeObject())
 	outSchema.Properties["routeIssue"] = c.Text()
 	outSchema.Properties["routeIssueDetail"] = c.Text()
 	outSchema.Properties["ccIssue"] = c.Text()
@@ -178,7 +196,7 @@ func (p Plugin) evaluateEntry() registry.Entry {
 		if _, err = p.applicationFiles(ctx, p.Core.Pool, a, live.VersionID, d, enc.files); err != nil {
 			return c.Output{}, err
 		}
-		f := d.facts(req.Values, a.Account.ID, req.DepartmentID, live.OrganizationID)
+		f := d.facts(enc.ruleValues(req.Values), a.Account.ID, req.DepartmentID, live.OrganizationID)
 		f.ApproverChoices, f.AdditionalCcAccountIDs = req.ApproverChoices, req.AdditionalCcAccountIDs
 		route, err := routing.EvaluateApplication(ctx, p.participantDirectory(p.Core.Pool), f, d.Branches)
 		var issue *c.ValidationIssue
@@ -209,6 +227,9 @@ func (p Plugin) evaluateEntry() registry.Entry {
 			return c.Output{}, err
 		}
 		data := displayRoute(route, names, issue)
+		if len(enc.computed) > 0 {
+			data["computedValues"] = enc.computed
+		}
 		data["requiredKeys"] = d.requirements(f)
 		data["applicantName"] = names[a.Account.ID]
 		if req.SearchCc || req.NodeID != "" {
@@ -286,6 +307,7 @@ func (p Plugin) simulateEntry() registry.Entry {
 		"design": designSchema(), "departmentId": id, "applicantId": id, "values": {Type: "object", AdditionalProperties: true, Confidential: true},
 	}), syncObject(map[string]*c.Schema{"branchId": c.Text(), "indices": arrayOf(c.Int(0, 1<<53-1)), "requiredKeys": arrayOf(c.Text()), "missing": arrayOf(c.Text())}))
 	def.Permission = "approval:design"
+	def.Output.Properties["computedValues"] = c.ConfidentialField(c.FreeObject())
 	return registry.Entry{Definition: def, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
 		if _, err := designer(ctx, "simulate"); err != nil {
 			return c.Output{}, err
@@ -319,7 +341,7 @@ func (p Plugin) simulateEntry() registry.Entry {
 		if _, err = enc.encode(d.Fields, req.Values, "", "values"); err != nil {
 			return c.Output{}, err
 		}
-		f := d.facts(req.Values, req.ApplicantID, req.DepartmentID, req.Design.OrganizationIDs[0])
+		f := d.facts(enc.ruleValues(req.Values), req.ApplicantID, req.DepartmentID, req.Design.OrganizationIDs[0])
 		b, indices, err := routing.Select(d.Branches, f)
 		if err != nil {
 			return c.Output{}, err
@@ -327,10 +349,14 @@ func (p Plugin) simulateEntry() registry.Entry {
 		required := d.requirements(f)
 		missing := []string{}
 		for _, field := range d.Fields {
-			if field.Type != "tips" && (field.Required || slices.Contains(required, field.Key)) && routing.Empty(req.Values[field.Key]) {
+			if field.Type != "tips" && (field.Required || slices.Contains(required, field.Key)) && routing.Empty(f.Values[field.Key]) {
 				missing = append(missing, field.Key)
 			}
 		}
-		return c.Output{Data: map[string]any{"branchId": b.ID, "indices": indices, "requiredKeys": required, "missing": missing}}, nil
+		data := map[string]any{"branchId": b.ID, "indices": indices, "requiredKeys": required, "missing": missing}
+		if len(enc.computed) > 0 {
+			data["computedValues"] = enc.computed
+		}
+		return c.Output{Data: data}, nil
 	}}}
 }

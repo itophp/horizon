@@ -55,6 +55,8 @@ export function LifecycleDialog({
   danger,
   wide,
   children,
+  secondary,
+  blocked,
   close,
   submit,
 }: {
@@ -67,6 +69,8 @@ export function LifecycleDialog({
   danger?: boolean;
   wide?: boolean;
   children?: ReactNode;
+  secondary?: ReactNode;
+  blocked?: boolean;
   close: () => void;
   submit: FormEventHandler<HTMLFormElement>;
 }) {
@@ -91,7 +95,7 @@ export function LifecycleDialog({
         className="grid min-w-0 gap-4"
         noValidate
         onSubmit={(event) => {
-          if (stale || discard || api.busy) event.preventDefault();
+          if (stale || discard || api.busy || blocked) event.preventDefault();
           else submit(event);
         }}
       >
@@ -134,10 +138,11 @@ export function LifecycleDialog({
               <X />
               {t("back")}
             </Button>
+            {secondary}
             <Button
               type="submit"
               variant={danger ? "destructive" : "default"}
-              disabled={!!api.busy || stale}
+              disabled={!!api.busy || stale || blocked}
             >
               {api.busy ? <LoaderCircle className="animate-spin" /> : <Check />}
               {action}

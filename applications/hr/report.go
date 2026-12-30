@@ -38,7 +38,7 @@ report_flows AS (
         count(*) FILTER (WHERE x.kind='transfer') AS transfers,
         count(*) FILTER (WHERE x.kind='departure') AS departures
  FROM hr_changes x JOIN hr_employees e ON x.tenant_id=e.tenant_id AND x.employee_id=e.id
- WHERE e.tenant_id=$1 AND e.organization_id=$2 AND x.stage='applied'
+ WHERE e.tenant_id=$1 AND e.organization_id=$2 AND e.actual_date IS NOT NULL AND x.stage='applied'
    AND x.effective_date BETWEEN $4::text::date AND $3::text::date
 ), report_buckets AS (
  SELECT g.dimension, g.label, g.code, count(*) AS n

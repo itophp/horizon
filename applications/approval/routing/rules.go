@@ -14,6 +14,9 @@ import (
 
 var Decimal = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
 
+// DateTimeLayout is the wall clock entered in the workspace, before channel conversion.
+const DateTimeLayout = "2006-01-02T15:04"
+
 type Rule struct {
 	Match  string  `json:"match"`
 	Groups []Group `json:"groups"`
@@ -93,7 +96,7 @@ func (p Predicate) valid(target string, fields map[string]Field) bool {
 	switch f.Kind {
 	case "text", "textarea":
 		return len(v) == 1 && strings.TrimSpace(v[0]) != "" && slices.Contains([]string{"eq", "ne", "contains", "excludes"}, p.Op)
-	case "number", "money", "date":
+	case "number", "money", "date", "datetime":
 		if p.Op == "between" {
 			if len(v) != 2 {
 				return false
@@ -102,8 +105,12 @@ func (p Predicate) valid(target string, fields map[string]Field) bool {
 			return false
 		}
 		for _, s := range v {
-			if f.Kind == "date" {
-				if _, err := time.Parse(time.DateOnly, s); err != nil {
+			if f.Kind == "date" || f.Kind == "datetime" {
+				layout := time.DateOnly
+				if f.Kind == "datetime" {
+					layout = DateTimeLayout
+				}
+				if _, err := time.Parse(layout, s); err != nil {
 					return false
 				}
 			} else if !Decimal.MatchString(s) {
@@ -125,10 +132,15 @@ func (p Predicate) valid(target string, fields map[string]Field) bool {
 	return false
 }
 
-// Numeric operands have already passed the same decimal grammar as application values.
+// Both operands have passed the field grammar. Compare local minutes without a zone shift.
 func compare(kind, a, b string) int {
-	if kind == "date" {
+	switch kind {
+	case "date":
 		return strings.Compare(a, b)
+	case "datetime":
+		left, _ := time.Parse(DateTimeLayout, a)
+		right, _ := time.Parse(DateTimeLayout, b)
+		return left.Compare(right)
 	}
 	left, _ := new(big.Rat).SetString(a)
 	right, _ := new(big.Rat).SetString(b)

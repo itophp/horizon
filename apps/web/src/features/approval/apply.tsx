@@ -601,6 +601,7 @@ function Apply({
                         : f,
                   )}
                   values={values}
+                  computedValues={evaluation.computedValues}
                   change={change}
                   names={fileNames}
                   upload={saving && can("upload") ? upload : undefined}

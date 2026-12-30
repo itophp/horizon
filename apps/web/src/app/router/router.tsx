@@ -36,6 +36,10 @@ function lazyPage(load: () => Promise<ComponentType>) {
   };
 }
 
+const EmployeeSupplementPage = lazyPage(
+  async () =>
+    (await import("@/features/hr/supplement-page")).EmployeeSupplementPage,
+);
 const ConsoleLayout = lazyPage(async () => {
   const [layout] = await Promise.all([
     import("@/features/identity/layout"),
@@ -184,6 +188,7 @@ function PublicAuthLayout() {
 }
 
 export const router = createBrowserRouter([
+  { path: "/onboarding/supplement", element: <EmployeeSupplementPage /> },
   {
     element: <AuthBoundary />,
     children: [

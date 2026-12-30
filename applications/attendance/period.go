@@ -23,6 +23,7 @@ type resultRow struct {
 	Values            object
 }
 type snapshot struct {
+	Reports  []acceptedMonth `json:",omitempty"`
 	Results  []resultRow
 	Evidence []c.Input
 	Pending  int
@@ -132,6 +133,18 @@ func summarize(days []*daily) (snapshot, error) {
 }
 
 func (p Plugin) project(ctx context.Context, db dbgen.DBTX, s access, v period) (snapshot, string, error) {
+	var configured bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM attendance_policies WHERE tenant_id=$1 AND organization_id=$2 AND effective_date<=$3::text::date)`, s.tenant, s.org, v.until).Scan(&configured); err != nil {
+		return snapshot{}, "", err
+	}
+	if configured {
+		reports, err := p.reports(ctx, db, s, v, 0)
+		if err != nil {
+			return snapshot{}, "", err
+		}
+		snap := freezeResults(reports)
+		return snap, c.Digest(c.Input{"snapshot": snap}), nil
+	}
 	days, err := p.loadDays(ctx, db, s, v.from, v.until, 0, 0, v.zone)
 	if err != nil {
 		return snapshot{}, "", err

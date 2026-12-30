@@ -1,0 +1,71 @@
+.mobile-toast-layer {
+  position: fixed;
+  z-index: 45;
+  inset: calc(12px + env(safe-area-inset-top)) 0 auto;
+  max-width: var(--mobile-width);
+  margin-inline: auto;
+  padding-inline: var(--mobile-gutter);
+  pointer-events: none;
+}
+
+.mobile-toast-layer .mobile-toast[data-slot="alert"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--mobile-touch);
+  margin-inline: auto;
+  padding: 11px 18px;
+  border: 1px solid #ffffff38;
+  border-radius: 24px;
+  background: rgb(25 30 42 / 92%);
+  color: #fff;
+  box-shadow:
+    0 6px 24px #0e16272b,
+    inset 0 1px 1px #ffffff1c;
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.4;
+  text-align: start;
+  overflow-wrap: anywhere;
+  animation-name: mobile-toast;
+  animation-timing-function: ease-out;
+}
+
+.mobile-toast-layer .mobile-toast > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  translate: none;
+  color: #a9cfff;
+}
+.mobile-toast-layer [data-tone="error"] > svg {
+  color: #ffb58f;
+}
+.mobile-toast-layer [data-tone="success"] > svg {
+  color: #8becbf;
+}
+
+@keyframes mobile-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  5%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-toast-layer .mobile-toast[data-slot="alert"] {
+    animation-name: none;
+  }
+}

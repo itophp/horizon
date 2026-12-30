@@ -24,7 +24,7 @@ func (p Plugin) payerPeople(ctx context.Context, s access, out object, id string
 			return err
 		}
 		err = p.Core.Pool.QueryRow(ctx, `SELECT coalesce(jsonb_agg(jsonb_build_object(
- 'id',e.id::text,'name',e.assignment->>'name','employeeNo',e.employee_no,'day',e.actual_date) ORDER BY e.employee_no),'[]')
+ 'id',e.id::text,'name',e.assignment->>'name','employeeNo',e.employee_no,'day',coalesce(e.actual_date::text,'')) ORDER BY e.employee_no),'[]')
  FROM hr_employees e WHERE e.tenant_id=$1 AND e.organization_id=$2
  AND NOT EXISTS(SELECT 1 FROM hr_payer_assignments a WHERE a.tenant_id=e.tenant_id AND a.employee_id=e.id AND a.effective_date<=$3::text::date)`, s.tenant, s.org, today).Scan(&rows)
 		if err != nil {

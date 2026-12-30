@@ -154,6 +154,9 @@ it("makes departures a request for HR and keeps the request key across uncertain
   fireEvent.change(dialog.getByLabelText("拟离职日期"), {
     target: { value: "2027-02-01" },
   });
+  fireEvent.change(dialog.getByLabelText("最后工作日"), {
+    target: { value: "2027-01-29" },
+  });
   await user.type(dialog.getByLabelText("离职原因"), "个人原因");
   await user.click(submit);
   expect(await dialog.findByRole("alert")).toBeVisible();
@@ -169,6 +172,7 @@ it("makes departures a request for HR and keeps the request key across uncertain
     kind: "departure",
     reason: "个人原因",
     effectiveDate: "2027-02-01",
+    lastWorkingDay: "2027-01-29",
     revision: 4,
     requestId: expect.any(String),
   });

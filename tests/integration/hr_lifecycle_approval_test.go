@@ -286,7 +286,11 @@ func TestHRLifecycleDepartureHandover(t *testing.T) {
 	if _, err := f.call(t, f.root, "hr.lifecycle.apply", pending); err == nil {
 		t.Fatal("stale personnel record overwrote the handover")
 	}
-	applied := f.run(t, "hr.lifecycle.apply", receipt)
+	if result, err := f.call(t, f.root, "hr.lifecycle.apply", receipt); c.Code(err) != "invalid" || result == nil || result.Issue == nil || result.Issue.Reason != "hrSettlementRequired" {
+		t.Fatalf("handover cannot substitute for settlement review: %v %+v", err, result)
+	}
+	reviewNoPayable(t, f, changeID)
+	applied := f.run(t, "hr.lifecycle.apply", hrObj{"id": changeID, "revision": read()["revision"]})
 	employee := f.run(t, "hr.employee.get", hrObj{"id": id})
 	if employee["status"] != "departed" || read()["status"] != "applied" {
 		t.Fatal("departure did not take effect")

@@ -34,9 +34,9 @@ const inputKind: Record<string, string> = {
 type Props = {
   group: Group;
   profile: Profile;
-  record: Dossier;
+  record?: Dossier;
   disabled: boolean;
-  api: Actions;
+  api?: Actions;
   update: (next: Profile) => void;
 };
 
@@ -50,7 +50,7 @@ export function RegistrationGroup({
 }: Props) {
   const { t } = useTranslation("hr");
   const rows = rowsOf(profile[group.key]);
-  const confirmed = record.stage === "confirmed";
+  const confirmed = record?.stage === "confirmed";
   function set(key: string, value: Row[string], index?: number) {
     if (index === undefined) {
       const next = { ...profile };
@@ -78,13 +78,17 @@ export function RegistrationGroup({
       label = t("approvalNote");
     if (group.key === "appointment" && key === "employer")
       label = t("legalEmployer");
-    if (!group.multiple && !confirmed) {
+    if (record && !group.multiple && !confirmed) {
       if (record.registration.approvalFields.includes(key))
         label = t("forApproval", { label });
       else if (record.registration.arrivalFields.includes(key))
         label = t("forArrival", { label });
     }
-    if (group.key === "appointment" && (key === "job" || key === "grade")) {
+    if (
+      api &&
+      group.key === "appointment" &&
+      (key === "job" || key === "grade")
+    ) {
       const idKey = key + "Id";
       return (
         <CatalogPicker
@@ -107,11 +111,11 @@ export function RegistrationGroup({
     }
     if (key === "departmentId" || key === "supervisorId") {
       const item =
-        key === "departmentId" ? record.department : record.supervisor;
+        key === "departmentId" ? record?.department : record?.supervisor;
       return (
         <div key={key} className="grid content-start gap-1.5">
           <span className="text-sm font-medium">{label}</span>
-          {locked || !api.can("options", "hr.directory.options") ? (
+          {locked || !api?.can("options", "hr.directory.options") ? (
             <p className="text-sm">{item || t("emptyField")}</p>
           ) : (
             <DirectoryReference
@@ -159,7 +163,12 @@ export function RegistrationGroup({
       <FormField key={key} label={label}>
         <Input
           autoComplete="off"
-          type={dateKeys.has(key) ? "date" : (inputKind[key] ?? "text")}
+          type={
+            dateKeys.has(key) &&
+            (!value || /^\d{4}-\d{2}-\d{2}$/.test(textOf(value)))
+              ? "date"
+              : (inputKind[key] ?? "text")
+          }
           maxLength={255}
           disabled={locked}
           value={textOf(value)}

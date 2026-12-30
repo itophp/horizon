@@ -25,7 +25,7 @@ import {
 import type { Actions } from "./runtime";
 import { ResumeReview } from "./resume";
 
-function read(file: File) {
+export function read(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1]);
