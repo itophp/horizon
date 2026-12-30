@@ -165,11 +165,16 @@ func TestMailApplicationHistoryAndReceiptIsolation(t *testing.T) {
 		rejected(t, res, err, denial.code)
 	}
 	res, err := h.callWith(t, reader, app.Prefix+".message.get", get, "", contracts.OriginAgent)
+	succeeded(t, res, err)
+	if v := decodePayload[struct{ Read, CanSend, CanDownload bool }](t, res.Data); !v.Read || v.CanSend || v.CanDownload {
+		t.Fatalf("agent received wrong application mailbox scope: %+v", v)
+	}
+	res, err = h.callWith(t, creator, app.Prefix+".message.get", get, "", contracts.OriginAgent)
 	rejected(t, res, err, "forbidden")
 	modelReader := reader
 	modelReader.ctx = gateway.WithModelContext(reader.ctx)
 	res, err = h.call(t, modelReader, app.Prefix+".message.get", get)
-	rejected(t, res, err, "forbidden")
+	succeeded(t, res, err)
 	legacyOptions := decodePayload[struct{ Items []any }](t, h.ok(t, creator, "mail.mailbox.options", nil).Data)
 	if len(legacyOptions.Items) != 0 {
 		t.Fatal("application mailbox disclosed through legacy membership")
@@ -355,6 +360,11 @@ func TestMailApplicationTrustedCaller(t *testing.T) {
 	}
 	input := map[string]any{"id": messageRow.ID}
 	got := decodePayload[struct{ BodyText string }](t, h.ok(t, reader, trusted, input).Data)
+	agent, err := h.callWith(t, reader, trusted, input, "", contracts.OriginAgent)
+	succeeded(t, agent, err)
+	if decodePayload[struct{ BodyText string }](t, agent.Data).BodyText != got.BodyText {
+		t.Fatal("agent did not receive the same authorized child result")
+	}
 	if got.BodyText != "Applicant history" {
 		t.Fatal("authorized parent failed to read the source")
 	}
@@ -365,7 +375,8 @@ func TestMailApplicationTrustedCaller(t *testing.T) {
 	}{
 		{reader, untrusted, contracts.OriginHumanUI},
 		{reader, child, contracts.OriginCapability},
-		{reader, trusted, contracts.OriginAgent},
+		{reader, untrusted, contracts.OriginAgent},
+		{partial, trusted, contracts.OriginAgent},
 		{partial, trusted, contracts.OriginHumanUI},
 	} {
 		r, err := h.callWith(t, denial.actor, denial.name, input, "", denial.origin)

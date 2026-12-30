@@ -197,10 +197,11 @@ it("does not execute a page tool that disappeared while the agent was planning",
   });
 });
 
-function renderAssistant() {
-  const client = new QueryClient({
+function renderAssistant(
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   return render(
     <MemoryRouter>
       <I18nextProvider i18n={i18n}>
@@ -213,6 +214,52 @@ function renderAssistant() {
     </MemoryRouter>,
   );
 }
+
+it("refreshes the current identity's subscribed reads after a direct capability call", async () => {
+  await changeLanguage("en", false);
+  const client = new QueryClient();
+  const action = "digitalEmployee.post.create";
+  const current = [
+    "ai",
+    "test",
+    1,
+    "1",
+    0,
+    "",
+    "test-version",
+    "digitalemployees",
+    "post.list",
+  ];
+  const other = ["ai", "different", ...current.slice(2)];
+  for (const queryKey of [current, other]) {
+    await client.fetchQuery({
+      queryKey,
+      queryFn: async () => [],
+      meta: { refreshAfterTools: [action] },
+    });
+  }
+  mocks.status.mockResolvedValue({
+    status: 200,
+    data: { enabled: true, configured: true, agentEnabled: true },
+  });
+  mocks.agent.mockResolvedValueOnce({
+    status: 200,
+    data: { content: "Employee saved.", tools: [action] },
+  });
+  renderAssistant(client);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Open agent" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "Ask the assistant…" }),
+    "Create an employee",
+  );
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Employee saved.");
+  expect(client.getQueryState(current)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  expect(mocks.invoke).not.toHaveBeenCalled();
+  expect(mocks.decide).not.toHaveBeenCalled();
+});
 
 it("shows and completes the original secure mailbox form in the assistant", async () => {
   await changeLanguage("en");
@@ -482,9 +529,14 @@ it("closes the panel with Escape", async () => {
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-it.each([false, true])(
-  "returns the WebMCP tool result to the assistant (isError=%s)",
-  async (isError) => {
+it.each([
+  { isError: false, length: 0 },
+  { isError: true, length: 0 },
+  { isError: false, length: 9000 },
+  { isError: false, length: 12000 },
+])(
+  "returns the WebMCP result within the continuation contract (isError=$isError, length=$length)",
+  async ({ isError, length }) => {
     await changeLanguage("en");
     mocks.status.mockResolvedValue({
       status: 200,
@@ -495,9 +547,13 @@ it.each([false, true])(
         model: "glm-5.3-flash",
       },
     });
+    const content = JSON.stringify({
+      route: "/accounts",
+      text: "a".repeat(length),
+    });
     mocks.invoke.mockResolvedValue({
       isError,
-      content: [{ type: "text", text: '{"route":"/accounts"}' }],
+      content: [{ type: "text", text: content }],
     });
     mocks.agent
       .mockResolvedValueOnce({
@@ -555,10 +611,11 @@ it.each([false, true])(
       toolCallId: "call_1",
       sessionId: first.sessionId,
     });
-    expect(JSON.parse(second.toolResult)).toEqual({
-      content: '{"route":"/accounts"}',
-      isError,
-    });
+    expect(JSON.parse(second.toolResult)).toEqual(
+      length === 12000
+        ? { code: "result_too_large", isError: true }
+        : { content, isError },
+    );
     expect(first.tools).toEqual([
       {
         name: "baseline_page_context",

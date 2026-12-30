@@ -153,7 +153,8 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 				return nil, err
 			}
 		} else if p.TokenHash != "" {
-			refreshed, err = g.identity.PrincipalForSessionInvocation(ctx, p, request.Origin == contracts.OriginHumanUI)
+			sessionGrant := request.Origin == contracts.OriginHumanUI || (request.Origin == contracts.OriginAgent && !remoteMCP(ctx))
+			refreshed, err = g.identity.PrincipalForSessionInvocation(ctx, p, sessionGrant)
 			if err != nil {
 				return nil, err
 			}
@@ -830,10 +831,10 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
 	}
-	// An interactive session can contain temporary grants. Agents execute
-	// with formal grants, so discovery must use that same projection.
-	if agent && g.identity != nil && p.TokenHash != "" {
-		p, err = g.identity.PrincipalForSessionInvocation(ctx, p, false)
+	// Only a live session can use its current lease. A task or remote
+	// credential cannot inherit a lease from the authoring session.
+	if g.identity != nil && p.TokenHash != "" {
+		p, err = g.identity.PrincipalForSessionInvocation(ctx, p, !remoteMCP(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -983,7 +984,7 @@ func tenantApprovalReviewer(p *identity.Principal) bool {
 // Admission needs the current capability's authority only. Discovery still
 // needs the full set because it considers every registered capability.
 func invocationCaller(p *identity.Principal, d contracts.Definition) contracts.Caller {
-	caller := contracts.Caller{TenantID: p.TenantID, AccountID: p.Account.ID, Admin: p.Account.IsAdmin, RestrictAdmin: true}
+	caller := contracts.Caller{TenantID: p.TenantID, AccountID: p.Account.ID, Admin: p.Account.IsAdmin, RestrictAdmin: true, Machine: p.MachineCredentialID() != ""}
 	if authority := d.Authority(); authority != "" && p.Can(authority) {
 		caller.Grants = []string{authority}
 	}
@@ -993,7 +994,7 @@ func invocationCaller(p *identity.Principal, d contracts.Definition) contracts.C
 func callerOf(p *identity.Principal) contracts.Caller {
 	return contracts.Caller{
 		TenantID: p.TenantID, AccountID: p.Account.ID,
-		Admin: p.Account.IsAdmin, RestrictAdmin: true, Grants: p.Effective(),
+		Admin: p.Account.IsAdmin, RestrictAdmin: true, Grants: p.Effective(), Machine: p.MachineCredentialID() != "",
 	}
 }
 

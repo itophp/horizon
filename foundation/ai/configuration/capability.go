@@ -9,7 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -46,12 +45,11 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 	agentSearch := contracts.Object(map[string]*contracts.Schema{
 		"keyword": contracts.Str(0, 120), "selected": contracts.Str(1, 75),
 	})
-	toolSearch.UIOnly, agentSearch.UIOnly = true, true
 	entries := []registry.Entry{
 		{
 			Definition: contracts.Definition{
 				Name: "ai.config.read", Version: "1.0.0", Title: "Read AI configuration",
-				Description: "Read active AI model and service settings with credentials redacted.",
+				Description: "Read AI settings, published Agent versions and bindings with credentials redacted. Use toolSearch to find authorized actions or agentSearch to find a published Agent.",
 				Domain:      "aiConfig", Entity: "ai_configuration", Permission: ReadPermission,
 				Layer: contracts.LayerAtomic, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 				Executor: "go:ai.config.read", TransientResult: true,
@@ -76,9 +74,14 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 				if err != nil || !scope.All {
 					return contracts.Output{}, contracts.Problem("forbidden")
 				}
-				meta, _ := gateway.CurrentInvocation(ctx)
-				human := meta.Origin == contracts.OriginHumanUI && p.MachineCredentialID() == ""
-				if (input["toolSearch"] != nil || input["agentSearch"] != nil) && !human {
+				// Authorize checks the permanent grants. The original principal
+				// retains the credential and delegation constraints.
+				caller, err := identity.Current(ctx)
+				if err != nil {
+					return contracts.Output{}, err
+				}
+				canReadCatalog := caller.MachineCredentialID() == "" && caller.AgentDelegationID() == ""
+				if (input["toolSearch"] != nil || input["agentSearch"] != nil) && !canReadCatalog {
 					return contracts.Output{}, contracts.Problem("forbidden")
 				}
 				if input["toolSearch"] != nil {
@@ -88,7 +91,7 @@ func Entries(core *governance.Core, lookup func(string, string) (registry.Entry,
 				if err != nil {
 					return contracts.Output{}, governance.PublicError(err)
 				}
-				if !human {
+				if !canReadCatalog {
 					return readable(snapshot), nil
 				}
 				catalog, err := readAgents(snapshot)

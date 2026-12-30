@@ -186,8 +186,10 @@ func (t *teamRun) allows(member configuration.SubAgent, d contracts.Definition) 
 	if !t.profile.AllTools && !slices.Contains(t.profile.Tools, d.Key()) {
 		return false
 	}
-	write := t.permitWrites(member)
-	return t.service.managedToolAllowed(d, write)
+	if t.run.Origin == string(contracts.OriginAutomation) {
+		return teamJobTool(d)
+	}
+	return d.ReadOnly || t.permitWrites(member)
 }
 
 func branchRef(id int64) string {
@@ -216,8 +218,7 @@ func (b *branch) runSpecialist(ctx context.Context, cfg governance.AIModel, requ
 		}
 	}
 	adapter := &tools.Adapter{Gateway: s.gateway, TraceID: b.run.TraceID, Depth: b.run.TriggerDepth + 1,
-		Task: gateway.TaskReference{RunID: b.run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID,
-			WorkbenchAgent: b.permitWrites(b.member)},
+		Task:  gateway.TaskReference{RunID: b.run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID},
 		Allow: func(d contracts.Definition) bool { return b.allows(b.member, d) }}
 	if !profile.AllTools {
 		adapter.Refs = append([]string{}, profile.Tools...)
@@ -230,7 +231,7 @@ func (b *branch) runSpecialist(ctx context.Context, cfg governance.AIModel, requ
 	for i, base := range available {
 		available[i] = &branchTool{InvokableTool: base.(tool.InvokableTool), definition: base.(interface{ Definition() contracts.Definition }).Definition(), branch: b}
 	}
-	block, err := s.managedContext(ctx, s.contextOf(ctx, p, aicontext.Page{}, nil), profile, contracts.OriginAgent)
+	block, err := s.managedContext(ctx, s.contextOf(ctx, p, aicontext.Page{}, nil), profile, !b.permitWrites(b.member))
 	if err != nil {
 		return nil, err
 	}

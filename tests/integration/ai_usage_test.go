@@ -156,7 +156,7 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 		t.Fatalf("foreign request lookup: %+v", denied)
 	}
 
-	t.Run("agent cannot read even its owner's exchange", func(t *testing.T) {
+	t.Run("agent sees the exchange of the same account and identity binding", func(t *testing.T) {
 		iam := identity.New(pool, false)
 		core := governance.New(pool, iam, governance.Options{AITraceDir: dir, EncryptionKey: []byte("01234567890123456789012345678901")})
 		catalog := registry.New(usage.Entries(core))
@@ -176,8 +176,10 @@ func TestAIModelUsageWorkbenchAndTenantScope(t *testing.T) {
 			t.Fatalf("agent metadata read failed: %v", err)
 		}
 		metadata := result.Data.(map[string]any)
-		if metadata["id"] != item["id"] || metadata["trace"] != nil || metadata["traceStatus"] != nil {
-			t.Fatal("agent did not receive the expected metadata-only projection")
+		agentTrace, err := json.Marshal(metadata["trace"])
+		if err != nil || metadata["id"] != item["id"] || metadata["traceStatus"] != "available" ||
+			!strings.Contains(string(agentTrace), "Fixture question") || !strings.Contains(string(agentTrace), "fixture reply") || strings.Contains(string(agentTrace), "fixture-only") {
+			t.Fatal("agent trace missing owner data or exposed credentials")
 		}
 	})
 	t.Run("workspace reporting never grants another identity's exchange", func(t *testing.T) {

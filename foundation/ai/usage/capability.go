@@ -16,7 +16,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"horizon/foundation/kernel/capability/contracts"
-	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
@@ -477,8 +476,7 @@ func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.P
 			if row.SessionRef != "" {
 				out["sessionRef"] = row.SessionRef
 			}
-			meta, _ := gateway.CurrentInvocation(ctx)
-			if meta.Origin == contracts.OriginHumanUI && row.DepartmentID == principal.Account.DepartmentID && principal.Can("assistant:use") {
+			if userProjection(ctx) && row.DepartmentID == principal.Account.DepartmentID && principal.Can("assistant:use") {
 				if err := addExchange(ctx, core, principal, row, out); err != nil {
 					return nil, err
 				}

@@ -28,7 +28,7 @@ func menuVisitDefinition() contracts.Definition {
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+account+operation+key"},
 		SuccessEvents: []string{visitedEvent}, Executor: "go:navigation.menu.visit",
 		Authorization:  contracts.AuthorizationAuthenticated,
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
+		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent},
 		Tags:           []string{"navigation", "write", contracts.TagSessionRequired, contracts.OrganizationScopedTag},
 		Input:          contracts.Object(map[string]*contracts.Schema{"key": contracts.Str(1, 200)}, "key"),
 		Output:         contracts.Object(map[string]*contracts.Schema{"recorded": contracts.Bool()}, "recorded"),

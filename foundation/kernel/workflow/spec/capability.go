@@ -27,7 +27,7 @@ func (d Definition) validateCapability(target contracts.Definition, r *registry.
 	if target.Output == nil || target.Output.Type != "object" || len(target.Output.AnyOf) != 0 || d.ResultStep != "" {
 		return fmt.Errorf("result requires a capability object Output and cannot use resultStep")
 	}
-	if target.Input.HasConfidentialFields() || target.Output.HasConfidentialFields() {
+	if target.Input.HasSensitiveFields() || target.Output.HasSensitiveFields() {
 		return fmt.Errorf("input and output cannot declare confidential fields in a durable capability workflow")
 	}
 	if target.DelegationResourceID != "" || slices.Contains(target.Tags, "system-only") || slices.Contains(target.Tags, "durable-system") {
@@ -54,7 +54,7 @@ func (d Definition) validateCapability(target contracts.Definition, r *registry.
 		if child.Layer != contracts.LayerAtomic {
 			return fmt.Errorf("step %s requires an atomic capability", step.ID)
 		}
-		if child.TransientResult || child.Input.HasConfidentialFields() || child.Output.HasConfidentialFields() ||
+		if child.TransientResult || child.Input.HasSensitiveFields() || child.Output.HasSensitiveFields() ||
 			slices.Contains(child.Tags, "system-only") || slices.Contains(child.Tags, "durable-system") {
 			return fmt.Errorf("step %s cannot persist this capability's inputs or results", step.ID)
 		}

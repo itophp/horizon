@@ -38,7 +38,7 @@ func homeReadDefinition() contracts.Definition {
 		Layer: contracts.LayerAtomic, Reads: reads, ReadOnly: true, TransientResult: true,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, Executor: "go:navigation.home.read",
 		Authorization:  contracts.AuthorizationAuthenticated,
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
+		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent},
 		Tags:           []string{"navigation", "read", contracts.TagSessionRequired, contracts.OrganizationScopedTag},
 		Input:          contracts.Object(map[string]*contracts.Schema{}),
 		Output: contracts.Object(map[string]*contracts.Schema{
@@ -59,7 +59,7 @@ func homeSaveDefinition() contracts.Definition {
 		Idempotency:    contracts.Idempotency{Required: true, Scope: "tenant+account+operation+key"},
 		SuccessEvents:  []string{homeSavedEvent},
 		Authorization:  contracts.AuthorizationAuthenticated,
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
+		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent},
 		Tags:           []string{"navigation", "write", contracts.TagSessionRequired, contracts.OrganizationScopedTag},
 		Input: contracts.Object(map[string]*contracts.Schema{
 			"revision": contracts.Text(), "items": {Type: "array", Items: homeSlotSchema()},

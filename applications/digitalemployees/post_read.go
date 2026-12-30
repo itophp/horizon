@@ -27,6 +27,9 @@ func (m *Module) readPost(ctx context.Context, name string, in contracts.Input) 
 		return contracts.Output{}, err
 	}
 	f := postQuery{Page: 1, PageSize: 20}
+	if name == prefix+"source.list" && in["page"] == nil && in["pageSize"] == nil {
+		f.PageSize = 0
+	}
 	if err = contracts.Bind(in, &f); err != nil {
 		return contracts.Output{}, err
 	}
@@ -53,7 +56,7 @@ func (m *Module) queryPosts(ctx context.Context, p *identity.Principal, name str
 		if !p.Can(prefix + "agent.list") {
 			return nil, contracts.Problem("forbidden")
 		}
-		return m.sourceList(ctx, tenant, f.Agents)
+		return m.sourceList(ctx, tenant, f)
 	case prefix + "agent.list":
 		agents, err := agentCatalog(ctx, dbgen.New(m.Pool), tenant)
 		if err != nil {

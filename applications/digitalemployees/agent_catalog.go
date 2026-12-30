@@ -2,6 +2,7 @@ package digitalemployees
 
 import (
 	"context"
+	"slices"
 
 	"horizon/foundation/ai/configuration"
 	"horizon/foundation/ai/harness"
@@ -23,10 +24,10 @@ func agentRef(a configuration.Agent) AgentRef {
 	return AgentRef{Ref: a.Ref(), Name: name}
 }
 
-// A post owns its execution order. Only explicit versioned tools can be
-// delegated.
+// A post supplies its own execution plan. Runtime agents support workspace
+// context. A published all-tools profile is still bound by the post's pins.
 func postAgent(a configuration.Agent) bool {
-	return !a.SceneOnly && !a.AllTools && len(a.ContextSources) == 0 &&
+	return !a.SceneOnly && (len(a.ContextSources) == 0 || slices.Equal(a.ContextSources, []string{"workspace"})) &&
 		a.Collaboration == "" && len(a.SubAgents) == 0 && a.TokenBudget == 0
 }
 

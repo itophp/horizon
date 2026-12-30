@@ -45,7 +45,7 @@
       "criteria": "Specify the evidence, deliverable and points to verify",
       "limits": "Specify prohibited actions and when to stop"
     },
-    "boundary": "Tests and active runs can read business data and request changes. Each capability’s approval policy applies.",
+    "boundary": "Tests and active runs can read and change live business data. Changes take effect immediately unless the business process requires approval.",
     "mode": "Agent team",
     "collaboration": {
       "main": "Lead agent",
@@ -72,7 +72,7 @@
       "down": "Move agent {{number}} down",
       "remove": "Remove agent {{number}}",
       "none": "No eligible versions found.",
-      "allowed": "Choose published individual agents without extra context. Agents can use only the capabilities explicitly granted to that version and permitted for the executing identity.",
+      "allowed": "Choose published individual agents. Even agents with all tools can use only actions allowed by this job and the executing identity. Denials take priority.",
       "newName": "Lead agent name",
       "publish": "Preview publication",
       "confirm": "Publish lead agent “{{name}}”",
@@ -82,8 +82,9 @@
       "select": "Return to selection",
       "minimum": "Choose at least two agents for ordered collaboration.",
       "required": "Choose or publish a lead agent.",
-      "readTools": "Lead agent read actions",
-      "readToolsHint": "For a single-agent job, select at least one read action. Use an existing authorized agent for business writes.",
+      "tools": "Lead agent actions",
+      "action": "{{name}} · {{access}}",
+      "toolsHint": "Select a read action for the data source and any required writes. Allow those actions in the job separately. Tools that need an interactive session or secure form cannot run in the background.",
       "noTools": "No tools selected. Another agent must provide a read action for this job."
     },
     "step": {
@@ -133,10 +134,10 @@
       "remove": "Remove “{{name}}”?"
     },
     "help": {
-      "enable": "This job will run under your authority and may initiate business approvals. Model calls may incur costs.",
+      "enable": "This job will run under your authority. Changes take effect immediately unless approval is required. Model calls may incur costs.",
       "pause": "Pause triggers and stop further automated work for this version.",
-      "test": "Testing does not enable the job. It uses the configured model and can read business data and request changes under each capability’s approval policy.",
-      "manual": "Run the active version with the configured model. The run may initiate business approvals.",
+      "test": "Testing leaves the job’s status unchanged. It uses the configured model and can read and change live business data. Changes take effect immediately unless approval is required.",
+      "manual": "Run the active version with the configured model. Changes take effect immediately unless approval is required.",
       "remove": "This permanently deletes the job, its execution history and all drafts. This cannot be undone."
     },
     "state": "Status",

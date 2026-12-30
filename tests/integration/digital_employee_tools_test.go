@@ -14,16 +14,24 @@ import (
 
 	"horizon/applications/digitalemployees"
 	genidentity "horizon/foundation/gen/identity"
-	"horizon/foundation/kernel/approval"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 )
 
 func TestDigitalEmployeeAgentTools(t *testing.T) {
+	for _, all := range []bool{false, true} {
+		t.Run(fmt.Sprintf("allTools=%t", all), func(t *testing.T) {
+			checkEmployeeAgentTools(t, all)
+		})
+	}
+}
+
+func checkEmployeeAgentTools(t *testing.T, all bool) {
 	type data = map[string]any
 	const preview, send = "notification.preview.read", "notification.send"
-	const noAccess, pending = "无权调用通知工具", "通知待审批，尚未发送"
+	const noAccess, sent = "无权调用通知工具", "通知已发送"
 	const title, body = "项目核对", "密码：tool-redaction-probe"
 	dir := t.TempDir()
 	handler, pool, admin := iamFixtureWithTraceDir(t, dir)
@@ -43,11 +51,14 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 	})
 	observer := loginTenantIAM(t, handler, "employee-tool-observer", "tenant-a")
 	shared, private := employeeProjects(t, owner, userID)
-	targets := []data{{"kind": "account", "id": admin.ID}}
+	targets := []any{data{"kind": "account", "id": float64(admin.ID)}}
 	type receipt struct {
 		Status, InvocationID, ErrorCode string
 		ApprovalID                      int64
-		Data                            struct{ RecipientCount int }
+		Data                            struct {
+			ID             int64
+			RecipientCount int
+		}
 	}
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req taskTestChat
@@ -92,10 +103,10 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 			return
 		}
 		switch {
-		case result.Status == "succeeded" && result.Data.RecipientCount == 1:
+		case result.Status == "succeeded" && result.Data.RecipientCount == 1 && result.Data.ID == 0:
 			taskTestReply(t, w, req, send, data{"targets": targets, "title": title, "markdown": body, "email": false}, "")
-		case result.Status == "awaiting_approval" && result.ApprovalID > 0 && result.ErrorCode == "approval_required":
-			taskTestReply(t, w, req, "", nil, pending)
+		case result.Status == "succeeded" && result.Data.ID > 0 && result.Data.RecipientCount == 1 && result.ApprovalID == 0:
+			taskTestReply(t, w, req, "", nil, sent)
 		default:
 			t.Errorf("unexpected tool result: status=%s error=%s", result.Status, result.ErrorCode)
 			w.WriteHeader(http.StatusBadRequest)
@@ -103,13 +114,40 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 	}))
 	defer model.Close()
 	saveAIConfig(t, owner, 0, data{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-only"})
-	tools := []string{employeeSource, preview + "@1.0.0", send + "@1.0.0"}
-	publishTeamTestAgent(t, owner, 1, "notifier", data{"tools": tools, "maxIterations": 5})
-	post := trialWrite(t, owner, "post.save", data{
-		"name": "项目提醒", "role": "项目专员", "scope": "参与的项目", "criteria": "项目状态", "limits": "通知需审批",
-		"source": employeeSource, "goal": "预览接收人和申请发送通知", "mode": "main", "agents": []string{"notifier@1"}, "triggers": []string{"manual"},
-		"allow": tools, "deny": []string{}, "events": []string{},
-	})
+	const deniedRef = "project.task.get@1.0.0"
+	tools := []string{employeeSource, preview + "@1.0.0", send + "@1.0.0", deniedRef}
+	published := append([]string{"project.get@1.0.0"}, tools...)
+	if all {
+		published = []string{}
+	}
+	publishTeamTestAgent(t, owner, 1, "notifier", data{"tools": published, "allTools": all, "maxIterations": 5})
+	cfg := data{
+		"name": "项目提醒", "role": "项目专员", "scope": "参与的项目", "criteria": "项目状态", "limits": "仅通知指定接收人",
+		"source": employeeSource, "goal": "预览接收人并发送通知", "mode": "main", "agents": []string{"notifier@1"}, "triggers": []string{"manual"},
+		"allow": tools, "deny": []string{deniedRef}, "events": []string{}, "constraints": data{send + "@1.0.0": data{"targets": targets}},
+	}
+	// Lookup includes event names. The read-only mailbox source may legitimately
+	// subscribe to mail.mailbox.onboarded, so test the exact action reference.
+	for _, keyword := range []string{"digitalEmployee.post", "digitalEmployee.run", "mail.mailbox.onboard@1.0.0"} {
+		catalog := decodeData[data](t, owner.invoke(t, "digitalEmployee.source.list", data{"agents": cfg["agents"], "keyword": keyword}, true))
+		if catalog["total"] != float64(0) {
+			t.Fatalf("exposed a self-management or secure-form tool: %s", keyword)
+		}
+	}
+	list := decodeData[data](t, owner.invoke(t, "digitalEmployee.source.list", data{"agents": cfg["agents"], "keyword": send + "@1.0.0", "page": 1, "pageSize": 1}, true))
+	if list["total"] != float64(1) || len(list["items"].([]any)) != 1 || list["items"].([]any)[0].(data)["readOnly"] != false {
+		t.Fatal("authorized send tool not discoverable by exact version")
+	}
+	for _, ref := range []string{"digitalEmployee.post.enable@1.0.0", "digitalEmployee.run.start@1.0.0", "mail.mailbox.onboard@1.0.0"} {
+		cfg["allow"] = append(tools, ref)
+		trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "forbidden")
+	}
+	if !all {
+		cfg["allow"] = append(tools, "project.task.create@1.0.0")
+		trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "forbidden")
+	}
+	cfg["allow"] = tools
+	post := trialWrite(t, owner, "post.save", cfg)
 	trialWrite(t, owner, "post.enable", data{"id": post, "revision": 1})
 	trial := trialWrite(t, observer, "run.start", data{"id": post, "revision": 2, "trigger": "test"})
 	manual := trialWrite(t, observer, "run.start", data{"id": post, "revision": 2, "trigger": "manual"})
@@ -141,7 +179,7 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 		}
 	}
 	cancel()
-	for id, expected := range map[int64]string{trial: noAccess, manual: pending} {
+	for id, expected := range map[int64]string{trial: noAccess, manual: sent} {
 		executor, denied := owner, observer
 		if id == trial {
 			executor, denied = observer, owner
@@ -218,13 +256,15 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 				t.Fatal("preview did not return the approved recipient scope")
 			}
 		} else {
-			if call.Status != "awaiting_approval" || call.ApprovalID == 0 || call.ApprovalID != out.ApprovalID || out.ErrorCode != "approval_required" || input["title"] != title {
-				t.Fatal("write was not reported as awaiting confirmation")
+			if call.Status != "succeeded" || call.ApprovalID != 0 || out.ApprovalID != 0 || out.ErrorCode != "" || input["title"] != title {
+				t.Fatal("authorized write did not complete directly")
 			}
-			card, err := approval.NewStore(pool).Get(t.Context(), "tenant-a", call.ApprovalID)
-			if err != nil || card.Status != approval.Pending || card.Kind != "confirm" || card.AccountID != admin.ID ||
-				card.InvocationID != call.InvocationID || card.Capability != send || card.Version != call.Version {
-				t.Fatalf("missing or incorrect pending approval: %v", err)
+			input := data{"targets": targets, "title": title, "markdown": body, "email": false}
+			key := fmt.Sprintf("digitalEmployee:%d:%s:%s", manual, send, contracts.Digest(contracts.Input(input)))
+			h := projectHarnessForPool(t, pool, admin)
+			replayed, err := h.callWith(t, h.root, send, input, key, contracts.OriginAgent)
+			if err != nil || !replayed.Replayed || replayed.InvocationID != call.InvocationID {
+				t.Fatalf("missing idempotent retry of the authorized send: %v", err)
 			}
 		}
 		trialReject(t, observer.invoke(t, "ai.usage.get", filter, true), "not_found")
@@ -234,8 +274,9 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 			t.Fatal("workspace usage reader saw the enabler's private tool exchange")
 		}
 	}
-	var sent int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM gov_announcements WHERE tenant_id='tenant-a'`).Scan(&sent); err != nil || sent != 0 {
-		t.Fatalf("notification was sent before approval: count=%d err=%v", sent, err)
+	var total, recipients int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE sender_id=$1 AND recipient_count=1 AND EXISTS (SELECT 1 FROM gov_notifications n WHERE n.tenant_id=a.tenant_id AND n.announcement_id=a.id AND n.recipient_id=$1)) FROM gov_announcements a WHERE tenant_id='tenant-a'`, admin.ID).Scan(&total, &recipients); err != nil || total != 1 || recipients != 1 {
+		t.Fatalf("expected only the delegated recipient once: sent=%d recipients=%d error=%v", total, recipients, err)
 	}
+	trialReject(t, observer.invoke(t, send, data{"targets": targets, "title": title, "markdown": body}, true), "forbidden")
 }

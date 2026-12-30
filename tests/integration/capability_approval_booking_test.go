@@ -52,24 +52,24 @@ func TestAutomationApprovalBooking(t *testing.T) {
 	input := contracts.Input{
 		"targets":  []any{map[string]any{"kind": "account", "id": float64(root.ID)}},
 		"title":    "automation booking",
-		"markdown": "booked by an agent",
+		"markdown": "booked by an API client",
 		"fileIds":  []any{},
 		"email":    false,
 	}
 	send := func(key string) (*contracts.Result, error) {
 		return dispatcher.Invoke(callCtx, gateway.Request{
 			Name: "notification.send", Version: "1.0.0", Input: input,
-			IdempotencyKey: key, Origin: contracts.OriginAgent,
+			IdempotencyKey: key, Origin: contracts.OriginAPI,
 			CorrelationID: "trace-booking", CausationID: "run:1",
 		})
 	}
 
 	booked, err := send("run:1:notification.send:digest")
 	if err != nil {
-		t.Fatalf("agent send must book a card, got error: %v", err)
+		t.Fatalf("API send must book a card, got error: %v", err)
 	}
 	if booked.Status != contracts.StatusAwaitingApproval || booked.ApprovalID == 0 {
-		t.Fatalf("agent send must await approval, got %+v", booked)
+		t.Fatalf("API send must await approval, got %+v", booked)
 	}
 	card, err := approval.NewStore(pool).Get(ctx, "tenant-a", booked.ApprovalID)
 	if err != nil {
@@ -118,7 +118,7 @@ func TestAutomationApprovalBooking(t *testing.T) {
 	}
 	inbox, err := dispatcher.Invoke(callCtx, gateway.Request{
 		Name: "notification.inbox.read", Version: "1.0.0", Input: contracts.Input{},
-		Origin: contracts.OriginAgent, CorrelationID: "trace-booking",
+		Origin: contracts.OriginAPI, CorrelationID: "trace-booking",
 	})
 	if err != nil {
 		t.Fatal(err)

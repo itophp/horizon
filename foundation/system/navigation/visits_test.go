@@ -32,7 +32,7 @@ func TestMenuShortcutsUseVisibleRecommendationsAndCatalogOrder(t *testing.T) {
 
 func TestMenuVisitOnlyAcceptsSignedInBrowserAndKey(t *testing.T) {
 	d := menuVisitDefinition()
-	if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+	if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) ||
 		!slices.Contains(d.Tags, contracts.TagSessionRequired) || !d.Idempotency.Required {
 		t.Fatalf("unexpected browser activation policy: %+v", d)
 	}

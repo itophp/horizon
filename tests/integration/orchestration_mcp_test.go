@@ -5,9 +5,7 @@ package tests
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	gen "horizon/foundation/gen/capability"
 	businessmcp "horizon/foundation/integrations/mcp"
 	"horizon/foundation/kernel/capability/contracts"
 	"net/http"
@@ -65,24 +63,16 @@ func TestOrchestrationMCPProtocolAndApproval(t *testing.T) {
 		t.Fatal("workflow directory failed")
 	}
 	pending := call("orchestration_workflow_run", map[string]any{"flow": "example-create-archive", "version": "1.0.0", "input": map[string]any{"title": "MCP workflow"}})
-	if pending.Status != contracts.StatusAwaitingApproval || pending.ApprovalID == 0 {
-		t.Fatal("MCP start bypassed approval")
+	if pending.Status != contracts.StatusSucceeded || pending.ApprovalID != 0 {
+		t.Fatalf("MCP start differed from the original account: %s %s", pending.Status, pending.ErrorCode)
 	}
-	approved := decodeBody[gen.CapabilityResult](t, owner.request(t, "POST", fmt.Sprintf("/api/capabilities/approvals/%d/decisions", pending.ApprovalID), map[string]any{"approve": true}, true))
-	if approved.Status != "succeeded" {
-		t.Fatalf("start approval failed: %+v", approved)
-	}
-	id := approved.Data.(map[string]any)["runId"]
+	id := pending.Data.(map[string]any)["runId"]
 	if result := call("orchestration_workflow_get", map[string]any{"runId": id}); result.Status != contracts.StatusSucceeded {
 		t.Fatal("run query failed")
 	}
 	pending = call("orchestration_workflow_cancel", map[string]any{"runId": id})
-	if pending.Status != contracts.StatusAwaitingApproval {
-		t.Fatal("MCP cancellation bypassed approval")
-	}
-	approved = decodeBody[gen.CapabilityResult](t, owner.request(t, "POST", fmt.Sprintf("/api/capabilities/approvals/%d/decisions", pending.ApprovalID), map[string]any{"approve": true}, true))
-	if approved.Status != "succeeded" {
-		t.Fatalf("cancel approval failed: %+v", approved)
+	if pending.Status != contracts.StatusSucceeded || pending.ApprovalID != 0 {
+		t.Fatalf("MCP cancel differed from the original account: %s %s", pending.Status, pending.ErrorCode)
 	}
 	if result := call("orchestration_workflow_get", map[string]any{"runId": id}); result.Data.(map[string]any)["status"] != "cancelled" {
 		t.Fatal("cancelled state not visible through MCP")

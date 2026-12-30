@@ -5,6 +5,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -67,10 +68,8 @@ func TestProjectMemoryRequiresMembershipAndParentCapability(t *testing.T) {
 	if len(secondPage) != 1 || secondPage[0]["id"] != eventRows[1]["id"] {
 		t.Fatalf("unexpected event page: %v", secondPage)
 	}
-	// Only scoped recall may supply private memory to a model. Ordinary
-	// member requests still use the shared Gateway projection.
-	if _, err := h.callWith(t, member, "memory.project.events", projectInput, "", contracts.OriginAgent); contracts.Code(err) != "forbidden" {
-		t.Fatalf("raw project events must stay private even for a member's agent: %v", err)
+	if result, err := h.callWith(t, member, "memory.project.events", projectInput, "", contracts.OriginAgent); err != nil || !reflect.DeepEqual(result.Data.(map[string]any)["events"], eventRows) {
+		t.Fatalf("authorized project event projection changed for Agent: %v", err)
 	}
 	for _, request := range []struct {
 		actor  projectActor

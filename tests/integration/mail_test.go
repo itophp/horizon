@@ -618,8 +618,8 @@ func TestMailWorkersProcessSubmittedDeliveryAndCopyPOP3(t *testing.T) {
 		Name: "mail.message.send", Version: "1.0.0", Origin: contracts.OriginAgent,
 		Input: contracts.Input(submission), IdempotencyKey: "mail-agent-submission",
 	})
-	if err != nil || result == nil || result.Status != contracts.StatusAwaitingApproval {
-		t.Fatalf("agent submission should require confirmation: result=%+v err=%v", result, err)
+	if err != nil || result == nil || result.Status != contracts.StatusSucceeded || decodePayload[struct{ Status string }](t, result.Data).Status != "queued" {
+		t.Fatalf("authorized agent send should queue once: result=%+v err=%v", result, err)
 	}
 	q := maildb.New(h.pool)
 	channels, err := q.ReceiveDueIDs(ctx, maildb.ReceiveDueIDsParams{TenantID: "tenant-a", Receivers: []byte("[]")})

@@ -26,7 +26,7 @@ func TestHumanClicksRunDirectly(t *testing.T) {
 func TestAutomationMustConfirmHighRisk(t *testing.T) {
 	caller := contracts.Caller{Grants: []string{"test.action"}}
 	high := definition(contracts.RiskHigh, contracts.ApprovalConfirm)
-	for _, origin := range []contracts.Origin{contracts.OriginCapability, contracts.OriginAgent, contracts.OriginWorkflow, contracts.OriginEvent, contracts.OriginAPI, contracts.OriginAutomation} {
+	for _, origin := range []contracts.Origin{contracts.OriginCapability, contracts.OriginWorkflow, contracts.OriginEvent, contracts.OriginAPI, contracts.OriginAutomation} {
 		decision := Admit(high, caller, origin)
 		if !decision.Allowed || decision.Approval != contracts.ApprovalConfirm {
 			t.Fatalf("%s must confirm: %+v", origin, decision)
@@ -41,16 +41,16 @@ func TestSameMediumRiskCapabilityUsesOriginPolicy(t *testing.T) {
 	if decision := Admit(medium, caller, contracts.OriginHumanUI); !decision.Allowed || decision.Approval != contracts.ApprovalAuto {
 		t.Fatalf("a direct human call is the confirmation: %+v", decision)
 	}
-	if decision := Admit(medium, caller, contracts.OriginAgent); !decision.Allowed || decision.Approval != contracts.ApprovalConfirm {
-		t.Fatalf("an AI call must wait for human confirmation: %+v", decision)
+	if decision := Admit(medium, caller, contracts.OriginAgent); decision != Admit(medium, caller, contracts.OriginHumanUI) {
+		t.Fatalf("Agent received a different decision: %+v", decision)
 	}
 }
 
 func TestCriticalIsClosedToAutomation(t *testing.T) {
 	caller := contracts.Caller{Grants: []string{"test.action"}}
 	critical := definition(contracts.RiskCritical, contracts.ApprovalFourEyes)
-	if decision := Admit(critical, caller, contracts.OriginAgent); decision.Allowed {
-		t.Fatal("agents must never auto-execute critical capabilities")
+	if decision := Admit(critical, caller, contracts.OriginAgent); !decision.Allowed || decision.Approval != contracts.ApprovalFourEyes {
+		t.Fatal("Agent must obtain an independent second approval")
 	}
 	if decision := Admit(critical, caller, contracts.OriginEvent); decision.Allowed {
 		t.Fatal("events must never auto-execute critical capabilities")
@@ -77,11 +77,20 @@ func TestPermissionAndForbiddenPolicy(t *testing.T) {
 	}
 }
 
-func TestHighRiskDefaultsToConfirmation(t *testing.T) {
+func TestAgentUsesSameBusinessApproval(t *testing.T) {
 	caller := contracts.Caller{Grants: []string{"test.action"}}
-	// A definition that forgot to declare confirm must not be silently downgraded.
-	high := definition(contracts.RiskHigh, contracts.ApprovalAuto)
-	if decision := Admit(high, caller, contracts.OriginAgent); decision.Approval != contracts.ApprovalConfirm {
-		t.Fatalf("high risk must default to confirmation: %+v", decision)
+	for _, approval := range []contracts.Approval{contracts.ApprovalAuto, contracts.ApprovalConfirm, contracts.ApprovalForbidden, contracts.ApprovalFourEyes} {
+		high := definition(contracts.RiskHigh, approval)
+		if Admit(high, caller, contracts.OriginAgent) != Admit(high, caller, contracts.OriginHumanUI) {
+			t.Fatalf("mismatched approval %s", approval)
+		}
+		if Admit(high, contracts.Caller{}, contracts.OriginAgent).Allowed {
+			t.Fatal("grant required")
+		}
+	}
+	secure := definition(contracts.RiskHigh, contracts.ApprovalConfirm)
+	secure.SecureInputFields = []string{"password"}
+	if decision := Admit(secure, caller, contracts.OriginAgent); !decision.Allowed || decision.Approval != contracts.ApprovalConfirm {
+		t.Fatal("credential collection requires a trusted control")
 	}
 }

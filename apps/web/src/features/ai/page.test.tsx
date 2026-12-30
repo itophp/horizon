@@ -25,6 +25,12 @@ import { WorkspaceHost } from "@/features/application-runtime/workspace";
 import { HomePage } from "@/features/identity/home";
 import { ApprovalResultMessages } from "./approval-results";
 import { AiPage } from "./page";
+import { AutomationView } from "./automation-view";
+
+vi.mock("@/features/application-runtime/page", () => ({
+  ApplicationPage: ({ pageId }: { pageId: string }) =>
+    pageId === "automation.list" ? <h1>Automation management</h1> : null,
+}));
 
 const api = vi.hoisted(() => ({
   status: vi.fn(),
@@ -169,10 +175,7 @@ function show(path = "/ai", captureLocation = false) {
           {captureLocation && <SessionLocation />}
           <Routes>
             <Route path="/ai" element={<AiPage />} />
-            <Route
-              path="/ai/automation"
-              element={<h1>Automation management</h1>}
-            />
+            <Route path="/ai/automation" element={<AutomationView />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -1680,6 +1683,15 @@ it("shows no card if the recorded lookup is no longer authorized", async () => {
   expect(
     screen.queryByRole("link", { name: "View record" }),
   ).not.toBeInTheDocument();
+});
+
+it("allows a task reader to open automation management without model access", async () => {
+  api.permissions = ["automation.task.list"];
+  show("/ai/automation");
+  expect(
+    await screen.findByRole("heading", { name: "Automation management" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: "Ask the agent" })).toBeNull();
 });
 
 it("opens automation management on its own route from the workbench header", async () => {

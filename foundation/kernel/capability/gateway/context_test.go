@@ -6,6 +6,23 @@ import (
 	"testing"
 )
 
+func TestAuthorizationOriginPreservesInitiatorWithoutChangingChildOrigin(t *testing.T) {
+	for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent, contracts.OriginAPI, contracts.OriginEvent} {
+		for _, root := range []InvocationContext{{Origin: origin}, {Origin: contracts.OriginApproval, authorizationOrigin: origin}} {
+			root.Capability, root.Version = "parent", "1.0.0"
+			ctx := withInvocation(t.Context(), root)
+			if parent, _ := CurrentInvocation(ctx); parent.AuthorizationOrigin() != origin || parent.Origin != root.Origin {
+				t.Fatal("approval changed the initiating adapter")
+			}
+			child := withInvocation(ctx, InvocationContext{Origin: contracts.OriginCapability, authorizationOrigin: contracts.OriginHumanUI})
+			got, ok := CurrentInvocation(child)
+			if !ok || got.AuthorizationOrigin() != origin || got.Origin != contracts.OriginCapability || got.ParentCapability != "parent@1.0.0" {
+				t.Fatalf("child did not inherit %s: %+v", origin, got)
+			}
+		}
+	}
+}
+
 func TestNestedInvocationCannotResetPolicyOrDepth(t *testing.T) {
 	ctx := withInvocation(context.Background(), InvocationContext{InvocationID: "parent", CorrelationID: "trace", Depth: 7, IdempotencyKey: "stable"})
 	r := Request{Origin: contracts.OriginApproval, TriggerDepth: 0, CorrelationID: "forged"}

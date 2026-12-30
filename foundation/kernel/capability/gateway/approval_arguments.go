@@ -18,7 +18,7 @@ func (g *Gateway) approvalArguments(tenant, invocation string, def contracts.Def
 	if err != nil {
 		return nil, contracts.Invalid("format", "input", "JSON")
 	}
-	if !slices.Contains(def.Tags, contracts.TagSealedApprovalInput) && !def.Input.HasConfidentialFields() {
+	if !slices.Contains(def.Tags, contracts.TagSealedApprovalInput) && !def.Input.HasSensitiveFields() {
 		return raw, nil
 	}
 	if g.approvalCipher == nil {

@@ -17,6 +17,7 @@ import {
   TraceCollapsibleContent,
 } from "@/components/ui/trace";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, ShieldAlert, X } from "lucide-react";
 import type {
   AIRun,
@@ -43,6 +44,25 @@ export function useAiKey(...parts: (string | number)[]) {
     session.authorizationVersion ?? "",
     ...parts,
   ] as const;
+}
+
+// Refresh only reads that subscribe to the invoked tools in this identity.
+// A reported tool name triggers a re-read, never an assumed business result.
+export function useRefreshAfterTools() {
+  const client = useQueryClient();
+  const scope = useAiKey();
+  return (names: readonly string[]) => {
+    if (!names.length) return;
+    void client.invalidateQueries({
+      queryKey: scope,
+      predicate: (query) => {
+        const actions = query.meta?.refreshAfterTools;
+        return (
+          Array.isArray(actions) && names.some((name) => actions.includes(name))
+        );
+      },
+    });
+  };
 }
 
 const riskTone: Record<string, string> = {

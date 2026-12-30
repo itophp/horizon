@@ -151,6 +151,16 @@ export function active(run: Run) {
   return ["queued", "running"].includes(run.state);
 }
 
+const refreshAfterTools = [
+  "digitalEmployee.post.create",
+  "digitalEmployee.post.save",
+  "digitalEmployee.post.enable",
+  "digitalEmployee.post.pause",
+  "digitalEmployee.post.remove",
+  "digitalEmployee.run.start",
+  "digitalEmployee.draft.review",
+];
+
 function readRecords(
   action: keyof Reads,
   input: Record<string, unknown>,
@@ -212,6 +222,7 @@ export function useRecords<K extends keyof Reads>(
   const visible = useWorkspaceActive();
   return useQuery({
     queryKey: [...key, input],
+    meta: { refreshAfterTools },
     queryFn: ({ signal }) =>
       readRecords(action, input, signal) as Promise<Reads[K]>,
     enabled: visible && enabled && access.can(action),

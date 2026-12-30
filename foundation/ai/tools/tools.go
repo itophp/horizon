@@ -149,20 +149,13 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 		}
 	}
 	observe(out.Status)
-	reply := out.String()
-	// The model has a separate context limit. Preserve the authorized Gateway
-	// result for the owner, including when the model only received a receipt.
-	if t.definition.TransientResult || t.definition.Output.HasConfidentialFields() {
-		out.Data = nil
-	}
 	projected, _ := json.Marshal(t.definition.Redact(input))
-	output, _ := json.Marshal(out)
 	usage.RecordCapability(receiptCtx, usage.CapabilityCall{
 		Capability: t.definition.Name, Version: t.definition.Version, ToolCallID: compose.GetToolCallID(ctx),
-		Status: out.Status, DurationMs: duration.Milliseconds(), Input: string(projected), Output: string(output),
+		Status: out.Status, DurationMs: duration.Milliseconds(), Input: string(projected), Output: out.recordedOutput(t.definition),
 		InvocationID: out.InvocationID, ErrorCode: out.ErrorCode, ApprovalID: out.ApprovalID,
 	})
-	return reply, nil
+	return out.String(), nil
 }
 
 type envelope struct {
@@ -176,6 +169,15 @@ type envelope struct {
 	EventIDs     []string                   `json:"eventIds,omitempty"`
 	ErrorCode    string                     `json:"errorCode,omitempty"`
 	ApprovalID   int64                      `json:"approvalId,omitempty"`
+}
+
+// Keep the receipt even when its authorized payload must stay out of logs.
+func (e envelope) recordedOutput(d contracts.Definition) string {
+	if d.TransientResult || d.Output.HasSensitiveFields() {
+		e.Data = nil
+	}
+	output, _ := json.Marshal(e)
+	return string(output)
 }
 
 func (e envelope) String() string {

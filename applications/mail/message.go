@@ -19,15 +19,12 @@ import (
 	"horizon/internal/repository/dbgen/maildb"
 )
 
-// A shared mailbox is accessed interactively. In particular, nested
-// analysis/translation calls cannot read it through mail.message.get.
-func sharedMailUI(ctx context.Context) bool {
+// The initiating user's mailbox grants are checked by the same SQL predicates
+// for direct reads and authorized calls from analysis or translation.
+func sharedMailAllowed(ctx context.Context) bool {
 	meta, ok := gateway.CurrentInvocation(ctx)
-	return ok && !meta.ModelContext && meta.Origin == contracts.OriginHumanUI
-}
-
-func sharedMailSender(ctx context.Context, p *identity.Principal) bool {
-	return sharedMailUI(ctx) && p.Can("mail.message.send")
+	origin := meta.AuthorizationOrigin()
+	return ok && (origin == contracts.OriginHumanUI || origin == contracts.OriginAgent)
 }
 
 func (m *Module) sendMailbox(ctx context.Context, q *dbgen.Queries, p *identity.Principal, id int64) (dbgen.MailChannelSendGetRow, error) {
@@ -36,7 +33,7 @@ func (m *Module) sendMailbox(ctx context.Context, q *dbgen.Queries, p *identity.
 		return dbgen.MailChannelSendGetRow{MailboxID: row.MailboxID, EmailAddress: row.EmailAddress}, err
 	}
 	return q.MailChannelSendGet(ctx, dbgen.MailChannelSendGetParams{
-		TenantID: p.TenantID, ID: id, AccountID: p.Account.ID, SharedAllowed: sharedMailSender(ctx, p),
+		TenantID: p.TenantID, ID: id, AccountID: p.Account.ID, SharedAllowed: sharedMailAllowed(ctx) && p.Can("mail.message.send"),
 	})
 }
 
@@ -90,7 +87,7 @@ func (m *Module) listMessages(ctx context.Context, in contracts.Input) (contract
 	rows, err := m.Q.MailMessageList(ctx, dbgen.MailMessageListParams{
 		TenantID: p.TenantID, AccountID: p.Account.ID, Folder: payload.Folder,
 		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
-		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx), Filters: filters,
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailAllowed(ctx), Filters: filters,
 		PageSize: int32(payload.PageSize), PageOffset: int32((payload.Page - 1) * payload.PageSize),
 	})
 	if err != nil {
@@ -99,7 +96,7 @@ func (m *Module) listMessages(ctx context.Context, in contracts.Input) (contract
 	total, err := m.Q.MailMessageCount(ctx, dbgen.MailMessageCountParams{
 		TenantID: p.TenantID, AccountID: p.Account.ID, Folder: payload.Folder,
 		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
-		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx), Filters: filters,
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailAllowed(ctx), Filters: filters,
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -129,7 +126,7 @@ func (m *Module) unreadCount(ctx context.Context, in contracts.Input) (contracts
 	count, err := maildb.New(m.Pool).UnreadInboxCount(ctx, maildb.UnreadInboxCountParams{
 		TenantID: p.TenantID, AccountID: p.Account.ID,
 		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
-		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx),
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailAllowed(ctx),
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -174,7 +171,7 @@ func (m *Module) getMessage(ctx context.Context, in contracts.Input) (contracts.
 		return contracts.Output{}, err
 	}
 	row, err := m.Q.MailMessageGet(ctx, dbgen.MailMessageGetParams{
-		TenantID: p.TenantID, ID: payload.ID, AccountID: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+		TenantID: p.TenantID, ID: payload.ID, AccountID: p.Account.ID, SharedAllowed: sharedMailAllowed(ctx),
 		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose, FolderScope: m.messageApplication.messageFolder(),
 	})
 	if err != nil {
@@ -190,7 +187,7 @@ func (m *Module) getMessage(ctx context.Context, in contracts.Input) (contracts.
 			data["canSend"] = row.CanSend && app.Mode != "receive" && p.Can(app.sendAuthority())
 			data["canDownload"] = row.CanDownload && p.Can(app.Prefix+".attachment.read")
 		} else {
-			data["canSend"] = row.CanSend && sharedMailSender(ctx, p)
+			data["canSend"] = row.CanSend && sharedMailAllowed(ctx) && p.Can("mail.message.send")
 			data["canDownload"] = row.CanDownload && p.Can("mail.attachment.read")
 		}
 	}
@@ -210,7 +207,7 @@ func (m *Module) updateMessageFlag(ctx context.Context, tx pgx.Tx, in contracts.
 		return contracts.Output{}, contracts.Invalid("enum", "read", "true")
 	}
 	rows, err := dbgen.New(tx).MailMessageMarkRead(ctx, dbgen.MailMessageMarkReadParams{
-		TenantID: p.TenantID, ID: payload.ID, AccountID: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+		TenantID: p.TenantID, ID: payload.ID, AccountID: p.Account.ID, SharedAllowed: sharedMailAllowed(ctx),
 		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose, FolderScope: m.messageApplication.messageFolder(),
 	})
 	if err != nil {
@@ -410,7 +407,7 @@ func (m *Module) readAttachment(ctx context.Context, in contracts.Input) (contra
 	}
 	file, err := m.Q.MailAttachmentDownload(ctx, dbgen.MailAttachmentDownloadParams{
 		TenantID: p.TenantID, MessageID: payload.MessageID, AttachmentID: payload.AttachmentID,
-		AccountID: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+		AccountID: p.Account.ID, SharedAllowed: sharedMailAllowed(ctx),
 		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose, FolderScope: m.messageApplication.messageFolder(),
 	})
 	if err != nil {

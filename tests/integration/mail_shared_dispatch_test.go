@@ -132,6 +132,8 @@ func TestMailSharedInboxAccessAndReadReceipts(t *testing.T) {
 	if got := decodePayload[struct{ Count int }](t, h.ok(t, reader, "mail.message.unread.count", nil).Data); got.Count != 0 {
 		t.Fatal("business mail entered personal badge")
 	}
+	apiRead, apiErr := h.callWith(t, reader, "mail.message.get", get, "", contracts.OriginAPI)
+	rejected(t, apiRead, apiErr, "not_found")
 	h.ok(t, reader, "mail.message.flag.update", map[string]any{"id": message.ID, "read": true})
 	assertUnread(reader, 0)
 	assertUnread(peer, 1)
@@ -147,15 +149,30 @@ func TestMailSharedInboxAccessAndReadReceipts(t *testing.T) {
 	rejected(t, res, err, "not_found")
 	res, err = h.call(t, reader, "file.content.read", map[string]any{"id": file.ID})
 	rejected(t, res, err, "not_found")
+	// Authorized nested reads reach generation. This fixture has no model.
 	for _, action := range []string{"mail.message.analyze", "mail.message.translate"} {
-		res, err = h.call(t, reader, action, map[string]any{"id": message.ID, "locale": "en"})
-		rejected(t, res, err, "not_found")
+		for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent} {
+			res, err = h.callWith(t, reader, action, map[string]any{"id": message.ID, "locale": "en"}, "", origin)
+			rejected(t, res, err, "unavailable")
+		}
 	}
+	res, err = h.callWith(t, reader, "mail.message.get", get, "", contracts.OriginAgent)
+	succeeded(t, res, err)
+	if got := decodePayload[detail](t, res.Data); got != (detail{Shared: true, CanDownload: true, Read: true}) {
+		t.Fatalf("shared read scope changed for Agent: %+v", got)
+	}
+	res, err = h.callWith(t, reader, "mail.attachment.read", download, "", contracts.OriginAgent)
+	succeeded(t, res, err)
+	if content := decodePayload[files.FileContent](t, res.Data); string(content.Content) != "private attachment" {
+		t.Fatal("agent received a different attachment")
+	}
+	res, err = h.callWith(t, peer, "mail.attachment.read", download, "", contracts.OriginAgent)
+	rejected(t, res, err, "not_found")
+	setMember(reader, false, false)
 	res, err = h.callWith(t, reader, "mail.message.get", get, "", contracts.OriginAgent)
 	rejected(t, res, err, "not_found")
 	res, err = h.callWith(t, reader, "mail.attachment.read", download, "", contracts.OriginAgent)
 	rejected(t, res, err, "not_found")
-	setMember(reader, false, false)
 	res, err = h.call(t, reader, "mail.message.get", get)
 	rejected(t, res, err, "not_found")
 	res, err = h.call(t, reader, "mail.attachment.read", download)
@@ -198,7 +215,16 @@ func TestMailSharedSenderAndRevocation(t *testing.T) {
 	result, err = h.call(t, peer, "mail.message.send", submission)
 	rejected(t, result, err, "not_found")
 	type receipt struct{ MessageID, DeliveryID int64 }
-	sent := decodePayload[receipt](t, h.ok(t, sender, "mail.message.send", submission).Data)
+	result, err = h.callWith(t, peer, "mail.message.send", submission, "deny-foreign-attachment", contracts.OriginAgent)
+	rejected(t, result, err, "not_found")
+	result, err = h.callWith(t, sender, "mail.message.send", submission, "shared-agent-send", contracts.OriginAgent)
+	succeeded(t, result, err)
+	sent := decodePayload[receipt](t, result.Data)
+	replayed, replayErr := h.callWith(t, sender, "mail.message.send", submission, "shared-agent-send", contracts.OriginHumanUI)
+	succeeded(t, replayed, replayErr)
+	if !replayed.Replayed || decodePayload[receipt](t, replayed.Data) != sent {
+		t.Fatal("the same authorized send created a second delivery")
+	}
 	type detail struct {
 		From        string
 		Attachments []struct{ ID int64 }

@@ -106,8 +106,8 @@ func TestAgentTeamRequiresTwoExplicitWorkbenchWriteGrants(t *testing.T) {
 	const write = "fixture.create@1.0.0"
 	lookup := func(name, version string) (registry.Entry, bool) {
 		d := contracts.Definition{Name: name, Version: version, Layer: contracts.LayerAtomic,
-			Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
-			Idempotency: contracts.Idempotency{Required: true}, Tags: []string{contracts.TagWorkbenchWrite}}
+			Risk: contracts.RiskMedium, Approval: contracts.ApprovalAuto,
+			Idempotency: contracts.Idempotency{Required: true}}
 		if name == "fixture.read" {
 			d.ReadOnly, d.Risk, d.Approval = true, contracts.RiskLow, contracts.ApprovalAuto
 		}

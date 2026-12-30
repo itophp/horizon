@@ -308,12 +308,19 @@ func TestAIConversationDelete(t *testing.T) {
 	})
 }
 
-func TestAIConversationDeleteRequiresAgentApproval(t *testing.T) {
+func TestAIConversationAgentDeleteRequiresSettledOwnedArchive(t *testing.T) {
 	_, pool, root := iamFixture(t)
 	ctx := t.Context()
-	const session = "agent-delete-pending"
+	const session = "agent-delete-archive"
 	if _, err := pool.Exec(ctx, `INSERT INTO ai_conversations (tenant_id, account_id, session_id, archived_at)
-		VALUES ('tenant-a', $1, $2, now())`, root.ID, session); err != nil {
+		VALUES ('tenant-a', $1, $2, now()), ('tenant-a', $1, 'active', NULL),
+		       ('tenant-a', $1 + 9000, 'foreign-account', now()), ('tenant-b', $1, 'foreign-tenant', now())`, root.ID, session); err != nil {
+		t.Fatal(err)
+	}
+	store := harness.NewStore(pool)
+	run, err := store.Start(ctx, harness.Run{TenantID: "tenant-a", AccountID: root.ID, SessionID: session,
+		Agent: "workspace_agent", Model: "test", InstructionVersion: "test", Question: "Follow up", TraceID: session, CorrelationID: session})
+	if err != nil {
 		t.Fatal(err)
 	}
 	iam := identity.New(pool, false)
@@ -327,17 +334,33 @@ func TestAIConversationDeleteRequiresAgentApproval(t *testing.T) {
 		Registry: catalog, Identity: iam, Pool: pool,
 		Approvals: approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
 	})
-	result, err := gw.Invoke(identity.WithPrincipal(ctx, principal), gateway.Request{
-		Name: "ai.conversation.delete", Version: "1.0.0", Origin: contracts.OriginAgent,
-		Input: contracts.Input{"sessionId": session}, IdempotencyKey: "agent-delete-confirmation",
-	})
-	if err != nil || result == nil || result.Status != contracts.StatusAwaitingApproval || result.ApprovalID == 0 {
-		t.Fatalf("Agent deletion must await confirmation: result=%+v err=%v", result, err)
+	remove := func(id, key string) *contracts.Result {
+		t.Helper()
+		result, err := gw.Invoke(identity.WithPrincipal(ctx, principal), gateway.Request{
+			Name: "ai.conversation.delete", Version: "1.0.0", Origin: contracts.OriginAgent,
+			Input: contracts.Input{"sessionId": id}, IdempotencyKey: key,
+		})
+		if err != nil || result == nil || result.ApprovalID != 0 {
+			t.Fatalf("unexpected conversation receipt: %+v err=%v", result, err)
+		}
+		return result
 	}
-	var pending bool
-	if err := pool.QueryRow(ctx, `SELECT deleted_at IS NULL FROM ai_conversations
-		WHERE tenant_id = 'tenant-a' AND account_id = $1 AND session_id = $2`, root.ID, session).Scan(&pending); err != nil || !pending {
-		t.Fatalf("conversation changed before approval: %v", err)
+	for id, code := range map[string]string{session: "conflict", "active": "not_found", "foreign-account": "not_found", "foreign-tenant": "not_found"} {
+		if denied := remove(id, "denied-"+id); denied.Status != contracts.StatusFailed || denied.ErrorCode != code {
+			t.Fatalf("unavailable conversation %q was not protected: %+v", id, denied)
+		}
+	}
+	if err := store.Finish(ctx, "tenant-a", run.ID, harness.Result{Status: harness.StatusCompleted}); err != nil {
+		t.Fatal(err)
+	}
+	result := remove(session, "agent-delete")
+	replayed := remove(session, "agent-delete")
+	if result.Status != contracts.StatusSucceeded || len(result.EventIDs) != 1 || !replayed.Replayed || replayed.InvocationID != result.InvocationID {
+		t.Fatalf("expected a single deletion and event: %+v %+v", result, replayed)
+	}
+	var deleted int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM ai_conversations WHERE deleted_at IS NOT NULL`).Scan(&deleted); err != nil || deleted != 1 {
+		t.Fatalf("expected only the owner's settled archive to be removed: %d err=%v", deleted, err)
 	}
 }
 

@@ -80,20 +80,17 @@ func postDefinitions() []contracts.Definition {
 	catalog := definition("agent.list", "List eligible published agents for a digital employee 数字员工可选智能体", postEntity, contracts.Object(fields{"keyword": keyword}), contracts.Object(fields{"items": contracts.Array(agent, 0, 256)}, "items"))
 	option := contracts.Object(fields{"ref": text(), "title": text(), "readOnly": contracts.Bool(), "input": text(), "events": refs}, "ref", "title", "readOnly", "input", "events")
 	sources := definition("source.list", "List authorized actions and event bindings for digital employees 数字员工感知来源和可订阅事件", postEntity,
-		contracts.Object(fields{"agents": cfg["agents"]}, "agents"), contracts.Object(fields{"items": {Type: "array", Items: option}}, "items"))
-	catalog.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
-	sources.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
+		contracts.Object(fields{"agents": cfg["agents"], "keyword": keyword, "page": posts.Input.Properties["page"], "pageSize": posts.Input.Properties["pageSize"]}, "agents"),
+		contracts.Object(fields{"items": {Type: "array", Items: option}, "total": contracts.Int(0, 1<<53)}, "items", "total"))
+	sources.Description = "按已发布 Agent 和当前身份查可授权的动作、输入条件与可订阅事件。用 keyword 搜索能力名、标题或事件。目录较大时传 page=1、pageSize=5，按 total 翻页。省略分页时返回全部。"
 	createFields := maps.Clone(cfg)
 	delete(createFields, "id")
 	delete(createFields, "revision")
 	createFields["enable"] = &contracts.Schema{Type: "boolean", Description: "True only if the user explicitly requested starting this employee now. Otherwise false."}
 	create := mutation("post.create", "Create a digital employee 创建数字员工并按明确要求启用", postEntity, "post.saved", contracts.Object(createFields, append(required, "enable")...))
-	create.Description = "创建数字员工并保存岗位。先调用 digitalEmployee.agent.list 和 digitalEmployee.source.list，用实际的 Agent、动作版本和事件。source 选允许的只读查询，parameters 固定查询条件，constraints 按动作引用限定参数，allow 只列必须动作，deny 优先。只有用户明确要求启用时 enable=true。等待审批时不能报告创建成功。"
+	create.Description = "用户要求创建数字员工时直接调用本动作保存岗位并返回回执。先调用 digitalEmployee.agent.list 和 digitalEmployee.source.list，用实际的 Agent、动作版本和事件。source 选允许的只读查询，parameters 固定查询条件，constraints 按动作引用限定参数，allow 只列必须动作，deny 优先。只有用户明确要求启用时 enable=true。按回执报告岗位编号和启用状态。"
 	create.Output = contracts.Object(fields{"id": idField(), "revision": idField(), "enabled": contracts.Bool(), "name": text(), "source": source, "events": refs, "allow": refs, "deny": refs}, "id", "revision", "enabled", "name", "source", "events", "allow", "deny")
 	create.SuccessEvents = append(create.SuccessEvents, prefix+"post.enabled")
-	create.AllowedOrigins = []contracts.Origin{contracts.OriginAgent}
-	create.Risk, create.Approval = contracts.RiskHigh, contracts.ApprovalConfirm
-	create.Tags = append(create.Tags, contracts.TagWorkbenchWrite, contracts.TagAssistantWrite)
 	remove := mutation("post.remove", "Remove a digital employee and its run history", postEntity, "post.removed", edit, runEntity, draftEntity)
 	decision := contracts.Object(fields{"id": idField(), "review": contracts.Enum("approved", "returned"), "note": contracts.Str(0, 500)}, "id", "review")
 	complete := mutation("task.complete", "Complete a digital employee draft review", draftEntity, "task.completed", decision)

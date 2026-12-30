@@ -43,7 +43,7 @@ func (m *TaskModule) jobEntries() []registry.Entry {
 		return contracts.Definition{
 			Name: name, Version: taskVersion, Title: title, Description: desc, Domain: "ai", Entity: jobName, Authorization: contracts.AuthorizationAuthenticated,
 			Layer: contracts.LayerAtomic, Executor: "go:" + name, Input: input, Approval: contracts.ApprovalAuto,
-			AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI},
+			AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent},
 			Tags:           []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired},
 		}
 	}
@@ -52,6 +52,10 @@ func (m *TaskModule) jobEntries() []registry.Entry {
 		return registry.Entry{Definition: d, Handler: contracts.Handler{Execute: m.readJobs}}
 	}
 	write := func(d contracts.Definition, event string, handler contracts.Handler) registry.Entry {
+		if d.Name == jobStart || d.Name == jobRetry {
+			// Launching a new model run requires an explicit user submission.
+			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		}
 		d.Risk, d.Effect = contracts.RiskMedium, contracts.EffectIrreversible
 		d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+account+key"}
 		d.SuccessEvents = []string{event}
@@ -77,7 +81,7 @@ func teamOwner(ctx context.Context) (*identity.Principal, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !taskHuman(ctx, p) {
+	if p.TokenHash == "" {
 		return nil, contracts.Problem("forbidden")
 	}
 	return p, nil

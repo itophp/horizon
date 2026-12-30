@@ -22,10 +22,15 @@ type usageNames struct {
 	err      error
 }
 
+func userProjection(ctx context.Context) bool {
+	meta, ok := gateway.CurrentInvocation(ctx)
+	origin := meta.AuthorizationOrigin()
+	return ok && (origin == contracts.OriginHumanUI || origin == contracts.OriginAgent)
+}
+
 func loadNames(ctx context.Context, core *governance.Core, p *identity.Principal) usageNames {
-	meta, _ := gateway.CurrentInvocation(ctx)
 	admin := p.HasTenantWideGrant("ai.config.read")
-	if meta.Origin != contracts.OriginHumanUI || (!admin && !p.Can("assistant:use")) {
+	if !userProjection(ctx) || (!admin && !p.Can("assistant:use")) {
 		return usageNames{status: "restricted"}
 	}
 	agents, err := configuration.UsageAgents(ctx, core.Q, p.TenantID)

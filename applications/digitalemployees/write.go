@@ -15,20 +15,28 @@ import (
 	"horizon/foundation/system/identity"
 )
 
-func trialPrincipal(ctx context.Context, name string) (*identity.Principal, error) {
+func postPrincipal(ctx context.Context, name string) (*identity.Principal, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || meta.Capability != name || meta.ModelContext {
+	if !ok || meta.Capability != name {
 		return nil, contracts.Problem("forbidden")
 	}
 	if name == advance {
-		if p.Account.ID != 0 || meta.Origin != contracts.OriginEvent {
+		if p.Account.ID != 0 || meta.Origin != contracts.OriginEvent || meta.ModelContext {
 			return nil, contracts.Problem("forbidden")
 		}
-	} else if meta.Origin != contracts.OriginHumanUI || p.Account.ID == 0 || p.MachineCredentialID() != "" || !p.Can(name) {
+		return p, nil
+	}
+	if p.Account.ID == 0 || !p.Can(name) {
+		return nil, contracts.Problem("forbidden")
+	}
+	if name == prefix+"task.complete" && (meta.Origin != contracts.OriginCapability || meta.ParentCapability != prefix+"draft.review@"+version || !p.Can(prefix+"draft.review")) {
+		return nil, contracts.Problem("forbidden")
+	}
+	if name == prefix+"post.create" && !p.Can(prefix+"post.save") {
 		return nil, contracts.Problem("forbidden")
 	}
 	return p, nil

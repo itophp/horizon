@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { runtimeProtocolRoutes } from "@/api/generated/runtime";
 import { router } from "@/app/router/router";
-import { findWebMcpRoute, webMcpRoutes } from "./routes";
+import { findWebMcpRoute, navigableWebMcpRoute, webMcpRoutes } from "./routes";
 
 it("inventories every declared route and identifies parameterized pages", () => {
   function paths(routes: typeof router.routes): string[] {
@@ -22,7 +22,7 @@ it("inventories every declared route and identifies parameterized pages", () => 
   expect(findWebMcpRoute("/knowledge/123")).toMatchObject({
     path: "/knowledge/:id",
     permission: "knowledge.read",
-    connected: false,
+    connected: true,
   });
   expect(findWebMcpRoute("/files/123")?.permission).toBe("file.content.read");
   expect(findWebMcpRoute("/documents/download/123")).toMatchObject({
@@ -45,9 +45,42 @@ it("inventories every declared route and identifies parameterized pages", () => 
   expect(findWebMcpRoute("/files/123/other")).toBeUndefined();
 });
 
-it("disables WebMCP on the personal home and the retired statistics route", () => {
-  expect(findWebMcpRoute("/home")?.connected).toBe(false);
+it("opens the home and registered business pages while keeping retired routes disabled", () => {
+  for (const path of [
+    "/home",
+    "/applications",
+    "/applications/design/projects",
+    "/orchestration",
+    "/ai/automation/42",
+    "/knowledge/123",
+  ]) {
+    expect(navigableWebMcpRoute(path)?.connected).toBe(true);
+  }
   expect(findWebMcpRoute("/analytics")?.connected).toBe(false);
+});
+
+it("uses the declared permission of the parameterized destination and rejects incomplete or unsafe links", () => {
+  expect(navigableWebMcpRoute("/ai/automation/runs/42")?.permission).toBe(
+    "automation.run.get",
+  );
+  expect(navigableWebMcpRoute("/files/123")?.permission).toBe(
+    "file.content.read",
+  );
+  for (const path of [
+    "/files/:id",
+    "/files/..",
+    "/files/%2e%2e",
+    "/files/x%2fy",
+    "/files/x#secret",
+    "/files/x?a=1",
+    "//external.invalid",
+    "/account-security",
+    "/iam-governance",
+    "/documents/download/2",
+    "/login",
+  ]) {
+    expect(navigableWebMcpRoute(path)).toBeUndefined();
+  }
 });
 
 it("requires usage read permission and disables WebMCP on the AI usage route", () => {

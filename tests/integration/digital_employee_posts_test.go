@@ -106,9 +106,7 @@ func TestDigitalEmployeeAgentPosts(t *testing.T) {
 	checkSucceeded(t, owner.invoke(t, "project.task.get", data{"id": first}, true))
 }
 
-// Only the model transport is local. The workbench discovers the registered
-// action, requests confirmation, resumes it under the human's identity and
-// saves a real, versioned employee through the same Gateway as the UI.
+// A chosen workbench agent can execute an explicit create-and-enable request.
 func TestDigitalEmployeeCreateByAssistant(t *testing.T) {
 	type data = map[string]any
 	owner, pool, admin := digitalEmployeeFixture(t)
@@ -121,8 +119,19 @@ func TestDigitalEmployeeCreateByAssistant(t *testing.T) {
 			return
 		}
 		for _, msg := range req.Messages {
-			if msg.Role == "tool" && strings.Contains(msg.Content, "awaiting_approval") {
-				taskTestReply(t, w, req, "", nil, "Waiting for confirmation")
+			if msg.Role == "tool" {
+				var call struct {
+					Status string
+					Data   struct {
+						ID, Revision int64
+						Enabled      bool
+						Source       string
+					}
+				}
+				if json.Unmarshal([]byte(msg.Content), &call) != nil || call.Status != "succeeded" || call.Data.ID <= 0 || call.Data.Revision != 2 || !call.Data.Enabled || call.Data.Source != source {
+					t.Errorf("invalid receipt %s", msg.Content)
+				}
+				taskTestReply(t, w, req, "", nil, itoa(call.Data.ID))
 				return
 			}
 		}
@@ -135,23 +144,15 @@ func TestDigitalEmployeeCreateByAssistant(t *testing.T) {
 	response := owner.request(t, "POST", "/api/ai/runs", data{"agentRef": "manager@1", "question": "创建并启用项目跟进员", "sessionId": t.Name()}, true)
 	checkStatus(t, response, http.StatusCreated)
 	run := decodeBody[genai.AIRun](t, response)
-	if run.Status != "awaiting_approval" || len(run.Invocations) != 1 {
-		t.Fatalf("missing confirmation %s", response.Body.String())
-	}
-	var count int
-	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM digital_employee_posts").Scan(&count); err != nil || count != 0 {
-		t.Fatalf("premature write %v", err)
+	if run.Status != "completed" || len(run.Invocations) != 1 || run.Invocations[0].Status != "succeeded" || run.Invocations[0].Capability != "digitalEmployee.post.create" {
+		t.Fatalf("missing successful creation %s", response.Body.String())
 	}
 	cards := decodeBody[[]gencapability.CapabilityApproval](t, owner.request(t, "GET", "/api/capabilities/approvals", nil, false))
-	if len(cards) != 1 {
+	if len(cards) != 0 {
 		t.Fatalf("unexpected approval count %d", len(cards))
 	}
-	result := decodeData[data](t, owner.request(t, "POST", "/api/capabilities/approvals/"+itoa(cards[0].ID)+"/decisions", data{"approve": true}, true))
-	if result["enabled"] != true || result["revision"] != float64(2) || result["source"] != source {
-		t.Fatalf("invalid receipt %v", result)
-	}
 	var delegated bool
-	if err := pool.QueryRow(t.Context(), `SELECT enabled AND actor_id=$2 AND next_poll_at IS NOT NULL FROM digital_employee_posts WHERE id=$1`, result["id"], admin.ID).Scan(&delegated); err != nil || !delegated {
+	if err := pool.QueryRow(t.Context(), `SELECT enabled AND revision=2 AND actor_id=$2 AND next_poll_at IS NOT NULL FROM digital_employee_posts WHERE id::text=$1`, run.Answer, admin.ID).Scan(&delegated); err != nil || !delegated {
 		t.Fatalf("missing delegation %v", err)
 	}
 }

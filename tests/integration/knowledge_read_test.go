@@ -8,9 +8,60 @@ import (
 
 	gencapability "horizon/foundation/gen/capability"
 	genidentity "horizon/foundation/gen/identity"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 )
+
+func TestKnowledgeAgentReadAndUpdateScope(t *testing.T) {
+	h := newProjectHarness(t)
+	reader := h.account(t, "kb-scope-reader", "knowledge.read", "knowledge.query")
+	q := dbgen.New(h.pool)
+	text := strings.Repeat("资料", 1000)
+	var id int64
+	for range 11 {
+		var err error
+		id, err = q.KBCreateDocument(t.Context(), dbgen.KBCreateDocumentParams{
+			TenantID: "tenant-a", CreatedBy: h.root.id, Title: "Read test", Content: text, Source: "manual", Chunks: 1,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent} {
+		invoke := func(name string, input map[string]any) *contracts.Result {
+			t.Helper()
+			r, err := h.callWith(t, reader, name, input, "", origin)
+			return succeeded(t, r, err)
+		}
+		page := decodePayload[struct {
+			Documents    []struct{ ID int64 }
+			NextBeforeID int64
+		}](t, invoke("knowledge.query", map[string]any{"keyword": "Read test", "limit": 10}).Data)
+		if len(page.Documents) != 10 || page.Documents[0].ID != id || page.NextBeforeID != page.Documents[9].ID {
+			t.Fatalf("%s changed the explicit page size or cursor", origin)
+		}
+		type doc struct {
+			Content    string
+			NextOffset int
+		}
+		read := func(input map[string]any) doc {
+			input["id"] = id
+			return decodePayload[doc](t, invoke("knowledge.read", input).Data)
+		}
+		full := read(map[string]any{})
+		first := read(map[string]any{"offset": 0})
+		last := read(map[string]any{"offset": first.NextOffset})
+		if full.Content != text || full.NextOffset != 0 || first.NextOffset != 1500 || first.Content+last.Content != text || last.NextOffset != 0 {
+			t.Fatalf("%s returned incomplete text or a broken cursor", origin)
+		}
+		update := map[string]any{"id": id, "expectedVersion": "obsolete", "content": "stale"}
+		res, err := h.callWith(t, reader, "knowledge.update", update, "deny-"+string(origin), origin)
+		rejected(t, res, err, "forbidden")
+		res, err = h.callWith(t, h.root, "knowledge.update", update, "conflict-"+string(origin), origin)
+		rejected(t, res, err, "conflict")
+	}
+}
 
 func TestKnowledgeDocumentQueryAndRead(t *testing.T) {
 	handler, pool, admin := iamFixture(t)

@@ -23,6 +23,9 @@ type Schema struct {
 	AnyOf        []*Schema `json:"anyOf,omitempty"`
 	Description  string    `json:"description,omitempty"`
 	Confidential bool      `json:"x-confidential,omitempty"`
+	// BusinessData is available to authorized callers but excluded from logs
+	// and clear-text approval envelopes. Credentials remain Confidential.
+	BusinessData bool `json:"x-business-data,omitempty"`
 	// UIOnly omits optional presentation parameters from model-facing
 	// schemas. The executor still checks the trusted origin.
 	UIOnly     bool               `json:"x-ui-only,omitempty"`
@@ -206,8 +209,9 @@ func (s Schema) MarshalJSON() ([]byte, error) {
 			AnyOf        []*Schema `json:"anyOf"`
 			Description  string    `json:"description,omitempty"`
 			Confidential bool      `json:"x-confidential,omitempty"`
+			BusinessData bool      `json:"x-business-data,omitempty"`
 			UIOnly       bool      `json:"x-ui-only,omitempty"`
-		}{s.AnyOf, s.Description, s.Confidential, s.UIOnly})
+		}{s.AnyOf, s.Description, s.Confidential, s.BusinessData, s.UIOnly})
 	}
 	type plain Schema
 	return json.Marshal(plain(s))

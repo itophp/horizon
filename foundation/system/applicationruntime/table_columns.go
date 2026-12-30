@@ -146,7 +146,7 @@ func (m *Module) tableColumnEntries() []registry.Entry {
 			d.Authorization = contracts.AuthorizationAuthenticated
 			d.Title, d.Description = "Draft an AI column", "Suggest column settings from a description and the accessible table's field definitions without reading records or saving changes."
 			d.Layer, d.Kind, d.ReadOnly, d.TransientResult = contracts.LayerOrchestration, contracts.KindExternal, true, true
-			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
 			props["sourceText"] = contracts.Str(1, 2000)
 			props["locale"] = contracts.Enum("en", "zh-CN")
 			required = append(required, "sourceText")

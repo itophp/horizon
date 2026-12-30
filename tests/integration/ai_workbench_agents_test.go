@@ -127,7 +127,7 @@ func testWorkbenchPublishedAgentWrites(t *testing.T, allTools bool) {
 		for _, item := range request.Tools {
 			tools[item.Function.Name] = true
 		}
-		if !tools["identity_account_create"] || tools["identity_account_delete"] {
+		if !tools["identity_account_create"] || (!allTools && tools["identity_account_delete"]) {
 			t.Errorf("incorrect workbench write tools, got %v", tools)
 		}
 		if (allTools && (!tools["identity_accounts_read"] || !tools["tool_search"] || len(tools) > 20)) || (!allTools && len(tools) != 2) {
@@ -182,7 +182,7 @@ func testWorkbenchPublishedAgentWrites(t *testing.T, allTools bool) {
 	})
 	options := owner.invoke(t, "ai.config.read", map[string]any{"toolSearch": map[string]any{"refs": []string{"identity.account.create@1.0.0", "notification.send@1.0.0", "identity.account.delete@1.0.0"}}}, true)
 	checkSucceeded(t, options)
-	if body := options.Body.String(); !strings.Contains(body, "identity.account.create") || !strings.Contains(body, "notification.send") || strings.Contains(body, "identity.account.delete") {
+	if body := options.Body.String(); !strings.Contains(body, "identity.account.create") || !strings.Contains(body, "notification.send") || !strings.Contains(body, "identity.account.delete") {
 		t.Fatalf("unexpected writes in the tool picker: %s", body)
 	}
 	const agentID = "workbench-write-test"

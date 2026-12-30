@@ -54,10 +54,12 @@ func TestAgentCatalogAndPinnedExecution(t *testing.T) {
 		configuration.Agent{ID: "all", Name: "All", Version: 1, AllTools: true},
 		configuration.Agent{ID: "tools", Name: "Tools", Version: 1, Tools: []string{"example.read@1.0.0"}},
 		configuration.Agent{ID: "context", Name: "Context", Version: 1, ContextSources: []string{"workspace"}},
+		configuration.Agent{ID: "memory", Name: "Memory", Version: 1, ContextSources: []string{"memory"}},
 		configuration.Agent{ID: "team", Name: "Team", Version: 1, Collaboration: "workflow", SubAgents: []configuration.SubAgent{{Ref: "only@1"}}},
 	)
 	items, err := agentCatalog(t.Context(), q, "here")
-	if err != nil || len(items) != 3 || !slices.Contains(items, AgentRef{"only@2", "V2"}) ||
+	if err != nil || len(items) != 5 || !slices.Contains(items, AgentRef{"only@2", "V2"}) ||
+		!slices.Contains(items, AgentRef{"all@1", "All"}) || !slices.Contains(items, AgentRef{"context@1", "Context"}) ||
 		!slices.Contains(items, AgentRef{"tools@1", "Tools"}) || !slices.Contains(items, AgentRef{"manager@2", "Coordinator"}) {
 		t.Fatalf("unexpected employee catalog %v %v", items, err)
 	}
@@ -65,7 +67,7 @@ func TestAgentCatalogAndPinnedExecution(t *testing.T) {
 	if err != nil || !slices.Equal(pins, []AgentRef{{"only@1", "V1"}, {"tools@1", "Tools"}}) {
 		t.Fatalf("post reference was moved %v %v", pins, err)
 	}
-	for _, ref := range []string{"scene@1", "all@1", "context@1", "team@1", "otherTenant@1", ""} {
+	for _, ref := range []string{"scene@1", "memory@1", "team@1", "otherTenant@1", ""} {
 		if _, err := resolvePostAgents(t.Context(), q, "here", PostConfig{Agents: []string{ref}}); err == nil {
 			t.Fatalf("accepted prohibited reference %q", ref)
 		}
@@ -85,7 +87,7 @@ func TestAgentCatalogAndPinnedExecution(t *testing.T) {
 	if err != nil || !slices.Equal(withTools.Tools, []string{"example.read@1.0.0"}) {
 		t.Fatalf("lost published tools: %+v, %v", withTools, err)
 	}
-	for _, pin := range []AgentRef{{"scene@1", "Scene"}, {"context@1", "Context"}, {"only@1", "Wrong"}} {
+	for _, pin := range []AgentRef{{"scene@1", "Scene"}, {"memory@1", "Memory"}, {"only@1", "Wrong"}} {
 		if _, err := pinnedAgent(ctx, s, pin); err == nil {
 			t.Fatal("an unavailable profile was permitted during execution")
 		}

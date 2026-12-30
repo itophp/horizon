@@ -152,7 +152,7 @@ func (s *Service) runComponent(ctx context.Context, profile configuration.Agent,
 
 // Published agents opt into workspace identity and metadata for the entities
 // their versioned tools can reach. The event/task envelope stays separate.
-func (s *Service) managedContext(ctx context.Context, block aicontext.Context, profile configuration.Agent, origin contracts.Origin) (aicontext.Context, error) {
+func (s *Service) managedContext(ctx context.Context, block aicontext.Context, profile configuration.Agent, readOnly bool) (aicontext.Context, error) {
 	block.OmitWorkspace = !slices.Contains(profile.ContextSources, "workspace")
 	block.Permissions = nil
 	block.OmitPermissions = true
@@ -173,28 +173,15 @@ func (s *Service) managedContext(ctx context.Context, block aicontext.Context, p
 		return block, err
 	}
 	for _, definition := range definitions {
-		if s.managedToolAllowed(definition, origin == contracts.OriginHumanUI) {
-			for _, entity := range definition.EntityNames() {
-				allowed[entity] = true
-			}
+		if readOnly && !definition.ReadOnly {
+			continue
+		}
+		for _, entity := range definition.EntityNames() {
+			allowed[entity] = true
 		}
 	}
 	block.Entities = slices.DeleteFunc(block.Entities, func(entity aicontext.EntityContext) bool {
 		return !allowed[entity.Name]
 	})
 	return block, nil
-}
-
-func (s *Service) managedToolAllowed(definition contracts.Definition, allowWorkbenchWrites bool) bool {
-	if s.registry == nil {
-		return false
-	}
-	entry, ok := s.registry.Resolve(definition.Name, definition.Version)
-	if !ok {
-		return false
-	}
-	if allowWorkbenchWrites {
-		return configuration.WorkbenchToolAllowed(entry.Definition)
-	}
-	return configuration.ManagedToolAllowed(entry.Definition)
 }

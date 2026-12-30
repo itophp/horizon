@@ -51,7 +51,7 @@ func (m *Module) writePost(ctx context.Context, tx pgx.Tx, d contracts.Definitio
 			err = contracts.Problem("conflict")
 		}
 	case prefix + "run.start":
-		if !p.Can("assistant:use") {
+		if !canDelegate(p) {
 			return contracts.Output{}, contracts.Problem("forbidden")
 		}
 		id, err = submitRun(ctx, q, p, cmd)
@@ -80,7 +80,7 @@ func (m *Module) writePost(ctx context.Context, tx pgx.Tx, d contracts.Definitio
 // Keep both existing approval grants. Check the source before entering the
 // write transaction, then reauthorize the exact parent on the atomic action.
 func (m *Module) review(ctx context.Context, in contracts.Input) (contracts.Output, error) {
-	p, err := trialPrincipal(ctx, prefix+"draft.review")
+	p, err := postPrincipal(ctx, prefix+"draft.review")
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -180,7 +180,7 @@ func (m *Module) configurePost(ctx context.Context, tx pgx.Tx, p *identity.Princ
 			if err != nil || !c.Enable {
 				return id, err
 			}
-			if !p.Can(prefix+"post.enable") || !p.Can(prefix+"run.start") {
+			if !p.CanPermanent(prefix+"post.enable") || !canDelegate(p) {
 				return 0, contracts.Problem("forbidden")
 			}
 			c.ID, update.ID = id, id
@@ -190,7 +190,7 @@ func (m *Module) configurePost(ctx context.Context, tx pgx.Tx, p *identity.Princ
 		if post.Enabled {
 			return 0, contracts.Problem("conflict")
 		}
-		if !p.Can("assistant:use") || !p.Can(prefix+"run.start") {
+		if !p.CanPermanent(prefix+"post.enable") || !canDelegate(p) {
 			return 0, contracts.Problem("forbidden")
 		}
 		var config PostConfig
@@ -221,6 +221,12 @@ func (m *Module) configurePost(ctx context.Context, tx pgx.Tx, p *identity.Princ
 
 func dueAfter(at time.Time, minutes int64) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: at.Add(time.Duration(minutes) * time.Minute), Valid: true}
+}
+
+// Background work is bound to an account and work identity. A scoped machine
+// credential cannot be replayed as an unrestricted account delegation.
+func canDelegate(p *identity.Principal) bool {
+	return p.MachineCredentialID() == "" && p.AgentDelegationID() == "" && p.CanPermanent("assistant:use") && p.CanPermanent(prefix+"run.start")
 }
 
 func delegate(update *db.ChangePostParams, p *identity.Principal, c PostConfig) {

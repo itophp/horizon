@@ -160,8 +160,8 @@ func TestRuntimeAnalysisUsesRealADKAndSafeReplayEvents(t *testing.T) {
 		t.Fatal(authorRun, e)
 	}
 	publication, e := g.Invoke(ctx, gateway.Request{Name: "application.runtime.definition.publish", Version: "1.0.0", Origin: contracts.OriginAgent, Input: contracts.Input{"applicationId": "projects", "version": proposalVersion, "digest": "not-authority", "revision": 2}, IdempotencyKey: "agent-publish"})
-	if e != nil || publication.Status != contracts.StatusAwaitingApproval {
-		t.Fatal(publication, e)
+	if e != nil || publication.Status != contracts.StatusFailed || publication.ApprovalID != 0 {
+		t.Fatal("invalid publication digest must fail at the business boundary", publication, e)
 	}
 	// Simulate a new compiled presentation package and keep the original package
 	// available. Tenant proposals survive reconciliation and require explicit review.

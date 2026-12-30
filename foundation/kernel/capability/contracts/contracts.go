@@ -301,6 +301,8 @@ type Caller struct {
 	TenantID  string
 	AccountID int64
 	Admin     bool
+	// Machine identifies an independently authorized machine credential.
+	Machine bool
 	// RestrictAdmin requires even administrators to use their resolved catalog grants.
 	RestrictAdmin bool
 	Grants        []string
@@ -331,7 +333,7 @@ func (d Definition) Redact(in Input) map[string]any {
 		if d.Input != nil {
 			field = d.Input.Properties[key]
 		}
-		if !ok || confidentialField(key, field) || field.NeedsConfidentialInput(value) {
+		if !ok || d.Input != nil && d.Input.BusinessData || confidentialField(key, field) || field.HasSensitiveFields() || field.NeedsConfidentialInput(value) {
 			continue
 		}
 		if text, isText := value.(string); isText {
