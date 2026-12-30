@@ -2,16 +2,16 @@ import { Link } from "react-router";
 import {
   Bot,
   FileCheck2,
-  Inbox,
   Pause,
   Pencil,
   Play,
   TestTubeDiagonal,
+  Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { RowActions, type AdminColumn } from "@/features/identity/shared";
 import { formatMoment } from "@/lib/capability";
-import { AgentLabel, useEmployeeText } from "./aiva";
+import { AgentLabel, useEmployeeText } from "./labels";
 import { Status, useDuration } from "./execution";
 import {
   runs,
@@ -38,12 +38,6 @@ export function useColumns(
         icon: <Pencil />,
         onClick: () => update("setup", String(post.id)),
       });
-    if (invokeAI("aiva.ask") && can("post.get") && can("agent.list"))
-      list.push({
-        label: label("aiva.inspect"),
-        icon: <Bot />,
-        onClick: () => update("aiva", String(post.id)),
-      });
     const run = invokeAI("run.start") && can("run.get");
     if (run)
       list.push({
@@ -58,12 +52,6 @@ export function useColumns(
           icon: <Play />,
           onClick: () => setDialog({ post, action: "manual" }),
         });
-      if (run && post.triggers.some((item) => item !== "manual"))
-        list.push({
-          label: label("actions.event"),
-          icon: <Inbox />,
-          onClick: () => setDialog({ post, action: "event" }),
-        });
       if (write("post.pause"))
         list.push({
           label: label("actions.pause"),
@@ -75,6 +63,13 @@ export function useColumns(
         label: label("actions.enable"),
         icon: <Play />,
         onClick: () => setDialog({ post, action: "enable" }),
+      });
+    if (write("post.remove"))
+      list.push({
+        label: label("actions.remove"),
+        icon: <Trash2 />,
+        danger: true,
+        onClick: () => setDialog({ post, action: "remove" }),
       });
     return <RowActions actions={list} />;
   };

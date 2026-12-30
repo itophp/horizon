@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/shared/form-field";
 import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { formatMoment } from "@/lib/capability";
-import { Surface, useEmployeeText } from "./aiva";
+import { useEmployeeText } from "./labels";
 import { useRecords, useCommand, useAccess } from "./workspace-api";
 import { Status } from "./execution";
 const reviewSchema = z.object({ note: z.string().trim().max(500) });
@@ -36,7 +36,7 @@ export function ReviewPage({ id }: { id: number }) {
       review.mutate({ id, review: decision, ...(note ? { note } : {}) }),
     )();
   return (
-    <Surface page="review" scope={can("run.get") ? { runId: id } : undefined}>
+    <section className="@container grid min-w-0 gap-3">
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center gap-2">
@@ -99,6 +99,6 @@ export function ReviewPage({ id }: { id: number }) {
           )}
         </CardContent>
       </Card>
-    </Surface>
+    </section>
   );
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
 	db "horizon/internal/repository/dbgen/digitalemployeedb"
@@ -19,12 +20,13 @@ import (
 
 type postCommand struct {
 	PostConfig
-	ID, Revision                                                           int64
-	Trigger, Sample, EventKey, ObjectRef, ObservedAt, Action, Review, Note string
+	ID, Revision                  int64
+	Trigger, Action, Review, Note string
+	Enable                        bool
 }
 
 func (m *Module) writePost(ctx context.Context, tx pgx.Tx, d contracts.Definition, in contracts.Input) (contracts.Output, error) {
-	p, err := trialPrincipal(ctx, d.Name)
+	p, err := postPrincipal(ctx, d.Name)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -39,14 +41,11 @@ func (m *Module) writePost(ctx context.Context, tx pgx.Tx, d contracts.Definitio
 	}
 	q := db.New(tx)
 	id := cmd.ID
-	duplicate := false
+
 	switch d.Name {
 	case advance:
 		err = m.advanceRun(ctx, tx, p.TenantID, cmd)
-	case prefix + "draft.review":
-		if !p.Can(prefix + "task.complete") {
-			return contracts.Output{}, contracts.Problem("forbidden")
-		}
+	case prefix + "task.complete":
 		id, err = q.ReviewDraft(ctx, db.ReviewDraftParams{TenantID: p.TenantID, RunID: cmd.ID, Review: cmd.Review, Note: cmd.Note, Actor: p.Account.ID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = contracts.Problem("conflict")
@@ -55,21 +54,67 @@ func (m *Module) writePost(ctx context.Context, tx pgx.Tx, d contracts.Definitio
 		if !p.Can("assistant:use") {
 			return contracts.Output{}, contracts.Problem("forbidden")
 		}
-		id, duplicate, err = submitRun(ctx, q, p, cmd)
+		id, err = submitRun(ctx, q, p, cmd)
 	default:
-		id, err = configurePost(ctx, tx, p, d.Name, cmd)
+		id, err = m.configurePost(ctx, tx, p, d.Name, cmd)
 	}
 	if err != nil {
 		return contracts.Output{}, publicError(err)
 	}
-	event := d.SuccessEvents[0]
-	if duplicate {
-		event = d.SuccessEvents[1]
+
+	ev := func(typ string) contracts.Event {
+		return contracts.Event{Type: typ, AggregateType: d.Entity, AggregateID: strconv.FormatInt(id, 10), Payload: map[string]any{"id": id}}
 	}
-	return contracts.Output{Data: map[string]any{"id": id}, Events: []contracts.Event{{Type: event, AggregateType: d.Entity, AggregateID: strconv.FormatInt(id, 10), Payload: map[string]any{"id": id}}}}, nil
+	out := contracts.Output{Data: map[string]any{"id": id}, Events: []contracts.Event{ev(d.SuccessEvents[0])}}
+	if d.Name == prefix+"post.create" {
+		rev := int64(1)
+		if cmd.Enable {
+			rev++
+			out.Events = append(out.Events, ev(d.SuccessEvents[1]))
+		}
+		out.Data = map[string]any{"id": id, "revision": rev, "name": cmd.Name, "source": cmd.Source, "enabled": cmd.Enable, "events": cmd.Events, "allow": cmd.Allow, "deny": cmd.Deny}
+	}
+	return out, nil
+}
+
+// Keep both existing approval grants. Check the source before entering the
+// write transaction, then reauthorize the exact parent on the atomic action.
+func (m *Module) review(ctx context.Context, in contracts.Input) (contracts.Output, error) {
+	p, err := trialPrincipal(ctx, prefix+"draft.review")
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if !p.Can(prefix + "task.complete") {
+		return contracts.Output{}, contracts.Problem("forbidden")
+	}
+	var cmd postCommand
+	if err = contracts.Bind(in, &cmd); err != nil {
+		return contracts.Output{}, err
+	}
+	row, err := db.New(m.Pool).RunByID(ctx, db.RunByIDParams{TenantID: p.TenantID, ID: cmd.ID})
+	if err != nil {
+		return contracts.Output{}, publicError(err)
+	}
+	if err = m.checkRunAccess(ctx, p, row); err != nil {
+		return contracts.Output{}, err
+	}
+	result, err := m.gw.Load().Invoke(ctx, gateway.Request{Name: prefix + "task.complete", Version: version, Input: in, IdempotencyKey: gateway.ChildKey(ctx, "complete")})
+	if err != nil {
+		return contracts.Output{}, err
+	}
+	if result.Status != contracts.StatusSucceeded {
+		return contracts.Output{}, result.Problem()
+	}
+	return contracts.Output{Data: result.Data, Events: []contracts.Event{{Type: prefix + "draft.reviewed", AggregateType: draftEntity, AggregateID: strconv.FormatInt(cmd.ID, 10), Payload: map[string]any{"id": cmd.ID}}}}, nil
 }
 
 func validatePost(c PostConfig) error {
+	if slices.Contains(c.Triggers, "event") != (len(c.Events) > 0) {
+		return contracts.Invalid("enum", "events", "")
+	}
+	if slices.Contains(c.Triggers, "review") && len(c.Events) == 0 && !slices.Contains(c.Triggers, "interval") {
+		return contracts.Invalid("enum", "triggers", "")
+	}
 	if len(c.Agents) == 0 || c.Mode == "multi" && len(c.Agents) < 2 {
 		return contracts.Invalid("minItems", "agents", "")
 	}
@@ -87,7 +132,7 @@ func validatePost(c PostConfig) error {
 	return nil
 }
 
-func configurePost(ctx context.Context, tx pgx.Tx, p *identity.Principal, name string, c postCommand) (int64, error) {
+func (m *Module) configurePost(ctx context.Context, tx pgx.Tx, p *identity.Principal, name string, c postCommand) (int64, error) {
 	q := db.New(tx)
 	tenant := p.TenantID
 	var post db.DigitalEmployeePost
@@ -103,10 +148,23 @@ func configurePost(ctx context.Context, tx pgx.Tx, p *identity.Principal, name s
 	}
 	update := db.ChangePostParams{TenantID: tenant, ID: c.ID, Config: post.Config, Agents: post.Agents}
 	switch name {
-	case prefix + "post.save":
+	case prefix + "post.remove":
+		if err = q.RemoveDrafts(ctx, db.RemoveDraftsParams{TenantID: tenant, PostID: c.ID}); err != nil {
+			return 0, err
+		}
+		if err = q.RemoveRuns(ctx, db.RemoveRunsParams{TenantID: tenant, PostID: c.ID}); err != nil {
+			return 0, err
+		}
+		return c.ID, q.RemovePost(ctx, db.RemovePostParams{TenantID: tenant, ID: c.ID})
+	case prefix + "post.create", prefix + "post.save":
 		if err = validatePost(c.PostConfig); err != nil {
 			return 0, err
 		}
+		src, err := m.checkSources(ctx, dbgen.New(tx), tenant, c.PostConfig, true)
+		if err != nil {
+			return 0, err
+		}
+		c.SourceEntity = src.Entity
 		refs, err := resolvePostAgents(ctx, dbgen.New(tx), tenant, c.PostConfig)
 		if err != nil {
 			return 0, err
@@ -118,7 +176,15 @@ func configurePost(ctx context.Context, tx pgx.Tx, p *identity.Principal, name s
 			return 0, err
 		}
 		if c.ID == 0 {
-			return q.CreatePost(ctx, db.CreatePostParams{TenantID: tenant, Config: update.Config, Agents: update.Agents})
+			id, err := q.CreatePost(ctx, db.CreatePostParams{TenantID: tenant, Config: update.Config, Agents: update.Agents})
+			if err != nil || !c.Enable {
+				return id, err
+			}
+			if !p.Can(prefix+"post.enable") || !p.Can(prefix+"run.start") {
+				return 0, contracts.Problem("forbidden")
+			}
+			c.ID, update.ID = id, id
+			delegate(&update, p, c.PostConfig)
 		}
 	case prefix + "post.enable":
 		if post.Enabled {
@@ -134,7 +200,10 @@ func configurePost(ctx context.Context, tx pgx.Tx, p *identity.Principal, name s
 		if _, err = resolvePostAgents(ctx, dbgen.New(tx), tenant, config); err != nil {
 			return 0, err
 		}
-		update.Enabled, update.ActorID, update.BindingID = true, p.Account.ID, p.IdentityBindingID
+		if _, err = m.checkSources(ctx, dbgen.New(tx), tenant, config, true); err != nil {
+			return 0, err
+		}
+		delegate(&update, p, config)
 	case prefix + "post.pause":
 		if !post.Enabled {
 			return 0, contracts.Problem("conflict")
@@ -154,80 +223,38 @@ func dueAfter(at time.Time, minutes int64) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: at.Add(time.Duration(minutes) * time.Minute), Valid: true}
 }
 
-func submitRun(ctx context.Context, q *db.Queries, p *identity.Principal, c postCommand) (int64, bool, error) {
+func delegate(update *db.ChangePostParams, p *identity.Principal, c PostConfig) {
+	update.Enabled, update.ActorID, update.BindingID = true, p.Account.ID, p.IdentityBindingID
+	if slices.Contains(c.Triggers, "interval") {
+		update.NextPollAt = dueAfter(time.Now(), c.IntervalMinutes)
+	}
+}
+
+func submitRun(ctx context.Context, q *db.Queries, p *identity.Principal, c postCommand) (int64, error) {
 	post, err := q.LockPost(ctx, db.LockPostParams{TenantID: p.TenantID, ID: c.ID})
 	if err != nil {
-		return 0, false, err
+		return 0, err
 	}
 	if post.Revision != c.Revision || !post.Enabled && c.Trigger != "test" {
-		return 0, false, contracts.Problem("conflict")
+		return 0, contracts.Problem("conflict")
 	}
 	var cfg PostConfig
 	if err = json.Unmarshal(post.Config, &cfg); err != nil {
-		return 0, false, err
+		return 0, err
 	}
-	if _, err = assess(cfg.Source, c.Sample); err != nil {
-		return 0, false, contracts.Invalid("enum", "sample", "")
-	}
-	job := db.CreateRunParams{TenantID: p.TenantID, PostID: post.ID, Revision: post.Revision, Config: post.Config, Agents: post.Agents, ActorID: post.ActorID, BindingID: post.BindingID, TriggerKind: c.Trigger, Sample: c.Sample, State: "queued"}
-	switch c.Trigger {
-	case "test":
+	job := newRun(post, c.Trigger)
+	if c.Trigger == "test" {
 		job.ActorID, job.BindingID = p.Account.ID, p.IdentityBindingID
-		job.Reason = "人工发起合成样本试跑 · " + c.Sample
-	case "manual":
+		job.Reason = "试运行 · " + cfg.Source
+	} else {
 		if !slices.Contains(cfg.Triggers, "manual") {
-			return 0, false, contracts.Problem("conflict")
+			return 0, contracts.Problem("conflict")
 		}
-		job.Reason = "按需执行岗位职责 · " + c.Sample
-	case "event":
-		if !slices.Contains(cfg.Triggers, "event") && !slices.Contains(cfg.Triggers, "interval") && !slices.Contains(cfg.Triggers, "review") {
-			return 0, false, contracts.Problem("conflict")
-		}
-		if strings.TrimSpace(c.EventKey) == "" {
-			return 0, false, contracts.Invalid("required", "eventKey", "")
-		}
-		if strings.TrimSpace(c.ObjectRef) == "" {
-			return 0, false, contracts.Invalid("required", "objectRef", "")
-		}
-		at, err := time.Parse(time.RFC3339Nano, c.ObservedAt)
-		if err != nil {
-			return 0, false, contracts.Invalid("format", "observedAt", "")
-		}
-		at = at.Truncate(time.Microsecond)
-		job.ObservedAt, job.EventKey, job.ObjectRef = pgtype.Timestamptz{Time: at, Valid: true}, c.EventKey, c.ObjectRef
-		existing, err := q.RunForEvent(ctx, db.RunForEventParams{TenantID: p.TenantID, PostID: c.ID, EventKey: c.EventKey})
-		if err == nil {
-			if existing.Sample != c.Sample || existing.ObjectRef != c.ObjectRef || !existing.ObservedAt.Time.Equal(at) || existing.Revision != c.Revision {
-				return 0, false, contracts.Problem("conflict")
-			}
-			return existing.ID, true, nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return 0, false, err
-		}
-		prev, err := q.LatestEvent(ctx, db.LatestEventParams{TenantID: p.TenantID, PostID: c.ID, Revision: c.Revision, ObjectRef: c.ObjectRef})
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return 0, false, err
-		}
-		job.Reason = "收到合成事件 · " + c.ObjectRef + " · " + c.Sample + " · " + timestamp(job.ObservedAt)
-		if err == nil && !at.After(prev.ObservedAt.Time) {
-			job.State, job.Reason = "unchanged", "已存在相同或更新的观察 · "+c.Sample
-		} else {
-			if err = q.SupersedeEvent(ctx, db.SupersedeEventParams{TenantID: p.TenantID, PostID: c.ID, Revision: c.Revision, ObjectRef: c.ObjectRef}); err != nil {
-				return 0, false, err
-			}
-			if slices.Contains(cfg.Triggers, "interval") {
-				job.NextScanAt = dueAfter(time.Now(), cfg.IntervalMinutes)
-			}
-			if slices.Contains(cfg.Triggers, "review") && c.Sample != "F03" {
-				job.ReviewAt = dueAfter(at, cfg.ReviewMinutes)
-			}
-			if !slices.Contains(cfg.Triggers, "event") {
-				job.State = "unchanged"
-				job.Reason += " · 仅登记快照"
-			}
-		}
+		job.Reason = "按需执行 · " + cfg.Source
 	}
-	id, err := q.CreateRun(ctx, job)
-	return id, false, err
+	return q.CreateRun(ctx, job)
+}
+
+func newRun(post db.DigitalEmployeePost, trigger string) db.CreateRunParams {
+	return db.CreateRunParams{TenantID: post.TenantID, PostID: post.ID, Revision: post.Revision, Config: post.Config, Agents: post.Agents, ActorID: post.ActorID, BindingID: post.BindingID, TriggerKind: trigger, State: "queued"}
 }

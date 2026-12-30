@@ -757,6 +757,24 @@ func requestFrom(card *approval.Approval, trace dbgen.CapInvocationTraceRow, inp
 	}
 }
 
+// SourceEvents returns the event names declared by the same application for
+// the object of an already authorized read. A subscription never gives the
+// subscriber access to the producer's input, output or event payload.
+func (g *Gateway) SourceEvents(source contracts.Definition) []string {
+	names := []string{}
+	if !source.ReadOnly || source.Entity == "" || source.Application == "" {
+		return names
+	}
+	for _, producer := range g.registry.All() {
+		if producer.Application == source.Application && producer.Installation == source.Installation &&
+			producer.Entity == source.Entity && !producer.ReadOnly {
+			names = append(names, producer.SuccessEvents...)
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
+}
+
 // Definitions is the catalogs a caller may use.
 func (g *Gateway) Definitions(ctx context.Context) ([]contracts.Definition, error) {
 	return g.definitions(ctx, false, nil)

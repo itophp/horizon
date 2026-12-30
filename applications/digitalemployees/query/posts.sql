@@ -8,7 +8,8 @@ SELECT * FROM digital_employee_posts WHERE tenant_id=$1 AND id=$2;
 SELECT * FROM digital_employee_posts WHERE tenant_id=$1 AND id=$2 FOR UPDATE;
 
 -- name: ChangePost :exec
-UPDATE digital_employee_posts SET revision=revision+1,config=$3,agents=$4,enabled=$5,actor_id=$6,binding_id=$7
+UPDATE digital_employee_posts SET revision=revision+1,config=$3,agents=$4,enabled=$5,actor_id=$6,binding_id=$7,
+ enabled_at=CASE WHEN $5 THEN clock_timestamp() END, next_poll_at=$8
 WHERE tenant_id=$1 AND id=$2;
 
 -- name: PostCount :one
@@ -25,7 +26,7 @@ SELECT r.* FROM digital_employee_posts r WHERE r.tenant_id=$1 AND (sqlc.arg(filt
 ORDER BY r.id DESC LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
 
 -- name: CreateRun :one
-INSERT INTO digital_employee_runs(tenant_id,post_id,revision,config,agents,actor_id,binding_id,trigger_kind,reason,sample,event_key,object_ref,observed_at,next_scan_at,review_at,state)
+INSERT INTO digital_employee_runs(tenant_id,post_id,revision,config,agents,actor_id,binding_id,trigger_kind,reason,trigger_depth,event_key,object_ref,observed_at,next_scan_at,review_at,state)
 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id;
 
 -- name: RunByID :one
@@ -72,9 +73,51 @@ WHERE tenant_id=$1 AND post_id=$2 AND (next_scan_at IS NOT NULL OR review_at IS 
 -- name: SetSchedule :exec
 UPDATE digital_employee_runs SET next_scan_at=$3, review_at=$4 WHERE tenant_id=$1 AND id=$2;
 
--- name: Scanned :one
-SELECT EXISTS(SELECT 1 FROM digital_employee_runs WHERE tenant_id=$1 AND post_id=$2 AND event_key=$3
-AND trigger_kind IN ('event','interval') AND state IN ('queued','running','succeeded'));
+-- name: PreviousObservation :one
+SELECT observation_digest FROM digital_employee_runs
+WHERE tenant_id=$1 AND post_id=$2 AND revision=$3 AND object_ref=$4 AND state IN ('succeeded','unchanged') AND observation_digest<>'' AND trigger_kind IN ('event','interval','review')
+ORDER BY id DESC LIMIT 1;
+
+-- name: SaveDigest :exec
+UPDATE digital_employee_runs SET observation_digest=$3 WHERE tenant_id=$1 AND id=$2;
+
+-- name: ListIncoming :many
+SELECT p.tenant_id,p.id,p.revision,e.event_id,e.event_type,e.aggregate_type,e.aggregate_id,o.created_at,e.trigger_depth
+FROM digital_employee_posts p
+JOIN runtime_installations i ON i.tenant_id=p.tenant_id AND i.plugin_id='com.horizon.digitalemployees' AND i.status='enabled'
+JOIN runtime_application_states a ON a.tenant_id=i.tenant_id AND a.plugin_id=i.plugin_id AND a.application_id='digitalemployees' AND a.enabled
+JOIN cap_events e ON e.tenant_id=p.tenant_id AND e.created_at>=p.enabled_at
+ AND e.aggregate_type=p.config->>'sourceEntity' AND e.aggregate_id<>'' AND p.config->'events' ? e.event_type
+ AND (p.config#>>'{parameters,id}' IS NULL OR p.config#>>'{parameters,id}'=e.aggregate_id)
+-- Publication can be delayed. A write made before delegation must not
+-- become eligible just because the relay caught up after activation.
+JOIN cap_outbox o ON o.tenant_id=e.tenant_id AND o.event_id=e.event_id AND o.created_at>=p.enabled_at
+WHERE p.enabled AND NOT EXISTS (
+ SELECT 1 FROM digital_employee_runs r WHERE r.tenant_id=p.tenant_id AND r.post_id=p.id
+ AND r.trigger_kind='event' AND r.event_key=e.event_id)
+ORDER BY e.id,p.id LIMIT 100;
+
+-- name: DuePosts :many
+SELECT p.tenant_id,p.id,p.revision FROM digital_employee_posts p
+JOIN runtime_installations i ON i.tenant_id=p.tenant_id AND i.plugin_id='com.horizon.digitalemployees' AND i.status='enabled'
+JOIN runtime_application_states a ON a.tenant_id=i.tenant_id AND a.plugin_id=i.plugin_id AND a.application_id='digitalemployees' AND a.enabled
+WHERE p.enabled AND p.next_poll_at<=now()
+ AND NOT EXISTS (SELECT 1 FROM digital_employee_runs r WHERE r.tenant_id=p.tenant_id AND r.post_id=p.id
+ AND r.revision=p.revision AND r.trigger_kind='interval' AND r.state IN ('queued','running'))
+ORDER BY p.next_poll_at,p.id LIMIT 100;
+
+-- name: SetPoll :exec
+UPDATE digital_employee_posts SET next_poll_at=$3 WHERE tenant_id=$1 AND id=$2;
+
+-- name: RemoveDrafts :exec
+DELETE FROM digital_employee_drafts d USING digital_employee_runs r
+WHERE d.tenant_id=r.tenant_id AND d.run_id=r.id AND r.tenant_id=$1 AND r.post_id=$2;
+
+-- name: RemoveRuns :exec
+DELETE FROM digital_employee_runs WHERE tenant_id=$1 AND post_id=$2;
+
+-- name: RemovePost :exec
+DELETE FROM digital_employee_posts WHERE tenant_id=$1 AND id=$2;
 
 -- name: ListRunWork :many
 SELECT r.tenant_id,r.id,r.state FROM digital_employee_runs r
@@ -87,8 +130,8 @@ ORDER BY r.id LIMIT 16;
 SELECT r.tenant_id,r.id FROM digital_employee_runs r
 JOIN runtime_installations i ON i.tenant_id=r.tenant_id AND i.plugin_id='com.horizon.digitalemployees' AND i.status='enabled'
 JOIN runtime_application_states a ON a.tenant_id=i.tenant_id AND a.plugin_id=i.plugin_id AND a.application_id='digitalemployees' AND a.enabled
-WHERE r.next_scan_at<=now() OR r.review_at<=now()
-ORDER BY least(r.next_scan_at,r.review_at),r.id LIMIT 100;
+WHERE r.review_at<=now()
+ORDER BY r.review_at,r.id LIMIT 100;
 
 -- name: ClaimRun :exec
 UPDATE digital_employee_runs SET started_at=now(),updated_at=now(),state='running' WHERE tenant_id=$1 AND id=$2;

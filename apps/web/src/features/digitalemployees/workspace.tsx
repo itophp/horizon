@@ -18,7 +18,7 @@ import { DataTable, ListSearch } from "@/features/identity/shared";
 import { useConfiguration } from "@/features/governance/runtime";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
 
-import { Surface, useEmployeeText } from "./aiva";
+import { useEmployeeText } from "./labels";
 import { ActionDialog, type Action } from "./launch";
 import { PostSetup } from "./forms";
 import { RunPage } from "./execution";
@@ -28,9 +28,9 @@ import {
   runs,
   useAccess,
   useRecords,
+  useCreatedPostRefresh,
   type PostRow,
   type Run,
-  type Suggestion,
 } from "./workspace-api";
 
 export function DigitalEmployeeWorkspace({
@@ -125,12 +125,9 @@ function Listing({ page }: { page: "employees" | "runs" }) {
   const { write, can } = useAccess();
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<Action>();
-  const [proposal, setProposal] = useState<{
-    target: string;
-    value: Suggestion;
-  }>();
   const employee = page === "employees";
   const setup = employee ? params.get("setup") : null;
+  useCreatedPostRefresh(employee && !setup && can("post.list"));
   const states = employee ? postStates : runStates;
   const state = states.find((item) => params.get("state") === item) ?? "all";
   const keyword = params.get("keyword") ?? "";
@@ -146,23 +143,15 @@ function Listing({ page }: { page: "employees" | "runs" }) {
   const posts = useRecords("post.list", input, employee && !setup);
   const records = useRecords("run.list", input, !employee);
   const query = employee ? posts : records;
-  const consulting = employee
-    ? posts.data?.items.find((post) => String(post.id) === params.get("aiva"))
-    : undefined;
   const total = query.data?.total;
-  const canSetup = employee && write("post.save") && can("agent.list");
+  const canSetup =
+    employee && write("post.save") && can("agent.list") && can("source.list");
   function update(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
     if (key === "keyword" || key === "state") next.delete("page");
-    if (key !== "aiva") next.delete("aiva");
     setParams(next, { replace: key === "keyword" });
-  }
-  function open(suggestion?: Suggestion) {
-    const target = suggestion && consulting ? String(consulting.id) : "new";
-    setProposal(suggestion ? { target, value: suggestion } : undefined);
-    update("setup", target);
   }
   const { postColumns, runColumns } = useColumns(canSetup, setDialog, update);
   if (setup) {
@@ -173,22 +162,12 @@ function Listing({ page }: { page: "employees" | "runs" }) {
       <PostSetup
         key={setup}
         id={setup === "new" ? undefined : id}
-        suggestion={proposal?.target === setup ? proposal.value : undefined}
-        close={() => {
-          setProposal(undefined);
-          update("setup", "");
-        }}
+        close={() => update("setup", "")}
       />
     );
   }
   return (
-    <Surface
-      page={page}
-      key={consulting?.id}
-      focus={consulting?.name}
-      scope={consulting ? { postId: consulting.id } : undefined}
-      apply={canSetup ? open : undefined}
-    >
+    <section className="@container grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <ListSearch
           value={keyword}
@@ -215,7 +194,11 @@ function Listing({ page }: { page: "employees" | "runs" }) {
           <RefreshCw />
         </Button>
         {canSetup && (
-          <Button type="button" className="ms-auto" onClick={() => open()}>
+          <Button
+            type="button"
+            className="ms-auto"
+            onClick={() => update("setup", "new")}
+          >
             <Plus />
             {label("create")}
           </Button>
@@ -269,6 +252,6 @@ function Listing({ page }: { page: "employees" | "runs" }) {
       {dialog && (
         <ActionDialog {...dialog} close={() => setDialog(undefined)} />
       )}
-    </Surface>
+    </section>
   );
 }

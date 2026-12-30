@@ -47,7 +47,10 @@ const (
 	TagSealedApprovalInput       = "sealed-approval-input"
 	TagSeparatePrincipalApproval = "separate-principal-approval"
 	TagWorkbenchWrite            = "workbench-write"
-	TagPrivateContext            = "private-context"
+	// TagAssistantWrite opts a confirmed workbench action into an explicitly
+	// configured interactive assistant. Background profiles never inherit it.
+	TagAssistantWrite = "assistant-write"
+	TagPrivateContext = "private-context"
 	// TagSessionRequired describes an executor that checks the active browser
 	// session, not just a durable account or role grant.
 	TagSessionRequired   = "session-required"

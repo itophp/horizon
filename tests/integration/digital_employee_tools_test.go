@@ -24,7 +24,7 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 	type data = map[string]any
 	const preview, send = "notification.preview.read", "notification.send"
 	const noAccess, pending = "无权调用通知工具", "通知待审批，尚未发送"
-	const title, body = "库存核对", "密码：synthetic-tool-redaction-probe"
+	const title, body = "项目核对", "密码：tool-redaction-probe"
 	dir := t.TempDir()
 	handler, pool, admin := iamFixtureWithTraceDir(t, dir)
 	if err := (digitalemployees.Plugin{Module: digitalemployees.New(pool)}).Start(t.Context()); err != nil {
@@ -35,12 +35,14 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 	installDigitalEmployees(t, owner)
 	userID := createIAMGovernanceUser(t, owner, "employee-tool-observer")
 	seedTenantRole(t, pool, "tenant-a", "employee-tool-observer", admin.ID, userID, []*genidentity.PermissionGrant{
+		{Permission: "project.list", Effect: "allow", Scope: "ALL"},
 		{Permission: "digitalEmployee.run.get", Effect: "allow", Scope: "ALL"},
 		{Permission: "digitalEmployee.run.start", Effect: "allow", Scope: "ALL"},
 		{Permission: "ai.usage.get", Effect: "allow", Scope: "ALL"},
 		{Permission: "assistant:use", Effect: "allow", Scope: "ALL"},
 	})
 	observer := loginTenantIAM(t, handler, "employee-tool-observer", "tenant-a")
+	shared, private := employeeProjects(t, owner, userID)
 	targets := []data{{"kind": "account", "id": admin.ID}}
 	type receipt struct {
 		Status, InvocationID, ErrorCode string
@@ -55,19 +57,27 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 			return
 		}
 		last := req.Messages[len(req.Messages)-1]
-		if last.Role == "user" && strings.Contains(last.Content, "F01") {
-			if len(req.Tools) != 0 {
-				t.Error("trial submitter inherited the enabler's tool permissions")
+		if last.Role == "user" {
+			var payload struct{ Facts string }
+			if err := json.Unmarshal([]byte(last.Content), &payload); err != nil || !strings.Contains(payload.Facts, shared) {
+				t.Error("missing project query results")
+				w.WriteHeader(http.StatusBadRequest)
+				return
 			}
-			taskTestReply(t, w, req, "", nil, noAccess)
-			return
+			if !strings.Contains(payload.Facts, private) {
+				if len(req.Tools) != 1 || req.Tools[0].Function.Name != "project_list" {
+					t.Error("trial submitter inherited the enabler's notification permissions")
+				}
+				taskTestReply(t, w, req, "", nil, noAccess)
+				return
+			}
 		}
 		offered := map[string]bool{}
 		for _, tool := range req.Tools {
 			offered[tool.Function.Name] = true
 		}
-		if len(req.Tools) != 2 || !offered["notification_preview_read"] || !offered["notification_send"] {
-			t.Error("event did not use the pinned Agent's exact tool set")
+		if len(req.Tools) != 3 || !offered["project_list"] || !offered["notification_preview_read"] || !offered["notification_send"] {
+			t.Error("manual run did not use the pinned Agent's exact tool set")
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -93,18 +103,17 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 	}))
 	defer model.Close()
 	saveAIConfig(t, owner, 0, data{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-only"})
-	publishTeamTestAgent(t, owner, 1, "notifier", data{"tools": []string{preview + "@1.0.0", send + "@1.0.0"}, "maxIterations": 5})
+	tools := []string{employeeSource, preview + "@1.0.0", send + "@1.0.0"}
+	publishTeamTestAgent(t, owner, 1, "notifier", data{"tools": tools, "maxIterations": 5})
 	post := trialWrite(t, owner, "post.save", data{
-		"name": "库存提醒", "role": "核查", "scope": "合成订单", "criteria": "净可用量", "limits": "通知需审批",
-		"source": "order", "goal": "预览接收人和申请发送通知", "mode": "main", "agents": []string{"notifier@1"}, "triggers": []string{"event"},
+		"name": "项目提醒", "role": "项目专员", "scope": "参与的项目", "criteria": "项目状态", "limits": "通知需审批",
+		"source": employeeSource, "goal": "预览接收人和申请发送通知", "mode": "main", "agents": []string{"notifier@1"}, "triggers": []string{"manual"},
+		"allow": tools, "deny": []string{}, "events": []string{},
 	})
 	trialWrite(t, owner, "post.enable", data{"id": post, "revision": 1})
-	trial := trialWrite(t, observer, "run.start", data{"id": post, "revision": 2, "trigger": "test", "sample": "F01"})
-	event := trialWrite(t, observer, "run.start", data{
-		"id": post, "revision": 2, "trigger": "event", "sample": "F02", "objectRef": "order-A",
-		"eventKey": "notice", "observedAt": time.Now().UTC().Format(time.RFC3339Nano),
-	})
-	// A newer Agent drops both tools. The two queued runs still use notifier@1.
+	trial := trialWrite(t, observer, "run.start", data{"id": post, "revision": 2, "trigger": "test"})
+	manual := trialWrite(t, observer, "run.start", data{"id": post, "revision": 2, "trigger": "manual"})
+	// A newer Agent drops all tools. The two queued runs still use notifier@1.
 	publishTeamTestAgent(t, owner, 2, "notifier", data{"tools": []string{}})
 	iam := identity.New(pool, false)
 	core := governance.New(pool, iam, governance.Options{
@@ -119,7 +128,7 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 	for {
 		var busy bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM digital_employee_runs
-			WHERE tenant_id='tenant-a' AND id IN ($1,$2) AND state IN ('queued','running'))`, trial, event).Scan(&busy); err != nil {
+			WHERE tenant_id='tenant-a' AND id IN ($1,$2) AND state IN ('queued','running'))`, trial, manual).Scan(&busy); err != nil {
 			t.Fatal(err)
 		}
 		if !busy {
@@ -127,13 +136,18 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatal("worker did not finish the trial and event")
+			t.Fatal("worker did not finish the trial and manual run")
 		case <-tick.C:
 		}
 	}
 	cancel()
-	for id, expected := range map[int64]string{trial: noAccess, event: pending} {
-		record := observer.invoke(t, "digitalEmployee.run.get", data{"id": id}, true)
+	for id, expected := range map[int64]string{trial: noAccess, manual: pending} {
+		executor, denied := owner, observer
+		if id == trial {
+			executor, denied = observer, owner
+		}
+		trialReject(t, denied.invoke(t, "digitalEmployee.run.get", data{"id": id}, true), "forbidden")
+		record := executor.invoke(t, "digitalEmployee.run.get", data{"id": id}, true)
 		run := decodeData[struct {
 			State, Error string
 			Steps        []digitalemployees.AgentStep
@@ -141,13 +155,13 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 		if run.State != "succeeded" || len(run.Steps) != 1 || run.Steps[0].Ref != "notifier@1" || run.Steps[0].Output != expected {
 			t.Fatalf("wrong tool outcome for run %d: state=%s error=%s", id, run.State, run.Error)
 		}
-		if strings.Contains(record.Body.String(), "capabilityCalls") || strings.Contains(record.Body.String(), "synthetic-tool-redaction-probe") {
+		if strings.Contains(record.Body.String(), shared) || strings.Contains(record.Body.String(), private) || strings.Contains(record.Body.String(), "capabilityCalls") || strings.Contains(record.Body.String(), "tool-redaction-probe") {
 			t.Fatal("run summary exposed the private exchange")
 		}
 	}
 
 	now := time.Now().UTC()
-	filter := data{"scope": "own", "runRef": fmt.Sprintf("digitalEmployee:%d", event), "origin": "component", "sort": "sequence",
+	filter := data{"scope": "own", "runRef": fmt.Sprintf("digitalEmployee:%d", manual), "origin": "component", "sort": "sequence",
 		"scene": "digitalEmployee.run.solo", "agent": "notifier", "agentVersion": "1",
 		"from": now.Add(-time.Hour).Format(time.RFC3339Nano), "to": now.Add(time.Hour).Format(time.RFC3339Nano), "zone": "UTC"}
 	items := decodeData[struct{ Items []data }](t, owner.invoke(t, "ai.usage.list", filter, true)).Items
@@ -170,7 +184,7 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 			}
 		}](t, res)
 		calls := detail.Trace.CapabilityCalls
-		if detail.TraceStatus != "available" || strings.Contains(res.Body.String(), "synthetic-tool-redaction-probe") {
+		if detail.TraceStatus != "available" || strings.Contains(res.Body.String(), "tool-redaction-probe") {
 			t.Fatalf("exchange %d is missing or unredacted", i)
 		}
 		if i == 2 {

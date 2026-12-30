@@ -1,22 +1,31 @@
 import type { UseFormReturn } from "react-hook-form";
 import { FormField } from "@/components/shared/form-field";
-import { ChoiceSelect } from "@/components/shared/choice-select";
+import { MultiChoiceSelect } from "@/components/shared/choice-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AgentLabel, useEmployeeText } from "./aiva";
-import { triggers, type Trigger, type Agent, type Post } from "./workspace-api";
+import { AgentLabel, useEmployeeText } from "./labels";
+import { SourceFields, SourceSummary, ToolPermissions } from "./source-fields";
+import {
+  triggers,
+  type Trigger,
+  type Agent,
+  type Post,
+  type Source,
+} from "./workspace-api";
 export function SetupFields({
   form,
   step,
   state,
   agents,
+  tools,
 }: {
   form: UseFormReturn<Post>;
   step: number;
   state: Post;
   agents: Agent[];
+  tools: Source[];
 }) {
   const label = useEmployeeText();
   const {
@@ -24,7 +33,9 @@ export function SetupFields({
     setValue,
     formState: { errors },
   } = form;
+  const selected = tools.find((tool) => tool.ref === state.source);
   function toggle(key: Trigger, checked: boolean) {
+    if (!checked && key === "event") setValue("events", []);
     setValue(
       "triggers",
       checked
@@ -74,18 +85,7 @@ export function SetupFields({
 
       {step === 2 && (
         <>
-          <FormField label={label("source")}>
-            <ChoiceSelect
-              value={state.source}
-              onChange={(source) =>
-                setValue("source", source as Post["source"])
-              }
-              options={["mail", "order"].map((key) => ({
-                value: key,
-                label: label("sourceTypes." + key),
-              }))}
-            />
-          </FormField>
+          <SourceFields state={state} tools={tools} form={form} />
           {triggers.map((key) => {
             const minutes =
               key === "interval"
@@ -105,6 +105,29 @@ export function SetupFields({
                 <p className="text-xs text-muted-foreground">
                   {label("sensing." + key)}
                 </p>
+                {key === "event" &&
+                  state.triggers.includes(key) &&
+                  (selected?.events.length ? (
+                    <FormField
+                      label={label("events")}
+                      error={errors.events?.message}
+                    >
+                      <MultiChoiceSelect
+                        value={state.events}
+                        options={selected.events.map((value) => ({
+                          value,
+                          label: value,
+                        }))}
+                        onChange={(value) =>
+                          setValue("events", value, { shouldValidate: true })
+                        }
+                      />
+                    </FormField>
+                  ) : (
+                    <p role="alert" className="text-sm text-destructive">
+                      {label("noEvents")}
+                    </p>
+                  ))}
                 {minutes && state.triggers.includes(key) && (
                   <FormField
                     label={label(minutes)}
@@ -123,13 +146,18 @@ export function SetupFields({
           })}
           {errors.triggers && (
             <p role="alert" className="text-sm text-destructive">
-              {label("triggerRequired")}
+              {label(
+                errors.triggers.message === "reviewNeedsTrigger"
+                  ? "reviewNeedsTrigger"
+                  : "triggerRequired",
+              )}
             </p>
           )}
         </>
       )}
       {step === 3 && (
         <>
+          <ToolPermissions state={state} tools={tools} form={form} />
           {field("criteria")}
           {field("limits")}
           <p className="rounded-md bg-muted p-3 text-sm">{label("boundary")}</p>
@@ -145,7 +173,7 @@ export function SetupFields({
               <p className="wrap-anywhere whitespace-pre-wrap">{state[key]}</p>
             </div>
           ))}
-          <p>{label("sourceTypes." + state.source)}</p>
+          <SourceSummary tools={tools} state={state} />
           <div className="flex flex-wrap gap-3">
             {state.triggers.map((key) => (
               <span key={key}>

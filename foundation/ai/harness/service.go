@@ -602,7 +602,9 @@ func (s *Service) runTools(ctx context.Context, adapter *tools.Adapter, run *Run
 	}
 	adapter.Task.WorkbenchAgent = allowWorkbenchWrites
 	adapter.Allow = func(definition contracts.Definition) bool {
-		return s.managedToolAllowed(definition, allowWorkbenchWrites)
+		interactiveWrite := assistant && run.Origin == string(contracts.OriginHumanUI) &&
+			slices.Contains(definition.Tags, contracts.TagAssistantWrite) && !definition.RequiresWorkbenchForm()
+		return s.managedToolAllowed(definition, allowWorkbenchWrites || interactiveWrite)
 	}
 	if assistant {
 		return s.agentTools(ctx, adapter, run)

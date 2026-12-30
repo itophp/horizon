@@ -2,7 +2,6 @@ package digitalemployees
 
 import (
 	"context"
-	"strings"
 
 	"horizon/foundation/ai/configuration"
 	"horizon/foundation/ai/harness"
@@ -25,13 +24,11 @@ func agentRef(a configuration.Agent) AgentRef {
 }
 
 // A post owns its execution order. Only explicit versioned tools can be
-// delegated. The management assistant remains an advice-only profile.
+// delegated.
 func postAgent(a configuration.Agent) bool {
-	return !a.SceneOnly && !a.AllTools && (!isAiva(a) || len(a.Tools) == 0) && len(a.ContextSources) == 0 &&
+	return !a.SceneOnly && !a.AllTools && len(a.ContextSources) == 0 &&
 		a.Collaboration == "" && len(a.SubAgents) == 0 && a.TokenBudget == 0
 }
-
-func isAiva(a configuration.Agent) bool { return strings.EqualFold(a.Name, "Aiva") }
 
 // Use the platform's batch resolver to read every version from one tenant
 // snapshot, without loading the full AI configuration once per option.
@@ -43,43 +40,26 @@ func agentProfiles(ctx context.Context, q *dbgen.Queries, tenant string, refs []
 	return configuration.ResolveTeam(ctx, q, tenant, configuration.Agent{SubAgents: members})
 }
 
-func agentCatalog(ctx context.Context, q *dbgen.Queries, tenant string) ([]AgentRef, *AgentRef, error) {
+func agentCatalog(ctx context.Context, q *dbgen.Queries, tenant string) ([]AgentRef, error) {
 	options, err := configuration.PublishedAgents(ctx, q, tenant)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	refs := make([]string, len(options))
 	for i, option := range options {
 		refs[i] = option.Ref
-		// PublishedAgents lists the latest version. Management is pinned to
-		// the approved Aiva v1, even when a newer version exists.
-		if strings.EqualFold(option.Name, "Aiva") {
-			id, _, _ := strings.Cut(option.Ref, "@")
-			refs[i] = id + "@1"
-		}
 	}
 	profiles, err := agentProfiles(ctx, q, tenant, refs)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	items := make([]AgentRef, 0, len(options))
-	var aiva *AgentRef
-	for i, ref := range refs {
-		a := profiles[ref]
-		if !postAgent(a) {
-			continue
-		}
-		if isAiva(a) {
-			if aiva != nil {
-				return nil, nil, contracts.Problem("conflict")
-			}
-			pin := agentRef(a)
-			aiva = &pin
-		} else if ref == options[i].Ref {
+	for _, ref := range refs {
+		if a := profiles[ref]; postAgent(a) {
 			items = append(items, agentRef(a))
 		}
 	}
-	return items, aiva, nil
+	return items, nil
 }
 
 func resolvePostAgents(ctx context.Context, q *dbgen.Queries, tenant string, c PostConfig) ([]AgentRef, error) {
@@ -90,7 +70,7 @@ func resolvePostAgents(ctx context.Context, q *dbgen.Queries, tenant string, c P
 	agents := make([]AgentRef, 0, len(c.Agents))
 	for _, ref := range c.Agents {
 		a := profiles[ref]
-		if !postAgent(a) || isAiva(a) {
+		if !postAgent(a) {
 			return nil, contracts.Problem("forbidden")
 		}
 		agents = append(agents, agentRef(a))
@@ -100,7 +80,7 @@ func resolvePostAgents(ctx context.Context, q *dbgen.Queries, tenant string, c P
 
 // Resolve again under the current principal before each asynchronous step.
 // Never inherit a default binding or silently advance a pinned version.
-func pinnedAgent(ctx context.Context, s *harness.Service, pin AgentRef, management bool) (configuration.Agent, error) {
+func pinnedAgent(ctx context.Context, s *harness.Service, pin AgentRef) (configuration.Agent, error) {
 	if s == nil || s.Core == nil {
 		return configuration.Agent{}, contracts.Problem("unavailable")
 	}
@@ -111,7 +91,7 @@ func pinnedAgent(ctx context.Context, s *harness.Service, pin AgentRef, manageme
 	if !found || agentRef(a) != pin {
 		return configuration.Agent{}, contracts.Problem("not_found")
 	}
-	if !postAgent(a) || isAiva(a) != management || (management && a.Version != 1) {
+	if !postAgent(a) {
 		return configuration.Agent{}, contracts.Problem("forbidden")
 	}
 	return a, nil

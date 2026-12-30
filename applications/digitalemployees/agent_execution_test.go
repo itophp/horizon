@@ -75,7 +75,7 @@ func TestAgentHandoffs(t *testing.T) {
 				}
 				if _, err := time.Parse(time.RFC3339Nano, step.StartedAt); err != nil || step.ElapsedMs < 0 ||
 					step.Stage != test.stages[called-1] || step.Ref != roster[test.order[called-1]].Ref || step.Error != "" || step.Output != want ||
-					!strings.Contains(step.Input, "untrusted goal\nH01 sample") {
+					!strings.Contains(step.Input, "untrusted goal\n"+t.Name()) {
 					t.Fatalf("invalid recorded step %+v", step)
 				}
 				for _, previous := range steps {
@@ -121,7 +121,7 @@ func TestAgentHandoffs(t *testing.T) {
 				} else if input.Current.Ref != pin.Ref || input.Current.Member != 0 {
 					t.Fatalf("unexpected change to non-team execution: %s", data)
 				}
-				if input.Facts != "H01 sample" || input.Post.Goal != "untrusted goal" ||
+				if input.Facts != t.Name() || input.Post.Goal != "untrusted goal" ||
 					strings.Contains(task, input.Facts) || strings.Contains(task, input.Post.Goal) {
 					t.Fatal("facts and configurable data must be sent separately from the system task")
 				}
@@ -164,7 +164,7 @@ func TestAgentHandoffs(t *testing.T) {
 			for _, agent := range roster[:test.count] {
 				post.Agents = append(post.Agents, agent.Ref)
 			}
-			draft, err := runAgentPlan(t.Context(), post, roster[:test.count], "H01 sample", before, record, call)
+			draft, err := runAgentPlan(t.Context(), post, roster[:test.count], t.Name(), before, record, call)
 			if err != nil || called != len(test.order) || called != checked || called != len(steps) || draft != steps[called-1].Output {
 				t.Fatalf("draft %q, %d calls, %d authorizations, steps %+v, error %v", draft, called, checked, steps, err)
 			}
@@ -213,7 +213,7 @@ func TestAgentPlanStopsOnFailure(t *testing.T) {
 				}
 				return test.badReply, test.callErr
 			}
-			draft, err := runAgentPlan(t.Context(), PostConfig{Mode: "main"}, roster, "F01", before, record, call)
+			draft, err := runAgentPlan(t.Context(), PostConfig{Mode: "main"}, roster, t.Name(), before, record, call)
 			if err == nil || contracts.Code(err) != test.wantCode || draft != "" ||
 				!slices.Equal(records, test.wantRecords) || calls != len(records) {
 				t.Fatalf("unexpected continuation or disclosure %q %v, calls %d, recorded errors %v", draft, err, calls, records)
@@ -260,7 +260,7 @@ func TestAgentPlanRejectsInvalidAssignmentsBeforeFirstMember(t *testing.T) {
 				calls++
 				return test.reply, nil
 			}
-			draft, err := runAgentPlan(t.Context(), PostConfig{Mode: "main"}, roster, "F01", before, record, call)
+			draft, err := runAgentPlan(t.Context(), PostConfig{Mode: "main"}, roster, t.Name(), before, record, call)
 			if err == nil || contracts.Code(err) != test.code || draft != "" || calls != 1 || len(steps) != 1 ||
 				steps[0].Stage != "plan" || steps[0].Error != test.code || steps[0].Output != "" {
 				t.Fatalf("invalid plan accepted or disclosed: %q, %v, %d calls, %+v", draft, err, calls, steps)

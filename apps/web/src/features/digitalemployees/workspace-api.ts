@@ -1,5 +1,10 @@
-import { createContext, useContext, useRef } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useRef } from "react";
+import {
+  matchQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ApiError } from "@/api/client/request";
 import { useAiKey } from "@/features/ai/shared";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
@@ -35,7 +40,13 @@ export function useAccess() {
 export type Agent = { ref: string; name: string };
 export const triggers = ["event", "interval", "review", "manual"] as const;
 export type Trigger = (typeof triggers)[number];
-export type Source = "mail" | "order";
+export type Source = {
+  ref: string;
+  title: string;
+  readOnly: boolean;
+  events: string[];
+  input: string;
+};
 export type Post = {
   name: string;
   role: string;
@@ -45,7 +56,12 @@ export type Post = {
   limits: string;
   mode: "multi" | "main";
   agents: string[];
-  source: Source;
+  source: string;
+  events: string[];
+  allow: string[];
+  deny: string[];
+  parameters?: Record<string, unknown>;
+  constraints?: Record<string, Record<string, unknown>>;
   triggers: Trigger[];
   intervalMinutes?: number;
   reviewMinutes?: number;
@@ -70,11 +86,7 @@ export type PostRow = Pick<
 export type Start = {
   id: number;
   revision: number;
-  trigger: "manual" | "event" | "test";
-  sample: string;
-  eventKey?: string;
-  objectRef?: string;
-  observedAt?: string;
+  trigger: "manual" | "test";
 };
 export type Run = {
   id: number;
@@ -106,31 +118,10 @@ export type RunDetail = Run & {
   error?: string;
   review?: string;
 };
-export type Suggestion = Partial<
-  Pick<
-    Post,
-    | "name"
-    | "role"
-    | "scope"
-    | "goal"
-    | "criteria"
-    | "limits"
-    | "agents"
-    | "mode"
-    | "source"
-  >
-> & { instruction?: string };
-export type Ask = {
-  question: string;
-  postId?: number;
-  runId?: number;
-  agentRef?: string;
-  context?: string;
-};
-export type Answer = { answer: string; agent: Agent; suggestion?: Suggestion };
 type Page<T> = { items: T[]; total: number };
 type Reads = {
-  "agent.list": { items: Agent[]; aiva?: Agent };
+  "agent.list": { items: Agent[] };
+  "source.list": { items: Source[] };
   "post.list": Page<PostRow>;
   "run.list": Page<Run>;
   "post.get": SavedPost;
@@ -147,6 +138,7 @@ type Commands = {
   "post.save": Post & { id?: number; revision?: number };
   "post.enable": { id: number; revision: number };
   "post.pause": { id: number; revision: number };
+  "post.remove": { id: number; revision: number };
   "run.start": Start;
   "draft.review": {
     id: number;
@@ -165,6 +157,8 @@ function readRecords(
   signal: AbortSignal,
 ) {
   switch (action) {
+    case "source.list":
+      return runtimeRead("digitalEmployee.source.list", input, signal);
     case "agent.list":
       return runtimeRead("digitalEmployee.agent.list", input, signal);
     case "post.list":
@@ -178,6 +172,34 @@ function readRecords(
     case "draft.get":
       return runtimeRead("digitalEmployee.draft.get", input, signal);
   }
+}
+
+// Assistant and workbench confirmations share an identity-scoped approval cache.
+export function useCreatedPostRefresh(enabled: boolean) {
+  const client = useQueryClient();
+  const approvals = useAiKey("approval-result");
+  const posts = useAiKey("digitalemployees", "post.list");
+  useEffect(() => {
+    if (!enabled) return;
+    return client.getQueryCache().subscribe((event) => {
+      if (
+        event.type !== "updated" ||
+        event.action.type !== "success" ||
+        !matchQuery({ queryKey: approvals }, event.query)
+      )
+        return;
+      const result = event.action.data;
+      if (
+        result &&
+        typeof result === "object" &&
+        "capability" in result &&
+        result.capability === "digitalEmployee.post.create" &&
+        "status" in result &&
+        result.status === "succeeded"
+      )
+        void client.invalidateQueries({ queryKey: posts });
+    });
+  }, [client, enabled, approvals, posts]);
 }
 
 export function useRecords<K extends keyof Reads>(
@@ -222,6 +244,14 @@ function command(
     case "post.enable":
       return runtimeExecute(
         "digitalEmployee.post.enable",
+        "1.0.0",
+        input,
+        key,
+        correlation,
+      );
+    case "post.remove":
+      return runtimeExecute(
+        "digitalEmployee.post.remove",
         "1.0.0",
         input,
         key,

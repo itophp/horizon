@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { formatMoment } from "@/lib/capability";
-import { AgentLabel, Surface, useEmployeeText } from "./aiva";
+import { AgentLabel, useEmployeeText } from "./labels";
 import { StepExchange } from "./step-exchange";
 import {
   active,
@@ -80,11 +80,7 @@ export function RunPage({ id }: { id: number }) {
     .filter(({ step }) => !selection || step.ref === selection.ref);
   const final = run.steps.at(-1);
   return (
-    <Surface
-      page="detail"
-      scope={{ runId: id, agentRef: selection?.ref }}
-      focus={selection?.name || run.name}
-    >
+    <section className="@container grid min-w-0 gap-3">
       <Card size="sm">
         <CardHeader>
           <div className="flex flex-wrap items-center gap-2">
@@ -99,7 +95,8 @@ export function RunPage({ id }: { id: number }) {
             {can("post.list") &&
               can("post.get") &&
               write("post.save") &&
-              can("agent.list") && (
+              can("agent.list") &&
+              can("source.list") && (
                 <Link
                   className={buttonVariants({
                     variant: "outline",
@@ -237,7 +234,7 @@ export function RunPage({ id }: { id: number }) {
           ))}
         </ol>
       </div>
-    </Surface>
+    </section>
   );
 }
 
