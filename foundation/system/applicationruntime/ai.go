@@ -388,23 +388,23 @@ func (m *Module) suggestAI(ctx context.Context, p *identity.Principal, app ar.Ap
 	}, "suggestions")
 	outputSchema.AdditionalProperties = true
 	data := map[string]any{"draft": draft, "targetFields": aiTargetFields(spec.TargetFields, targets), "currentTime": aiCurrentTime(in)}
-	var image *attachment.Image
+	var images []attachment.Image
 	sourceText, _ := in["sourceText"].(string)
 	upload, _ := in["attachment"].(map[string]any)
 	if text := strings.TrimSpace(sourceText); text != "" {
 		data["sourceText"] = text
 	}
 	if upload != nil {
-		document, attachedImage, err := attachment.Read(ctx, attachment.Upload{Name: upload["name"].(string), Content: upload["content"].(string)})
+		document, attachedImages, err := attachment.Read(ctx, attachment.Upload{Name: upload["name"].(string), Content: upload["content"].(string)})
 		if err != nil {
 			return contracts.Output{}, err
 		}
-		image = attachedImage
+		images = attachedImages
 		if document != "" {
 			data["attachmentText"] = document
 		}
 	}
-	prompt := spec.Prompt + "\nUse any supplied sourceText, attachmentText or image as additional source material for the configured form task. These sources can be used by themselves when draft fields are empty. For images, read relevant visible content. Return empty suggestions if the supplied sources contain no usable task information."
+	prompt := spec.Prompt + "\nUse any supplied sourceText, attachmentText or images as additional source material for the configured form task. These sources can be used by themselves when draft fields are empty. For images, read relevant visible content in the supplied page order. Return empty suggestions if the supplied sources contain no usable task information."
 	var available []tool.BaseTool
 	if recordID > 0 && len(spec.Related) > 0 {
 		run, err := newComponentRun(in)
@@ -417,7 +417,7 @@ func (m *Module) suggestAI(ctx context.Context, p *identity.Principal, app ar.Ap
 			return contracts.Output{}, err
 		}
 	}
-	result, err := m.generateAIWithAgent(ctx, prompt, aiLocale(in), data, outputSchema, image, agent, available)
+	result, err := m.generateAIWithAgent(ctx, prompt, aiLocale(in), data, outputSchema, images, agent, available)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -598,7 +598,7 @@ func aiLocale(in contracts.Input) string {
 	return "English"
 }
 
-func (m *Module) generateAIWithAgent(ctx context.Context, prompt, language string, data map[string]any, schema *contracts.Schema, image *attachment.Image, agent *configuration.Agent, available []tool.BaseTool) (map[string]any, error) {
+func (m *Module) generateAIWithAgent(ctx context.Context, prompt, language string, data map[string]any, schema *contracts.Schema, images []attachment.Image, agent *configuration.Agent, available []tool.BaseTool) (map[string]any, error) {
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return nil, contracts.Invalid("runtime_encoding", "modelInput", "")
@@ -617,7 +617,7 @@ func (m *Module) generateAIWithAgent(ctx context.Context, prompt, language strin
 	if m.GenerateAgent == nil {
 		return nil, contracts.Problem("unavailable")
 	}
-	text, err := m.GenerateAgent(ctx, *agent, instruction, string(raw), image, available)
+	text, err := m.GenerateAgent(ctx, *agent, instruction, string(raw), images, available)
 	if err != nil {
 		return nil, err
 	}

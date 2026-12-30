@@ -50,7 +50,7 @@ func TestRuntimeAIComponentFeedbackScopesAndAdoption(t *testing.T) {
 	const privateDraft = "Prepare the synthetic release checklist"
 	runtime := &runtimeModule.Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
 		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
-	}, GenerateAgent: func(ctx context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
+	}, GenerateAgent: func(ctx context.Context, _ configuration.Agent, instruction, data string, _ []attachment.Image, _ []tool.BaseTool) (string, error) {
 		gateway.ObserveAIModel(ctx, modelName, "fixture-policy-v1")
 		input, output := 19, 7
 		gateway.ObserveAIModelResult(ctx, 12*time.Millisecond, &input, &output, true)

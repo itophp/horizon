@@ -162,14 +162,14 @@ func (s *Service) Run(ctx context.Context, in RunInput) (*Run, error) {
 		if origin != contracts.OriginHumanUI {
 			return nil, contracts.Problem("forbidden")
 		}
-		document, image, err := attachment.Read(ctx, *in.Attachment)
+		document, images, err := attachment.Read(ctx, *in.Attachment)
 		if err != nil {
 			return nil, err
 		}
 		if question == "" {
 			question = "Summarize the attached file in the language of its content."
 		}
-		source = attachmentMessage(question, document, image)
+		source = attachmentMessage(question, document, images)
 	}
 	history := s.history(ctx, p, in.SessionID)
 	return s.startAndRun(ctx, p, governance.ModelWorkspace, StartInput{

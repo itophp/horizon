@@ -29,7 +29,7 @@ type Image struct {
 	MIME, Content string
 }
 
-func Read(ctx context.Context, upload Upload) (string, *Image, error) {
+func Read(ctx context.Context, upload Upload) (string, []Image, error) {
 	if len(upload.Content) > base64.StdEncoding.EncodedLen(MaxBytes) || len([]rune(upload.Name)) > 255 {
 		return "", nil, contracts.Problem(Invalid)
 	}
@@ -44,16 +44,14 @@ func Read(ctx context.Context, upload Upload) (string, *Image, error) {
 	var document string
 	switch strings.ToLower(filepath.Ext(upload.Name)) {
 	case ".png", ".jpg", ".jpeg", ".webp":
-		return "", &Image{MIME: mime, Content: base64.StdEncoding.EncodeToString(raw)}, nil
+		return "", []Image{{MIME: mime, Content: base64.StdEncoding.EncodeToString(raw)}}, nil
 	case ".docx":
 		document, err = aiWordText(raw)
 	case ".xlsx":
 		document, err = aiWorkbookText(ctx, raw)
 	case ".pdf":
-		document, err = pdfText(ctx, raw)
-	}
-	if contracts.Code(err) == PDFUnavailable {
-		return "", nil, err
+		pages, err := pdfImages(ctx, raw)
+		return "", pages, err
 	}
 	if err != nil || strings.TrimSpace(document) == "" {
 		return "", nil, contracts.Problem(Invalid)

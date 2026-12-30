@@ -82,7 +82,7 @@ func TestRuntimeAIAnalysisOnlySendsConfiguredFields(t *testing.T) {
 		t.Fatalf("unexpected provider %s", name)
 		return nil, nil
 	}
-	m.GenerateAgent = func(ctx context.Context, _ configuration.Agent, prompt, data string, _ *attachment.Image, tools []tool.BaseTool) (string, error) {
+	m.GenerateAgent = func(ctx context.Context, _ configuration.Agent, prompt, data string, _ []attachment.Image, tools []tool.BaseTool) (string, error) {
 		related, err := tools[0].(tool.InvokableTool).InvokableRun(ctx, "{}")
 		if err != nil {
 			t.Fatal(err)
@@ -130,7 +130,7 @@ func TestRuntimeAIFormRejectsUnlistedDraftAndModelFields(t *testing.T) {
 	}
 	calls := 0
 	response := `{"suggestions":[{"field":"name","value":"Run the release checklist."}]}`
-	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
+	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ []attachment.Image, _ []tool.BaseTool) (string, error) {
 		calls++
 		if strings.Contains(data, "private") {
 			t.Fatal("private draft value sent to model")
@@ -224,7 +224,7 @@ func TestRuntimeAIFormFillsTypedConditionalTargets(t *testing.T) {
 	p := permissionPrincipal(t, &gen.AccountRecord{ID: 1}, "test-tenant", []*gen.PermissionGrant{{Permission: definition.Name, Effect: "allow", Scope: "ALL"}}, definition)
 	response := `{"suggestions":[{"field":"name","value":"Daily report"},{"field":"kind","value":"daily"},{"field":"time","value":"09:00"}]}`
 	modelData := ""
-	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
+	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ []attachment.Image, _ []tool.BaseTool) (string, error) {
 		modelData = data
 		return response, nil
 	}
@@ -309,7 +309,7 @@ func TestRuntimeAIFormSuggestsFromDraftWithoutRecord(t *testing.T) {
 		return nil, nil
 	}
 	calls := 0
-	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
+	m.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ []attachment.Image, _ []tool.BaseTool) (string, error) {
 		calls++
 		if !strings.Contains(data, "Run the release checklist") {
 			t.Fatal(data)

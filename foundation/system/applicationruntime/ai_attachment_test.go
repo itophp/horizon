@@ -10,6 +10,7 @@ import (
 	"horizon/foundation/ai/attachment"
 	"horizon/foundation/ai/configuration"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,7 +39,10 @@ func TestRuntimeAIFormUsesAttachmentContent(t *testing.T) {
 	module.ResolveAgent = func(context.Context, string, string) (configuration.Agent, bool, error) {
 		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
 	}
-	module.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
+	module.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, images []attachment.Image, _ []tool.BaseTool) (string, error) {
+		if len(images) != 0 {
+			t.Fatal("text attachment supplied as image")
+		}
 		if err := json.Unmarshal([]byte(data), &modelData); err != nil {
 			t.Fatal(err)
 		}
@@ -98,10 +102,9 @@ func TestRuntimeAIFormUsesAttachmentContent(t *testing.T) {
 		const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l0QAAAAASUVORK5CYII="
 		input["attachment"] = map[string]any{"name": "chart.png", "content": png}
 		called := false
-		module.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, _ string, image *attachment.Image, _ []tool.BaseTool) (string, error) {
-			mime, content := image.MIME, image.Content
+		module.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, images []attachment.Image, _ []tool.BaseTool) (string, error) {
 			called = true
-			if mime != "image/png" || content != png {
+			if len(images) != 1 || images[0].MIME != "image/png" || images[0].Content != png || strings.Contains(data, png) || strings.Contains(data, "attachmentText") {
 				t.Fatal("model did not receive the attached image")
 			}
 			return suggestion, nil
@@ -110,4 +113,25 @@ func TestRuntimeAIFormUsesAttachmentContent(t *testing.T) {
 			t.Fatalf("image generation failed: %v", err)
 		}
 	})
+}
+
+func TestRuntimeAIForwardsPageImagesSeparately(t *testing.T) {
+	pages := []attachment.Image{
+		{MIME: "image/jpeg", Content: "cGFnZTE="},
+		{MIME: "image/jpeg", Content: "cGFnZTI="},
+	}
+	module := &Module{}
+	called := false
+	module.GenerateAgent = func(_ context.Context, _ configuration.Agent, _, data string, images []attachment.Image, _ []tool.BaseTool) (string, error) {
+		called = true
+		if !slices.Equal(images, pages) || data != `{"sourceText":"Check both pages"}` {
+			t.Fatal("page images must be separate from JSON and in the original order")
+		}
+		return `{"summary":"ok"}`, nil
+	}
+	resultSchema := contracts.Object(map[string]*contracts.Schema{"summary": contracts.Text()}, "summary")
+	_, err := module.generateAIWithAgent(t.Context(), "Read pages", "en", map[string]any{"sourceText": "Check both pages"}, resultSchema, pages, &configuration.Agent{}, nil)
+	if err != nil || !called {
+		t.Fatalf("multimodal generation failed: %v", err)
+	}
 }
