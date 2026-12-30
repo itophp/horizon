@@ -40,7 +40,7 @@ func jobTestFixture(t *testing.T, serve func(http.ResponseWriter, *http.Request,
 			return
 		}
 		for _, tool := range req.Tools {
-			if tool.Function.Name == "identity_account_create" || tool.Function.Name == "ai_job_start" {
+			if tool.Function.Name == "identity_account_create" || tool.Function.Name == "ai_job_start" || tool.Function.Name == "project_create" {
 				t.Errorf("background model was given write tool %s", tool.Function.Name)
 			}
 		}
@@ -48,7 +48,7 @@ func jobTestFixture(t *testing.T, serve func(http.ResponseWriter, *http.Request,
 	}))
 	t.Cleanup(upstream.Close)
 	saveAIConfig(t, owner, 0, map[string]any{"agent.enabled": true, "aiModels.deepseek.baseUrl": upstream.URL + "/v1", "aiModels.deepseek.token": "test-only-token"})
-	tools := []string{"example.record.list@1.0.0", "identity.account.create@1.0.0"}
+	tools := []string{"example.record.list@1.0.0", "identity.account.create@1.0.0", "project.create@1.0.0"}
 	checkSucceeded(t, owner.invoke(t, "ai.config.agent.publish", map[string]any{
 		"baseRevision": 1, "id": "job-specialist", "instruction": "Check the evidence.", "modelProfile": "", "tools": tools, "maxIterations": 3,
 	}, true))

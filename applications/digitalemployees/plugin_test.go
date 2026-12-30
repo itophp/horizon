@@ -74,8 +74,15 @@ func TestDigitalEmployeesPlugin(t *testing.T) {
 			}
 			continue
 		}
-		if d.Name == prefix+"task.complete" && !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginCapability}) {
-			t.Error("draft review completion must only be invoked by its parent capability")
+		if d.Name == prefix+"task.complete" {
+			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginCapability}) {
+				t.Error("draft review completion must only be invoked by its parent capability")
+			}
+		} else if !d.AllowsOrigin(contracts.OriginHumanUI) || !d.AllowsOrigin(contracts.OriginAgent) || d.Approval != contracts.ApprovalAuto {
+			t.Errorf("%s must be equally available through both management channels", d.Key())
+		}
+		if eligible(d) {
+			t.Errorf("%s must not be available to an employee executing its own post", d.Key())
 		}
 		if d.Permission != "digitalEmployees:manage" || !iam.KnowsPermission(d.Name) {
 			t.Errorf("%s must have a separately grantable management action", d.Key())

@@ -32,7 +32,7 @@ const uploadAction = "approval.attachment.upload"
 
 func (p Plugin) uploadEntry() registry.Entry {
 	content := c.Text()
-	content.Confidential = true
+	content.BusinessData = true
 	d := c.Definition{Name: uploadAction, Title: "Upload an approval attachment", Description: "Store the current applicant's file for an approval request.", Version: "1.0.0", Domain: "approval", Entity: "approval_attachment", Layer: c.LayerAtomic, Kind: c.KindSQL, Risk: c.RiskMedium, Approval: c.ApprovalAuto, Authorization: c.AuthorizationAuthenticated, Executor: "go:" + uploadAction, Tags: []string{"approval", "write"}, Idempotency: c.Idempotency{Required: true, Scope: "tenant+operation+key"}, SuccessEvents: []string{"approval.attachment.uploaded"},
 		Input:  c.Object(map[string]*c.Schema{"templateCode": c.Text(), "version": c.Int(1, 1<<53-1), "fieldKey": c.Text(), "name": c.Str(1, 255), "content": content, "requestId": c.Str(1, 128)}, "name", "content", "requestId"),
 		Output: c.Object(map[string]*c.Schema{"id": c.Int(1, 1<<53-1)}, "id")}

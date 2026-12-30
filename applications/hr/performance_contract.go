@@ -89,10 +89,10 @@ func (p performanceService) entries() []registry.Entry {
 		detail["totalWeight"] = c.Text()
 		detail["indicators"] = many(c.Object(fields{"versionId": number(), "name": name, "revision": number(), "weightBps": weight, "weight": c.Text()}, "versionId", "name", "revision", "weightBps", "weight"))
 	}
-	payload := fields{"definition": c.ConfidentialField(c.Object(content, required...))}
+	payload := fields{"definition": c.BusinessField(c.Object(content, required...))}
 	records := []registry.Entry{
 		entry(prefix+"list", "List "+p.kind+" versions in this organization", "read", list, result, c.Handler{Execute: p.list}),
-		entry(prefix+"get", "Read a "+p.kind+" version", "read", c.Object(fields{"id": caseKey(), "viewRevision": c.Str(1, 20)}, "id"), c.ConfidentialField(c.Object(detail, "id", "name", "kind", "status", "revision", "versions", "latestRevision")), c.Handler{Execute: p.get}),
+		entry(prefix+"get", "Read a "+p.kind+" version", "read", c.Object(fields{"id": caseKey(), "viewRevision": c.Str(1, 20)}, "id"), c.BusinessField(c.Object(detail, "id", "name", "kind", "status", "revision", "versions", "latestRevision")), c.Handler{Execute: p.get}),
 		entry(prefix+"create", "Create a "+p.kind, "write", c.Object(payload, "definition"), ack(), c.Handler{ExecuteTx: p.create}, prefix+"created"),
 		entry(prefix+"update", "Save a new "+p.kind+" version", "write", changeInput(fields{"definition": payload["definition"]}, "definition"), ack(), c.Handler{ExecuteTx: p.update}, prefix+"updated"),
 	}

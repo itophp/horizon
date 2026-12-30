@@ -7,10 +7,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	genassistant "horizon/foundation/gen/assistant"
 	gencapability "horizon/foundation/gen/capability"
+	genidentity "horizon/foundation/gen/identity"
 )
 
 // Only the employee's reader is published. The standard in-page assistant
@@ -38,7 +41,10 @@ func TestDigitalEmployeeCreateByEmbeddedAssistant(t *testing.T) {
 				Matches []struct{ Name, Version string }
 				Status  string
 				Data    struct {
-					Items []struct {
+					ID, Revision int64
+					Enabled      bool
+					Name, Source string
+					Items        []struct {
 						Ref      string
 						ReadOnly bool
 					}
@@ -48,8 +54,11 @@ func TestDigitalEmployeeCreateByEmbeddedAssistant(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			if out.Status == "awaiting_approval" {
-				taskTestReply(t, w, req, "", nil, "等待确认")
+			if out.Data.ID != 0 {
+				if out.Status != "succeeded" || out.Data.Name != name || out.Data.Source != read || out.Data.Enabled || out.Data.Revision != 1 {
+					t.Errorf("unexpected creation receipt %+v", out)
+				}
+				taskTestReply(t, w, req, "", nil, "已创建并暂停 "+itoa(out.Data.ID))
 				return
 			}
 			if out.Matches != nil {
@@ -100,25 +109,68 @@ func TestDigitalEmployeeCreateByEmbeddedAssistant(t *testing.T) {
 	}, true)
 	checkStatus(t, response, http.StatusOK)
 	reply := decodeBody[genassistant.AssistantAgentReply](t, response)
-	if reply.PageCall != nil || len(reply.ApprovalIds) != 1 || !slices.Equal(reply.Tools, []string{"digitalEmployee.agent.list", "digitalEmployee.source.list", create}) {
-		t.Fatalf("expected catalog reads followed by one confirmation, got %+v", reply)
+	if reply.PageCall != nil || len(reply.ApprovalIds) != 0 || !slices.Equal(reply.Tools, []string{"digitalEmployee.agent.list", "digitalEmployee.source.list", create}) {
+		t.Fatalf("expected two catalog reads and one direct creation, got %+v", reply)
 	}
-	var count int
-	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM digital_employee_posts").Scan(&count); err != nil || count != 0 {
-		t.Fatalf("posts before confirmation = %d, error = %v", count, err)
+	id, err := strconv.ParseInt(strings.TrimPrefix(reply.Content, "已创建并暂停 "), 10, 64)
+	if err != nil || id <= 0 {
+		t.Fatalf("missing creation receipt: %v", reply.Content)
 	}
 	cards := decodeBody[[]gencapability.CapabilityApproval](t, owner.request(t, "GET", "/api/capabilities/approvals", nil, false))
-	if len(cards) != 1 || cards[0].ID != reply.ApprovalIds[0] || cards[0].Capability != create {
-		t.Fatalf("missing assistant confirmation for %s", create)
-	}
-	result := decodeData[data](t, owner.request(t, "POST", "/api/capabilities/approvals/"+itoa(reply.ApprovalIds[0])+"/decisions", data{"approve": true}, true))
-	if result["name"] != name || result["enabled"] != false || result["revision"] != float64(1) || result["source"] != read {
-		t.Fatalf("invalid creation receipt %v", result)
+	if len(cards) != 0 {
+		t.Fatalf("extra AI confirmation: %d", len(cards))
 	}
 	var paused bool
-	if err := pool.QueryRow(t.Context(), `SELECT NOT enabled AND actor_id=0 AND next_poll_at IS NULL
+	if err := pool.QueryRow(t.Context(), `SELECT NOT enabled AND revision=1 AND actor_id=0 AND next_poll_at IS NULL
 		AND config->'agents'->>0='reader@1' AND config->>'source'=$2 AND config->>'intervalMinutes'='15'
-		FROM digital_employee_posts WHERE tenant_id='tenant-a' AND id=$1`, result["id"], read).Scan(&paused); err != nil || !paused {
+		FROM digital_employee_posts WHERE tenant_id='tenant-a' AND id=$1`, id, read).Scan(&paused); err != nil || !paused {
 		t.Fatalf("expected a paused employee without delegation or a scheduled run, error = %v", err)
 	}
+}
+
+func TestDigitalEmployeeDelegationScope(t *testing.T) {
+	type data = map[string]any
+	owner, pool, admin := digitalEmployeeFixture(t)
+	id := createIAMGovernanceUser(t, owner, "job-operator")
+	grants := []*genidentity.PermissionGrant{}
+	for _, action := range []string{"digitalEmployee.agent.list", "digitalEmployee.source.list", "digitalEmployee.post.create", "digitalEmployee.post.save", "project.list"} {
+		grants = append(grants, &genidentity.PermissionGrant{Permission: action, Effect: "allow", Scope: "ALL"})
+	}
+	seedTenantRole(t, pool, "tenant-a", "job-operator", admin.ID, id, grants)
+	reader := loginTenantIAM(t, owner.handler, "job-operator", "tenant-a")
+	publishTeamTestAgent(t, owner, 0, "all-actions", data{"allTools": true, "tools": []string{}})
+	const ref = "project.list@1.0.0"
+	agents := []string{"all-actions@1"}
+	input := data{"name": "Project reader", "role": "Reviewer", "goal": "List my projects", "criteria": "Status", "limits": "Read only", "scope": "Projects",
+		"mode": "main", "source": ref, "agents": agents, "allow": []string{ref}, "deny": []string{}, "events": []string{}, "triggers": []string{"manual"}, "enable": true}
+	trialReject(t, reader.invoke(t, "digitalEmployee.post.create", input, true), "forbidden")
+	input["enable"] = false
+	created := decodeData[data](t, reader.invoke(t, "digitalEmployee.post.create", input, true))
+	if created["enabled"] != false || created["revision"] != float64(1) {
+		t.Fatalf("unexpected human receipt: %v", created)
+	}
+	var count int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM digital_employee_posts").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("unauthorized enable leaked a partial post: %d %v", count, err)
+	}
+
+	// The interactive identity may examine its own account for a limited
+	// time. A published all-tools profile must not inherit that lease.
+	const temporary = "identity.accounts.read"
+	const path = "/api/admin/temporary-access"
+	grant := []*genidentity.PermissionGrant{{Permission: temporary, Effect: "allow", Scope: "OWN"}}
+	request := reader.request(t, "POST", path, &genidentity.RequestTemporaryAccessPayload{Grants: grant, Minutes: 30, Reason: "Inspect own account status"}, true)
+	checkStatus(t, request, http.StatusOK)
+	lease := decodeBody[genidentity.TemporaryAccessRecord](t, request).ID
+	checkStatus(t, owner.request(t, "POST", path+"/"+itoa(lease)+"/review", &genidentity.ReviewTemporaryAccessPayload{Decision: "approve", Minutes: 30, Grants: grant, Note: "Own account only"}, true), http.StatusOK)
+	checkSucceeded(t, reader.invoke(t, temporary, data{}, true))
+	page := decodeData[data](t, reader.invoke(t, "digitalEmployee.source.list", data{"agents": agents, "keyword": temporary}, true))
+	if page["total"] != float64(0) {
+		t.Fatal("session-only action advertised as a delegated tool")
+	}
+	delete(input, "enable")
+	input["allow"] = []string{ref, temporary + "@1.0.0"}
+	trialReject(t, reader.invoke(t, "digitalEmployee.post.save", input, true), "forbidden")
+	checkStatus(t, owner.request(t, "POST", path+"/"+itoa(lease)+"/revoke", nil, true), http.StatusOK)
+	trialReject(t, reader.invoke(t, temporary, data{}, true), "forbidden")
 }

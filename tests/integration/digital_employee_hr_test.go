@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -67,7 +68,8 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 	profile["name"], profile["plannedDate"] = name, day(1)
 	privateNote := "reschedule-" + name
 	privateFields := []string{profile["mobile"].(string), profile["idNumber"].(string),
-		profile["employeeNo"].(string), profile["family"].([]any)[0].(hrObj)["name"].(string), privateNote}
+		profile["family"].([]any)[0].(hrObj)["name"].(string), privateNote}
+	seen := make(chan string, 2)
 	var calls atomic.Int32
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req taskTestChat
@@ -92,20 +94,26 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 		}
 		item := facts.Items[0]
 		if item.CaseNo == "" || input.Post.Parameters["id"] != item.CaseNo || item.Name != name ||
-			item.Status != "ready" || item.EmployeeNo != "" || input.Post.Source != source {
+			item.Status != "ready" || input.Post.Source != source {
 			t.Error("incorrect onboarding projection for delegated agent")
 		}
 		for _, private := range privateFields {
 			if strings.Contains(message.Content, private) {
-				t.Error("private personnel data reached the model")
+				t.Error("fields outside the onboarding list reached the model")
 			}
+		}
+		select {
+		case seen <- input.Facts:
+		default:
+			t.Error("unexpected extra onboarding query")
 		}
 		calls.Add(1)
 		taskTestReply(t, w, req, "", nil, "预计到岗 "+item.ArrivalDate)
 	}))
 	defer model.Close()
 	saveAIConfig(t, owner, 0, hrObj{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-only"})
-	publishTeamTestAgent(t, owner, 1, "hr-observer", hrObj{"tools": []string{source}})
+	queries := []string{source, "hr.employee.list@1.0.0", "hr.probation.list@1.0.0", "hr.agreement.list@1.0.0", "hr.reminder.list@1.0.0", "hr.report.monthly@1.0.0", "hr.service.list@1.0.0"}
+	publishTeamTestAgent(t, owner, 1, "hr-observer", hrObj{"tools": queries})
 	agents := []string{"hr-observer@1"}
 	sources := decodeData[struct {
 		Items []struct {
@@ -114,9 +122,15 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 			Events   []string
 		}
 	}](t, owner.invoke(t, "digitalEmployee.source.list", hrObj{"agents": agents}, true))
-	if len(sources.Items) != 1 || sources.Items[0].Ref != source || !sources.Items[0].ReadOnly ||
-		!slices.Contains(sources.Items[0].Events, created) || !slices.Contains(sources.Items[0].Events, rescheduled) {
-		t.Fatalf("unexpected HR sources: %+v", sources.Items)
+	available := make(map[string][]string)
+	for _, item := range sources.Items {
+		if !item.ReadOnly || !slices.Contains(queries, item.Ref) {
+			t.Fatalf("unexpected source %s", item.Ref)
+		}
+		available[item.Ref] = item.Events
+	}
+	if len(available) != len(queries) || !slices.Contains(available[source], created) || !slices.Contains(available[source], rescheduled) {
+		t.Fatalf("missing HR sources or onboarding event bindings: %v", available)
 	}
 	cfg := hrObj{
 		"name": t.Name(), "role": "入职专员", "scope": "新建或改期的入职单", "goal": "核对预计到岗日期",
@@ -177,6 +191,18 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 				t.Fatalf("%s ended in %s: %s", event, state, failure)
 			}
 			wait(event)
+		}
+		// The source must match the human projection at the same stage. A
+		// planned number need not yet be the assigned employee number.
+		human := f.run(t, "hr.onboarding.list", hrObj{"id": id})
+		var actual hrObj
+		select {
+		case payload := <-seen:
+			if err := json.Unmarshal([]byte(payload), &actual); err != nil || !reflect.DeepEqual(actual["items"], human["items"]) {
+				t.Fatalf("%s delegated records differ from the human query", event)
+			}
+		default:
+			t.Fatal("draft completed without an authorized source read")
 		}
 		// HR keeps query inputs private and results transient. Match the exact
 		// case lookup by its Gateway digest without requiring a plaintext audit.

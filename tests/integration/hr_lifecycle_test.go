@@ -62,23 +62,21 @@ func TestHRProbationBoundaries(t *testing.T) {
 			t.Fatal("review access included the private dossier")
 		}
 	}
-	if _, err = f.callWith(t, subject, "hr.probation.list", hrObj{}, "guess", c.OriginAgent); err == nil {
-		t.Fatal("a private review reached a model")
-	}
+	f.requireSameRead(t, subject, "hr.probation.list", hrObj{})
+	f.requireSameRead(t, other, "hr.probation.list", hrObj{})
 	data := hrObj{"id": id, "revision": saved["revision"], "role": "self", "review": "Completed training"}
-	if _, err := f.callWith(t, subject, "hr.probation.evaluate", data, "agent-review", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("agent must not evaluate for the employee: %v", err)
-	}
 	change := hrObj{"id": id, "revision": saved["revision"], "kind": "regularization", "effectiveDate": "2026-06-07"}
-	if _, err := f.callWith(t, f.root, "hr.lifecycle.request", change, "agent-case", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("agent must not initiate a personnel change: %v", err)
+	if _, err := f.callWith(t, subject, "hr.lifecycle.request", change, "agent-case", c.OriginAgent); c.Code(err) != "forbidden" {
+		t.Fatalf("employee cannot initiate an HR-only personnel change: %v", err)
 	}
 	for _, actor := range []projectActor{manager, other} {
 		if _, err = f.call(t, actor, "hr.probation.evaluate", data); err == nil {
 			t.Fatal("non-employee submitted self review")
 		}
 	}
-	next := decodePayload[hrObj](t, f.ok(t, subject, "hr.probation.evaluate", data).Data)
+	assessment, err := f.callWith(t, subject, "hr.probation.evaluate", data, "agent-review", c.OriginAgent)
+	succeeded(t, assessment, err)
+	next := decodePayload[hrObj](t, assessment.Data)
 	data["role"], data["revision"], data["review"] = "manager", next["revision"], "Private manager notes"
 	if _, err = f.call(t, subject, "hr.probation.evaluate", data); err == nil {
 		t.Fatal("employee submitted manager review")

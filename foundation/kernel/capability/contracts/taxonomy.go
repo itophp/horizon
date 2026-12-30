@@ -36,6 +36,9 @@ const (
 // impact too; Layer never supplies a default and does not assert SQL atomicity.
 func (d Definition) Normalized() Definition {
 	d.Authorization = d.AuthorizationMode()
+	if len(d.SecureInputFields) == 0 {
+		d.SecureInputFields = d.credentialControls()
+	}
 	if d.Kind == "" {
 		switch strings.Split(d.Executor, ":")[0] {
 		case "sql":

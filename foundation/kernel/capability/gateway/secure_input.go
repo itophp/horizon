@@ -17,7 +17,7 @@ func secureSessionKey(p *identity.Principal) string {
 
 func secureTaskMatches(task TaskReference, p *identity.Principal, d contracts.Definition) bool {
 	return task.RunID > 0 && task.AccountID == p.Account.ID && task.TenantID == p.TenantID &&
-		task.IdentityBindingID == p.IdentityBindingID && (!d.RequiresWorkbenchForm() || task.WorkbenchAgent)
+		task.IdentityBindingID == p.IdentityBindingID
 }
 
 func supportsSecureInput(p *identity.Principal, d contracts.Definition) bool {

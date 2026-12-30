@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	c "horizon/foundation/kernel/capability/contracts"
 )
 
 func TestHRDepartureSettlement(t *testing.T) {
@@ -43,9 +41,7 @@ func TestHRDepartureSettlement(t *testing.T) {
 			t.Fatalf("unexpected success %s", action)
 		}
 	}
-	if _, err := f.callWith(t, f.root, "hr.settlement.get", get, "agent-settlement", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("agent reached private salary data: %v", err)
-	}
+	f.requireSameRead(t, f.root, "hr.settlement.get", get)
 	draft := detail()
 	if draft["revision"] != float64(0) || draft["stage"] != "draft" || draft["cutoff"] != "2026-04-14" || len(draft["salaries"].([]any)) != 1 {
 		t.Fatal("approved departure did not expose one draft")

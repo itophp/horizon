@@ -144,9 +144,7 @@ FROM movement m WHERE m.tenant_id=e.tenant_id AND m.employee_id=e.id AND m.stage
 			t.Fatalf("monthly summary permitted without an organization-wide grant: %v", err)
 		}
 	}
-	if _, err := f.callWith(t, reader, action, february, "agent-report", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("monthly report exposed to agent: %v", err)
-	}
+	f.requireSameRead(t, reader, action, february)
 	other := decodePayload[hrObj](t, f.ok(t, f.foreignHR(t), action, february).Data)
 	if other["opening"] != float64(0) || other["hires"] != float64(0) || other["closing"] != float64(0) || len(other["departments"].([]any)) != 0 {
 		t.Fatalf("cross-tenant aggregation: %+v", other)

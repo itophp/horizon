@@ -32,15 +32,15 @@ func (p Plugin) requestEntries() []registry.Entry {
 	ack := required(fields{"id": id, "revision": number()})
 	kind := c.Enum(requestKinds...)
 	period := c.Enum("am", "pm", "full")
-	form := c.Object(fields{"date": dateSchema(), "kind": kind, "period": period, "time": c.Text(), "direction": c.Text(), "exempt": c.Bool(), "reason": c.ConfidentialField(c.Str(1, 1000))}, "date", "kind", "period", "reason")
+	form := c.Object(fields{"date": dateSchema(), "kind": kind, "period": period, "time": c.Text(), "direction": c.Text(), "exempt": c.Bool(), "reason": c.BusinessField(c.Str(1, 1000))}, "date", "kind", "period", "reason")
 	row := required(fields{"id": id, "revision": number(), "date": dateSchema(), "kind": kind, "period": period, "direction": c.Enum("in", "out", "unknown"), "time": c.Text(), "exempt": c.Bool(), "reason": c.Text(), "route": c.Text(), "previewId": c.Text(),
 		"stage": c.Enum("preview", "submitted", "approved", "rejected", "revoked", "failed", "unknown")})
 	submit := composite(entry(requestSubmit, "Submit my previewed attendance request", "", required(fields{"id": id, "revision": number(), "previewId": c.Text()}), ack, c.Handler{Execute: p.submitRequest}, "attendance.request.submissionChecked"))
 	submit.Definition.Risk, submit.Definition.Approval = c.RiskHigh, c.ApprovalConfirm
 	entries := []registry.Entry{
-		entry(requestList, "Read my attendance requests", "", c.Object(nil), required(fields{"items": c.ConfidentialField(many(row))}), c.Handler{Execute: p.listRequests}),
+		entry(requestList, "Read my attendance requests", "", c.Object(nil), required(fields{"items": c.BusinessField(many(row))}), c.Handler{Execute: p.listRequests}),
 		composite(entry(requestPreview, "Preview my attendance request and approval route", "", form, ack, c.Handler{Execute: p.previewRequest}, "attendance.request.previewed")),
-		private(entry(requestStore, "Bind my attendance request to its approval preview", "", required(fields{"form": form, "employeeId": number(), "binding": c.ConfidentialField(c.FreeObject())}), ack, c.Handler{ExecuteTx: p.storeRequest}, "attendance.request.bound"), requestPreview),
+		private(entry(requestStore, "Bind my attendance request to its approval preview", "", required(fields{"form": form, "employeeId": number(), "binding": c.BusinessField(c.FreeObject())}), ack, c.Handler{ExecuteTx: p.storeRequest}, "attendance.request.bound"), requestPreview),
 		submit,
 		private(entry(requestReserve, "Reserve the previewed attendance submission", "", required(fields{"id": id, "revision": number(), "previewId": c.Text(), "submissionKey": c.Text()}), required(fields{"id": id, "revision": number(), "draftId": c.Text(), "expectedRevision": number()}), c.Handler{ExecuteTx: p.reserveRequest}, "attendance.request.reserved"), requestSubmit),
 		private(entry(requestRelease, "Release an unclaimed attendance submission", "", required(fields{"id": id, "revision": number(), "submissionKey": c.Text()}), ack, c.Handler{ExecuteTx: p.releaseRequest}, "attendance.request.released"), requestSubmit),

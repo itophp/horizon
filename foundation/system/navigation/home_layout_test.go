@@ -43,7 +43,7 @@ func TestHomeLayoutUsesRecommendationsOnlyBeforeFirstSave(t *testing.T) {
 
 func TestHomeLayoutRequiresCurrentBrowserIdentity(t *testing.T) {
 	for _, d := range []contracts.Definition{homeReadDefinition(), homeSaveDefinition(), homeProposalDefinition(), homeWidgetDefinition()} {
-		if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+		if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) ||
 			!slices.Contains(d.Tags, contracts.TagSessionRequired) || !slices.Contains(d.Tags, contracts.OrganizationScopedTag) {
 			t.Fatalf("%s has unexpected home access policy", d.Name)
 		}

@@ -20,7 +20,7 @@ import (
 
 func (p Plugin) provisionEntries() []registry.Entry {
 	projection := c.Object(fields{"name": c.Text(), "employeeNo": c.Text(), "mobile": c.Text(), "job": c.Text()}, "name", "employeeNo", "mobile", "job")
-	summary := c.Object(fields{"id": caseKey(), "revision": number(), "department": c.Text(), "profile": c.ConfidentialField(projection), "employee": c.ConfidentialField(c.FreeObject())}, "id", "revision", "department", "profile", "employee")
+	summary := c.Object(fields{"id": caseKey(), "revision": number(), "department": c.Text(), "profile": c.BusinessField(projection), "employee": c.BusinessField(c.FreeObject())}, "id", "revision", "department", "profile", "employee")
 	get := entry(provisionGetName, "Check account setup for a confirmed employee", "provision", c.Object(fields{"id": caseKey()}, "id"), summary, c.Handler{Execute: p.getProvision})
 	result := c.Object(fields{"id": caseKey(), "revision": number(), "state": c.Text(), "issue": c.Text()}, "id", "revision", "state", "issue")
 	action := humanDecision(composite(entry(provisionName, "Provision a confirmed employee or verify an earlier attempt", "provision", changeInput(fields{"verifiedOwnership": c.Bool()}), result, c.Handler{Execute: p.provision}, "hr.provisioning.checked")))

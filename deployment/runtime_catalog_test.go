@@ -31,7 +31,7 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"ai.task.selection.record@1.0.0": {[]contracts.Origin{contracts.OriginCapability}, false},
 	}
 	// Team progress and scheduling belong to the signed-in workbench.
-	// No business tool can enqueue a new model run or cancel a peer.
+	// Only the user can start or retry a background run.
 	teamControls := map[string]bool{
 		"ai.team.get@1.0.0": true, "ai.team.cancel@1.0.0": false,
 		"ai.job.start@1.0.0": false, "ai.job.get@1.0.0": true, "ai.job.list@1.0.0": true,
@@ -50,7 +50,7 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"mcp.invocation.get@1.0.0":     contracts.OriginAgent,
 		"mcp.invocation.list@1.0.0":    contracts.OriginAgent,
 	}
-	// Only authoring discovery and confirmed creation are available to Agents.
+	// Interactive business actions share the same origins. Workers are private.
 	trialReads := map[string]bool{
 		"digitalEmployee.agent.list@1.0.0": true, "digitalEmployee.source.list@1.0.0": true,
 		"digitalEmployee.post.list@1.0.0": true, "digitalEmployee.post.get@1.0.0": true,
@@ -70,19 +70,12 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		if strings.HasPrefix(d.Name, "digitalEmployee.") {
 			read, ok := trialReads[d.Key()]
 			layer := contracts.LayerAtomic
-			origins := []contracts.Origin{contracts.OriginHumanUI}
+			origins := []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
 			switch d.Name {
 			case "digitalEmployee.draft.review":
 				layer = contracts.LayerOrchestration
-			case "digitalEmployee.agent.list", "digitalEmployee.source.list":
-				origins = append(origins, contracts.OriginAgent)
 			case "digitalEmployee.task.complete":
 				origins = []contracts.Origin{contracts.OriginCapability}
-			case "digitalEmployee.post.create":
-				origins = []contracts.Origin{contracts.OriginAgent}
-				if d.Risk != contracts.RiskHigh || d.Approval != contracts.ApprovalConfirm || !slices.Contains(d.Tags, contracts.TagWorkbenchWrite) || !slices.Contains(d.Tags, contracts.TagAssistantWrite) {
-					t.Error("creation must require interactive approval")
-				}
 			}
 			if !ok || d.Application != "digitalemployees" || d.Installation != "com.horizon.digitalemployees" ||
 				d.ReadOnly != read || d.Idempotency.Required == read || d.MachineCallable || d.Layer != layer {
@@ -102,7 +95,11 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 			continue
 		}
 		if origin, ok := credentialReads[d.Key()]; ok || slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) {
-			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
+			origins := []contracts.Origin{origin}
+			if origin == contracts.OriginHumanUI {
+				origins = append(origins, contracts.OriginAgent)
+			}
+			if !ok || !slices.Equal(d.AllowedOrigins, origins) ||
 				slices.Contains(d.Tags, contracts.TagSessionRequired) != (origin == contracts.OriginHumanUI) ||
 				slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) != (origin == contracts.OriginAgent) ||
 				d.AuthorizationMode() != contracts.AuthorizationAuthenticated || !d.ReadOnly || !d.TransientResult ||
@@ -124,7 +121,11 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		}
 		if strings.HasPrefix(d.Name, "ai.job.") || strings.HasPrefix(d.Name, "ai.team.") {
 			read, ok := teamControls[d.Key()]
-			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+			origins := []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
+			if d.Name == "ai.job.start" || d.Name == "ai.job.retry" {
+				origins = origins[:1]
+			}
+			if !ok || !slices.Equal(d.AllowedOrigins, origins) ||
 				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read ||
 				!slices.Equal(d.Tags, []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired}) {
 				t.Errorf("unexpected team control policy for %s", d.Key())
@@ -154,7 +155,7 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		// A suggestion drafts form values for the current table editor. Saving
 		// and generating columns remain separate business capabilities.
 		if d.Key() == "application.runtime.tableColumns.suggest@1.0.0" {
-			if columnDraftSeen || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+			if columnDraftSeen || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) ||
 				d.AuthorizationMode() != contracts.AuthorizationAuthenticated || !d.ReadOnly || !d.TransientResult ||
 				d.Layer != contracts.LayerOrchestration || d.Kind != contracts.KindExternal ||
 				d.Idempotency.Required || len(d.SuccessEvents) != 0 || len(d.Writes) != 0 {
@@ -168,7 +169,7 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 				"navigation.home.read@1.0.0": true, "navigation.home.widget@1.0.0": true,
 				"navigation.home.propose@1.0.0": true, "navigation.home.save@1.0.0": false,
 			}[d.Key()]
-			if !known || d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+			if !known || d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) ||
 				!slices.Contains(d.Tags, contracts.TagSessionRequired) || !slices.Contains(d.Tags, contracts.OrganizationScopedTag) ||
 				slices.Contains(d.Tags, contracts.TagAssistantRequired) != (d.Name == "navigation.home.propose") ||
 				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read {
@@ -179,14 +180,14 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		// The signed-in console's route index is a UI bootstrap projection.
 		// The management capability of the same name still follows the shared contract.
 		if d.Name == "navigation.menu.read" && (d.Version == navigation.BootstrapVersion || d.Version == "2.0.0") {
-			if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) {
+			if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) {
 				t.Errorf("unexpected bootstrap policy for %s", d.Key())
 			}
 			continue
 		}
 		if d.Key() == "navigation.menu.order@2.0.0" || d.Key() == "navigation.menu.visit@1.0.0" {
 			edit := d.Name == "navigation.menu.order"
-			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || d.ReadOnly || !d.Idempotency.Required ||
+			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}) || d.ReadOnly || !d.Idempotency.Required ||
 				edit && d.Authority() != d.Name || !edit && (d.Authority() != "" || !slices.Contains(d.Tags, contracts.TagSessionRequired)) {
 				t.Errorf("unexpected navigation write policy for %s", d.Key())
 			}

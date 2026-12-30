@@ -183,16 +183,12 @@ func ApplyEntryPolicy(d *contracts.Definition) {
 	if strings.HasSuffix(name, ".create") || strings.HasSuffix(name, ".correct") {
 		d.Input.Properties["confirmed"] = &contracts.Schema{Type: "boolean"}
 	}
-	// Business operations share the Gateway catalog. Raw records are
-	// private context and must not be exchanged as model tool data.
-	if !strings.Contains(name, ".data.") && (d.Entity == "memory_item" || d.Entity == "memory_event") {
-		d.Tags = append(d.Tags, contracts.TagPrivateContext)
-		if strings.HasSuffix(name, ".get") {
-			d.Loggable = nil
-			for _, key := range []string{"id", "projectId", "scopeType", "scopeId", "resourceType"} {
-				if d.Input.Properties[key] != nil {
-					d.Loggable = append(d.Loggable, key)
-				}
+	// Direct reads and automatic recall share the same scope-safe audit fields.
+	if strings.HasSuffix(name, ".get") && !strings.Contains(name, ".data.") && (d.Entity == "memory_item" || d.Entity == "memory_event") {
+		d.Loggable = nil
+		for _, key := range []string{"id", "projectId", "scopeType", "scopeId", "resourceType"} {
+			if d.Input.Properties[key] != nil {
+				d.Loggable = append(d.Loggable, key)
 			}
 		}
 	}

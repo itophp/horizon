@@ -72,7 +72,7 @@ func (m *Module) componentReadTool(ctx context.Context, app ar.ApplicationV2, bi
 		if err != nil {
 			return nil, err
 		}
-		if len(allowed) != 1 || !configuration.ManagedToolAllowed(allowed[0]) {
+		if len(allowed) != 1 || !allowed[0].ReadOnly || !configuration.ManagedToolAllowed(allowed[0]) {
 			return nil, contracts.Problem("forbidden")
 		}
 		name := allowed[0].ToolName()

@@ -33,10 +33,10 @@ func (p Plugin) agreementListEntry() registry.Entry {
 		"status": c.Enum(ledgerStates...), "kind": c.Enum("sign", "renew", "amend", "terminate"), "employeeStatus": c.Text()},
 		"id", "employeeId", "name", "agreementNo", "category", "employer", "status", "kind", "startDate")
 	num := c.Int(0, 1<<53-1)
-	out := c.Object(fields{"items": c.ConfidentialField(many(row)), "page": number(), "pageSize": number(), "total": num, "active": num, "expiring": num, "expired": num, "pending": num},
+	out := c.Object(fields{"items": c.BusinessField(many(row)), "page": number(), "pageSize": number(), "total": num, "active": num, "expiring": num, "expired": num, "pending": num},
 		"items", "page", "pageSize", "total", "active", "expiring", "expired", "pending")
 	return entry(agreementListName, "Browse contract versions and upcoming expirations", "read",
-		c.Object(fields{"page": c.Int(1, 1000000), "pageSize": c.Int(1, 100), "filters": c.ConfidentialField(filters)}), out, c.Handler{Execute: p.agreementList})
+		c.Object(fields{"page": c.Int(1, 1000000), "pageSize": c.Int(1, 100), "filters": c.BusinessField(filters)}), out, c.Handler{Execute: p.agreementList})
 }
 
 // Scope, filters, counters and the page share the same database snapshot.

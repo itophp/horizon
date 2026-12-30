@@ -132,8 +132,8 @@ func TestMailSharedManagementAndHistory(t *testing.T) {
 	if opts := options(member, contracts.OriginHumanUI); len(opts) != 2 || opts[0].ID != personal || !opts[0].DefaultSend || opts[1] != (choice{ID: inbox, Shared: true, CanRead: true}) {
 		t.Fatalf("unexpected identities or sensitive projection: %+v", opts)
 	}
-	if opts := options(member, contracts.OriginAgent); len(opts) != 1 || opts[0].ID != personal {
-		t.Fatal("unexpected shared model identity")
+	if opts := options(member, contracts.OriginAgent); len(opts) != 2 || opts[0].ID != personal || !opts[0].DefaultSend || opts[1] != (choice{ID: inbox, Shared: true, CanRead: true}) {
+		t.Fatal("agent mailbox options differ from the member choices")
 	}
 	if opts := options(admin, contracts.OriginHumanUI); len(opts) != 0 {
 		t.Fatal("management grant included mailbox use")

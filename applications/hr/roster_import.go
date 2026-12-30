@@ -50,7 +50,7 @@ func (p Plugin) rosterImportEntry() registry.Entry {
 			required = append(required, field.Name)
 		}
 	}
-	request := c.Object(fields{"rowId": number(), "values": c.ConfidentialField(c.Object(values, required...))}, "rowId", "values")
+	request := c.Object(fields{"rowId": number(), "values": c.BusinessField(c.Object(values, required...))}, "rowId", "values")
 	receipt := c.Object(fields{"rowId": number(), "employeeId": caseKey()}, "rowId", "employeeId")
 	return entry(rosterImportName, "Import verified existing employees without provisioning accounts", "write",
 		c.Object(fields{"rows": c.Array(request, 1, rosterMaxRows)}, "rows"),

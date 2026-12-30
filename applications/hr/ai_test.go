@@ -123,17 +123,17 @@ func TestResumeSuggestionsCannotCreateBusinessFactsOrInventFields(t *testing.T) 
 	}
 }
 
-func TestRecognizeResumeIsPrivateAndTransient(t *testing.T) {
+func TestRecognizeResumeSharesAuthorityAndKeepsTransientData(t *testing.T) {
 	for _, e := range (Plugin{}).Entries() {
 		d := e.Definition
 		if d.Name != recognizeName {
 			continue
 		}
-		if d.Authority() != recognizeName || !d.ReadOnly || !d.TransientResult || !slices.Equal(d.AllowedOrigins, []c.Origin{c.OriginHumanUI}) || !slices.Contains(d.Tags, c.TagPrivateContext) {
-			t.Fatal("recognition must require the HR action and stay inside the private human UI")
+		if d.Authority() != recognizeName || !d.ReadOnly || !d.TransientResult || !d.AllowsOrigin(c.OriginHumanUI) || !d.AllowsOrigin(c.OriginAgent) || slices.Contains(d.Tags, c.TagPrivateContext) {
+			t.Fatal("recognition must require the same HR action and transient results")
 		}
-		if !d.Input.Properties["name"].Confidential || !d.Input.Properties["content"].Confidential || !d.Output.Properties["items"].Confidential || !d.Output.Properties["contacts"].Confidential {
-			t.Fatal("resume content, file name and results must be confidential")
+		if !d.Input.Properties["name"].BusinessData || !d.Input.Properties["content"].BusinessData || !d.Output.Properties["items"].BusinessData || !d.Output.Properties["contacts"].BusinessData {
+			t.Fatal("resume fields must retain business data protection")
 		}
 		input := c.Input{"name": "sample.docx", "content": "abc"}
 		if err := d.Input.Validate(input); err != nil {

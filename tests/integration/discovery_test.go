@@ -83,18 +83,17 @@ func checkDiscovery(t *testing.T, ctx context.Context, dispatcher *gateway.Gatew
 			t.Errorf("missing %s from %v", name, active)
 		}
 	}
-	// Even tenant admins cannot expose raw project memory to the model.
-	for _, query := range []string{"这些项目记忆来源于哪里", "展示项目记忆列表", "更正项目记忆", "归档这条项目记忆", "查看项目的记忆事件"} {
+	// An explicit search uses the same authorized memory actions as the UI.
+	for action, query := range map[string]string{"sources": "这些项目记忆来源于哪里", "list": "展示项目记忆列表", "correct": "更正项目记忆", "archive": "归档这条项目记忆", "events": "查看项目的记忆事件"} {
+		found := false
 		for _, hit := range index.Search(discovery.Query{Text: query}) {
-			if strings.HasPrefix(hit.Name, "memory.project.") {
-				t.Errorf("private context %s discoverable for %q", hit.Name, query)
+			if hit.Name == "memory.project."+action {
+				found = true
 			}
 		}
 		initial, _ := modelToolPayload(t, ctx, available, query, true)
-		for _, name := range initial {
-			if strings.HasPrefix(name, "memory_project_") {
-				t.Errorf("private context %s loaded for %q", name, query)
-			}
+		if !found || !slices.Contains(initial, "memory_project_"+action) {
+			t.Errorf("authorized action %s missing for %q", action, query)
 		}
 	}
 	checkRetrieval(t, ctx, index, available, bytesFull, "testdata/discovery_zh.tsv", 100)

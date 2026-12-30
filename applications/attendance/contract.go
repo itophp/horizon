@@ -60,9 +60,6 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.policyEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
-		if d.Permission != "" || d.Authorization == c.AuthorizationAuthenticated {
-			d.Tags = append(d.Tags, c.TagPrivateContext)
-		}
 		if len(d.Entities) == 0 && d.Entity != "" {
 			d.Entities = []string{d.Entity}
 		}
@@ -77,7 +74,7 @@ func listInput(search bool) *c.Schema {
 	return c.Object(fields{"filters": c.ListFilters(rules), "page": number(), "pageSize": c.Int(1, 200)})
 }
 func paged(f fields) *c.Schema {
-	return required(fields{"items": c.ConfidentialField(many(required(f))), "page": number(), "pageSize": number(), "total": count()})
+	return required(fields{"items": c.BusinessField(many(required(f))), "page": number(), "pageSize": number(), "total": count()})
 }
 func receipt(id int64, entity, event string) c.Output {
 	return c.Output{Data: object{"id": id}, Events: []c.Event{{Type: event, AggregateType: entity, AggregateID: strconv.FormatInt(id, 10), Payload: object{"id": id}}}}
@@ -92,7 +89,7 @@ func (p Plugin) mainEntries() []registry.Entry {
 	ack := required(fields{"id": number()})
 	date := dateSchema()
 	text := c.Text()
-	reason := c.ConfidentialField(c.Str(1, 1000))
+	reason := c.BusinessField(c.Str(1, 1000))
 	for _, calendar := range []struct {
 		save, list string
 		period     *c.Schema
@@ -113,7 +110,7 @@ func (p Plugin) mainEntries() []registry.Entry {
 	self := maps.Clone(base)
 	self["remind"] = c.Bool()
 	personal := paged(self)
-	personal.Properties["reminders"] = c.ConfidentialField(many(required(fields{
+	personal.Properties["reminders"] = c.BusinessField(many(required(fields{
 		"id": text, "date": date, "punches": text, "issue": c.Enum("missing_in", "missing_out", "no_card"),
 	})))
 	personal.Required = append(personal.Required, "reminders")
@@ -149,7 +146,7 @@ func (p Plugin) mainEntries() []registry.Entry {
 	}
 	month := c.Str(7, 7)
 	state := c.Enum("open", "calculated", "closed", "stale")
-	summary := required(fields{"month": month, "latestMonth": text, "version": count(), "state": state, "items": c.ConfidentialField(many(required(fields{
+	summary := required(fields{"month": month, "latestMonth": text, "version": count(), "state": state, "items": c.BusinessField(many(required(fields{
 		"id": text, "displayName": text, "employeeNo": text, "payType": payType, "department": text, "days": text, "saturdays": text, "target": text, "delta": text, "holidayWork": text, "hours": text, "holidayHours": text, "state": state, "pending": count(),
 	})))})
 	add(periodEntity, entry("attendance.period.list", "Inspect monthly attendance results", "settle", c.Object(fields{"month": month}), summary, c.Handler{Execute: p.monthList(false)}))

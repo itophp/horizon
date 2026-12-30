@@ -30,7 +30,7 @@ func (m *Module) listDeliveries(ctx context.Context, in contracts.Input) (contra
 	}
 	rows, err := m.Q.MailDeliveryList(ctx, dbgen.MailDeliveryListParams{
 		TenantID: p.TenantID, SubmittedBy: p.Account.ID, PageSize: 100, Filters: filters,
-		MailboxID: payload.MailboxID, SharedAllowed: sharedMailUI(ctx),
+		MailboxID: payload.MailboxID, SharedAllowed: sharedMailAllowed(ctx),
 		OwnerInstallation: m.messageApplication.Installation, OwnerPurpose: m.messageApplication.Purpose,
 	})
 	if err != nil {
@@ -70,7 +70,7 @@ func (m *Module) retryDelivery(ctx context.Context, tx pgx.Tx, in contracts.Inpu
 	}
 	rows, err := dbgen.New(tx).MailDeliveryRetry(ctx, dbgen.MailDeliveryRetryParams{
 		TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID, Attempts: int32(limits.RetryMax),
-		SharedAllowed: sharedMailSender(ctx, p),
+		SharedAllowed: sharedMailAllowed(ctx) && p.Can("mail.message.send"),
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)
@@ -93,7 +93,7 @@ func (m *Module) cancelDelivery(ctx context.Context, tx pgx.Tx, in contracts.Inp
 		return contracts.Output{}, err
 	}
 	rows, err := dbgen.New(tx).MailDeliveryCancel(ctx, dbgen.MailDeliveryCancelParams{
-		TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID, SharedAllowed: sharedMailUI(ctx),
+		TenantID: p.TenantID, ID: payload.ID, SubmittedBy: p.Account.ID, SharedAllowed: sharedMailAllowed(ctx),
 	})
 	if err != nil {
 		return contracts.Output{}, problem(err)

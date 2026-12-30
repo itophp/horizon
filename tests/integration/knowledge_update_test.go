@@ -150,30 +150,22 @@ func TestKnowledgeUpdateReplacesIndex(t *testing.T) {
 	search("Updated", "Updated text", 1)
 
 	const proposedText = "AI review replacement"
-	cardID := requestAIKnowledgeChange(t, root, created.ID, updated.Version, proposedText)
-	if read() != updated {
-		t.Fatal("the AI agent changed the document before approval")
+	requestAIKnowledgeChange(t, root, created.ID, updated.Version, proposedText)
+	applied := read()
+	if applied.Title != updated.Title || applied.Content != proposedText || applied.Version == updated.Version {
+		t.Fatal("the authorized agent did not apply the exact replacement")
 	}
-	var storedApproval string
-	if err := pool.QueryRow(t.Context(), "SELECT arguments::text FROM cap_approvals WHERE id=$1", cardID).Scan(&storedApproval); err != nil {
-		t.Fatal(err)
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM cap_outbox WHERE event_type = 'knowledge.document_updated'").Scan(&eventCount); err != nil || eventCount != 2 {
+		t.Fatalf("expected exactly one more committed update: count=%d err=%v", eventCount, err)
 	}
-	if !strings.Contains(storedApproval, "enc:v1:") || strings.Contains(storedApproval, proposedText) || strings.Contains(storedApproval, "Updated text") {
-		t.Fatal("the proposed document content was not sealed")
+	var exposed bool
+	if err := pool.QueryRow(t.Context(), "SELECT EXISTS(SELECT 1 FROM cap_invocations WHERE capability='knowledge.update' AND (input::text LIKE '%AI review replacement%' OR result::text LIKE '%AI review replacement%'))").Scan(&exposed); err != nil || exposed {
+		t.Fatalf("replacement leaked into the invocation audit: %v", err)
 	}
-	cards := root.request(t, "GET", "/api/capabilities/approvals", nil, false)
-	checkStatus(t, cards, http.StatusOK)
-	if strings.Contains(cards.Body.String(), proposedText) || strings.Contains(cards.Body.String(), "enc:v1:") {
-		t.Fatal("approval cards exposed private arguments")
-	}
-	card := decodeBody[[]gencapability.CapabilityApproval](t, cards)
-	if len(card) != 1 || card[0].ID != cardID || card[0].Arguments.(map[string]any)["id"] != float64(created.ID) {
-		t.Fatal("approval card does not identify the document")
-	}
-	checkSucceeded(t, root.request(t, "POST", "/api/capabilities/approvals/"+itoa(cardID)+"/decisions", map[string]any{"approve": true}, true))
-	approved := read()
-	if approved.Title != updated.Title || approved.Content != proposedText || approved.Version == updated.Version {
-		t.Fatal("approval did not apply the exact replacement")
+	input["expectedVersion"], input["content"] = updated.Version, "stale edit"
+	checkKnowledgeUpdateFailure(t, root.invoke(t, "knowledge.update", input, true), "conflict")
+	if read() != applied {
+		t.Fatal("a stale version overwrote the agent edit")
 	}
 	search("Updated", proposedText, 1)
 	t.Run("assistant HTTP and capability share receipts", func(t *testing.T) {
@@ -228,7 +220,7 @@ func TestKnowledgeUpdateReplacesIndex(t *testing.T) {
 	})
 }
 
-func requestAIKnowledgeChange(t *testing.T, root iamClient, id int64, version, proposed string) int64 {
+func requestAIKnowledgeChange(t *testing.T, root iamClient, id int64, version, proposed string) {
 	t.Helper()
 	var calls atomic.Int32
 	chat := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -290,7 +282,7 @@ func requestAIKnowledgeChange(t *testing.T, root iamClient, id int64, version, p
 			})
 		default:
 			finish = "stop"
-			message["content"] = "The document edit is waiting for approval."
+			message["content"] = "The document edit completed."
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -305,12 +297,23 @@ func requestAIKnowledgeChange(t *testing.T, root iamClient, id int64, version, p
 	response := root.request(t, "POST", "/api/ai/runs", map[string]any{"question": "Edit one exact passage in the test document."}, true)
 	checkStatus(t, response, http.StatusCreated)
 	run := decodeBody[genai.AIRun](t, response)
-	if run.Status != "awaiting_approval" || calls.Load() != 4 {
-		t.Fatalf("expected a complete AI run waiting for confirmation: status=%s turns=%d", run.Status, calls.Load())
+	if run.Status != "completed" || calls.Load() != 4 {
+		t.Fatalf("expected an authorized AI edit: status=%s turns=%d", run.Status, calls.Load())
+	}
+	var edits int
+	for _, invocation := range run.Invocations {
+		if invocation.Capability == "knowledge.update" {
+			edits++
+			if invocation.Status != "succeeded" || invocation.ApprovalID != 0 {
+				t.Fatal("the edit did not finish directly")
+			}
+		}
+	}
+	if edits != 1 {
+		t.Fatalf("expected one knowledge update, got %d", edits)
 	}
 	cards := decodeBody[[]gencapability.CapabilityApproval](t, root.request(t, "GET", "/api/capabilities/approvals", nil, false))
-	if len(cards) != 1 || cards[0].Capability != "knowledge.update" || cards[0].Status != "pending" {
-		t.Fatal("missing pending knowledge update")
+	if len(cards) != 0 {
+		t.Fatal("unexpected approval for an authorized knowledge update")
 	}
-	return cards[0].ID
 }

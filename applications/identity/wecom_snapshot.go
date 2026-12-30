@@ -216,9 +216,9 @@ func (p Plugin) readWecomSnapshot(ctx context.Context, _ c.Input) (c.Output, err
 	result["syncedAt"] = row.SyncedAt.Time.UTC().Format(time.RFC3339)
 	result["departmentCount"] = len(data.Departments)
 	result["memberCount"] = len(data.Members)
-	// Directory records are private to the interactive review. Automated tools receive counts only.
+	// Full directory review is shared by the administrator and their Agent.
 	invocation, ok := gateway.CurrentInvocation(ctx)
-	if !ok || invocation.Origin != c.OriginHumanUI {
+	if origin := invocation.AuthorizationOrigin(); !ok || (origin != c.OriginHumanUI && origin != c.OriginAgent) {
 		return c.Output{Data: result}, nil
 	}
 	plan, err := p.planImport(ctx, p.DB, a, conn, data, row.Revision)

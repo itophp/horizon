@@ -27,8 +27,9 @@ func (m *Module) mailboxOptions(ctx context.Context, in contracts.Input) (contra
 	}
 	list, send, download := p.Can("mail.message.list"), p.Can("mail.message.send"), p.Can("mail.attachment.read")
 	items := make([]map[string]any, 0, len(rows))
+	sharedAllowed := sharedMailAllowed(ctx)
 	for _, r := range rows {
-		if r.Shared && !sharedMailUI(ctx) {
+		if r.Shared && !sharedAllowed {
 			continue
 		}
 		if !(list && (r.CanRead || r.CanReadSent) || send && r.CanSend) {

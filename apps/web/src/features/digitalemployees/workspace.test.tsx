@@ -810,29 +810,29 @@ it("refreshes the visible list only when the current identity receives a success
   expect(api.read.mock.calls[1][0]).toBe("digitalEmployee.post.list");
   expect(api.write).not.toHaveBeenCalled();
 });
-it("publishes a lead with explicit read actions and resolves its available sources", async () => {
+it("publishes explicit read and write actions without employee management tools", async () => {
   const user = mount(home + "?setup=new");
   await user.click(await screen.findByRole("button", { name: "Agents" }));
   await user.click(screen.getByRole("button", { name: "Create lead agent" }));
   await user.type(screen.getByLabelText("Lead agent name"), "Architect");
   await user.type(screen.getByLabelText("Lead agent instructions"), "Lead");
   await user.click(
-    await screen.findByRole("combobox", { name: "Lead agent read actions" }),
+    await screen.findByRole("combobox", { name: "Lead agent actions" }),
   );
   const item = await screen.findByRole("option", { name: /Directory query/ });
-  expect(
-    screen.queryByRole("option", { name: /Send message|Employee control/ }),
-  ).toBeNull();
+  expect(screen.queryByRole("option", { name: /Employee control/ })).toBeNull();
   await user.click(item);
+  await user.click(await screen.findByRole("option", { name: /Send message/ }));
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Preview publication" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText(/Directory query/)).toBeVisible();
+  expect(dialog.getByText(/Send message/)).toBeVisible();
   expect(api.write).not.toHaveBeenCalled();
   await user.click(dialog.getByRole("button", { name: "Publish and select" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.write.mock.calls[0][2]).toMatchObject({
-    tools: [source.ref],
+    tools: [source.ref, send.ref],
     allTools: false,
   });
   await user.click(screen.getByRole("button", { name: "Next" }));

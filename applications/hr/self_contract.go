@@ -16,15 +16,15 @@ const (
 
 func (p Plugin) selfEntries() []registry.Entry {
 	contact := profileSchema().Properties
-	profile := c.ConfidentialField(c.Object(fields{
+	profile := c.BusinessField(c.Object(fields{
 		"mobile": contact["mobile"], "email": contact["email"], "address": contact["address"], "contacts": contact["contacts"],
 	}, "mobile", "email", "address", "contacts"))
 	request := c.Object(fields{"revision": number(), "kind": c.Enum("profile", "certificate", "departure"),
-		"profile": profile, "effectiveDate": dateSchema(), "lastWorkingDay": dateSchema(), "reason": c.ConfidentialField(c.Str(0, 1000))}, "revision", "kind")
-	decision := changeInput(fields{"decision": c.Enum("approve", "reject"), "note": c.ConfidentialField(c.Str(0, 1000)), "certificate": c.ConfidentialField(c.Str(0, 4000))}, "decision")
-	items := c.ConfidentialField(many(c.FreeObject()))
-	self := c.Object(fields{"linked": c.Bool(), "employee": c.ConfidentialField(c.FreeObject()), "profile": profile,
-		"history": c.ConfidentialField(many(c.FreeObject())), "items": items}, "linked", "items", "history")
+		"profile": profile, "effectiveDate": dateSchema(), "lastWorkingDay": dateSchema(), "reason": c.BusinessField(c.Str(0, 1000))}, "revision", "kind")
+	decision := changeInput(fields{"decision": c.Enum("approve", "reject"), "note": c.BusinessField(c.Str(0, 1000)), "certificate": c.BusinessField(c.Str(0, 4000))}, "decision")
+	items := c.BusinessField(many(c.FreeObject()))
+	self := c.Object(fields{"linked": c.Bool(), "employee": c.BusinessField(c.FreeObject()), "profile": profile,
+		"history": c.BusinessField(many(c.FreeObject())), "items": items}, "linked", "items", "history")
 	queue := c.Object(fields{"items": items, "page": number(), "pageSize": number(), "total": c.Int(0, 1<<53-1), "pending": c.Int(0, 1<<53-1)}, "items", "total", "pending")
 	records := []registry.Entry{
 		entry(selfGetName, "View my employment and service requests", "", c.Object(fields{}), self, c.Handler{Execute: p.getSelf}),

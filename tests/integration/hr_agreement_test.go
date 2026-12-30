@@ -161,7 +161,8 @@ func TestHRAgreementHistoryAndIsolation(t *testing.T) {
 	syncChangeApproval(t, f, get())
 	pending["signedDate"] = "2026-03-31"
 	f.run(t, "hr.agreement.apply", pending)
-	versions := decodePayload[hrObj](t, f.ok(t, member, "hr.agreement.mine", hrObj{}).Data)["items"].([]any)
+	versions := f.requireSameRead(t, member, "hr.agreement.mine", hrObj{})["items"].([]any)
+	f.requireSameRead(t, f.root, "hr.agreement.get", hrObj{"id": id})
 	if len(versions) != 2 || versions[0].(hrObj)["status"] != "active" || versions[1].(hrObj)["status"] != "history" || versions[1].(hrObj)["agreementNo"] != "PRIOR" {
 		t.Fatal("renewal did not preserve prior signed version")
 	}
@@ -174,6 +175,8 @@ func TestHRAgreementHistoryAndIsolation(t *testing.T) {
 	}
 	for name, input := range map[string]hrObj{"hr.agreement.get": {"id": id}, "hr.agreement.request": terms, "hr.agreement.cancel": req, "hr.agreement.download": {"id": prior, "fileId": 1}} {
 		res, err := f.call(t, foreign, name, input)
+		rejected(t, res, err, "not_found")
+		res, err = f.callWith(t, foreign, name, input, "other-tenant-"+name, c.OriginAgent)
 		rejected(t, res, err, "not_found")
 	}
 }

@@ -71,13 +71,14 @@ export function PublishLead({
   const selected = useWatch({ control: form.control, name: "tools" });
   const limit = catalog.data?.agentToolLimit;
   const choices = (catalog.data?.agentToolOptions ?? [])
-    .filter(
-      (option) => !option.write && !option.name.startsWith("digitalEmployee."),
-    )
+    .filter((option) => !option.name.startsWith("digitalEmployee."))
     .map((option) => ({
       value: toolRef(option),
       label: label("version", {
-        name: capabilityLabel(i18n, option.name, option.title),
+        name: label("team.action", {
+          name: capabilityLabel(i18n, option.name, option.title),
+          access: label(option.write ? "writeAction" : "readAction"),
+        }),
         version: option.version,
       }),
     }));
@@ -156,9 +157,9 @@ export function PublishLead({
           <Textarea maxLength={4000} {...form.register("instruction")} />
         </FormField>
         <div className="grid gap-2">
-          <Label htmlFor={fieldId}>{label("team.readTools")}</Label>
+          <Label htmlFor={fieldId}>{label("team.tools")}</Label>
           <p className="text-sm text-muted-foreground">
-            {label("team.readToolsHint")}
+            {label("team.toolsHint")}
           </p>
           {catalog.error && (
             <ErrorBanner

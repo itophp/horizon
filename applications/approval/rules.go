@@ -139,32 +139,32 @@ func (d applyDesign) requirements(f routing.Facts) []string {
 func (p Plugin) evaluateEntry() registry.Entry {
 	id := c.Int(1, 1<<53-1)
 	inSchema := syncObject(map[string]*c.Schema{
-		"templateCode": c.Text(), "version": id, "departmentId": id, "values": {Type: "object", AdditionalProperties: true, Confidential: true},
+		"templateCode": c.Text(), "version": id, "departmentId": id, "values": {Type: "object", AdditionalProperties: true, BusinessData: true},
 	})
 	addSelectionFields(inSchema)
 	inSchema.Properties["nodeId"] = c.Text()
 	inSchema.Properties["searchCc"] = c.Bool()
-	inSchema.Properties["search"] = &c.Schema{Type: "string", Confidential: true}
+	inSchema.Properties["search"] = &c.Schema{Type: "string", BusinessData: true}
 	inSchema.Properties["ids"] = c.Array(id, 0, 200)
-	inSchema.Properties["ids"].Confidential = true
+	inSchema.Properties["ids"].BusinessData = true
 	step := c.Object(map[string]*c.Schema{
 		"selector": c.Text(), "name": c.Text(), "nodeId": c.Text(), "mode": c.Enum("single", "any", "all"),
 		"conditional": c.Bool(), "part": id, "parts": id, "names": arrayOf(c.Text()), "issue": c.Text(), "issueDetail": c.Text(),
 	}, "selector", "mode", "names")
-	copies := c.ConfidentialField(arrayOf(syncObject(map[string]*c.Schema{"id": id, "label": c.Text()})))
+	copies := c.BusinessField(arrayOf(syncObject(map[string]*c.Schema{"id": id, "label": c.Text()})))
 	outSchema := syncObject(map[string]*c.Schema{
 		"requiredKeys":  arrayOf(c.Text()),
 		"approverNodes": arrayOf(syncObject(map[string]*c.Schema{"nodeId": c.Text(), "name": c.Text(), "step": id, "mode": c.Enum("any", "all", "single")})),
-		"routeNodes":    c.ConfidentialField(arrayOf(step)), "applicantName": c.ConfidentialField(c.Text()),
+		"routeNodes":    c.BusinessField(arrayOf(step)), "applicantName": c.BusinessField(c.Text()),
 		"templateCc": copies, "additionalCc": copies,
 	})
 	outSchema.Properties["branchName"] = c.Text()
-	outSchema.Properties["computedValues"] = c.ConfidentialField(c.FreeObject())
+	outSchema.Properties["computedValues"] = c.BusinessField(c.FreeObject())
 	outSchema.Properties["routeIssue"] = c.Text()
 	outSchema.Properties["routeIssueDetail"] = c.Text()
 	outSchema.Properties["ccIssue"] = c.Text()
 	outSchema.Properties["candidates"] = arrayOf(syncObject(map[string]*c.Schema{"id": id, "label": c.Text(), "code": c.Text()}))
-	outSchema.Properties["candidates"].Confidential = true
+	outSchema.Properties["candidates"].BusinessData = true
 	def := syncDefinition("draft.evaluate", "Evaluate form requirements, approval steps and copy recipients", inSchema, outSchema)
 	def.Entity = "approval_template_version"
 	return registry.Entry{Definition: def, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
@@ -304,10 +304,10 @@ func displayRoute(route routing.Evaluation, names map[int64]string, issue *c.Val
 func (p Plugin) simulateEntry() registry.Entry {
 	id := c.Int(1, 1<<53-1)
 	def := templateDefinition("simulate", "Simulate conditional steps", syncObject(map[string]*c.Schema{
-		"design": designSchema(), "departmentId": id, "applicantId": id, "values": {Type: "object", AdditionalProperties: true, Confidential: true},
+		"design": designSchema(), "departmentId": id, "applicantId": id, "values": {Type: "object", AdditionalProperties: true, BusinessData: true},
 	}), syncObject(map[string]*c.Schema{"branchId": c.Text(), "indices": arrayOf(c.Int(0, 1<<53-1)), "requiredKeys": arrayOf(c.Text()), "missing": arrayOf(c.Text())}))
 	def.Permission = "approval:design"
-	def.Output.Properties["computedValues"] = c.ConfidentialField(c.FreeObject())
+	def.Output.Properties["computedValues"] = c.BusinessField(c.FreeObject())
 	return registry.Entry{Definition: def, Handler: c.Handler{Execute: func(ctx context.Context, in c.Input) (c.Output, error) {
 		if _, err := designer(ctx, "simulate"); err != nil {
 			return c.Output{}, err

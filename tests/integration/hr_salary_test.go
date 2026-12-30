@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	c "horizon/foundation/kernel/capability/contracts"
 )
 
 func TestHRSalary(t *testing.T) {
@@ -60,9 +58,7 @@ func TestHRSalary(t *testing.T) {
 	plan := createEffectivePlan(t, f, checker, payer, date, "monthly")
 	fail(viewer, "salary.get", get)
 	fail(listOnly, "salary.get", get)
-	if _, err = f.callWith(t, f.root, "hr.salary.get", get, "agent-read", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatal("model access", err)
-	}
+	f.requireSameRead(t, f.root, "hr.salary.get", get)
 	row := hrObj{"employeeNo": "EMP-100", "planCode": "monthly", "version": 1, "standard": "7432.10", "fixed": []any{}, "day": date, "reason": "import"}
 	bad := hrObj{"employeeNo": "ZZZ", "planCode": "monthly", "version": 1, "standard": "0", "fixed": []any{}, "day": date, "reason": "import"}
 	batch := hrObj{"payerId": payer, "rows": []any{row, bad}}

@@ -43,9 +43,7 @@ func TestAttendancePeriodEvidenceAndIsolation(t *testing.T) {
 	if _, err := f.call(t, outsider, "attendance.period.list", month); c.Code(err) != "forbidden" {
 		t.Fatalf("unauthorized month: %v", err)
 	}
-	if _, err := f.callWith(t, f.root, "attendance.monthly.list", day(sat), "automated-review", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("private records sent to model: %v", err)
-	}
+	f.requireSameRead(t, f.root, "attendance.monthly.list", day(sat))
 	if r := run("period.list", month)["items"].([]any)[0].(hrObj); r["payType"] != "pending" || r["pending"] != float64(3) {
 		t.Fatal(r)
 	}

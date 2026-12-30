@@ -66,7 +66,8 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 		return c.Output{}, err
 	}
 	meta, _ := gateway.CurrentInvocation(ctx)
-	showEmployeeNo := meta.Origin == c.OriginHumanUI
+	origin := meta.AuthorizationOrigin()
+	showDetails := origin == c.OriginHumanUI || origin == c.OriginAgent
 	var filter struct{ Filters []c.ListFilter }
 	if err = c.Bind(in, &filter); err != nil {
 		return c.Output{}, err
@@ -87,7 +88,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
  AND ($8::text='' OR position(lower($8) in lower(concat_ws(' ',h.profile->>'name',d.name,h.profile->>'job',CASE WHEN $11::boolean THEN e.employee_no END,h.id)))>0)
  AND ($9::text='' OR COALESCE(h.appointments->-1->>'arrivalDate',h.profile->>'plannedDate','')>=$9)
  AND ($10::text='' OR COALESCE(h.appointments->-1->>'arrivalDate',h.profile->>'plannedDate','') BETWEEN '0001-01-01' AND $10)
- ORDER BY h.updated_at DESC,h.id`, s.tenant, s.all, s.actor, s.org, integer(in, "departmentId"), integer(in, "ownerId"), str(in, "id"), str(in, "search"), str(in, "from"), str(in, "until"), showEmployeeNo)
+ ORDER BY h.updated_at DESC,h.id`, s.tenant, s.all, s.actor, s.org, integer(in, "departmentId"), integer(in, "ownerId"), str(in, "id"), str(in, "search"), str(in, "from"), str(in, "until"), showDetails)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -108,7 +109,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 			issue = state
 		}
 		status := r.status()
-		if !showEmployeeNo {
+		if !showDetails {
 			r.employeeNo = ""
 		}
 		if !matchesFilters(filter.Filters, status, arrival, strings.Join([]string{name, department, job, owner, r.employeeNo, r.id}, " ")) {
@@ -127,7 +128,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 			continue
 		}
 		item := object{"caseNo": r.id, "name": name, "department": department, "job": job, "plannedDate": planned, "arrivalDate": arrival, "status": status, "provision": state, "issue": issue, "owner": owner, "actualDate": r.actualDate, "employeeNo": r.employeeNo, "updatedAt": updated.Format(time.RFC3339)}
-		if meta.Origin == c.OriginHumanUI {
+		if showDetails {
 			item["supplement"] = supplement
 		}
 		items = append(items, item)
@@ -136,7 +137,7 @@ func (p Plugin) list(ctx context.Context, in c.Input) (c.Output, error) {
 		return c.Output{}, err
 	}
 	data := object{"items": items, "total": len(items)}
-	if meta.Origin == c.OriginHumanUI {
+	if showDetails {
 		data["registration"] = registration
 	}
 	for k, n := range counts {

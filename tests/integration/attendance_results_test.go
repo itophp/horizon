@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	c "horizon/foundation/kernel/capability/contracts"
 )
 
 // A one-day employment month makes the month and the dated result comparable.
@@ -145,8 +143,9 @@ func TestAttendanceV2ResultsFeedbackAndReconfirmation(t *testing.T) {
 			t.Fatalf("%s leaked to another employee: %v", name, leaked)
 		}
 	}
-	result, err := f.callWith(t, f.root, "attendance.report.list", month, "forbid-private-attendance", c.OriginAgent)
-	rejected(t, result, err, "forbidden")
+	f.requireSameRead(t, f.root, "attendance.report.list", month)
+	f.requireSameRead(t, owner, "attendance.report.mine", month)
+	f.requireSameRead(t, other, "attendance.report.mine", month)
 	f.ok(t, owner, "attendance.report.confirm", confirm)
 	checkConfirmed := func(basis any) {
 		t.Helper()

@@ -57,13 +57,13 @@ func (p Plugin) reminderEntries() []registry.Entry {
 	}, "id", "owner", "name", "kind", "target", "arrival", "employee", "due", "days")
 	state := c.Enum("available", "sending", "awaiting", "submitted", "failed", "unknown", "closed", "cancelled")
 	recipient := c.Object(fields{"recipient": number(), "owner": c.Text(), "count": number(), "inbox": state, "wecom": state, "approvalId": number()}, "recipient", "owner", "count", "inbox", "wecom")
-	listing := fields{"today": dateSchema(), "total": c.Int(0, 1<<53-1), "items": c.ConfidentialField(many(item)), "recipients": c.ConfidentialField(many(recipient))}
+	listing := fields{"today": dateSchema(), "total": c.Int(0, 1<<53-1), "items": c.BusinessField(many(item)), "recipients": c.BusinessField(many(recipient))}
 	for _, kind := range reminderKinds {
 		listing[kind] = c.Int(0, 1<<53-1)
 	}
 	target := c.Object(fields{"recipient": number(), "day": dateSchema(), "channel": c.Enum("inbox", "wecom")}, "recipient", "day", "channel")
 	receipt := c.Object(fields{"id": caseKey(), "state": c.Enum("awaiting", "submitted", "failed", "unknown"), "invocationId": caseKey()}, "id", "state")
-	expiry := c.Object(fields{"id": caseKey(), "revision": number(), "idExpiry": c.ConfidentialField(c.Text())}, "id", "revision", "idExpiry")
+	expiry := c.Object(fields{"id": caseKey(), "revision": number(), "idExpiry": c.BusinessField(c.Text())}, "id", "revision", "idExpiry")
 	entries := []registry.Entry{
 		entry(reminderListName, "Read daily HR reminders and their delivery status", "read", c.Object(fields{"summaryOnly": c.Bool()}),
 			c.Object(listing, "today", "total", "items", "recipients"), c.Handler{Execute: p.reminders}),
@@ -71,7 +71,7 @@ func (p Plugin) reminderEntries() []registry.Entry {
 		private(entry(reminderClaimName, "Reserve a daily HR reminder delivery", "confirm", target, c.Object(fields{"id": caseKey()}, "id"), c.Handler{ExecuteTx: p.claimReminder}, "hr.reminder.claimed"), reminderSendName),
 		private(entry(reminderReceiptName, "Record the outcome of an HR reminder delivery", "confirm", receipt, receipt, c.Handler{ExecuteTx: p.receiveReminder}, "hr.reminder.recorded"), reminderSendName),
 		entry(reminderGetExpiryName, "Check the recorded ID expiry date", "dossier", c.Object(fields{"id": caseKey()}, "id"), expiry, c.Handler{Execute: p.getExpiry}),
-		entry(reminderSetExpiryName, "Supplement a missing ID expiry date", "write", changeInput(fields{"idExpiry": c.ConfidentialField(dateSchema())}, "idExpiry"), ack(), c.Handler{ExecuteTx: p.setExpiry}, "hr.employee.expiryAdded"),
+		entry(reminderSetExpiryName, "Supplement a missing ID expiry date", "write", changeInput(fields{"idExpiry": c.BusinessField(dateSchema())}, "idExpiry"), ack(), c.Handler{ExecuteTx: p.setExpiry}, "hr.employee.expiryAdded"),
 	}
 	for i := range entries {
 		d := &entries[i].Definition

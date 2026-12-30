@@ -28,11 +28,11 @@ func (p Plugin) intakeEntries() []registry.Entry {
 	summary := required(maps.Clone(fieldsOut))
 	line := required(fields{"line": number(), "employeeNo": c.Text(), "deviceId": c.Text(), "personNo": c.Text(), "punchedAt": c.Text(), "direction": c.Enum("in", "out", "unknown"), "sourceNo": c.Text(), "sourceType": c.Text(),
 		"status": c.Enum("new", "duplicate", "conflict", "error"), "issue": c.Enum("ok", "columns", "device", "person", "time", "direction", "mapping", "employee", "changed", "outside", "unbound")})
-	fieldsOut["items"] = c.ConfidentialField(many(line))
+	fieldsOut["items"] = c.BusinessField(many(line))
 	detail := required(fieldsOut)
 	dates := required(fields{"from": dateSchema(), "until": dateSchema()})
-	device := required(fields{"from": dateSchema(), "until": dateSchema(), "devices": c.Text(), "csv": c.ConfidentialField(c.Text())})
-	snapshot := required(fields{"snapshot": c.ConfidentialField(c.Text())})
+	device := required(fields{"from": dateSchema(), "until": dateSchema(), "devices": c.Text(), "csv": c.BusinessField(c.Text())})
+	snapshot := required(fields{"snapshot": c.BusinessField(c.Text())})
 	entries := []registry.Entry{
 		composite(entry(hrmSyncName, "Read time clock punches from the original HRM system", "import", dates, result, c.Handler{Execute: p.syncHRM}, "attendance.hrm.synchronized")),
 		private(entry(hrmFetchName, "Read the scoped HRM punch view", "import", dates, snapshot, c.Handler{Execute: p.fetchHRM}), hrmSyncName),

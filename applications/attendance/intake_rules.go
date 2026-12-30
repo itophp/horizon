@@ -26,7 +26,7 @@ func (p Plugin) ruleFeedEntries() []registry.Entry {
 		"status": c.Enum("matched", "different", "unbound", "missing", "unsupported", "unconfigured", "failed"),
 		"detail": c.Enum("ok", "member", "local", "remote", "group", "hours", "mode", "calendar", "unsupported", "unavailable"),
 	})
-	result := required(fields{"date": dateSchema(), "items": c.ConfidentialField(many(line)), "total": count()})
+	result := required(fields{"date": dateSchema(), "items": c.BusinessField(many(line)), "total": count()})
 	group := required(fields{"id": c.Text(), "groupId": number(), "name": c.Text()})
 	entries := []registry.Entry{
 		entry(ruleCheckName, "Check the effective WeCom rule for each employee", "import", c.Object(fields{"date": dateSchema()}), result, c.Handler{Execute: p.checkRules}),

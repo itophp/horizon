@@ -35,7 +35,7 @@ func TestPrivateApprovalRules(t *testing.T) {
 func TestLiveRouteProjection(t *testing.T) {
 	def := (Plugin{}).evaluateEntry().Definition
 	for _, key := range []string{"applicantName", "routeNodes", "templateCc", "additionalCc", "candidates"} {
-		if !def.Output.Properties[key].Confidential {
+		if !def.Output.Properties[key].BusinessData {
 			t.Fatalf("participant data not marked confidential: %s", key)
 		}
 	}

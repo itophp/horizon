@@ -50,7 +50,7 @@ func (m *Module) Entries() []registry.Entry {
 func definition(op, title, entity string, in, out *contracts.Schema) contracts.Definition {
 	return contracts.Definition{Name: prefix + op, Version: version, Title: title, Description: title,
 		Domain: "digitalEmployees", Layer: contracts.LayerAtomic, Entity: entity,
-		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI}, Permission: manage,
+		AllowedOrigins: []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, Permission: manage,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true,
 		Tags: []string{"digitalEmployees", "read"}, Executor: "go:" + prefix + op, Input: in, Output: out}
 }

@@ -92,13 +92,13 @@ func humanDecision(e registry.Entry) registry.Entry {
 	return e
 }
 func (p Plugin) Entries() []registry.Entry {
-	profile := c.ConfidentialField(profileSchema())
-	resume := c.ConfidentialField(c.Object(fields{"name": c.Str(1, 255), "content": c.Text()}, "name", "content"))
+	profile := c.BusinessField(profileSchema())
+	resume := c.BusinessField(c.Object(fields{"name": c.Str(1, 255), "content": c.Text()}, "name", "content"))
 	createInput := c.Object(fields{"profile": profile, "resume": resume, "supplementToken": c.ConfidentialField(c.Str(64, 64))}, "profile")
 	created := ack()
 	created.Properties["supplementExpiresAt"] = c.Text()
 	filters, _ := listFilters()
-	detail := c.Object(fields{"id": caseKey(), "revision": number(), "stage": c.Text(), "status": c.Text(), "profile": profile, "department": c.Text(), "supervisor": c.Text(), "approval": c.ConfidentialField(c.FreeObject()), "history": many(c.FreeObject()), "appointments": many(c.FreeObject()), "documents": many(c.FreeObject()), "employee": c.ConfidentialField(c.FreeObject()), "issues": many(c.FreeObject()), "assignments": many(c.FreeObject()), "registration": c.FreeObject(), "duplicate": c.Bool()}, "id", "revision", "status", "profile", "stage")
+	detail := c.Object(fields{"id": caseKey(), "revision": number(), "stage": c.Text(), "status": c.Text(), "profile": profile, "department": c.Text(), "supervisor": c.Text(), "approval": c.BusinessField(c.FreeObject()), "history": many(c.FreeObject()), "appointments": many(c.FreeObject()), "documents": many(c.FreeObject()), "employee": c.BusinessField(c.FreeObject()), "issues": many(c.FreeObject()), "assignments": many(c.FreeObject()), "registration": c.FreeObject(), "duplicate": c.Bool()}, "id", "revision", "status", "profile", "stage")
 	list := entry(listName, "List onboarding progress and confirmed employees", "read", c.Object(fields{
 		"view":         c.Enum("all", "draft", "approval", "ready", "employees", "exceptions", "cancelled", "today", "overdue", "returned"),
 		"departmentId": number(), "ownerId": number(), "from": dateSchema(), "until": dateSchema(), "search": c.Str(0, 160), "id": caseKey(), "filters": filters,
@@ -110,8 +110,8 @@ func (p Plugin) Entries() []registry.Entry {
 		entry(getName, "Open a private HR dossier", "dossier", c.Object(fields{"id": caseKey()}, "id"), detail, c.Handler{Execute: p.get}),
 		entry(createName, "Create an onboarding record with the reviewed profile and resume", "write", createInput, created, c.Handler{ExecuteTx: p.create}, "hr.onboarding.created", "hr.document.uploaded"),
 		entry(saveName, "Save a reviewed personnel record", "write", changeInput(fields{"profile": profile}, "profile"), ack(), c.Handler{ExecuteTx: p.save}, "hr.onboarding.saved"),
-		entry(rescheduleName, "Reschedule an expected arrival", "write", changeInput(fields{"arrivalDate": dateSchema(), "reason": c.ConfidentialField(c.Str(1, 1000))}, "arrivalDate", "reason"), ack(), c.Handler{ExecuteTx: p.reschedule}, "hr.onboarding.rescheduled"),
-		entry(cancelName, "Close an onboarding case without hiring", "write", changeInput(fields{"reason": c.ConfidentialField(c.Str(1, 1000))}, "reason"), ack(), c.Handler{ExecuteTx: p.cancel}, "hr.onboarding.cancelled"),
+		entry(rescheduleName, "Reschedule an expected arrival", "write", changeInput(fields{"arrivalDate": dateSchema(), "reason": c.BusinessField(c.Str(1, 1000))}, "arrivalDate", "reason"), ack(), c.Handler{ExecuteTx: p.reschedule}, "hr.onboarding.rescheduled"),
+		entry(cancelName, "Close an onboarding case without hiring", "write", changeInput(fields{"reason": c.BusinessField(c.Str(1, 1000))}, "reason"), ack(), c.Handler{ExecuteTx: p.cancel}, "hr.onboarding.cancelled"),
 	}
 	entries = append(entries, p.approvalEntries()...)
 	entries = append(entries, p.supplementEntries()...)
@@ -134,11 +134,6 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.departureWeComEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
-		// Only the progress projection may enter a model's context. The Gateway
-		// also enforces this boundary on nested calls made by model tools.
-		if d.Name != listName && !slices.Contains(d.Tags, "internal-only") {
-			d.Tags = append(d.Tags, c.TagPrivateContext)
-		}
 		if len(d.Entities) == 0 {
 			d.Entities = []string{onboarding}
 		}

@@ -51,13 +51,13 @@ func (p Plugin) settlementEntries() []registry.Entry {
 	complete := func(f fields) *c.Schema { return c.Object(f, slices.Sorted(maps.Keys(f))...) }
 	line := complete(fields{"kind": c.Enum("earning", "deduction", "expense", "loan"), "name": c.Text(), "period": c.Text(), "quantity": c.Text(), "unitPrice": c.Text(), "amount": c.Text(), "source": c.Text()})
 	sheet := fields{"id": caseKey(), "revision": c.Int(0, 1<<53-1), "start": c.Text(), "cutoff": c.Text(),
-		"basis": c.Str(64, 64), "differenceReason": c.ConfidentialField(c.Text()), "note": c.ConfidentialField(c.Text()),
-		"attendance": c.ConfidentialField(c.Text()), "days": c.ConfidentialField(c.Text()), "minutes": c.ConfidentialField(c.Text()),
-		"lines": c.ConfidentialField(many(line))}
+		"basis": c.Str(64, 64), "differenceReason": c.BusinessField(c.Text()), "note": c.BusinessField(c.Text()),
+		"attendance": c.BusinessField(c.Text()), "days": c.BusinessField(c.Text()), "minutes": c.BusinessField(c.Text()),
+		"lines": c.BusinessField(many(line))}
 	save := maps.Clone(sheet)
 	save["submit"] = c.Bool()
 	required := slices.Sorted(maps.Keys(save))
-	save["fullDays"] = c.ConfidentialField(c.Text())
+	save["fullDays"] = c.BusinessField(c.Text())
 	for _, key := range []string{"gross", "net", "deduction", "paid", "due", "reviewNote", "trial", "fullDays"} {
 		sheet[key] = c.Text()
 	}
@@ -70,13 +70,13 @@ func (p Plugin) settlementEntries() []registry.Entry {
 	sheet["adjustments"] = many(complete(adjustment))
 	sheet["history"] = many(complete(fields{"action": c.Text(), "actor": c.Text(), "at": c.Text(), "note": c.Text()}))
 	sheet["salaries"] = many(complete(fields{"payer": c.Text(), "day": dateSchema(), "basis": c.Text(), "standard": c.Text(), "plan": c.Text()}))
-	review := changeInput(fields{"approve": c.Bool(), "note": c.ConfidentialField(c.Text())}, "approve", "note")
-	voucher := fields{"day": dateSchema(), "amount": c.ConfidentialField(c.Str(1, 16)), "reference": c.ConfidentialField(c.Text())}
+	review := changeInput(fields{"approve": c.Bool(), "note": c.BusinessField(c.Text())}, "approve", "note")
+	voucher := fields{"day": dateSchema(), "amount": c.BusinessField(c.Str(1, 16)), "reference": c.BusinessField(c.Text())}
 	pay := changeInput(maps.Clone(voucher), "day", "amount", "reference")
-	voucher["kind"], voucher["note"] = adjustment["kind"], c.ConfidentialField(c.Str(1, 1000))
+	voucher["kind"], voucher["note"] = adjustment["kind"], c.BusinessField(c.Str(1, 1000))
 	adjust := changeInput(voucher, "kind", "day", "amount", "reference", "note")
 	entries := []registry.Entry{
-		entry(settlementGetName, "Read a departure settlement with its salary basis and payment receipts", "read", complete(fields{"id": caseKey()}), c.ConfidentialField(complete(sheet)), c.Handler{Execute: p.getSettlement}),
+		entry(settlementGetName, "Read a departure settlement with its salary basis and payment receipts", "read", complete(fields{"id": caseKey()}), c.BusinessField(complete(sheet)), c.Handler{Execute: p.getSettlement}),
 		entry(settlementSaveName, "Save or submit a departure settlement for review", "write", c.Object(save, required...), ack(), c.Handler{ExecuteTx: p.saveSettlement}, "hr.settlement.saved"),
 		humanDecision(entry(settlementReviewName, "Review or return a departure settlement", "confirm", review, ack(), c.Handler{ExecuteTx: p.reviewSettlement}, "hr.settlement.reviewed")),
 		humanDecision(entry(settlementPayName, "Record a completed payment against a reviewed departure settlement", "confirm", pay, ack(), c.Handler{ExecuteTx: p.paySettlement}, "hr.settlement.paid")),

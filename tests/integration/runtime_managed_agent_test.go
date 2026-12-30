@@ -118,8 +118,8 @@ func checkManagedAgentScene(t *testing.T, batchScene bool) {
 		t.Fatalf("authorized task capability missing from choices: %v", toolOptions)
 	}
 	writeOptions := call("ai.config.read", map[string]any{"toolSearch": map[string]any{"keyword": "project.task.create"}})["agentToolOptions"].([]any)
-	if len(writeOptions) != 0 {
-		t.Fatalf("write capability available in picker: %v", writeOptions)
+	if len(writeOptions) != 1 || writeOptions[0].(map[string]any)["name"] != "project.task.create" || writeOptions[0].(map[string]any)["write"] != true {
+		t.Fatalf("authorized write missing from the Agent picker: %v", writeOptions)
 	}
 	var agentID string
 	publish := func(revision int64, instructions string, all bool) {

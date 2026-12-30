@@ -42,6 +42,32 @@ func TestPostToolRechecksDelegationBeforeEveryDispatch(t *testing.T) {
 	}
 }
 
+func TestPostToolConstraints(t *testing.T) {
+	send := contracts.Definition{Name: "notification.send", Version: "1.0.0"}
+	read := contracts.Definition{Name: "project.task.get", Version: "1.0.0"}
+	targets := func(id int) []any { return []any{map[string]any{"type": "account", "id": id}} }
+	c := PostConfig{
+		Source: read.Key(), Parameters: map[string]any{"id": int64(42)},
+		Allow:       []string{read.Key(), send.Key()},
+		Constraints: map[string]map[string]any{send.Key(): {"targets": targets(3)}},
+	}
+	if !c.permitsInput(read, contracts.Input{"id": float64(42)}) || !c.permitsInput(send, contracts.Input{"targets": targets(3), "title": "status"}) {
+		t.Fatal("a matching event id or recipient was not authorized")
+	}
+	for _, in := range []contracts.Input{{}, {"targets": targets(4)}, {"targets": append(targets(3), targets(4)...)}} {
+		if c.permitsInput(send, in) {
+			t.Fatal("a missing, replaced or expanded recipient list was accepted")
+		}
+	}
+	if c.permitsInput(read, contracts.Input{"id": 43}) || c.permitsInput(read, contracts.Input{}) {
+		t.Fatal("event source could be changed or omitted")
+	}
+	c.Deny = []string{send.Key()}
+	if c.permitsInput(send, contracts.Input{"targets": targets(3)}) {
+		t.Fatal("an explicit denial did not override a matching grant")
+	}
+}
+
 func TestAgentHandoffs(t *testing.T) {
 	roster := []AgentRef{{"lead@1", "Lead"}, {"inspect@2", "Inspector"}, {"check@1", "Reviewer"}}
 	const plan = `{"assignments":[{"member":2,"task":"review deadline"},{"member":1,"task":"  inspect stock  "}]}`

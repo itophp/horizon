@@ -9,7 +9,7 @@ import (
 	c "horizon/foundation/kernel/capability/contracts"
 )
 
-func TestPersonnelPrivateContext(t *testing.T) {
+func TestPersonnelMemberScopeAndOriginParity(t *testing.T) {
 	for _, entry := range (Plugin{}).Entries() {
 		d := entry.Definition
 		if slices.Contains(d.Tags, "internal-only") {
@@ -19,7 +19,7 @@ func TestPersonnelPrivateContext(t *testing.T) {
 		if (d.AuthorizationMode() == c.AuthorizationAuthenticated) != member {
 			t.Errorf("unexpected member access to %s", d.Name)
 		}
-		if slices.Contains(d.Tags, c.TagPrivateContext) != (d.Name != listName) {
+		if slices.Contains(d.Tags, c.TagPrivateContext) || d.AllowsOrigin(c.OriginHumanUI) != d.AllowsOrigin(c.OriginAgent) {
 			t.Errorf("unexpected model access policy for %s", d.Name)
 		}
 	}

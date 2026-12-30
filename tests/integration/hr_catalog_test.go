@@ -50,9 +50,7 @@ func TestHRCatalog(t *testing.T) {
 	if _, err := f.call(t, f.root, "hr.job.setActive", hrObj{"id": gradeKey, "revision": 1, "active": false}); c.Code(err) != "conflict" {
 		t.Fatalf("wrote a grade via job action: %v", err)
 	}
-	if _, err := f.callWith(t, f.root, "hr.job.options", hrObj{}, "agent-options", c.OriginAgent); c.Code(err) != "forbidden" {
-		t.Fatalf("model reached HR catalog: %v", err)
-	}
+	f.requireSameRead(t, f.root, "hr.job.options", hrObj{})
 	foreign := f.foreignHR(t)
 	if _, err := f.call(t, foreign, "hr.job.get", hrObj{"id": jobKey}); err == nil {
 		t.Fatal("foreign job visible")

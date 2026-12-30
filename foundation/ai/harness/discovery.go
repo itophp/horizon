@@ -86,6 +86,10 @@ func discoveryQuery(question string, block aicontext.Context) discovery.Query {
 	return q
 }
 
+// Distinguish a verified change of authority between rounds from failure to
+// check authority, a changed remote catalog or an invalid checkpoint.
+var errAuthorityChanged = contracts.Problem("context_changed")
+
 func (s *Service) discoveryOptions(adapter *tools.Adapter, eligible []tool.BaseTool, authority, question string, block aicontext.Context) discovery.Options {
 	q := discoveryQuery(question, block)
 	remote := remoteRefs(eligible)
@@ -97,8 +101,11 @@ func (s *Service) discoveryOptions(adapter *tools.Adapter, eligible []tool.BaseT
 	}
 	return discovery.Options{Query: q, Delegates: delegates, WaitForOwner: taskRequest + "@" + taskVersion, Check: func(ctx context.Context) error {
 		current, err := s.authorityStamp(ctx)
-		if err != nil || current != authority {
+		if err != nil {
 			return contracts.Problem("context_changed")
+		}
+		if current != authority {
+			return errAuthorityChanged
 		}
 		// Remote publication and grants can change independently of IAM.
 		// Re-read the Gateway directory, without opening a remote session or

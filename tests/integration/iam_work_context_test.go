@@ -268,7 +268,7 @@ func TestIAMIdentityBindingLifecycle(t *testing.T) {
 	invite := map[string]any{"username": guest.Username}
 	checkStatus(t, bound.invoke(t, "identity.membership.invite", invite, true), 403)
 	invitation := checkIAMInvocation(t, admin.invoke(t, "identity.membership.invite", invite, true))
-	checkBindingExecutionContexts(t, owner, bound, record["id"])
+	checkBindingExecutionContexts(t, pool, owner, bound, binding["id"], record["id"])
 	checkStatus(t, other.invoke(t, "identity.membership.accept", map[string]any{"code": invitation["code"]}, true), 403)
 	checkStatus(t, bound.request(t, "GET", "/api/auth/me", nil, false), 401)
 	checkStatus(t, owner.request(t, "GET", "/api/auth/me", nil, false), 200)
@@ -497,7 +497,7 @@ SELECT 1 FROM cap_invocations WHERE capability LIKE 'identity.mfa.%' AND
 	}
 }
 
-func checkBindingExecutionContexts(t *testing.T, base, bound iamClient, bindingEntityID any) {
+func checkBindingExecutionContexts(t *testing.T, pool *pgxpool.Pool, base, bound iamClient, bindingID, bindingEntityID any) {
 	t.Helper()
 	write := map[string]any{"input": map[string]any{"title": "Bound invocation"}, "idempotencyKey": "iam-bound-invocation"}
 	created := checkIAMInvocation(t, bound.request(t, "POST", "/api/capabilities/example.record.create", write, true))
@@ -530,12 +530,15 @@ func checkBindingExecutionContexts(t *testing.T, base, bound iamClient, bindingE
 		t.Fatalf("bound tool failed: %v %+v", err, approval)
 	}
 	output, ok := approval.StructuredContent.(map[string]any)
-	if !ok || output["status"] != string(contracts.StatusAwaitingApproval) {
-		t.Fatalf("expected bound pending approval: %+v", approval.StructuredContent)
+	if !ok || output["status"] != string(contracts.StatusSucceeded) || output["approvalId"] != nil {
+		t.Fatalf("unexpected bound operation result: %v", output["status"])
 	}
-	decision := fmt.Sprintf("/api/capabilities/approvals/%.0f/decisions", output["approvalId"])
-	checkStatus(t, base.request(t, "POST", decision, map[string]any{"approve": true}, true), 403)
-	checkIAMInvocation(t, bound.request(t, "POST", decision, map[string]any{"approve": true}, true))
+	var boundArchive bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cap_invocations
+WHERE tenant_id='tenant-a' AND capability='example.record.archive' AND status='succeeded'
+AND identity_binding_id=$1::uuid AND input->>'id'=$2::text)`, bindingID, fmt.Sprint(created["id"])).Scan(&boundArchive); err != nil || !boundArchive {
+		t.Fatal("MCP archive lost the acting identity binding", err)
+	}
 	checkIAMInvocation(t, base.invoke(t, "example.record.archive", map[string]any{"id": bindingEntityID}, true))
 	if _, err := client.ListTools(ctx, nil); err == nil {
 		t.Fatal("MCP token still authorized after revoking the original binding")

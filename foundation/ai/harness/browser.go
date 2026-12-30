@@ -413,7 +413,7 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		Gateway: s.gateway, TraceID: run.TraceID,
 		Task: gateway.TaskReference{RunID: run.ID, TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID},
 	}
-	available, release, err := s.runTools(ctx, adapter, run, profile, true)
+	available, release, err := s.runTools(ctx, adapter, run, profile)
 	if err != nil {
 		_, err = fail(ctx, s.runs, p.TenantID, run, "unavailable", started)
 		return nil, err
@@ -437,7 +437,7 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 		material, err = s.recallMemory(ctx, p, run, memoryPage(trusted))
 	}
 	if err == nil && profile != nil {
-		projected, e := s.managedContext(ctx, trusted, *profile, contracts.OriginAgent)
+		projected, e := s.managedContext(ctx, trusted, *profile, false)
 		err = e
 		projected.Page, projected.Semantic = trusted.Page, trusted.Semantic
 		trusted = projected
@@ -456,12 +456,17 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 	opts := s.discoveryOptions(adapter, available, manifest.AuthorityStamp, run.Question, trusted)
 	opts.Checkpoint = &manifest.Discovery
 	answer, pending, err := browserIteration(ctx, chat, available, manifest.Tools, checkpoint, messages, result, trusted.Prompt()+material, profile, opts)
+	run.TenantID = p.TenantID
+	if errors.Is(err, errAuthorityChanged) {
+		answer, err = s.committedWriteReceipt(ctx, p, run)
+		pending = nil
+	} else if err == nil {
+		AttachInvocations(ctx, s.audit, run)
+	}
 	if err != nil {
 		_, err = failRun(ctx, s.runs, p.TenantID, run, agentFailure(err, "ai_agent_execution"), started)
 		return nil, err
 	}
-	run.TenantID = p.TenantID
-	AttachInvocations(ctx, s.audit, run)
 	names := append([]string{}, manifest.Used...)
 	status := StatusCompleted
 	for _, inv := range run.Invocations {

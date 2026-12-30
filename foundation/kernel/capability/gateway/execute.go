@@ -203,7 +203,7 @@ func (g *Gateway) execute(ctx context.Context, tx pgx.Tx, p *identity.Principal,
 	var authorization identity.AuthorizationDecision
 	request.authorization = &authorization
 	ctx = audit.WithCorrelation(ctx, traceID)
-	ctx = withInvocation(ctx, InvocationContext{ExecutionBinding: binding, Runtime: request.Runtime, CausationID: request.CausationID, Capability: entry.Definition.Name, Version: entry.Definition.Version, InvocationID: invocationID, CorrelationID: traceID, Depth: request.TriggerDepth, IdempotencyKey: request.IdempotencyKey, Origin: request.Origin, InTransaction: transactional})
+	ctx = withInvocation(ctx, InvocationContext{ExecutionBinding: binding, Runtime: request.Runtime, CausationID: request.CausationID, Capability: entry.Definition.Name, Version: entry.Definition.Version, InvocationID: invocationID, CorrelationID: traceID, Depth: request.TriggerDepth, IdempotencyKey: request.IdempotencyKey, Origin: request.Origin, authorizationOrigin: request.authorizationOrigin, InTransaction: transactional})
 	if transactional {
 		var err error
 		if p.MachineCredentialID() != "" {

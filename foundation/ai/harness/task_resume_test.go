@@ -81,6 +81,16 @@ func TestOnlyPublicReceiptIDsMayBecomeDependencies(t *testing.T) {
 		t.Fatal("used a protected result")
 	}
 	d.Output.Confidential = false
+	d.Output.BusinessData = true
+	if publicRecordID(d, receipt) != 0 {
+		t.Fatal("used a protected business result")
+	}
+	d.Output.BusinessData = false
+	d.Output.Properties["id"].BusinessData = true
+	if publicRecordID(d, receipt) != 0 {
+		t.Fatal("used a protected business field")
+	}
+	d.Output.Properties["id"].BusinessData = false
 	for _, raw := range []string{`{"data":{"id":"19"}}`, `{"data":{"id":-1}}`, `{"id":19}`, "null"} {
 		if publicRecordID(d, audit.Invocation{Result: []byte(raw)}) != 0 {
 			t.Fatal("used an unproven record")

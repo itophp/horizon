@@ -15,65 +15,57 @@ import (
 	"horizon/internal/repository/dbgen"
 )
 
-func postPrincipal(ctx context.Context, name string) (*identity.Principal, error) {
-	meta, ok := gateway.CurrentInvocation(ctx)
-	if name == prefix+"task.complete" {
-		p, err := identity.Current(ctx)
-		if err != nil || !ok || meta.Capability != name || meta.Origin != contracts.OriginCapability || meta.ParentCapability != prefix+"draft.review@"+version || meta.ModelContext || !p.Can(prefix+"draft.review") || !p.Can(name) {
-			return nil, contracts.Problem("forbidden")
-		}
-		return p, nil
-	}
-	if !ok || !meta.ModelContext {
-		return trialPrincipal(ctx, name)
-	}
-	if meta.Capability != name || (meta.Origin != contracts.OriginAgent && meta.Origin != contracts.OriginApproval) {
-		return nil, contracts.Problem("forbidden")
-	}
-	p, err := identity.Current(ctx)
-	if err != nil || p.Account.ID == 0 || p.MachineCredentialID() != "" || !p.Can(name) || !p.Can("assistant:use") {
-		return nil, contracts.Problem("forbidden")
-	}
-	switch name {
-	case prefix + "agent.list", prefix + "source.list":
-		return p, nil
-	case prefix + "post.create":
-		if p.Can(prefix+"post.save") && p.Can(prefix+"agent.list") && p.Can(prefix+"source.list") {
-			return p, nil
-		}
-	}
-	return nil, contracts.Problem("forbidden")
-}
-
 func eligible(d contracts.Definition) bool {
 	return !strings.HasPrefix(d.Name, prefix) && configuration.WorkbenchToolAllowed(d) && !d.RequiresWorkbenchForm() && !slices.Contains(d.Tags, contracts.TagSessionRequired)
 }
 
-// The roster is untrusted, including when supplied by a model. Only pinned
-// tools from real tenant profiles can be selected, never the entire registry.
-func (m *Module) actions(ctx context.Context, q *dbgen.Queries, tenant string, refs []string) ([]contracts.Definition, error) {
+// An all-tools profile can offer the current authorized catalog during setup.
+// Saving and executing always resolve the exact versions allowed by the post.
+func (m *Module) actions(ctx context.Context, q *dbgen.Queries, tenant string, refs, allowed []string) ([]contracts.Definition, error) {
 	profiles, err := agentProfiles(ctx, q, tenant, refs)
 	if err != nil {
 		return nil, err
 	}
 	names := []string{}
+	all := false
 	for _, ref := range refs {
 		a, ok := profiles[ref]
 		if !ok || !postAgent(a) {
 			return nil, contracts.Problem("forbidden")
 		}
 		names = append(names, a.Tools...)
+		all = all || a.AllTools
 	}
-	slices.Sort(names)
 	gw := m.gw.Load()
 	if gw == nil {
 		return nil, contracts.Problem("unavailable")
 	}
-	ds, err := gw.AgentDefinitionsFor(ctx, slices.Compact(names))
+	var ds []contracts.Definition
+	if all && allowed == nil {
+		ds, _, err = gw.AgentVersions(ctx)
+	} else {
+		if all {
+			names = slices.Clone(allowed)
+		}
+		slices.Sort(names)
+		ds, err = gw.AgentDefinitionsFor(ctx, slices.Compact(names))
+	}
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(ds, func(d contracts.Definition) bool { return !eligible(d) }), nil
+	p, err := identity.Current(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// An interactive grant may authorize this request without authorizing
+	// future executions. Do not offer such an action as a delegated tool.
+	can, err := p.PermanentAccess()
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(ds, func(d contracts.Definition) bool {
+		return !eligible(d) || d.Authority() != "" && !can(d.Authority())
+	}), nil
 }
 
 func eventsFor(gw *gateway.Gateway, d contracts.Definition) []string {
@@ -83,10 +75,21 @@ func eventsFor(gw *gateway.Gateway, d contracts.Definition) []string {
 	return []string{}
 }
 
-func (m *Module) sourceList(ctx context.Context, tenant string, agents []string) (map[string]any, error) {
-	ds, err := m.actions(ctx, dbgen.New(m.Pool), tenant, agents)
+func (m *Module) sourceList(ctx context.Context, tenant string, f postQuery) (map[string]any, error) {
+	ds, err := m.actions(ctx, dbgen.New(m.Pool), tenant, f.Agents, nil)
 	if err != nil {
 		return nil, err
+	}
+	keyword := strings.ToLower(strings.TrimSpace(f.Keyword))
+	if keyword != "" {
+		ds = slices.DeleteFunc(ds, func(d contracts.Definition) bool {
+			return !strings.Contains(strings.ToLower(d.Key()+" "+d.Title+" "+strings.Join(eventsFor(m.gw.Load(), d), " ")), keyword)
+		})
+	}
+	total := len(ds)
+	if f.PageSize > 0 {
+		offset := min(int((f.Page-1)*f.PageSize), total)
+		ds = ds[offset:min(offset+int(f.PageSize), total)]
 	}
 	items := make([]map[string]any, 0, len(ds))
 	for _, d := range ds {
@@ -96,7 +99,7 @@ func (m *Module) sourceList(ctx context.Context, tenant string, agents []string)
 		}
 		items = append(items, map[string]any{"ref": d.Key(), "title": d.Title, "readOnly": d.ReadOnly, "events": eventsFor(m.gw.Load(), d), "input": string(input)})
 	}
-	return map[string]any{"items": items}, nil
+	return map[string]any{"items": items, "total": total}, nil
 }
 
 func (c PostConfig) permits(ref string) bool {
@@ -127,7 +130,7 @@ func (m *Module) checkSources(ctx context.Context, q *dbgen.Queries, tenant stri
 	if !c.permits(c.Source) {
 		return none, contracts.Invalid("enum", "source", "")
 	}
-	ds, err := m.actions(ctx, q, tenant, c.Agents)
+	ds, err := m.actions(ctx, q, tenant, c.Agents, c.Allow)
 	if err != nil {
 		return none, err
 	}

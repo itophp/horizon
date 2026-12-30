@@ -26,7 +26,7 @@ func (p Plugin) rosterEntries() []registry.Entry {
 	filters, _ := rosterFilters()
 	base := fields{"name": c.Text(), "employeeNo": c.Text(), "department": c.Text(), "job": c.Text(), "status": c.Text(), "actualDate": actualDateOutput()}
 	export := entry(rosterExportName, "Export the filtered basic employee register", "read", c.Object(fields{"filters": filters}),
-		c.Object(fields{"items": c.ConfidentialField(many(c.Object(base, "name", "employeeNo", "department", "job", "status", "actualDate")))}, "items"),
+		c.Object(fields{"items": c.BusinessField(many(c.Object(base, "name", "employeeNo", "department", "job", "status", "actualDate")))}, "items"),
 		c.Handler{Execute: p.exportRoster})
 	row := fields{"changeId": caseKey(), "settlementStage": c.Text(), "wecomState": c.Text(), "lastWorkingDay": c.Text(), "id": caseKey(), "employeeId": caseKey(), "supervisor": c.Text(), "category": c.Text(), "employment": c.Text(), "grade": c.Text(), "probationDue": c.Text(), "remaining": c.Text(),
 		"kind": c.Text(), "effectiveDate": dateSchema(), "step": c.Text(), "openTasks": c.Int(0, 1<<53-1)}

@@ -26,7 +26,7 @@ func updateDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
 		Discovery: contracts.Discovery{Keywords: []string{"改错", "修订文档", "纠错", "错字", "修改原文", "局部替换"}},
 		Name:      "knowledge.update", Version: "1.0.0", Title: "Update a knowledge document",
-		Description: "Update a knowledge document. Identify the intended document by keyword and read its current version before editing. For a section edit provide replacement with exact text that occurs once and its new text. For a full rewrite provide content instead. Omit title to keep it. AI requests require human confirmation before writing.",
+		Description: "Update a knowledge document. Identify the intended document by keyword and read its current version before editing. For a section edit provide replacement with exact text that occurs once and its new text. For a full rewrite provide content instead. Omit title to keep it.",
 		Domain:      "knowledge", Entity: "knowledge_document", Permission: updatePermission,
 		Risk: contracts.RiskMedium, Approval: contracts.ApprovalConfirm,
 		Idempotency: contracts.Idempotency{Required: true, Scope: "tenant+document"},

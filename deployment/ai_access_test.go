@@ -15,17 +15,38 @@ import (
 	"horizon/internal/accessreview"
 )
 
-// This is evidence of differences pending review, never runtime authorization.
+// This is reviewed evidence of registered access, never runtime authorization.
 // Compare exact versions, including pinned older ones. Do not derive expected
 // exclusions from the very tags/origins under test.
 func TestAIAccessCatalog(t *testing.T) {
 	got := map[string]string{}
 	for _, e := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
-		d := e.Definition
+		d := e.Definition.Normalized()
 		if _, seen := got[d.Key()]; seen {
 			t.Fatalf("duplicate capability %s", d.Key())
 		}
 		got[d.Key()] = accessProjection(d)
+		if registry.Discoverable(d, c.OriginHumanUI) && !d.AllowsOrigin(c.OriginAgent) {
+			switch d.Name {
+			case "ai.task.choose", "ai.task.cancel", "ai.job.start", "ai.job.retry", "application.runtime.definition.receipt":
+				// Interactive control or proof of the original design request.
+			default:
+				t.Errorf("new human-only action %s", d.Key())
+			}
+		}
+		if d.AllowsOrigin(c.OriginAgent) && d.AllowsOrigin(c.OriginHumanUI) && registry.Discoverable(d, c.OriginHumanUI) {
+			if !registry.Discoverable(d, c.OriginAgent) {
+				t.Errorf("business action hidden from Agent: %s", d.Key())
+			}
+			caller := c.Caller{Grants: []string{d.Authority()}, RestrictAdmin: true}
+			human, agent := policy.Admit(d, caller, c.OriginHumanUI), policy.Admit(d, caller, c.OriginAgent)
+			if len(d.SecureInputFields) == 0 && human != agent {
+				t.Errorf("approval differs for %s", d.Key())
+			}
+			if !d.Output.HasConfidentialFields() && (!d.Input.NeedsConfidentialInput(c.Input{}) || len(d.SecureInputFields) > 0) && agent.Allowed && !slices.Contains(d.Tags, c.TagRemoteMCPRequired) && (!configuration.ManagedToolAllowed(d) || !configuration.WorkbenchToolAllowed(d)) {
+				t.Errorf("published Agent missing shared action %s", d.Key())
+			}
+		}
 		if d.Authority() != "" {
 			for _, origin := range []c.Origin{c.OriginHumanUI, c.OriginAgent} {
 				if policy.Admit(d, c.Caller{RestrictAdmin: true}, origin).Allowed {
@@ -38,6 +59,7 @@ func TestAIAccessCatalog(t *testing.T) {
 }
 
 func accessProjection(d c.Definition) string {
+	d = d.Normalized()
 	has := func(tag string) bool { return slices.Contains(d.Tags, tag) }
 	actor := c.Caller{RestrictAdmin: true, Grants: []string{d.Authority()}}
 	decision := func(origin c.Origin) string {
@@ -75,7 +97,7 @@ func accessProjection(d c.Definition) string {
 	}
 	managed := configuration.ManagedToolAllowed(d)
 	workbench := configuration.WorkbenchToolAllowed(d)
-	assistant := managed || (workbench && has(c.TagAssistantWrite) && !d.RequiresWorkbenchForm())
+	assistant := managed
 	mode := "write"
 	if d.ReadOnly {
 		mode = "read"
@@ -93,6 +115,9 @@ func fieldBoundaries(d c.Definition) string {
 	visit = func(path string, s, model *c.Schema) {
 		if s == nil {
 			return
+		}
+		if s.BusinessData {
+			paths = append(paths, path+"(business)")
 		}
 		if model == nil || s.Confidential {
 			if s.UIOnly {

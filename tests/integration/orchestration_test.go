@@ -225,8 +225,7 @@ func TestOrchestrationDurableApprovalGraphAndADK(t *testing.T) {
 	if len(cards) != 0 {
 		t.Fatal("cancelled run retained an executable approval")
 	}
-	// ADK Runner persists and resumes a tool-level approval independently of
-	// the outer compose checkpoint, including after engine reconstruction.
+	// Resume the persisted ADK decision exactly once, without an extra approval.
 	created, err := g.Invoke(ctx, gateway.Request{Name: "example.record.create", Input: contracts.Input{"title": "agent approval"}, IdempotencyKey: "agent-record", Origin: contracts.OriginHumanUI})
 	if err != nil {
 		t.Fatal(err)
@@ -234,23 +233,15 @@ func TestOrchestrationDurableApprovalGraphAndADK(t *testing.T) {
 	recordID := created.Data.(map[string]any)["id"]
 	agentWriteID := start("agent-write", "1", "agent-write", map[string]any{"id": recordID})
 	tick() // persist the ADK write decision
-	tick() // request the business approval
-	if status(agentWriteID) != "awaiting_approval" {
-		t.Fatalf("ADK did not pause: %s", status(agentWriteID))
-	}
-	cards, err = g.Approvals(ctx)
-	if err != nil || len(cards) != 1 {
-		t.Fatalf("ADK approval missing: %v", err)
-	}
-	if _, err = g.Decide(ctx, cards[0].ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
 	e = runtime.NewWithGraphs(core, definitions, example.Graphs())
 	if err := e.Attach(g, catalog); err != nil {
 		t.Fatal(err)
 	}
 	e.AgentModel = func(context.Context) (model.ToolCallingChatModel, error) { return &workflowModel{}, nil }
 	tick()
+	if cards, err = g.Approvals(ctx); err != nil || len(cards) != 0 {
+		t.Fatal("unexpected additional tool approval", err)
+	}
 	if status(agentWriteID) != "completed" {
 		t.Fatalf("ADK did not resume: %s", status(agentWriteID))
 	}
@@ -282,7 +273,7 @@ func TestOrchestrationDurableApprovalGraphAndADK(t *testing.T) {
 	if _, err := e.Query(identity.WithPrincipal(ctx, outsider), contracts.Input{"runId": id}); contracts.Code(err) != "not_found" {
 		t.Fatalf("cross tenant read: %v", err)
 	}
-	// Concurrent automated starts reuse one durable invocation and card.
+	// Concurrent Agent starts reuse one durable invocation.
 	type booking struct {
 		result *contracts.Result
 		err    error
@@ -296,12 +287,12 @@ func TestOrchestrationDurableApprovalGraphAndADK(t *testing.T) {
 		}()
 	}
 	first, second := <-bookings, <-bookings
-	if first.err != nil || second.err != nil || first.result.ApprovalID == 0 || first.result.ApprovalID != second.result.ApprovalID {
+	if first.err != nil || second.err != nil || first.result.ApprovalID != 0 || second.result.ApprovalID != 0 || first.result.InvocationID == "" || first.result.InvocationID != second.result.InvocationID || first.result.Status != contracts.StatusSucceeded || second.result.Status != contracts.StatusSucceeded {
 		t.Fatalf("concurrent booking: %+v %+v", first, second)
 	}
 	independent, err := g.Invoke(ctx, gateway.Request{Name: "orchestration.workflow.run", Input: args, IdempotencyKey: "independent-start", Origin: contracts.OriginAgent})
-	if err != nil || independent.ApprovalID == first.result.ApprovalID {
-		t.Fatalf("independent starts shared approval: %+v %v", independent, err)
+	if err != nil || independent.ApprovalID != 0 || independent.InvocationID == first.result.InvocationID || independent.Status != contracts.StatusSucceeded {
+		t.Fatalf("independent starts shared an invocation: %+v %v", independent, err)
 	}
 	revokedID := start("example-create-archive", "1.0.0", "revoked", map[string]any{"title": "revoked"})
 	if _, err := pool.Exec(ctx, "UPDATE iam_accounts SET status='inactive' WHERE tenant_id='tenant-a' AND id=$1", root.ID); err != nil {

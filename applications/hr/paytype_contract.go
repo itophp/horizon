@@ -62,18 +62,18 @@ func (p Plugin) payTypeEntries() []registry.Entry {
 		"effectiveDate": dateSchema(), "defaultId": count, "jobDefault": maybe, "previousType": maybe, "transfer": c.Enum("proposed", "none")},
 		"id", "employeeNo", "name", "job", "department", "day", "postingRevision", "postingDate", "baseId", "payType", "source", "effectiveDate", "defaultId", "jobDefault", "previousType", "transfer")
 	filters, _ := payTypeFilters()
-	listed := c.Object(fields{"page": number(), "pageSize": number(), "total": count, "day": dateSchema(), "items": c.ConfidentialField(many(person)), "monthly": count, "hourly": count, "pending": count}, "page", "pageSize", "total", "day", "items", "monthly", "hourly", "pending")
+	listed := c.Object(fields{"page": number(), "pageSize": number(), "total": count, "day": dateSchema(), "items": c.BusinessField(many(person)), "monthly": count, "hourly": count, "pending": count}, "page", "pageSize", "total", "day", "items", "monthly", "hourly", "pending")
 	version := c.Object(fields{"id": number(), "job": c.Text(), "payType": state, "effectiveDate": dateSchema(), "author": c.Text(), "createdAt": c.Text(),
 		"source": c.Enum("default", "personal", "retained", "decision"), "defaultSince": c.Text()}, "id", "job", "payType", "effectiveDate", "author", "createdAt", "source", "defaultSince")
 	move := c.Object(fields{"changeId": caseKey(), "job": c.Text(), "effectiveDate": dateSchema(), "previousType": value, "jobDefault": maybe, "defaultId": count, "priorId": number(), "baseId": count,
 		"choice": c.Enum("default", "retain", "")}, "changeId", "job", "effectiveDate", "previousType", "jobDefault", "defaultId", "priorId", "baseId", "choice")
-	detail := c.Object(fields{"person": c.ConfidentialField(person), "history": c.ConfidentialField(many(version)), "moves": c.ConfidentialField(many(move))}, "person", "history", "moves")
+	detail := c.Object(fields{"person": c.BusinessField(person), "history": c.BusinessField(many(version)), "moves": c.BusinessField(many(move))}, "person", "history", "moves")
 	jobVersion := c.Object(fields{"id": number(), "jobId": number(), "job": c.Text(), "payType": value, "effectiveDate": dateSchema(), "author": c.Text(), "createdAt": c.Text()}, "id", "jobId", "job", "payType", "effectiveDate", "author", "createdAt")
-	jobs := c.Object(fields{"day": dateSchema(), "items": c.ConfidentialField(many(jobVersion))}, "day", "items")
+	jobs := c.Object(fields{"day": dateSchema(), "items": c.BusinessField(many(jobVersion))}, "day", "items")
 	jobInput := c.Object(fields{"jobId": number(), "payType": value, "effectiveDate": dateSchema(), "baseId": count}, "jobId", "payType", "effectiveDate", "baseId")
-	assignment := c.Object(fields{"id": caseKey(), "day": dateSchema(), "choice": c.ConfidentialField(c.Enum("monthly", "hourly", "default", "retain")),
+	assignment := c.Object(fields{"id": caseKey(), "day": dateSchema(), "choice": c.BusinessField(c.Enum("monthly", "hourly", "default", "retain")),
 		"postingRevision": count, "baseId": count, "defaultId": count}, "id", "day", "choice", "postingRevision", "baseId", "defaultId")
-	decision := c.Object(fields{"id": caseKey(), "changeId": caseKey(), "choice": c.ConfidentialField(c.Enum("default", "retain")),
+	decision := c.Object(fields{"id": caseKey(), "changeId": caseKey(), "choice": c.BusinessField(c.Enum("default", "retain")),
 		"baseId": count, "priorId": number(), "defaultId": count}, "id", "changeId", "choice", "baseId", "priorId", "defaultId")
 	saved := c.Object(fields{"id": number()}, "id")
 	entries := []registry.Entry{

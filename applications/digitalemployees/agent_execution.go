@@ -173,9 +173,13 @@ func executeAgents(ctx context.Context, s *harness.Service, gw *gateway.Gateway,
 			return "", err
 		}
 		var available []tool.BaseTool
-		if len(a.Tools) != 0 {
+		refs := a.Tools
+		if a.AllTools {
+			refs = c.Allow
+		}
+		if len(refs) != 0 {
 			adapter := tools.Adapter{
-				Gateway: gw, RunRef: runRef, TraceID: runRef, Refs: a.Tools,
+				Gateway: gw, RunRef: runRef, TraceID: runRef, Refs: refs,
 				Depth: depth, Allow: func(d contracts.Definition) bool { return eligible(d) && c.permits(d.Key()) }, CheckInput: c.permitsInput,
 			}
 			available, err = adapter.Tools(callCtx)

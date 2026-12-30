@@ -36,9 +36,6 @@ export function AutomationView() {
   const { t } = useTranslation(["ai", "runtime"]);
   const { permissions } = useSession();
   const { id: taskId = "", runId = "" } = useParams();
-  if (!permissions.includes("assistant:use")) {
-    return <Alert variant="destructive">{t("ai:forbidden")}</Alert>;
-  }
   // Each page of the automation application reads its own capability: the task
   // list, one task or one run.
   const readPermission = runId
@@ -68,8 +65,9 @@ function AutomationContent() {
   });
   const result = (run.error ? undefined : run.data) as
     { aiRunId?: number; taskId?: number } | undefined;
+  const canChat = permissions.includes("assistant:use");
   const parents = [
-    { label: t("ai:title"), to: "/ai" },
+    ...(canChat ? [{ label: t("ai:title"), to: "/ai" }] : []),
     ...(runId || taskId
       ? [
           {
@@ -102,7 +100,7 @@ function AutomationContent() {
         }
         heading={{
           parents,
-          children: runId && !!result?.aiRunId && (
+          children: canChat && runId && !!result?.aiRunId && (
             <Button
               variant="outline"
               nativeButton={false}

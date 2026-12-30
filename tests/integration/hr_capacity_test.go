@@ -155,11 +155,7 @@ func TestHRCapacity(t *testing.T) {
 			t.Fatal("missing grant accepted", actor.name, err)
 		}
 	}
-	for name, input := range map[string]hrObj{list: {}, adjust: edit} {
-		if _, err := f.callWith(t, f.root, name, input, "auto-"+name, c.OriginAgent); c.Code(err) != "forbidden" {
-			t.Fatal("agent access", name, err)
-		}
-	}
+	f.requireSameRead(t, f.root, list, hrObj{"month": "2026-03"})
 	foreign := f.foreignHR(t)
 	other := decodePayload[hrObj](t, f.ok(t, foreign, list, hrObj{"month": "2026-03"}).Data)
 	if len(other["items"].([]any)) != 0 || len(other["history"].([]any)) != 0 {
@@ -185,9 +181,9 @@ func TestHRCapacity(t *testing.T) {
 
 	// Different idempotency keys racing for the same initial version.
 	choices := make(chan error, 2)
-	for _, key := range []string{"first", "second"} {
+	for key, origin := range map[string]c.Origin{"first": c.OriginHumanUI, "second": c.OriginAgent} {
 		go func() {
-			_, err := f.callWith(t, f.root, adjust, edit, key, c.OriginHumanUI)
+			_, err := f.callWith(t, f.root, adjust, edit, key, origin)
 			choices <- err
 		}()
 	}

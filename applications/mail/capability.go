@@ -229,7 +229,7 @@ func messageListDefinition() contracts.Definition {
 		Discovery: contracts.Discovery{Keywords: []string{"收件箱", "查收邮件", "查看邮件", "查找邮件", "收到的邮件", "新邮件", "inbox", "personal mailbox", "mailbox messages"}},
 		Layer:     contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Name: "mail.message.list", Version: version, Title: "List messages",
-		Description: "List personal messages or select a shared mailbox in the mail UI.",
+		Description: "List personal messages or select a shared mailbox within the authorized scope.",
 		Domain:      "mail", Entity: "mail_message", Entities: []string{"mail_message", "mail_message_read", "mail_mailbox_member"}, Permission: "mail:read",
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
 		Executor: "go:mail.message.list", Tags: []string{"mail", "read"},
@@ -253,7 +253,7 @@ func messageGetDefinition() contracts.Definition {
 	d := messageListDefinition()
 	d.Discovery = contracts.Discovery{Keywords: []string{"查看邮件正文", "读取邮件", "邮件详情", "完整内容", "邮件全文", "查看来信", "来信正文", "打开邮件", "read mailbox message"}}
 	d.Name, d.Title, d.Executor = "mail.message.get", "Read a message", "go:mail.message.get"
-	d.Description = "Read a personal email or, in the mail UI, an authorized shared message."
+	d.Description = "Read a personal email or an authorized shared message."
 	d.Input = contracts.Object(map[string]*contracts.Schema{"id": idSchema()}, "id")
 	d.Output = messageDetailSchema()
 	return d
@@ -265,7 +265,7 @@ func unreadCountDefinition() contracts.Definition {
 	return contracts.Definition{
 		Discovery: contracts.Discovery{Keywords: []string{"多少封未读", "未读数", "收件箱未读", "没读", "没看", "未看", "几封", "未读数量"}},
 		Name:      unreadCountCapability, Version: version, Title: "Count unread inbox messages",
-		Description: "Count the caller's unread personal messages or a selected mailbox in the mail UI.",
+		Description: "Count the caller's unread personal messages or a selected mailbox within the authorized scope.",
 		Domain:      "mail", Entity: "mail_message", Entities: []string{"mail_message", "mail_message_read", "mail_mailbox_member"}, Permission: "mail:read",
 		Layer: contracts.LayerAtomic, Kind: contracts.KindSQL,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
@@ -296,7 +296,7 @@ func messageSendDefinition() contracts.Definition {
 		Discovery: contracts.Discovery{Keywords: []string{"发邮件", "发封邮件", "写信", "写邮件", "发送邮件", "回信", "send email"}},
 		Layer:     contracts.LayerAtomic, Kind: contracts.KindService,
 		Name: "mail.message.send", Version: version, Title: "Queue an email",
-		Description: "Queue an email from a personal mailbox or, in the mail UI, an authorized shared mailbox.",
+		Description: "Queue an email from a personal mailbox or an authorized shared mailbox.",
 		Domain:      "mail", Entity: "mail_message",
 		Entities:   []string{"mail_message", "mail_message_recipient", "mail_message_attachment", "mail_outbound_delivery", "mail_mailbox_member"},
 		Writes:     []string{"mail_message", "mail_message_recipient", "mail_message_attachment", "mail_outbound_delivery"},

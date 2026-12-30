@@ -65,7 +65,7 @@ func (d Definition) workflowExecutorProblems() []string {
 	if len(d.SecureInputFields) != 0 {
 		problems = append(problems, "workflow executor does not support secureInputFields")
 	}
-	if d.Input.HasConfidentialFields() || d.Output.HasConfidentialFields() {
+	if d.Input.HasSensitiveFields() || d.Output.HasSensitiveFields() {
 		problems = append(problems, "workflow executor requires persistable input and output fields")
 	}
 	if createsOwn && (d.ReadOnly || d.ResourceAttributeID != "" || d.DelegationResourceID != "" || slices.Contains(d.Tags, OrganizationScopedTag)) {

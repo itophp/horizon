@@ -18,7 +18,7 @@ func (p Plugin) completeEmployeeEntry() registry.Entry {
 		"departmentId": number(), "supervisorId": number(), "jobId": number(),
 		"job": c.Str(1, 255), "employment": c.Str(1, 255),
 	})
-	input := changeInput(fields{"actualDate": dateSchema(), "assignment": c.ConfidentialField(assignment)}, "actualDate", "assignment")
+	input := changeInput(fields{"actualDate": dateSchema(), "assignment": c.BusinessField(assignment)}, "actualDate", "assignment")
 	return entry(completeEmployeeName, "Complete missing employment details for an imported employee", "write",
 		input, ack(), c.Handler{ExecuteTx: p.completeEmployee}, "hr.employee.completed")
 }

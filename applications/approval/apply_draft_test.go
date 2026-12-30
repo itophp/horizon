@@ -73,7 +73,7 @@ func TestApplicationCopyContracts(t *testing.T) {
 			field = def.Output.Properties["additionalCcAccountIds"]
 		}
 		if def.Name == draftSave || def.Name == draftGet {
-			if field == nil || !field.Confidential || field.ValidateValue([]any{1}) != nil || field.ValidateValue([]any{0}) == nil {
+			if field == nil || !field.BusinessData || field.ValidateValue([]any{1}) != nil || field.ValidateValue([]any{0}) == nil {
 				t.Fatalf("invalid additional recipient contract for %s", def.Name)
 			}
 		} else if field != nil {

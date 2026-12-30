@@ -23,7 +23,7 @@ import { readQueryData } from "@/lib/query-state";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { useSession } from "@/features/identity/auth";
 import { useCapabilityKey } from "@/features/capabilities/shared";
-import { useAiKey } from "./shared";
+import { useAiKey, useRefreshAfterTools } from "./shared";
 import { useStartJob } from "./background-jobs";
 import type { DecideApproval } from "./secure-approval";
 import {
@@ -98,6 +98,7 @@ export function useWorkbench({
   const teamKey = useAiKey("team");
   const invocationsKey = useCapabilityKey("invocations");
   const job = useStartJob();
+  const refreshAfterTools = useRefreshAfterTools();
 
   const status = useQuery({
     queryKey: statusKey,
@@ -294,6 +295,7 @@ export function useWorkbench({
       );
       if (abort.signal.aborted) return;
       receivedRun = true;
+      refreshAfterTools(result.invocations.map(({ capability }) => capability));
       setTurns((current) =>
         current.map((turn) =>
           turn.id === replyId
