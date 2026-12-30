@@ -83,6 +83,9 @@ func (s *Schema) ModelInput() *Schema {
 		return nil
 	}
 	out := *s
+	// BusinessData controls server-side storage only. Keep this extension off
+	// the public JSON Schema, which must round-trip through all tool adapters.
+	out.BusinessData = false
 	out.Properties = maps.Clone(s.Properties)
 	out.Required = slices.Clone(s.Required)
 	for key, field := range s.Properties {
