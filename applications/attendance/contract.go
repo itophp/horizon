@@ -56,6 +56,8 @@ func composite(e registry.Entry) registry.Entry {
 func (p Plugin) Entries() []registry.Entry {
 	entries := append(p.mainEntries(), p.intakeEntries()...)
 	entries = append(entries, p.requestEntries()...)
+	entries = append(entries, p.resultEntries()...)
+	entries = append(entries, p.policyEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
 		if d.Permission != "" || d.Authorization == c.AuthorizationAuthenticated {
@@ -91,11 +93,19 @@ func (p Plugin) mainEntries() []registry.Entry {
 	date := dateSchema()
 	text := c.Text()
 	reason := c.ConfidentialField(c.Str(1, 1000))
-	holiday := fields{"date": date, "period": periods(), "label": c.Str(1, 160), "revision": number()}
-	add(holidayEntity, entry("attendance.calendar.save", "Record a company holiday revision", "manage", c.Object(holiday, "date", "label", "period"), ack, c.Handler{ExecuteTx: p.saveHoliday}, holidayEvent))
-	holidayRow := maps.Clone(holiday)
-	holidayRow["id"] = text
-	add(holidayEntity, entry("attendance.calendar.list", "List company holidays", "manage", listInput(false), paged(holidayRow), c.Handler{Execute: p.listHolidays}))
+	for _, calendar := range []struct {
+		save, list string
+		period     *c.Schema
+	}{
+		{"calendar.save", "calendar.list", periods()},
+		{"calendar.revise", "calendar.entries", c.Enum("am", "pm", "full", "none", "makeup")},
+	} {
+		holiday := fields{"date": date, "period": calendar.period, "label": c.Str(1, 160), "revision": number()}
+		add(holidayEntity, entry("attendance."+calendar.save, "Record a company holiday revision", "manage", c.Object(holiday, "date", "label", "period"), ack, c.Handler{ExecuteTx: p.saveHoliday(calendar.save)}, holidayEvent))
+		holidayRow := maps.Clone(holiday)
+		holidayRow["id"] = text
+		add(holidayEntity, entry("attendance."+calendar.list, "List company holidays", "manage", listInput(false), paged(holidayRow), c.Handler{Execute: p.listHolidays(calendar.list)}))
+	}
 	add(coverageEntity, entry("attendance.coverage.confirm", "Confirm attendance source completeness for a date", "review", required(fields{"date": date, "reason": reason}), ack, c.Handler{ExecuteTx: p.cover}, coverageEvent))
 	add(punchEntity, entry("attendance.records.list", "Inspect original attendance records", "read", listInput(true), paged(fields{"id": text, "date": date, "displayName": text, "employeeNo": text, "source": c.Enum("device", "wecom"), "direction": c.Enum("in", "out", "unknown"), "time": text}), c.Handler{Execute: p.records}))
 	payType := c.Enum("monthly", "hourly", "pending")

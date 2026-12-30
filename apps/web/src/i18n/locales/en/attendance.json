@@ -16,7 +16,9 @@
     "period": "Monthly settlement",
     "calendar": "Company holidays",
     "monthlyRule": "Salaried rules",
-    "hourlyRule": "Hourly rules"
+    "hourlyRule": "Hourly rules",
+    "workbench": "Attendance workspace",
+    "settings": "Attendance settings"
   },
   "help": {
     "self": "Punches are recorded on the day. After the next-day check, use My requests to address a missing punch. Filter by date to change the default 31-day range.",
@@ -49,7 +51,28 @@
     "addHoliday": "Add holiday",
     "editHoliday": "Revise holiday",
     "monthlyRule": "Publish salaried rules",
-    "hourlyRule": "Publish hourly rules"
+    "hourlyRule": "Publish hourly rules",
+    "shortenLeave": "Record early return",
+    "ask": "Report a discrepancy",
+    "reply": "Reply",
+    "confirmReport": "Confirm report",
+    "showCalendar": "View work calendar",
+    "showRules": "Back to rules",
+    "addRule": "Add rule",
+    "editRule": "Revise rule",
+    "disableRule": "Disable rule",
+    "addHolidayV2": "Add calendar entry",
+    "editHolidayV2": "Edit calendar entry",
+    "syncHRM": "Read HRM records",
+    "showHRM": "View HRM collections",
+    "showWecom": "View WeCom sync",
+    "inspectBatch": "View collection details",
+    "syncRule": "Sync WeCom rule",
+    "listPeople": "Look up employees",
+    "listDepartments": "Look up departments",
+    "listJobs": "Look up jobs",
+    "readFeedback": "View report questions",
+    "readBatches": "View collection history"
   },
   "dialogs": {
     "previewRequest": "Use one date per request. For corrections, enter the actual time and direction. Review the approval route in the list after previewing.",
@@ -64,7 +87,17 @@
     "addHoliday": "Select a date and holiday period, then enter the holiday name.",
     "editHoliday": "Save a new revision for this date. Select None to cancel the holiday.",
     "monthlyRule": "The boundary distinguishes morning from afternoon from the effective date. Enter HH:mm in the organization’s time zone.",
-    "hourlyRule": "Record the effective date, evidence and method used to confirm minutes worked."
+    "hourlyRule": "Record the effective date, evidence and method used to confirm minutes worked.",
+    "shortenLeave": "Enter the actual return time to shorten the effective leave interval for this date.",
+    "ask": "Choose a date in this report and describe the discrepancy.",
+    "reply": "Check the daily result and reply to the employee.",
+    "addRule": "Leaving employee, department and job empty applies the rule to the whole organization. A correction count of 0 means unlimited.",
+    "editRule": "Check the effective date and scope. Saving a revision keeps the previous version.",
+    "disableRule": "Choose when this rule stops applying. Earlier records keep the previous rule.",
+    "addHolidayV2": "Choose a holiday period or a make-up workday.",
+    "editHolidayV2": "Choose None to cancel this date’s special arrangement.",
+    "syncHRM": "Read time clock records for the inclusive date range in the organization’s time zone.",
+    "syncRule": "Check the attendance group before submitting. The system will update WeCom and verify the applied rule."
   },
   "fields": {
     "date": "Attendance date",
@@ -124,7 +157,64 @@
     "label": "Holiday name",
     "effectiveDate": "Effective date",
     "splitTime": "Morning and afternoon boundary",
-    "description": "Policy and review criteria"
+    "description": "Policy and review criteria",
+    "endTime": "Actual return time",
+    "actual": "Actual hours",
+    "normal": "Regular hours",
+    "extra": "Extra hours",
+    "leave": "Leave",
+    "outing": "Off-site exemption",
+    "corrections": "Effective corrections",
+    "workIntervals": "Effective work intervals",
+    "ruleName": "Applied rule",
+    "confirmation": "Report status",
+    "billable": "Payable overtime",
+    "personal": "Original personal leave",
+    "offset": "Personal leave offset",
+    "net": "Net personal leave",
+    "remaining": "Unused extra hours",
+    "fullAttendance": "Full attendance",
+    "difference": "Changes (previous → current)",
+    "reply": "Reply",
+    "name": "Name",
+    "scopeName": "Scope",
+    "mode": "Punch mode",
+    "weekend": "Weekend schedule",
+    "windows": "Work intervals (e.g. 08:00-12:00,13:30-17:30)",
+    "outingDays": "Exempt off-site days",
+    "disabled": "Disabled",
+    "employeeId": "Employee",
+    "departmentId": "Department",
+    "jobId": "Job",
+    "wecomGroupId": "WeCom attendance group",
+    "paidOvertime": "Pay overtime",
+    "flexibleUntil": "Latest flexible start",
+    "overtimeAfter": "Overtime after minutes worked",
+    "mandatoryPay": "Pay overtime separately and exclude it from offsets",
+    "lateDuration": "Late (mm:ss)",
+    "earlyDuration": "Left early (mm:ss)",
+    "reviewHours": "Work awaiting review",
+    "usedExtra": "Extra time used for offsets",
+    "standardMinutes": "Standard daily minutes",
+    "breaks": "Breaks (e.g. 12:00-13:30)",
+    "freeCount": "Flexible punch count",
+    "gapMinutes": "Minimum punch gap (minutes)",
+    "overtimeStart": "Overtime starts at",
+    "correctionDays": "Regular correction window (days)",
+    "correctionLimit": "Regular correction limit",
+    "extraCorrectionDays": "Overtime correction window (days)",
+    "extraCorrectionLimit": "Overtime correction limit",
+    "sharedLimit": "Share correction limit",
+    "disableDate": "Disable from",
+    "appliedRule": "Current WeCom rule",
+    "targetRule": "Expected local rule",
+    "detail": "Comparison details",
+    "balances": "Annual leave period",
+    "saturdayTarget": "Saturday target hours",
+    "saturdayActual": "Saturday hours worked",
+    "workWindows": "Work intervals",
+    "feedbackReason": "Discrepancy",
+    "calendarLabel": "Calendar entry"
   },
   "payType": {
     "monthly": "Salaried",
@@ -135,7 +225,8 @@
     "am": "Morning",
     "pm": "Afternoon",
     "full": "Full day",
-    "none": "None"
+    "none": "None",
+    "makeup": "Make-up workday"
   },
   "issue": {
     "not_due": "Recording today",
@@ -181,7 +272,14 @@
     "new": "New",
     "duplicate": "Duplicate",
     "conflict": "Conflict",
-    "error": "Error"
+    "error": "Error",
+    "matched": "Checked fields match",
+    "different": "Mismatch",
+    "unbound": "Not linked",
+    "missing": "Missing record",
+    "unsupported": "Manual check needed",
+    "unconfigured": "Not configured",
+    "failed": "Check failed"
   },
   "stage": {
     "preview": "Ready to submit",
@@ -199,5 +297,79 @@
     "stale": "Recalculation required"
   },
   "reminders": "Punches to check",
-  "emptyInbox": "There are no missing punches to address in this date range."
+  "emptyInbox": "There are no missing punches to address in this date range.",
+  "tabs": {
+    "calendar": "Attendance calendar",
+    "report": "My monthly report",
+    "staff": "Team attendance",
+    "review": "Monthly review",
+    "rules": "Rules and calendar",
+    "sync": "Data sync"
+  },
+  "helpTabs": {
+    "calendar": "Select a date for the rule, punches and working time. Overnight work appears on its start date.",
+    "report": "Select a personal leave offset to check how the hours were used. Report a discrepancy by date or confirm your report.",
+    "staff": "Filter by date, name or employee number. Select a date to check how the result was calculated.",
+    "review": "Review actual hours, personal leave offsets and adjustments separately by pay type.",
+    "rules": "Select a rule for details. Before editing, search by employee, department or job to narrow the scope choices.",
+    "sync": "Time clock data comes from the original HRM system with read-only access. Review WeCom punches and rules separately."
+  },
+  "sections": {
+    "dayDetail": "Daily calculation",
+    "offsetDetail": "Personal leave offset details",
+    "feedback": "Monthly report questions",
+    "holidays": "Work calendar",
+    "ruleDetail": "Rule details",
+    "scope": "Scope",
+    "time": "Work and break times",
+    "corrections": "Off-site work and punch corrections",
+    "device": "HRM time clock records",
+    "wecom": "WeCom punches",
+    "batchDetail": "Collection details",
+    "ruleCheck": "WeCom rule comparison",
+    "groups": "WeCom attendance groups"
+  },
+  "mode": {
+    "fixed": "Fixed intervals",
+    "free": "Flexible punches"
+  },
+  "weekend": {
+    "double": "Two-day weekend",
+    "alternating": "Alternating Saturdays"
+  },
+  "confirmation": {
+    "pending": "Awaiting confirmation",
+    "confirmed": "Confirmed",
+    "changed": "Revised",
+    "closed": "Settled"
+  },
+  "fullAttendance": {
+    "yes": "Full attendance",
+    "no": "Not full attendance",
+    "review": "Pending calculation"
+  },
+  "dayIssue": {
+    "not_due": "Recording today",
+    "pending": "Awaiting sync",
+    "exempt": "Exempt",
+    "clear": "Complete",
+    "no_card": "No punches",
+    "missing_in": "Missing clock-in",
+    "missing_out": "Missing clock-out",
+    "review": "Insufficient data",
+    "late": "Late arrival",
+    "early": "Early departure"
+  },
+  "detail": {
+    "ok": "Checked fields match",
+    "member": "Member not linked",
+    "local": "No applicable local rule",
+    "remote": "WeCom returned no rule",
+    "group": "Attendance group mismatch",
+    "hours": "Different working hours",
+    "mode": "Punch mode mismatch",
+    "calendar": "Check the calendar",
+    "unsupported": "Check this rule manually",
+    "unavailable": "Unable to read back the rule"
+  }
 }

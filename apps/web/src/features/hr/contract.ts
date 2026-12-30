@@ -20,7 +20,7 @@ const file = z.object({
   uploadedAt: z.string(),
   verifiedAt: z.string().optional(),
 });
-const group = z.object({
+export const group = z.object({
   key: z.string(),
   fields: z.array(z.string()),
   multiple: z.boolean().optional(),

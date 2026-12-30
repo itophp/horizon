@@ -16,7 +16,9 @@
     "period": "考勤月结",
     "calendar": "公司假日",
     "monthlyRule": "月薪规则",
-    "hourlyRule": "时薪规则"
+    "hourlyRule": "时薪规则",
+    "workbench": "考勤工作台",
+    "settings": "考勤设置"
   },
   "help": {
     "self": "当天只记录打卡。次日核对后，如有缺卡待办，请在「我的考勤申请」中提交补卡或相关说明。默认显示最近 31 天，可按日期筛选。",
@@ -49,7 +51,28 @@
     "addHoliday": "添加假日",
     "editHoliday": "修订假日",
     "monthlyRule": "发布月薪规则",
-    "hourlyRule": "发布时薪规则"
+    "hourlyRule": "发布时薪规则",
+    "shortenLeave": "办理销假",
+    "ask": "提出异议",
+    "reply": "回复异议",
+    "confirmReport": "确认月报",
+    "showCalendar": "查看工作日历",
+    "showRules": "返回考勤规则",
+    "addRule": "新增规则",
+    "editRule": "修订规则",
+    "disableRule": "停用规则",
+    "addHolidayV2": "新增日历记录",
+    "editHolidayV2": "修改日历记录",
+    "syncHRM": "读取原 HRM 记录",
+    "showHRM": "查看原 HRM 采集记录",
+    "showWecom": "查看企微同步",
+    "inspectBatch": "查看采集明细",
+    "syncRule": "同步企微规则",
+    "listPeople": "查询适用员工",
+    "listDepartments": "查询适用部门",
+    "listJobs": "查询适用岗位",
+    "readFeedback": "查看月报异议",
+    "readBatches": "查看采集批次"
   },
   "dialogs": {
     "previewRequest": "每次申请一个日期。补卡请填写实际时间和方向。预览后可在列表中核对审批路径。",
@@ -64,7 +87,17 @@
     "addHoliday": "选择日期和放假时段，填写假日名称。",
     "editHoliday": "保留原日期并保存新版本。选择「无」可取消该日的假期。",
     "monthlyRule": "生效日期起，用分界时间区分上午和下午。按组织时区填写 HH:mm。",
-    "hourlyRule": "记录生效日期及认定工作分钟所依据的材料和方式。"
+    "hourlyRule": "记录生效日期及认定工作分钟所依据的材料和方式。",
+    "shortenLeave": "填写实际返岗时间，缩短当天已生效的休假时段。",
+    "ask": "选择月报中的日期并说明结果差异。",
+    "reply": "核对当天结果并回复员工。",
+    "addRule": "未选择员工、部门或岗位时，规则适用于整个组织。补卡次数上限为 0 表示不限。",
+    "editRule": "核对生效日期和适用范围。保存修订后保留历史版本。",
+    "disableRule": "选择停止适用的日期。历史记录保留原规则。",
+    "addHolidayV2": "选择放假时段或调休上班日。",
+    "editHolidayV2": "选择「无」取消该日的特殊安排。",
+    "syncHRM": "按组织时区读取起止日期内的考勤机记录，包含起止当天。",
+    "syncRule": "核对打卡组后再提交。系统将更新企微规则，并重新读取核对结果。"
   },
   "fields": {
     "date": "考勤日期",
@@ -124,7 +157,64 @@
     "label": "假日名称",
     "effectiveDate": "生效日期",
     "splitTime": "上下午分界时间",
-    "description": "制度说明与认定依据"
+    "description": "制度说明与认定依据",
+    "endTime": "实际返岗时间",
+    "actual": "实际工时",
+    "normal": "正常工时",
+    "extra": "额外工时",
+    "leave": "休假",
+    "outing": "外出免卡",
+    "corrections": "生效补卡",
+    "workIntervals": "有效工作时段",
+    "ruleName": "适用规则",
+    "confirmation": "月报状态",
+    "billable": "加班计费时长",
+    "personal": "原事假",
+    "offset": "事假抵扣",
+    "net": "抵扣后事假",
+    "remaining": "剩余额外工时",
+    "fullAttendance": "全勤",
+    "difference": "更正明细（原值 → 现值）",
+    "reply": "回复",
+    "name": "名称",
+    "scopeName": "适用范围",
+    "mode": "打卡方式",
+    "weekend": "周末制度",
+    "windows": "工作时段（如 08:00-12:00,13:30-17:30）",
+    "outingDays": "外出免卡天数",
+    "disabled": "已停用",
+    "employeeId": "适用员工",
+    "departmentId": "适用部门",
+    "jobId": "适用岗位",
+    "wecomGroupId": "企微打卡组",
+    "paidOvertime": "计发加班费",
+    "flexibleUntil": "最晚弹性到岗时间",
+    "overtimeAfter": "累计工作满多少分钟后算加班",
+    "mandatoryPay": "加班必须单独计费，不参与抵扣",
+    "lateDuration": "迟到（分:秒）",
+    "earlyDuration": "早退（分:秒）",
+    "reviewHours": "待核实工作时长",
+    "usedExtra": "用于抵扣的额外工时",
+    "standardMinutes": "每日标准分钟数",
+    "breaks": "休息时段（如 12:00-13:30）",
+    "freeCount": "自由打卡次数",
+    "gapMinutes": "打卡最小间隔（分钟）",
+    "overtimeStart": "加班起算时间",
+    "correctionDays": "正常补卡期限（天）",
+    "correctionLimit": "正常补卡次数上限",
+    "extraCorrectionDays": "加班补卡期限（天）",
+    "extraCorrectionLimit": "加班补卡次数上限",
+    "sharedLimit": "共用补卡次数",
+    "disableDate": "停用日期",
+    "appliedRule": "企微实际规则",
+    "targetRule": "本地适用规则",
+    "detail": "差异说明",
+    "balances": "年假周期",
+    "saturdayTarget": "周六目标工时",
+    "saturdayActual": "周六实际工时",
+    "workWindows": "工作时段",
+    "feedbackReason": "异议说明",
+    "calendarLabel": "日历名称"
   },
   "payType": {
     "monthly": "月薪",
@@ -135,7 +225,8 @@
     "am": "上午",
     "pm": "下午",
     "full": "全天",
-    "none": "无"
+    "none": "无",
+    "makeup": "调休上班"
   },
   "issue": {
     "not_due": "当天记录中",
@@ -181,7 +272,14 @@
     "new": "新增",
     "duplicate": "重复",
     "conflict": "冲突",
-    "error": "错误"
+    "error": "错误",
+    "matched": "已核字段一致",
+    "different": "存在差异",
+    "unbound": "未绑定",
+    "missing": "缺少记录",
+    "unsupported": "需人工核对",
+    "unconfigured": "尚未配置",
+    "failed": "核对失败"
   },
   "stage": {
     "preview": "待提交",
@@ -199,5 +297,79 @@
     "stale": "需重新核算"
   },
   "reminders": "待核对打卡",
-  "emptyInbox": "当前日期范围内没有缺卡待办。"
+  "emptyInbox": "当前日期范围内没有缺卡待办。",
+  "tabs": {
+    "calendar": "考勤日历",
+    "report": "我的月报",
+    "staff": "人员考勤",
+    "review": "月度复核",
+    "rules": "规则与日历",
+    "sync": "数据同步"
+  },
+  "helpTabs": {
+    "calendar": "点击日期查看当日适用规则、有效打卡和工时。跨夜工作按开始日查看。",
+    "report": "点击事假抵扣量核对工时去向。可按日期提出异议，核对无误后确认月报。",
+    "staff": "按日期、姓名或工号查找人员。点击日期查看计算依据。",
+    "review": "按薪制分别核对实际工时、事假抵扣和更正差额。",
+    "rules": "点击规则名称查看详情。编辑前可在搜索框输入员工、部门或岗位名称，缩小适用范围选项。",
+    "sync": "考勤机数据从原 HRM 只读获取。企微打卡和规则单独核对。"
+  },
+  "sections": {
+    "dayDetail": "当日计算依据",
+    "offsetDetail": "事假抵扣明细",
+    "feedback": "月报异议",
+    "holidays": "工作日历",
+    "ruleDetail": "规则详情",
+    "scope": "适用范围",
+    "time": "工作与休息时段",
+    "corrections": "外出与补卡",
+    "device": "原 HRM 考勤机记录",
+    "wecom": "企微打卡记录",
+    "batchDetail": "采集明细",
+    "ruleCheck": "企微规则核对",
+    "groups": "企微打卡组"
+  },
+  "mode": {
+    "fixed": "固定时段",
+    "free": "自由打卡"
+  },
+  "weekend": {
+    "double": "双休",
+    "alternating": "大小周"
+  },
+  "confirmation": {
+    "pending": "待确认",
+    "confirmed": "已确认",
+    "changed": "结果已更正",
+    "closed": "已结薪"
+  },
+  "fullAttendance": {
+    "yes": "全勤",
+    "no": "非全勤",
+    "review": "待核算"
+  },
+  "dayIssue": {
+    "not_due": "当天记录中",
+    "pending": "待同步",
+    "exempt": "无需打卡",
+    "clear": "正常",
+    "no_card": "无打卡",
+    "missing_in": "缺上班卡",
+    "missing_out": "缺下班卡",
+    "review": "数据不足",
+    "late": "迟到",
+    "early": "早退"
+  },
+  "detail": {
+    "ok": "已核字段一致",
+    "member": "成员未绑定",
+    "local": "本地无适用规则",
+    "remote": "企微未返回规则",
+    "group": "打卡组不符",
+    "hours": "工作时段不同",
+    "mode": "打卡方式不同",
+    "calendar": "请核对日历",
+    "unsupported": "当前规则需人工核对",
+    "unavailable": "无法回读"
+  }
 }

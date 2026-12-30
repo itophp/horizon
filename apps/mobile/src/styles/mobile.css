@@ -1,0 +1,16 @@
+@import "../../../web/src/styles/index.css";
+@import "../../../web/src/styles/admin.css";
+@import "./liquid-glass.css";
+@import "./mobile-navigation.css";
+@import "./mobile-login.css";
+@import "./platform.css";
+@import "./mobile-content.css";
+@import "./approval-feed.css";
+@import "./approval-receipt.css";
+@import "./approval-apply.css";
+@import "./mobile-ui.css";
+@import "./mobile-date.css";
+@import "./mobile-directory.css";
+@import "./mobile-toast.css";
+@source "../../../web/src";
+@source "..";

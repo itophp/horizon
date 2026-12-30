@@ -27,6 +27,8 @@ vi.mock("@/features/identity/auth", () => ({
 }));
 const events = [
   "create",
+  "recognize",
+  "issueSupplement",
   "open",
   "reload",
   "preview",
@@ -61,7 +63,7 @@ function record(status = "ready") {
     department: "Production",
     supervisor: "Supervisor",
     duplicate: false,
-    history: [],
+    history: [] as { event: string; at: string; revision: number }[],
     appointments: [],
     issues: [],
     employee: {
@@ -407,20 +409,198 @@ it.each([23, 24])(
     else expect(link).toBeNull();
   },
 );
-it("allows an empty draft followed by working on the private case", async () => {
-  session.permissions.push("hr.onboarding.create");
+it("fills editable fields before creation, never takes the department from AI and shows a local code", async () => {
+  session.permissions.push(
+    "hr.onboarding.create",
+    "hr.directory.options",
+    "hr.resume.recognize",
+    "hr.document.upload",
+    "file.upload",
+    "assistant:use",
+  );
   const user = userEvent.setup();
   const emit = vi.fn<RuntimeProps["emit"]>((name, _, o) => {
-    if (name === "create") o?.onResult?.({ id: "created", revision: 1 });
+    if (name === "recognize")
+      o?.onResult?.({
+        contacts: { mobile: "13900000000" },
+        items: [
+          {
+            group: "personal",
+            values: { name: "Name from resume", departmentId: "5" },
+            evidence: "Resume name",
+          },
+          {
+            group: "education",
+            values: { school: "School A" },
+            evidence: "School A",
+          },
+        ],
+      });
+    if (name === "options")
+      o?.onResult?.({ items: [{ id: 4, label: "Production", code: "OPS" }] });
+    if (name === "create")
+      o?.onResult?.({
+        id: "created",
+        revision: 1,
+        supplementExpiresAt: "2027-01-01T00:00:00Z",
+      });
   });
   setup(record(), emit, "intake");
   await user.click(screen.getByRole("button", { name: "New hire" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Create dossier" }),
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await user.upload(
+    await screen.findByLabelText("Upload resume"),
+    new File(["test"], "resume.pdf", { type: "application/pdf" }),
   );
-  await waitFor(() => expect(emit.mock.calls[1]?.[0]).toBe("open"));
-  expect(emit.mock.calls[0][1]).toMatchObject({ profile: {} });
-  expect(emit.mock.calls[1][1]).toEqual({ id: "created" });
+  const name = await screen.findByDisplayValue("Name from resume");
+  expect(screen.getByDisplayValue("13900000000")).toBeVisible();
+  const submit = screen.getByRole("button", { name: "Create hire" });
+  expect(submit).toBeDisabled();
+  expect(emit.mock.calls.map(([event]) => event)).toEqual(["recognize"]);
+  await user.clear(name);
+  await user.type(name, "Edited name");
+  await user.click(screen.getByRole("combobox", { name: "Hiring department" }));
+  await user.click(await screen.findByRole("option", { name: /Production/ }));
+  await user.click(submit);
+  const code = await screen.findByRole("img", { name: "Onboarding QR code" });
+  const payload = emit.mock.calls.find(([event]) => event === "create")?.[1];
+  expect(payload).toMatchObject({
+    profile: {
+      name: "Edited name",
+      departmentId: 4,
+      mobile: "13900000000",
+      education: [{ school: "School A" }],
+    },
+    resume: { name: "resume.pdf", content: btoa("test") },
+    supplementToken: expect.stringMatching(/^[0-9a-f]{64}$/),
+  });
+  const { toString } = await import("qrcode");
+  const svg = await toString(
+    window.location.origin +
+      "/onboarding/supplement#" +
+      (payload as { supplementToken: string }).supplementToken,
+    { type: "svg", margin: 4 },
+  );
+  expect(code).toHaveAttribute(
+    "src",
+    "data:image/svg+xml," + encodeURIComponent(svg),
+  );
+  await user.click(
+    screen.getByRole("button", { name: "View onboarding details" }),
+  );
+  expect(emit.mock.calls.at(-1)?.slice(0, 2)).toEqual([
+    "open",
+    { id: "created" },
+  ]);
+});
+it("leaves the resume unsaved on recognition failure and allows manual entry", async () => {
+  session.permissions.push(
+    "hr.onboarding.create",
+    "hr.directory.options",
+    "hr.resume.recognize",
+    "hr.document.upload",
+    "file.upload",
+    "assistant:use",
+  );
+  const user = userEvent.setup();
+  const emit = vi.fn<RuntimeProps["emit"]>((name, _, o) => {
+    if (name === "recognize") o?.onError?.("ai_attachment_invalid");
+    if (name === "options")
+      o?.onResult?.({ items: [{ id: 4, label: "Production", code: "OPS" }] });
+    if (name === "create")
+      o?.onResult?.({
+        id: "manual",
+        revision: 1,
+        supplementExpiresAt: "2027-01-01T00:00:00Z",
+      });
+  });
+  setup(record(), emit, "intake");
+  await user.click(screen.getByRole("button", { name: "New hire" }));
+  await user.upload(
+    await screen.findByLabelText("Upload resume"),
+    new File(["scan"], "scan.pdf", { type: "application/pdf" }),
+  );
+  expect(await screen.findByText(/No record was created/)).toBeVisible();
+  expect(emit.mock.calls.map(([event]) => event)).toEqual(["recognize"]);
+  await user.click(screen.getByRole("button", { name: "Enter manually" }));
+  await user.click(screen.getByRole("combobox", { name: "Hiring department" }));
+  await user.click(await screen.findByRole("option", { name: /Production/ }));
+  await user.click(screen.getByRole("button", { name: "Create hire" }));
+  expect(
+    await screen.findByRole("img", { name: "Onboarding QR code" }),
+  ).toBeVisible();
+  expect(emit.mock.calls.at(-1)?.[1]).toMatchObject({
+    profile: { departmentId: 4 },
+  });
+  expect(emit.mock.calls.at(-1)?.[1]).not.toHaveProperty("resume");
+});
+it("automatically reviews the employee submission once and requires confirmation to replace the code", async () => {
+  session.permissions.push(
+    "hr.onboarding.save",
+    "hr.onboarding.review",
+    "assistant:use",
+    "hr.onboarding.issueSupplement",
+  );
+  const user = userEvent.setup();
+  const emit = vi.fn<RuntimeProps["emit"]>((name, _, o) => {
+    if (name === "review")
+      o?.onResult?.({
+        summary: "Check mobile details",
+        reminders: ["Missing certificate"],
+      });
+    if (name === "issueSupplement")
+      o?.onResult?.({
+        id: "example-hire",
+        revision: 8,
+        supplementExpiresAt: "2027-01-01T00:00:00Z",
+      });
+  });
+  const data = record("draft");
+  data.history.push({
+    event: "hr.onboarding.supplemented",
+    at: "2026-12-22T00:00:00Z",
+    revision: 7,
+  });
+  setup(data, emit);
+  expect(await screen.findByText("Missing certificate")).toBeVisible();
+  expect(emit.mock.calls[0].slice(0, 2)).toEqual([
+    "review",
+    { id: "example-hire", revision: 7, locale: "en" },
+  ]);
+  await user.click(
+    screen.getByRole("button", { name: "Generate new QR code" }),
+  );
+  expect(emit).toHaveBeenCalledTimes(1);
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Generate new QR code",
+    }),
+  );
+  expect(
+    await screen.findByRole("img", { name: "Onboarding QR code" }),
+  ).toBeVisible();
+  expect(emit.mock.calls[1][1]).toMatchObject({
+    id: "example-hire",
+    revision: 7,
+    supplementToken: expect.stringMatching(/^[0-9a-f]{64}$/),
+  });
+  expect(emit.mock.calls.map(([event]) => event)).toEqual([
+    "review",
+    "issueSupplement",
+  ]);
+});
+it("does not send an employee submission to AI without assistant permission", async () => {
+  session.permissions.push("hr.onboarding.save", "hr.onboarding.review");
+  const data = record("draft");
+  data.history.push({
+    event: "hr.onboarding.supplemented",
+    at: "2026-12-22T00:00:00Z",
+    revision: 7,
+  });
+  const emit = vi.fn<RuntimeProps["emit"]>();
+  setup(data, emit);
+  expect(await screen.findByText(/AI review is unavailable/)).toBeVisible();
+  expect(emit).not.toHaveBeenCalled();
 });
 it.each([
   ["ai_attachment_invalid", "The original is still on file."],

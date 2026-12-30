@@ -60,6 +60,7 @@ func New(pool *pgxpool.Pool) *Module { return &Module{Pool: pool} }
 func (m *Module) Entries() []registry.Entry {
 	entries := append([]registry.Entry{m.batchEntry()}, m.importEntries()...)
 	entries = append(entries, m.createWorkflowEntries()...)
+	entries = append(entries, m.requirementEntries()...)
 	for _, definition := range definitions() {
 		name := definition.Name
 		d := definition

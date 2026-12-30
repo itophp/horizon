@@ -114,7 +114,15 @@ func (c *Connection) request(ctx context.Context, route string, q url.Values, co
 	if write {
 		failed = ErrUnknown
 	}
-	resp, err := c.client.Do(req)
+	client := c.client
+	// net/http treats GET as replayable on stale pooled connections. A
+	// directory delete uses GET but may only be sent once per claim.
+	if write && method == http.MethodGet && client.Transport == nil {
+		isolated := *client
+		isolated.Transport = &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true}
+		client = &isolated
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return failed
 	}

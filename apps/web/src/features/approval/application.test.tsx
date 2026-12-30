@@ -843,6 +843,173 @@ it("requires adoption of AI suggestions, keeps manual data and expires the previ
   expect(screen.queryByRole("button", { name: "Submit to WeCom" })).toBeNull();
 });
 
+const mappedFields = [
+  { key: "contact", label: "Contact", type: "phone", required: false },
+  { key: "count", label: "Count", type: "number", required: true },
+  {
+    key: "adjusted",
+    label: "Adjusted",
+    type: "formula",
+    expression: "[count]/3",
+    required: false,
+  },
+  { key: "clock", label: "Correction", type: "punch", required: false },
+  {
+    key: "lines",
+    label: "Changes",
+    type: "table",
+    required: false,
+    children: [
+      { key: "schedule", label: "Reschedule", type: "shift", required: false },
+      { key: "cost", label: "Cost", type: "money", required: false },
+      {
+        key: "subtotal",
+        label: "Subtotal",
+        type: "formula",
+        expression: "[cost]*2",
+        required: false,
+      },
+    ],
+  },
+];
+const mappedInputs = {
+  count: 5,
+  clock: { time: "2026-12-26T08:05" },
+  lines: [
+    {
+      rowId: "a",
+      cost: "2.125",
+      schedule: { date: "2026-12-27", from: "Day" },
+    },
+    { rowId: "b", cost: "9" },
+  ],
+};
+
+it("keeps structured attendance drafts and matches read-only calculations by row ID without posting them", async () => {
+  const { user, emit } = setup(
+    {
+      ...response,
+      get: {
+        ...response.save,
+        templateCode: template.templateCode,
+        version: template.version,
+        values: mappedInputs,
+      },
+      evaluate: {
+        ...route,
+        computedValues: {
+          adjusted: "1.67",
+          lines: [
+            { rowId: "b", subtotal: "18" },
+            { rowId: "a", subtotal: "4.25" },
+          ],
+        },
+      },
+    },
+    false,
+    false,
+    { ...template, drafts: [response.save], fields: mappedFields },
+  );
+  await chooseOption(user, control("Request template"), "Purchase");
+  await chooseOption(
+    user,
+    control("Open request draft"),
+    "Draft d · revision 4",
+  );
+  expect(control("Contact")).toHaveAttribute("type", "tel");
+  expect(button("Corrected time")).toHaveTextContent("08:05");
+  expect(screen.getAllByLabelText("Shift date")[0]).toHaveTextContent(
+    "Dec 27, 2026",
+  );
+  await user.type(control("Contact"), "+1 (555) 012-3456");
+  await chooseOption(user, control("Punch type"), "Clock in");
+  await user.type(screen.getAllByLabelText("New shift")[0], "Night");
+  expect(await screen.findByDisplayValue("1.67")).toHaveAttribute("readonly");
+  expect(screen.getAllByLabelText("Subtotal")[0]).toHaveValue("4.25");
+  expect(screen.getAllByLabelText("Subtotal")[1]).toHaveValue("18");
+  const expected = {
+    ...mappedInputs,
+    contact: "+1 (555) 012-3456",
+    clock: { ...mappedInputs.clock, direction: "in" },
+    lines: [
+      {
+        ...mappedInputs.lines[0],
+        schedule: { ...mappedInputs.lines[0].schedule, to: "Night" },
+      },
+      mappedInputs.lines[1],
+    ],
+  };
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(emit.mock.calls.find(([key]) => key === "save")?.[1]).toHaveProperty(
+      "values",
+      expected,
+    ),
+  );
+  expect(
+    emit.mock.calls.filter(([key]) => key === "evaluate").at(-1)?.[1],
+  ).toHaveProperty("values", expected);
+  await user.click(button("Remove item 1"));
+  expect(control("Subtotal")).toHaveValue("");
+  expect(await screen.findByDisplayValue("18")).toBe(control("Subtotal"));
+  await user.click(button("Clear Correction"));
+  await user.type(control("Original shift"), "Late");
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(
+      emit.mock.calls.filter(([key]) => key === "save")[1]?.[1],
+    ).toHaveProperty("values", {
+      contact: expected.contact,
+      count: 5,
+      lines: [{ ...mappedInputs.lines[1], schedule: { from: "Late" } }],
+    }),
+  );
+});
+
+it("reads submitted attendance and computed fields from the saved snapshot including nested entries", async () => {
+  await openFlow({
+    fields: mappedFields,
+    values: {
+      contact: "+44 1234",
+      adjusted: "1.67",
+      clock: {
+        time: "2026-12-26T17:32",
+        direction: "out",
+        reason: "Site visit",
+      },
+      lines: [
+        {
+          rowId: "a",
+          subtotal: "4.25",
+          schedule: {
+            date: "2026-12-27",
+            from: "Day",
+            to: "Night",
+            reason: "Coverage",
+          },
+        },
+      ],
+    },
+    planned: [
+      { name: "Review", mode: "single", accountIds: [205], names: ["Lee"] },
+    ],
+    nodes: [],
+  });
+  for (const text of [
+    "+44 1234",
+    "1.67",
+    "2026-12-26 17:32",
+    "Clock out",
+    "Site visit",
+    "4.25",
+    "2026-12-27",
+    "Day",
+    "Night",
+    "Coverage",
+  ])
+    expect(screen.getByText(text)).toBeVisible();
+});
+
 async function openFlow(detail: Record<string, unknown>) {
   const get = {
     ...instance,

@@ -29,6 +29,7 @@ import {
   type Decision,
 } from "./lifecycle-contract";
 import type { Actions } from "./runtime";
+import { Departure } from "./departure";
 
 function Certificate({ record, change }: { record: Employee; change: Change }) {
   const [open, setOpen] = useState(false);
@@ -76,12 +77,14 @@ export function ChangeDetails({
   api,
   open,
   readOnly,
+  focused,
 }: {
   change: Change;
   record: Employee;
   api: Actions;
   open: (decision: Decision) => void;
   readOnly: boolean;
+  focused: boolean;
 }) {
   const { t } = useTranslation("hr");
   const { status, kind, details, approval, tasks } = change;
@@ -106,7 +109,10 @@ export function ChangeDetails({
   const hasWork =
     status !== "cancelled" && (status !== "applied" || outstanding > 0);
   return (
-    <Collapsible defaultOpen={hasWork} className="grid min-w-0 gap-3 py-3">
+    <Collapsible
+      defaultOpen={hasWork || focused}
+      className="grid min-w-0 gap-3 py-3"
+    >
       <CollapsibleTrigger className="group flex min-w-0 flex-wrap items-center gap-3 text-start">
         <ChevronRight className="size-4 group-aria-expanded:rotate-90" />
         <span className="font-medium">{t("roster.kinds." + kind)}</span>
@@ -128,6 +134,14 @@ export function ChangeDetails({
             </p>
           )}
           {kind === "transfer" && <AssignmentDiff change={change} />}
+          {kind === "departure" && details.lastWorkingDay && (
+            <p>
+              {t("departure.lastWorkingDay")}{" "}
+              <time dateTime={details.lastWorkingDay}>
+                {details.lastWorkingDay}
+              </time>
+            </p>
+          )}
           {approval.nodes?.length || approval.instanceId ? (
             <ApprovalPreview api={api} approval={approval} />
           ) : null}
@@ -153,6 +167,9 @@ export function ChangeDetails({
               {t("lifecycle.future", { date: change.effectiveDate })}
             </p>
           )}
+          {kind === "departure" && taskStage && (
+            <Departure api={api} change={change} record={record} />
+          )}
           <div className="flex flex-wrap items-center gap-2 empty:hidden">
             {mayPreview && (
               <Button
@@ -175,16 +192,18 @@ export function ChangeDetails({
                 {t("lifecycle.action.submit")}
               </Button>
             )}
-            {status === "ready" && api.can("apply", "hr.lifecycle.apply") && (
-              <Button
-                type="button"
-                disabled={!!api.busy || !due || stale}
-                onClick={() => open({ event: "apply", change })}
-              >
-                <CheckCircle2 />
-                {t("lifecycle.action.apply")}
-              </Button>
-            )}
+            {kind !== "departure" &&
+              status === "ready" &&
+              api.can("apply", "hr.lifecycle.apply") && (
+                <Button
+                  type="button"
+                  disabled={!!api.busy || !due || stale}
+                  onClick={() => open({ event: "apply", change })}
+                >
+                  <CheckCircle2 />
+                  {t("lifecycle.action.apply")}
+                </Button>
+              )}
             {cancellable && api.can("cancelChange", "hr.lifecycle.cancel") && (
               <Button
                 variant="ghost"
@@ -203,11 +222,17 @@ export function ChangeDetails({
           {taskStage && Object.keys(tasks).length > 0 && (
             <section className="grid gap-2">
               <h3 className="font-medium">{t("lifecycle.taskHeading")}</h3>
-              <p className="text-muted-foreground">{t("lifecycle.manual")}</p>
+              <p className="text-muted-foreground">
+                {t(
+                  kind === "departure"
+                    ? "departure.handoverHint"
+                    : "lifecycle.manual",
+                )}
+              </p>
               <ul className="divide-y">
                 {taskKeys.map((key) => {
                   const task = tasks[key];
-                  if (!task) return null;
+                  if (!task || (key === "wecom" && change.wecom)) return null;
                   return (
                     <li
                       className="flex flex-wrap items-center justify-between gap-3 py-2"
@@ -217,6 +242,37 @@ export function ChangeDetails({
                         <p className="font-medium">
                           {t("lifecycle.tasks." + key)}
                         </p>
+                        {(task.ownerName ||
+                          task.successorName ||
+                          task.dueDate) && (
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            {[
+                              ["owner", task.ownerName],
+                              ["successor", task.successorName],
+                            ].map(
+                              ([role, name]) =>
+                                name && (
+                                  <span
+                                    className="flex items-center gap-1"
+                                    key={role}
+                                  >
+                                    {t("departure." + role)}
+                                    <EntityAvatar
+                                      name={name}
+                                      size="sm"
+                                      seed={name.codePointAt(0)}
+                                    />
+                                    {name}
+                                  </span>
+                                ),
+                            )}
+                            {task.dueDate && (
+                              <span>
+                                {t("departure.taskDue", { date: task.dueDate })}
+                              </span>
+                            )}
+                          </div>
+                        )}
                         {task.result && (
                           <>
                             <p className="whitespace-pre-wrap wrap-anywhere">
@@ -242,7 +298,12 @@ export function ChangeDetails({
                         <Badge variant="secondary">
                           {t("lifecycle.recorded")}
                         </Badge>
-                      ) : api.can("task", "hr.lifecycle.task") ? (
+                      ) : api.can("task", "hr.lifecycle.task") &&
+                        !(
+                          kind === "departure" &&
+                          key === "wecom" &&
+                          change.settlementStage
+                        ) ? (
                         <Button
                           type="button"
                           variant="outline"

@@ -1,0 +1,110 @@
+.mobile-directory,
+.mobile-directory-row {
+  min-width: 0;
+}
+.mobile-directory-row {
+  display: flex;
+  align-items: center;
+}
+.mobile-directory-row .mobile-directory-trigger {
+  display: flex;
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: var(--mobile-touch);
+  height: auto;
+  gap: var(--mobile-space);
+  padding: 4px 0;
+  color: var(--mobile-accent);
+  border: none;
+  font-size: var(--mobile-body-size);
+  font-weight: 500;
+  white-space: normal;
+  text-align: start;
+}
+.mobile-directory-plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 50%;
+}
+.mobile-directory-plus > svg {
+  width: 20px;
+  height: 20px;
+}
+.mobile-directory-row .mobile-directory-clear {
+  flex: none;
+  padding: 0;
+  min-width: var(--mobile-touch);
+  min-height: var(--mobile-touch);
+  color: var(--soft-ink);
+  border-radius: 50%;
+}
+.mobile-directory-clear > svg {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.mobile-person-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+.mobile-person-name small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--soft-ink);
+}
+.mobile-directory > p {
+  color: var(--soft-ink);
+  font-size: 15px;
+}
+.mobile-people-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--mobile-space);
+}
+.mobile-picked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: none;
+}
+.mobile-picked > span {
+  font-size: 14px;
+  color: var(--soft-ink);
+  white-space: nowrap;
+}
+.mobile-picked > div {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.mobile-picked button {
+  min-height: var(--mobile-touch);
+  max-width: 100%;
+  flex: none;
+  padding-inline: 14px 10px;
+  border-radius: 99px;
+  background: var(--mobile-pressed);
+  color: var(--mobile-accent);
+  font-size: 15px;
+}
+.mobile-picked button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

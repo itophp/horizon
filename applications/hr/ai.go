@@ -2,16 +2,13 @@ package hr
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/cloudwego/eino/schema"
-	"horizon/foundation/ai/attachment"
 	"horizon/foundation/ai/modelclient"
 	c "horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
@@ -22,6 +19,8 @@ import (
 )
 
 type modelGenerator func(context.Context, *identity.Principal, string, string, object, *c.Schema) (string, error)
+
+const recognizeName = "hr.resume.recognize"
 
 func (p Plugin) aiEntries() []registry.Entry {
 	lang := c.Enum("zh-CN", "en")
@@ -35,24 +34,34 @@ func (p Plugin) aiEntries() []registry.Entry {
 	}
 	prepare := entry(prepareName, "Review locally extracted resume text and contacts", "original", file, output(fields{"lines": many(c.Text()), "contacts": c.FreeObject()}), c.Handler{Execute: p.prepareResume})
 	extract := entry(extractName, "Suggest resume fields with source evidence", "original", lines, output(fields{"items": many(c.FreeObject())}), c.Handler{Execute: p.extractResume})
+	upload := c.Object(fields{"name": c.ConfidentialField(c.Str(1, 255)), "content": c.ConfidentialField(c.Text())}, "name", "content")
+	recognize := entry(recognizeName, "Extract onboarding form suggestions before saving a resume", "original", upload, output(fields{"items": many(c.FreeObject()), "contacts": c.FreeObject()}), c.Handler{Execute: p.recognizeResume})
+	recognize.Definition.AllowedOrigins = []c.Origin{c.OriginHumanUI}
 	review := entry(reviewName, "Summarize the proposed assignment and review outstanding items", "dossier", changeInput(fields{"locale": lang}, "locale"), output(fields{"summary": c.Text(), "reminders": many(c.Text())}), c.Handler{Execute: p.review})
-	for _, e := range []*registry.Entry{&extract, &review} {
+	for _, e := range []*registry.Entry{&extract, &recognize, &review} {
 		e.Definition.Kind = c.KindExternal
 		e.Definition.Tags = []string{"hr", "ai"}
 	}
-	return []registry.Entry{prepare, extract, review}
+	return []registry.Entry{prepare, extract, recognize, review}
 }
 func (p Plugin) generateModel(ctx context.Context, actor *identity.Principal, scene, prompt string, evidence object, format *c.Schema) (string, error) {
 	if p.generate != nil {
 		return p.generate(ctx, actor, scene, prompt, evidence, format)
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || meta.Runtime == nil || meta.Runtime.ApplicationID != "hr" || meta.Runtime.PageID != dossierPage || meta.Runtime.DefinitionDigest == "" {
+	if !ok || meta.Runtime == nil || meta.Runtime.ApplicationID != "hr" || meta.Runtime.DefinitionDigest == "" {
+		return "", c.Problem("forbidden")
+	}
+	component := editorKind
+	if meta.Capability == recognizeName {
+		// Gateway verifies that this exact action is bound on the published list page.
+		component = launchKind
+	} else if meta.Runtime.PageID != dossierPage {
 		return "", c.Problem("forbidden")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	gateway.ObserveAIComponent(ctx, gateway.AIComponent{ApplicationID: "hr", PageID: dossierPage, ComponentID: editorKind, Kind: "form", SceneID: scene, ConfigurationVersion: meta.Runtime.DefinitionDigest})
+	gateway.ObserveAIComponent(ctx, gateway.AIComponent{ApplicationID: "hr", PageID: meta.Runtime.PageID, ComponentID: component, Kind: "form", SceneID: scene, ConfigurationVersion: meta.Runtime.DefinitionDigest})
 	cfg, err := p.Core.ResolveAIModel(ctx, actor, governance.ModelWorkspace)
 	if err != nil {
 		return "", c.Problem("unavailable")
@@ -87,7 +96,7 @@ func (p Plugin) generateModel(ctx context.Context, actor *identity.Principal, sc
 }
 
 var (
-	sensitiveLine  = regexp.MustCompile(`(?i)身份证|证件(号|类型)|户籍|住址|家庭地址|通信地址|详细地址|银行|薪资|薪酬|工资|婚[姻否]|民族|宗教|健康|病史|护照|证书编号|身份证明|政治面貌|出生|籍贯|address|passport|date of birth|national id|salary|bank account`)
+	sensitiveLine  = regexp.MustCompile(`(?i)身份证|证件(号|类型)|户籍|住址|地址|银行|薪资|薪酬|工资|婚[姻否]|民族|宗教|健康|病史|护照|证书编号|身份证明|政治面貌|出生|籍贯|address|passport|date of birth|national id|salary|bank account`)
 	privateSection = regexp.MustCompile(`(?i)家庭|亲属|紧急联[系络]|父亲|母亲|配偶|子女|家属|family\b|emergency contacts?|next of kin`)
 	publicSection  = regexp.MustCompile(`(?i)^(工作经[历验]|任职经历|项目经历|教育|学习经历|个人简介|个人信息|技能|职业资格|奖项|专业证书|证书|employment|experience|education|qualifications?|certifications?|skills)`)
 	emailRE        = regexp.MustCompile(`(?i)[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}`)
@@ -153,23 +162,39 @@ func (p Plugin) readResume(ctx context.Context, in c.Input, action string) (*ide
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	ext := strings.ToLower(filepath.Ext(name))
-	if ext != ".pdf" && ext != ".docx" {
-		return nil, nil, nil, c.Invalid("hrResumeFormat", "fileId", "")
-	}
-	if len(data) > attachment.MaxBytes {
-		return nil, nil, nil, c.Invalid("hrResumeSize", "fileId", "")
-	}
-	text, _, err := attachment.Read(ctx, attachment.Upload{Name: name, Content: base64.StdEncoding.EncodeToString(data)})
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	lines, contacts := resumeText(text)
-	if len(lines) == 0 {
-		return nil, nil, nil, c.Invalid("hrResumeEmpty", "fileId", "")
-	}
-	return user, lines, contacts, nil
+	lines, contacts, err := extractResumeFile(ctx, name, data, "fileId")
+	return user, lines, contacts, err
 }
+
+func (p Plugin) recognizeResume(ctx context.Context, in c.Input) (c.Output, error) {
+	actor, err := identity.Current(ctx)
+	if err != nil {
+		return c.Output{}, err
+	}
+	if !actor.CanPermanent("assistant:use") {
+		return c.Output{}, c.Problem("forbidden")
+	}
+	for _, action := range []string{recognizeName, createName, uploadName} {
+		if _, err = p.authorize(ctx, action); err != nil {
+			return c.Output{}, err
+		}
+	}
+	_, _, data, err := p.readHRUpload(ctx, nil, in, actor.Account.ID)
+	if err != nil {
+		return c.Output{}, err
+	}
+	lines, contacts, err := extractResumeFile(ctx, str(in, "name"), data, "content")
+	if err != nil {
+		return c.Output{}, err
+	}
+	out, err := p.suggestResume(ctx, actor, lines, "content")
+	if err != nil {
+		return c.Output{}, err
+	}
+	out.Data.(object)["contacts"] = contacts
+	return out, nil
+}
+
 func (p Plugin) prepareResume(ctx context.Context, in c.Input) (c.Output, error) {
 	_, lines, contacts, err := p.readResume(ctx, in, prepareName)
 	if err != nil {
@@ -214,8 +239,8 @@ func normalizeMonth(s string) string {
 		return v[1] + "-" + v[2]
 	})
 }
-func decodeResume(response string, source []string) (c.Output, error) {
-	bad := c.Invalid("hrModelEvidence", "fileId", "")
+func decodeResume(response string, source []string, field string) (c.Output, error) {
+	bad := c.Invalid("hrModelEvidence", field, "")
 	var data object
 	if json.Unmarshal([]byte(response), &data) != nil || extractionSchema().Validate(data) != nil {
 		return c.Output{}, bad
@@ -265,7 +290,6 @@ func (p Plugin) extractSelected(ctx context.Context, actor *identity.Principal, 
 		return c.Output{}, c.Invalid("required", "lines", "")
 	}
 	selected := []string{}
-	evidence := []object{}
 	previous := 0
 	for _, n := range selection {
 		if n <= previous || n > len(lines) {
@@ -273,14 +297,20 @@ func (p Plugin) extractSelected(ctx context.Context, actor *identity.Principal, 
 		}
 		previous = n
 		selected = append(selected, lines[n-1])
-		evidence = append(evidence, object{"number": len(selected), "text": lines[n-1]})
+	}
+	return p.suggestResume(ctx, actor, selected, "fileId")
+}
+func (p Plugin) suggestResume(ctx context.Context, actor *identity.Principal, selected []string, field string) (c.Output, error) {
+	evidence := make([]object, len(selected))
+	for i, line := range selected {
+		evidence[i] = object{"number": i + 1, "text": line}
 	}
 	prompt := "Copy only verbatim substrings of the selected text in the original language, including dates exactly as written. Cite the 1-based line numbers that contain all copied values. Omit unknown fields. Create a separate item for each education, job and qualification. Use personal only for the candidate. Never include redacted text or infer graduation or a degree."
 	response, err := p.generateModel(ctx, actor, "extract", prompt, object{"lines": evidence}, extractionSchema())
 	if err != nil {
 		return c.Output{}, err
 	}
-	return decodeResume(response, selected)
+	return decodeResume(response, selected, field)
 }
 func (p Plugin) review(ctx context.Context, in c.Input) (c.Output, error) {
 	actor, r, err := p.aiUser(ctx, in, reviewName)
@@ -301,12 +331,9 @@ func (p Plugin) review(ctx context.Context, in c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	evidence := object{"locale": in["locale"], "issues": reviewIssues(r.profile, materials, day), "educationCount": len(array(r.profile, "education")), "experienceCount": len(array(r.profile, "experience"))}
-	for _, key := range []string{"job", "employment", "plannedDate", "probation", "category"} {
-		evidence[key] = str(r.profile, key)
-	}
+	evidence := reviewEvidence(r.profile, materials, day, str(in, "locale"))
 	format := c.Object(fields{"summary": c.Str(1, 500), "reminders": many(c.Str(1, 300))}, "summary", "reminders")
-	prompt := "In the requested locale, write a short factual assignment summary for HR to review before approval. Separately list data checks grounded only in the provided issues. Describe optional missing data as optional. Do not claim any approval, eligibility or verification."
+	prompt := "Use the requested locale. In summary, describe only the proposed assignment for the approval form. In reminders, explain the supplied data issues to HR, distinguishing missing required fields from optional emergency contacts and supporting documents. Flag reported reversed or overlapping dates and expired certificates for human review. Row indices are zero-based. Return no reminders if there are no issues. Never infer missing facts or claim approval, eligibility, authenticity or verification."
 	response, err := p.generateModel(ctx, actor, "review", prompt, evidence, format)
 	if err != nil {
 		return c.Output{}, err
@@ -316,4 +343,14 @@ func (p Plugin) review(ctx context.Context, in c.Input) (c.Output, error) {
 		return c.Output{}, c.Invalid("hrModelEvidence", "id", "")
 	}
 	return c.Output{Data: result}, nil
+}
+
+// A submitted profile may include identity documents and family details. The
+// model receives the findings, counts and proposed assignment only.
+func reviewEvidence(profile object, materials []string, day, locale string) object {
+	evidence := object{"locale": locale, "issues": reviewIssues(profile, materials, day), "educationCount": len(array(profile, "education")), "experienceCount": len(array(profile, "experience"))}
+	for _, key := range []string{"job", "employment", "plannedDate", "probation", "category"} {
+		evidence[key] = str(profile, key)
+	}
+	return evidence
 }

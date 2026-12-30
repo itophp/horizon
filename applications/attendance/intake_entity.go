@@ -30,7 +30,7 @@ func intakeEntities() []c.Entity {
 			c.Attribute{Name: "committedAt", Kind: c.AttributeSystem, Type: c.TypeTimestamp, Nullable: true}),
 		Relations:   []c.Relation{rel("organization", "organization", "organization_id"), rel("author", "account", "created_by"), {Name: "operator", Target: "account", Via: "committed_by", Kind: "one"}},
 		States:      []c.State{{Name: "preview"}, {Name: "committed", Terminal: true}},
-		Transitions: []c.Transition{{To: "preview", Capability: devicePreviewName}, {From: []string{"preview"}, To: "committed", Capability: deviceCommitName}, {To: "committed", Capability: wecomRecordName}}}
+		Transitions: []c.Transition{{To: "preview", Capability: devicePreviewName}, {From: []string{"preview"}, To: "committed", Capability: deviceCommitName}, {To: "committed", Capability: wecomRecordName}, {To: "committed", Capability: hrmRecordName}}}
 	punch := c.Entity{Name: punchEntity, Domain: "attendance", Table: "attendance_punches", Key: "id", Description: "A source observation without an attendance or payroll decision.",
 		Attributes: append(shared, ref("employeeId"), biz("punchedAt", c.TypeTimestamp), c.Attribute{Name: "direction", Kind: c.AttributeBusiness, Type: c.TypeEnum, Required: true, Enum: []string{"in", "out", "unknown"}},
 			sys("sourceKey", c.TypeString), ref("batchId"), sys("lineNo", c.TypeInteger), biz("deviceId", c.TypeString),

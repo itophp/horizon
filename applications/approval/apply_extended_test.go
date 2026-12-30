@@ -7,6 +7,34 @@ import (
 	"time"
 )
 
+func TestPhoneAndAttendanceDisplayFields(t *testing.T) {
+	type obj = map[string]any
+	const phone = "+86 (010) 0012-3456"
+	fields := []applyField{{Key: "phone", Type: "phone"}, {Key: "punch", Type: "punch"}, {Key: "shift", Type: "shift"}}
+	enc := applyEncoding{ids: map[string]string{"phone": "Text-1", "punch": "Textarea-1", "shift": "Textarea-2"}}
+	values := obj{"phone": phone, "punch": obj{"time": "2026-12-20T00:05", "direction": "in"}, "shift": obj{"date": "2026-12-20", "from": "早班", "to": "晚班", "reason": "换班"}}
+	contents, err := enc.encode(fields, values, "", "values")
+	if err != nil || len(contents) != 3 || contents[0].Kind != "phone" || contents[0].Text != phone || contents[1].Punch.Time != "2026-12-20T00:05" || contents[2].Shift.To != "晚班" {
+		t.Fatalf("lost structured fields %v %v", contents, err)
+	}
+	partial := obj{"shift": obj{"date": "2026-12-20"}, "punch": obj{"direction": "out"}}
+	if _, err = enc.encode(fields, partial, "", "values"); err != nil {
+		t.Fatal(err)
+	}
+	enc.complete = true
+	for _, invalid := range []obj{
+		partial, {"shift": obj{"date": "2026-12-20", "from": "白班"}},
+		{"punch": obj{"time": "2026-02-29T08:22", "direction": "in"}},
+		{"punch": obj{"time": "2026-12-20T08:22", "direction": "late"}},
+		{"shift": obj{"date": "2026-12-20", "from": "A", "to": "B", "control": "Text"}},
+		{"phone": "123\n456"}, {"phone": 123}, {"phone": "++"}, {"phone": "abc"},
+	} {
+		if _, err := enc.encode(fields, invalid, "", "values"); c.Code(err) != "invalid" {
+			t.Fatalf("invalid form accepted %v", invalid)
+		}
+	}
+}
+
 func TestPeriodValidation(t *testing.T) {
 	type obj = map[string]any
 	enc := applyEncoding{ids: map[string]string{"x": "Vacation-1"}, complete: true, zone: time.FixedZone("UTC+8", 8*3600)}

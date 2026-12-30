@@ -20,6 +20,7 @@ type applyField struct {
 	Options                          []option
 	RequiredWhen                     *routing.Rule `json:"requiredWhen,omitempty"`
 	Key, Type, Label, CalcRole, Unit string
+	Expression                       string
 	Multiple                         bool
 	Required                         bool
 	Children                         []applyField
@@ -42,6 +43,7 @@ type applyEncoding struct {
 	zone                 *time.Location
 	complete, simulation bool
 	files                []applyFile
+	computed             map[string]any
 	amount               big.Rat
 }
 
@@ -76,6 +78,11 @@ func (e *applyEncoding) total() string {
 }
 
 func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefix, path string) ([]port.Content, error) {
+	e.computed = make(map[string]any)
+	return e.encodeFields(fields, values, prefix, path, e.computed)
+}
+
+func (e *applyEncoding) encodeFields(fields []applyField, values map[string]any, prefix, path string, computed map[string]any) ([]port.Content, error) {
 	allowed := map[string]bool{}
 	for _, f := range fields {
 		allowed[f.Key] = true
@@ -84,6 +91,9 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 		if !allowed[key] && !(prefix != "" && key == "rowId") {
 			return nil, c.Invalid("contractMismatch", path, "")
 		}
+	}
+	if err := calculateFormulas(fields, values, computed, path, e.simulation); err != nil {
+		return nil, err
 	}
 	var quantity, price *big.Rat
 	result := make([]port.Content, 0, len(fields))
@@ -94,7 +104,15 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 		if id == "" {
 			return nil, c.Problem("conflict")
 		}
-		if f.Type == "tips" || (e.simulation && (f.Type == "formula" || f.Type == "shift" || f.Type == "punch")) {
+		if f.Type == "formula" {
+			raw, present = computed[f.Key]
+			// Only the server-loaded copy used for preview/claim gets results.
+			// Editable drafts never store client-supplied or stale computed cells.
+			if e.complete && present {
+				values[f.Key] = raw
+			}
+		}
+		if f.Type == "tips" {
 			if present && raw != nil {
 				return nil, c.Invalid("contractMismatch", field, "")
 			}
@@ -153,7 +171,7 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 				item.Choices = append(item.Choices, key)
 			}
 
-		case "text", "textarea":
+		case "text", "textarea", "formula":
 			if raw != nil {
 				value, ok := raw.(string)
 				if !ok {
@@ -206,7 +224,7 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 				}
 				layout := time.DateOnly
 				if f.Type == "datetime" {
-					layout = "2006-01-02T15:04"
+					layout = routing.DateTimeLayout
 				}
 				dt, err := time.ParseInLocation(layout, s, e.zone)
 				if err != nil {
@@ -232,7 +250,7 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 					e.files = append(e.files, applyFile{Image: f.Type == "image", ID: int64(n), Path: fmt.Sprintf("%s[%d]", field, i), FieldKey: prefix + f.Key, Label: f.Label, Dest: &item.Files[i]})
 				}
 			}
-		case "member", "department", "related", "location", "duration", "vacation", "business_trip", "out", "overtime", "bank":
+		case "member", "department", "related", "location", "duration", "vacation", "business_trip", "out", "overtime", "bank", "phone", "punch", "shift":
 			if raw != nil {
 				if err := e.extended(&item, f, raw, field); err != nil {
 					return nil, err
@@ -261,11 +279,17 @@ func (e *applyEncoding) encode(fields []applyField, values map[string]any, prefi
 					return nil, invalid()
 				}
 				seen[rowID] = true
-				cells, err := e.encode(f.Children, row, f.Key+".", fmt.Sprintf("%s[%d]", field, i))
+				rowComputed := make(map[string]any)
+				cells, err := e.encodeFields(f.Children, row, f.Key+".", fmt.Sprintf("%s[%d]", field, i), rowComputed)
 				if err != nil {
 					return nil, err
 				}
 				item.Rows = append(item.Rows, cells)
+				if len(rowComputed) != 0 {
+					rowComputed["rowId"] = rowID
+					rows, _ := computed[f.Key].([]any)
+					computed[f.Key] = append(rows, rowComputed)
+				}
 			}
 		default:
 			return nil, invalid()

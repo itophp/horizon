@@ -1,0 +1,57 @@
+/* The detail page has one tab set. Share its first row with the breadcrumb
+   while keeping the original Runtime tab list, panels and permission checks. */
+.protocol-page:has(
+  > [data-layout-id="project.detail-root-page-grid"]
+    [data-layout-id="project-detail-tabs"]
+    > .protocol-layout-tabs
+    > .overview-tabs
+) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+
+  & > :not(.admin-page-heading),
+  & [data-layout-id="project-detail-content"] {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  & > .admin-page-heading {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  & [data-layout-id="project.detail-root-page-grid"],
+  & [data-layout-id="project.detail-root"],
+  & [data-layout-id="project-detail-tabs"],
+  & [data-layout-id="project-detail-tabs"] > .protocol-layout-tabs {
+    display: contents;
+  }
+
+  &
+    [data-layout-id="project-detail-tabs"]
+    > .protocol-layout-tabs
+    > .overview-tabs {
+    margin-inline-start: auto;
+    justify-content: flex-end;
+    &
+      > :is(
+        [data-tab-id="plans"],
+        [data-tab-id="tasks"],
+        [data-tab-id="scope"]
+      ) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 500px) {
+    &
+      [data-layout-id="project-detail-tabs"]
+      > .protocol-layout-tabs
+      > .overview-tabs
+      > button {
+      padding-inline: 4px;
+    }
+  }
+}

@@ -4,16 +4,40 @@ import { FlaskConical, Play } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Reference } from "./references";
-import { ApplicationFields, type Values } from "./application-fields";
+import { ApplicationFields, rowsOf, type Values } from "./application-fields";
 import { ActionError, useActions, type RuntimeProps } from "./runtime-actions";
 import { ConditionSummary } from "./conditions";
 import type { Design } from "./design";
 const result = z.object({
+  computedValues: z.record(z.string(), z.unknown()).optional(),
   branchId: z.string(),
   indices: z.array(z.number()),
   requiredKeys: z.array(z.string()),
   missing: z.array(z.string()),
 });
+
+// A designer can remove an input or turn it into a formula while testing.
+// Keep the current input fields only, including each row's stable identity.
+function sampleValues(fields: Design["fields"], samples: Values): Values {
+  const values: Values = {};
+  for (const field of fields) {
+    if (
+      field.type === "formula" ||
+      field.type === "tips" ||
+      !Object.hasOwn(samples, field.key)
+    )
+      continue;
+    const value = samples[field.key];
+    values[field.key] =
+      field.type === "table"
+        ? rowsOf(value).map((row) => ({
+            rowId: row.rowId,
+            ...sampleValues(field.children, row),
+          }))
+        : value;
+  }
+  return values;
+}
 
 export function Simulation({
   design,
@@ -28,7 +52,8 @@ export function Simulation({
   const [open, setOpen] = useState(false);
   const [applicantId, setApplicant] = useState(0);
   const [departmentId, setDepartment] = useState(0);
-  const [values, setValues] = useState<Values>({});
+  const [samples, setValues] = useState<Values>({});
+  const values = sampleValues(design.fields, samples);
   const [answer, setAnswer] = useState<{
     key: string;
     data: z.infer<typeof result>;
@@ -79,6 +104,7 @@ export function Simulation({
               data?.requiredKeys.includes(f.key) ? { ...f, required: true } : f,
             )}
             values={values}
+            computedValues={data?.computedValues}
             names={{}}
             change={setValues}
           />

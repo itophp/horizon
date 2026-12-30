@@ -19,6 +19,11 @@ const canvas = vi.hoisted(() => ({
   handlers: new Map<string, (args: { edge: { id: string } }) => void>(),
   metadata: [] as Record<string, unknown>[],
   attr: vi.fn(),
+  vertices: new Map<string, { x: number; y: number }[]>(),
+  containsRect: vi.fn(),
+  centerCell: vi.fn(),
+  zoomToFit: vi.fn(),
+  setData: vi.fn(),
   layoutOptions: [] as Record<string, unknown>[],
 }));
 
@@ -36,9 +41,26 @@ vi.mock("@antv/x6", () => ({
       canvas.metadata.push(edge);
     }
     getCellById(id: string) {
-      return canvas.edges.includes(id)
-        ? { isNode: () => false, isEdge: () => true, attr: canvas.attr }
-        : null;
+      if (canvas.edges.includes(id)) {
+        return {
+          isNode: () => false,
+          isEdge: () => true,
+          attr: canvas.attr,
+          setVertices: (points: { x: number; y: number }[]) =>
+            canvas.vertices.set(id, points),
+        };
+      }
+      if (canvas.nodes.includes(id)) {
+        return {
+          id,
+          isNode: () => true,
+          isEdge: () => false,
+          position() {},
+          getBBox: () => ({ id }),
+          setData: (data: unknown) => canvas.setData(id, data),
+        };
+      }
+      return null;
     }
     on(event: string, handler: (args: { edge: { id: string } }) => void) {
       canvas.handlers.set(event, handler);
@@ -46,9 +68,21 @@ vi.mock("@antv/x6", () => ({
     off(event: string) {
       canvas.handlers.delete(event);
     }
-    zoomToFit() {}
+    zoomToFit = canvas.zoomToFit;
+    centerCell = canvas.centerCell;
+    getGraphArea() {
+      return { containsRect: canvas.containsRect };
+    }
+    getContentArea() {
+      return {
+        getTopCenter: () => ({ x: 0, y: 0 }),
+        getLeftMiddle: () => ({ x: 0, y: 0 }),
+      };
+    }
+    positionPoint() {}
     positionContent() {}
     dispose() {
+      canvas.handlers.clear();
       canvas.disposed += 1;
     }
   },
@@ -56,15 +90,17 @@ vi.mock("@antv/x6", () => ({
 
 vi.mock("@antv/x6-react-shape", () => ({ register: () => {} }));
 
-vi.mock("@antv/layout", () => ({
-  DagreLayout: class {
-    constructor(options: Record<string, unknown>) {
-      canvas.layoutOptions.push(options);
-    }
-    async execute() {}
-    forEachNode() {}
-  },
-}));
+vi.mock("@antv/layout", async (importOriginal) => {
+  const { DagreLayout } = await importOriginal<typeof import("@antv/layout")>();
+  return {
+    DagreLayout: class extends DagreLayout {
+      constructor(options: ConstructorParameters<typeof DagreLayout>[0]) {
+        super(options);
+        canvas.layoutOptions.push({ ...options });
+      }
+    },
+  };
+});
 
 const diagram: Diagram = {
   name: "demo",
@@ -124,6 +160,11 @@ beforeEach(async () => {
   canvas.handlers.clear();
   canvas.metadata = [];
   canvas.attr.mockClear();
+  canvas.vertices.clear();
+  canvas.containsRect.mockReset().mockReturnValue(false);
+  canvas.centerCell.mockClear();
+  canvas.zoomToFit.mockClear();
+  canvas.setData.mockClear();
   canvas.layoutOptions = [];
 });
 
@@ -210,6 +251,130 @@ it("keeps a declared-only node distinct", () => {
     i18n.getFixedT("en", "orchestration"),
   );
   expect(nodes.find((node) => node.id === "create")?.data.compiled).toBe(false);
+});
+
+it.each(["TB", "LR"] as const)(
+  "separates projected branches and loops with their own labels and insert targets in %s",
+  async (direction) => {
+    const onAdd = vi.fn();
+    const projected: Diagram = {
+      ...diagram,
+      nodes: diagram.nodes.slice(2, 4),
+      edges: [
+        { ...diagram.edges[3], display: { id: "a", label: "amount < 10" } },
+        { ...diagram.edges[3], display: { id: "b", label: "not signed" } },
+        { ...diagram.edges[3], to: "review", display: { id: "c", label: "" } },
+      ],
+    };
+    show(
+      <WorkflowGraph diagram={projected} direction={direction} onAdd={onAdd} />,
+    );
+    expect(canvas.edges).toEqual(["a", "b", "c"]);
+    expect(canvas.metadata).toMatchObject([
+      {
+        labels: [
+          {
+            attrs: {
+              label: { text: "amount < 10", textWrap: { ellipsis: true } },
+            },
+          },
+        ],
+      },
+      { labels: [{ attrs: { label: { text: "not signed" } } }] },
+      { labels: [] },
+    ]);
+    await waitFor(() => expect(canvas.vertices.size).toBe(3));
+    const axis = direction === "TB" ? "x" : "y";
+    expect(canvas.vertices.get("a")![0][axis]).not.toBe(
+      canvas.vertices.get("b")![0][axis],
+    );
+    expect(canvas.vertices.get("c")!.length).toBeGreaterThan(1);
+    for (const id of canvas.edges) {
+      const addTools = vi.fn();
+      const edge = { id, addTools };
+      canvas.handlers.get("edge:mouseenter")?.({ edge });
+      addTools.mock.calls[0][0].args.onClick();
+      expect(onAdd).toHaveBeenLastCalledWith({ kind: "insert", edgeId: id });
+    }
+  },
+);
+
+it("reveals only offscreen selections after layout, selection and direction changes", async () => {
+  const graph = (selected: string, revealSelection = true) => (
+    <I18nextProvider i18n={i18n}>
+      <WorkflowGraph
+        diagram={diagram}
+        selected={selected}
+        revealSelection={revealSelection}
+      />
+    </I18nextProvider>
+  );
+  const view = render(graph("create"));
+  await waitFor(() => expect(canvas.centerCell).toHaveBeenCalledTimes(1));
+  expect(canvas.centerCell).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "create" }),
+  );
+  canvas.containsRect.mockReturnValueOnce(true);
+  view.rerender(graph("review"));
+  expect(canvas.containsRect).toHaveBeenLastCalledWith({ id: "review" });
+  expect(canvas.centerCell).toHaveBeenCalledTimes(1);
+  view.rerender(graph("reject"));
+  expect(canvas.centerCell).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "reject" }),
+  );
+  expect(canvas.zoomToFit).toHaveBeenCalledTimes(1);
+  expect(canvas.disposed).toBe(0);
+  await userEvent
+    .setup()
+    .click(view.getByRole("button", { name: "Horizontal" }));
+  await waitFor(() => expect(canvas.centerCell).toHaveBeenCalledTimes(3));
+  expect(canvas.centerCell).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "reject" }),
+  );
+  view.rerender(graph("create", false));
+  expect(canvas.centerCell).toHaveBeenCalledTimes(3);
+});
+
+it("restores selection and handlers after toggling edit and insertion modes", () => {
+  const onSelectEdge = vi.fn();
+  const onAdd = vi.fn();
+  const selectedEdge = connectionId(diagram.edges[3]);
+  const done: string[] = [];
+  const graph = (editable: boolean, insertOnly: boolean) => (
+    <I18nextProvider i18n={i18n}>
+      <WorkflowGraph
+        diagram={diagram}
+        selected="review"
+        done={done}
+        selectedEdge={selectedEdge}
+        onSelectEdge={onSelectEdge}
+        onAdd={editable ? onAdd : undefined}
+        insertOnly={insertOnly}
+      />
+    </I18nextProvider>
+  );
+  const view = render(graph(false, false));
+  for (const [editable, insertOnly] of [
+    [true, false],
+    [true, true],
+    [false, true],
+  ]) {
+    canvas.attr.mockClear();
+    canvas.setData.mockClear();
+    onSelectEdge.mockClear();
+    view.rerender(graph(editable, insertOnly));
+    expect(canvas.handlers.has("edge:mouseenter")).toBe(editable);
+    expect(canvas.setData).toHaveBeenCalledWith(
+      "review",
+      expect.objectContaining({ selected: true }),
+    );
+    expect(canvas.attr).toHaveBeenCalledWith(
+      "line",
+      expect.objectContaining({ strokeWidth: 3 }),
+    );
+    canvas.handlers.get("edge:click")?.({ edge: { id: selectedEdge } });
+    expect(onSelectEdge).toHaveBeenCalledWith(selectedEdge);
+  }
 });
 
 it("mounts a read-only canvas with the projected cells", () => {

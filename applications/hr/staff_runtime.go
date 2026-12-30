@@ -19,6 +19,44 @@ func assignmentSection() object {
 	}}
 }
 
+func addStaffCompletion(app *ar.ApplicationV3) {
+	for _, page := range app.Pages {
+		if page.ID == staffPage {
+			panel, _ := ar.FindAIComponent(page.Root, lifecycleKind)
+			panel.Events = append(panel.Events, action("complete", completeEmployeeName, true, "id", "revision", "actualDate", "assignment"))
+		}
+		if app.Version == "1.4.2" {
+			continue
+		}
+		// Empty employment dates must not use the login timestamp placeholder.
+		if table, _ := ar.FindAIComponent(page.Root, "roster-table"); table != nil {
+			for _, field := range table.Props["columns"].([]object) {
+				switch field["name"] {
+				case "job", "actualDate", "probationDue":
+					field["display"], field["emptyKey"] = "fallback", "hr:roster.empty"
+				}
+			}
+		}
+		if page.ID == staffPage {
+			history, _ := ar.FindAIComponent(page.Root, "employment-history")
+			for _, field := range history.Props["columns"].([]object) {
+				if field["name"] == "effectiveDate" {
+					field["display"] = "fallback"
+				}
+			}
+			summary, _ := ar.FindAIComponent(page.Root, "current-assignment")
+			for _, section := range summary.Props["sections"].([]object) {
+				for _, field := range section["fields"].([]object) {
+					switch field["name"] {
+					case "job", "employment", "actualDate":
+						field["emptyKey"] = "hr:roster.empty"
+					}
+				}
+			}
+		}
+	}
+}
+
 func addStaffPages(app *ar.ApplicationV3) {
 	app.Providers = append(app.Providers,
 		ar.Provider{ID: staffPage, Capability: ar.Ref(staffGetName), KeyField: "id", Pagination: "none", Input: []ar.Mapping{ar.Bind("id", "route.id")}},

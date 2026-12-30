@@ -16,8 +16,10 @@ import (
 	"horizon/foundation/system/governance"
 	"maps"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 type journeyProvider struct {
@@ -54,6 +56,9 @@ func (p *journeyProvider) Submit(_ context.Context, s channel.Submission) (strin
 	p.submits++
 	if p.loseReceipt {
 		return "", context.DeadlineExceeded
+	}
+	if len(s.Summaries) == 1 && len(s.Summaries[0]) == 1 && s.Summaries[0][0].Text == "Mapped fields" {
+		return "00892", nil
 	}
 	if len(s.Nodes) == 1 && s.Nodes[0].Mode == "all" && len(s.Nodes[0].AccountIDs) == 3 {
 		return "00972", nil
@@ -459,6 +464,102 @@ func TestApprovalJourney(t *testing.T) {
 		other := write("draft.save", "invalid-reference", obj{"templateCode": "travel", "version": 1, "values": values})
 		if _, err := h.callWith(t, h.root, "approval.instance.preview", obj{"draftId": other["draftId"], "departmentId": a.ID, "expectedRevision": 1, "requestId": "foreign"}, "foreign", c.OriginHumanUI); err == nil {
 			t.Fatal("accepted unrelated approval")
+		}
+	})
+
+	t.Run("typed values and computed text through the gateway", func(t *testing.T) {
+		branch := obj{"id": "later", "when": obj{"organizationId": a.OrganizationID, "departmentId": a.ID},
+			"condition": condition(obj{"source": "field", "field": "when", "op": "gt", "values": []any{"2026-01-02T08:03"}}),
+			"nodes":     []any{obj{"selector": "account", "mode": "single", "accountId": first.id}}, "cc": []any{}}
+		fields := func(prefix, result string) []any {
+			field := func(key, kind string) obj {
+				return obj{"type": kind, "key": key, "label": prefix + key, "required": true}
+			}
+			formula := field(result, "formula")
+			formula["expression"] = "[rate]*[qty]"
+			return []any{field("punch", "punch"), field("shift", "shift"), field("phone", "phone"), field("when", "datetime"),
+				field("rate", "money"), field("qty", "number"), formula}
+		}
+		children := fields("Item ", "subtotal")
+		table := obj{"type": "table", "key": "lines", "label": "Lines", "required": true, "children": children}
+		form := obj{"title": "Mapped fields", "templateCode": "mapped", "organizationIds": []any{a.OrganizationID},
+			"fields": append(fields("", "total"), table), "branches": []any{branch}}
+		row := obj{"rowId": "r1", "rate": "2", "qty": "3", "phone": "010-00000000", "when": "2026-01-02T18:37",
+			"punch": obj{"time": "2026-01-02T18:37", "direction": "out"},
+			"shift": obj{"date": "2026-01-06", "from": "晚班", "to": "早班"}}
+		values := obj{"rate": "6.2", "qty": "2", "phone": "+86 13800000000", "when": "2026-01-02T08:04",
+			"punch": obj{"time": "2026-01-02T08:04", "direction": "in", "reason": "忘记打卡"},
+			"shift": obj{"date": "2026-01-05", "from": "早班", "to": "晚班", "reason": "临时调整"}, "lines": []any{row}}
+		created, submitted := remote.creates, remote.submits
+		// A row formula cannot read a parent field, even if it is numeric.
+		children[6].(obj)["expression"] = "[total]"
+		invalid := obj{"design": form, "requestId": "mapped-invalid-formula"}
+		if r, err := h.callWith(t, h.root, "approval.template.publish", invalid, "mapped-invalid-formula", c.OriginHumanUI); c.Code(err) != "invalid" || r == nil || r.Issue == nil || r.Issue.Reason != "approvalFormula" || remote.creates != created {
+			t.Fatalf("cross-scope formula reached publication: %v %+v", err, r)
+		}
+		children[6].(obj)["expression"] = "[rate]/[qty]"
+		computed := obj{"total": "12.4", "lines": []any{obj{"rowId": "r1", "subtotal": "0.67"}}}
+		trial := read("template.simulate", obj{"design": form, "departmentId": a.ID, "applicantId": h.root.id, "values": values})
+		if trial["branchId"] != "later" || len(trial["missing"].([]any)) != 0 || !reflect.DeepEqual(trial["computedValues"], computed) || remote.creates != created {
+			t.Fatalf("incorrect simulated route or formula values: %+v", trial)
+		}
+		pub := write("template.publish", "mapped-publish", obj{"design": form})
+		if pub["targets"].([]any)[0].(obj)["status"] != "active" || remote.creates != created+1 {
+			t.Fatalf("mapped template was not activated: %+v", pub)
+		}
+		evaluated := read("draft.evaluate", obj{"templateCode": "mapped", "version": 1, "departmentId": a.ID, "values": values})
+		if !reflect.DeepEqual(evaluated["computedValues"], computed) || len(evaluated["routeNodes"].([]any)) != 1 {
+			t.Fatalf("evaluation disagrees with simulation: %+v", evaluated)
+		}
+		for _, key := range []string{"total", "subtotal"} {
+			forged := maps.Clone(values)
+			path := "values.total"
+			if key == "subtotal" {
+				line := maps.Clone(row)
+				line[key] = "99"
+				forged["lines"] = []any{line}
+				path = "values.lines[0].subtotal"
+			} else {
+				forged[key] = "99"
+			}
+			requestID := "mapped-forged-" + key
+			req := obj{"templateCode": "mapped", "version": 1, "values": forged, "requestId": requestID}
+			if r, err := h.callWith(t, h.root, "approval.draft.save", req, requestID, c.OriginHumanUI); c.Code(err) != "invalid" || r == nil || r.Issue == nil || r.Issue.Reason != "contractMismatch" || r.Issue.Field != path {
+				t.Fatalf("forged %s not rejected at the affected field: %v %+v", key, err, r)
+			}
+		}
+		saved := write("draft.save", "mapped-save", obj{"templateCode": "mapped", "version": 1, "values": values})
+		preview := write("instance.preview", "mapped-preview", obj{"draftId": saved["draftId"], "expectedRevision": 1, "departmentId": a.ID})
+		opened := read("draft.get", obj{"draftId": saved["draftId"]})
+		if preview["branchId"] != "later" || !reflect.DeepEqual(opened["values"], values) || remote.submits != submitted {
+			t.Fatal("preview changed the editable draft, route or channel")
+		}
+		receipt := write("instance.submit", "mapped-submit", obj{"draftId": saved["draftId"], "expectedRevision": 1, "previewId": preview["previewId"]})
+		if receipt["submissionStatus"] != "accepted" || remote.submits != submitted+1 || len(remote.sent.Contents) != 8 {
+			t.Fatalf("mapped submission not accepted exactly once: %+v", receipt)
+		}
+		check := func(cells []channel.Content, punch, shift, phone, total string, hour, minute int) {
+			t.Helper()
+			stamp := time.Date(2026, 1, 2, hour, minute, 0, 0, cfg.Timezone()).Unix()
+			if len(cells) != 7 || cells[0].Control != "Textarea" || cells[0].Value.Text != punch || cells[1].Control != "Textarea" || cells[1].Value.Text != shift ||
+				cells[2].Control != "Text" || cells[2].Value.Text != phone || cells[3].Control != "Date" || cells[3].Value.Date == nil ||
+				cells[3].Value.Date.Type != "hour" || cells[3].Value.Date.Timestamp != fmt.Sprint(stamp) || cells[4].Control != "Money" || cells[5].Control != "Number" ||
+				cells[6].Control != "Text" || cells[6].Value.Text != total {
+				t.Fatal("channel payload changed a typed field or lost minute precision")
+			}
+		}
+		check(remote.sent.Contents[:7], "补卡时间：2026-01-02 08:04\n打卡方向：上班\n补卡原因：忘记打卡", "调班日期：2026-01-05\n原班次：早班\n新班次：晚班\n调班原因：临时调整", "+86 13800000000", "12.4", 8, 4)
+		lines := remote.sent.Contents[7]
+		if lines.Control != "Table" || len(lines.Value.Rows) != 1 {
+			t.Fatal("channel lost the detail row")
+		}
+		check(lines.Value.Rows[0].List, "补卡时间：2026-01-02 18:37\n打卡方向：下班", "调班日期：2026-01-06\n原班次：晚班\n新班次：早班", "010-00000000", "0.67", 18, 37)
+		want, wantRow := maps.Clone(values), maps.Clone(row)
+		wantRow["subtotal"] = "0.67"
+		want["total"], want["lines"] = "12.4", []any{wantRow}
+		detail := read("instance.get", obj{"instanceId": receipt["instanceId"]})
+		if !reflect.DeepEqual(detail["values"], want) {
+			t.Fatal("owner detail did not preserve structured inputs and computed results")
 		}
 	})
 

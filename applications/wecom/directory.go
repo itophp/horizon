@@ -35,6 +35,40 @@ func (p Plugin) WriterForTenant(ctx context.Context, db dbgen.DBTX, tenant strin
 	return writer, nil
 }
 
+// The address book sync credential can edit members but cannot be assumed
+// to read their names. Verify the member using the application credential.
+type memberRemoval struct {
+	reader, writer *channel.Connection
+}
+
+func (m memberRemoval) CorpKey() string { return m.writer.CorpKey() }
+func (m memberRemoval) Lookup(ctx context.Context, id string) (port.Member, bool, error) {
+	member, found, err := m.reader.Lookup(ctx, id)
+	var api *channel.APIError
+	if errors.As(err, &api) {
+		return port.Member{}, false, &port.MemberDeleteError{Code: api.Code, TokenRequest: api.TokenRequest}
+	}
+	return member, found, err
+}
+func (m memberRemoval) DeleteMember(ctx context.Context, id string) error {
+	return m.writer.DeleteMember(ctx, id)
+}
+
+func (p Plugin) RemovalForTenant(ctx context.Context, db dbgen.DBTX, tenant string) (port.MemberRemover, error) {
+	if err := directoryEnabled(ctx, db, tenant); err != nil {
+		return nil, err
+	}
+	cfg, err := p.Store.Resolve(ctx, db, tenant)
+	if err != nil {
+		return nil, c.Problem("unavailable")
+	}
+	writer, err := p.Store.ResolveWriter(ctx, db, tenant)
+	if err != nil || cfg.Directory().Key() != writer.Key() {
+		return nil, c.Problem("unavailable")
+	}
+	return memberRemoval{reader: cfg.Directory(), writer: writer}, nil
+}
+
 func directoryEnabled(ctx context.Context, db dbgen.DBTX, tenant string) error {
 	rows, err := dbgen.New(db).RuntimeScopeStamp(ctx, tenant)
 	if err != nil {

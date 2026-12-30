@@ -1,6 +1,8 @@
 package approval
 
 import (
+	"strings"
+
 	"horizon/applications/approval/port"
 	"horizon/applications/wecom/channel"
 	c "horizon/foundation/kernel/capability/contracts"
@@ -32,7 +34,33 @@ func (m mappedContacts) resolve(fields []port.Content) error {
 	return nil
 }
 
+// Punch corrections and shift changes are displayed on ordinary approval
+// forms. Their structured values stay in the local submission snapshot.
+func attendanceText(f port.Content) string {
+	var lines []string
+	add := func(label, value string) {
+		if strings.TrimSpace(value) != "" {
+			lines = append(lines, label+"："+value)
+		}
+	}
+	if p := f.Punch; p != nil {
+		add("补卡时间", strings.Replace(p.Time, "T", " ", 1))
+		add("打卡方向", map[string]string{"in": "上班", "out": "下班"}[p.Direction])
+		add("补卡原因", p.Reason)
+	}
+	if s := f.Shift; s != nil {
+		add("调班日期", s.Date)
+		add("原班次", s.From)
+		add("新班次", s.To)
+		add("调班原因", s.Reason)
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (m mappedContacts) extended(f port.Content, v *channel.Value) {
+	if f.Punch != nil || f.Shift != nil {
+		v.Text = attendanceText(f)
+	}
 	for _, ref := range f.Contacts {
 		if f.Kind == "member" {
 			v.Members = append(v.Members, channel.Member{UserID: m.members[ref.ID], Name: ref.Name})

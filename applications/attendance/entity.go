@@ -36,7 +36,7 @@ func entities() []c.Entity {
 	reason.Sensitive = true
 	revision := sys("revision", c.TypeInteger)
 	rule := entity(ruleEntity, "attendance_rules", "Effective versions of monthly and hourly attendance rules.", pay, biz("effectiveDate", c.TypeDate), biz("splitTime", c.TypeString), biz("description", c.TypeString))
-	holiday := entity(holidayEntity, "attendance_holidays", "Company calendar including cancelled and partial holidays.", day, period("period"), biz("label", c.TypeString), revision)
+	holiday := entity(holidayEntity, "attendance_holidays", "Company calendar including make-up workdays, cancelled and partial holidays.", day, enum("period", "am", "pm", "full", "none", "makeup"), biz("label", c.TypeString), revision)
 	coverage := entity(coverageEntity, "attendance_coverage", "Operator attestation of complete source coverage for one local day.", day, reason)
 	recognition := entity(recognitionEntity, "attendance_recognitions", "Daily determination based on a specific revision of attendance evidence.", ref("employeeId"), day, revision, sys("basis", c.TypeString), pay, period("attendance"), period("holidayWork"), biz("minutes", c.TypeInteger), biz("holidayMinutes", c.TypeInteger), reason)
 	recognition.Relations = append(recognition.Relations, c.Relation{Name: "employee", Kind: "one", Target: "hr_employee", Via: "employee_id", Required: true})
@@ -51,6 +51,25 @@ func entities() []c.Entity {
 	settlement.States = []c.State{{Name: "calculated"}, {Name: "closed", Terminal: true}}
 	settlement.Transitions = []c.Transition{{To: "calculated", Capability: "attendance.period.calculate"}, {From: []string{"calculated"}, To: "closed", Capability: "attendance.period.close"}}
 	result := []c.Entity{rule, holiday, coverage, recognition, settlement}
+	details := func(name string) c.Attribute {
+		a := biz(name, c.TypeJSON)
+		a.Shape = "object"
+		a.Sensitive = true
+		return a
+	}
+	policy := entity(policyEntity, "attendance_policies", "Versioned working time policy with an effective employee or organization scope.", pay, biz("effectiveDate", c.TypeDate), biz("scopeKey", c.TypeString), biz("disabled", c.TypeBoolean), details("config"))
+	result = append(result, policy)
+	employeeRecord := func(name, table, desc string, attrs ...c.Attribute) c.Entity {
+		v := entity(name, table, desc, append([]c.Attribute{ref("employeeId")}, attrs...)...)
+		v.Relations = append(v.Relations, c.Relation{Name: "employee", Kind: "one", Target: "hr_employee", Via: "employee_id", Required: true})
+		return v
+	}
+	reply := biz("reply", c.TypeString)
+	reply.Sensitive = true
+	result = append(result, employeeRecord(confirmationEntity, "attendance_confirmations", "Employee confirmation of a specific computed result.", biz("month", c.TypeString), sys("basis", c.TypeString), details("result")),
+		employeeRecord(feedbackEntity, "attendance_feedback", "Employee initiated daily feedback and the authorized response.", day, sys("basis", c.TypeString), revision, reason, reply, c.Attribute{Name: "answeredBy", Kind: c.AttributeReference, Type: c.TypeReference, Nullable: true}, c.Attribute{Name: "answeredAt", Kind: c.AttributeSystem, Type: c.TypeTimestamp, Nullable: true}),
+		employeeRecord(shorteningEntity, "attendance_leave_returns", "Verified earlier end of an effective absence.", day, sys("sourceKey", c.TypeString), biz("endTime", c.TypeTimestamp)))
+	result[len(result)-2].Relations = append(result[len(result)-2].Relations, c.Relation{Name: "respondent", Kind: "one", Target: "account", Via: "answered_by"})
 	result = append(result, intakeEntities()...)
 	return append(result, requestEntities()...)
 }

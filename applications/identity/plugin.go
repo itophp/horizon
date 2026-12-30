@@ -18,12 +18,13 @@ var manifestYAML []byte
 
 // installation is the persistent deployment key for the identity application.
 const installation = "system.identity"
-const runtimeVersion = "2.3.9"
+const runtimeVersion = "2.3.10"
 
 type Plugin struct {
 	IAM       *identity.Service
 	DB        dbgen.DBTX
 	directory *directoryLink
+	Employees DirectoryEmployees
 }
 
 func (Plugin) SchemaSource() fs.FS { return identityschema.Files }

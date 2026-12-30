@@ -1,0 +1,416 @@
+.oa-studio .oa-architecture {
+  display: grid;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+  color: var(--foreground);
+  font-size: 13px;
+}
+.oa-architecture {
+  & > section {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+  & header,
+  .oa-arch-context {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 5px 12px 5px 15px;
+    min-height: 40px;
+  }
+  & h3,
+  .oa-arch-context strong {
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  & header > svg,
+  .oa-arch-quick svg {
+    width: 15px;
+    height: 15px;
+    color: var(--app-muted);
+    flex: none;
+  }
+  & header {
+    flex-wrap: wrap;
+  }
+  & header small {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & header button {
+    padding-inline: 4px;
+  }
+  & small,
+  .oa-arch-context,
+  .oa-arch-grid > p {
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  & .oa-arch-context {
+    min-height: 37px;
+    padding-block: 0 8px;
+    white-space: nowrap;
+  }
+  & .oa-arch-context strong {
+    color: var(--foreground);
+    font-weight: 500;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .oa-arch-context svg {
+    width: 12px;
+    flex: none;
+  }
+  & .oa-arch-context button {
+    width: 52%;
+    font-size: 13px;
+    color: var(--app-ink);
+  }
+  & .oa-arch-grid {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+    min-height: 0;
+    scrollbar-width: thin;
+    scroll-padding-top: 30px;
+  }
+  & .oa-arch-grid > p {
+    text-align: center;
+    margin: 1.25rem;
+  }
+  & [data-slot="table-container"] {
+    overflow: visible;
+    position: static;
+  }
+  & table {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+    border-collapse: separate;
+    font-size: 13px;
+  }
+  & th,
+  & td {
+    line-height: 1.5;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: normal;
+    height: auto;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  & th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--app-subtle);
+    color: var(--app-muted);
+    font-size: 12px;
+    padding: 5px 12px;
+    font-weight: 500;
+  }
+  & th:first-child {
+    width: 40%;
+  }
+  & td {
+    padding: 6px 7px 6px 12px;
+  }
+  & th:first-child,
+  & td:first-child {
+    padding-left: 15px;
+  }
+  & tr:last-child td {
+    border-bottom: 0;
+  }
+  & .oa-arch-grid {
+    scrollbar-width: thin;
+  }
+  & tr:hover,
+  & tr[data-expanded="true"] {
+    background: var(--app-subtle);
+  }
+  & tr[data-arch-field] td:first-child {
+    padding-left: 30px;
+  }
+  & tr[data-related="true"] {
+    background: var(--app-hover);
+  }
+  & tr[data-related="true"] td:first-child {
+    font-weight: 600;
+    box-shadow: inset 2px 0 var(--app-ink);
+    color: var(--app-ink);
+  }
+  & .oa-arch-content,
+  & .oa-arch-actions {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 2px;
+  }
+  & .oa-arch-actions {
+    flex: none;
+    gap: 0;
+    justify-content: end;
+  }
+  & .oa-arch-content button:not([data-slot="select-trigger"]) {
+    color: var(--muted-foreground);
+    padding-inline: 2px;
+  }
+  &
+    .oa-arch-content
+    button:not([data-slot="select-trigger"]):is(
+      :hover,
+      :focus-visible,
+      [aria-pressed="true"]
+    ) {
+    color: var(--app-ink);
+  }
+  &
+    .oa-arch-content
+    [data-slot="button"]:not([aria-pressed]):has(svg:only-child) {
+    max-width: 22px;
+  }
+  & .oa-arch-content button svg {
+    width: 14px;
+    height: 14px;
+  }
+  & [data-arch-cell],
+  & .oa-arch-summary {
+    flex: 1;
+    min-width: 0;
+  }
+  & [data-arch-cell] {
+    position: relative;
+    white-space: pre-wrap;
+    min-height: 1.5em;
+    overflow-wrap: anywhere;
+  }
+  & [data-arch-cell] > button {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 2px;
+    cursor: text;
+    background: transparent;
+  }
+  & [data-arch-cell] > button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  & .oa-arch-summary > button {
+    color: var(--app-muted);
+  }
+  @media (hover: hover) {
+    & tr:not(:hover, :focus-within) .oa-arch-actions:not(:has([aria-pressed])) {
+      opacity: 0;
+    }
+    &
+      tr:not(:hover, :focus-within)
+      .oa-arch-content
+      > button:has(.lucide-plus) {
+      color: var(--app-muted);
+      opacity: 0.7;
+    }
+  }
+  & .oa-arch-summary > button {
+    display: block;
+    max-width: 100%;
+    font-size: 12px;
+    height: auto;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & .oa-arch-indent {
+    color: var(--muted-foreground);
+  }
+  & .oa-arch-badge {
+    background: var(--muted);
+    font-size: 11px;
+    padding: 0 3px;
+    white-space: nowrap;
+  }
+  & .runtime-markdown:has(+ button) {
+    pointer-events: none;
+  }
+  & .runtime-markdown {
+    font-size: inherit;
+    line-height: inherit;
+    white-space: normal;
+  }
+  & .runtime-markdown :is(h1, h2, h3, h4, h5, h6, p, ul, ol, pre) {
+    font-size: inherit;
+    line-height: inherit;
+    margin-block: 0;
+    white-space: pre-wrap;
+  }
+  & .runtime-markdown :is(ul, ol) {
+    padding-inline-start: 1.2em;
+  }
+  & :is(input, textarea, [data-slot="select-trigger"]) {
+    width: 100%;
+    font: inherit;
+    border-radius: 4px;
+    padding: 4px 6px;
+  }
+  & textarea {
+    resize: vertical;
+    min-height: 52px;
+    max-height: 155px;
+  }
+  & .oa-arch-editor td {
+    vertical-align: top;
+    background: var(--app-subtle);
+    padding: 6px;
+  }
+  & .oa-arch-editor :is(input, textarea, [data-slot="select-trigger"]) {
+    margin-block-end: 4px;
+    background: var(--background);
+    font-size: 12px;
+  }
+  & .oa-arch-editor [role="alert"] {
+    color: var(--destructive);
+  }
+  & .oa-arch-quick {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    border-top: 1px solid var(--border);
+  }
+  & .oa-arch-quick :is(label, div) {
+    display: flex;
+    align-items: center;
+    padding: 3px 8px;
+    min-width: 0;
+  }
+  & .oa-arch-quick label {
+    padding-left: 13px;
+  }
+  & .oa-arch-quick {
+    background: var(--app-sidebar);
+  }
+  & .oa-arch-quick input::placeholder {
+    color: var(--app-ink);
+  }
+  & .oa-arch-quick :is(input, textarea):not(:focus) {
+    box-shadow: none;
+  }
+  & .oa-arch-quick :is(input, textarea) {
+    font-size: 12px;
+    border-color: transparent;
+    min-width: 0;
+    min-height: 30px;
+    max-height: 90px;
+    resize: none;
+    background: transparent;
+  }
+  & .oa-arch-quick small {
+    grid-column: 1/-1;
+    padding: 0 8px 3px;
+  }
+}
+@container (width < 465px) {
+  .oa-architecture .oa-arch-objects .oa-arch-summary > button {
+    line-height: 1.35;
+  }
+  .oa-architecture .oa-arch-objects td {
+    line-height: 1.4;
+  }
+  .oa-architecture .oa-arch-objects th:first-child {
+    width: 38%;
+  }
+  .oa-architecture .oa-arch-pages th:first-child {
+    width: 42%;
+  }
+  .oa-architecture .oa-arch-pages .oa-arch-quick {
+    grid-template-columns: 42% minmax(0, 1fr);
+  }
+  .oa-architecture .oa-arch-objects .oa-arch-quick {
+    grid-template-columns: 38% minmax(0, 1fr);
+  }
+  .oa-architecture .oa-arch-quick label {
+    padding-inline-start: 7px;
+  }
+  .oa-architecture .oa-arch-indent {
+    width: 11px;
+  }
+  .oa-architecture .oa-arch-content {
+    gap: 1px;
+  }
+  .oa-architecture .oa-arch-grid .oa-arch-content > button:has(.lucide-plus) {
+    width: 15px;
+    max-width: 15px;
+  }
+  .oa-architecture .oa-arch-grid .oa-arch-actions button:not([aria-pressed]) {
+    max-width: 18px;
+  }
+
+  .oa-architecture td,
+  .oa-architecture th {
+    padding-inline: 9px 5px;
+  }
+  .oa-architecture td:first-child,
+  .oa-architecture th:first-child {
+    padding-left: 10px;
+  }
+  .oa-architecture .oa-arch-objects td:first-child {
+    padding-left: 4px;
+  }
+  .oa-architecture .oa-arch-content > button[aria-expanded] {
+    width: 17px;
+  }
+  .oa-architecture td {
+    padding-block: 5px;
+  }
+
+  .oa-architecture [data-arch-cell] {
+    font-size: 12.5px;
+  }
+}
+@container (width < 390px) {
+  .oa-architecture header {
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  .oa-architecture header:has(button:nth-of-type(3)) small {
+    display: none;
+  }
+  .oa-architecture header:has(button:nth-of-type(3)) h3 {
+    margin-right: auto;
+  }
+  .oa-architecture .oa-arch-objects .oa-arch-content > small {
+    display: none;
+  }
+  .oa-architecture .oa-arch-pages td {
+    padding-block: 4px;
+  }
+  .oa-architecture .oa-arch-grid .oa-arch-content > button[aria-expanded] {
+    width: 15px;
+  }
+  .oa-architecture .oa-arch-grid td:first-child {
+    padding-left: 6px;
+  }
+  .oa-architecture .oa-arch-actions {
+    flex-wrap: wrap;
+  }
+  .oa-architecture
+    :is(.oa-arch-pages, .oa-arch-objects)
+    td:last-child
+    .oa-arch-content {
+    flex-wrap: wrap;
+  }
+  .oa-architecture td:last-child [data-arch-cell],
+  .oa-architecture td:last-child .oa-arch-summary {
+    min-width: 80px;
+  }
+}

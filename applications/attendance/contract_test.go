@@ -12,6 +12,7 @@ import (
 // private context or opt out of the gateway's idempotency requirements.
 func TestAttendanceCapabilityBoundaries(t *testing.T) {
 	personal := []string{"attendance.self.list", "attendance.period.mine", requestList, requestPreview, requestSubmit, requestSync}
+	personal = append(personal, "attendance.day.mine", "attendance.report.mine", "attendance.report.confirm", "attendance.feedback.create", "attendance.feedback.mine")
 	seen := map[string]bool{}
 	for _, entry := range (Plugin{}).Entries() {
 		d := entry.Definition

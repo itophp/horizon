@@ -8,7 +8,24 @@ import (
 	"github.com/jackc/pgx/v5"
 	c "horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
+	"horizon/internal/repository/dbgen"
 )
+
+func addLastWorkingDay(details object, in c.Input, start, effective string) error {
+	day := str(in, "lastWorkingDay")
+	if day == "" {
+		return nil
+	}
+	if err := parseDay(day, "lastWorkingDay"); err != nil {
+		return err
+	}
+	// The employee is no longer in the attendance population on effective.
+	if day < start || day >= effective {
+		return c.Invalid("hrLastWorkingDay", "lastWorkingDay", "")
+	}
+	details["lastWorkingDay"] = day
+	return nil
+}
 
 func (p Plugin) requestChange(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
 	r, err := p.staff(ctx, tx, requestName, in, true)
@@ -26,7 +43,7 @@ func (p Plugin) insertChange(ctx context.Context, tx pgx.Tx, r staffRecord, in c
 	if err = parseDay(day, "effectiveDate"); err != nil {
 		return c.Output{}, err
 	}
-	if day < r.actualDate {
+	if r.actualDate != "" && day < r.actualDate {
 		return c.Output{}, c.Invalid("hrBeforeArrival", "effectiveDate", "")
 	}
 	if r.status == "departed" || kind == "regularization" && r.status != "probation" {
@@ -83,6 +100,11 @@ func (p Plugin) insertChange(ctx context.Context, tx pgx.Tx, r staffRecord, in c
 		}
 	}
 	details := object{"reason": str(in, "reason"), "type": str(in, "type")}
+	if kind == "departure" {
+		if err = addLastWorkingDay(details, in, r.actualDate, day); err != nil {
+			return c.Output{}, err
+		}
+	}
 	var id string
 	var rev int64
 	err = tx.QueryRow(ctx, `INSERT INTO hr_changes
@@ -136,17 +158,58 @@ func (p Plugin) taskReceipt(ctx context.Context, tx pgx.Tx, in c.Input) (c.Outpu
 		}
 	}
 	key, result := str(in, "key"), str(in, "result")
-	if _, ok := r.tasks[key]; !ok {
+	prev, ok := r.tasks[key].(object)
+	if r.kind == "departure" && key == "wecom" {
+		// Only historical confirmed cases without a removal job can use a
+		// legacy manual receipt. A note must never complete a real deletion.
+		if r.stage != "applied" {
+			return c.Output{}, c.Invalid("hrTaskState", "key", "")
+		}
+		var tracked bool
+		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM hr_departure_wecom WHERE tenant_id=$1 AND change_id=$2)`, r.tenant, r.id).Scan(&tracked); err != nil {
+			return c.Output{}, err
+		}
+		if tracked {
+			return c.Output{}, c.Invalid("hrTaskState", "key", "")
+		}
+	}
+	if !ok {
 		return c.Output{}, c.Invalid("hrTaskState", "key", "")
 	}
-	if result == "" {
+	if result == "" && (r.kind != "departure" || integer(in, "ownerId") == 0 && integer(in, "successorId") == 0 && str(in, "dueDate") == "") {
 		return c.Output{}, c.Invalid("required", "result", "")
 	}
 	a, err := identity.Current(ctx)
 	if err != nil {
 		return c.Output{}, err
 	}
-	r.log = object{"key": key, "result": result, "actor": a.Account.FullName, "at": time.Now().UTC().Format(time.RFC3339)}
+	r.log = maps.Clone(prev)
+	r.log["key"], r.log["actor"], r.log["at"] = key, a.Account.FullName, time.Now().UTC().Format(time.RFC3339)
+	if result != "" {
+		r.log["result"] = result
+	}
+	if r.kind == "departure" {
+		if due := str(in, "dueDate"); due != "" {
+			if err = parseDay(due, "dueDate"); err != nil {
+				return c.Output{}, err
+			}
+			r.log["dueDate"] = due
+		}
+		for _, field := range []string{"owner", "successor"} {
+			id := integer(in, field+"Id")
+			if id == 0 {
+				continue
+			}
+			options, err := p.Core.Identity.WithReadQueries(dbgen.New(tx)).ReferenceOptions(ctx, "accounts", "", id)
+			if err != nil {
+				return c.Output{}, err
+			}
+			if len(options) != 1 || options[0].ID != id {
+				return c.Output{}, c.Invalid("hrReference", field+"Id", "")
+			}
+			r.log[field+"Id"], r.log[field+"Name"] = id, options[0].Label
+		}
+	}
 	r.tasks[key] = r.log
 	return r.saveChange(ctx, tx, "hr.lifecycle.taskRecorded")
 }
@@ -186,7 +249,16 @@ func (p Plugin) applyChange(ctx context.Context, in c.Input) (c.Output, error) {
 	if err != nil {
 		return c.Output{}, err
 	}
-	return lifeApprovalAck(r.id, integer(data, "revision"), "hr.lifecycle.confirmed"), nil
+	rev := integer(data, "revision")
+	if r.kind == "departure" {
+		// The personnel transaction and the pending removal must commit before
+		// contacting the external directory. Never replay the HR change on retry.
+		rev, err = p.dispatchDepartureWeCom(ctx, in, rev)
+		if err != nil {
+			return c.Output{}, err
+		}
+	}
+	return lifeApprovalAck(r.id, rev, "hr.lifecycle.confirmed"), nil
 }
 
 func (p Plugin) recordChange(ctx context.Context, tx pgx.Tx, in c.Input) (c.Output, error) {
@@ -215,6 +287,9 @@ func (p Plugin) recordChange(ctx context.Context, tx pgx.Tx, in c.Input) (c.Outp
 	case "regularization":
 		status = "regular"
 	case "departure":
+		if err = requireDepartureSettlement(ctx, tx, r); err != nil {
+			return c.Output{}, err
+		}
 		status = "departed"
 	case "transfer":
 		if err = p.checkReferences(ctx, tx, assignment); err != nil {
@@ -236,6 +311,11 @@ func (p Plugin) recordChange(ctx context.Context, tx pgx.Tx, in c.Input) (c.Outp
 	}
 	if r.kind == "transfer" {
 		if err = captureTransferPayType(ctx, tx, r); err != nil {
+			return c.Output{}, err
+		}
+	}
+	if r.kind == "departure" {
+		if err = p.prepareDepartureWeCom(ctx, tx, r); err != nil {
 			return c.Output{}, err
 		}
 	}

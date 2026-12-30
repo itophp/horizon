@@ -19,6 +19,7 @@ import type { Actions } from "./runtime";
 const choice = z.object({ id: z.number(), name: z.string().trim() });
 const requestFields = z.object({
   effectiveDate: z.string().min(1, "required"),
+  lastWorkingDay: z.string(),
   type: z.string().trim(),
   reason: z.string().trim(),
   departmentId: z.number(),
@@ -54,6 +55,7 @@ export function RequestEditor({
     resolver: zodResolver(requestFields),
     defaultValues: {
       effectiveDate: kind === "regularization" ? record.probationDue : "",
+      lastWorkingDay: "",
       type: "",
       reason: "",
       departmentId: 0,
@@ -74,6 +76,8 @@ export function RequestEditor({
       effectiveDate: input.effectiveDate,
     };
     if (input.reason) payload.reason = input.reason;
+    if (kind === "departure" && input.lastWorkingDay)
+      payload.lastWorkingDay = input.lastWorkingDay;
     if (input.type) payload.type = input.type;
     if (transfer) {
       const changes: Record<string, string | number> = {};
@@ -125,6 +129,11 @@ export function RequestEditor({
       stale={stale}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        {kind === "departure" && (
+          <FormField label={t("departure.lastWorkingDay")}>
+            <Input type="date" {...form.register("lastWorkingDay")} />
+          </FormField>
+        )}
         <FormField
           label={t(
             kind === "departure" ? "lifecycle.lastDay" : "roster.effective",
@@ -133,6 +142,11 @@ export function RequestEditor({
         >
           <Input type="date" required {...form.register("effectiveDate")} />
         </FormField>
+        {kind === "departure" && (
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            {t("departure.dateHint")}
+          </p>
+        )}
         {kind !== "regularization" && (
           <FormField label={t("lifecycle.type." + kind)}>
             <Input

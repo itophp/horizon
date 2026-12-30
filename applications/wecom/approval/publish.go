@@ -22,11 +22,6 @@ type publishedField = port.Field
 type option = port.Option
 type publicationBinding = port.Binding
 
-var controls = map[string]string{
-	"single": "Selector", "multi": "Selector", "textarea": "Textarea", "text": "Text", "number": "Number", "money": "Money", "file": "File", "image": "File", "date": "Date", "datetime": "Date", "table": "Table",
-	"member": "Contact", "department": "Contact", "duration": "DateRange", "tips": "Tips", "location": "Location", "related": "RelatedApproval", "bank": "BankAccount",
-	"vacation": "Vacation", "business_trip": "Attendance", "out": "Attendance", "overtime": "Attendance",
-}
 var attendanceTypes = map[string]int{"vacation": 1, "business_trip": 3, "out": 4, "overtime": 5}
 
 func titleText(value string) []channel.Text { return []channel.Text{{Text: value, Lang: "zh_CN"}} }
@@ -53,7 +48,7 @@ func compilePublication(title string, fields []publishedField, previous map[stri
 		for i, r := range rows {
 			path := prefix + r.Key
 			field := fmt.Sprintf("%s[%d]", source, i)
-			kind := controls[r.Type]
+			kind := channel.ControlType(r.Type)
 			if kind == "" {
 				return nil, c.Invalid("approvalControl", field, r.Type)
 			}

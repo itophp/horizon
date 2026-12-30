@@ -45,6 +45,12 @@ export function DecisionEditor({
   const template = event === "template";
   const plan = event === "plan" && decision.status === "probation";
   const change = "change" in decision ? decision.change : undefined;
+  const handover =
+    event === "task" &&
+    decision.change.kind === "departure" &&
+    decision.key !== "wecom";
+  const canAssign = handover && api.can("options", "hr.directory.options");
+  const task = handover ? decision.change.tasks[decision.key] : undefined;
   const mode = event === "plan" && !plan ? "waive" : event;
   const description = t("lifecycle.help." + mode, {
     name: record.name,
@@ -61,62 +67,76 @@ export function DecisionEditor({
     resolver: zodResolver(
       z.object({
         value:
-          event === "task"
+          event === "task" && !handover
             ? z.string().trim().min(1, "required")
             : z.string().trim(),
         reference:
           preview || template ? z.number().positive("required") : z.number(),
         probationDue: plan ? z.string().min(1, "required") : z.string(),
+        ownerId: z.number(),
+        successorId: z.number(),
+        dueDate: task?.dueDate ? z.string().min(1, "required") : z.string(),
       }),
     ),
     defaultValues: {
       value: plan ? (record.probation.goals ?? "") : "",
       reference: 0,
       probationDue: plan ? record.probationDue : "",
+      ownerId: task?.ownerId ?? 0,
+      successorId: task?.successorId ?? 0,
+      dueDate: task?.dueDate ?? "",
     },
   });
-  const submit = form.handleSubmit(({ value, reference, probationDue }) =>
-    api.run(event, async (signal) => {
-      if (decision.event === "template") {
-        await api.request(
-          "template",
-          { kind: decision.kind, hrManagerId: reference },
-          templateReceipt,
-          signal,
-          true,
-        );
-        setPrepared(true);
-        return;
-      }
-      const input: Record<string, unknown> = versionOf(change ?? record);
-      switch (decision.event) {
-        case "plan":
-          input.status = decision.status;
-          if (plan) {
-            input.probationDue = probationDue;
-            input.goals = value;
-          }
-          break;
-        case "task":
-          input.key = decision.key;
-          input.result = value;
-          break;
-        case "cancelChange":
-          if (value) input.reason = value;
-          break;
-        case "preview":
-          input.applicantDepartmentId = reference;
-          break;
-        case "submit":
-          input.previewId = decision.change.approval.previewId;
-          break;
-      }
-      await api.request(event, input, ack, signal, true);
-      saved();
-      await api.emit("reload");
-    }),
+  const submit = form.handleSubmit(
+    ({ value, reference, probationDue, ownerId, successorId, dueDate }) =>
+      api.run(event, async (signal) => {
+        if (decision.event === "template") {
+          await api.request(
+            "template",
+            { kind: decision.kind, hrManagerId: reference },
+            templateReceipt,
+            signal,
+            true,
+          );
+          setPrepared(true);
+          return;
+        }
+        const input: Record<string, unknown> = versionOf(change ?? record);
+        switch (decision.event) {
+          case "plan":
+            input.status = decision.status;
+            if (plan) {
+              input.probationDue = probationDue;
+              input.goals = value;
+            }
+            break;
+          case "task":
+            input.key = decision.key;
+            if (value) input.result = value;
+            if (handover) {
+              if (canAssign && ownerId) input.ownerId = ownerId;
+              if (canAssign && successorId) input.successorId = successorId;
+              if (dueDate) input.dueDate = dueDate;
+            }
+            break;
+          case "cancelChange":
+            if (value) input.reason = value;
+            break;
+          case "preview":
+            input.applicantDepartmentId = reference;
+            break;
+          case "submit":
+            input.previewId = decision.change.approval.previewId;
+            break;
+        }
+        await api.request(event, input, ack, signal, true);
+        saved();
+        await api.emit("reload");
+      }),
   );
-  const title = t("lifecycle.action." + mode);
+  const title = handover
+    ? t("departure.saveHandover")
+    : t("lifecycle.action." + mode);
   if (prepared)
     return (
       <EditorDialog
@@ -171,6 +191,50 @@ export function DecisionEditor({
           <Input type="date" required {...form.register("probationDue")} />
         </FormField>
       )}
+      {handover && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t("departure.planHint")}
+          </p>
+          {canAssign &&
+            (["ownerId", "successorId"] as const).map((name) => (
+              <Controller
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field }) => (
+                  <DirectoryField
+                    api={api}
+                    label={t(
+                      name === "ownerId"
+                        ? "departure.owner"
+                        : "departure.successor",
+                    )}
+                    source="accounts"
+                    required={!!task?.[name]}
+                    id={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            ))}
+          <FormField
+            label={t("departure.dueDate")}
+            error={form.formState.errors.dueDate?.message}
+          >
+            <Input
+              type="date"
+              required={!!task?.dueDate}
+              {...form.register("dueDate")}
+            />
+          </FormField>
+          {decision.key === "duties" && (
+            <p className="text-sm text-muted-foreground">
+              {t("departure.customers")}
+            </p>
+          )}
+        </>
+      )}
       {(plan || event === "task" || event === "cancelChange") && (
         <FormField
           label={t(
@@ -185,7 +249,7 @@ export function DecisionEditor({
           <Textarea
             rows={4}
             maxLength={plan ? 3000 : 1000}
-            required={event === "task"}
+            required={event === "task" && !handover}
             {...form.register("value")}
           />
         </FormField>

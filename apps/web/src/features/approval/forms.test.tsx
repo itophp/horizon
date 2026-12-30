@@ -14,6 +14,8 @@ import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, expect, it, vi } from "vitest";
 import { changeLanguage, i18n } from "@/i18n";
+import { ApiError } from "@/api/client/request";
+import { errorText } from "@/lib/error-text";
 import { chooseOption } from "@/test/choose-option";
 import type { ComponentRendererProps } from "@/features/application-runtime/protocol/component-registry";
 import { ApprovalTemplateEditor } from "./forms";
@@ -988,6 +990,165 @@ it("requires AI and directory permissions independently of draft access", async 
   ).toBeNull();
   await user.click(control("Organization"));
   expect(api.references).not.toHaveBeenCalled();
+});
+
+it("localizes mapped controls and their validation errors with the field path", async () => {
+  for (const language of ["en", "zh-CN"] as const) {
+    await changeLanguage(language, false);
+    for (const type of ["formula", "phone", "punch", "shift"])
+      expect(i18n.t(`approval:control.wecom.${type}`)).toContain(
+        language === "en" ? "WeCom" : "企微",
+      );
+    for (const reason of [
+      "approvalPhone",
+      "approvalPunch",
+      "approvalShift",
+      "approvalFormula",
+      "approvalFormulaZero",
+      "approvalFormulaLimit",
+    ]) {
+      const field = "values.lines[1].number";
+      const message = errorText(
+        new ApiError("invalid", 400, { reason, field }),
+        i18n.t,
+      );
+      expect(message).toContain(field);
+      expect(message).toMatch(language === "en" ? /[A-Z]/ : /[\u4e00-\u9fff]/);
+    }
+  }
+});
+
+it("inserts same-level numeric field keys into formulas and allows structured corrections in table columns", async () => {
+  const fields = [
+    { key: "gross", label: "Gross amount", type: "money", required: true },
+    {
+      key: "lines",
+      label: "Details",
+      type: "table",
+      required: false,
+      children: [
+        { key: "count", label: "Count", type: "number", required: true },
+        { key: "price", label: "Price", type: "money", required: true },
+        {
+          key: "subtotal",
+          label: "Subtotal",
+          type: "formula",
+          required: false,
+        },
+        { key: "phone", label: "Contact", type: "phone", required: false },
+      ],
+    },
+  ];
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({ design: { ...purchase, fields }, revision: 1 });
+    },
+    { data: { items: [{ title: "Equipment", templateCode: "purchase" }] } },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  expect(
+    await screen.findByText(/WeCom displays the phone number/),
+  ).toBeVisible();
+  await user.click(
+    screen.getAllByRole("button", { name: "Field settings" })[4],
+  );
+  for (const name of ["Gross amount", "Subtotal", "Contact"])
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  await user.click(button("Count"));
+  await user.keyboard(" * ");
+  await user.click(button("Price"));
+  expect(control("Formula expression")).toHaveValue("[count] * [price]");
+  expect(screen.getByText("Count * Price")).toBeVisible();
+  for (const name of ["Punch correction", "Shift change"]) {
+    await user.click(button("Add column"));
+    await chooseOption(
+      user,
+      screen.getAllByLabelText("Field type").at(-1)!,
+      name,
+    );
+  }
+  expect(screen.getByText(/does not update the time clock/)).toBeVisible();
+  expect(screen.getByText(/does not update the shift schedule/)).toBeVisible();
+  await user.click(button("Save draft"));
+  await waitFor(() =>
+    expect(
+      emit.mock.calls.find(([event]) => event === "update")?.[1],
+    ).toHaveProperty("design.fields.1.children", [
+      fields[1].children![0],
+      fields[1].children![1],
+      expect.objectContaining({
+        type: "formula",
+        expression: "[count] * [price]",
+      }),
+      fields[1].children![3],
+      expect.objectContaining({ type: "punch" }),
+      expect.objectContaining({ type: "shift" }),
+    ]),
+  );
+});
+
+it("shows the simulated result for the current sample and never sends a formula value", async () => {
+  api.permissions.push("approval.template.simulate");
+  const fields = [
+    { key: "n", label: "Count", type: "number", required: true },
+    {
+      key: "total",
+      label: "Calculated amount",
+      type: "formula",
+      expression: "[n]*2",
+      required: false,
+    },
+  ];
+  const { user, emit } = setup(
+    (event, _, options) => {
+      if (event === "get")
+        options?.onResult?.({ design: { ...purchase, fields }, revision: 1 });
+      if (event === "simulate")
+        options?.onResult?.({
+          branchId: "rd",
+          indices: [0],
+          requiredKeys: [],
+          missing: [],
+          computedValues: { total: "8" },
+        });
+    },
+    {
+      events: [...events, "simulate"],
+      data: { items: [{ title: "Equipment", templateCode: "purchase" }] },
+    },
+  );
+  await chooseOption(user, control("Template drafts"), "Equipment · purchase");
+  await user.click(
+    await screen.findByRole("button", { name: "Simulate route" }),
+  );
+  await chooseOption(user, control("Applicant"), "accounts · SZ");
+  await user.click(control("Applicant department"));
+  await user.click(
+    await screen.findByRole("treeitem", { name: "departments · SZ" }),
+  );
+  const count = screen.getByRole("spinbutton", { name: "Count" });
+  await user.type(count, "4");
+  await user.click(button("Run simulation"));
+  expect(await screen.findByDisplayValue("8")).toHaveAttribute("readonly");
+  await user.type(count, "2");
+  expect(
+    screen.getByRole("textbox", { name: "Calculated amount" }),
+  ).toHaveValue("");
+  await user.click(button("Run simulation"));
+  expect(
+    emit.mock.calls.filter(([event]) => event === "simulate").at(-1)?.[1],
+  ).toHaveProperty("values", { n: 42 });
+  await chooseOption(
+    user,
+    screen.getAllByLabelText("Field type")[0],
+    "Formula",
+  );
+  await user.type(control("Formula expression"), "3 + 4");
+  await user.click(button("Run simulation"));
+  expect(
+    emit.mock.calls.filter(([event]) => event === "simulate").at(-1)?.[1],
+  ).toHaveProperty("values", {});
 });
 
 it("keeps choice settings, members and sequential approvers in the same draft", async () => {

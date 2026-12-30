@@ -1,5 +1,7 @@
 # Horizon 考勤首期使用说明
 
+本文保留 1.0.0 的使用记录。使用 1.1.0 时请参阅[考勤结果与数据接入](attendance-integration.md)。
+
 2026 年 12 月 27 日。对应 [考勤需求与验算样例](attendance-requirements.md) 和 [应用源码](../applications/attendance)。本文说明本地版本的功能，租户尚需单独安装、启用和配置。
 
 ## 启用与权限

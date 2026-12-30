@@ -32,7 +32,7 @@ func (d *daily) evidence() c.Input {
 		"requests": d.requestVersion, "day": d.input, "zone": d.input.Date.Location().String()}
 }
 func optionalPeriod(v string) string {
-	if v == "none" {
+	if v == "none" || v == "makeup" {
 		return ""
 	}
 	return v

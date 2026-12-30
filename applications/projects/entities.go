@@ -11,5 +11,10 @@ func Entities() []contracts.Entity {
 		projectPlanEntity(),
 		projectTaskEntity(),
 		projectTaskBriefEntity(),
+		requirementManifestEntity(),
+		requirementItemEntity(),
+		requirementEntryEntity(),
+		requirementBaselineEntity(),
+		libraryEntity(),
 	}
 }

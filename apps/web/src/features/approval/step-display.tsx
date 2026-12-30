@@ -35,6 +35,7 @@ export function StepTitle({
 
 const recipient = z.object({ id: z.number(), label: z.string() });
 const result = z.object({
+  computedValues: z.record(z.string(), z.unknown()).optional(),
   requiredKeys: z.array(z.string()),
   applicantName: z.string(),
   branchName: z.string().optional(),
@@ -187,6 +188,7 @@ export function useRequirements(
   const last = state?.request === request ? state : undefined;
   const route = display?.response;
   return {
+    computedValues: last?.response?.computedValues,
     keys: route?.requiredKeys ?? [],
     nodes: route?.approverNodes ?? [],
     route:

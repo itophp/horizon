@@ -45,13 +45,16 @@ func (p Plugin) snapshotEntries() []registry.Entry {
 		"action": c.Enum("create", "verify", "update", "unchanged", "missing", "conflict"),
 	}, "id", "name", "action")
 	member := c.Object(map[string]*c.Schema{
-		"id": n, "name": c.Text(), "departments": c.Text(), "main": c.Text(), "linked": c.Bool(), "action": c.Text(),
+		"id": n, "name": c.Text(), "departments": c.Text(), "main": c.Text(), "linked": c.Bool(), "action": c.Text(), "employee": c.Text(),
 	}, "id", "name", "departments", "main", "linked")
 	read := readDefinition(readSnapshot, "Review WeCom directory snapshot", "Review the last complete directory and compare it to local records.", snapshotEntity, "accounts:read", c.Object(map[string]*c.Schema{
 		"departments": {Type: "array", Items: department}, "members": {Type: "array", Items: member},
 		"importDigest": c.Text(), "blocked": c.Bool(), "pending": n, "syncedAt": c.Text(), "revision": n, "departmentCount": n, "memberCount": n,
 	}, "departments", "members", "revision", "departmentCount", "memberCount"))
 	read.Entities = []string{snapshotEntity, "department", "identity_wecom_account", "account", AccountProfileEntity, "login_account"}
+	if p.Employees != nil {
+		read.Entities = append(read.Entities, "hr_employee")
+	}
 	input := c.Object(map[string]*c.Schema{})
 	output := c.Object(map[string]*c.Schema{"revision": n, "departmentCount": n, "memberCount": n}, "revision", "departmentCount", "memberCount")
 	pull := structureWrite(pullSnapshot, "Fetch WeCom directory", "Replace only the review snapshot after a complete read. No accounts or departments are created.", snapshotEntity, "accounts:update", []string{pulledEvent}, input)
@@ -218,7 +221,7 @@ func (p Plugin) readWecomSnapshot(ctx context.Context, _ c.Input) (c.Output, err
 	if !ok || invocation.Origin != c.OriginHumanUI {
 		return c.Output{Data: result}, nil
 	}
-	plan, err := planImport(ctx, q, a, conn, data, row.Revision)
+	plan, err := p.planImport(ctx, p.DB, a, conn, data, row.Revision)
 	if err != nil {
 		return c.Output{}, err
 	}
@@ -243,7 +246,7 @@ func (p Plugin) readWecomSnapshot(ctx context.Context, _ c.Input) (c.Output, err
 				labels = append(labels, label)
 			}
 		}
-		members = append(members, map[string]any{"id": i + 1, "name": m.Name, "linked": plan.members[i].account.AccountID != 0, "action": plan.members[i].action, "departments": strings.Join(labels, ", "), "main": names[m.MainDepartment]})
+		members = append(members, map[string]any{"id": i + 1, "name": m.Name, "linked": plan.members[i].account.AccountID != 0, "action": plan.members[i].action, "employee": plan.members[i].employee, "departments": strings.Join(labels, ", "), "main": names[m.MainDepartment]})
 	}
 	result["departments"], result["members"] = departments, members
 	return c.Output{Data: result}, nil

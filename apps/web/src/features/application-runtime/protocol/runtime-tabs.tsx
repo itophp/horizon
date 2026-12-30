@@ -35,6 +35,7 @@ export function RuntimeTabs({
             <TabsTrigger
               key={tab.id}
               value={tab.id}
+              data-tab-id={tab.id}
               className={wrap ? "h-auto" : undefined}
             >
               {tab.label}

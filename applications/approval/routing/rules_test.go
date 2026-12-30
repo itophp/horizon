@@ -20,6 +20,55 @@ func TestResolveApplicationUsesAuthenticatedApplicant(t *testing.T) {
 	}
 }
 
+func TestDateTimeConditionsUseWallClockMinutes(t *testing.T) {
+	const start, at, end = "2026-12-26T23:59", "2026-12-27T00:00", "2026-12-27T00:05"
+	f := Facts{Organization: 1, Fields: map[string]Field{"when": {Kind: "datetime"}}, Values: map[string]any{"when": at}}
+	rule := func(op string, values ...string) *Rule {
+		p := Predicate{Source: "field", Field: "when", Op: op, Values: values}
+		return &Rule{Match: "all", Groups: []Group{{Match: "all", Conditions: []Predicate{p}}}}
+	}
+	for _, tc := range []struct {
+		op     string
+		values []string
+		want   bool
+	}{
+		{"eq", []string{at}, true}, {"ne", []string{end}, true},
+		{"gt", []string{start}, true}, {"gte", []string{at}, true},
+		{"lt", []string{end}, true}, {"lte", []string{start}, false},
+		{"between", []string{start, at}, true}, {"between", []string{at, end}, true},
+		{"between", []string{"2026-12-27T00:01", end}, false},
+		{"empty", nil, false}, {"filled", nil, true},
+	} {
+		r := rule(tc.op, tc.values...)
+		if err := r.Validate("requiredWhen", "reason", f.Fields, nil); err != nil || r.Matches(f) != tc.want {
+			t.Errorf("unexpected %s %v: %v", tc.op, tc.values, err)
+		}
+	}
+	for _, r := range []*Rule{
+		rule("between", end, start), rule("between", start), rule("contains", at),
+		rule("eq", "2026-12-27"), rule("eq", "2026-02-29T12:34"), rule("eq", "2026-12-27T24:00"),
+		rule("eq", at+":01"), rule("eq", at+"Z"), rule("eq", at+"+08:00"),
+	} {
+		if err := r.Validate("condition", "", f.Fields, nil); err == nil {
+			t.Errorf("invalid datetime condition accepted: %+v", r)
+		}
+	}
+	branches := []Branch{
+		{ID: "before", When: Condition{OrganizationID: 1}, Condition: rule("lt", at), Nodes: []Node{{Name: "first"}}},
+		{ID: "after", When: Condition{OrganizationID: 1}, Condition: rule("gte", at), Nodes: []Node{{Name: "first"}, {Name: "second", Condition: rule("gte", end)}}},
+	}
+	for _, tc := range []struct {
+		when, branch string
+		indices      []int
+	}{{start, "before", []int{0}}, {at, "after", []int{0}}, {end, "after", []int{0, 1}}} {
+		f.Values["when"] = tc.when
+		b, indices, err := Select(branches, f)
+		if err != nil || b.ID != tc.branch || !slices.Equal(indices, tc.indices) {
+			t.Errorf("route at %s: %s %v %v", tc.when, b.ID, indices, err)
+		}
+	}
+}
+
 func TestLeaveRoutingExamples(t *testing.T) {
 	group := func(p ...Predicate) Group { return Group{Match: "all", Conditions: p} }
 	anyGroup := func(g ...Group) *Rule { return &Rule{Match: "any", Groups: g} }

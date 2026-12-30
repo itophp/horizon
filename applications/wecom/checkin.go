@@ -43,7 +43,7 @@ func (p Plugin) CheckinFeed(ctx context.Context, db dbgen.DBTX, tenant string, o
 		byUser[m.WecomUserid] = m.AccountID
 		ids[m.AccountID] = fmt.Sprintf("%x", sha256.Sum256([]byte(conn.CorpKey()+"\x00"+strings.ToLower(m.WecomUserid))))
 	}
-	return port.CheckinFeed{Connection: conn.Key(), Members: ids, Read: func(ctx context.Context, from, end time.Time) ([]port.Checkin, error) {
+	return port.CheckinFeed{Connection: conn.Key(), Members: ids, Rules: checkinRules{conn, byUser}, Read: func(ctx context.Context, from, end time.Time) ([]port.Checkin, error) {
 		rows, err := conn.ReadCheckins(ctx, byUser, from, end)
 		if err != nil {
 			if ctx.Err() != nil {

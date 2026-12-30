@@ -33,8 +33,8 @@ func (p Plugin) getSelf(ctx context.Context, _ c.Input) (c.Output, error) {
 	var emp, profile object
 	var id int64
 	err = p.Core.Pool.QueryRow(ctx, `SELECT e.id,jsonb_build_object('id',e.id::text,'revision',e.contact_revision,'name',e.assignment->>'name',
-       'employeeNo',e.employee_no,'job',e.assignment->>'job','department',COALESCE(d.name,''),'supervisor',COALESCE(sup.full_name,''),
-       'actualDate',e.actual_date::text,'status',e.status,'workplace',COALESCE(e.assignment->>'workplace',''),
+       'employeeNo',e.employee_no,'job',COALESCE(e.assignment->>'job',''),'department',COALESCE(d.name,''),'supervisor',COALESCE(sup.full_name,''),
+       'actualDate',COALESCE(e.actual_date::text,''),'status',e.status,'workplace',COALESCE(e.assignment->>'workplace',''),
        'employer',COALESCE(e.assignment->>'employer',''),'grade',COALESCE(e.assignment->>'grade',''),
        'employment',COALESCE(e.assignment->>'employment',''),'category',COALESCE(e.assignment->>'category','')),
        `+contactFields+staffJoins+sourceJoin+" WHERE "+selfScope, s.tenant, s.actor, s.org).Scan(&id, &emp, &profile)
@@ -60,12 +60,12 @@ func (p Plugin) getSelf(ctx context.Context, _ c.Input) (c.Output, error) {
     JOIN hr_changes x ON x.id=v.item->>'changeId' AND x.tenant_id=e.tenant_id AND x.employee_id=e.id AND x.stage='applied'
  ), events AS (
     SELECT NULL::bigint AS pos,jsonb_build_object('id','start','event',CASE WHEN e.onboarding_id IS NULL THEN 'import' ELSE 'arrival' END,
-     'at',e.confirmed_at,'effectiveDate',e.actual_date::text,'job',coalesce(a.original->>'job',e.assignment->>'job'),
+     'at',e.confirmed_at,'effectiveDate',coalesce(e.actual_date::text,''),'job',coalesce(coalesce(a.original,e.assignment)->>'job',''),
      'department',coalesce(a.original->>'department',e.department,''),'supervisor',coalesce(a.original->>'supervisor',e.supervisor,'')) AS item
     FROM subject e LEFT JOIN (SELECT previous_assignment AS original FROM changes ORDER BY pos DESC LIMIT 1) a ON true
     UNION ALL
     SELECT pos,jsonb_build_object('id',id,'event',kind,'at',recorded,'effectiveDate',effective_date::text,
-     'job',proposed_assignment->>'job','department',proposed_assignment->>'department','supervisor',proposed_assignment->>'supervisor') FROM changes
+     'job',coalesce(proposed_assignment->>'job',''),'department',proposed_assignment->>'department','supervisor',proposed_assignment->>'supervisor') FROM changes
  ) SELECT coalesce(jsonb_agg(item ORDER BY pos),'[]'::jsonb) FROM events`, s.tenant, s.actor, s.org, id).Scan(&history)
 	if err != nil {
 		return c.Output{}, err
@@ -87,7 +87,7 @@ func (p Plugin) requestService(ctx context.Context, tx pgx.Tx, in c.Input) (c.Ou
 	var employeeID, revision int64
 	var day, status string
 	var profile object
-	err = tx.QueryRow(ctx, `SELECT e.id,e.contact_revision,e.actual_date::text,e.status,`+contactFields+`
+	err = tx.QueryRow(ctx, `SELECT e.id,e.contact_revision,COALESCE(e.actual_date::text,''),e.status,`+contactFields+`
 	 FROM hr_employees e`+sourceJoin+" WHERE "+selfScope+" FOR UPDATE OF e", s.tenant, s.actor, s.org).Scan(&employeeID, &revision, &day, &status, &profile)
 	if err != nil {
 		return c.Output{}, readError(err)
@@ -113,10 +113,13 @@ func (p Plugin) requestService(ctx context.Context, tx pgx.Tx, in c.Input) (c.Ou
 			if err = parseDay(d, "effectiveDate"); err != nil {
 				return c.Output{}, err
 			}
-			if d < day {
+			if day != "" && d < day {
 				return c.Output{}, c.Invalid("hrBeforeArrival", "effectiveDate", "")
 			}
 			info["effectiveDate"] = d
+			if err = addLastWorkingDay(info, in, day, d); err != nil {
+				return c.Output{}, err
+			}
 		}
 	}
 	var requestID string

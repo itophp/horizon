@@ -126,6 +126,8 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 	directory := wecomapproval.Directory{Store: enterprise.Store}
 	personnel := hr.New(core, directory, enterprise)
 	personnel.ReminderMessenger = enterprise
+	accounts := identityapp.NewDirectoryPlugin(core.Identity, core.Pool, enterprise)
+	accounts.Employees = personnel
 	approvals := approval.NewPlugin(core, directory)
 	mailOptions, err := mail.OptionsFromEnv()
 	if err != nil {
@@ -141,7 +143,7 @@ func BuiltinPlugins(core *governance.Core) *plugin.Manager {
 		enterprise, approvals, approval.SyncPlugin{Owner: approvals},
 		digitalemployees.Plugin{Module: digitalemployees.New(core.Pool)},
 		documents.Plugin{Core: core},
-		identityapp.NewDirectoryPlugin(core.Identity, core.Pool, enterprise),
+		accounts,
 		personnel,
 		attendance.New(core, hr.AttendancePeople{}, enterprise),
 		knowledge.Plugin{},

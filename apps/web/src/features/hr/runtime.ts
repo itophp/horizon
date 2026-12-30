@@ -115,7 +115,7 @@ export function useHR({ readOnly, emit, events }: RuntimeProps) {
           refetchType: "none",
         });
     }
-    if (event === "extract" || event === "review")
+    if (event === "extract" || event === "review" || event === "recognize")
       observeAIResult(invocation, "displayed");
     return result;
   }

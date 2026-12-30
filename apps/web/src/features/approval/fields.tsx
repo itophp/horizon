@@ -29,6 +29,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { Conditions } from "./conditions";
+import { FormulaEditor } from "./formula-editor";
 import { useState } from "react";
 const icons = {
   text: Type,
@@ -185,17 +186,7 @@ export function Fields({
   const [expanded, setExpanded] = useState<string>();
   const [show, setShow] = useState(!rows.length);
   const choices = nested
-    ? simpleTypes.filter(
-        (type) =>
-          ![
-            "vacation",
-            "business_trip",
-            "out",
-            "overtime",
-            "punch",
-            "shift",
-          ].includes(type),
-      )
+    ? simpleTypes.filter((type) => !fixedAttendance(type))
     : library;
   function add(type: Field["type"]) {
     const key = "f_" + crypto.randomUUID().replaceAll("-", "");
@@ -333,7 +324,7 @@ export function Fields({
             )}
             {["formula", "punch", "shift", "phone"].includes(row.type) && (
               <p className="mt-2 text-sm text-muted-foreground">
-                {t("control.designOnly", { label: t(`fields.${row.type}`) })}
+                {t(`control.wecom.${row.type}`)}
               </p>
             )}
             {expanded === row.key && (
@@ -507,13 +498,10 @@ export function Fields({
                     )}
                 </div>
                 {row.type === "formula" && (
-                  <Input
-                    aria-label={t("expression")}
-                    placeholder={t("expression")}
-                    value={row.expression ?? ""}
-                    onChange={(e) =>
-                      change({ ...row, expression: e.target.value })
-                    }
+                  <FormulaEditor
+                    field={row}
+                    fields={rows}
+                    onChange={(expression) => change({ ...row, expression })}
                   />
                 )}
                 {(row.type === "single" || row.type === "multi") && (

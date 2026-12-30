@@ -1381,6 +1381,7 @@ export type IdentityWecomSyncImportOutput = {
   assignmentsRemoved: number;
   departmentsCreated: number;
   departmentsUpdated: number;
+  employeesCreated: number;
   revision: number;
 };
 
@@ -1424,6 +1425,7 @@ export type IdentityWecomSyncReadOutput = {
   members: Array<{
     action?: string;
     departments: string;
+    employee?: string;
     id: number;
     linked: boolean;
     main: string;

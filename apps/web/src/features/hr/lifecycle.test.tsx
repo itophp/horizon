@@ -54,6 +54,7 @@ const change = {
 };
 const emit = vi.fn<RuntimeProps["emit"]>();
 const events = [
+  "complete",
   "request",
   "options",
   "jobOptions",
@@ -108,6 +109,72 @@ beforeEach(async () => {
   emit.mockReset().mockImplementation((name, _, options) => {
     if (name !== "reload") options?.onResult?.({ id: "receipt", revision: 6 });
   });
+});
+
+const imported = {
+  ...employee,
+  status: "active",
+  provision: "complete",
+  actualDate: "",
+  onboardingId: "",
+  supervisor: "",
+  assignment: { departmentId: 61 },
+};
+
+it("requires employee import permission and fills only missing assignment details", async () => {
+  session.permissions.push("hr.employee.complete", "hr.directory.options");
+  const { user, update } = show(imported);
+  const button = { name: "补齐员工资料" };
+  expect(screen.queryByRole("button", button)).not.toBeInTheDocument();
+  session.permissions.push("hr.employee.import");
+  update(imported);
+  emit.mockImplementation((event, _, options) => {
+    if (event === "options")
+      options?.onResult?.({ items: [{ id: 34, label: "李刚", code: "A34" }] });
+    if (event === "complete")
+      options?.onResult?.({ id: imported.id, revision: 4 });
+  });
+  await user.click(screen.getByRole("button", button));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.queryByLabelText("所在部门")).not.toBeInTheDocument();
+  await user.click(dialog.getByRole("button", { name: "保存资料" }));
+  expect(emit).not.toHaveBeenCalled();
+  fireEvent.change(dialog.getByLabelText("实际入职日"), {
+    target: { value: "2025-04-15" },
+  });
+  await user.click(dialog.getByRole("combobox", { name: "直属主管" }));
+  await user.click(await screen.findByRole("option", { name: "李刚 · A34" }));
+  await user.type(dialog.getByLabelText("岗位"), "技术员");
+  await user.type(dialog.getByLabelText("用工形式"), "全职");
+  await user.click(dialog.getByRole("button", { name: "保存资料" }));
+  await waitFor(() => expect(emit.mock.calls.at(-1)?.[0]).toBe("reload"));
+  expect(emit.mock.calls.find(([event]) => event === "complete")?.[1]).toEqual({
+    id: imported.id,
+    revision: imported.revision,
+    actualDate: "2025-04-15",
+    assignment: { job: "技术员", employment: "全职", supervisorId: 34 },
+    requestId: expect.any(String),
+  });
+  update({ ...imported, actualDate: "2025-04-15", revision: 4 });
+  expect(screen.queryByRole("button", button)).not.toBeInTheDocument();
+});
+
+it("keeps the original profile revision when a transfer arrives during completion", async () => {
+  session.permissions.push("hr.employee.complete", "hr.employee.import");
+  const assigned = {
+    ...imported,
+    assignment: { ...employee.assignment, employment: "全职" },
+  };
+  const { user, update } = show(assigned);
+  await user.click(screen.getByRole("button", { name: "补齐员工资料" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.queryByLabelText("岗位")).not.toBeInTheDocument();
+  fireEvent.change(dialog.getByLabelText("实际入职日"), {
+    target: { value: "2024-03-01" },
+  });
+  update({ ...assigned, revision: 4 });
+  expect(dialog.getByRole("button", { name: "保存资料" })).toBeDisabled();
+  expect(emit).not.toHaveBeenCalled();
 });
 
 it("saves only the selected assignment fields and protects the private dossier entry", async () => {

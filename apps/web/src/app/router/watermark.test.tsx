@@ -31,6 +31,8 @@ function openRoute(path: string, profile?: ReturnType<typeof session>) {
   });
   if (profile) client.setQueryData(sessionKey, profile);
   const request = vi.fn(async (url: string) => {
+    if (url === "/api/public/capabilities/hr.onboarding.supplementFields")
+      return Response.json({ status: "succeeded", data: { groups: [] } });
     if (url === "/api/admin/snapshot")
       return Response.json({
         accounts: [{ id: 1, username: "alice", fullName: "陈小雨" }],
@@ -63,6 +65,7 @@ afterEach(async () => {
 
 it("tiles the current sidebar name across protected routes and clears it on logout", async () => {
   const { client, routes } = openRoute("/notifications", session(1, "alice"));
+  await screen.findByText(platform, {}, { timeout: 10000 });
   const watermark = () => screen.getByText(platform).closest("svg");
   await waitFor(() => expect(watermark()).toHaveTextContent("陈小雨"));
   const pattern = watermark()?.querySelector("pattern");
@@ -106,9 +109,23 @@ it.each(["/login", "/sign-in/portal", "/login/oidc", "/login/saml"])(
   },
 );
 
+it("opens the employee QR link outside the signed-in console and removes its secret", async () => {
+  const { routes, request } = openRoute(
+    "/onboarding/supplement#" + "ac".repeat(32),
+  );
+  expect(await screen.findByText(/There are no details/)).toBeVisible();
+  expect(routes.state.location.pathname).toBe("/onboarding/supplement");
+  expect(routes.state.location.hash).toBe("");
+  expect(screen.queryByText(platform)).not.toBeInTheDocument();
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    "/api/public/capabilities/hr.onboarding.supplementFields",
+  ]);
+});
+
 it("marks public examples without requiring authentication", async () => {
   const { client, request } = openRoute("/architecture");
-  expect(screen.getByText(platform).closest(".app-shell")).toBeInTheDocument();
+  const mark = await screen.findByText(platform, {}, { timeout: 10000 });
+  expect(mark.closest(".app-shell")).toBeInTheDocument();
   expect(request).not.toHaveBeenCalled();
   client.setQueryData(sessionKey, session(1, "alice"));
   await waitFor(() =>

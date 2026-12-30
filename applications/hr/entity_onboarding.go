@@ -29,6 +29,8 @@ func entities() []c.Entity {
 			Attributes: []c.Attribute{
 				field("id", c.AttributeSystem, c.TypeString), tenant, ref("organizationId", false), ref("ownerId", false), ref("departmentId", true),
 				field("revision", c.AttributeSystem, c.TypeInteger),
+				{Name: "supplementTokenHash", Kind: c.AttributeSystem, Type: c.TypeString, Sensitive: true, Nullable: true},
+				{Name: "supplementExpiresAt", Kind: c.AttributeSystem, Type: c.TypeTimestamp, Nullable: true},
 				{Name: "stage", Kind: c.AttributeState, Type: c.TypeEnum, Required: true, Enum: []string{"draft", "preview", "submitted", "cancelled", "confirmed"}},
 				data("profile", "object"), data("approval", "object"), data("appointments", "array"), data("history", "array"), created, field("updatedAt", c.AttributeSystem, c.TypeTimestamp),
 			}, Relations: []c.Relation{relation("organization", "organization", "organization_id", true), relation("owner", "account", "owner_id", true), relation("department", "department", "department_id", false)},
@@ -44,7 +46,7 @@ func entities() []c.Entity {
 			}},
 		{Name: employee, Domain: "hr", Table: "hr_employees", Key: "id", Description: "Current employment, probation and independent provisioning receipts.",
 			Attributes: []c.Attribute{key, tenant, ref("onboardingId", true), {Name: "employeeNo", Kind: c.AttributeBusiness, Type: c.TypeString, Required: true, Sensitive: true},
-				field("actualDate", c.AttributeBusiness, c.TypeDate), ref("confirmedBy", false), field("confirmedAt", c.AttributeSystem, c.TypeTimestamp), ref("accountId", true), data("provision", "object"),
+				{Name: "actualDate", Kind: c.AttributeBusiness, Type: c.TypeDate, Nullable: true}, ref("confirmedBy", false), field("confirmedAt", c.AttributeSystem, c.TypeTimestamp), ref("accountId", true), data("provision", "object"),
 				ref("organizationId", false), ref("ownerId", false), field("revision", c.AttributeSystem, c.TypeInteger),
 				field("assignmentRevision", c.AttributeSystem, c.TypeInteger),
 				{Name: "status", Kind: c.AttributeState, Type: c.TypeEnum, Required: true, Enum: []string{"active", "probation", "regular", "departed"}},
@@ -55,6 +57,7 @@ func entities() []c.Entity {
 			States: []c.State{{Name: "active"}, {Name: "probation"}, {Name: "regular"}, {Name: "departed", Terminal: true}},
 			Transitions: []c.Transition{
 				{To: "active", Capability: recordName}, {To: "active", Capability: rosterImportName},
+				{To: "regular", Capability: "identity.wecomSync.import"},
 				{From: []string{"active"}, To: "probation", Capability: planName},
 				{From: []string{"active"}, To: "regular", Capability: planName},
 				{From: []string{"probation"}, To: "regular", Capability: applyRecordName},
@@ -110,6 +113,6 @@ func entities() []c.Entity {
 	declared = append(declared, payTypeEntities()...)
 	declared = append(declared, payerEntities()...)
 	declared = append(declared, payPlanEntities()...)
-	declared = append(declared, salaryDeclaration())
+	declared = append(declared, salaryDeclaration(), settlementDeclaration(), departureWeComEntity())
 	return append(declared, reminderEntities()...)
 }

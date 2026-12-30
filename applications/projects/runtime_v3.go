@@ -1,6 +1,9 @@
 package projects
 
-import ar "horizon/foundation/kernel/applicationruntime"
+import (
+	ar "horizon/foundation/kernel/applicationruntime"
+	"slices"
+)
 
 func projectRuntimeForm(codeLimit int, createVersion string) ar.FormV2 {
 	createFields := []ar.FieldV2{
@@ -104,12 +107,15 @@ func protocolMergePanel(metadata, panel map[string]any) map[string]any {
 }
 
 func RuntimeApplication() ar.ApplicationV2 {
-	return runtimeApplication("2.0.8")
+	return runtimeApplication("2.0.11")
 }
 
 func runtimeApplication(version string) ar.ApplicationV2 {
 	ai := version != "2.0.0"
-	withColumnAgent := version == "2.0.8"
+	withStoriesTab := version == "2.0.11"
+	withLibrary := version == "2.0.10" || withStoriesTab
+	withRequirements := version == "2.0.9" || withLibrary
+	withColumnAgent := version == "2.0.8" || withRequirements
 	withCreateWorkflow := version == "2.0.7" || withColumnAgent
 	withFilters := version == "2.0.6" || withCreateWorkflow
 	withAgentBinding := version == "2.0.5" || withFilters
@@ -520,7 +526,7 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 			ID: "project-members", Kind: "search-picker-panel", Version: "1.0",
 			Props: memberPanel, Events: projectDetailEvents(legacyEvents, "addMember", "removeMember", "transferOwner"),
 		})
-		detailNodes = []ar.Node{projectDetailTabs(overviewNodes, plansPanel, tasksPanel, membersPanel)}
+		detailNodes = []ar.Node{projectDetailTabs(overviewNodes, plansPanel, tasksPanel, membersPanel, withRequirements, withLibrary, withStoriesTab)}
 
 		tab := func(id string) ar.Expression {
 			return ar.Condition("eq", ar.Path("query.tab"), ar.Literal(`"`+id+`"`))
@@ -561,6 +567,9 @@ func runtimeApplication(version string) ar.ApplicationV2 {
 		Providers:  []ar.Provider{projectList, project, tasks, task, members, memberSearch, plans},
 		Navigation: []ar.Navigation{{PageID: "project.list", LabelKey: "projects:heading", Icon: "grid"}},
 	}
+	if withRequirements {
+		protocol.Pages[1].LayoutVersion = ar.CurrentLayoutVersion
+	}
 	if withImport {
 		importPage := page("project.import", "/projects/import", "projects:import.title", "projects:import.description", "project.import.extract", nil, []ar.Node{
 			heading("project-import", "projects:import.title", "projects:import.description", nil),
@@ -594,7 +603,7 @@ func projectDetailEvents(events []ar.EventBinding, names ...string) []ar.EventBi
 	return selected
 }
 
-func projectDetailTabs(overview []ar.Node, plans, tasks, members ar.Node) ar.Node {
+func projectDetailTabs(overview []ar.Node, plans, tasks, members ar.Node, withRequirements, withLibrary, withStoriesTab bool) ar.Node {
 	tabPanel := func(id string, content ...ar.Node) ar.Node {
 		return componentLayout("project-"+id+"-tab", &ar.ComponentSpec{
 			ID: "project-" + id + "-tab", Kind: "layout-tab-panel", Version: "1.0",
@@ -603,15 +612,33 @@ func projectDetailTabs(overview []ar.Node, plans, tasks, members ar.Node) ar.Nod
 				Props: ar.LayoutProps{Gap: "16px"}, Children: content},
 		})
 	}
+	tabs := []map[string]any{
+		{"id": "overview", "labelKey": "projects:tabs.overview"},
+		{"id": "plans", "labelKey": "projects:tabs.plans"},
+		{"id": "tasks", "labelKey": "projects:tabs.tasks"},
+		{"id": "members", "labelKey": "projects:tabs.members"},
+	}
+	children := []ar.Node{tabPanel("overview", overview...), tabPanel("plans", plans), tabPanel("tasks", tasks), tabPanel("members", members)}
+	if withLibrary {
+		view := ""
+		if withStoriesTab {
+			view = "flows"
+		}
+		tabs = slices.Insert(tabs, 1, map[string]any{"id": "requirements", "labelKey": "projects:tabs.requirements", "permission": libraryRead})
+		tabs = append(tabs, map[string]any{"id": "scope", "labelKey": "projects:tabs.scope", "permission": workspaceRead})
+		children = append(slices.Insert(children, 1, tabPanel("requirements", storyLibrary("story-library", view))), tabPanel("scope", requirementWorkspace()))
+		if withStoriesTab {
+			tabs = slices.Insert(tabs, 1, map[string]any{"id": "stories", "labelKey": "projects:tabs.stories", "permission": libraryRead})
+			children = slices.Insert(children, 1, tabPanel("stories", storyLibrary("story-directory", "stories")))
+		}
+	} else if withRequirements {
+		tabs = append(tabs, map[string]any{"id": "requirements", "labelKey": "projects:tabs.requirements", "permission": workspaceRead})
+		children = append(children, tabPanel("requirements", requirementWorkspace()))
+	}
 	return componentLayout("project-detail-tabs", &ar.ComponentSpec{
 		ID: "project-detail", Kind: "layout-tabs", Version: "1.0",
-		Props: map[string]any{"param": "tab", "labelKey": "projects:heading", "tabs": []map[string]any{
-			{"id": "overview", "labelKey": "projects:tabs.overview"},
-			{"id": "plans", "labelKey": "projects:tabs.plans"},
-			{"id": "tasks", "labelKey": "projects:tabs.tasks"},
-			{"id": "members", "labelKey": "projects:tabs.members"},
-		}},
+		Props: map[string]any{"param": "tab", "labelKey": "projects:heading", "tabs": tabs},
 		Content: &ar.LayoutSpec{ID: "project-detail-content", Kind: "stack", Props: ar.LayoutProps{Gap: "16px"},
-			Children: []ar.Node{tabPanel("overview", overview...), tabPanel("plans", plans), tabPanel("tasks", tasks), tabPanel("members", members)}},
+			Children: children},
 	})
 }

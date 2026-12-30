@@ -1,0 +1,207 @@
+.rqg {
+  --grid-highlight: color-mix(in srgb, var(--app-green) 11%, var(--app-panel));
+  --grid-range: color-mix(in srgb, var(--app-green) 17%, var(--app-panel));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  isolation: isolate;
+  color: var(--app-ink);
+  background: var(--app-panel);
+  container-type: inline-size;
+}
+.rqg-tools,
+.rqg-formula,
+.rqg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--app-line);
+}
+.rqg-formula {
+  flex-wrap: nowrap;
+  padding-block: 4px;
+}
+.rqg-address {
+  width: 70px;
+  flex-shrink: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 12px var(--font-mono, monospace);
+  text-align: center;
+  border-right: 1px solid var(--app-line);
+}
+.rqg-formula input {
+  height: 26px;
+  padding-inline: 6px;
+  font-size: 13px;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  flex: 1;
+  box-shadow: none;
+}
+.rqg-formula input:focus {
+  border-color: var(--app-green);
+  box-shadow: none;
+}
+.rqg-meta {
+  font-size: 12px;
+  color: var(--app-muted);
+  gap: 4px 12px;
+  border-bottom: 0;
+  border-top: 1px solid var(--app-line);
+}
+.rqg-empty {
+  flex: 1;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--app-muted);
+}
+.rqg > [data-slot="table-container"] {
+  flex: auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.rqg table {
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: 13px;
+}
+.rqg :is(th, td) {
+  background: var(--app-panel);
+  border-right: 1px solid var(--app-line);
+  border-bottom: 1px solid var(--app-line);
+  overflow: hidden;
+  padding: 4px 8px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rqg thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.rqg th {
+  position: relative;
+  color: var(--app-muted);
+  background: var(--app-subtle);
+  height: auto;
+  font-size: 12px;
+  padding-block: 6px;
+  user-select: none;
+}
+.rqg [data-column="id"],
+.rqg-matrix tr > :first-child,
+.rqg [data-column="name"] {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+.rqg td[data-column="id"] {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-muted);
+}
+.rqg-matrix tr > :first-child {
+  width: 225px;
+}
+.rqg [data-column="name"] {
+  left: 78px;
+  box-shadow: 1px 0 var(--app-strong-line);
+}
+.rqg-grip {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.rqg-grip:is(:hover, :focus-visible) {
+  box-shadow: inset -2px 0 var(--app-green);
+  outline: none;
+}
+.rqg-steps td[role="gridcell"] {
+  cursor: cell;
+  user-select: none;
+  outline: none;
+}
+.rqg-steps td[role="gridcell"] input {
+  user-select: text;
+}
+.rqg tbody tr:hover td {
+  background: var(--app-bg);
+}
+.rqg tr[data-active-row="true"] td {
+  background: var(--grid-highlight);
+}
+.rqg td[aria-selected="true"] {
+  background: var(--grid-range);
+}
+.rqg td[data-active="true"] {
+  box-shadow: inset 0 0 0 2px var(--app-green);
+}
+.rqg td[data-active="true"]:focus-visible {
+  background: var(--grid-range);
+}
+.rqg td:has(.rqg-inline) {
+  padding: 0;
+}
+.rqg .rqg-inline {
+  height: 29px;
+  border: 2px solid var(--app-green);
+  border-radius: 0;
+  font-size: 13px;
+  padding-inline: 6px;
+  background: var(--app-panel);
+  box-shadow: none;
+}
+.rqg tr.rqg-group td {
+  background: var(--app-subtle);
+  padding: 3px 4px;
+  overflow: visible;
+}
+.rqg-group button {
+  position: sticky;
+  left: 4px;
+  max-width: calc(100cqi - 32px);
+  gap: 8px;
+}
+.rqg-group button span {
+  font-size: 12px;
+  color: var(--app-muted);
+}
+.rqg-group button strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.rqg .rqg-link {
+  height: 22px;
+  max-width: 100%;
+  margin-right: 4px;
+  padding-inline: 4px;
+  color: var(--app-green);
+  background: var(--grid-highlight);
+}
+.rqg-matrix td {
+  padding: 1px 4px;
+}
+.rqg-matrix [data-linked="true"] {
+  color: var(--app-green);
+}
+@container (max-width:410px) {
+  .rqg-matrix tr > :first-child {
+    width: 145px;
+  }
+  .rqg-meta {
+    font-size: 11px;
+  }
+}

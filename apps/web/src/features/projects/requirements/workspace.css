@@ -1,0 +1,245 @@
+.req-workspace {
+  container-type: inline-size;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--app-panel);
+  color: var(--app-ink);
+  border: 1px solid var(--app-line);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+.req-strip,
+.req-segment,
+.req-filters,
+.req-plan-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 6px;
+}
+.req-workspace > .req-strip,
+.req-filters {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--app-line);
+}
+.req-main {
+  background: var(--app-subtle);
+}
+.req-main strong,
+.req-features strong {
+  font-size: 12px;
+  margin-right: 4px;
+}
+.req-plan {
+  max-width: min(270px, 60vw);
+}
+.req-plan-search {
+  position: relative;
+  width: 152px;
+}
+.req-plan-search input {
+  height: 28px;
+  font-size: 12px;
+  padding-right: 22px;
+}
+.req-plan-search button {
+  position: absolute;
+  right: 3px;
+}
+.req-features button span,
+.req-features small,
+.req-related {
+  font-size: 11px;
+}
+.req-features button span {
+  font-variant-numeric: tabular-nums;
+}
+.req-features button:not([aria-pressed="true"]) span,
+.req-features button:not([aria-pressed="true"]) small {
+  color: var(--app-muted);
+}
+.req-segment {
+  gap: 1px;
+  border: 1px solid var(--app-line);
+  border-radius: 7px;
+  padding: 2px;
+}
+.req-tabs button[aria-pressed="true"] {
+  color: var(--app-green);
+  background: color-mix(in srgb, var(--app-green) 10%, var(--app-panel));
+}
+.req-filters > input {
+  flex: 1;
+  min-width: 170px;
+}
+.req-filters label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.req-filters label button {
+  max-width: 200px;
+}
+.req-stage {
+  height: clamp(470px, calc(100dvh - 350px), 960px);
+  min-width: 0;
+  isolation: isolate;
+}
+.req-split {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+}
+.req-split > div {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  height: 100%;
+}
+.req-split > [role="separator"] {
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--app-subtle);
+  border-inline: 1px solid var(--app-line);
+}
+.req-split > [role="separator"]:is(:hover, :focus-visible) {
+  background: var(--app-green);
+}
+.req-workspace > .req-related {
+  border-top: 1px solid var(--app-line);
+  border-bottom: 0;
+  max-height: 108px;
+  overflow: auto;
+}
+.req-setup {
+  background: var(--app-subtle);
+}
+.req-error {
+  padding: 6px 12px;
+  color: var(--destructive);
+}
+.req-popup {
+  max-height: 88dvh;
+  overflow: auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.req-library {
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.req-library button {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto 58px;
+  gap: 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--app-line);
+  height: auto;
+  min-height: 38px;
+  white-space: normal;
+}
+.req-library strong,
+.req-library small {
+  overflow-wrap: anywhere;
+}
+.req-library button > span:last-child {
+  text-align: right;
+}
+.req-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.req-editor label,
+.req-editor fieldset,
+.req-editor legend {
+  font-size: 13px;
+  min-width: 0;
+}
+.req-editor label:not(.req-links label) {
+  display: grid;
+  gap: 5px;
+}
+.req-editor button[role="combobox"] {
+  width: 100%;
+}
+.req-editor small,
+.req-library small,
+.req-branches del {
+  font-size: 12px;
+  color: var(--app-muted);
+}
+.req-editor textarea {
+  min-height: 78px;
+  max-height: 300px;
+}
+.req-editor textarea[name="description"] {
+  min-height: 200px;
+}
+.req-line,
+.req-associations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+}
+.req-editor > .req-line:first-child {
+  grid-template-columns: 1fr 2fr 1fr;
+}
+.req-links {
+  padding: 8px;
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+}
+.req-links > div {
+  max-height: 136px;
+  overflow: auto;
+  padding: 4px;
+}
+.req-links label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.req-links legend {
+  padding-inline: 5px;
+}
+.req-branches {
+  display: grid;
+  gap: 6px;
+  padding-block: 6px;
+}
+.req-branches > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.req-branches > div small {
+  grid-column: 1/-1;
+}
+.req-branches > button {
+  justify-self: start;
+}
+@container (max-width:820px) {
+  .req-split[data-layout="both"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: 1fr 1fr;
+  }
+  .req-split [role="separator"] {
+    display: none;
+  }
+  .req-stage:has(.req-split[data-layout="both"]) {
+    height: 860px;
+  }
+  .req-tabs .ml-auto {
+    margin-left: 0;
+  }
+}

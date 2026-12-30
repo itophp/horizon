@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ack } from "./contract";
+import { settlementStage, wecomStatus } from "./departure-contract";
 
 export const kinds = ["regularization", "transfer", "departure"] as const;
 export const assignmentFields = [
@@ -68,6 +69,11 @@ export const taskKeys = [
 ] as const;
 const task = z
   .object({
+    ownerId: z.number(),
+    ownerName: z.string(),
+    successorId: z.number(),
+    successorName: z.string(),
+    dueDate: z.string(),
     result: z.string(),
     actor: z.string(),
     at: z.string(),
@@ -97,7 +103,10 @@ const change = ack.extend({
   details: z.object({
     reason: z.string().optional(),
     type: z.string().optional(),
+    lastWorkingDay: z.string().optional(),
   }),
+  settlementStage: settlementStage.optional(),
+  wecom: wecomStatus.optional(),
   tasks: z.partialRecord(z.enum(taskKeys), task),
   approval,
 });
@@ -112,9 +121,12 @@ const assessment = z
   .partial();
 
 export const employee = ack.extend({
+  focusedChangeId: z.string().optional(),
   name: z.string(),
+  employeeNo: z.string().optional(),
   status: z.enum(["active", "probation", "regular", "departed"]),
   actualDate: z.string(),
+  provision: z.string().optional(),
   assignment,
   department: z.string(),
   supervisor: z.string(),

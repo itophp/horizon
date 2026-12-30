@@ -153,7 +153,7 @@ func TestHRSelfService(t *testing.T) {
 	}
 	issue["certificate"] = "Employment verified"
 	f.run(t, "hr.service.decide", issue)
-	departure := submit(hrObj{"kind": "departure", "revision": rev, "effectiveDate": "2026-12-31", "reason": "Voluntary"})
+	departure := submit(hrObj{"kind": "departure", "revision": rev, "effectiveDate": "2026-12-31", "lastWorkingDay": "2026-12-28", "reason": "Voluntary"})
 	reviewer := f.account(t, "service-reviewer", "hr.service.decide")
 	if _, err = f.call(t, reviewer, "hr.service.decide", approve(departure)); err == nil {
 		t.Fatal("missing permission to create a departure case")
@@ -176,7 +176,7 @@ func TestHRSelfService(t *testing.T) {
 		t.Fatal("incomplete employee receipts")
 	}
 	var ok bool
-	if err = f.pool.QueryRow(t.Context(), `SELECT e.status='active' AND x.stage='draft' AND x.kind='departure' AND x.tasks?'handover' AND x.tasks?'account' AND x.details->>'reason'='Voluntary'
+	if err = f.pool.QueryRow(t.Context(), `SELECT e.status='active' AND x.stage='draft' AND x.kind='departure' AND x.tasks?'handover' AND x.tasks?'account' AND x.details->>'reason'='Voluntary' AND x.details->>'lastWorkingDay'='2026-12-28'
  FROM hr_service_requests r JOIN hr_changes x ON x.tenant_id=r.tenant_id AND x.id=r.change_id JOIN hr_employees e ON e.tenant_id=r.tenant_id AND e.id=r.employee_id
  WHERE r.id=$1 AND r.tenant_id='tenant-a'`, departure).Scan(&ok); err != nil || !ok {
 		t.Fatal("departure did not preserve the approval boundary", err)

@@ -48,13 +48,14 @@ func (r *staffChange) scan(row pgx.Row) error {
 		&r.instance, &r.submission, &r.syncStatus, &r.business, &r.sequence, &r.external, &r.reason))
 }
 
-func (r staffRecord) listChanges(ctx context.Context, db dbgen.DBTX) ([]object, error) {
-	rows, err := db.Query(ctx, changeQuery+" AND x.employee_id=$5 ORDER BY x.created_at DESC,x.id DESC", r.tenant, r.all, r.actor, r.org, r.id)
+func (r staffRecord) listChanges(ctx context.Context, db dbgen.DBTX, focus string) ([]object, error) {
+	rows, err := db.Query(ctx, changeQuery+" AND x.employee_id=$5 AND ($6::text='' OR (x.kind='departure' AND x.id=$6)) ORDER BY x.created_at DESC,x.id DESC", r.tenant, r.all, r.actor, r.org, r.id, focus)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	changes := []object{}
+	departures := map[int]staffChange{}
 	for rows.Next() {
 		var x staffChange
 		if err = x.scan(rows); err != nil {
@@ -64,8 +65,24 @@ func (r staffRecord) listChanges(ctx context.Context, db dbgen.DBTX) ([]object, 
 			"kind": x.kind, "effectiveDate": x.effectiveDate, "before": x.before, "after": x.after, "details": x.details,
 			"tasks": x.tasks, "approval": x.publicApproval(), "recoverable": x.recoverable,
 			"stale": x.stage != "applied" && x.currentRevision != x.employeeRevision})
+		if x.kind == "departure" && (x.status() == "ready" || x.stage == "applied") {
+			x.access = r.access
+			departures[len(changes)-1] = x
+		}
 	}
-	return changes, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	for i, x := range departures {
+		stage, err := departureSettlementStage(ctx, db, x)
+		if err != nil {
+			return nil, err
+		}
+		if stage != "" {
+			changes[i]["settlementStage"] = stage
+		}
+	}
+	return changes, nil
 }
 
 func (p Plugin) loadChange(ctx context.Context, db dbgen.DBTX, action, id string, lock bool) (staffChange, error) {

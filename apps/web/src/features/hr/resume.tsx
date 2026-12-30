@@ -29,7 +29,7 @@ type Props = {
 };
 type Prepared = z.infer<typeof prepared>;
 
-function ResumeError({ error }: { error: unknown }) {
+export function ResumeError({ error }: { error: unknown }) {
   const { t } = useTranslation("hr");
   if (!(error instanceof ApiError) || error.issue)
     return <ErrorBanner error={error} />;

@@ -36,7 +36,27 @@ type DirectorySource interface {
 // A write connection is deliberately separate from the directory import reader.
 type MemberWriterSource interface {
 	WriterForTenant(context.Context, dbgen.DBTX, string) (MemberWriter, error)
+	RemovalForTenant(context.Context, dbgen.DBTX, string) (MemberRemover, error)
 }
+
+// The read side uses the visible application directory. The write side must
+// have editing rights for the same enterprise.
+type MemberRemover interface {
+	CorpKey() string
+	Lookup(context.Context, string) (Member, bool, error)
+	DeleteMember(context.Context, string) error
+}
+
+// Only the upstream code and operation are safe to keep with the receipt.
+// A token error must not be mistaken for a response about the member.
+type MemberDeleteError struct {
+	Code         int
+	TokenRequest bool
+}
+
+func (*MemberDeleteError) Error() string { return "directory: member removal rejected" }
+
+var ErrRemovalUncertain = errors.New("directory: member removal outcome unknown")
 
 type MemberWriter interface {
 	Key() string

@@ -66,7 +66,7 @@ func OrganizationsRuntimeApplication() ar.ApplicationV2 {
 				Data: []ar.DataSpec{{ID: "organizations", Provider: organizations.ID}, {ID: "_departments", Provider: departments.ID}},
 				Children: []ar.Node{
 					{Type: "layout", Layout: &ar.LayoutSpec{ID: "heading", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"}, Children: []ar.Node{
-						{Type: "component", Component: &ar.ComponentSpec{ID: "heading", Kind: "page-heading", Version: "1.0", Props: map[string]any{"titleKey": "admin:organizations.title", "subtitleKey": "admin:organizations.subtitle", "actions": []map[string]any{wecomSyncLink("departments")}}}},
+						{Type: "component", Component: &ar.ComponentSpec{ID: "heading", Kind: "page-heading", Version: "1.0", Props: map[string]any{"titleKey": "admin:organizations.title", "subtitleKey": "admin:organizations.subtitle"}}},
 					}}},
 					{Type: "layout", Layout: &ar.LayoutSpec{ID: "tabs", Kind: "grid", Props: ar.LayoutProps{Columns: "minmax(0, 1fr)"}, Children: []ar.Node{
 						{Type: "component", Component: &ar.ComponentSpec{ID: "views", Kind: "page-tabs", Version: "1.0", Events: departmentMembershipEvents(), Props: map[string]any{

@@ -206,6 +206,9 @@ func (p Plugin) storePreview(ctx context.Context, tx pgx.Tx, in c.Input) (c.Outp
 	if r.stage != "draft" && r.stage != "preview" {
 		return c.Output{}, c.Problem("conflict")
 	}
+	if err = revokeSupplement(ctx, tx, r); err != nil {
+		return c.Output{}, err
+	}
 	r.approval = in["binding"].(object)
 	r.stage = "preview"
 	return r.store(ctx, tx, "hr.onboarding.previewBound", object{"previewId": r.approval["previewId"]})

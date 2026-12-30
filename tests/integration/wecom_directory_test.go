@@ -53,8 +53,10 @@ func directoryHarness(t *testing.T, d *fixtureDirectory) *projectHarness {
 	return buildProjectHarness(t, h.pool, h.iam, h.rootAccount, func(core *governance.Core, m *plugin.Manager) *plugin.Manager {
 		plugins := m.Plugins()
 		for i, p := range plugins {
-			if _, ok := p.(identityapp.Plugin); ok {
-				plugins[i] = identityapp.NewDirectoryPlugin(core.Identity, core.Pool, d)
+			if original, ok := p.(identityapp.Plugin); ok {
+				accounts := identityapp.NewDirectoryPlugin(core.Identity, core.Pool, d)
+				accounts.Employees = original.Employees
+				plugins[i] = accounts
 			}
 		}
 		manager := plugin.New(plugins...)

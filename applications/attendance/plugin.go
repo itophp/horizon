@@ -62,13 +62,15 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	r.Entities(entities())
 	// The manager resolves manifest IDs, while the runtime catalog resolves
 	// installation IDs against the exact version contributed by each app.
-	app := RuntimeApplication()
-	for _, dep := range p.Manifest().Dependencies {
-		app.PluginDependencies = append(app.PluginDependencies, ar.PluginDependency{
-			ID: "builtin:" + strings.TrimPrefix(dep.ID, "com.horizon."), Version: dep.Version,
-		})
+	for _, app := range []ar.ApplicationV2{LegacyRuntimeApplication(), RuntimeApplication()} {
+		app.PluginVersion = app.Version
+		for _, dep := range p.Manifest().Dependencies {
+			app.PluginDependencies = append(app.PluginDependencies, ar.PluginDependency{
+				ID: "builtin:" + strings.TrimPrefix(dep.ID, "com.horizon."), Version: dep.Version,
+			})
+		}
+		r.Applications(app)
 	}
-	r.Applications(app)
 	var events []string
 	for _, e := range entries {
 		events = append(events, e.Definition.SuccessEvents...)

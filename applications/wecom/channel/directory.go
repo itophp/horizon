@@ -86,6 +86,20 @@ func (c *Connection) CreateMember(ctx context.Context, m port.NewMember) error {
 	return err
 }
 
+// /user/delete is a write even though the upstream API uses GET. An
+// unparseable response must never be reported as removal or retried blindly.
+func (c *Connection) DeleteMember(ctx context.Context, id string) error {
+	err := c.request(ctx, "/user/delete", url.Values{"userid": {id}}, "", nil, true, &struct{}{})
+	var api *APIError
+	switch {
+	case errors.Is(err, ErrUnknown):
+		return port.ErrRemovalUncertain
+	case errors.As(err, &api):
+		return &port.MemberDeleteError{Code: api.Code, TokenRequest: api.TokenRequest}
+	}
+	return err
+}
+
 func (c *Connection) DepartmentMembers(ctx context.Context, id int64) ([]DirectoryMember, error) {
 	var response struct {
 		Users []DirectoryMember `json:"userlist"`

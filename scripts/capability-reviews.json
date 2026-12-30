@@ -35,6 +35,7 @@
   "transport:capabilityEvents": "gateway_catalog_or_receipt",
   "transport:capabilityInvocation": "gateway_catalog_or_receipt",
   "transport:capabilityInvocations": "gateway_catalog_or_receipt",
+  "transport:capabilityInvokeAnonymous": "gateway_anonymous",
   "transport:getAiRunEventsUrl": "ai_stream",
   "transport:getAiRunStreamUrl": "ai_stream",
   "transport:getCapabilityInvocationUrl": "gateway_catalog_or_receipt",

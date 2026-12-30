@@ -74,8 +74,16 @@ type Content struct {
 	Range                         *TimeRange
 	Location                      *Location
 	Bank                          *BankAccount
+	Punch                         *Punch
+	Shift                         *Shift
 	Files                         []File
 	Rows                          [][]Content
+}
+type Punch struct {
+	Time, Direction, Reason string
+}
+type Shift struct {
+	Date, From, To, Reason string
 }
 type Contact struct {
 	ID   int64

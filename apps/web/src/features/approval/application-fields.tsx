@@ -92,6 +92,7 @@ export function ReadValues({
 type Props = {
   fields: Field[];
   values: Values;
+  computedValues?: Values;
   change: (next: Values) => void;
   simulation?: boolean;
   names: Record<number, string>;
@@ -101,6 +102,7 @@ type Props = {
 export function ApplicationFields({
   fields,
   values,
+  computedValues,
   change,
   names,
   simulation,
@@ -135,6 +137,9 @@ export function ApplicationFields({
         );
         if (f.type === "table") {
           const rows = rowsOf(value);
+          const computedRows = new Map(
+            rowsOf(computedValues?.[f.key]).map((row) => [row.rowId, row]),
+          );
           return (
             <section key={f.key} className="col-span-full space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -173,6 +178,7 @@ export function ApplicationFields({
                   <ApplicationFields
                     fields={f.children}
                     values={row}
+                    computedValues={computedRows.get(row.rowId)}
                     change={(next) => update(replaceAt(rows, i, next))}
                     names={names}
                     simulation={simulation}
@@ -319,7 +325,25 @@ export function ApplicationFields({
               />
             </div>
           );
-        if (!["text", "number", "money"].includes(f.type))
+        if (f.type === "formula") {
+          const result = computedValues?.[f.key];
+          return (
+            <Label className="grid min-w-0 content-start gap-2" key={f.key}>
+              {title}
+              <Input
+                aria-label={f.label}
+                readOnly
+                value={typeof result === "string" ? result : ""}
+                placeholder={t(
+                  simulation
+                    ? "control.simulateFormula"
+                    : "control.computeFormula",
+                )}
+              />
+            </Label>
+          );
+        }
+        if (!["text", "number", "money", "phone"].includes(f.type))
           return (
             <p key={f.key} role="alert">
               {t("unsupported", { label: f.label })}
@@ -329,7 +353,13 @@ export function ApplicationFields({
           <Label className="grid min-w-0 gap-2" key={f.key}>
             {title}
             <Input
-              type={f.type === "number" ? "number" : "text"}
+              type={
+                f.type === "number"
+                  ? "number"
+                  : f.type === "phone"
+                    ? "tel"
+                    : "text"
+              }
               step={f.type === "number" ? "any" : undefined}
               inputMode={f.type === "money" ? "decimal" : undefined}
               placeholder={f.hint}

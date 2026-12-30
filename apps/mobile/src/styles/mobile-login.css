@@ -1,0 +1,247 @@
+.login-screen {
+  justify-content: center;
+  position: relative;
+  isolation: isolate;
+  padding: calc(env(safe-area-inset-top) + 16px)
+    max(env(safe-area-inset-right), 20px)
+    calc(env(safe-area-inset-bottom) + 20px)
+    max(env(safe-area-inset-left), 20px);
+  background:
+    radial-gradient(
+      ellipse 55% 180px at 94% 0,
+      oklch(71% 0.17 261 / 38%),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 60% 210px at 52% -24px,
+      oklch(81% 0.15 190 / 32%),
+      transparent
+    ),
+    var(--app-panel);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.login-screen:has(.login-container)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 0 auto;
+  height: min(32svh, 290px);
+  background:
+    radial-gradient(
+      ellipse 81% 103% at 25% -35%,
+      transparent 78%,
+      rgb(10 133 255 / 13%) 91%,
+      rgb(102 241 255 / 45%) 98%,
+      rgb(202 253 255 / 60%) 98.6%,
+      transparent 99.8%
+    ),
+    radial-gradient(
+      ellipse 85% 120% at 125% 125%,
+      transparent 75%,
+      rgb(57 95 238 / 30%) 91%,
+      rgb(126 170 255 / 66%) 98%,
+      rgb(219 234 255 / 62%) 98.6%,
+      transparent 99.6%
+    ),
+    radial-gradient(
+      ellipse 76% 125% at 20% -60%,
+      transparent 74%,
+      rgb(53 171 235 / 22%) 94%,
+      rgb(186 250 255 / 48%) 99%,
+      transparent
+    );
+  mask-image:
+    linear-gradient(90deg, transparent 1%, black 72%),
+    linear-gradient(to bottom, black 2%, transparent 98%);
+  mask-composite: intersect;
+}
+.login-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 24px;
+  max-width: 440px;
+  min-height: auto;
+  background: transparent;
+  overflow: visible;
+}
+.login-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.login-header .console-brand {
+  padding: 0;
+  gap: 8px;
+  min-width: 0;
+}
+.login-header .console-brand strong {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.login-header :is(.console-brand-mark, .gov-brand-logo) {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  flex: none;
+}
+.login-controls {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  inset: auto;
+  gap: 0;
+  padding: 2px;
+  border-radius: 999px;
+}
+.login-controls [data-slot="select-trigger"] {
+  min-height: 44px;
+  font-size: 14px;
+  padding-inline: 12px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+.login-controls .icon-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--app-ink);
+}
+.login-controls .icon-button svg {
+  width: 19px;
+  height: 19px;
+}
+.login-screen > .login-form-side {
+  min-height: 0;
+  background: transparent;
+  padding: 0;
+}
+.login-form-wrap {
+  min-width: 0;
+  width: min(100%, 400px);
+  margin: auto;
+}
+.login-form-wrap h1 {
+  font-size: clamp(28px, 8vw, 34px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  white-space: pre-line;
+}
+.login-subtitle,
+.login-notice {
+  font-size: 15px;
+  margin: 8px 0 28px;
+  line-height: 1.6;
+  color: var(--app-muted);
+}
+.login-notice {
+  font-size: 14px;
+  white-space: pre-line;
+  color: var(--app-ink);
+}
+.login-field,
+.password-label {
+  font-size: 14px;
+  font-weight: 500;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.login-field {
+  margin-bottom: 12px;
+}
+.password-label > button {
+  font-size: 14px;
+  min-height: 44px;
+  padding-inline: 8px;
+  margin-inline-end: -8px;
+}
+.login-form-wrap [data-slot="input"],
+.mobile-editor .entity-form [data-slot="input"] {
+  height: 50px;
+  width: 100%;
+  padding-inline: 14px;
+  font-size: 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 15px;
+  background: var(--app-bg);
+  scroll-margin-block: 64px;
+}
+.login-form-wrap [data-slot="input"]::placeholder {
+  opacity: 1;
+}
+.login-form-wrap [data-slot="input"]:focus-visible {
+  border-color: var(--app-muted);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-muted) 16%, transparent);
+}
+.login-form-wrap .password-input [data-slot="input"] {
+  padding-inline-end: 52px;
+}
+.password-input > button {
+  right: 4px;
+  top: 3px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.password-input > button svg {
+  width: 19px;
+  height: 19px;
+}
+.login-form-wrap .field-error {
+  display: block;
+  color: var(--destructive);
+  font-size: 13px;
+}
+.login-form-wrap .login-submit {
+  height: 52px !important;
+  font-size: 16px !important;
+  border-radius: 999px !important;
+  margin-block: 24px 12px;
+}
+.login-secure {
+  margin-top: 16px;
+  font-size: 12px;
+}
+.login-form-footer {
+  position: static;
+  justify-content: center;
+  gap: 4px 12px;
+  text-align: center;
+  font-size: 12px;
+}
+.login-form-footer > span:last-child {
+  display: block;
+}
+/* Secondary sign-in steps also render independently or in Base UI portals. */
+.login-screen > .login-form-wrap [data-slot="button"],
+.login-screen > .login-form-side :is(a, button),
+.login-form-wrap > .grid > button {
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+  border-radius: 999px;
+  white-space: normal;
+  font-size: 15px;
+}
+.mobile-editor :is(.form-field, .entity-form) {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.mobile-editor .entity-form {
+  color: var(--foreground);
+  font-size: var(--mobile-body-size);
+  gap: 18px;
+}
