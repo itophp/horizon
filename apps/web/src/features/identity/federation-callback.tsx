@@ -13,6 +13,7 @@ import { useAuth } from "./auth";
 import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { BrandMark } from "@/features/identity/brand-mark";
 import { FederationProviders } from "./federation-providers";
+import { decideLinkApproval, takeLinkApproval } from "./link-approval";
 
 const schema = z.object({
   secondFactor: z
@@ -51,6 +52,7 @@ function FederationCallback({ protocol }: { protocol: "oidc" | "saml" }) {
     };
   });
   const [proof, setProof] = useState<string>();
+  const [approvalId, setApprovalId] = useState<number>();
   const [error, setError] = useState<unknown>(null);
   const [outcome, setOutcome] = useState<"linked" | "reviewRequired">();
   const [reviewOpened, setReviewOpened] = useState(false);
@@ -107,10 +109,11 @@ function FederationCallback({ protocol }: { protocol: "oidc" | "saml" }) {
                     submitted.current = true;
                     setError(null);
                     try {
-                      const response = await externalIdentityLink(
-                        { proof, password: values.password },
-                        key.current,
-                      );
+                      const input = { proof, password: values.password };
+                      const response =
+                        approvalId === undefined
+                          ? await externalIdentityLink(input, key.current)
+                          : await decideLinkApproval(approvalId, input);
                       setProof(undefined);
                       form.reset();
                       setReviewOpened(!!response.data.reviewId);
@@ -173,8 +176,10 @@ function FederationCallback({ protocol }: { protocol: "oidc" | "saml" }) {
                             ...secondFactor,
                           });
                     form.reset();
-                    if (linkProof) setProof(linkProof);
-                    else navigate("/", { replace: true });
+                    if (linkProof) {
+                      setApprovalId(takeLinkApproval());
+                      setProof(linkProof);
+                    } else navigate("/", { replace: true });
                   } catch (cause) {
                     setError(cause);
                   } finally {

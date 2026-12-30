@@ -201,7 +201,7 @@ func declaredPolicy(d contracts.Definition) map[string]any {
 		"authorization": d.AuthorizationMode(), "permission": d.Permission, "authority": d.Authority(), "allowedOrigins": d.AllowedOrigins,
 		"risk": d.Risk, "approval": d.Approval, "readOnly": d.ReadOnly, "idempotency": d.Idempotency,
 		"effect": d.Effect, "retrySafe": d.RetrySafe, "machineCallable": d.MachineCallable,
-		"inputAccess": d.InputAccess, "outputAccess": d.OutputAccess, "secureInputFields": d.SecureInputFields,
+		"inputAccess": d.InputAccess, "outputAccess": d.OutputAccess, "secureInputFields": d.SecureInputFields, "requiresSecureExchange": d.RequiresSecureExchange(), "credentialProof": d.CredentialProof,
 		"transientResult": d.TransientResult, "loggable": d.Loggable,
 	}
 	if d.DelegationResourceID != "" {

@@ -30,9 +30,35 @@ func confidentialField(key string, field *Schema) bool {
 		key == "secret" || (key == "token" && !businessToken) || key == "recoverycode" || key == "recoverycodes"
 }
 
+// RequiresSecureExchange describes delivery, never a second business grant.
+// Optional credentials stay outside the public projection.
+func (d Definition) RequiresSecureExchange() bool {
+	return d.Output.HasConfidentialFields() || d.Input.NeedsConfidentialInput(Input{})
+}
+
+// CredentialFields enumerates trusted input controls in deterministic order.
+func (d Definition) CredentialFields() (required, optional []string) {
+	if d.Input == nil {
+		return nil, nil
+	}
+	for key, field := range d.Input.Properties {
+		if field.Type != "string" || !confidentialField(key, field) {
+			continue
+		}
+		if slices.Contains(d.Input.Required, key) {
+			required = append(required, key)
+		} else {
+			optional = append(optional, key)
+		}
+	}
+	slices.Sort(required)
+	slices.Sort(optional)
+	return
+}
+
 // RequiresWorkbenchForm identifies actions needing the caller's live secure form.
 func (d Definition) RequiresWorkbenchForm() bool {
-	return len(d.SecureInputFields) > 0
+	return d.RequiresSecureExchange()
 }
 
 // Derive the controls for required, directly entered credentials. A server

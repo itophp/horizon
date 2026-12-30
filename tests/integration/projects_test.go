@@ -78,7 +78,7 @@ func projectHarnessForPool(t *testing.T, pool *pgxpool.Pool, rootAccount *genide
 	iam.BindAuthorizationCatalog(catalog)
 	g := gateway.New(gateway.Options{
 		Registry: catalog, Identity: iam, Pool: pool,
-		Approvals: approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
+		Approvals: approval.NewStore(pool), ApprovalCipher: core, Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
 	})
 	if err := engine.Attach(g, catalog); err != nil {
 		t.Fatal(err)

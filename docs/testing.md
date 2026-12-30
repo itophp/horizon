@@ -9,6 +9,8 @@
 
 ## 人与 AI 同权测试
 
+`TestAIAccessEffectiveDirectory` 按完整版本比较默认和固定目录，业务能力、业务字段和授权结果不得出现单侧差异。协议控制按有限集合单测，不能用快照放行新差异。`TestAIAccessRequiredFieldGrant`、`TestAIAccessResourceScope`、`TestAIAccessSeparateApprover` 验证受限身份的读写、审批、重放及撤权。`TestGatewayCredentialSession` 验证原会话完成重新认证、冻结和恢复、跨会话拒绝、邀请领取及凭证不落库。人事部署还须运行 `TestAIAccessHRSupplementExchange` 和入职、审批及数据隔离用例。
+
 依照[同权验收](development-rules.md#人与-ai-同权验收)，新增、移除或修改能力、来源筛选、数据范围及审批时，按同一身份和同一业务动作比较。
 
 1. `check-rules` 和 `ci-fast` 运行 `go test -count=1 -run '^TestAIAccess' ./deployment`。使用整个部署的注册结果，核对每个版本的授权点、无权限拒绝、实际注册表筛选、受保护字段、审批策略、已发布工具条件和 Go 代码中显式的来源判断。反例验证相同来源声明下添加私有标签仍会被发现。

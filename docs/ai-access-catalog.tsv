@@ -7,13 +7,13 @@ both	ai.conversation.delete@1.0.0	write	authenticated		high	confirm	auto	auto	Y	
 both	ai.job.cancel@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	ai.job.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
 both	ai.job.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	ai.job.retry@1.0.0	write	authenticated		medium	auto	auto	-	Y	-	-	-	-	atomic	service	session-required	-
-both	ai.job.start@1.0.0	write	authenticated		medium	auto	auto	-	Y	-	-	-	-	atomic	service	session-required	-
-both	ai.task.cancel@1.0.0	write	authenticated		medium	auto	auto	-	Y	-	-	-	-	atomic	service	session-required	-
-both	ai.task.choose@1.0.0	write	authenticated		medium	auto	auto	-	Y	-	-	-	-	orchestration	service	session-required	-
+both	ai.job.retry@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.job.start@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.task.cancel@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.task.choose@1.0.0	write	authenticated		medium	auto	auto	-	Y	-	-	-	-	orchestration	service	session-required,interaction-protocol	-
 both	ai.task.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
 both	ai.task.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
-both	ai.task.request@1.0.0	write	authenticated		medium	auto	-	auto	-	Y	Y	Y	Y	atomic	service	session-required	-
+both	ai.task.request@1.0.0	write	authenticated		medium	auto	-	auto	-	Y	Y	Y	Y	atomic	service	session-required,interaction-protocol	-
 both	ai.task.selection.record@1.0.0	write			medium	auto	-	-	-	-	-	-	-	atomic	service	internal-only,session-required	-
 both	ai.team.cancel@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	ai.team.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
@@ -49,7 +49,7 @@ both	application.runtime.definition.propose@1.0.0	write	authorized	application.r
 both	application.runtime.definition.publish@1.0.0	write	authorized	application.runtime.definition.publish	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	application.runtime.definition.rebase.check@1.0.0	read	authorized	application.runtime.definition.rebase.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	application.runtime.definition.rebase@1.0.0	write	authorized	application.runtime.definition.rebase	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	application.runtime.definition.receipt@1.0.0	read	authorized	application.runtime.definition.receipt	low	auto	auto	-	Y	-	-	-	-	atomic	service	transient	-
+both	application.runtime.definition.receipt@1.0.0	read	authorized	application.runtime.definition.receipt	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	application.runtime.definition.rollback@1.0.0	write	authorized	application.runtime.definition.rollback	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	application.runtime.definition.validate@1.0.0	read	authorized	application.runtime.definition.validate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	application.runtime.installation.check@1.0.0	read	authorized	application.runtime.installation.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
@@ -163,7 +163,7 @@ both	automation.run.get@1.0.0	read	authorized	automation.run.get	low	auto	auto	a
 both	automation.run.list@1.0.0	read	authorized	automation.run.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	automation.run.now@1.0.0	write	authorized	automation.run.now	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	automation.task.create@1.0.0	write	authorized	automation.task.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	automation.task.createService@1.0.0	write	authorized	automation.task.createService	medium	auto	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
+both	automation.task.createService@1.0.0	write	authorized	automation.task.createService	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	automation.task.delete@1.0.0	write	authorized	automation.task.delete	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	automation.task.disable@1.0.0	write	authorized	automation.task.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	automation.task.enable@1.0.0	write	authorized	automation.task.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
@@ -173,9 +173,9 @@ both	automation.task.update@1.0.0	write	authorized	automation.task.update	medium
 both	dictionary.delete@1.0.0	write	authorized	dictionary.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	dictionary.detail.read@1.0.0	read	authorized	dictionary.detail.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	dictionary.draft.create@1.0.0	write	authorized	dictionary.draft.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	dictionary.draft.publish@1.0.0	write	authorized	dictionary.draft.publish	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input	in.proof
+both	dictionary.draft.publish@1.0.0	write	authorized	dictionary.draft.publish	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input	in.proof
 both	dictionary.export.read@1.0.0	read	authorized	dictionary.export.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	dictionary.history.rollback@1.0.0	write	authorized	dictionary.history.rollback	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input	in.proof
+both	dictionary.history.rollback@1.0.0	write	authorized	dictionary.history.rollback	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
 both	dictionary.import.draft@1.0.0	write	authorized	dictionary.import.draft	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	dictionary.import.preview@1.0.0	read	authorized	dictionary.import.preview	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	dictionary.list.read@1.0.0	read	authorized	dictionary.list.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
@@ -294,7 +294,7 @@ hr	hr.onboarding.cancel@1.0.0	write	authorized	hr.onboarding.cancel	medium	auto	
 hr	hr.onboarding.confirm@1.0.0	write	authorized	hr.onboarding.confirm	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
 hr	hr.onboarding.create@1.0.0	write	authorized	hr.onboarding.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	protected-input	in.profile(business),in.resume(business),in.supplementToken
 hr	hr.onboarding.get@1.0.0	read	authorized	hr.onboarding.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out.approval(business),out.employee(business),out.profile(business)
-hr	hr.onboarding.issueSupplement@1.0.0	write	authorized	hr.onboarding.issueSupplement	medium	auto	auto	auto	Y	Y	-	-	-	atomic	sql	protected-input,required-protected-input	in.supplementToken
+hr	hr.onboarding.issueSupplement@1.0.0	write	authorized	hr.onboarding.issueSupplement	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	protected-input,required-protected-input,secure-form,secure-exchange	in.supplementToken
 hr	hr.onboarding.list@1.0.0	read	authorized	hr.onboarding.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 hr	hr.onboarding.preview@1.0.0	write	authorized	hr.onboarding.preview	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
 hr	hr.onboarding.record@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
@@ -305,8 +305,8 @@ hr	hr.onboarding.review@1.0.0	read	authorized	hr.onboarding.review	low	auto	auto
 hr	hr.onboarding.save@1.0.0	write	authorized	hr.onboarding.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.profile(business)
 hr	hr.onboarding.storePreview@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	in.binding(business)
 hr	hr.onboarding.submit@1.0.0	write	authorized	hr.onboarding.submit	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
-hr	hr.onboarding.supplement@1.0.0	write	anonymous		low	auto	-	-	-	-	-	-	-	atomic	sql	anonymous,protected-input,required-protected-input	in.profile,in.token
-hr	hr.onboarding.supplementFields@1.0.0	read	anonymous		low	auto	-	-	-	-	-	-	-	atomic	sql	anonymous,protected-input,required-protected-input,transient	in.token
+hr	hr.onboarding.supplement@1.0.0	write	anonymous		low	auto	-	-	-	-	-	-	-	atomic	sql	anonymous,protected-input,required-protected-input,secure-form,secure-exchange	in.profile,in.token
+hr	hr.onboarding.supplementFields@1.0.0	read	anonymous		low	auto	-	-	-	-	-	-	-	atomic	sql	anonymous,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.token
 hr	hr.onboarding.verify@1.0.0	read			low	auto	-	-	-	-	-	-	-	atomic	external	internal-only	-
 hr	hr.payPlan.apply@1.0.0	write	authorized	hr.payPlan.apply	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 hr	hr.payPlan.get@1.0.0	read	authorized	hr.payPlan.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	out(business),out.trial(business),out.trial.token(business)
@@ -368,17 +368,17 @@ hr	hr.settlement.pay@1.0.0	write	authorized	hr.settlement.pay	high	confirm	auto	
 hr	hr.settlement.review@1.0.0	write	authorized	hr.settlement.review	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.note(business)
 hr	hr.settlement.save@1.0.0	write	authorized	hr.settlement.save	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	in.attendance(business),in.days(business),in.differenceReason(business),in.fullDays(business),in.lines(business),in.minutes(business),in.note(business)
 hr	hr.template.create@1.0.0	write	authorized	hr.template.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
-both	identity.account.create@1.0.0	write	authorized	identity.account.create	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	workbench-write,protected-input,required-protected-input,secure-form	form.password,in.password
+both	identity.account.create@1.0.0	write	authorized	identity.account.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	workbench-write,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	identity.account.delete@1.0.0	write	authorized	identity.account.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 hr	identity.account.options@1.0.0	read	authorized	identity.account.options	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	identity.account.update@1.0.0	write	authorized	identity.account.update	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input	in.password
 both	identity.accounts.admin.read@1.0.0	read	authorized	identity.accounts.admin.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	identity.accounts.read@1.0.0	read	authorized	identity.accounts.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
-both	identity.agentDelegation.create@1.0.0	write	authorized	identity.agentDelegation.create	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form	form.password,in.password
+both	identity.agentDelegation.create@1.0.0	write	authorized	identity.agentDelegation.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	identity.agentDelegation.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.agentDelegation.revoke@1.0.0	write	authenticated		high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form	form.password,in.password
+both	identity.agentDelegation.revoke@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	identity.analytics.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	transient	-
-both	identity.audit.configureExport@1.0.0	write	authorized	identity.audit.configureExport	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
+both	identity.audit.configureExport@1.0.0	write	authorized	identity.audit.configureExport	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.factor,in.password
 both	identity.audit.export@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
 both	identity.audit.exportPermits@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	identity.audit.exportPolicy@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
@@ -392,8 +392,8 @@ both	identity.binding.remove@1.0.0	write	authorized	identity.binding.remove	high
 both	identity.binding.revoke@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.binding.suspend@1.0.0	write	authorized	identity.binding.suspend	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.contact.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.contact.start@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,transient	in.proof
-both	identity.contact.verify@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,transient	in.code
+both	identity.contact.start@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.contact.verify@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.code
 both	identity.department.create@1.0.0	write	authorized	identity.department.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	identity.department.delete@1.0.0	write	authorized	identity.department.delete	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	identity.department.update@1.0.0	write	authorized	identity.department.update	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
@@ -401,43 +401,43 @@ both	identity.departmentMembership.add@1.0.0	write	authorized	identity.departmen
 both	identity.departmentMembership.remove@1.0.0	write	authorized	identity.departmentMembership.remove	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 hr	identity.departmentMembership.setSupervisor@1.0.0	write	authorized	identity.departmentMembership.setSupervisor	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	identity.departments.read@1.0.0	read	authorized	identity.departments.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
-both	identity.externalIdentity.link@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input	in.password,in.proof
+both	identity.externalIdentity.link@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.password,in.proof
 both	identity.externalIdentity.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
 both	identity.externalIdentity.requireExternal@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
-both	identity.externalIdentity.unlink@1.0.0	write	authenticated		high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form	form.password,in.password
+both	identity.externalIdentity.unlink@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	identity.externalReview.confirm@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.externalReview.decide@1.0.0	write	authorized	identity.externalReview.decide	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.externalReview.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
 both	identity.governance.report@1.0.0	read	authorized	identity.governance.report	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.login.freeze@1.0.0	write	authorized	identity.login.freeze	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input	in.proof
-both	identity.login.reauthenticate@1.0.0	read	authorized	identity.login.reauthenticate	medium	auto	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.password,out.proof
-both	identity.login.restore@1.0.0	write	authorized	identity.login.restore	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input	in.proof
-both	identity.loginAssociation.link@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,transient	in.password,in.secondaryPassword
+both	identity.login.freeze@1.0.0	write	authorized	identity.login.freeze	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	identity.login.reauthenticate@1.0.0	read	authorized	identity.login.reauthenticate	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.proof
+both	identity.login.restore@1.0.0	write	authorized	identity.login.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	identity.loginAssociation.link@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password,in.secondaryFactor,in.secondaryPassword
 both	identity.loginAssociation.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.loginAssociation.unlink@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,transient	in.password
-both	identity.loginMerge.confirm@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,transient	in.password
-both	identity.loginMerge.decide@1.0.0	write	authorized	identity.loginMerge.decide	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,transient	in.password
+both	identity.loginAssociation.unlink@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
+both	identity.loginMerge.confirm@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
+both	identity.loginMerge.decide@1.0.0	write	authorized	identity.loginMerge.decide	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
 both	identity.loginMerge.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.loginMerge.request@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,transient	in.password
-both	identity.machine.create@1.0.0	write	authorized	identity.machine.create	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
+both	identity.loginMerge.request@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,transient,secure-form,secure-exchange	in.factor,in.password
+both	identity.machine.create@1.0.0	write	authorized	identity.machine.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	identity.machine.credential.list@1.0.0	read	authorized	identity.machine.credential.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.machine.credential.revoke@1.0.0	write	authorized	identity.machine.credential.revoke	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
-both	identity.machine.credential.rotate@1.0.0	write	authorized	identity.machine.credential.rotate	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,protected-output,transient	in.password,out.secret
-both	identity.membership.accept@1.0.0	write	authenticated		high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form	form.code,in.code
+both	identity.machine.credential.revoke@1.0.0	write	authorized	identity.machine.credential.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	identity.machine.credential.rotate@1.0.0	write	authorized	identity.machine.credential.rotate	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret
+both	identity.membership.accept@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.code,in.code
 both	identity.membership.invitation.revoke@1.0.0	write	authorized	identity.membership.invitation.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
-both	identity.membership.invite@1.0.0	write	authorized	identity.membership.invite	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-output,transient	out.code
+both	identity.membership.invite@1.0.0	write	authorized	identity.membership.invite	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-output,transient,secure-form,secure-exchange	out.code
 both	identity.membership.list@1.0.0	read	authorized	identity.membership.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
 both	identity.membership.restore@1.0.0	write	authorized	identity.membership.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.membership.revoke@1.0.0	write	authorized	identity.membership.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.membership.setExpiry@1.0.0	write	authorized	identity.membership.setExpiry	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.membership.suspend@1.0.0	write	authorized	identity.membership.suspend	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
-both	identity.mfa.activate@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.code,out.recoveryCodes
-both	identity.mfa.activateReplacement@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.code,out.recoveryCodes
-both	identity.mfa.disable@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.proof,out.recoveryCodes
-both	identity.mfa.enroll@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.password,out.secret
-both	identity.mfa.reauthenticate@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.code,in.password,in.recoveryCode,out.proof
-both	identity.mfa.renewRecoveryCodes@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.proof,out.recoveryCodes
-both	identity.mfa.replace@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.proof,out.secret
+both	identity.mfa.activate@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.code,out.recoveryCodes
+both	identity.mfa.activateReplacement@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.code,out.recoveryCodes
+both	identity.mfa.disable@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.proof,out.recoveryCodes
+both	identity.mfa.enroll@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret
+both	identity.mfa.reauthenticate@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.code,in.password,in.recoveryCode,out.proof
+both	identity.mfa.renewRecoveryCodes@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.proof,out.recoveryCodes
+both	identity.mfa.replace@1.0.0	write	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.proof,out.secret
 both	identity.mfa.status@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
 both	identity.organization.update@1.0.0	write	authorized	identity.organization.update	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	identity.organizations.read@1.0.0	read	authorized	identity.organizations.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
@@ -449,16 +449,16 @@ both	identity.policy.publish@1.0.0	write	authorized	identity.policy.publish	high
 both	identity.policy.rollback@1.0.0	write	authorized	identity.policy.rollback	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.policy.searchContexts@1.0.0	read	authorized	identity.policy.searchContexts	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
 both	identity.policy.simulate@1.0.0	read	authorized	identity.policy.simulate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.principal.create@1.0.0	write	authorized	identity.principal.create	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.initialPassword,in.proof
+both	identity.principal.create@1.0.0	write	authorized	identity.principal.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.initialPassword,in.proof
 both	identity.principal.detail@1.0.0	read	authorized	identity.principal.detail	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
-both	identity.principal.disable@1.0.0	write	authorized	identity.principal.disable	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.proof
+both	identity.principal.disable@1.0.0	write	authorized	identity.principal.disable	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
 both	identity.principal.list@1.0.0	read	authorized	identity.principal.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
-both	identity.principal.reauthenticate@1.0.0	read	authorized	identity.principal.reauthenticate	low	auto	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,protected-output,transient	in.password,out.proof
-both	identity.principal.restore@1.0.0	write	authorized	identity.principal.restore	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.proof
-both	identity.principal.setSecurity@1.0.0	write	authorized	identity.principal.setSecurity	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.proof
-both	identity.principal.suspend@1.0.0	write	authorized	identity.principal.suspend	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.proof
+both	identity.principal.reauthenticate@1.0.0	read	authorized	identity.principal.reauthenticate	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.factor,in.password,out.proof
+both	identity.principal.restore@1.0.0	write	authorized	identity.principal.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.principal.setSecurity@1.0.0	write	authorized	identity.principal.setSecurity	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
+both	identity.principal.suspend@1.0.0	write	authorized	identity.principal.suspend	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
 both	identity.resource.list@1.0.0	read	authorized	identity.resource.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.resource.setStatus@1.0.0	write	authorized	identity.resource.setStatus	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form	form.password,in.password
+both	identity.resource.setStatus@1.0.0	write	authorized	identity.resource.setStatus	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.factor,in.password
 both	identity.review.configure@1.0.0	write	authorized	identity.review.configure	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.review.decide@1.0.0	write	authorized	identity.review.decide	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.review.list@1.0.0	read	authorized	identity.review.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
@@ -475,14 +475,14 @@ both	identity.roleGrant.previewRevoke@1.0.0	read	authorized	identity.roleGrant.p
 both	identity.roleGrant.revoke@1.0.0	write	authorized	identity.roleGrant.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	identity.roles.read@1.0.0	read	authorized	identity.roles.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	identity.session.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.session.reauthenticate@1.0.0	read	authenticated		medium	auto	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient	in.password,out.proof
-both	identity.session.revoke@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	session-required,protected-input,required-protected-input	in.proof
-both	identity.tenant.create@1.0.0	write	authorized	identity.tenant.create	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.initialPassword,in.proof
-both	identity.tenant.deactivate@1.0.0	write	authorized	identity.tenant.deactivate	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.proof
+both	identity.session.reauthenticate@1.0.0	read	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.proof
+both	identity.session.revoke@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,protected-input,required-protected-input,secure-form,secure-exchange	in.proof
+both	identity.tenant.create@1.0.0	write	authorized	identity.tenant.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.initialPassword,in.proof
+both	identity.tenant.deactivate@1.0.0	write	authorized	identity.tenant.deactivate	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
 both	identity.tenant.list@1.0.0	read	authorized	identity.tenant.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	identity.tenant.registration.configure@1.0.0	write	authorized	identity.tenant.registration.configure	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required	-
 both	identity.tenant.registration.read@1.0.0	read	authorized	identity.tenant.registration.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	session-required,transient	-
-both	identity.tenant.restore@1.0.0	write	authorized	identity.tenant.restore	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,transient	in.proof
+both	identity.tenant.restore@1.0.0	write	authorized	identity.tenant.restore	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,transient,secure-form,secure-exchange	in.proof
 hr	identity.wecomSync.apply@1.0.0	write	authorized	identity.wecomSync.apply	high	confirm	auto	auto	Y	Y	Y	Y	Y	orchestration	external	-	-
 hr	identity.wecomSync.commit@1.0.0	write			low	auto	-	-	-	-	-	-	-	atomic	sql	internal-only	-
 hr	identity.wecomSync.import@1.0.0	write	authorized	identity.wecomSync.import	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
@@ -507,12 +507,12 @@ both	mail.inbox.imap.sync@1.0.0	write	authorized	mail.inbox.imap.sync	medium	aut
 both	mail.inbox.recommend@1.0.0	read	authorized	mail.inbox.recommend	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
 both	mail.inbox.sync@1.0.0	write	authorized	mail.inbox.sync	medium	auto	-	-	-	-	-	-	-	atomic	external	system-only	-
 both	mail.mailbox.connection.test@1.0.0	write	authorized	mail.mailbox.connection.test	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	-	-
-both	mail.mailbox.credential.replace@1.0.0	write	authorized	mail.mailbox.credential.replace	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
+both	mail.mailbox.credential.replace@1.0.0	write	authorized	mail.mailbox.credential.replace	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	mail.mailbox.disable@1.0.0	write	authorized	mail.mailbox.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	mail.mailbox.enable@1.0.0	write	authorized	mail.mailbox.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	mail.mailbox.get@1.0.0	read	authorized	mail.mailbox.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	mail.mailbox.list@1.0.0	read	authorized	mail.mailbox.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
-both	mail.mailbox.onboard@1.0.0	write	authorized	mail.mailbox.onboard	high	auto	auto	confirm	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form	form.password,in.password
+both	mail.mailbox.onboard@1.0.0	write	authorized	mail.mailbox.onboard	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	mail.mailbox.options@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	mail.mailbox.update@1.0.0	write	authorized	mail.mailbox.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	mail.message.analyze@1.0.0	read	authorized	mail.message.analyze	low	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	external	transient	-
@@ -525,14 +525,14 @@ both	mail.message.translate@1.0.0	read	authorized	mail.message.translate	low	aut
 both	mail.message.unread.count@1.0.0	read	authorized	mail.message.unread.count	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	mail.outbound.process@1.0.0	write	authorized	mail.outbound.process	medium	auto	-	-	-	-	-	-	-	atomic	external	system-only	-
 both	mail.shared.connection.test@1.0.0	write	authorized	mail.shared.connection.test	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	-	-
-both	mail.shared.credential.replace@1.0.0	write	authorized	mail.shared.credential.replace	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
+both	mail.shared.credential.replace@1.0.0	write	authorized	mail.shared.credential.replace	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	mail.shared.disable@1.0.0	write	authorized	mail.shared.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	mail.shared.enable@1.0.0	write	authorized	mail.shared.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	mail.shared.list@1.0.0	read	authorized	mail.shared.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	mail.shared.member.list@1.0.0	read	authorized	mail.shared.member.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	mail.shared.member.search@1.0.0	read	authorized	mail.shared.member.search	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	mail.shared.member.set@1.0.0	write	authorized	mail.shared.member.set	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
-both	mail.shared.onboard@1.0.0	write	authorized	mail.shared.onboard	high	auto	auto	confirm	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form	form.password,in.password
+both	mail.shared.onboard@1.0.0	write	authorized	mail.shared.onboard	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	mail.shared.update@1.0.0	write	authorized	mail.shared.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	mcp.audit.list@1.0.0	read	authorized	mcp.audit.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	mcp.capability.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
@@ -547,17 +547,17 @@ both	mcp.connection.probe@1.0.0	write	authorized	mcp.connection.probe	medium	aut
 both	mcp.connection.publish@1.0.0	write	authorized	mcp.connection.publish	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	mcp.connection.revoke@1.0.0	write	authorized	mcp.connection.revoke	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	mcp.connection.rollback@1.0.0	write	authorized	mcp.connection.rollback	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	mcp.connection.setCredential@1.0.0	write	authorized	mcp.connection.setCredential	high	auto	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.secret,in.secret
+both	mcp.connection.setCredential@1.0.0	write	authorized	mcp.connection.setCredential	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.secret,in.secret
 both	mcp.connection.tools@1.0.0	read	authorized	mcp.connection.tools	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-
 both	mcp.connection.update@1.0.0	write	authorized	mcp.connection.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	mcp.context.get@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	mcp.invocation.get@1.0.0	read	authenticated		low	auto	-	auto	-	Y	-	-	-	atomic	service	remote-mcp-required,transient	-
 both	mcp.invocation.list@1.0.0	read	authenticated		low	auto	-	auto	-	Y	-	-	-	atomic	service	remote-mcp-required,transient	-
-both	mcp.token.admin_revoke@1.0.0	write	authorized	mcp.token.admin_revoke	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
-both	mcp.token.create@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,protected-output,transient	in.password,out.secret,out.token
+both	mcp.token.admin_revoke@1.0.0	write	authorized	mcp.token.admin_revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mcp.token.create@1.0.0	write	authenticated		high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret,out.token
 both	mcp.token.list@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	mcp.token.revoke@1.0.0	write	authorized	mcp.token.revoke	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
-both	mcp.token.rotate@1.0.0	write	authorized	mcp.token.rotate	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,protected-output,transient	in.password,out.secret,out.token
+both	mcp.token.revoke@1.0.0	write	authorized	mcp.token.revoke	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
+both	mcp.token.rotate@1.0.0	write	authorized	mcp.token.rotate	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.secret,out.token
 both	memory.entity.archive@1.0.0	write	authorized	memory.entity.archive	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
 both	memory.entity.correct@1.0.0	write	authorized	memory.entity.correct	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
 both	memory.entity.create@1.0.0	write	authorized	memory.entity.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	orchestration	service	-	-
@@ -629,7 +629,7 @@ both	notification.mailbox.attachment.read@1.0.0	read	authorized	notification.mai
 both	notification.mailbox.attachment.upload@1.0.0	write	authorized	notification.mailbox.attachment.upload	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	notification.mailbox.bind@1.0.0	write	authorized	notification.mailbox.bind	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	notification.mailbox.connection.test@1.0.0	write	authorized	notification.mailbox.connection.test	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	-	-
-both	notification.mailbox.credential.replace@1.0.0	write	authorized	notification.mailbox.credential.replace	high	confirm	auto	confirm	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form	form.password,in.password
+both	notification.mailbox.credential.replace@1.0.0	write	authorized	notification.mailbox.credential.replace	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	notification.mailbox.delivery.list@1.0.0	read	authorized	notification.mailbox.delivery.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	notification.mailbox.disable@1.0.0	write	authorized	notification.mailbox.disable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	notification.mailbox.enable@1.0.0	write	authorized	notification.mailbox.enable	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
@@ -637,7 +637,7 @@ both	notification.mailbox.list@1.0.0	read	authorized	notification.mailbox.list	l
 both	notification.mailbox.message.flag.update@1.0.0	write	authorized	notification.mailbox.message.flag.update	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
 both	notification.mailbox.message.get@1.0.0	read	authorized	notification.mailbox.message.get	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	notification.mailbox.message.list@1.0.0	read	authorized	notification.mailbox.message.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
-both	notification.mailbox.onboard@1.0.0	write	authorized	notification.mailbox.onboard	high	auto	auto	confirm	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form	form.password,in.password
+both	notification.mailbox.onboard@1.0.0	write	authorized	notification.mailbox.onboard	high	auto	auto	auto	Y	Y	Y	Y	Y	atomic	external	protected-input,required-protected-input,secure-form,secure-exchange	form.password,in.password
 both	notification.mailbox.options@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	transient	-
 both	notification.mailbox.send@1.0.0	write	authorized	notification.mailbox.send	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	notification.mailbox.update@1.0.0	write	authorized	notification.mailbox.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	sql	-	-
@@ -686,15 +686,15 @@ both	project.task.status.change@1.0.0	write	authorized	project.task.status.chang
 both	project.task.update@1.0.0	write	authorized	project.task.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	project.update@1.0.0	write	authorized	project.update	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	settings.draft.create@1.0.0	write	authorized	settings.draft.create	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	settings.draft.publish@1.0.0	write	authorized	settings.draft.publish	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input	in.proof
+both	settings.draft.publish@1.0.0	write	authorized	settings.draft.publish	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
 both	settings.effective.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	settings.export.read@1.0.0	read	authorized	settings.export.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	settings.history.rollback@1.0.0	write	authorized	settings.history.rollback	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input	in.proof
+both	settings.history.rollback@1.0.0	write	authorized	settings.history.rollback	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
 both	settings.logo.read@1.0.0	read	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	settings.password.verify@1.0.0	read	authenticated		medium	auto	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input,protected-output,transient	in.password,out.proof
+both	settings.password.verify@1.0.0	read	authenticated		medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,protected-output,transient,secure-form,secure-exchange	in.password,out.proof
 both	settings.preferences.update@1.0.0	write	authenticated		low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	settings.schedule.cancel@1.0.0	write	authorized	settings.schedule.cancel	medium	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
-both	settings.schedule.create@1.0.0	write	authorized	settings.schedule.create	high	confirm	auto	auto	Y	Y	-	-	-	atomic	service	protected-input,required-protected-input	in.proof
+both	settings.schedule.create@1.0.0	write	authorized	settings.schedule.create	high	confirm	auto	auto	Y	Y	Y	Y	Y	atomic	service	protected-input,required-protected-input,secure-form,secure-exchange	in.proof
 both	settings.schedule.list@1.0.0	read	authorized	settings.schedule.list	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 both	settings.workspace.read@1.0.0	read	authorized	settings.workspace.read	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	-	-
 hr	wecom.configuration.check@1.0.0	read	authorized	wecom.configuration.check	low	auto	auto	auto	Y	Y	Y	Y	Y	atomic	service	transient	-

@@ -58,6 +58,7 @@ func (s *Service) contactEntries() []registry.Entry {
 		"iam_contact_challenge", "", []string{"identity.contact.challenge.queued"}, contracts.Object(map[string]*contracts.Schema{
 			"proof": contracts.Str(64, 64), "channel": channel, "destination": contracts.Str(3, 254),
 		}, "proof", "channel", "destination"), "channel")
+	start.CredentialProof = mfaCredentialProof("verifyContact")
 	start.Output = contracts.Object(map[string]*contracts.Schema{"queued": {Type: "boolean"}}, "queued")
 	verify := identityWrite("identity.contact.verify", "Verify recovery contact", "Consume the verification challenge and update the current login account's recovery contact.",
 		entity, "", []string{"identity.contact.verified"}, contracts.Object(map[string]*contracts.Schema{"code": contracts.ConfidentialField(contracts.Str(64, 64))}, "code"))

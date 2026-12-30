@@ -142,7 +142,7 @@ func (g *Gateway) run(ctx context.Context, p *identity.Principal, entry registry
 	}
 	if err == nil {
 		stored := storedResult{ExecutionBinding: &request.executionBinding, Data: output.Data, Summary: output.Summary, EventIDs: eventIDs}
-		if entry.Definition.TransientResult {
+		if entry.Definition.TransientResult || entry.Definition.Output.HasConfidentialFields() {
 			stored.Data = nil
 		}
 		if p.IsAnonymous() {

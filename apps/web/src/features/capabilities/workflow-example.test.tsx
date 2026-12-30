@@ -139,6 +139,13 @@ beforeEach(async () => {
         origin: "workflow",
         status: api.status === "completed" ? "succeeded" : "awaiting_approval",
       },
+      {
+        invocationId: "protected-demo",
+        correlationId: "trace-demo",
+        capability: "identity.membership.invite",
+        origin: "agent",
+        status: api.status === "completed" ? "succeeded" : "awaiting_approval",
+      },
     ],
   }));
   api.approvals.mockImplementation(async () => ({
@@ -153,6 +160,15 @@ beforeEach(async () => {
               status: "pending",
               arguments: { id: 9 },
               risk: "high",
+              expiresAt: "2026-11-01T18:00:00Z",
+            },
+            {
+              id: 9,
+              invocationId: "protected-demo",
+              capability: "identity.membership.invite",
+              status: "pending",
+              secureFields: ["$receive"],
+              arguments: {},
               expiresAt: "2026-11-01T18:00:00Z",
             },
             {
@@ -193,6 +209,7 @@ it("starts the basic flow, waits for an explicit decision, then shows server com
     expect.any(String),
   );
   expect(api.decide).not.toHaveBeenCalled();
+  expect(panel.queryByRole("button", { name: "Run and receive" })).toBeNull();
   expect(
     panel.getAllByRole("button", { name: "Confirm and run" }),
   ).toHaveLength(1);

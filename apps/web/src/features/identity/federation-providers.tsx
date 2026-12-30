@@ -8,11 +8,16 @@ import {
 import { ApiError } from "@/api/client/request";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner, Loading } from "@/components/shared/feedback";
+import { rememberLinkApproval } from "./link-approval";
 
 export function FederationProviders({
   purpose,
+  approvalId,
+  disabled,
 }: {
   purpose: "login" | "link";
+  approvalId?: number;
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const providers = useIdentityFederationProviders({ query: { retry: false } });
@@ -33,7 +38,7 @@ export function FederationProviders({
           key={provider.id}
           type="button"
           variant="outline"
-          disabled={pending}
+          disabled={pending || disabled}
           onClick={async () => {
             setPending(true);
             setError(null);
@@ -44,6 +49,7 @@ export function FederationProviders({
               });
               if (response.status !== 200)
                 throw new ApiError("unavailable", response.status);
+              if (purpose === "link") rememberLinkApproval(approvalId);
               window.location.assign(response.data.authorizationUrl);
             } catch (cause) {
               setError(cause);

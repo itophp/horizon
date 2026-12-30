@@ -179,7 +179,7 @@ func (r *Report) Analyze(defs []contracts.Definition, apps []ar.ApplicationV2) e
 		if d.Output.HasConfidentialFields() {
 			a.Restrictions = append(a.Restrictions, "protected_output")
 		}
-		if len(d.SecureInputFields) > 0 {
+		if d.RequiresSecureExchange() {
 			a.Restrictions = append(a.Restrictions, "secure_form")
 		}
 		if d.Input.ModelInput().HasConfidentialFields() {

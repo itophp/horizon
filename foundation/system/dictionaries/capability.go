@@ -152,7 +152,7 @@ func (s *Service) draftDefinition() contracts.Definition {
 func (s *Service) publishDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
 		Name: "dictionary.draft.publish", Version: version, Title: "Publish a dictionary draft",
-		Description: "Apply a reviewed draft. Requires a short lived reauthentication proof.",
+		Description: "Apply a reviewed dictionary draft.",
 		Domain:      "dictionaries", Entity: "dictionary_version", Permission: "dictionaries:publish",
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
 		Idempotency:   contracts.Idempotency{Required: true, Scope: "tenant+operation+key"},
@@ -162,7 +162,7 @@ func (s *Service) publishDefinition() contracts.Definition {
 			"id":           contracts.Int(1, 1<<40),
 			"baseRevision": contracts.Int(0, 1<<40),
 			"proof":        contracts.Str(0, 200),
-		}, "id", "baseRevision", "proof"),
+		}, "id", "baseRevision"),
 		Output: contracts.Object(map[string]*contracts.Schema{
 			"id": {Type: "integer"}, "revision": {Type: "integer"},
 		}),
@@ -172,7 +172,8 @@ func (s *Service) publishDefinition() contracts.Definition {
 
 func (s *Service) rollbackDefinition() contracts.Definition {
 	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "dictionary.history.rollback", Version: version, Title: "Roll a dictionary back",
+		CredentialProof: &contracts.CredentialProof{Capability: "settings.password.verify", Version: version, Operation: "dictionaries.rollback", Fields: map[string]string{"resourceId": "id", "revision": "baseRevision"}},
+		Name:            "dictionary.history.rollback", Version: version, Title: "Roll a dictionary back",
 		Description: "Create a new dictionary version from a published version.",
 		Domain:      "dictionaries", Entity: "dictionary_version", Permission: "dictionaries:rollback",
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,

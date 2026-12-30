@@ -20,6 +20,16 @@ func humanDesigner(p *identity.Principal) bool {
 	return p.Account.ID > 0 && p.MachineCredentialID() == "" && p.AgentDelegationID() == ""
 }
 
+// Use the same direct business entry for admission and historical evidence.
+// The fixed compile/save steps still require the original workflow context.
+func (e *Engine) designRequest(name, version string, origin contracts.Origin) bool {
+	if name+"@"+version != workflowRun {
+		return false
+	}
+	entry, ok := e.registry.Resolve(name, version)
+	return ok && entry.Definition.BusinessOrigin(origin) == contracts.OriginHumanUI
+}
+
 // CurrentDesign is available only within a pinned standalone design flow.
 // Neither the origin nor the user-supplied workflow arguments prove step identity.
 func CurrentDesign(ctx context.Context) (string, bool) {
@@ -135,7 +145,7 @@ func (e *Engine) DesignEvidence(ctx context.Context, q *dbgen.Queries, p *identi
 		return out, err
 	}
 	accepted := struct{ Data struct{ RunID int64 } }{}
-	if start.Capability+"@"+start.CapabilityVersion != workflowRun || start.Status != "succeeded" || start.Origin != string(contracts.OriginHumanUI) ||
+	if !e.designRequest(start.Capability, start.CapabilityVersion, contracts.Origin(start.Origin)) || start.Status != "succeeded" ||
 		start.CorrelationID != m.Correlation || start.InputDigest != contracts.Digest(contracts.Input{"flow": m.Definition.Name, "version": m.Definition.Version, "input": m.Input}) ||
 		json.Unmarshal(start.Result, &accepted) != nil || accepted.Data.RunID != id {
 		return out, nil

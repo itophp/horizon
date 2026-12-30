@@ -39,6 +39,7 @@ func loginStatusDefinition(operation, status string) contracts.Definition {
 			"accountId": contracts.Int(1, 1<<53-1), "proof": contracts.Str(64, 64), "reason": contracts.Str(5, 500),
 		}, "accountId", "proof", "reason"), "accountId", "reason")
 
+	definition.CredentialProof = &contracts.CredentialProof{Capability: "identity.login.reauthenticate", Version: identityVersion, Operation: operation, Fields: map[string]string{"accountId": "accountId"}}
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "integer"}, "status": {Type: "string"}}, "id", "status")
 	return definition
 }

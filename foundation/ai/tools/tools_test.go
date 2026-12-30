@@ -7,6 +7,24 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 )
 
+func TestToolDescriptionsDirectCredentialExchangeToTheSignedInUser(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		input, output *contracts.Schema
+	}{
+		{"password", contracts.Object(map[string]*contracts.Schema{"password": contracts.Text()}, "password"), contracts.Object(nil)},
+		{"delivery", contracts.Object(nil), contracts.Object(map[string]*contracts.Schema{"secret": contracts.Text()}, "secret")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tool := &capabilityTool{definition: contracts.Definition{Name: "fixture.secure", Input: tc.input, Output: tc.output}}
+			info, err := tool.Info(t.Context())
+			if err != nil || !strings.Contains(info.Desc, "secure form") || !strings.Contains(info.Desc, "final receipt") {
+				t.Fatalf("missing secure exchange guidance: %v", err)
+			}
+		})
+	}
+}
+
 func TestToolReceiptExcludesSensitiveAndTransientDataFromRecording(t *testing.T) {
 	result := envelope{OK: true, Status: "succeeded", InvocationID: "approved-read", Data: map[string]any{"value": "record-content"}}
 	for _, tc := range []struct {

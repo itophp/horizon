@@ -19,6 +19,7 @@ func (s *Service) mfaReplacementEntries() []registry.Entry {
 	start.Name, start.Title, start.Executor = "identity.mfa.replace", "Set up a replacement authenticator", "go:identity.mfa.replace"
 	start.Description = "Stage a replacement after reauthentication while the current authenticator continues protecting the account."
 	start.Input = contracts.Object(map[string]*contracts.Schema{"proof": contracts.Str(64, 64)}, "proof")
+	start.CredentialProof = mfaCredentialProof("replace")
 	start.SuccessEvents = []string{"identity.mfa.replacement.started"}
 
 	activate := mfaActivateDefinition()

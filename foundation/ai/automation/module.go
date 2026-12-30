@@ -402,10 +402,8 @@ func (m *Module) createTask(ctx context.Context, tx pgx.Tx, in contracts.Input, 
 	if err != nil {
 		return contracts.Output{}, err
 	}
-	meta, _ := gateway.CurrentInvocation(ctx)
-	if meta.Origin == contracts.OriginAgent && strings.HasPrefix(meta.CorrelationID, "automation:") {
-		// An automation-launched agent may not create more automations; that is
-		// how an unattended chain would otherwise grow without a human in it.
+	if ctx.Value(scheduledTaskKey{}) == true {
+		// A scheduled run may not recursively schedule additional tasks.
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	name, instruction := text(in, "name"), text(in, "description")

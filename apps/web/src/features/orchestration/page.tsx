@@ -337,7 +337,9 @@ function WorkflowDetail({
     approvals.data?.status === 200
       ? approvals.data.data.filter(
           (card) =>
-            card.status === "pending" && invocationIds.has(card.invocationId),
+            card.status === "pending" &&
+            !card.secureFields?.length &&
+            invocationIds.has(card.invocationId),
         )
       : [];
 

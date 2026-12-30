@@ -15,6 +15,7 @@ import (
 
 	"horizon/deployment/database"
 	genidentity "horizon/foundation/gen/identity"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/identity"
 )
 
@@ -40,7 +41,8 @@ func jobTestFixture(t *testing.T, serve func(http.ResponseWriter, *http.Request,
 			return
 		}
 		for _, tool := range req.Tools {
-			if tool.Function.Name == "identity_account_create" || tool.Function.Name == "ai_job_start" || tool.Function.Name == "project_create" {
+			switch tool.Function.Name {
+			case "identity_account_create", "ai_job_start", "ai_job_retry", "ai_task_cancel", "project_create":
 				t.Errorf("background model was given write tool %s", tool.Function.Name)
 			}
 		}
@@ -48,7 +50,8 @@ func jobTestFixture(t *testing.T, serve func(http.ResponseWriter, *http.Request,
 	}))
 	t.Cleanup(upstream.Close)
 	saveAIConfig(t, owner, 0, map[string]any{"agent.enabled": true, "aiModels.deepseek.baseUrl": upstream.URL + "/v1", "aiModels.deepseek.token": "test-only-token"})
-	tools := []string{"example.record.list@1.0.0", "identity.account.create@1.0.0", "project.create@1.0.0"}
+	tools := []string{"example.record.list@1.0.0", "identity.account.create@1.0.0", "project.create@1.0.0",
+		"ai.job.start@1.0.0", "ai.job.retry@1.0.0", "ai.task.cancel@1.0.0"}
 	checkSucceeded(t, owner.invoke(t, "ai.config.agent.publish", map[string]any{
 		"baseRevision": 1, "id": "job-specialist", "instruction": "Check the evidence.", "modelProfile": "", "tools": tools, "maxIterations": 3,
 	}, true))
@@ -162,6 +165,63 @@ func TestAITeamJobScopeCancellationAndUpgrade(t *testing.T) {
 			t.Fatal("job visible in different work context")
 		}
 	}
+}
+
+func TestAITeamJobAgentCanStartAndRetryOnlyForItsInteractiveOwner(t *testing.T) {
+	owner, pool, handler, id := jobTestFixture(t, func(w http.ResponseWriter, _ *http.Request, _ taskTestChat) {
+		t.Error("unexpected model call")
+		w.WriteHeader(http.StatusBadRequest)
+	})
+	h := projectHarnessForPool(t, pool, &genidentity.AccountRecord{ID: id})
+	actor := func(client iamClient) projectActor {
+		t.Helper()
+		p, err := h.iam.Authenticate(t.Context(), client.cookie.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return projectActor{ctx: identity.WithPrincipal(t.Context(), p)}
+	}
+	session := actor(owner)
+	input := map[string]any{"question": "Read the records", "sessionId": "agent-queued", "agentRef": "job-lead@1"}
+	if _, err := h.callWith(t, h.root, "ai.job.start", input, "job-no-session", contracts.OriginAgent); err == nil {
+		t.Fatal("an unattended task was able to recursively start a job")
+	}
+	queued, err := h.callWith(t, session, "ai.job.start", input, "agent-start", contracts.OriginAgent)
+	if err != nil || queued.ApprovalID != 0 {
+		t.Fatalf("interactive agent could not queue a job: %v", err)
+	}
+	var receipt jobReceipt
+	if err := contracts.Bind(queued.Data.(map[string]any), &receipt); err != nil || receipt.JobID <= 0 || receipt.Status != "queued" {
+		t.Fatalf("missing queued job receipt: %v", err)
+	}
+	replay, err := h.callWith(t, session, "ai.job.start", input, "agent-start", contracts.OriginAgent)
+	if err != nil || !replay.Replayed || replay.InvocationID != queued.InvocationID {
+		t.Fatalf("job launch did not replay the original receipt: %v", err)
+	}
+	saveAIConfig(t, owner, 3, map[string]any{"agent.enabled": false})
+	stop := taskTestWorker(t, pool)
+	failed := awaitTestJob(t, owner, receipt.JobID, "failed")
+	stop()
+	saveAIConfig(t, owner, 4, map[string]any{"agent.enabled": true})
+	other, err := identity.Bootstrap(t.Context(), pool, "tenant-b", "other-admin", "TestOnly!2026Secure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := actor(loginTenantIAM(t, handler, other.Username, "tenant-b"))
+	if _, err := h.callWith(t, foreign, "ai.job.retry", failed.change(), "foreign-retry", contracts.OriginAgent); contracts.Code(err) != "not_found" {
+		t.Fatalf("cross-tenant retry was not denied: %v", err)
+	}
+	if _, err := h.callWith(t, h.root, "ai.job.retry", failed.change(), "job-retry-no-session", contracts.OriginAgent); err == nil {
+		t.Fatal("an unattended task was able to retry a job")
+	}
+	if _, err := h.callWith(t, session, "ai.job.retry", failed.change(), "agent-retry", contracts.OriginAgent); err != nil {
+		t.Fatal(err)
+	}
+	next := getTestJob(t, owner, failed.JobID)
+	if next.Status != "queued" || next.RunID == failed.RunID || next.AgentRef != failed.AgentRef || next.Revision != failed.Revision+1 {
+		t.Fatal("retry failed to preserve the pinned team and advance exactly once")
+	}
+	failedTaskAction(t, owner.invoke(t, "ai.job.retry", failed.change(), true), "conflict")
 }
 
 func TestAITeamJobRecoveryAndRetry(t *testing.T) {

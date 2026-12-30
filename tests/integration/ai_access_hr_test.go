@@ -3,13 +3,104 @@
 package tests
 
 import (
-	"horizon/foundation/kernel/capability/gateway"
+	"fmt"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
 
+	"horizon/deployment"
+	"horizon/foundation/kernel/approval"
 	c "horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/runtime/app"
+	"horizon/foundation/runtime/transport"
+	"horizon/foundation/system/governance"
+	"horizon/foundation/system/identity"
 )
+
+// A replacement onboarding link is a normal HR action. Only the one-use
+// guest credential travels through the originating browser session.
+func TestAIAccessHRSupplementExchange(t *testing.T) {
+	f := newHire(t)
+	draft := f.run(t, "hr.onboarding.create", hrObj{"profile": f.profile()})
+	iam := identity.New(f.pool, false)
+	core := governance.New(f.pool, iam, governance.Options{
+		EncryptionKey:   []byte("01234567890123456789012345678901"),
+		PublicWorkspace: "tenant-a", StorageRoot: t.TempDir(),
+	})
+	plugins := deployment.BuiltinPlugins(core)
+	if err := iam.ConfigurePluginPermissions(plugins.Catalog); err != nil {
+		t.Fatal(err)
+	}
+	registration := deployment.WithPlugins(core, plugins)
+	var dispatcher *gateway.Gateway
+	registration.AttachGateway = append(registration.AttachGateway, func(g *gateway.Gateway) { dispatcher = g })
+	handler, _ := transport.HandlerWithRegistration(app.System{}, core, registration, iam)
+	owner := loginTenantIAM(t, handler, f.rootAccount.Username, "tenant-a")
+	p, err := iam.Authenticate(t.Context(), owner.cookie.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := identity.WithPrincipal(identity.WithInteractiveTenant(t.Context(), p.TenantID), p)
+	old, next := newSupplementToken(), newSupplementToken()
+	manual := checkIAMInvocation(t, owner.invoke(t, hrSupplementLink, hrObj{
+		"id": draft["id"], "revision": draft["revision"], "supplementToken": old,
+	}, true))
+	input := c.Input{"id": draft["id"], "revision": manual["revision"]}
+	task := gateway.TaskReference{TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID, RunID: p.Account.ID}
+	index := channelAgentTools(t, ctx, dispatcher, task)
+	const tool = "hr_onboarding_issueSupplement"
+	pending := agentCall(t, ctx, index, tool, input)
+	if pending.Status != c.StatusAwaitingApproval || pending.ErrorCode != "secure_input_pending" || pending.ApprovalID <= 0 || pending.Data != nil {
+		t.Fatalf("expected secure exchange, got %s %s", pending.Status, pending.ErrorCode)
+	}
+	card, err := approval.NewStore(f.pool).Get(ctx, p.TenantID, pending.ApprovalID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fields, secure := dispatcher.SecureApprovalFields(card, p); !secure || !reflect.DeepEqual(fields, []string{"supplementToken"}) {
+		t.Fatalf("unexpected guest credential fields: %v", fields)
+	}
+	checkLink := func(token string, valid bool) {
+		t.Helper()
+		result, err := dispatcher.InvokeAnonymous(ctx, hrSupplementRead, "1.0.0", c.Input{"token": token}, "", "")
+		if valid {
+			succeeded(t, result, err)
+		} else {
+			rejected(t, result, err, "not_found")
+		}
+	}
+	path := fmt.Sprintf("/api/capabilities/approvals/%d/decisions", pending.ApprovalID)
+	values := hrObj{"approve": true, "secureInput": map[string]string{"supplementToken": next}}
+	other := loginTenantIAM(t, handler, f.rootAccount.Username, p.TenantID)
+	checkStatus(t, other.request(t, http.MethodPost, path, values, true), http.StatusForbidden)
+	checkLink(old, true)
+	checkLink(next, false)
+	confirmed := owner.request(t, http.MethodPost, path, values, true)
+	checkStatus(t, confirmed, http.StatusOK)
+	result := decodeBody[c.Result](t, confirmed)
+	if result.Status != c.StatusSucceeded || result.InvocationID != pending.InvocationID || strings.Contains(confirmed.Body.String(), next) {
+		t.Fatalf("link not issued by original invocation: %s %s", result.Status, result.ErrorCode)
+	}
+	row := decodePayload[hrObj](t, result.Data)
+	if row["id"] != draft["id"] || row["revision"] != manual["revision"].(float64)+1 || row["supplementExpiresAt"] == nil {
+		t.Fatal("secure completion did not update the requested onboarding case")
+	}
+	checkStatus(t, owner.request(t, http.MethodPost, path, values, true), http.StatusConflict)
+	checkLink(old, false)
+	checkLink(next, true)
+	var count int
+	var exposed bool
+	err = f.pool.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM cap_outbox WHERE tenant_id=$1 AND aggregate_id=$2 AND event_type='hr.onboarding.supplementIssued'),
+		EXISTS (SELECT 1 FROM cap_invocations i LEFT JOIN cap_approvals a ON a.tenant_id=i.tenant_id AND a.id=i.approval_id
+			WHERE i.tenant_id=$1 AND i.capability=$3 AND (strpos(concat(i.input,i.result,a.arguments),$4)>0 OR strpos(concat(i.input,i.result,a.arguments),$5)>0))`,
+		p.TenantID, draft["id"], hrSupplementLink, old, next).Scan(&count, &exposed)
+	if err != nil || count != 2 || exposed {
+		t.Fatalf("unexpected replacement events or plaintext guest token: %d %t %v", count, exposed, err)
+	}
+}
 
 // Exercise an actual application, its approval workflow and its SQL filters.
 // Compare the complete projections and search by a real, newly approved employee number.

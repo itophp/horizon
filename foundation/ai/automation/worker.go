@@ -25,6 +25,14 @@ const (
 	runTimeout     = 5 * time.Minute
 )
 
+// The runner carries this marker through the whole task, including nested
+// calls. A request's origin or correlation string cannot supply it.
+type scheduledTaskKey struct{}
+
+func scheduledTaskContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, scheduledTaskKey{}, true)
+}
+
 // Worker turns due automation tasks into agent runs. Discovery only claims ids
 // and writes the occurrence row; the agent itself runs outside the claim
 // transaction through the same Gateway every other caller uses. Each run
@@ -210,7 +218,7 @@ func (w *Worker) execute(ctx context.Context, row dbgen.AutomationRunsClaimRow) 
 	}
 	runCtx, cancel := context.WithTimeout(identity.WithPrincipal(ctx, p), runTimeout)
 	defer cancel()
-	run, err := w.Launcher.RunAutomation(runCtx, harness.AutomationInput{
+	run, err := w.Launcher.RunAutomation(scheduledTaskContext(runCtx), harness.AutomationInput{
 		RunID: row.ID, TaskID: row.TaskID, TaskName: row.TaskName, Instruction: row.TaskDescription,
 	})
 	status, code := "completed", ""

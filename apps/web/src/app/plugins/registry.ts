@@ -1,5 +1,15 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { RouteObject } from "react-router";
+
+// Browser-issued values stay local until the original requester submits the
+// protected control. A plugin only receives its own capability's receipt.
+export interface SecureControl {
+  field: string;
+  prepare: () => Promise<{
+    value: string;
+    render: (receipt: unknown) => ReactNode;
+  }>;
+}
 
 export interface FrontendPlugin {
   id: string;
@@ -19,6 +29,7 @@ export interface FrontendPlugin {
    */
   permissionModules?: Record<string, string>;
   permissionActions?: Record<string, string>;
+  secureControls?: Record<string, SecureControl>;
 }
 
 export function scopedPermissionModule(application: string, module: string) {
@@ -64,10 +75,18 @@ export function registerFrontendPlugins(plugins: FrontendPlugin[]) {
   const namespaces = new Set<string>();
   const permissionModules: Record<string, string> = {};
   const permissionActions: Record<string, string> = {};
+  const secureControls = new Map<string, SecureControl>();
   for (const plugin of plugins) {
     if (ids.has(plugin.id))
       throw new Error(`Duplicate frontend plugin: ${plugin.id}`);
     ids.add(plugin.id);
+    for (const [action, control] of Object.entries(
+      plugin.secureControls ?? {},
+    )) {
+      if (secureControls.has(action))
+        throw new Error(`Duplicate secure control: ${action}`);
+      secureControls.set(action, control);
+    }
     const english = Object.keys(plugin.translations.en).sort();
     const chinese = Object.keys(plugin.translations["zh-CN"]).sort();
     if (JSON.stringify(english) !== JSON.stringify(chinese))
@@ -132,6 +151,7 @@ export function registerFrontendPlugins(plugins: FrontendPlugin[]) {
     translations: plugins.map((plugin) => plugin.translations),
     permissionModules,
     permissionActions,
+    secureControls,
   };
 }
 

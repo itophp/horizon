@@ -184,7 +184,7 @@ func TestDiscoverFiltersByPermission(t *testing.T) {
 	}
 }
 
-func TestDiscoverAutomatedUsesPermissionsAndSourceRestrictions(t *testing.T) {
+func TestSharedDiscoveryUsesGrantsAndIgnoresLegacyPrivateTag(t *testing.T) {
 	read := definition("example.read", "1.0.0")
 	read.Permission = "example.record.list"
 	read.Authorization = contracts.AuthorizationAuthorized
@@ -210,7 +210,7 @@ func TestDiscoverAutomatedUsesPermissionsAndSourceRestrictions(t *testing.T) {
 	for _, d := range r.DiscoverAutomated(contracts.Caller{Grants: []string{"example.read"}}) {
 		names[d.Name] = true
 	}
-	if !names[read.Name] || !names[parent.Name] || names[write.Name] || names[worker.Name] || names[child.Name] || names[private.Name] {
+	if !names[read.Name] || !names[parent.Name] || names[write.Name] || names[worker.Name] || names[child.Name] || !names[private.Name] {
 		t.Fatalf("unexpected automated catalog: %v", names)
 	}
 	names = map[string]bool{}

@@ -17,6 +17,25 @@ const plugin: FrontendPlugin = {
 };
 
 describe("frontend plugin registry", () => {
+  it("binds each protected browser control to exactly one action", () => {
+    const control = {
+      field: "key",
+      prepare: async () => ({ value: "local", render: () => null }),
+    };
+    const secureControls = { "test.issue": control };
+    expect(
+      registerFrontendPlugins([
+        { ...plugin, secureControls },
+      ]).secureControls.get("test.issue"),
+    ).toBe(control);
+    expect(() =>
+      registerFrontendPlugins([
+        { ...plugin, secureControls },
+        { ...plugin, id: "other", secureControls },
+      ]),
+    ).toThrow(/Duplicate secure control/);
+  });
+
   it("collects plugin routes and localized resources", () => {
     const registry = registerFrontendPlugins([plugin]);
     expect(registry.routes).toEqual(plugin.routes);

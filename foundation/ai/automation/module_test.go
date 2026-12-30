@@ -1,13 +1,14 @@
 package automation
 
 import (
-	"strings"
 	"testing"
 	"time"
 
+	gen "horizon/foundation/gen/identity"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	armodule "horizon/foundation/system/applicationruntime"
+	"horizon/foundation/system/identity"
 )
 
 // TestDefinitionsAreValid keeps the catalog gate honest without a database:
@@ -139,12 +140,16 @@ func TestParseRunAt(t *testing.T) {
 	}
 }
 
-func TestCreateRejectsAutomationLaunchedAgent(t *testing.T) {
-	// The handler guard is documented behaviour: a scheduled run may not create
-	// more automations. This checks the predicate the handler relies on.
-	correlation := "automation:42"
-	if !strings.HasPrefix(correlation, "automation:") {
-		t.Fatal("correlation prefix changed without updating the create guard")
+func TestCreateRejectsRecursiveSchedulingOnlyInsideTheWorker(t *testing.T) {
+	ctx := identity.WithPrincipal(t.Context(), &identity.Principal{TenantID: "tenant-a", Account: &gen.AccountRecord{ID: 42}})
+	module := New(nil)
+	// An invalid timezone stops normal processing before any SQL call.
+	in := contracts.Input{"name": "automation:42", "timezone": "not-a-timezone"}
+	if _, err := module.create(ctx, nil, in); contracts.Code(err) != "invalid" {
+		t.Fatalf("interactive request did not reach normal validation: %v", err)
+	}
+	if _, err := module.create(scheduledTaskContext(ctx), nil, in); contracts.Code(err) != "forbidden" {
+		t.Fatalf("recursive scheduling was not rejected: %v", err)
 	}
 }
 
