@@ -40,7 +40,7 @@ type Module struct {
 	Definitions          map[string]contracts.Definition
 	AgentTools           func(context.Context, []string) ([]contracts.Definition, error)
 	ResolveAgent         func(context.Context, string, string) (configuration.Agent, bool, error)
-	GenerateAgent        func(context.Context, configuration.Agent, string, string, *attachment.Image, []tool.BaseTool) (string, error)
+	GenerateAgent        func(context.Context, configuration.Agent, string, string, []attachment.Image, []tool.BaseTool) (string, error)
 }
 
 // isBasePlugin reports a platform-managed application package. The set comes

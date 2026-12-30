@@ -41,11 +41,11 @@ func (s *Service) ResolveConfiguredAgent(ctx context.Context, slot, ref string) 
 
 // GenerateRuntimeAgent executes one component action without importing a
 // workbench conversation. The component supplies only record-bound tools.
-func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuration.Agent, task, data string, image *attachment.Image, available []tool.BaseTool) (string, error) {
+func (s *Service) GenerateRuntimeAgent(ctx context.Context, profile configuration.Agent, task, data string, images []attachment.Image, available []tool.BaseTool) (string, error) {
 	if meta, ok := gateway.CurrentInvocation(ctx); ok && meta.Origin == contracts.OriginHumanUI {
 		ctx = usage.WithExchangeRecording(ctx, s.Core)
 	}
-	return s.runComponent(ctx, profile, governance.ModelRuntimeDesign, task, data, image, available)
+	return s.runComponent(ctx, profile, governance.ModelRuntimeDesign, task, data, images, available)
 }
 
 // GenerateComponent runs a plugin's published scene with its own model route.
@@ -62,7 +62,7 @@ func (s *Service) GenerateComponent(ctx context.Context, slot string, use govern
 	return s.runComponent(ctx, profile, use, task, data, nil, nil)
 }
 
-func (s *Service) runComponent(ctx context.Context, profile configuration.Agent, use governance.AIModelUse, task, data string, image *attachment.Image, available []tool.BaseTool) (string, error) {
+func (s *Service) runComponent(ctx context.Context, profile configuration.Agent, use governance.AIModelUse, task, data string, images []attachment.Image, available []tool.BaseTool) (string, error) {
 	p, err := s.authorize(ctx)
 	if err != nil {
 		return "", err
@@ -71,7 +71,7 @@ func (s *Service) runComponent(ctx context.Context, profile configuration.Agent,
 	if err != nil {
 		return "", err
 	}
-	if image != nil && cfg.Type != governance.ModelMultimodal {
+	if len(images) > 0 && cfg.Type != governance.ModelMultimodal {
 		return "", contracts.Problem("ai_model_image_unsupported")
 	}
 	ctx = usage.WithAgentSource(ctx, profile.Selection)
@@ -96,10 +96,7 @@ func (s *Service) runComponent(ctx context.Context, profile configuration.Agent,
 	if err != nil {
 		return "", contracts.Problem("unavailable")
 	}
-	message := schema.UserMessage(data)
-	if image != nil {
-		message = attachmentMessage(data, "", image)
-	}
+	message := attachment.UserMessage(data, images)
 	start := time.Now()
 	result := runner.Run(ctx, &adk.AgentInput{Messages: []adk.Message{message}})
 	var answer string

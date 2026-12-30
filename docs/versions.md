@@ -210,6 +210,8 @@ SDK 与 x/time 是应用直接依赖，其余由 SDK 引入；全部由 go.mod/g
 
 ## AI 输入附件的 PDF 解析
 
-服务端通过独立的 Poppler `pdftotext` 进程读取 PDF 文本层，验证使用 26.05.0。部署 AI API 的主机需将系统发行版的 `pdftotext` 放到服务进程 PATH，例如 Debian/Ubuntu 的 `poppler-utils` 或 macOS 的 Homebrew `poppler`。Poppler 以 GPL 发布，通过标准输入和输出与 Go 服务交互。[Poppler 项目](https://poppler.freedesktop.org/) · [pdftotext 手册](https://manpages.debian.org/trixie/poppler-utils/pdftotext.1.en.html)
+服务端通过独立的 Poppler `pdftoppm` 进程逐页渲染 PDF，验证使用 26.05.0。部署 AI API 时将 `pdftoppm` 加入服务进程 PATH，或设置 `HORIZON_PDFTOPPM` 指向可信可执行文件的绝对路径，修改后重启后端。显式指定的路径不可用时直接报错。Debian/Ubuntu 可用 `poppler-utils`，macOS 可用 Homebrew `poppler`。Poppler 以 GPL 发布，通过标准输入和输出与 Go 服务交互。[Poppler 项目](https://poppler.freedesktop.org/) · [pdftoppm 手册](https://manpages.debian.org/trixie/poppler-utils/pdftoppm.1.en.html)
 
-每轮限一个 2 MiB 文件。PDF 提取文本层，输出上限 12 KiB，解析期限 5 秒。没有可读文本层或受密码保护的文件返回附件错误。附件正文用于当前模型请求，原始附件由请求处理完后释放。
+每轮限一个 2 MiB 文件。文本、扫描和混排 PDF 统一转成按原顺序排列的 JPEG 图片，长边 1600 像素，质量 88。转换沿用 5 秒期限，防止压缩内容膨胀的输出预算为 16 MiB。缺少工具、需要密码、输出不完整或超限时整份失败，不交付部分页面。转换不创建临时图片，原文件的存储和授权沿用各入口规则。
+
+工作台和表单助手将整页图片作为多模态消息发送。模型可看到页面上的所有可见资料，包括照片和联系方式。仅使用获准处理这些资料的多模态模型，文本模型会返回 `ai_model_image_unsupported`。DOCX 和 XLSX 继续传提取的文字。

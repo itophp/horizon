@@ -54,7 +54,7 @@ func TestRuntimeAIComponentAgentUsesOnlyRecordBoundToolAndFields(t *testing.T) {
 		}
 	}
 	agentCalls := 0
-	m.GenerateAgent = func(ctx context.Context, actual configuration.Agent, _, data string, _ *attachment.Image, available []tool.BaseTool) (string, error) {
+	m.GenerateAgent = func(ctx context.Context, actual configuration.Agent, _, data string, _ []attachment.Image, available []tool.BaseTool) (string, error) {
 		agentCalls++
 		if actual.Ref() != "blockers@4" || toolCalls != 0 || len(available) != 1 || strings.Contains(data, "private") {
 			t.Fatalf("invalid scoped inputs: %s %s %d %d", actual.Ref(), data, toolCalls, len(available))
@@ -129,7 +129,7 @@ func TestColumnAgentBatchScopeAndResultContract(t *testing.T) {
 		return nil, nil
 	}
 	reply := `{"results":[{"recordId":9,"status":"succeeded","summary":"ok","label":"low"},{"recordId":7,"status":"insufficient","reason":"Missing date"}]}`
-	m.GenerateAgent = func(ctx context.Context, _ configuration.Agent, _, data string, _ *attachment.Image, tools []tool.BaseTool) (string, error) {
+	m.GenerateAgent = func(ctx context.Context, _ configuration.Agent, _, data string, _ []attachment.Image, tools []tool.BaseTool) (string, error) {
 		calls++
 		if strings.Contains(data, "redacted") || strings.Count(data, "recordId") != 2 || len(tools) != 1 {
 			t.Fatal(data, tools)

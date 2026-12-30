@@ -7,19 +7,11 @@ import (
 	"horizon/foundation/ai/attachment"
 )
 
-func attachmentMessage(question, document string, image *attachment.Image) *schema.Message {
-	if image == nil {
-		return schema.UserMessage(question + "\n\n<attached_document>\n" + document + "\n</attached_document>")
+func attachmentMessage(question, document string, images []attachment.Image) *schema.Message {
+	if document != "" {
+		question += "\n\n<attached_document>\n" + document + "\n</attached_document>"
 	}
-	return &schema.Message{
-		Role: schema.User,
-		UserInputMultiContent: []schema.MessageInputPart{
-			{Type: schema.ChatMessagePartTypeText, Text: question},
-			{Type: schema.ChatMessagePartTypeImageURL, Image: &schema.MessageInputImage{
-				MessagePartCommon: schema.MessagePartCommon{MIMEType: image.MIME, Base64Data: &image.Content},
-			}},
-		},
-	}
+	return attachment.UserMessage(question, images)
 }
 
 func hasImage(message *schema.Message) bool {

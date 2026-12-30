@@ -148,7 +148,7 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 	modelOutput := "High"
 	runtime := &runtimeModule.Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
 		return configuration.Agent{ID: "test", Version: 1, AllTools: true}, true, nil
-	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
+	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ []attachment.Image, _ []tool.BaseTool) (string, error) {
 		var supplied map[string]any
 		if err := json.Unmarshal([]byte(data), &supplied); err != nil ||
 			supplied["title"] != "Task from another parent" || supplied["status"] == nil || supplied["priority"] == nil || supplied["description"] != nil || supplied["projectId"] != nil || !strings.Contains(instruction, "Assess risk") {
@@ -181,11 +181,11 @@ func TestRuntimeTableColumnsScopesAndRelatedRows(t *testing.T) {
 			return configuration.Agent{ID: "drafter", Version: 1}, true, nil
 		}
 		reply := `{"name":"Delivery risk","output":"label","labels":["High","Low"],"prompt":"Assess risk from status"}`
-		runtime.GenerateAgent = func(_ context.Context, agent configuration.Agent, _ string, data string, image *attachment.Image, tools []tool.BaseTool) (string, error) {
+		runtime.GenerateAgent = func(_ context.Context, agent configuration.Agent, _ string, data string, images []attachment.Image, tools []tool.BaseTool) (string, error) {
 			var supplied map[string]any
 			if err := json.Unmarshal([]byte(data), &supplied); err != nil || supplied["sourceText"] != draftInput["sourceText"] ||
 				!strings.Contains(data, `"status"`) || strings.Contains(data, "Task from another parent") ||
-				agent.ID != "drafter" || image != nil || len(tools) != 0 {
+				agent.ID != "drafter" || images != nil || len(tools) != 0 {
 				t.Fatalf("unexpected draft inputs: %s", data)
 			}
 			return reply, nil
@@ -458,7 +458,7 @@ func TestRuntimeTableColumnsRoleAIReadsOnlyAuthorizedMetadata(t *testing.T) {
 	expectedRow := "Column test role"
 	runtime := &runtimeModule.Module{ResolveAgent: func(context.Context, string, string) (configuration.Agent, bool, error) {
 		return configuration.Agent{ID: "test", Version: 1, Tools: []string{"project.task.list@1.0.0"}}, true, nil
-	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ *attachment.Image, _ []tool.BaseTool) (string, error) {
+	}, GenerateAgent: func(_ context.Context, _ configuration.Agent, instruction, data string, _ []attachment.Image, _ []tool.BaseTool) (string, error) {
 		calls++
 		var supplied map[string]any
 		if err := json.Unmarshal([]byte(data), &supplied); err != nil || supplied["name"] != expectedRow || supplied["status"] == nil || supplied["grants"] != nil || supplied["description"] != nil || !strings.Contains(instruction, "Summarize this role") {
