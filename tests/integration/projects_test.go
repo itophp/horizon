@@ -64,10 +64,10 @@ func newProjectHarness(t *testing.T, extra ...registry.Entry) *projectHarness {
 func projectHarnessForPool(t *testing.T, pool *pgxpool.Pool, rootAccount *genidentity.AccountRecord, extra ...registry.Entry) *projectHarness {
 	t.Helper()
 	iam := identity.New(pool, false)
-	return buildProjectHarness(t, pool, iam, rootAccount, nil)
+	return buildProjectHarness(t, pool, iam, rootAccount, nil, extra...)
 }
 
-func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service, rootAccount *genidentity.AccountRecord, configure func(*governance.Core, *plugin.Manager) *plugin.Manager) *projectHarness {
+func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service, rootAccount *genidentity.AccountRecord, configure func(*governance.Core, *plugin.Manager) *plugin.Manager, extra ...registry.Entry) *projectHarness {
 	t.Helper()
 	opts := governance.Options{EncryptionKey: []byte("01234567890123456789012345678901")}
 	if configure != nil {
