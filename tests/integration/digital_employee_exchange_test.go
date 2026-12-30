@@ -21,6 +21,19 @@ import (
 	"horizon/foundation/system/identity"
 )
 
+const employeeSource = "project.list@1.0.0"
+
+// Feed the worker through an actual project query. The submitter may read
+// the shared project only, whereas the enabler belongs to both projects.
+func employeeProjects(t *testing.T, owner iamClient, member int64) (string, string) {
+	t.Helper()
+	shared, private := t.Name()+"-shared", t.Name()+"-private"
+	project := createProjectFixture(t, owner, map[string]any{"name": shared, "code": "EMP-SHARED"}, "emp-shared")
+	createProjectFixture(t, owner, map[string]any{"name": private, "code": "EMP-PRIVATE"}, "emp-private")
+	checkSucceeded(t, owner.invoke(t, "project.member.add", map[string]any{"projectId": project.Data.(map[string]any)["id"], "accountId": member}, true))
+	return shared, private
+}
+
 func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 	type data = map[string]any
 	dir := t.TempDir()
@@ -32,6 +45,7 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 	installDigitalEmployees(t, owner)
 	otherID := createIAMGovernanceUser(t, owner, "employee-observer")
 	seedTenantRole(t, pool, "tenant-a", "employee-observer", admin.ID, otherID, []*genidentity.PermissionGrant{
+		{Permission: "project.list", Effect: "allow", Scope: "ALL"},
 		{Permission: "digitalEmployee.run.get", Effect: "allow", Scope: "ALL"},
 		{Permission: "digitalEmployee.run.start", Effect: "allow", Scope: "ALL"},
 		{Permission: "ai.usage.list", Effect: "allow", Scope: "ALL"},
@@ -40,8 +54,10 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 	})
 	other := loginTenantIAM(t, handler, "employee-observer", "tenant-a")
 
-	const plan = `{"assignments":[{"member":1,"task":"核查库存"}]}`
-	const finding = "库存核查结果待复核"
+	shared, private := employeeProjects(t, owner, otherID)
+	const invalidPost = "复核分工越界"
+	const plan = `{"assignments":[{"member":1,"task":"核查项目"}]}`
+	const finding = "项目核查结果待复核"
 	const summary = "汇总后提交人工审核"
 	replies := map[string]string{"plan": plan, "member": finding, "summary": summary}
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +70,7 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 		last := req.Messages[len(req.Messages)-1]
 		var input struct {
 			Facts      string
+			Post       struct{ Name string }
 			Current    struct{ Stage string }
 			Assignment struct {
 				Member int
@@ -66,17 +83,20 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if strings.Contains(input.Facts, "F03") {
+		if !strings.Contains(input.Facts, shared) {
+			t.Error("a real project result must reach each stage")
+		}
+		if input.Post.Name == invalidPost {
 			if input.Current.Stage != "plan" {
 				t.Error("continued after assigning work outside the member roster")
 			}
 			// The lead is not counted. A two-agent post has only member 1.
-			taskTestReply(t, w, req, "", nil, `{"assignments":[{"member":2,"task":"核查库存"}]}`)
+			taskTestReply(t, w, req, "", nil, `{"assignments":[{"member":2,"task":"核查项目"}]}`)
 			return
 		}
 		switch input.Current.Stage {
 		case "member":
-			if input.Assignment.Member != 1 || input.Assignment.Task != "核查库存" || len(input.Previous) != 0 {
+			if input.Assignment.Member != 1 || input.Assignment.Task != "核查项目" || len(input.Previous) != 0 {
 				t.Error("member did not receive its own assignment in isolation")
 			}
 		case "summary":
@@ -89,20 +109,21 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 	defer model.Close()
 	saveAIConfig(t, owner, 0, data{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-only"})
 	for i, id := range []string{"lead", "inspect"} {
-		publishTeamTestAgent(t, owner, i+1, id, data{"tools": []string{}})
+		publishTeamTestAgent(t, owner, i+1, id, data{"tools": []string{employeeSource}})
 	}
-	post := trialWrite(t, owner, "post.save", data{
-		"name": "跟单", "role": "交期核查", "scope": "合成订单", "criteria": "净可用量", "limits": "仅建议，密码：synthetic-redaction-probe",
-		"source": "order", "goal": "复查", "mode": "main", "agents": []string{"lead@1", "inspect@1"}, "triggers": []string{"event"},
-	})
+	cfg := data{
+		"name": "项目核查", "role": "项目专员", "scope": "参与的项目", "criteria": "项目状态", "limits": "仅建议，密码：exchange-redaction-probe",
+		"source": employeeSource, "goal": "复查项目进展", "mode": "main", "agents": []string{"lead@1", "inspect@1"}, "triggers": []string{"manual"},
+		"allow": []string{employeeSource}, "deny": []string{}, "events": []string{},
+	}
+	post := trialWrite(t, owner, "post.save", cfg)
 	trialWrite(t, owner, "post.enable", data{"id": post, "revision": 1})
-	// The same submitter owns a trial, but the enabler owns an event.
-	trial := trialWrite(t, other, "run.start", data{"id": post, "revision": 2, "trigger": "test", "sample": "F01"})
-	event := trialWrite(t, other, "run.start", data{
-		"id": post, "revision": 2, "trigger": "event", "sample": "F02", "objectRef": "order-A", "eventKey": "exchange",
-		"observedAt": time.Now().UTC().Format(time.RFC3339Nano),
-	})
-	rejected := trialWrite(t, owner, "run.start", data{"id": post, "revision": 2, "trigger": "test", "sample": "F03"})
+	// The same submitter owns a trial, but the enabler owns a manual run.
+	trial := trialWrite(t, other, "run.start", data{"id": post, "revision": 2, "trigger": "test"})
+	manual := trialWrite(t, other, "run.start", data{"id": post, "revision": 2, "trigger": "manual"})
+	cfg["name"] = invalidPost
+	invalid := trialWrite(t, owner, "post.save", cfg)
+	rejected := trialWrite(t, owner, "run.start", data{"id": invalid, "revision": 1, "trigger": "test"})
 	// Member 1 must still resolve to the version pinned when the runs were queued.
 	publishTeamTestAgent(t, owner, 3, "inspect", data{"tools": []string{}, "instruction": "replacement-instruction"})
 
@@ -120,7 +141,7 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 	for {
 		var pending bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM digital_employee_runs
-			WHERE tenant_id='tenant-a' AND id IN ($1,$2,$3) AND state IN ('queued','running'))`, trial, event, rejected).Scan(&pending); err != nil {
+			WHERE tenant_id='tenant-a' AND id IN ($1,$2,$3) AND state IN ('queued','running'))`, trial, manual, rejected).Scan(&pending); err != nil {
 			t.Fatal(err)
 		}
 		if !pending {
@@ -143,21 +164,22 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 		t.Fatal("invalid assignment did not stop at the planning step with a public reason and no draft")
 	}
 	now := time.Now().UTC()
-	for id, sample := range map[int64]string{trial: "F01", event: "F02"} {
+	for _, id := range []int64{trial, manual} {
 		executor, observer := owner, other
 		if id == trial {
 			executor, observer = other, owner
 		}
-		record := observer.invoke(t, "digitalEmployee.run.get", data{"id": id}, true)
+		trialReject(t, observer.invoke(t, "digitalEmployee.run.get", data{"id": id}, true), "forbidden")
+		record := executor.invoke(t, "digitalEmployee.run.get", data{"id": id}, true)
 		run := decodeData[struct {
 			State, Error string
 			Steps        []digitalemployees.AgentStep
 		}](t, record)
 		if run.State != "succeeded" || len(run.Steps) != 3 || run.Steps[1].Ref != "inspect@1" ||
-			!strings.Contains(run.Steps[1].Input, "核查库存") || run.Steps[2].Output != summary {
+			!strings.Contains(run.Steps[1].Input, employeeSource) || run.Steps[2].Output != summary {
 			t.Fatalf("invalid run %d: state=%s failure=%s steps=%d", id, run.State, run.Error, len(run.Steps))
 		}
-		for _, private := range []string{"assignments", "lead-instruction", "inspect-instruction", `"trace"`, `"request"`, `"response"`} {
+		for _, private := range []string{shared, private, "assignments", "lead-instruction", "inspect-instruction", `"trace"`, `"request"`, `"response"`} {
 			if strings.Contains(record.Body.String(), private) {
 				t.Fatalf("run.get exposed %s outside the public step summary", private)
 			}
@@ -186,8 +208,8 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 				}
 			}](t, executor.invoke(t, "ai.usage.get", filter, true))
 			request, response := string(detail.Trace.Request), detail.Trace.Response
-			if detail.TraceStatus != "available" || !strings.Contains(request, sample) || strings.Contains(request, "-instruction") ||
-				strings.Contains(request, "synthetic-redaction-probe") || !strings.Contains(request, "[redacted]") ||
+			if detail.TraceStatus != "available" || !strings.Contains(request, shared) || strings.Contains(request, private) != (id == manual) || strings.Contains(request, "-instruction") ||
+				strings.Contains(request, "exchange-redaction-probe") || !strings.Contains(request, "[redacted]") ||
 				len(response) != 1 || response[0].Role != "assistant" || response[0].Content != replies[stage] {
 				t.Fatalf("%s stage %s exchange missing, mixed or unredacted", ref, stage)
 			}
@@ -205,7 +227,7 @@ func TestDigitalEmployeeAgentExchanges(t *testing.T) {
 	}
 	for _, file := range files {
 		raw, err := os.ReadFile(filepath.Join(dir, file.Name()))
-		if err != nil || !strings.HasPrefix(string(raw), "enc:v1:") || strings.Contains(string(raw), "核查库存") || strings.Contains(string(raw), summary) {
+		if err != nil || !strings.HasPrefix(string(raw), "enc:v1:") || strings.Contains(string(raw), "核查项目") || strings.Contains(string(raw), summary) {
 			t.Fatal("exchange was not encrypted on disk")
 		}
 	}

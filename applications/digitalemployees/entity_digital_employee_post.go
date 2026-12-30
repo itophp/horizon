@@ -6,6 +6,8 @@ func postMetadata() contracts.Entity {
 	return contracts.Entity{
 		Name: postEntity, Domain: "digitalEmployees", Table: "digital_employee_posts", Description: "A versioned digital employee role and its delegated execution identity.", Key: "id",
 		Attributes: []contracts.Attribute{
+			{Name: "enabledAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp, WithTimezone: true},
+			{Name: "nextPollAt", Kind: contracts.AttributeSystem, Type: contracts.TypeTimestamp, WithTimezone: true},
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "tenantId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
 			{Name: "revision", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},

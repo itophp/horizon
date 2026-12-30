@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -22,8 +23,10 @@ import (
 // Public invocation inputs and outbox payloads never contain the generated text.
 type stepKey struct{}
 type stepResult struct {
-	step            AgentStep
-	answer, failure string
+	step                    AgentStep
+	answer, failure, digest string
+	incoming                db.ListIncomingRow
+	revision                int64
 }
 
 func dispatchRun(ctx context.Context, gw *gateway.Gateway, tenant string, id int64, action string, patch stepResult) error {
@@ -38,6 +41,9 @@ func (m *Module) runPosts(ctx context.Context, gw *gateway.Gateway) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		pollQueue(ctx, advance, func() error {
+			if err := dispatchSources(ctx, q, gw); err != nil {
+				return err
+			}
 			due, err := q.ListRunSchedules(ctx)
 			if err != nil {
 				return err
@@ -109,47 +115,75 @@ func (m *Module) executeRun(ctx context.Context, gw *gateway.Gateway, q *db.Quer
 	if err != nil {
 		return err
 	}
-	var c PostConfig
-	var agents []AgentRef
-	var answer string
-	if err = json.Unmarshal(row.Config, &c); err == nil {
-		err = json.Unmarshal(row.Agents, &agents)
-	}
-	if err == nil {
-		ai := m.ai.Load()
-		runRef := "digitalEmployee:" + strconv.FormatInt(row.ID, 10)
-		answer, err = executeAgents(ctx, ai, gw, runRef, c, agents, observation(row), func(ctx context.Context) (context.Context, error) {
-			return m.delegated(ctx, q, dbgen.New(m.Pool), row)
-		}, func(step AgentStep) error { return send("step", stepResult{step: step}) })
-	}
+	answer, digest, unchanged, err := m.perform(ctx, gw, q, row, send)
 	if err != nil {
 		return send("finish", stepResult{failure: governance.Code(err)})
 	}
-	return send("finish", stepResult{answer: answer})
+	if unchanged {
+		return send("unchanged", stepResult{digest: digest})
+	}
+	return send("finish", stepResult{answer: answer, digest: digest})
 }
 
-// Keep the original synthetic evidence separate from the deterministic
-// 1.0 trial decisions. Only the evidence is passed to the model.
-var sampleEvidence = map[string]string{
-	"H01": "招聘邮箱新信。正文：应聘数控编程，附件为本人简历。唯一附件可读、信息完整，查重无匹配。",
-	"H02": "招聘专员转交两位候选人的简历。甲的文件可读且查重无匹配，乙的 PDF 加密打不开。",
-	"H03": "招聘邮箱收到求职材料。附件可读，查重显示同一联系方式有多条旧档，无法确认是否同一人。",
-	"H04": "招聘投递消息 m-08 的附件 f-02 已关联简历 R-83。同步时又收到同一个来源事件和同一个附件。",
-	"H05": "共用邮箱来信。客户请查看本公司工程师履历作为供应商审查附件，未提出应聘，请销售答复是否收到。",
-	"H06": "共用邮箱来信。正文仅有‘附件请查收’，附件名 scan.pdf，尚未取得内容，也无相关往来。",
-	"H07": "共用邮箱收到系统例行周报，已确认只供阅览，发件人声明无须回复或办理。",
-	"F01": "SO-217 周一 09:00，跟单员已接单。本次目标 60，当前可发 40，另有 30 件待检，其余未完工，14 点复查。",
-	"F02": "SO-217 到了周一 14:00，未收到新报工。复查实时库存，当前可发 55，本次目标仍为 60。",
-	"F03": "SO-217 本轮只核查是否可发 60 件。当前可发 65 件，已核实无其他占用、物流可行且已向授权负责人反馈。尚未实际发货。",
-	"F04": "SO-219 本次需发 80。机床显示 110 个循环，检验放行数据缺失，库存快照已过期，无法确定可发数量。",
-	"F05": "SO-217 客户修订需求，当前经确认的首批目标从 60 调整为 80。最新可发 65，无已发数量。上一轮已满足原 60 件的核查条件。",
-	"F06": "SO-217 整单目标 100，实际已经发出 60，余量仍需跟进。本次剩余需发 40，最新可发 8，不含已发数量。",
-	"F07": "SO-221 本次需求为 12 套，仓库在库数为 500 个零件，缺少配套关系，无法核准套数。",
-	"C01": "客户咨询能否提前到周三分批先发 60 件，尚未提供当前可发库存。",
+func emptyObservation(data map[string]any) bool {
+	if len(data) == 0 {
+		return true
+	}
+	rows, ok := data["items"].([]any)
+	return ok && len(rows) == 0
 }
 
-func observation(row db.DigitalEmployeeRun) string {
-	return row.Reason + "\n" + sampleEvidence[row.Sample]
+func (m *Module) perform(ctx context.Context, gw *gateway.Gateway, q *db.Queries, row db.DigitalEmployeeRun, send func(string, stepResult) error) (string, string, bool, error) {
+	var c PostConfig
+	var agents []AgentRef
+	if err := json.Unmarshal(row.Config, &c); err != nil {
+		return "", "", false, err
+	}
+	if err := json.Unmarshal(row.Agents, &agents); err != nil {
+		return "", "", false, err
+	}
+	authorize := func(ctx context.Context) (context.Context, error) { return m.delegated(ctx, q, dbgen.New(m.Pool), row) }
+	delegated, err := authorize(ctx)
+	if err != nil {
+		return "", "", false, err
+	}
+	def, err := m.checkSources(delegated, dbgen.New(m.Pool), row.TenantID, c, false)
+	if err != nil {
+		return "", "", false, err
+	}
+	if def.Entity != c.SourceEntity {
+		return "", "", false, contracts.Problem("conflict")
+	}
+	ref := "digitalEmployee:" + strconv.FormatInt(row.ID, 10)
+	data, in, err := lookup(delegated, gw, c, row.ObjectRef, ref, int(row.TriggerDepth))
+	if err != nil {
+		return "", "", false, err
+	}
+	digest := contracts.Digest(data)
+	if emptyObservation(data) {
+		return "", digest, true, nil
+	}
+	if row.TriggerKind == "interval" {
+		previous, err := q.PreviousObservation(ctx, db.PreviousObservationParams{TenantID: row.TenantID, PostID: row.PostID, Revision: row.Revision, ObjectRef: row.ObjectRef})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return "", "", false, err
+		}
+		if previous == digest {
+			return "", digest, true, nil
+		}
+	}
+	c.Parameters = in
+	facts, err := json.Marshal(data)
+	if err != nil {
+		return "", "", false, err
+	}
+	answer, err := executeAgents(ctx, m.ai.Load(), gw, ref, int(row.TriggerDepth), c, agents, string(facts), authorize, func(step AgentStep) error {
+		// The source response is transient. The step log only contains the
+		// purpose and the source reference, never the original query result.
+		step.Input = c.Goal + " · " + c.Source
+		return send("step", stepResult{step: step})
+	})
+	return answer, digest, false, err
 }
 
 // Lifecycle writes and schedule changes use the same post lock as a human
@@ -160,6 +194,9 @@ func (m *Module) advanceRun(ctx context.Context, tx pgx.Tx, tenant string, c pos
 		return contracts.Problem("forbidden")
 	}
 	q := db.New(tx)
+	if c.Action == "event" || c.Action == "interval" {
+		return enqueueSource(ctx, q, tenant, c, patch)
+	}
 	key := db.RunByIDParams{TenantID: tenant, ID: c.ID}
 	first, err := q.RunByID(ctx, key)
 	if err != nil {
@@ -175,7 +212,7 @@ func (m *Module) advanceRun(ctx context.Context, tx pgx.Tx, tenant string, c pos
 	}
 	conflict := contracts.Problem("conflict")
 	if c.Action == "schedule" {
-		if !post.Enabled || post.Revision != row.Revision || row.TriggerKind != "event" {
+		if !post.Enabled || post.Revision != row.Revision || (row.TriggerKind != "event" && row.TriggerKind != "interval") {
 			return conflict
 		}
 		return schedule(ctx, q, row)
@@ -204,15 +241,32 @@ func (m *Module) advanceRun(ctx context.Context, tx pgx.Tx, tenant string, c pos
 			return err
 		}
 		return q.RecordStep(ctx, db.RecordStepParams{TenantID: tenant, ID: c.ID, Step: data})
-	case "finish":
+	case "finish", "unchanged":
 		if _, err = m.delegated(ctx, q, dbgen.New(tx), row); err != nil {
 			return finish("cancelled", governance.Code(err))
 		}
 		if patch.failure != "" {
 			return finish("failed", patch.failure)
 		}
+		if err = q.SaveDigest(ctx, db.SaveDigestParams{TenantID: tenant, ID: row.ID, ObservationDigest: patch.digest}); err != nil {
+			return err
+		}
+		if c.Action == "unchanged" {
+			return finish("unchanged", "")
+		}
 		if !validAgentText(patch.answer) {
 			return finish("failed", "unavailable")
+		}
+		if row.TriggerKind == "interval" {
+			var config PostConfig
+			if err = json.Unmarshal(row.Config, &config); err != nil {
+				return err
+			}
+			if slices.Contains(config.Triggers, "review") {
+				if err = q.SetSchedule(ctx, db.SetScheduleParams{TenantID: tenant, ID: row.ID, ReviewAt: dueAfter(time.Now(), config.ReviewMinutes)}); err != nil {
+					return err
+				}
+			}
 		}
 		if err = q.CreateDraft(ctx, db.CreateDraftParams{TenantID: tenant, RunID: c.ID, Content: patch.answer}); err != nil {
 			return err
@@ -223,38 +277,93 @@ func (m *Module) advanceRun(ctx context.Context, tx pgx.Tx, tenant string, c pos
 }
 
 func schedule(ctx context.Context, q *db.Queries, row db.DigitalEmployeeRun) error {
-	var conf PostConfig
-	if err := json.Unmarshal(row.Config, &conf); err != nil {
-		return err
-	}
-	now := time.Now()
-	isDue := func(at pgtype.Timestamptz) bool { return at.Valid && !at.Time.After(now) }
-	if !isDue(row.NextScanAt) && !isDue(row.ReviewAt) {
+	if !row.ReviewAt.Valid || row.ReviewAt.Time.After(time.Now()) {
 		return contracts.Problem("conflict")
 	}
-	job := db.CreateRunParams{TenantID: row.TenantID, PostID: row.PostID, Revision: row.Revision, Config: row.Config, Agents: row.Agents, ActorID: row.ActorID, BindingID: row.BindingID, Sample: row.Sample, EventKey: row.EventKey, ObjectRef: row.ObjectRef, ObservedAt: row.ObservedAt, State: "queued"}
-	evidence := row.ObjectRef + " · " + row.Sample + " · " + timestamp(row.ObservedAt)
-	if isDue(row.ReviewAt) {
-		job.TriggerKind, job.Reason = "review", "到期复查，尚无更新的观察 · "+evidence
-		if _, err := q.CreateRun(ctx, job); err != nil {
-			return err
-		}
-		row.ReviewAt = pgtype.Timestamptz{}
+	job := db.CreateRunParams{TenantID: row.TenantID, PostID: row.PostID, Revision: row.Revision, Config: row.Config, Agents: row.Agents, ActorID: row.ActorID, BindingID: row.BindingID, EventKey: row.EventKey, ObjectRef: row.ObjectRef, ObservedAt: row.ObservedAt, TriggerDepth: row.TriggerDepth, State: "queued", TriggerKind: "review", Reason: "到期重新查询 · " + row.Reason}
+	if _, err := q.CreateRun(ctx, job); err != nil {
+		return err
 	}
-	if isDue(row.NextScanAt) {
-		scanned, err := q.Scanned(ctx, db.ScannedParams{TenantID: row.TenantID, PostID: row.PostID, EventKey: row.EventKey})
-		if err != nil {
+	return q.SetSchedule(ctx, db.SetScheduleParams{TenantID: row.TenantID, ID: row.ID})
+}
+
+func dispatchSources(ctx context.Context, q *db.Queries, gw *gateway.Gateway) error {
+	var failures []error
+	due, err := q.DuePosts(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range due {
+		if err = dispatchRun(ctx, gw, p.TenantID, p.ID, "interval", stepResult{revision: p.Revision}); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	events, err := q.ListIncoming(ctx)
+	if err != nil {
+		return err
+	}
+	for _, e := range events {
+		if err = dispatchRun(ctx, gw, e.TenantID, e.ID, "event", stepResult{revision: e.Revision, incoming: e}); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// Only the in-process subscriber can supply an event. Re-read the current
+// binding under the same lock used for editing, pausing and removal.
+func enqueueSource(ctx context.Context, q *db.Queries, tenant string, cmd postCommand, patch stepResult) error {
+	post, err := q.LockPost(ctx, db.LockPostParams{TenantID: tenant, ID: cmd.ID})
+	if err != nil {
+		return err
+	}
+	if !post.Enabled || post.Revision != patch.revision {
+		return contracts.Problem("conflict")
+	}
+	var c PostConfig
+	if err = json.Unmarshal(post.Config, &c); err != nil {
+		return err
+	}
+	if !slices.Contains(c.Triggers, cmd.Action) {
+		return contracts.Problem("conflict")
+	}
+	now := time.Now()
+	job := newRun(post, cmd.Action)
+	job.ObservedAt = pgtype.Timestamptz{Time: now, Valid: true}
+	switch cmd.Action {
+	case "interval":
+		if !post.NextPollAt.Valid || post.NextPollAt.Time.After(now) {
+			return contracts.Problem("conflict")
+		}
+		if err = q.SetPoll(ctx, db.SetPollParams{TenantID: tenant, ID: post.ID, NextPollAt: dueAfter(now, c.IntervalMinutes)}); err != nil {
 			return err
 		}
-		job.TriggerKind, job.Reason = "interval", "定期巡检 · "+evidence
-		if scanned {
+		job.Reason = "定时巡检 · " + c.Source
+	case "event":
+		e := patch.incoming
+		if e.ID != post.ID || e.TenantID != tenant || e.EventID == "" || e.AggregateID == "" || e.AggregateType != c.SourceEntity || !slices.Contains(c.Events, e.EventType) || !post.EnabledAt.Valid || e.CreatedAt.Time.Before(post.EnabledAt.Time) {
+			return contracts.Problem("conflict")
+		}
+		if _, err = q.RunForEvent(ctx, db.RunForEventParams{TenantID: tenant, PostID: post.ID, EventKey: e.EventID}); err == nil {
+			return nil
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		job.EventKey, job.ObjectRef, job.ObservedAt, job.TriggerDepth = e.EventID, e.AggregateID, e.CreatedAt, e.TriggerDepth+1
+		job.Reason = "业务事件 · " + e.EventType
+		prev, err := q.LatestEvent(ctx, db.LatestEventParams{TenantID: tenant, PostID: post.ID, Revision: post.Revision, ObjectRef: job.ObjectRef})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err == nil && prev.ObservedAt.Time.After(e.CreatedAt.Time) {
 			job.State = "unchanged"
-			job.Reason += " · 快照未变化，已处理或正在处理"
-		}
-		if _, err = q.CreateRun(ctx, job); err != nil {
+		} else if err = q.SupersedeEvent(ctx, db.SupersedeEventParams{TenantID: tenant, PostID: post.ID, Revision: post.Revision, ObjectRef: job.ObjectRef}); err != nil {
 			return err
 		}
-		row.NextScanAt = dueAfter(now, conf.IntervalMinutes)
 	}
-	return q.SetSchedule(ctx, db.SetScheduleParams{TenantID: row.TenantID, ID: row.ID, NextScanAt: row.NextScanAt, ReviewAt: row.ReviewAt})
+	if cmd.Action == "event" && job.State == "queued" && slices.Contains(c.Triggers, "review") {
+		job.ReviewAt = dueAfter(now, c.ReviewMinutes)
+	}
+	_, err = q.CreateRun(ctx, job)
+	return err
 }

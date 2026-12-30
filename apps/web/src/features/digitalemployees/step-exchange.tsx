@@ -14,7 +14,7 @@ import {
 import { RequestSheet } from "@/features/ai/usage/request-sheet";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
 import { formatMoment } from "@/lib/capability";
-import { AgentLabel, useEmployeeText } from "./aiva";
+import { AgentLabel, useEmployeeText } from "./labels";
 import { useAccess, type Step } from "./workspace-api";
 
 function stepRange(runId: number, step: Step): RequestRange {

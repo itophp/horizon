@@ -13,7 +13,7 @@ import (
 	"horizon/deployment/database"
 )
 
-func TestDigitalEmployeeUpgradePreservesTrials(t *testing.T) {
+func TestDigitalEmployeeUpgradeRetiresTrials(t *testing.T) {
 	ctx := t.Context()
 	dsn := isolatedIAMDatabase(t)
 	if _, err := database.Initialize(ctx, dsn, database.Options{SkipAdministrator: true}); err != nil {
@@ -25,81 +25,121 @@ func TestDigitalEmployeeUpgradePreservesTrials(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	plugin := digitalemployees.Plugin{Module: digitalemployees.New(pool)}
-	first, err := fs.ReadFile(plugin.SchemaSource(), "00001_digital_employees.sql")
+	for _, name := range []string{"00001_digital_employees.sql", "00002_trial_handling.sql", "00003_agent_work.sql"} {
+		raw, err := fs.ReadFile(plugin.SchemaSource(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = pool.Exec(ctx, string(raw)); err != nil {
+			t.Fatalf("apply %s: %v", name, err)
+		}
+	}
+	// Use generated references, never replay records from an installed tenant.
+	_, err = pool.Exec(ctx, `
+        INSERT INTO digital_employees(tenant_id,name,role,owner,scope)
+          SELECT gen_random_uuid()::text,'legacy','retired','owner','scope' FROM generate_series(1,2);
+        INSERT INTO digital_employee_duties(tenant_id,employee_id,source,version,goal,criteria,agent_ref,enabled)
+          SELECT tenant_id,id,'mail',1,'goal','criteria','',true FROM digital_employees;
+        INSERT INTO digital_employee_items(tenant_id,duty_id,object_ref,event_key,sample,observed_at,review_at,action,reason)
+          SELECT tenant_id,id,gen_random_uuid()::text,gen_random_uuid()::text,gen_random_uuid()::text,now(),now(),'review','legacy'
+          FROM digital_employee_duties;
+        INSERT INTO digital_employee_records(tenant_id,duty_id,item_id,kind,object_ref,event_key,sample,observed_at,action,reason)
+          SELECT tenant_id,duty_id,id,'signal',object_ref,event_key,sample,observed_at,action,reason FROM digital_employee_items;
+        INSERT INTO digital_employee_approvals(tenant_id,duty_id,approved_by)
+          SELECT tenant_id,id,1 FROM digital_employee_duties;
+        INSERT INTO digital_employee_receipts(tenant_id,item_id,object_ref,part,sample,event_key,automatic,actor_id)
+          SELECT tenant_id,id,object_ref,1,sample,event_key,false,1 FROM digital_employee_items;
+        INSERT INTO digital_employee_tasks(tenant_id,item_id,duty_id,event_key,sample,part,kind,state,approval_id,receipt_id)
+          SELECT i.tenant_id,i.id,i.duty_id,i.event_key,i.sample,1,'intake','open',a.id,r.id
+          FROM digital_employee_items i
+          JOIN digital_employee_approvals a ON (a.tenant_id,a.duty_id)=(i.tenant_id,i.duty_id)
+          JOIN digital_employee_receipts r ON (r.tenant_id,r.item_id)=(i.tenant_id,i.id);
+        INSERT INTO digital_employee_posts(tenant_id,config,agents,enabled)
+          SELECT tenant_id,jsonb_build_object('name',name,'source','mail'),'[]',true FROM digital_employees;
+        INSERT INTO digital_employee_runs(tenant_id,post_id,revision,config,agents,actor_id,binding_id,trigger_kind,reason,sample,next_scan_at,state)
+          SELECT tenant_id,id,revision,config,agents,actor_id,binding_id,'event','retired',gen_random_uuid()::text,now(),'queued'
+          FROM digital_employee_posts;
+        INSERT INTO digital_employee_drafts(tenant_id,run_id,content)
+          SELECT tenant_id,id,gen_random_uuid()::text FROM digital_employee_runs;`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = pool.Exec(ctx, string(first)); err != nil {
+	assertCounts := func(legacy, current int) {
+		t.Helper()
+		tables := []string{"digital_employees", "digital_employee_duties", "digital_employee_items", "digital_employee_records", "digital_employee_approvals", "digital_employee_receipts", "digital_employee_tasks", "digital_employee_posts", "digital_employee_runs", "digital_employee_drafts"}
+		for _, table := range tables {
+			want := legacy
+			switch table {
+			case "digital_employee_posts", "digital_employee_runs", "digital_employee_drafts":
+				want = current
+			}
+			var count int
+			if err := pool.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&count); err != nil || count != want {
+				t.Fatalf("%s rows=%d want %d: %v", table, count, want, err)
+			}
+		}
+	}
+	assertCounts(2, 2)
+	if err = plugin.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// Same business references in different tenants. An existing enabled
-	// observation trigger is not consent to start taking business actions.
-	seeded, err := pool.Exec(ctx, `
-		WITH staff AS (
-			INSERT INTO digital_employees (tenant_id,name,role,owner,scope,revision)
-			VALUES ('tenant-a','小满','试点','张主管','甲厂',3), ('tenant-b','小满','试点','周主管','乙厂',5)
-			RETURNING tenant_id,id
-		), duties AS (
-			INSERT INTO digital_employee_duties (tenant_id,employee_id,source,version,goal,criteria,agent_ref,enabled)
-			SELECT s.tenant_id,s.id,v.source,v.version,'核查','仅供试运行',v.agent_ref,v.enabled
-			FROM staff s CROSS JOIN (VALUES ('mail',1,'reader@1',false), ('mail',2,'reader@2',true), ('order',1,'',true))
-				AS v(source,version,agent_ref,enabled)
-			RETURNING tenant_id,id,source
-		), items AS (
-			INSERT INTO digital_employee_items
-				(tenant_id,duty_id,object_ref,event_key,sample,observed_at,review_at,reviewed,action,reason,gap)
-			SELECT tenant_id,id,'msg-1','m-01','H01','2025-01-01T01:00:00Z'::timestamptz,NULL::timestamptz,false,
-				'propose_intake','fresh_application',NULL::bigint FROM duties WHERE source='mail'
-			UNION ALL
-			SELECT tenant_id,id,'SO-217','f-01','F01','2025-01-01T01:00:00Z','2025-01-01T06:00:00Z',true,
-				'follow_up','shortfall',20 FROM duties WHERE source='order'
-			RETURNING tenant_id,duty_id,id,object_ref,event_key,sample,observed_at,review_at,reviewed,action,reason,gap
-		)
-		INSERT INTO digital_employee_records
-			(tenant_id,duty_id,item_id,kind,object_ref,event_key,sample,observed_at,review_at,action,reason,gap)
-		SELECT tenant_id,duty_id,id,'signal',object_ref,event_key,sample,observed_at,review_at,action,reason,gap FROM items
-		UNION ALL
-		SELECT tenant_id,duty_id,id,'review',object_ref,event_key,sample,observed_at,review_at,'review','no_update',NULL
-		FROM items WHERE reviewed`)
-	if err != nil || seeded.RowsAffected() != 8 {
-		t.Fatalf("legacy trial history: %d rows, %v", seeded.RowsAffected(), err)
+	assertCounts(0, 0)
+	// A subsequent startup must preserve new work and its exact identity.
+	var run int64
+	err = pool.QueryRow(ctx, `
+        WITH post AS (
+          INSERT INTO digital_employee_posts(tenant_id,config,agents,enabled,enabled_at,next_poll_at)
+          VALUES ('current',jsonb_build_object('source','project.list@1.0.0','allow',jsonb_build_array('project.list@1.0.0')),'[]',true,now(),now())
+          RETURNING *
+        ), execution AS (
+          INSERT INTO digital_employee_runs(tenant_id,post_id,revision,config,agents,actor_id,binding_id,trigger_kind,reason,observation_digest,state)
+          SELECT tenant_id,id,revision,config,agents,actor_id,binding_id,'manual','ready',gen_random_uuid()::text,'succeeded' FROM post
+          RETURNING *
+        ) INSERT INTO digital_employee_drafts(tenant_id,run_id,content)
+          SELECT tenant_id,id,observation_digest FROM execution RETURNING run_id`).Scan(&run)
+	if err != nil {
+		t.Fatal(err)
 	}
-	// Compare every original column without treating new columns as data drift.
-	snapshot := func() string {
-		t.Helper()
-		var result string
-		if err := pool.QueryRow(ctx, `
-			SELECT jsonb_build_array(
-				(SELECT jsonb_agg((id,tenant_id,name,role,owner,scope,revision,created_at) ORDER BY id) FROM digital_employees),
-				(SELECT jsonb_agg((id,tenant_id,employee_id,source,version,goal,criteria,agent_ref,enabled,created_at)
-					ORDER BY id) FROM digital_employee_duties),
-				(SELECT jsonb_agg((id,tenant_id,duty_id,object_ref,event_key,sample,observed_at,review_at,reviewed,action,reason,gap,created_at)
-					ORDER BY id) FROM digital_employee_items),
-				(SELECT jsonb_agg((id,tenant_id,duty_id,item_id,kind,object_ref,event_key,sample,observed_at,review_at,action,reason,gap,created_at)
-					ORDER BY id) FROM digital_employee_records)
-			)::text`).Scan(&result); err != nil {
-			t.Fatal(err)
-		}
-		return result
+	if err = plugin.Start(ctx); err != nil {
+		t.Fatal(err)
 	}
-	before := snapshot()
-	for i := 1; i <= 2; i++ {
-		if err := plugin.Start(ctx); err != nil {
-			t.Fatalf("plugin start %d: %v", i, err)
-		}
-		if snapshot() != before {
-			t.Fatalf("plugin start %d changed prior employee data, trigger versions or history", i)
-		}
-		var untouched bool
-		if err := pool.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM digital_employee_approvals)
-			AND NOT EXISTS (SELECT 1 FROM digital_employee_tasks)
-			AND NOT EXISTS (SELECT 1 FROM digital_employee_receipts)`).Scan(&untouched); err != nil || !untouched {
-			t.Fatalf("plugin start %d must not approve, queue or file historical observations: %v", i, err)
-		}
+	assertCounts(0, 1)
+	var preserved bool
+	err = pool.QueryRow(ctx, `SELECT p.enabled AND p.enabled_at IS NOT NULL AND p.next_poll_at IS NOT NULL
+        AND r.state='succeeded' AND r.observation_digest=d.content AND p.config=r.config
+        FROM digital_employee_posts p
+        JOIN digital_employee_runs r ON (r.tenant_id,r.post_id)=(p.tenant_id,p.id)
+        JOIN digital_employee_drafts d ON (d.tenant_id,d.run_id)=(r.tenant_id,r.id)
+        WHERE r.id=$1`, run).Scan(&preserved)
+	if err != nil || !preserved {
+		t.Fatalf("live data changed after restart: %v", err)
 	}
-	_, err = pool.Exec(ctx, "UPDATE digital_employee_records SET tenant_id='tenant-b' WHERE tenant_id='tenant-a'")
+	_, err = pool.Exec(ctx, "UPDATE digital_employee_drafts SET tenant_id='other' WHERE run_id=$1", run)
 	var violation *pgconn.PgError
 	if !errors.As(err, &violation) || violation.Code != "23503" {
-		t.Fatalf("upgraded history allowed a cross-tenant reference or failed unexpectedly: %v", err)
+		t.Fatalf("cross-tenant draft must fail its foreign key: %v", err)
 	}
+}
+
+func TestDigitalEmployeeWorkspaceUpgrade(t *testing.T) {
+	type data = map[string]any
+	handler, pool, admin := iamFixture(t)
+	if err := (digitalemployees.Plugin{Module: digitalemployees.New(pool)}).Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client := loginTenantIAM(t, handler, admin.Username, "tenant-a")
+	const plugin = "com.horizon.digitalemployees"
+	call := func(action string, params data) {
+		t.Helper()
+		params["pluginId"] = plugin
+		checkSucceeded(t, client.invoke(t, "application.runtime.installation."+action, params, true))
+	}
+	call("install", data{"version": "1.1.0"})
+	call("enable", data{"revision": 1})
+	call("upgrade", data{"version": "1.2.0", "revision": 2})
+	inst := decodeData[data](t, client.invoke(t, "application.runtime.installation.get", data{"pluginId": plugin}, true))["installation"].(map[string]any)
+	if inst["version"] != "1.2.0" || inst["status"] != "enabled" {
+		t.Fatalf("upgrade did not keep the workspace enabled: %v", inst)
+	}
+	checkSucceeded(t, client.invoke(t, "digitalEmployee.post.list", data{}, true))
 }

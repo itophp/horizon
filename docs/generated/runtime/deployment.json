@@ -534,8 +534,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "com.horizon.digitalemployees",
-    "version": "1.0.0",
-    "digest": "76e459e10ca385d0e37648572322db8f38bafbd468c64a32865889bc24d5ceb0",
+    "version": "1.1.0",
+    "digest": "911e9889392e1d9f78822a8b257e94fe05e3e7c51be6161d41528d60444fc3dc",
     "applications": [
       "digitalemployees"
     ],
@@ -548,8 +548,8 @@
   {
     "dependencyVersions": [],
     "pluginId": "com.horizon.digitalemployees",
-    "version": "1.1.0",
-    "digest": "911e9889392e1d9f78822a8b257e94fe05e3e7c51be6161d41528d60444fc3dc",
+    "version": "1.2.0",
+    "digest": "74a438bab4056488a664f5741abdecbe76d8df9a779a59d9b585e1a6a0807c7d",
     "applications": [
       "digitalemployees"
     ],

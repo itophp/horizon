@@ -24755,7 +24755,7 @@
     "protocol": {
       "schemaVersion": "3.0",
       "id": "digitalemployees",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "source": "com.horizon.digitalemployees",
       "runtimeCompatibility": "3.0",
       "labelKey": "digitalEmployees:title",
@@ -24961,7 +24961,7 @@
         }
       ]
     },
-    "pluginVersion": "1.1.0",
+    "pluginVersion": "1.2.0",
     "navigation": [
       {
         "pageId": "post.list",
@@ -24976,8 +24976,8 @@
     ],
     "schemaVersion": "3.0",
     "id": "digitalemployees",
-    "version": "1.1.0",
-    "metadataVersion": "912ad4509f630f7fdf6fb636d4d7963866c2520cf628a5207e6cfbbc07d672d1",
+    "version": "1.2.0",
+    "metadataVersion": "b68afe337475d7a31d80cb8cad6e1dfae67ca0ccc58b3832d3b4696d8e60b5e0",
     "source": "com.horizon.digitalemployees",
     "runtimeCompatibility": "3.0",
     "labelKey": "digitalEmployees:title",

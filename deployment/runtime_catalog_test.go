@@ -50,27 +50,16 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"mcp.invocation.get@1.0.0":     contracts.OriginAgent,
 		"mcp.invocation.list@1.0.0":    contracts.OriginAgent,
 	}
-	// Each human action is separately grantable. Neither worker can impersonate a user.
+	// Only authoring discovery and confirmed creation are available to Agents.
 	trialReads := map[string]bool{
-		"digitalEmployee.employee.list@1.0.0": true, "digitalEmployee.employee.get@1.0.0": true,
-		"digitalEmployee.employee.create@1.0.0": false, "digitalEmployee.employee.update@1.0.0": false,
-		"digitalEmployee.duty.list@1.0.0": true, "digitalEmployee.duty.publish@1.0.0": false,
-		"digitalEmployee.duty.enable@1.0.0": false, "digitalEmployee.duty.pause@1.0.0": false,
-		"digitalEmployee.signal.receive@1.0.0": false, "digitalEmployee.item.reviewDue@1.0.0": false,
-		"digitalEmployee.item.list@1.0.0": true, "digitalEmployee.record.list@1.0.0": true,
-		"digitalEmployee.task.list@1.0.0": true, "digitalEmployee.task.targets@1.0.0": true,
-		"digitalEmployee.receipt.list@1.0.0": true, "digitalEmployee.task.take@1.0.0": false,
-		"digitalEmployee.task.release@1.0.0": false, "digitalEmployee.task.forward@1.0.0": false,
-		"digitalEmployee.task.complete@1.0.0": false, "digitalEmployee.task.decline@1.0.0": false,
-		"digitalEmployee.task.file@1.0.0": false, "digitalEmployee.automation.approve@1.0.0": false,
-		"digitalEmployee.automation.revoke@1.0.0": false, "digitalEmployee.automation.file@1.0.0": false,
+		"digitalEmployee.agent.list@1.0.0": true, "digitalEmployee.source.list@1.0.0": true,
 		"digitalEmployee.post.list@1.0.0": true, "digitalEmployee.post.get@1.0.0": true,
-		"digitalEmployee.post.save@1.0.0": false, "digitalEmployee.post.enable@1.0.0": false,
-		"digitalEmployee.post.pause@1.0.0": false, "digitalEmployee.agent.list@1.0.0": true,
-		"digitalEmployee.aiva.ask@1.0.0": true, "digitalEmployee.run.list@1.0.0": true,
+		"digitalEmployee.post.create@1.0.0": false, "digitalEmployee.post.save@1.0.0": false,
+		"digitalEmployee.post.enable@1.0.0": false, "digitalEmployee.post.pause@1.0.0": false,
+		"digitalEmployee.post.remove@1.0.0": false, "digitalEmployee.run.list@1.0.0": true,
 		"digitalEmployee.run.get@1.0.0": true, "digitalEmployee.run.start@1.0.0": false,
 		"digitalEmployee.run.advance@1.0.0": false, "digitalEmployee.draft.get@1.0.0": true,
-		"digitalEmployee.draft.review@1.0.0": false,
+		"digitalEmployee.draft.review@1.0.0": false, "digitalEmployee.task.complete@1.0.0": false,
 	}
 	columnDraftSeen := false
 	for _, entry := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
@@ -80,17 +69,32 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		}
 		if strings.HasPrefix(d.Name, "digitalEmployee.") {
 			read, ok := trialReads[d.Key()]
+			layer := contracts.LayerAtomic
+			origins := []contracts.Origin{contracts.OriginHumanUI}
+			switch d.Name {
+			case "digitalEmployee.draft.review":
+				layer = contracts.LayerOrchestration
+			case "digitalEmployee.agent.list", "digitalEmployee.source.list":
+				origins = append(origins, contracts.OriginAgent)
+			case "digitalEmployee.task.complete":
+				origins = []contracts.Origin{contracts.OriginCapability}
+			case "digitalEmployee.post.create":
+				origins = []contracts.Origin{contracts.OriginAgent}
+				if d.Risk != contracts.RiskHigh || d.Approval != contracts.ApprovalConfirm || !slices.Contains(d.Tags, contracts.TagWorkbenchWrite) || !slices.Contains(d.Tags, contracts.TagAssistantWrite) {
+					t.Error("creation must require interactive approval")
+				}
+			}
 			if !ok || d.Application != "digitalemployees" || d.Installation != "com.horizon.digitalemployees" ||
-				d.ReadOnly != read || d.Idempotency.Required == read || d.MachineCallable || d.Layer != contracts.LayerAtomic {
-				t.Errorf("unexpected digital employee trial action %s", d.Key())
+				d.ReadOnly != read || d.Idempotency.Required == read || d.MachineCallable || d.Layer != layer {
+				t.Errorf("unexpected digital employee action %s", d.Key())
 			}
 			delete(trialReads, d.Key())
-			if d.Key() == "digitalEmployee.item.reviewDue@1.0.0" || d.Key() == "digitalEmployee.automation.file@1.0.0" || d.Key() == "digitalEmployee.run.advance@1.0.0" {
+			if d.Key() == "digitalEmployee.run.advance@1.0.0" {
 				if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginEvent}) ||
 					!slices.Contains(d.Tags, "system-only") || d.Authority() != "" || d.AuthorizationMode() != "" {
 					t.Errorf("expected system-only timer %s", d.Key())
 				}
-			} else if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+			} else if !slices.Equal(d.AllowedOrigins, origins) ||
 				d.Permission != "digitalEmployees:manage" || d.Authority() != d.Name ||
 				d.AuthorizationMode() != contracts.AuthorizationAuthorized || slices.Contains(d.Tags, "system-only") || slices.Contains(d.Tags, "internal-only") {
 				t.Errorf("unexpected digital employee management policy %s", d.Key())

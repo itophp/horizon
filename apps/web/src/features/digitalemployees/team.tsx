@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ErrorBanner, Loading } from "@/components/shared/feedback";
 import { ListSearch } from "@/features/identity/shared";
-import { AgentLabel, useEmployeeText } from "./aiva";
+import { AgentLabel, useEmployeeText } from "./labels";
 import { useAccess, useRecords, type Post, type Agent } from "./workspace-api";
 
 type Team = Pick<Post, "agents" | "mode">;
@@ -22,21 +22,15 @@ export function AgentTeam({
   value,
   resolved,
   change,
-  instruction,
-  setInstruction,
 }: {
   value: Team;
   resolved?: Agent[];
   change: (team: Team) => void;
-  instruction: string;
-  setInstruction: (value: string) => void;
 }) {
   const label = useEmployeeText();
   const access = useAccess();
   const [search, setSearch] = useState("");
-  const [creating, setCreating] = useState(
-    Boolean(instruction) && value.agents.length === 0 && access.publish,
-  );
+  const [creating, setCreating] = useState(false);
   const { mode, agents } = value;
   const catalog = useRecords("agent.list");
   const options = useRecords("agent.list", search ? { keyword: search } : {});
@@ -91,8 +85,6 @@ export function AgentTeam({
       </p>
       {creating && (
         <PublishLead
-          key={instruction}
-          instruction={instruction}
           published={(agent) => {
             if (agent)
               change({
@@ -103,7 +95,6 @@ export function AgentTeam({
                 ],
               });
             setCreating(false);
-            setInstruction("");
           }}
         />
       )}

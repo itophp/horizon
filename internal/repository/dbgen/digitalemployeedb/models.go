@@ -20,37 +20,40 @@ type DigitalEmployeeDraft struct {
 }
 
 type DigitalEmployeePost struct {
-	ID        int64
-	TenantID  string
-	Revision  int64
-	Config    []byte
-	Agents    []byte
-	Enabled   bool
-	ActorID   int64
-	BindingID string
+	ID         int64
+	TenantID   string
+	Revision   int64
+	Config     []byte
+	Agents     []byte
+	Enabled    bool
+	ActorID    int64
+	BindingID  string
+	EnabledAt  pgtype.Timestamptz
+	NextPollAt pgtype.Timestamptz
 }
 
 type DigitalEmployeeRun struct {
-	ID          int64
-	TenantID    string
-	PostID      int64
-	Revision    int64
-	Config      []byte
-	Agents      []byte
-	ActorID     int64
-	BindingID   string
-	TriggerKind string
-	Reason      string
-	Sample      string
-	EventKey    string
-	ObjectRef   string
-	ObservedAt  pgtype.Timestamptz
-	NextScanAt  pgtype.Timestamptz
-	ReviewAt    pgtype.Timestamptz
-	State       string
-	Steps       []byte
-	Failure     string
-	CreatedAt   pgtype.Timestamptz
-	StartedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
+	ID                int64
+	TenantID          string
+	PostID            int64
+	Revision          int64
+	Config            []byte
+	Agents            []byte
+	ActorID           int64
+	BindingID         string
+	TriggerKind       string
+	Reason            string
+	EventKey          string
+	ObjectRef         string
+	ObservedAt        pgtype.Timestamptz
+	NextScanAt        pgtype.Timestamptz
+	ReviewAt          pgtype.Timestamptz
+	State             string
+	Steps             []byte
+	Failure           string
+	CreatedAt         pgtype.Timestamptz
+	StartedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	ObservationDigest string
+	TriggerDepth      int32
 }

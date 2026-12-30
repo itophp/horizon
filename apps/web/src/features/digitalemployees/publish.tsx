@@ -1,6 +1,24 @@
-import { useState } from "react";
+import { useState, useId } from "react";
+import { useTranslation } from "react-i18next";
+import { capabilityLabel } from "@/lib/capability";
+import {
+  toolRef,
+  useAgentToolCatalog,
+} from "@/features/application-runtime/protocol/ai-agent-tool-picker";
+import { Label } from "@/components/ui/label";
+import {
+  Combobox,
+  ComboboxChips,
+  ComboboxChip,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+  ComboboxEmpty,
+  useComboboxAnchor,
+} from "@/components/ui/combobox";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
@@ -12,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/shared/form-field";
 import { EditorDialog } from "@/components/shared/editor-dialog";
 import { ErrorBanner } from "@/components/shared/feedback";
-import { useEmployeeText } from "./aiva";
+import { useEmployeeText } from "./labels";
 import { execute, type Agent } from "./workspace-api";
 import { runtimeRead } from "@/lib/capabilities";
 import { useAiKey } from "@/features/ai/shared";
@@ -26,16 +44,15 @@ import type {
 const publishSchema = z.object({
   name: z.string().trim().min(1, "required").max(100),
   instruction: z.string().trim().min(1, "required").max(4000),
+  tools: z.array(z.string()),
 });
 type PublishFields = z.infer<typeof publishSchema>;
 const readAI = () =>
   runtimeRead("ai.config.read", {}) as Promise<AiConfigReadOutput>;
 
 export function PublishLead({
-  instruction,
   published,
 }: {
-  instruction: string;
   published: (agent?: Agent) => void;
 }) {
   const label = useEmployeeText();
@@ -45,8 +62,27 @@ export function PublishLead({
   const [confirm, setConfirm] = useState<PublishFields>();
   const form = useForm<PublishFields>({
     resolver: zodResolver(publishSchema),
-    defaultValues: { name: "", instruction },
+    defaultValues: { name: "", instruction: "", tools: [] },
   });
+  const anchor = useComboboxAnchor();
+  const fieldId = useId();
+  const { i18n } = useTranslation("digitalEmployees");
+  const { catalog } = useAgentToolCatalog(active);
+  const selected = useWatch({ control: form.control, name: "tools" });
+  const limit = catalog.data?.agentToolLimit;
+  const choices = (catalog.data?.agentToolOptions ?? [])
+    .filter(
+      (option) => !option.write && !option.name.startsWith("digitalEmployee."),
+    )
+    .map((option) => ({
+      value: toolRef(option),
+      label: label("version", {
+        name: capabilityLabel(i18n, option.name, option.title),
+        version: option.version,
+      }),
+    }));
+  const picked = choices.filter((item) => selected.includes(item.value));
+  const unresolved = selected.length !== picked.length;
   const publish = useMutation({
     retry: false,
     mutationFn: async (input: PublishFields) => {
@@ -58,7 +94,6 @@ export function PublishLead({
         maxIterations: 5,
         sceneOnly: false,
         allTools: false,
-        tools: [],
         contextSources: [],
       };
       const result = await execute<AiConfigAgentPublishOutput>(
@@ -89,7 +124,10 @@ export function PublishLead({
           !ids.has(item.id) &&
           item.version === 1 &&
           item.name === input.name &&
-          item.instruction === input.instruction,
+          item.instruction === input.instruction &&
+          !item.allTools &&
+          (item.tools?.length ?? 0) === input.tools.length &&
+          input.tools.every((ref) => item.tools?.includes(ref)),
       );
       if (after.revision === revision && added?.length === 1)
         return { name: input.name, ref: added[0].id + "@1" };
@@ -117,11 +155,68 @@ export function PublishLead({
         >
           <Textarea maxLength={4000} {...form.register("instruction")} />
         </FormField>
+        <div className="grid gap-2">
+          <Label htmlFor={fieldId}>{label("team.readTools")}</Label>
+          <p className="text-sm text-muted-foreground">
+            {label("team.readToolsHint")}
+          </p>
+          {catalog.error && (
+            <ErrorBanner
+              error={catalog.error}
+              onRetry={() => void catalog.refetch()}
+            />
+          )}
+          <Combobox
+            multiple
+            items={choices}
+            value={picked}
+            disabled={catalog.isPending || catalog.isError}
+            itemToStringLabel={(item) => item.label}
+            itemToStringValue={(item) => item.value}
+            isItemEqualToValue={(a, b) => a.value === b.value}
+            onValueChange={(items) =>
+              form.setValue(
+                "tools",
+                items.map((item) => item.value),
+              )
+            }
+          >
+            <ComboboxChips ref={anchor}>
+              {picked.map((item) => (
+                <ComboboxChip key={item.value} aria-label={item.label}>
+                  {item.label}
+                </ComboboxChip>
+              ))}
+              <ComboboxChipsInput
+                id={fieldId}
+                placeholder={label("sourceSearch")}
+              />
+            </ComboboxChips>
+            <ComboboxContent anchor={anchor}>
+              <ComboboxEmpty>{label("nothingFound")}</ComboboxEmpty>
+              <ComboboxList>
+                {(item: (typeof choices)[number]) => (
+                  <ComboboxItem
+                    key={item.value}
+                    value={item}
+                    disabled={
+                      !selected.includes(item.value) &&
+                      (limit === undefined || selected.length >= limit)
+                    }
+                  >
+                    {item.label}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+          {unresolved && <p role="alert">{label("missingSource")}</p>}
+        </div>
         <Button
           type="submit"
           variant="outline"
           className="justify-self-start"
-          disabled={busy || publish.isSuccess}
+          disabled={busy || publish.isSuccess || unresolved}
         >
           <Send />
           {label("team.publish")}
@@ -138,6 +233,13 @@ export function PublishLead({
         <p className="max-h-48 overflow-auto text-sm whitespace-pre-wrap">
           {confirm?.instruction}
         </p>
+        {confirm && (
+          <p className="text-sm">
+            {confirm.tools.length
+              ? picked.map((item) => item.label).join(", ")
+              : label("team.noTools")}
+          </p>
+        )}
         {publish.error && <ErrorBanner error={publish.error} />}
         {resolve.error && <ErrorBanner error={resolve.error} />}
         {publish.isSuccess && !busy && (
@@ -161,6 +263,7 @@ export function PublishLead({
               disabled={busy}
               onClick={() =>
                 confirm &&
+                !unresolved &&
                 publish.mutate(confirm, {
                   onSuccess: (data) => resolve.mutate(data),
                 })

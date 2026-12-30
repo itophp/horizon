@@ -24,7 +24,7 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { SetupFields } from "./setup-fields";
-import { Surface, useEmployeeText } from "./aiva";
+import { useEmployeeText } from "./labels";
 import {
   triggers,
   useRecords,
@@ -32,7 +32,6 @@ import {
   useAccess,
   type Post,
   type SavedPost,
-  type Suggestion,
 } from "./workspace-api";
 import { ActionDialog } from "./launch";
 import { AgentTeam } from "./team";
@@ -47,7 +46,14 @@ const schema = z
     scope: long,
     criteria: long,
     limits: long,
-    source: z.enum(["mail", "order"]),
+    source: z.string().min(1, "required"),
+    events: z.array(z.string()),
+    allow: z.array(z.string()),
+    deny: z.array(z.string()),
+    parameters: z.record(z.string(), z.unknown()).optional(),
+    constraints: z
+      .record(z.string(), z.record(z.string(), z.unknown()))
+      .optional(),
     mode: z.enum(["main", "multi"]),
     agents: z.array(z.string()),
     triggers: z.array(z.enum(triggers)).min(1),
@@ -57,6 +63,18 @@ const schema = z
   .superRefine((value, ctx) => {
     if (value.agents.length < (value.mode === "main" ? 1 : 2))
       ctx.addIssue({ code: "custom", path: ["agents"], message: "agents" });
+    if (value.triggers.includes("event") && !value.events.length)
+      ctx.addIssue({ code: "custom", path: ["events"], message: "required" });
+    if (
+      value.triggers.includes("review") &&
+      !value.triggers.includes("event") &&
+      !value.triggers.includes("interval")
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["triggers"],
+        message: "reviewNeedsTrigger",
+      });
     for (const trigger of ["interval", "review"] as const) {
       const field =
         trigger === "interval" ? "intervalMinutes" : "reviewMinutes";
@@ -74,27 +92,31 @@ const steps = [
   {
     key: "sense",
     icon: Radar,
-    fields: ["source", "triggers", "intervalMinutes", "reviewMinutes"],
+    fields: [
+      "source",
+      "events",
+      "parameters",
+      "triggers",
+      "intervalMinutes",
+      "reviewMinutes",
+    ],
   },
-  { key: "output", icon: ShieldCheck, fields: ["criteria", "limits"] },
+  {
+    key: "output",
+    icon: ShieldCheck,
+    fields: ["criteria", "limits", "allow", "deny", "constraints"],
+  },
   { key: "save", icon: Check, fields: [] },
 ] as const;
-type Props = { post?: SavedPost; suggestion?: Suggestion; close: () => void };
-export function PostSetup({
-  id,
-  close,
-  suggestion,
-}: {
-  id?: number;
-  close: () => void;
-  suggestion?: Suggestion;
-}) {
+type Props = { post?: SavedPost; close: () => void };
+export function PostSetup({ id, close }: { id?: number; close: () => void }) {
   const label = useEmployeeText();
   const query = useRecords("post.get", { id }, !!id);
   const access = useAccess();
   if (
     !access.write("post.save") ||
     !access.can("agent.list") ||
+    !access.can("source.list") ||
     (id && !access.can("post.get"))
   )
     return <p role="alert">{label("noAccess")}</p>;
@@ -104,21 +126,14 @@ export function PostSetup({
     ) : (
       <Loading />
     );
-  return (
-    <Editor
-      post={id ? query.data : undefined}
-      close={close}
-      suggestion={suggestion}
-    />
-  );
+  return <Editor post={id ? query.data : undefined} close={close} />;
 }
 
-function Editor({ post, close, suggestion }: Props) {
+function Editor({ post, close }: Props) {
   const label = useEmployeeText();
   const access = useAccess();
   const [initial] = useState(post);
   const [step, setStep] = useState(0);
-  const [instruction, setInstruction] = useState(suggestion?.instruction ?? "");
   const [test, setTest] = useState(false);
   const catalog = useRecords("agent.list");
   const save = useCommand("post.save");
@@ -135,16 +150,29 @@ function Editor({ post, close, suggestion }: Props) {
     criteria: "",
     limits: "",
     mode: "multi",
-    source: "mail",
+    source: "",
+    allow: [],
+    deny: [],
+    events: [],
     agents: [],
     triggers: [],
   };
   const form = useForm<Post>({
     resolver: zodResolver(schema),
-    defaultValues: { ...(initial ?? defaults), ...suggestion },
+    defaultValues: initial ?? defaults,
   });
   const value = useWatch({ control: form.control });
-  const state = { ...defaults, ...value };
+  const state: Post = {
+    ...defaults,
+    ...value,
+    constraints: form.getValues("constraints"),
+  };
+  const sources = useRecords(
+    "source.list",
+    { agents: state.agents },
+    state.agents.length > 0 && step >= 2,
+  );
+  const tools = sources.data?.items ?? [];
   const {
     setValue,
     trigger,
@@ -152,27 +180,10 @@ function Editor({ post, close, suggestion }: Props) {
   } = form;
   const current = steps[step];
   const busy = save.isPending || save.isSuccess;
-  function apply(next: Suggestion) {
-    for (const key of [
-      "name",
-      "role",
-      "goal",
-      "scope",
-      "criteria",
-      "limits",
-      "source",
-      "mode",
-      "agents",
-    ] as const) {
-      const item = next[key];
-      if (item !== undefined)
-        setValue(key, item, { shouldDirty: true, shouldValidate: true });
-    }
-    if (next.instruction) {
-      setInstruction(next.instruction);
-      setStep(1);
-    } else setStep(next.agents || next.mode ? 1 : 0);
-  }
+  const updating =
+    step >= 2 &&
+    state.agents.length > 0 &&
+    (sources.isPending || sources.isError);
   async function advance() {
     if (await trigger([...current.fields], { shouldFocus: true }))
       setStep(step + 1);
@@ -181,9 +192,14 @@ function Editor({ post, close, suggestion }: Props) {
     form.handleSubmit(
       (values) => {
         setTest(trial);
+        const { constraints, ...postFields } = values;
+        const fixed = Object.entries(constraints ?? {}).filter(
+          ([, args]) => Object.keys(args).length > 0,
+        );
         save.mutate(
           {
-            ...values,
+            ...postFields,
+            ...(fixed.length ? { constraints: Object.fromEntries(fixed) } : {}),
             ...(initial ? { id: initial.id, revision: initial.revision } : {}),
           },
           {
@@ -200,25 +216,8 @@ function Editor({ post, close, suggestion }: Props) {
         if (invalid >= 0) setStep(invalid);
       },
     )();
-  const context = JSON.stringify({
-    name: state.name,
-    role: state.role,
-    goal: state.goal,
-    scope: state.scope,
-    source: state.source,
-    mode: state.mode,
-    triggers: state.triggers,
-    agents: state.agents,
-    criteria: state.criteria,
-    limits: state.limits,
-  }).slice(0, 3000);
   return (
-    <Surface
-      page="setup"
-      scope={{ postId: initial?.id, context }}
-      focus={state.name}
-      apply={!busy ? apply : undefined}
-    >
+    <section className="@container grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">
           {label(initial ? "edit" : "create")}
@@ -257,27 +256,48 @@ function Editor({ post, close, suggestion }: Props) {
           </p>
         </CardHeader>
         <CardContent className="grid gap-3">
-          <SetupFields
-            form={form}
-            step={step}
-            state={state}
-            agents={[
-              ...(catalog.data?.items ?? []),
-              ...(initial?.resolved ?? []),
-            ]}
-          />
+          {step >= 2 &&
+            state.agents.length > 0 &&
+            (sources.error ? (
+              <ErrorBanner
+                error={sources.error}
+                onRetry={() => void sources.refetch()}
+              />
+            ) : (
+              sources.isPending && <Loading />
+            ))}
+          {!updating && (
+            <SetupFields
+              tools={tools}
+              form={form}
+              step={step}
+              state={state}
+              agents={[
+                ...(catalog.data?.items ?? []),
+                ...(initial?.resolved ?? []),
+              ]}
+            />
+          )}
           {step === 1 && (
             <>
               <AgentTeam
-                key={instruction}
                 value={state}
                 resolved={initial?.resolved}
                 change={(team) => {
+                  if (
+                    state.agents.length !== team.agents.length ||
+                    team.agents.some((ref) => !state.agents.includes(ref))
+                  ) {
+                    setValue("source", "");
+                    setValue("events", []);
+                    setValue("allow", []);
+                    setValue("deny", []);
+                    form.unregister("parameters");
+                    form.unregister("constraints");
+                  }
                   setValue("mode", team.mode);
                   setValue("agents", team.agents, { shouldValidate: true });
                 }}
-                instruction={instruction}
-                setInstruction={setInstruction}
               />
               {errors.agents && (
                 <p role="alert" className="text-sm text-destructive">
@@ -325,7 +345,11 @@ function Editor({ post, close, suggestion }: Props) {
             </Button>
           )}
           {step < 4 ? (
-            <Button type="button" onClick={() => void advance()}>
+            <Button
+              type="button"
+              disabled={updating}
+              onClick={() => void advance()}
+            >
               <ArrowRight />
               {label("next")}
             </Button>
@@ -334,7 +358,7 @@ function Editor({ post, close, suggestion }: Props) {
               <Button
                 type="button"
                 variant="outline"
-                disabled={busy}
+                disabled={busy || updating}
                 onClick={() => void submit(false)}
               >
                 <Save />
@@ -345,7 +369,7 @@ function Editor({ post, close, suggestion }: Props) {
                 access.can("run.get") && (
                   <Button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || updating}
                     onClick={() => void submit(true)}
                   >
                     <Play />
@@ -356,6 +380,6 @@ function Editor({ post, close, suggestion }: Props) {
           )}
         </CardFooter>
       </Card>
-    </Surface>
+    </section>
   );
 }

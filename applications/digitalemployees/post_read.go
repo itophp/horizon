@@ -15,13 +15,14 @@ import (
 )
 
 type postQuery struct {
-	ID, PostID, RunID                           int64
-	State, Keyword, Question, Context, AgentRef string
-	Page, PageSize                              int32
+	Agents         []string
+	ID             int64
+	State, Keyword string
+	Page, PageSize int32
 }
 
 func (m *Module) readPost(ctx context.Context, name string, in contracts.Input) (contracts.Output, error) {
-	p, err := trialPrincipal(ctx, name)
+	p, err := postPrincipal(ctx, name)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -48,8 +49,13 @@ func (m *Module) queryPosts(ctx context.Context, p *identity.Principal, name str
 	tenant := p.TenantID
 	offset := (f.Page - 1) * f.PageSize
 	switch name {
+	case prefix + "source.list":
+		if !p.Can(prefix + "agent.list") {
+			return nil, contracts.Problem("forbidden")
+		}
+		return m.sourceList(ctx, tenant, f.Agents)
 	case prefix + "agent.list":
-		agents, aiva, err := agentCatalog(ctx, dbgen.New(m.Pool), tenant)
+		agents, err := agentCatalog(ctx, dbgen.New(m.Pool), tenant)
 		if err != nil {
 			return nil, err
 		}
@@ -59,11 +65,7 @@ func (m *Module) queryPosts(ctx context.Context, p *identity.Principal, name str
 				items = append(items, a)
 			}
 		}
-		result := map[string]any{"items": items}
-		if aiva != nil {
-			result["aiva"] = aiva
-		}
-		return result, nil
+		return map[string]any{"items": items}, nil
 	case prefix + "post.get":
 		post, err := q.Post(ctx, db.PostParams{TenantID: tenant, ID: f.ID})
 		if err != nil {
@@ -73,6 +75,7 @@ func (m *Module) queryPosts(ctx context.Context, p *identity.Principal, name str
 		if err = json.Unmarshal(post.Config, &data); err != nil {
 			return nil, err
 		}
+		delete(data, "sourceEntity")
 		data["id"], data["revision"], data["enabled"] = post.ID, post.Revision, post.Enabled
 		data["resolved"] = json.RawMessage(post.Agents)
 		return data, nil
@@ -118,6 +121,9 @@ func (m *Module) queryPosts(ctx context.Context, p *identity.Principal, name str
 		if err != nil {
 			return nil, err
 		}
+		if err := m.checkRunAccess(ctx, p, row); err != nil {
+			return nil, err
+		}
 		result, err := runData(row, true)
 		if err != nil {
 			return nil, err
@@ -131,54 +137,18 @@ func (m *Module) queryPosts(ctx context.Context, p *identity.Principal, name str
 		result["hasDraft"] = err == nil
 		return result, nil
 	case prefix + "draft.get":
+		row, err := q.RunByID(ctx, db.RunByIDParams{TenantID: tenant, ID: f.ID})
+		if err != nil {
+			return nil, err
+		}
+		if err = m.checkRunAccess(ctx, p, row); err != nil {
+			return nil, err
+		}
 		draft, err := q.Draft(ctx, db.DraftParams{TenantID: tenant, RunID: f.ID})
 		if err != nil {
 			return nil, err
 		}
 		return map[string]any{"id": draft.RunID, "content": draft.Content, "review": draft.Review, "note": draft.Note, "createdAt": timestamp(draft.CreatedAt)}, nil
-	case prefix + "aiva.ask":
-		if !p.Can("assistant:use") || !p.Can(prefix+"agent.list") {
-			return nil, contracts.Problem("forbidden")
-		}
-		if strings.TrimSpace(f.Question) == "" {
-			return nil, contracts.Invalid("required", "question", "")
-		}
-		data := map[string]any{"form": f.Context}
-		if f.PostID != 0 {
-			if !p.Can(prefix + "post.get") {
-				return nil, contracts.Problem("forbidden")
-			}
-			post, err := q.Post(ctx, db.PostParams{TenantID: tenant, ID: f.PostID})
-			if err != nil {
-				return nil, err
-			}
-			data["post"] = json.RawMessage(post.Config)
-		}
-		if f.RunID != 0 {
-			if !p.Can(prefix + "run.get") {
-				return nil, contracts.Problem("forbidden")
-			}
-			row, err := q.RunByID(ctx, db.RunByIDParams{TenantID: tenant, ID: f.RunID})
-			if err != nil {
-				return nil, err
-			}
-			if f.PostID != 0 && row.PostID != f.PostID {
-				return nil, contracts.Problem("conflict")
-			}
-			// A previous run must be interpreted against its frozen role and
-			// team even if a newer version of the post has since been saved.
-			data["post"] = json.RawMessage(row.Config)
-			data["run"], err = runData(row, true)
-			if err != nil {
-				return nil, err
-			}
-			data["focus"] = f.AgentRef
-		}
-		raw, err := json.Marshal(data)
-		if err != nil {
-			return nil, err
-		}
-		return askAiva(ctx, m.ai.Load(), f.Question, string(raw))
 	}
 	return nil, contracts.Problem("not_found")
 }
@@ -217,4 +187,28 @@ func runData(row db.DigitalEmployeeRun, detail bool) (map[string]any, error) {
 		}
 	}
 	return data, nil
+}
+
+func (m *Module) checkRunAccess(ctx context.Context, p *identity.Principal, row db.DigitalEmployeeRun) error {
+	var c PostConfig
+	if err := json.Unmarshal(row.Config, &c); err != nil {
+		return err
+	}
+	if p.Account.ID != row.ActorID || p.IdentityBindingID != row.BindingID {
+		return contracts.Problem("forbidden")
+	}
+	if _, err := m.checkSources(ctx, dbgen.New(m.Pool), p.TenantID, c, false); err != nil {
+		return err
+	}
+	if row.ObservationDigest == "" && string(row.Steps) == "[]" {
+		return nil
+	}
+	data, _, err := lookup(ctx, m.gw.Load(), c, row.ObjectRef, "", 0)
+	if err != nil {
+		return err
+	}
+	if emptyObservation(data) && row.State != "unchanged" {
+		return contracts.Problem("forbidden")
+	}
+	return nil
 }

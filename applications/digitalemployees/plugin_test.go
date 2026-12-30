@@ -15,10 +15,10 @@ func TestDigitalEmployeesPlugin(t *testing.T) {
 	p := Plugin{Module: New(nil)}
 	manager := plugintest.Contract(t, p)
 	catalog := manager.Catalog
-	if len(catalog.Applications) != 2 || len(catalog.Managed) != 0 || p.Manifest().Version != "1.1.0" {
+	if len(catalog.Applications) != 2 || len(catalog.Managed) != 0 || p.Manifest().Version != "1.2.0" {
 		t.Fatal("digital employees must be a separately installable application")
 	}
-	for i, version := range []string{"1.0.0", "1.1.0"} {
+	for i, version := range []string{"1.1.0", "1.2.0"} {
 		app := catalog.Applications[i]
 		if app.ID != "digitalemployees" || app.Source != "com.horizon.digitalemployees" || app.Version != version || app.PluginVersion != version {
 			t.Fatalf("missing digital employee deployment %s", version)
@@ -35,8 +35,8 @@ func TestDigitalEmployeesPlugin(t *testing.T) {
 		catalog.Permissions[0].ScopeConfigurable || catalog.Permissions[0].TemporaryEligible {
 		t.Fatalf("unexpected policy groups: %+v", catalog.Permissions)
 	}
-	if len(catalog.Entities) == 0 || len(catalog.Entries) == 0 || len(p.Workers()) != 1 {
-		t.Fatal("missing digital employee capabilities, entities or worker")
+	if len(catalog.Entities) != 3 || len(catalog.Entries) == 0 || len(p.Workers()) != 1 {
+		t.Fatal("expected live capabilities, three entities and one worker")
 	}
 	actions := registry.New(catalog.Entries)
 	if err := actions.Err(); err != nil {
@@ -46,22 +46,36 @@ func TestDigitalEmployeesPlugin(t *testing.T) {
 	if iam.KnowsPermission("digitalEmployees:manage") {
 		t.Fatal("the policy group must not be a user grant")
 	}
-	system := []string{reviewDue, autoFile, advance}
-	for _, name := range system {
-		if _, ok := actions.Resolve(name, "1.0.0"); !ok {
-			t.Fatalf("missing trusted worker action %s", name)
+	for _, suffix := range []string{
+		"employee.create", "employee.update", "employee.get", "employee.list",
+		"duty.list", "duty.publish", "duty.enable", "duty.pause",
+		"signal.receive", "item.list", "item.reviewDue", "record.list", "receipt.list",
+		"task.list", "task.targets", "task.take", "task.release", "task.forward", "task.decline", "task.file",
+		"automation.approve", "automation.revoke", "automation.file", "aiva.ask",
+	} {
+		if _, ok := actions.Resolve(prefix+suffix, ""); ok || iam.KnowsPermission(prefix+suffix) {
+			t.Fatalf("retired action %s is still available", suffix)
 		}
+	}
+	if _, ok := actions.Resolve(advance, version); !ok {
+		t.Fatalf("missing trusted worker action %s", advance)
+	}
+	if _, ok := actions.Resolve(prefix+"task.complete", version); !ok {
+		t.Fatal("missing draft review authorization point")
 	}
 	for _, e := range catalog.Entries {
 		d := e.Definition
 		if d.Installation != "com.horizon.digitalemployees" || d.Application != "digitalemployees" {
 			t.Errorf("%s has no digital employee installation guard", d.Key())
 		}
-		if slices.Contains(system, d.Name) {
+		if d.Name == advance {
 			if !slices.Contains(d.Tags, "system-only") || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginEvent}) || iam.KnowsPermission(d.Name) || d.Permission != "" {
 				t.Errorf("%s must be restricted to the trusted worker", d.Key())
 			}
 			continue
+		}
+		if d.Name == prefix+"task.complete" && !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginCapability}) {
+			t.Error("draft review completion must only be invoked by its parent capability")
 		}
 		if d.Permission != "digitalEmployees:manage" || !iam.KnowsPermission(d.Name) {
 			t.Errorf("%s must have a separately grantable management action", d.Key())

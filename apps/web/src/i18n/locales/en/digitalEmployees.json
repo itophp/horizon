@@ -8,7 +8,7 @@
       "employees": "Manage job goals, agent responsibilities and triggers.",
       "runs": "See triggers, participating agents and status.",
       "detail": "Inspect the reason, each agent’s input and output, and the final result.",
-      "review": "Review a generated draft in the trial ledger."
+      "review": "Review the digital employee’s draft."
     },
     "nav": "Digital employee navigation",
     "setup": "Job configuration",
@@ -23,8 +23,8 @@
     "create": "Add digital employee",
     "edit": "Edit digital employee",
     "save": "Save configuration",
-    "saveTest": "Save and choose a test sample",
-    "saved": "Job saved and paused. Choose a sample before running the test.",
+    "saveTest": "Save and prepare test",
+    "saved": "Saved and paused. Confirm to start a test.",
     "close": "Close setup",
     "back": "Back",
     "next": "Next",
@@ -35,17 +35,17 @@
     "scope": "Scope",
     "criteria": "Decision criteria and output",
     "limits": "Limits",
-    "source": "Source",
+    "source": "Data source",
     "instruction": "Lead agent instructions",
     "hint": {
       "name": "Example: Recruiting assistant",
       "role": "Example: HR specialist",
       "goal": "Describe what the employee should accomplish",
-      "scope": "Identify relevant changes and observations",
+      "scope": "Describe what to watch for. Set event subscriptions under Sensing.",
       "criteria": "Specify the evidence, deliverable and points to verify",
       "limits": "Specify prohibited actions and when to stop"
     },
-    "boundary": "Drafts based on synthetic samples go to the trial ledger for review. Both test and active runs can read business data and request changes. Each capability’s approval policy applies to writes.",
+    "boundary": "Tests and active runs can read business data and request changes. Each capability’s approval policy applies.",
     "mode": "Agent team",
     "collaboration": {
       "main": "Lead agent",
@@ -72,16 +72,19 @@
       "down": "Move agent {{number}} down",
       "remove": "Remove agent {{number}}",
       "none": "No eligible versions found.",
-      "allowed": "Choose published individual agents without extra context. Agents can use only the capabilities explicitly granted to that version and permitted for the executing identity. Aiva manages digital employees.",
+      "allowed": "Choose published individual agents without extra context. Agents can use only the capabilities explicitly granted to that version and permitted for the executing identity.",
       "newName": "Lead agent name",
       "publish": "Preview publication",
       "confirm": "Publish lead agent “{{name}}”",
-      "confirmHint": "This publishes a selectable agent using the default model without tools or extra context. Existing defaults and bindings are unchanged. Closing setup does not undo publication.",
+      "confirmHint": "Publish a new version with the default model and the selected tools. Existing bindings stay unchanged. Closing job setup does not undo publication.",
       "confirmButton": "Publish and select",
       "published": "Published. The new version could not be identified uniquely. Search and select it manually.",
       "select": "Return to selection",
       "minimum": "Choose at least two agents for ordered collaboration.",
-      "required": "Choose or publish a lead agent."
+      "required": "Choose or publish a lead agent.",
+      "readTools": "Lead agent read actions",
+      "readToolsHint": "For a single-agent job, select at least one read action. Use an existing authorized agent for business writes.",
+      "noTools": "No tools selected. Another agent must provide a read action for this job."
     },
     "step": {
       "job": "Job goals",
@@ -91,15 +94,11 @@
       "save": "Save and test"
     },
     "intro": {
-      "job": "Define a role and scope or ask Aiva for a draft you can review.",
-      "team": "The job uses the selected versions. Reorder members before saving.",
-      "sense": "Choose triggers. Inspections and follow-ups use the latest synthetic observation.",
-      "output": "Define the expected result and restrictions for each run.",
+      "job": "Describe the role, the goal and what to watch for.",
+      "team": "This job uses the selected versions. Adding or removing an agent resets the source, conditions and permissions.",
+      "sense": "Choose a read-only query, add conditions and select triggers.",
+      "output": "Choose permitted actions and describe the expected result.",
       "save": "Saving pauses the job. Tests use the configured model. Triggers start when you enable the employee."
-    },
-    "sourceTypes": {
-      "mail": "Synthetic incoming mail",
-      "order": "Synthetic order snapshot"
     },
     "trigger": "Trigger and time",
     "triggers": {
@@ -110,39 +109,35 @@
       "review": "Follow-up"
     },
     "sensing": {
-      "manual": "An authorized person can choose a sample and start a run after activation.",
-      "event": "Start on a synthetic event. The event key prevents duplicate deliveries.",
-      "interval": "Inspect the latest observation at the chosen interval without duplicating drafts.",
-      "review": "Recheck the latest observation once when due. Completed F03 samples need no recheck."
+      "manual": "Authorized users can run the active version on demand.",
+      "event": "Start when a subscribed business event occurs.",
+      "interval": "Check at the specified interval.",
+      "review": "Check again after the specified delay."
     },
     "intervalMinutes": "Inspection interval in minutes",
     "reviewMinutes": "Follow-up delay in minutes",
     "minutes": "{{value}} min",
     "triggerRequired": "Choose at least one trigger.",
-    "sample": "Synthetic sample",
-    "observedAt": "Observation time (local)",
-    "objectRef": "Synthetic object reference",
-    "eventKey": "Unique event key",
     "actions": {
       "test": "Test",
       "enable": "Enable",
       "pause": "Pause",
       "manual": "Run on demand",
-      "event": "Submit synthetic event"
+      "remove": "Remove employee"
     },
     "do": {
       "enable": "Enable “{{name}}”",
       "pause": "Pause “{{name}}”",
       "test": "Test “{{name}}”",
-      "event": "Submit an event to “{{name}}”",
-      "manual": "Run “{{name}}” on demand"
+      "manual": "Run “{{name}}” on demand",
+      "remove": "Remove “{{name}}”?"
     },
     "help": {
       "enable": "This job will run under your authority and may initiate business approvals. Model calls may incur costs.",
       "pause": "Pause triggers and stop further automated work for this version.",
-      "test": "Testing a synthetic sample does not activate the job. As in an active run, agents can read business data and request changes subject to each capability’s approval policy.",
-      "manual": "Run the active version. Drafts go to the trial ledger. Agents may initiate business approvals.",
-      "event": "Enter synthetic references and an observation time. Avoid actual customer or applicant data. This run may initiate business approvals."
+      "test": "Testing does not enable the job. It uses the configured model and can read business data and request changes under each capability’s approval policy.",
+      "manual": "Run the active version with the configured model. The run may initiate business approvals.",
+      "remove": "This permanently deletes the job, its execution history and all drafts. This cannot be undone."
     },
     "state": "Status",
     "states": {
@@ -160,7 +155,7 @@
       "returned": "Returned"
     },
     "emptySearch": "No records match the filters.",
-    "noEmployees": "No employees yet. Add a job or ask Aiva for a draft.",
+    "noEmployees": "No digital employees yet.",
     "noRuns": "Execution history will appear here after the first run.",
     "called": "Agents called",
     "notCalled": "Not called",
@@ -170,7 +165,7 @@
     "why": "Why it ran",
     "final": "Final output",
     "openDraft": "Open draft for review",
-    "noDraftAccess": "You cannot open the trial ledger.",
+    "noDraftAccess": "You cannot open this draft.",
     "processing": "Waiting for the result.",
     "noDraft": "This execution produced no draft.",
     "process": "Agent activity",
@@ -201,213 +196,64 @@
       "assignment_invalid": "The lead agent returned an invalid task assignment format."
     },
     "output": "Step output",
-    "draft": "Trial ledger draft",
-    "reviewHelp": "Review records a decision on this trial draft only. It sends no messages and makes no business changes.",
+    "draft": "Work draft",
+    "reviewHelp": "Review records your decision on the draft. It sends no messages and makes no business changes.",
     "note": "Review note",
     "approve": "Approve",
     "return": "Return draft",
     "noReviewAccess": "You may read this draft but cannot review it.",
-    "aiva": {
-      "inspect": "Check job with Aiva",
-      "open": "Open Aiva",
-      "close": "Collapse Aiva",
-      "title": "Aiva",
-      "role": "Digital employee assistant",
-      "context": "Context · {{value}}",
-      "hint": "I can draft a job, suggest agent assignments or explain a run. You choose which proposals to apply.",
-      "missing": "No eligible Aiva version is available for this tenant.",
-      "create": "Draft a digital employee",
-      "team": "Suggest available agents and assignments",
-      "improve": "Improve the goals and limits in this form",
-      "instruction": "Draft lead agent instructions for this job",
-      "guide": "How can I diagnose a failed run?",
-      "check": "What evidence and uncertainties should I review?",
-      "why": "Explain why this run started",
-      "trace": "Explain the selected agent’s inputs, task and result",
-      "busy": "Aiva is analyzing…",
-      "input": "Describe a need or ask a question",
-      "send": "Ask Aiva",
-      "proposal": "Proposed changes",
-      "apply": "Apply to editable draft",
-      "applied": "Applied to draft"
-    }
+    "complete": "Confirm task outcome",
+    "sourceSearch": "Search authorized read actions",
+    "sourceHint": "The selected query is allowed for this job. Switching queries clears the previous conditions and event subscriptions.",
+    "sourceRequired": "Choose a data source.",
+    "noSources": "No read actions are available. Check the selected agent versions’ tools and your permissions.",
+    "missingSource": "The selected action is unavailable. Select another action.",
+    "events": "Subscribed events",
+    "noEvents": "Choose a source that provides business events.",
+    "reviewNeedsTrigger": "Follow-up requires an event or an inspection interval.",
+    "permissions": "Available actions",
+    "permissionHint": "Only allowed actions can run. Denials take priority. The data source must remain allowed. Removing an allowed action clears its fixed parameters.",
+    "constrained": "Fixed parameters for {{fields}}",
+    "none": "Not granted",
+    "allow": "Allow",
+    "deny": "Deny",
+    "blocked": "Denied",
+    "writeAction": "Write",
+    "readAction": "Read only",
+    "nothingFound": "No matching actions.",
+    "emptySelection": "None",
+    "conditions": "Query conditions",
+    "invalidSchema": "Cannot read the parameter definitions for this query.",
+    "requiredParameter": "{{name}} (required)",
+    "unset": "Unset",
+    "preservedParameter": "The existing value of {{name}} is preserved.",
+    "complexParameter": "Use the AI assistant to configure {{name}}.",
+    "yes": "Yes",
+    "no": "No",
+    "parameter": {
+      "keyword": "Keyword",
+      "search": "Search",
+      "q": "Search query",
+      "page": "Page",
+      "pageSize": "Page size",
+      "limit": "Limit",
+      "offset": "Offset",
+      "status": "Status",
+      "state": "State",
+      "name": "Name",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "enabled": "Enabled",
+      "active": "Active",
+      "id": "Business record",
+      "title": "Title",
+      "content": "Content",
+      "recipients": "Recipients"
+    },
+    "assistantCreate": "Create a digital employee with the AI assistant",
+    "fixedParameters": "Fixed parameters",
+    "fixedHint": "Each call must use the values you set here. The agent supplies any remaining arguments for the task.",
+    "eventObject": "The event identifies the record to look up."
   },
-  "title": "Digital employees",
-  "total": "{{count}} total",
-  "employee": {
-    "title": "Employee profiles",
-    "description": "Manage roles, owners and scope. Open Duties to publish or switch versions.",
-    "create": "Create profile",
-    "edit": "Edit profile",
-    "hint": "The owner is a contact only. Saving a profile neither grants access nor starts a task.",
-    "back": "Back to profiles",
-    "get": "View employee profile"
-  },
-  "duty": {
-    "title": "Duties",
-    "description": "New versions start disabled. Pause the active version for the same source before switching. Only active email duties can be approved to record new H01 samples automatically in the trial ledger.",
-    "publish": "Publish duty version",
-    "hint": "This trial uses synthetic samples. You can publish without an agent. With access to AI settings, you can also search for a published agent version and link it without running it.",
-    "enable": "Enable trigger",
-    "pause": "Pause trigger"
-  },
-  "automation": {
-    "title": "Trial automation",
-    "approve": "Approve automatic recording",
-    "hint": "Only new H01 samples received after approval for this version can enter the trial ledger automatically. The sample time must be at or after approval. Historical replays require manual handling. No real resumes will be saved. Pausing, revoking approval or taking over stops automatic recording for affected older tasks.",
-    "confirm": "Confirm approval",
-    "revoke": "Revoke automatic recording"
-  },
-  "task": {
-    "title": "Manual tasks",
-    "description": "Filter pending and past tasks by status. Take over to handle a task yourself or release it to others. Pausing, revoking approval or taking over prevents affected older tasks from being recorded automatically.",
-    "all": "All",
-    "take": "Take over",
-    "release": "Release task",
-    "file": "Confirm trial entry",
-    "complete": "Record outcome",
-    "completeHint": "Notes are optional. Follow-up outcomes are sent back to the original task. No real orders are changed or customers contacted during the trial.",
-    "decline": "Return task",
-    "declineHint": "You may give a reason. Returning this task creates no trial entry.",
-    "targets": "Choose follow-up employee",
-    "forward": "Assign to this employee"
-  },
-  "targets": {
-    "title": "Choose follow-up employee",
-    "description": "Search by name and check the goal and duty version. Assigning creates a follow-up task. The original task waits for the outcome. No order is changed."
-  },
-  "receipt": {
-    "title": "Trial ledger",
-    "description": "Use each unique trial receipt to check the email, attachment and entry source. Trial entries stay out of the live resume database."
-  },
-  "stateLabels": {
-    "open": "Pending",
-    "held": "Taken over",
-    "waiting": "Awaiting follow-up",
-    "done": "Completed",
-    "declined": "Returned",
-    "superseded": "Superseded"
-  },
-  "kindLabels": {
-    "intake": "Trial intake",
-    "verify": "Manual verification",
-    "customer": "Customer request",
-    "order": "Order check",
-    "followup": "Follow-up task"
-  },
-  "partLabels": {
-    "0": "Not split",
-    "1": "Attachment 1",
-    "2": "Attachment 2"
-  },
-  "automaticLabels": {
-    "true": "Automatic entry",
-    "false": "Manually confirmed"
-  },
-  "signal": {
-    "title": "Submit synthetic sample",
-    "hint": "Use fictional data, a new event key and a consistent email or order reference. Historical times are allowed. Schedule reviews at or after the sample time. F03 needs no review.",
-    "submit": "Submit sample",
-    "observedAt": "Sample time (UTC+08:00)",
-    "reviewAt": "Review time (UTC+08:00)"
-  },
-  "item": {
-    "title": "Work items",
-    "description": "Zero means the quantity target is met. A blank shortfall is unknown or not applicable. A review is recorded only when a scheduled check runs."
-  },
-  "record": {
-    "title": "Activity log",
-    "description": "Review events and follow-up checks. No resumes are saved, orders changed or messages sent during the trial."
-  },
-  "field": {
-    "taskId": "Task ID",
-    "parentId": "Original task ID",
-    "receiptId": "Trial receipt",
-    "autoEnabled": "Automatic recording approved",
-    "automatic": "Entry source",
-    "queued": "Queued for automatic recording",
-    "kind": "Task type",
-    "part": "Attachment",
-    "state": "Task status",
-    "mine": "Taken over by me",
-    "note": "Notes",
-    "employeeId": "Employee ID",
-    "dutyId": "Duty ID",
-    "itemId": "Work item ID",
-    "name": "Employee name",
-    "role": "Role",
-    "owner": "Owner",
-    "scope": "Scope",
-    "revision": "Revision",
-    "createdAt": "Recorded",
-    "source": "Source",
-    "version": "Duty version",
-    "enabled": "Trigger enabled",
-    "goal": "Goal",
-    "criteria": "Decision criteria",
-    "agentLinked": "Agent linked",
-    "agentRef": "Agent version",
-    "eventKey": "Event key",
-    "objectRef": "Email or order reference",
-    "sample": "Sample",
-    "employeeName": "Digital employee",
-    "action": "Proposed action",
-    "reason": "Reason",
-    "gap": "Shortfall",
-    "observedAt": "Sample time",
-    "reviewAt": "Review time",
-    "reviewed": "Review recorded"
-  },
-  "sourceLabels": {
-    "mail": "Synthetic email",
-    "order": "Synthetic order snapshot"
-  },
-  "samples": {
-    "C01": "C01 · Customer requests delivery by Wednesday, with 60 units in the first shipment",
-    "H01": "H01 · Complete resume, no duplicate",
-    "H02": "H02 · Two resumes, one encrypted",
-    "H03": "H03 · Several matching contact records",
-    "H04": "H04 · Repeated attachment",
-    "H05": "H05 · Supplier profile from customer",
-    "H06": "H06 · Attachment with unclear intent",
-    "H07": "H07 · Weekly report for information only",
-    "F01": "F01 · Target 60, ready 40, awaiting checks 30",
-    "F02": "F02 · Target 60, ready 55",
-    "F03": "F03 · Target 60, ready 65, check complete",
-    "F04": "F04 · Target 80, stale inventory",
-    "F05": "F05 · Target raised to 80, ready 65",
-    "F06": "F06 · Remaining target 40, ready 8",
-    "F07": "F07 · Target 12 sets, only part count known"
-  },
-  "actionLabels": {
-    "handoff": "Refer to order follow-up",
-    "propose_intake": "Propose intake",
-    "split_review": "Review separately",
-    "review": "Manual review",
-    "reuse": "Reuse original",
-    "sales_draft": "Internal sales draft",
-    "ignore": "No action",
-    "follow_up": "Follow up",
-    "check_complete": "Check complete",
-    "verify_data": "Verify data",
-    "quantity_met": "Quantity met, review pending"
-  },
-  "reasonLabels": {
-    "delivery_request": "Earlier delivery requested for Wednesday, first shipment of 60 units acceptable",
-    "fresh_application": "Complete, readable resume with no match",
-    "split_attachments": "First ready for intake, second encrypted",
-    "possible_duplicate": "Several contact matches, identity unverified",
-    "existing_receipt": "Resume receipt already exists",
-    "supplier_review": "Supplier review, sales to draft reply",
-    "unclear_intent": "Intent and attachment unverified",
-    "read_only_notice": "Weekly report for information only",
-    "shortfall": "Insufficient net stock, inspections pending excluded",
-    "check_confirmed": "Stock and logistics checked, feedback sent, not shipped",
-    "quantity_sufficient": "Stock sufficient, verify logistics and feedback",
-    "stale": "Inventory snapshot expired",
-    "unit_mismatch": "Incompatible units, set count unknown",
-    "unknown": "Shippable quantity unverified",
-    "no_update": "Review due with no new progress",
-    "late": "Late snapshot, newer result retained"
-  }
+  "title": "Digital employees"
 }

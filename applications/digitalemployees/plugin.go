@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
-	"sync"
 
 	"github.com/jackc/pgx/v5"
 
@@ -25,6 +24,8 @@ var migrations embed.FS
 
 type Plugin struct{ Module *Module }
 
+func (p Plugin) AttachGateway(gw *gateway.Gateway) { p.Module.gw.Store(gw) }
+
 func (Plugin) Manifest() plugin.Manifest {
 	manifest, err := plugin.ParseManifest(manifestYAML)
 	if err != nil {
@@ -38,7 +39,11 @@ func (p Plugin) Register(_ context.Context, r *plugin.Registrar) error {
 	entries := p.Module.Entries()
 	r.Capabilities(entries)
 	r.Entities(Entities())
-	r.Applications(trialApplication(), RuntimeApplication())
+	// 1.1 and 1.2 share the same four pages. Keep the installed 1.1
+	// protocol available for upgrades, without restoring the trial app.
+	previous := RuntimeApplication()
+	previous.PluginVersion, previous.Version, previous.Protocol.Version = "1.1.0", "1.1.0", "1.1.0"
+	r.Applications(previous, RuntimeApplication())
 	var events []string
 	for _, entry := range entries {
 		events = append(events, entry.Definition.SuccessEvents...)
@@ -66,7 +71,7 @@ func (p Plugin) Start(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, "SELECT set_config('search_path', quote_ident(current_schema()) || ', pg_temp', true)"); err != nil {
 			return err
 		}
-		for _, name := range []string{"00001_digital_employees.sql", "00002_trial_handling.sql", "00003_agent_work.sql"} {
+		for _, name := range []string{"00001_digital_employees.sql", "00002_trial_handling.sql", "00003_agent_work.sql", "00004_live_sources.sql"} {
 			raw, err := fs.ReadFile(source, name)
 			if err != nil {
 				return err
@@ -82,23 +87,16 @@ func (p Plugin) Start(ctx context.Context) error {
 func (p Plugin) Workers() []app.Worker {
 	return []app.Worker{func(ctx context.Context, gw *gateway.Gateway, ai *harness.Service) {
 		p.Module.ai.Store(ai)
-		var workers sync.WaitGroup
-		workers.Go(func() { p.Module.runPosts(ctx, gw) })
-		p.Module.Run(ctx, gw)
-		workers.Wait()
+		p.AttachGateway(gw)
+		p.Module.runPosts(ctx, gw)
 	}}
 }
 
 func (Plugin) MenuPositions() map[string]navigation.MenuPosition {
 	domain := navigation.Domain{ID: "collaboration", ZhCN: "办公协同", En: "Collaboration", Icon: "boxes", Workspace: "applications", Order: 10}
 	return map[string]navigation.MenuPosition{
-		"digitalemployees/post.list":     domain.Group("digitalemployees", "数字员工", "Digital employees", 30, true),
-		"digitalemployees/run.list":      domain.Group("digitalemployees", "数字员工", "Digital employees", 30, false),
-		"digitalemployees/employee.list": domain.Group("digitalemployees", "数字员工", "Digital employees", 30, true),
-		"digitalemployees/item.list":     domain.Group("digitalemployees", "数字员工", "Digital employees", 30, false),
-		"digitalemployees/record.list":   domain.Group("digitalemployees", "数字员工", "Digital employees", 30, false),
-		"digitalemployees/task.list":     domain.Group("digitalemployees", "数字员工", "Digital employees", 30, false),
-		"digitalemployees/receipt.list":  domain.Group("digitalemployees", "数字员工", "Digital employees", 30, false),
+		"digitalemployees/post.list": domain.Group("digitalemployees", "数字员工", "Digital employees", 30, true),
+		"digitalemployees/run.list":  domain.Group("digitalemployees", "数字员工", "Digital employees", 30, false),
 	}
 }
 
