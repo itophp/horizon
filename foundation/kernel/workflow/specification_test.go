@@ -60,6 +60,9 @@ func TestGeneratedWorkflowArtifactsMatchRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, ok := schema.Defs["CapabilitySchema"].Properties["-"]; ok {
+		t.Fatal("workflow schema exposed a server-only field")
+	}
 	raw, err := json.MarshalIndent(schema, "", "  ")
 	if err != nil {
 		t.Fatal(err)

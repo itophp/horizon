@@ -57,6 +57,9 @@ func SpecificationSchema() (*js.Schema, error) {
 		field := contractType.Field(i)
 		parts := strings.Split(field.Tag.Get("json"), ",")
 		name := parts[0]
+		if name == "-" {
+			continue // Server-only metadata is never a workflow property.
+		}
 		property, err := js.ForType(field.Type, &js.ForOptions{TypeSchemas: refs})
 		if err != nil {
 			return nil, err
