@@ -3,6 +3,7 @@ package configuration
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,12 +98,21 @@ func TestPublishedAgentsShareTheGatewayCatalogAndKeepCredentialBoundaries(t *tes
 		func(d *contracts.Definition) { d.Input = password },
 		func(d *contracts.Definition) { d.Output = password },
 		func(d *contracts.Definition) { d.Input, d.Output, d.TransientResult = password, password, true },
-		func(d *contracts.Definition) { d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI} },
+		func(d *contracts.Definition) {
+			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
+		},
 	} {
 		candidate := write
 		change(&candidate)
 		if !registry.Publishable(candidate) || !ManagedToolAllowed(candidate) || !WorkbenchToolAllowed(candidate) {
 			t.Errorf("eligible action unavailable: %+v", candidate)
+		}
+	}
+	for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent} {
+		candidate := write
+		candidate.AllowedOrigins = []contracts.Origin{origin}
+		if !slices.Contains(candidate.Problems(), "business actions must share human and Agent origins") {
+			t.Fatalf("one-sided business contract was not rejected: %v", origin)
 		}
 	}
 	for _, change := range []func(*contracts.Definition){
