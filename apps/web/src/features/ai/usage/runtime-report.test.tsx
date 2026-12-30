@@ -125,6 +125,8 @@ it("uses the final period for the summary and request Providers and resets the c
   session.permissions.push("ai.usage.list");
   const user = userEvent.setup();
   mount("/ai/usage?zone=UTC&from=2026-01-01&to=2026-01-03");
+  // The dashboard renderers load lazily before the filter can start its provider.
+  await act(() => vi.dynamicImportSettled());
   expect(await screen.findByText("1,234")).toBeVisible();
   expect(runtimeRead).toHaveBeenCalledWith(
     "ai.usage.summary",
@@ -151,8 +153,15 @@ it("uses the final period for the summary and request Providers and resets the c
       "button",
     ),
   ).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Next page" }));
+  const table = screen.getByRole("table");
+  const next = screen.getByRole("button", { name: "Next page" });
+  await user.click(next);
+  expect(table).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByText("first-page-model")).not.toBeInTheDocument();
+  expect(next).toBeDisabled();
   expect(await screen.findByText("second-page-model")).toBeVisible();
+  expect(table).toBeInTheDocument();
+  expect(next).toBeInTheDocument();
   expect(runtimeRead).toHaveBeenCalledWith(
     "ai.usage.list",
     expect.objectContaining({
@@ -166,6 +175,7 @@ it("uses the final period for the summary and request Providers and resets the c
   const period = screen.getByRole("combobox", { name: "Date range" });
   await chooseOption(user, period, "Yesterday");
   await chooseOption(user, period, "Last 30 days");
+  expect(table).toBeInTheDocument();
   await waitFor(() => {
     const inputs = (name: string) =>
       vi
@@ -242,7 +252,22 @@ it("opens the selected run in request order, loads one exchange at a time and cl
         ? {
             ...first,
             traceStatus: "available",
-            trace: { request: [prompt], response: [tools], partial: false },
+            trace: {
+              request: [prompt],
+              response: [tools],
+              partial: false,
+              capabilityCalls: [
+                {
+                  capability: "project.get",
+                  version: "1.0.0",
+                  status: "succeeded",
+                  durationMs: 9,
+                  toolCallId: call.id,
+                  input: '{"key":"[redacted]"}',
+                  output: '{"project":"Project A"}',
+                },
+              ],
+            },
           }
         : {
             ...second,
@@ -284,14 +309,23 @@ it("opens the selected run in request order, loads one exchange at a time and cl
   await user.click(within(request).getByRole("button"));
   const dialog = within(await screen.findByRole("dialog"));
   expect(await dialog.findByText(prompt.content)).toBeVisible();
+  expect(dialog.getByText("project.get@1.0.0")).toBeVisible();
+  expect(dialog.getByText('{"key":"[redacted]"}')).toBeVisible();
+  expect(dialog.getByText('{"project":"Project A"}')).toBeVisible();
   expect(dialog.queryByText(call.arguments)).toBeNull();
-  await user.click(dialog.getByRole("button", { name: "Tool call · lookup" }));
+  await user.click(
+    dialog.getByRole("button", { name: "Model requested tool · lookup" }),
+  );
   expect(await dialog.findByText(call.arguments)).toBeVisible();
   await user.click(dialog.getByRole("button", { name: "Next request" }));
   expect(await dialog.findByText(answer)).toBeVisible();
   expect(dialog.queryByRole("img")).toBeNull();
   expect(dialog.getByText("Protected content is hidden.")).toBeVisible();
   expect(dialog.getByText(/This record is incomplete/)).toBeVisible();
+  expect(dialog.queryByText("project.get@1.0.0")).toBeNull();
+  expect(
+    dialog.getByText(/unclear whether any capabilities were called/),
+  ).toBeVisible();
   expect(dialog.queryByText(call.arguments)).toBeNull();
   expect(dialog.queryByText(first.id)).toBeNull();
   expect(dialog.getByText(second.id)).toBeVisible();

@@ -1,0 +1,16 @@
+version: "2"
+sql:
+  - engine: postgresql
+    queries: query
+    schema:
+      - ../../deployment/database/init.sql
+      - migrations/00001_digital_employees.sql
+      - migrations/00002_trial_handling.sql
+      - migrations/00003_agent_work.sql
+    gen:
+      go:
+        package: digitalemployeedb
+        out: ../../internal/repository/dbgen/digitalemployeedb
+        sql_package: pgx/v5
+        emit_empty_slices: true
+        omit_unused_structs: true

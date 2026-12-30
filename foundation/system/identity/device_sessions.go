@@ -37,6 +37,7 @@ func deviceSessionsDefinition() contracts.Definition {
 	}, "id", "device", "tenantId", "current", "createdAt", "lastSeenAt", "expiresAt")
 	return contracts.Definition{
 		Name: "identity.session.list", Version: identityVersion, Title: "List signed-in devices",
+		Discovery:   contracts.Discovery{Keywords: []string{"登录设备", "浏览器会话"}},
 		Description: "List the current login account's unexpired browser sessions across workspaces.",
 		Domain:      "identity", Entity: "session", Layer: contracts.LayerAtomic, Authorization: contracts.AuthorizationAuthenticated,
 		Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: true, TransientResult: true,
@@ -52,6 +53,7 @@ func deviceSessionRevocationDefinition() contracts.Definition {
 		contracts.Object(map[string]*contracts.Schema{"id": contracts.Str(36, 36), "proof": contracts.Str(64, 64)}, "id", "proof"), "id")
 	definition.Authorization = contracts.AuthorizationAuthenticated
 	definition.Tags = append(definition.Tags, contracts.AuthenticatedActionTag)
+	allowTaskHandoff(&definition)
 
 	definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
 	return definition
@@ -155,6 +157,9 @@ func (s *Service) revokeDeviceSession(ctx context.Context, tx pgx.Tx, input cont
 	}
 	if err != nil {
 		return contracts.Output{}, safe(err)
+	}
+	if err = s.completeTask(ctx, tx, input, "identity.session.revoke", id.String()); err != nil {
+		return contracts.Output{}, err
 	}
 	return contracts.Output{Data: map[string]any{"id": id.String()}, Events: []contracts.Event{{
 		Type: "identity.session.revoked", AggregateType: "session", AggregateID: id.String(),

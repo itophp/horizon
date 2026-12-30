@@ -83,18 +83,53 @@ function webmcpConnection(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), webmcpConnection(), runtimeRefresh()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // Assign static dependencies to their earliest loading stage. Otherwise
+  // every new optional renderer splits shared controls into tiny requests.
   build: {
     rolldownOptions: {
       output: {
         codeSplitting: {
-          // Group icons already used by the app so the dynamic library doesn't
-          // turn each static icon into a separate preload on every page.
+          includeDependenciesRecursively: true,
           groups: [
+            // Group icons already used by the app so the dynamic library doesn't
+            // turn each static icon into a separate preload on every page.
             {
               name: "shared-icons",
+              priority: 55,
               test: /lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
               minShareCount: 2,
               includeDependenciesRecursively: false,
+            },
+            {
+              name: "react",
+              priority: 50,
+              test: /\/node_modules\/(?:react|react-dom|react-router|scheduler)\//,
+            },
+            {
+              name: "controls",
+              priority: 45,
+              test: /\/src\/components\/shared\/(?:editor-dialog|choice-select)\.tsx$/,
+            },
+            { name: "public", priority: 40, test: /\/src\/main\.tsx$/ },
+            {
+              name: "runtime-contract",
+              priority: 35,
+              test: /\/src\/api\/generated\/runtime\.ts$/,
+            },
+            {
+              name: "console",
+              priority: 30,
+              test: /\/src\/features\/identity\/layout\.tsx$/,
+            },
+            {
+              name: "runtime-elements",
+              priority: 25,
+              test: /\/src\/features\/application-runtime\/protocol\/shadcn-(?:fields|composites|overlays)\.tsx$/,
+            },
+            {
+              name: "renderer",
+              priority: 20,
+              test: /\/src\/features\/application-runtime\/route\.tsx$/,
             },
           ],
         },

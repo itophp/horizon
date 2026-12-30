@@ -1,6 +1,6 @@
 {
-  "heading": "Mail",
-  "description": "Send and receive external email from your own mailboxes.",
+  "heading": "Personal mail",
+  "description": "Manage your mailboxes and send and receive personal email.",
   "inbox": "Inbox",
   "unreadCount": "{{formatted}} unread emails",
   "unreadCount_one": "{{formatted}} unread email",
@@ -83,7 +83,7 @@
     "editHelp": "Update the mailbox details and server settings. After saving, use Test connections to verify both servers.",
     "saveCredential": "Save password",
     "saved": "Mailbox changes saved.",
-    "tested": "Both connections passed.",
+    "tested": "All configured connections passed.",
     "testFailed": "A connection check failed. Check the server settings and password, then try again.",
     "disableHelp": "Stop sending and receiving messages for {{address}} until you enable it again.",
     "defaultState": {
@@ -175,5 +175,19 @@
     "cancel": "Cancel delivery",
     "cancelHelp": "Remove “{{subject}}” from the sending queue.",
     "empty": "No deliveries in the queue"
+  },
+  "shared": {
+    "personal": "All personal mailboxes",
+    "switch": "Switch mailbox",
+    "personalLabel": "Personal · {{name}} ({{address}})",
+    "businessLabel": "Business · {{name}} ({{address}})",
+    "search": "Search",
+    "startSearch": "Type a name to search.",
+    "searching": "Searching…",
+    "noResults": "No matches",
+    "searchError": "Search failed",
+    "chooseSender": "Choose a sender",
+    "unavailable": "Mailbox unavailable",
+    "queued": "Your email is queued for delivery."
   }
 }

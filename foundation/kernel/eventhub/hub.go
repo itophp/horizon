@@ -16,17 +16,60 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const (
+	LegacyProtocol  = 1
+	DurableProtocol = 2
+)
+
+// Delivery and Execution are redacted evidence from one event snapshot.
+// Invocations never include model text, tool arguments or approval bodies.
+type Delivery struct {
+	Consumer  string
+	Version   int
+	Status    string
+	Attempts  int
+	ErrorCode string
+}
+
+type Execution struct {
+	Policy       string
+	Version      int
+	Status       string
+	Attempts     int
+	ErrorCode    string
+	ReviewReason string
+	RunID        int64
+	RunStatus    string
+	Invocations  []Invocation
+}
+
+type Invocation struct {
+	InvocationID      string
+	Capability        string
+	Version           string
+	Status            string
+	ErrorCode         string
+	IssueReason       string
+	ApprovalID        int64
+	ApprovalStatus    string
+	ApprovalExpiresAt *time.Time
+	Receipts          []string
+}
+
 // Event is one business fact.
 type Event struct {
-	ID            int64
-	TenantID      string
-	EventID       string
-	Type          string
-	AggregateType string
-	AggregateID   string
-	Payload       map[string]any
-	InvocationID  string
-	AccountID     int64
+	Deliveries       []Delivery
+	Executions       []Execution
+	DeliveryProtocol int
+	ID               int64
+	TenantID         string
+	EventID          string
+	Type             string
+	AggregateType    string
+	AggregateID      string
+	Payload          map[string]any
+	InvocationID     string
+	AccountID        int64
 
 	IdentityBindingID string
 	CorrelationID     string
@@ -97,7 +140,16 @@ func (s *Store) List(ctx context.Context, tenant string, accountID int64, bindin
 	}
 	out := make([]Event, 0, len(rows))
 	for _, row := range rows {
+		var deliveries []Delivery
+		var executions []Execution
+		if err = json.Unmarshal(row.Deliveries, &deliveries); err != nil {
+			return nil, err
+		}
+		if err = json.Unmarshal(row.Executions, &executions); err != nil {
+			return nil, err
+		}
 		out = append(out, Event{
+			DeliveryProtocol: int(row.DeliveryProtocol), Deliveries: deliveries, Executions: executions,
 			ID: row.ID, TenantID: tenant, EventID: row.EventID, Type: row.EventType,
 			AggregateType: row.AggregateType, AggregateID: row.AggregateID, Payload: decode(row.Payload),
 			InvocationID: row.InvocationID, AccountID: row.AccountID,

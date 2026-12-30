@@ -1,0 +1,110 @@
+-- name: CreatePost :one
+INSERT INTO digital_employee_posts(tenant_id,config,agents) VALUES($1,$2,$3) RETURNING id;
+
+-- name: Post :one
+SELECT * FROM digital_employee_posts WHERE tenant_id=$1 AND id=$2;
+
+-- name: LockPost :one
+SELECT * FROM digital_employee_posts WHERE tenant_id=$1 AND id=$2 FOR UPDATE;
+
+-- name: ChangePost :exec
+UPDATE digital_employee_posts SET revision=revision+1,config=$3,agents=$4,enabled=$5,actor_id=$6,binding_id=$7
+WHERE tenant_id=$1 AND id=$2;
+
+-- name: PostCount :one
+SELECT count(*) FROM digital_employee_posts r WHERE r.tenant_id=$1 AND (sqlc.arg(filter_state)::text IN ('','all') OR sqlc.arg(filter_state)::text=CASE WHEN r.enabled THEN 'enabled' ELSE 'paused' END)
+  AND (strpos(lower((r.config->>'name')||' '||(r.config->>'role')),lower(sqlc.arg(keyword)::text))>0
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.agents) member
+                  WHERE strpos(lower((member->>'name')||' '||(member->>'ref')),lower(sqlc.arg(keyword)::text))>0));
+
+-- name: Posts :many
+SELECT r.* FROM digital_employee_posts r WHERE r.tenant_id=$1 AND (sqlc.arg(filter_state)::text IN ('','all') OR sqlc.arg(filter_state)::text=CASE WHEN r.enabled THEN 'enabled' ELSE 'paused' END)
+  AND (strpos(lower((r.config->>'name')||' '||(r.config->>'role')),lower(sqlc.arg(keyword)::text))>0
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.agents) member
+                  WHERE strpos(lower((member->>'name')||' '||(member->>'ref')),lower(sqlc.arg(keyword)::text))>0))
+ORDER BY r.id DESC LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: CreateRun :one
+INSERT INTO digital_employee_runs(tenant_id,post_id,revision,config,agents,actor_id,binding_id,trigger_kind,reason,sample,event_key,object_ref,observed_at,next_scan_at,review_at,state)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id;
+
+-- name: RunByID :one
+SELECT * FROM digital_employee_runs WHERE tenant_id=$1 AND id=$2;
+
+-- name: RunCount :one
+SELECT count(*) FROM digital_employee_runs r WHERE r.tenant_id=$1 AND (sqlc.arg(filter_state)::text IN ('','all') OR sqlc.arg(filter_state)::text=r.state)
+  AND (strpos(lower((r.config->>'name')||' '||(r.config->>'role')),lower(sqlc.arg(keyword)::text))>0
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.steps) member
+                  WHERE strpos(lower((member->>'name')||' '||(member->>'ref')),lower(sqlc.arg(keyword)::text))>0));
+
+-- name: Runs :many
+SELECT sqlc.embed(r), d.run_id IS NOT NULL AS has_draft
+FROM digital_employee_runs r LEFT JOIN digital_employee_drafts d ON d.tenant_id=r.tenant_id AND d.run_id=r.id
+WHERE r.tenant_id=$1 AND (sqlc.arg(filter_state)::text IN ('','all') OR sqlc.arg(filter_state)::text=r.state)
+  AND (strpos(lower((r.config->>'name')||' '||(r.config->>'role')),lower(sqlc.arg(keyword)::text))>0
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.steps) member
+                  WHERE strpos(lower((member->>'name')||' '||(member->>'ref')),lower(sqlc.arg(keyword)::text))>0)) ORDER BY r.id DESC LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: RunForEvent :one
+SELECT * FROM digital_employee_runs WHERE tenant_id=$1 AND post_id=$2 AND trigger_kind='event' AND event_key=$3;
+
+-- name: LatestEvent :one
+SELECT * FROM digital_employee_runs WHERE tenant_id=$1 AND post_id=$2 AND revision=$3 AND trigger_kind='event' AND object_ref=$4
+ORDER BY observed_at DESC,id ASC LIMIT 1;
+
+-- name: ActiveRun :one
+SELECT EXISTS (SELECT 1 FROM digital_employee_runs r
+JOIN digital_employee_posts p ON p.tenant_id=r.tenant_id AND p.id=r.post_id AND p.revision=r.revision
+JOIN runtime_installations i ON i.tenant_id=r.tenant_id AND i.plugin_id='com.horizon.digitalemployees' AND i.status='enabled'
+JOIN runtime_application_states a ON a.tenant_id=i.tenant_id AND a.plugin_id=i.plugin_id AND a.application_id='digitalemployees' AND a.enabled
+WHERE r.tenant_id=$1 AND r.id=$2 AND r.state='running' AND (p.enabled OR r.trigger_kind='test')
+AND NOT EXISTS (SELECT 1 FROM digital_employee_runs e WHERE e.tenant_id=r.tenant_id AND e.post_id=r.post_id
+AND e.revision=r.revision AND e.trigger_kind='event' AND e.object_ref=r.object_ref AND e.observed_at>r.observed_at));
+
+-- name: SupersedeEvent :exec
+UPDATE digital_employee_runs SET next_scan_at=NULL, review_at=NULL
+WHERE tenant_id=$1 AND post_id=$2 AND revision=$3 AND object_ref=$4 AND trigger_kind='event' AND (next_scan_at IS NOT NULL OR review_at IS NOT NULL);
+
+-- name: EndSchedules :exec
+UPDATE digital_employee_runs SET next_scan_at=NULL,review_at=NULL
+WHERE tenant_id=$1 AND post_id=$2 AND (next_scan_at IS NOT NULL OR review_at IS NOT NULL);
+
+-- name: SetSchedule :exec
+UPDATE digital_employee_runs SET next_scan_at=$3, review_at=$4 WHERE tenant_id=$1 AND id=$2;
+
+-- name: Scanned :one
+SELECT EXISTS(SELECT 1 FROM digital_employee_runs WHERE tenant_id=$1 AND post_id=$2 AND event_key=$3
+AND trigger_kind IN ('event','interval') AND state IN ('queued','running','succeeded'));
+
+-- name: ListRunWork :many
+SELECT r.tenant_id,r.id,r.state FROM digital_employee_runs r
+JOIN runtime_installations i ON i.tenant_id=r.tenant_id AND i.plugin_id='com.horizon.digitalemployees' AND i.status='enabled'
+JOIN runtime_application_states a ON a.tenant_id=i.tenant_id AND a.plugin_id=i.plugin_id AND a.application_id='digitalemployees' AND a.enabled
+WHERE r.state='queued' OR (r.state='running' AND r.updated_at < now()-interval '5 minutes')
+ORDER BY r.id LIMIT 16;
+
+-- name: ListRunSchedules :many
+SELECT r.tenant_id,r.id FROM digital_employee_runs r
+JOIN runtime_installations i ON i.tenant_id=r.tenant_id AND i.plugin_id='com.horizon.digitalemployees' AND i.status='enabled'
+JOIN runtime_application_states a ON a.tenant_id=i.tenant_id AND a.plugin_id=i.plugin_id AND a.application_id='digitalemployees' AND a.enabled
+WHERE r.next_scan_at<=now() OR r.review_at<=now()
+ORDER BY least(r.next_scan_at,r.review_at),r.id LIMIT 100;
+
+-- name: ClaimRun :exec
+UPDATE digital_employee_runs SET started_at=now(),updated_at=now(),state='running' WHERE tenant_id=$1 AND id=$2;
+
+-- name: RecordStep :exec
+UPDATE digital_employee_runs SET updated_at=now(), steps=steps||sqlc.arg(step)::jsonb WHERE tenant_id=$1 AND id=$2;
+
+-- name: EndRun :exec
+UPDATE digital_employee_runs SET updated_at=now(),state=$3,failure=$4 WHERE tenant_id=$1 AND id=$2;
+
+-- name: CreateDraft :exec
+INSERT INTO digital_employee_drafts(tenant_id,run_id,content) VALUES ($1,$2,$3);
+
+-- name: Draft :one
+SELECT * FROM digital_employee_drafts WHERE tenant_id=$1 AND run_id=$2;
+
+-- name: ReviewDraft :one
+UPDATE digital_employee_drafts SET review=$3,note=$4,reviewed_by=sqlc.arg(actor)::bigint,reviewed_at=now()
+WHERE tenant_id=$1 AND run_id=$2 AND review='pending' RETURNING run_id;

@@ -159,22 +159,26 @@ func services(ctx context.Context, action string, args []string, out output) err
 // Roll back only services created by this invocation. An existing frontend
 // or backend belongs to the earlier start and keeps running.
 func startPending(ctx context.Context, dir string, pending []string, commands map[string]serviceCommand, timeout time.Duration, out output) error {
+	var buildErr error
 	for i, name := range pending {
+		command := commands[name]
 		started := time.Now()
-		err := ctx.Err()
-		if err == nil {
-			err = startService(ctx, dir, name, commands[name], timeout, out)
-		}
-		if err != nil {
+		if err := startService(ctx, dir, name, command, timeout, out); err != nil {
 			out.progress("%s %s failed after %s", out.style("31", "✗"), name, time.Since(started).Round(time.Millisecond))
 			result := fmt.Errorf("%s: %w", name, err)
+			if errors.Is(err, errBuildFailed) {
+				// Keep Vite and the watcher alive to pick up the next save.
+				buildErr = result
+				continue
+			}
 			for j := i - 1; j >= 0; j-- {
 				result = errors.Join(result, stopService(dir, pending[j]))
 			}
-			return result
+			return errors.Join(buildErr, result)
 		}
+		out.success("%s HTTP ready · %s (%s)", name, probeURL(name, command.address), time.Since(started).Round(time.Millisecond))
 	}
-	return nil
+	return buildErr
 }
 
 func backendStatus(dir string) (string, error) {
@@ -242,6 +246,9 @@ func readProcess(dir, name string) (processIdentity, error) {
 
 func startService(ctx context.Context, dir, name string, service serviceCommand, timeout time.Duration, out output) error {
 	out.progress("Starting %s on %s…", name, service.address)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := checkListener(service.address); err != nil {
 		return err
 	}

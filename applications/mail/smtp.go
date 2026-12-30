@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/system/governance"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -139,6 +141,30 @@ func encodeBody(writer *multipart.Writer, contentType, body string) error {
 	return err
 }
 
+func writeAlternative(parts *multipart.Writer, textBody, htmlBody string) error {
+	boundary, err := generateBoundary()
+	if err != nil {
+		return err
+	}
+	alternativePart, err := parts.CreatePart(map[string][]string{
+		"Content-Type": {mime.FormatMediaType("multipart/alternative", map[string]string{"boundary": boundary})},
+	})
+	if err != nil {
+		return err
+	}
+	alternative := multipart.NewWriter(alternativePart)
+	if err = alternative.SetBoundary(boundary); err != nil {
+		return err
+	}
+	if err = encodeBody(alternative, "text/plain", textBody); err != nil {
+		return err
+	}
+	if err = encodeBody(alternative, "text/html", htmlBody); err != nil {
+		return err
+	}
+	return alternative.Close()
+}
+
 func sendSMTP(ctx context.Context, e smtpEndpoint, allowed []string, from string, recipients []outboundRecipient, subject, textBody, htmlBody, messageID, replyTo string, attachments []outboundAttachment) error {
 	if !headerSafe(subject) {
 		return contracts.Invalid("mailHeader", "subject", "")
@@ -212,27 +238,7 @@ func sendSMTP(ctx context.Context, e smtpEndpoint, allowed []string, from string
 	if _, err = writer.Write([]byte(headers)); err != nil {
 		return err
 	}
-	boundary, err := generateBoundary()
-	if err != nil {
-		return err
-	}
-	alternativePart, err := parts.CreatePart(map[string][]string{
-		"Content-Type": {"multipart/alternative; boundary=" + boundary},
-	})
-	if err != nil {
-		return err
-	}
-	alternative := multipart.NewWriter(alternativePart)
-	if err = alternative.SetBoundary(boundary); err != nil {
-		return err
-	}
-	if err = encodeBody(alternative, "text/plain", textBody); err != nil {
-		return err
-	}
-	if err = encodeBody(alternative, "text/html", htmlBody); err != nil {
-		return err
-	}
-	if err = alternative.Close(); err != nil {
+	if err = writeAlternative(parts, textBody, htmlBody); err != nil {
 		return err
 	}
 	for _, attachment := range attachments {
@@ -259,8 +265,24 @@ func sendSMTP(ctx context.Context, e smtpEndpoint, allowed []string, from string
 	if err = parts.Close(); err != nil {
 		return err
 	}
-	if err = writer.Close(); err != nil {
-		return err
+	return finishSMTP(writer.Close(), client.Quit)
+}
+
+var errSMTPDataUnconfirmed = errors.New("smtp DATA result unknown")
+
+// net/smtp closes DATA by reading the server's final 250 reply. Only an
+// explicit negative reply establishes that the server rejected the message.
+func finishSMTP(dataErr error, quit func() error) error {
+	if dataErr != nil {
+		var reply *textproto.Error
+		if errors.As(dataErr, &reply) && reply.Code >= 400 && reply.Code < 600 {
+			return dataErr
+		}
+		return fmt.Errorf("%w: %w", errSMTPDataUnconfirmed, dataErr)
 	}
-	return client.Quit()
+	if err := quit(); err != nil {
+		// The server already accepted the message. Retrying would duplicate it.
+		slog.Warn("SMTP session failed to close after message acceptance")
+	}
+	return nil
 }

@@ -1,11 +1,6 @@
 package applicationruntime
 
-import (
-	"encoding/json"
-	"fmt"
-
-	"horizon/foundation/kernel/capability/contracts"
-)
+import "fmt"
 
 // V2 contracts are independent of the business entity schema. Expressions are
 // data, never executable JavaScript. Literal holds JSON, validated at assembly.
@@ -391,18 +386,6 @@ type UIEvent struct {
 	Interaction string   `json:"interaction"`
 	Target      string   `json:"target"`
 	Reset       []string `json:"reset"`
-}
-
-func Schema(value any) *contracts.Schema {
-	raw, err := json.Marshal(value)
-	if err != nil {
-		panic(err)
-	}
-	var out contracts.Schema
-	if err = json.Unmarshal(raw, &out); err != nil {
-		panic(err)
-	}
-	return &out
 }
 
 type LocaleMessage struct {

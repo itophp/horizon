@@ -177,7 +177,7 @@ func TestActivityPausedAndHistoricalSourcesRemainIsolated(t *testing.T) {
     VALUES('tenant-a',$1,'activity.page.viewed','1.0',now(),$2,'user','web')`, fmt.Sprintf("web:%d:client-id", h.root.id), fmt.Sprint(h.root.id)); err != nil {
 		t.Fatal(err)
 	}
-	bad := map[string]any{"id": "bad", "kind": "page_view", "page": "drive/secret", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
+	bad := map[string]any{"id": "bad", "kind": "page_view", "page": "projects/secret", "action": "view", "occurredAt": time.Now().UTC().Format(time.RFC3339Nano)}
 	if _, err := h.call(t, h.root, "memory.activity.collect", map[string]any{"events": []any{bad}}); err == nil {
 		t.Fatal("unregistered page accepted")
 	}

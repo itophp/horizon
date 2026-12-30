@@ -1,27 +1,216 @@
 package deployment
 
 import (
+	"encoding/json"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
 	"horizon/applications/mail"
 	"horizon/applications/projects"
 	ar "horizon/foundation/kernel/applicationruntime"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/runtime/app"
-	"slices"
-	"strings"
-	"testing"
+	"horizon/foundation/system/navigation"
 )
 
 func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
+	// Handoff controls prove who is interacting. They cannot stand in for
+	// any of the business actions being requested, approved or resumed.
+	type handoffPolicy struct {
+		origins  []contracts.Origin
+		readOnly bool
+	}
+	handoffs := map[string]handoffPolicy{
+		"ai.task.list@1.0.0":             {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, true},
+		"ai.task.get@1.0.0":              {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, true},
+		"ai.task.request@1.0.0":          {[]contracts.Origin{contracts.OriginAgent}, false},
+		"ai.task.choose@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
+		"ai.task.cancel@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
+		"ai.task.selection.record@1.0.0": {[]contracts.Origin{contracts.OriginCapability}, false},
+	}
+	// Team progress and scheduling belong to the signed-in workbench.
+	// No business tool can enqueue a new model run or cancel a peer.
+	teamControls := map[string]bool{
+		"ai.team.get@1.0.0": true, "ai.team.cancel@1.0.0": false,
+		"ai.job.start@1.0.0": false, "ai.job.get@1.0.0": true, "ai.job.list@1.0.0": true,
+		"ai.job.retry@1.0.0": false, "ai.job.cancel@1.0.0": false,
+	}
+	// Authoring controls transport an intent or prove the original candidate.
+	// Neither can be used to perform a business action or to publish a design.
+	design := map[string]contracts.Origin{
+		"application.runtime.definition.compile@1.0.0": contracts.OriginWorkflow,
+		"application.runtime.definition.receipt@1.0.0": contracts.OriginHumanUI,
+	}
+	// Credential selection requires a browser session. Status projections
+	// require the original MCP credential and never perform business actions.
+	credentialReads := map[string]contracts.Origin{
+		"mcp.capability.options@1.0.0": contracts.OriginHumanUI,
+		"mcp.invocation.get@1.0.0":     contracts.OriginAgent,
+		"mcp.invocation.list@1.0.0":    contracts.OriginAgent,
+	}
+	// Each human action is separately grantable. Neither worker can impersonate a user.
+	trialReads := map[string]bool{
+		"digitalEmployee.employee.list@1.0.0": true, "digitalEmployee.employee.get@1.0.0": true,
+		"digitalEmployee.employee.create@1.0.0": false, "digitalEmployee.employee.update@1.0.0": false,
+		"digitalEmployee.duty.list@1.0.0": true, "digitalEmployee.duty.publish@1.0.0": false,
+		"digitalEmployee.duty.enable@1.0.0": false, "digitalEmployee.duty.pause@1.0.0": false,
+		"digitalEmployee.signal.receive@1.0.0": false, "digitalEmployee.item.reviewDue@1.0.0": false,
+		"digitalEmployee.item.list@1.0.0": true, "digitalEmployee.record.list@1.0.0": true,
+		"digitalEmployee.task.list@1.0.0": true, "digitalEmployee.task.targets@1.0.0": true,
+		"digitalEmployee.receipt.list@1.0.0": true, "digitalEmployee.task.take@1.0.0": false,
+		"digitalEmployee.task.release@1.0.0": false, "digitalEmployee.task.forward@1.0.0": false,
+		"digitalEmployee.task.complete@1.0.0": false, "digitalEmployee.task.decline@1.0.0": false,
+		"digitalEmployee.task.file@1.0.0": false, "digitalEmployee.automation.approve@1.0.0": false,
+		"digitalEmployee.automation.revoke@1.0.0": false, "digitalEmployee.automation.file@1.0.0": false,
+		"digitalEmployee.post.list@1.0.0": true, "digitalEmployee.post.get@1.0.0": true,
+		"digitalEmployee.post.save@1.0.0": false, "digitalEmployee.post.enable@1.0.0": false,
+		"digitalEmployee.post.pause@1.0.0": false, "digitalEmployee.agent.list@1.0.0": true,
+		"digitalEmployee.aiva.ask@1.0.0": true, "digitalEmployee.run.list@1.0.0": true,
+		"digitalEmployee.run.get@1.0.0": true, "digitalEmployee.run.start@1.0.0": false,
+		"digitalEmployee.run.advance@1.0.0": false, "digitalEmployee.draft.get@1.0.0": true,
+		"digitalEmployee.draft.review@1.0.0": false,
+	}
+	columnDraftSeen := false
 	for _, entry := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
 		d := entry.Definition
 		if slices.Contains(d.Tags, "manual-only") || slices.Contains(d.Tags, "runtime-tool-only") {
 			t.Errorf("%s declares an entry-point-specific catalog tag", d.Name)
+		}
+		if strings.HasPrefix(d.Name, "digitalEmployee.") {
+			read, ok := trialReads[d.Key()]
+			if !ok || d.Application != "digitalemployees" || d.Installation != "com.horizon.digitalemployees" ||
+				d.ReadOnly != read || d.Idempotency.Required == read || d.MachineCallable || d.Layer != contracts.LayerAtomic {
+				t.Errorf("unexpected digital employee trial action %s", d.Key())
+			}
+			delete(trialReads, d.Key())
+			if d.Key() == "digitalEmployee.item.reviewDue@1.0.0" || d.Key() == "digitalEmployee.automation.file@1.0.0" || d.Key() == "digitalEmployee.run.advance@1.0.0" {
+				if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginEvent}) ||
+					!slices.Contains(d.Tags, "system-only") || d.Authority() != "" || d.AuthorizationMode() != "" {
+					t.Errorf("expected system-only timer %s", d.Key())
+				}
+			} else if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+				d.Permission != "digitalEmployees:manage" || d.Authority() != d.Name ||
+				d.AuthorizationMode() != contracts.AuthorizationAuthorized || slices.Contains(d.Tags, "system-only") || slices.Contains(d.Tags, "internal-only") {
+				t.Errorf("unexpected digital employee management policy %s", d.Key())
+			}
+			continue
+		}
+		if origin, ok := credentialReads[d.Key()]; ok || slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) {
+			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
+				slices.Contains(d.Tags, contracts.TagSessionRequired) != (origin == contracts.OriginHumanUI) ||
+				slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) != (origin == contracts.OriginAgent) ||
+				d.AuthorizationMode() != contracts.AuthorizationAuthenticated || !d.ReadOnly || !d.TransientResult ||
+				d.Layer != contracts.LayerAtomic || d.Idempotency.Required || len(d.SuccessEvents) != 0 || len(d.Writes) != 0 {
+				t.Errorf("unexpected credential projection policy for %s", d.Key())
+			}
+			delete(credentialReads, d.Key())
+			continue
+		}
+		if origin, ok := design[d.Key()]; ok || slices.Contains(d.Tags, contracts.ExplicitGrantTag) {
+			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
+				!slices.Equal(d.Tags, []string{contracts.ExplicitGrantTag}) || d.Permission != "applications:design" ||
+				d.Authority() != d.Name || !d.ReadOnly || !d.TransientResult || d.Layer != contracts.LayerAtomic ||
+				d.Idempotency.Required || len(d.SuccessEvents) != 0 {
+				t.Errorf("unreviewed or changed authoring control %s", d.Key())
+			}
+			delete(design, d.Key())
+			continue
+		}
+		if strings.HasPrefix(d.Name, "ai.job.") || strings.HasPrefix(d.Name, "ai.team.") {
+			read, ok := teamControls[d.Key()]
+			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read ||
+				!slices.Equal(d.Tags, []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired}) {
+				t.Errorf("unexpected team control policy for %s", d.Key())
+			}
+			delete(teamControls, d.Key())
+			continue
+		}
+		if strings.HasPrefix(d.Name, "ai.task.") {
+			want, ok := handoffs[d.Key()]
+			if !ok {
+				t.Errorf("unreviewed or duplicate handoff control %s", d.Key())
+				continue
+			}
+			delete(handoffs, d.Key())
+			internal := d.Name == "ai.task.selection.record"
+			if !slices.Equal(d.AllowedOrigins, want.origins) || d.ReadOnly != want.readOnly ||
+				d.TransientResult != want.readOnly || d.Idempotency.Required == want.readOnly ||
+				!slices.Contains(d.Tags, contracts.TagAssistantRequired) ||
+				!slices.Contains(d.Tags, contracts.OrganizationScopedTag) ||
+				slices.Contains(d.Tags, contracts.TagSessionRequired) == want.readOnly ||
+				slices.Contains(d.Tags, "internal-only") != internal ||
+				(internal && !slices.Contains(d.Tags, "parent:ai.task.choose@1.0.0")) {
+				t.Errorf("unexpected handoff policy for %s", d.Key())
+			}
+			continue
+		}
+		// A suggestion drafts form values for the current table editor. Saving
+		// and generating columns remain separate business capabilities.
+		if d.Key() == "application.runtime.tableColumns.suggest@1.0.0" {
+			if columnDraftSeen || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+				d.AuthorizationMode() != contracts.AuthorizationAuthenticated || !d.ReadOnly || !d.TransientResult ||
+				d.Layer != contracts.LayerOrchestration || d.Kind != contracts.KindExternal ||
+				d.Idempotency.Required || len(d.SuccessEvents) != 0 || len(d.Writes) != 0 {
+				t.Errorf("unexpected column draft policy for %s", d.Key())
+			}
+			columnDraftSeen = true
+			continue
+		}
+		if strings.HasPrefix(d.Name, "navigation.home.") {
+			read, known := map[string]bool{
+				"navigation.home.read@1.0.0": true, "navigation.home.widget@1.0.0": true,
+				"navigation.home.propose@1.0.0": true, "navigation.home.save@1.0.0": false,
+			}[d.Key()]
+			if !known || d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) ||
+				!slices.Contains(d.Tags, contracts.TagSessionRequired) || !slices.Contains(d.Tags, contracts.OrganizationScopedTag) ||
+				slices.Contains(d.Tags, contracts.TagAssistantRequired) != (d.Name == "navigation.home.propose") ||
+				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read {
+				t.Errorf("unexpected personal home policy for %s", d.Key())
+			}
+			continue
+		}
+		// The signed-in console's route index is a UI bootstrap projection.
+		// The management capability of the same name still follows the shared contract.
+		if d.Name == "navigation.menu.read" && (d.Version == navigation.BootstrapVersion || d.Version == "2.0.0") {
+			if d.Authority() != "" || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) {
+				t.Errorf("unexpected bootstrap policy for %s", d.Key())
+			}
+			continue
+		}
+		if d.Key() == "navigation.menu.order@2.0.0" || d.Key() == "navigation.menu.visit@1.0.0" {
+			edit := d.Name == "navigation.menu.order"
+			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginHumanUI}) || d.ReadOnly || !d.Idempotency.Required ||
+				edit && d.Authority() != d.Name || !edit && (d.Authority() != "" || !slices.Contains(d.Tags, contracts.TagSessionRequired)) {
+				t.Errorf("unexpected navigation write policy for %s", d.Key())
+			}
+			continue
 		}
 		for _, origin := range []contracts.Origin{contracts.OriginAgent, contracts.OriginAPI, contracts.OriginWorkflow, contracts.OriginCapability} {
 			if d.AllowsOrigin(contracts.OriginHumanUI) != d.AllowsOrigin(origin) && !slices.Contains(d.Tags, "internal-only") {
 				t.Errorf("%s exposes different business actions through the page and %s", d.Name, origin)
 			}
 		}
+	}
+	if !columnDraftSeen {
+		t.Error("missing table column draft capability")
+	}
+	for ref := range trialReads {
+		t.Errorf("missing digital employee trial capability %s", ref)
+	}
+	for ref := range teamControls {
+		t.Errorf("missing team control %s", ref)
+	}
+	for ref := range credentialReads {
+		t.Errorf("missing credential projection %s", ref)
+	}
+	for ref := range handoffs {
+		t.Errorf("missing handoff control %s", ref)
+	}
+	for ref := range design {
+		t.Errorf("missing design control %s", ref)
 	}
 }
 
@@ -213,5 +402,42 @@ func TestCatalogRejectsUnsafeProtocolDefinitions(t *testing.T) {
 				t.Fatal("invalid contribution accepted")
 			}
 		})
+	}
+}
+
+// Every adapter must be able to publish the declared input, including pinned
+// versions and recursive runtime filters that are absent from default examples.
+func TestCapabilitySchemasReachToolAdapters(t *testing.T) {
+	for _, e := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
+		d := e.Definition
+		if d.Input == nil || d.Output == nil {
+			t.Errorf("missing input or output schema for %s", d.Key())
+			continue
+		}
+		for _, schema := range []*contracts.Schema{d.Input, d.Output} {
+			raw, err := json.Marshal(schema)
+			if err != nil || strings.Contains(string(raw), `"type":""`) {
+				t.Errorf("invalid schema for %s: %v", d.Key(), err)
+			}
+		}
+		model := d.Input.ModelInput()
+		document, err := model.Document()
+		if err != nil {
+			t.Fatalf("%s: %v", d.Key(), err)
+		}
+		normalized := func(v any) any {
+			raw, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result any
+			if err = json.Unmarshal(raw, &result); err != nil {
+				t.Fatal(err)
+			}
+			return result
+		}
+		if !reflect.DeepEqual(normalized(model), normalized(document)) {
+			t.Errorf("Eino cannot represent %s input", d.Key())
+		}
 	}
 }

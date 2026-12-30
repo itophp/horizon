@@ -19,18 +19,7 @@ import (
 	"horizon/internal/repository/dbgen"
 )
 
-// publishedCatalog is the only effective-definition reader. Deployment data is
-// not a fallback for a missing or unavailable tenant catalog.
-func (m *Module) publishedCatalog(ctx context.Context) ([]ar.ApplicationV2, error) {
-	if m.Pool == nil {
-		return m.contributions(), nil
-	} // declaration-only/offline composition
-	p, err := identity.Current(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return m.publishedCatalogWith(ctx, dbgen.New(m.Pool), p.TenantID)
-}
+// Reads on lifecycle and design transactions need even disabled definitions.
 func (m *Module) publishedCatalogWith(ctx context.Context, q *dbgen.Queries, tenant string) ([]ar.ApplicationV2, error) {
 	rows, err := q.RuntimePublishedDefinitions(ctx, tenant)
 	if err != nil {

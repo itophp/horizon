@@ -8,7 +8,7 @@ import { i18n, changeLanguage } from "@/i18n";
 import { ThemeProvider } from "@/app/providers/theme";
 import type { SessionProfile } from "@/api/generated/models";
 import { runtimeNavigationVersion } from "@/api/generated/runtime";
-import { AuthBoundary, RequireSession } from "./layout";
+import { AuthBoundary, RequireSession } from "./session-boundary";
 import { LoginPage } from "./login";
 
 const runtimeRead = vi.hoisted(() =>
@@ -49,7 +49,10 @@ function renderLogin(path: string) {
           { path: "/sign-in/:application", element: <LoginPage /> },
           {
             element: <RequireSession />,
-            children: [{ path: "/", element: <h1>Verified account</h1> }],
+            children: [
+              { path: "/home", element: <h1>Verified account</h1> },
+              { path: "/projects/:id", element: <h1>Project detail</h1> },
+            ],
           },
         ],
       },
@@ -71,6 +74,7 @@ function renderLogin(path: string) {
 it.each([
   ["/login", "/api/auth/login"],
   ["/sign-in/portal", "/api/auth/applications/portal/login"],
+  ["/projects/7", "/api/auth/login"],
 ])(
   "validates the login form and opens the verified session from %s",
   async (path, endpoint) => {
@@ -90,6 +94,7 @@ it.each([
     vi.stubGlobal("fetch", mock);
     const client = renderLogin(path);
     const user = userEvent.setup();
+    const signIn = await screen.findByRole("button", { name: "Sign in" });
     expect(screen.queryByText("Sign-in options")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Create account" }),
@@ -100,7 +105,7 @@ it.each([
     expect(
       screen.queryByLabelText("Authentication realm"),
     ).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(signIn);
     expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Password", { exact: true })).toHaveAttribute(
       "type",
@@ -113,7 +118,9 @@ it.each([
     );
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(
-      await screen.findByRole("heading", { name: "Verified account" }),
+      await screen.findByRole("heading", {
+        name: path === "/projects/7" ? "Project detail" : "Verified account",
+      }),
     ).toBeVisible();
     expect(
       runtimeRead.mock.calls.filter(

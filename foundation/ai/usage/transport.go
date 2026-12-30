@@ -32,10 +32,16 @@ type attributionKey struct{}
 type recorderKey struct{}
 type exchangeKey struct{}
 
-// WithExchangeRecording opts a model client into file recording. Other clients
-// sharing the metering transport (e.g. background jobs) remain metadata-only.
+// WithExchangeRecording creates one scope per agent. Its model and tool
+// dispatchers share this context. Sibling agents must have independent scopes.
 func WithExchangeRecording(ctx context.Context, core *governance.Core) context.Context {
-	return context.WithValue(ctx, exchangeKey{}, core)
+	return context.WithValue(ctx, exchangeKey{}, &exchangeRecording{core: core})
+}
+
+// WithoutExchangeRecording keeps nested Gateway executors from inheriting
+// the caller's private exchange. It leaves attribution and metering intact.
+func WithoutExchangeRecording(ctx context.Context) context.Context {
+	return context.WithValue(ctx, exchangeKey{}, (*exchangeRecording)(nil))
 }
 
 func WithAttribution(ctx context.Context, value Attribution) context.Context {
@@ -119,9 +125,11 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		ModelConfiguration: t.configuration, StartedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
 	}
 	var capture *exchangeCapture
-	core, _ := t.fallback.Value(exchangeKey{}).(*governance.Core)
-	if core != nil && core.Options.AITraceDir != "" && p.MachineCredentialID() == "" &&
+	var round *capabilityRound
+	recording, _ := t.fallback.Value(exchangeKey{}).(*exchangeRecording)
+	if recording != nil && recording.core != nil && recording.core.Options.AITraceDir != "" && p.MachineCredentialID() == "" &&
 		(attr.Origin == "workbench" || attr.Origin == "component") {
+		round = recording.begin(record)
 		capture = newExchange(req)
 		if n := len(capture.request); record.Purpose == "generation" && n > 0 && capture.request[n-1].Role == "tool" {
 			record.Purpose = "continuation"
@@ -133,9 +141,7 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if capture != nil {
 			value := capture.result()
 			value.Partial = value.Partial || status != "succeeded"
-			if err := saveExchange(core, record, value); err != nil {
-				slog.Error("AI exchange write failed", "request_id", id.String())
-			}
+			recording.complete(round, value)
 		}
 		write(ctx, func(ctx context.Context) error {
 			return q.AIModelUsageFinish(ctx, dbgen.AIModelUsageFinishParams{
@@ -305,11 +311,14 @@ func (b *usageBody) parse(payload []byte) {
 		return
 	}
 	var envelope struct {
-		Usage    *providerUsage  `json:"usage"`
-		Type     string          `json:"type"`
-		Model    string          `json:"model"`
-		Status   string          `json:"status"`
-		Error    json.RawMessage `json:"error"`
+		Usage   *providerUsage  `json:"usage"`
+		Type    string          `json:"type"`
+		Model   string          `json:"model"`
+		Status  string          `json:"status"`
+		Error   json.RawMessage `json:"error"`
+		Choices []struct {
+			FinishReason string `json:"finish_reason"`
+		} `json:"choices"`
 		Response *struct {
 			Usage *providerUsage `json:"usage"`
 			Model string         `json:"model"`
@@ -328,6 +337,11 @@ func (b *usageBody) parse(payload []byte) {
 		b.model = envelope.Response.Model
 	}
 	if envelope.Type == "response.completed" {
+		b.done = true
+	}
+	// A chat SDK can decode a complete JSON value and close a chunked body
+	// before reading EOF. A streaming choice still needs its terminal event.
+	if !b.stream && len(envelope.Choices) > 0 && envelope.Choices[0].FinishReason != "" {
 		b.done = true
 	}
 	if envelope.Type == "response.failed" || envelope.Type == "error" || envelope.Status == "failed" || (len(envelope.Error) > 0 && !bytes.Equal(envelope.Error, []byte("null"))) {

@@ -14,6 +14,8 @@ type exchange struct {
 	Request  []exchangeMessage `json:"request"`
 	Response []exchangeMessage `json:"response"`
 	Partial  bool              `json:"partial"`
+	// nil means that execution was not measured. A measured zero is [].
+	CapabilityCalls []CapabilityCall `json:"capabilityCalls,omitzero"`
 }
 
 type exchangeMessage struct {
@@ -221,7 +223,7 @@ func (c *exchangeCapture) result() exchange {
 const credentialKey = `(?:authorization|cookie|password|passwd|passphrase|secret|token|(?:api|private|secret|access)[-_ ]?key|credentials?|otp|(?:verification|pass|one[-_ ]?time)[-_ ]?code|密码|口令|密钥|验证码|令牌)`
 
 var (
-	privateField = regexp.MustCompile(`(?i)(?:` + credentialKey + `|attachments?(?:_?text)?|image[-_ ]?url|base64|reasoning(?:_?content)?|thinking)$`)
+	privateField = regexp.MustCompile(`(?i)(?:` + credentialKey + `|attachments?(?:_?text)?|image[-_ ]?url|base64|reasoning(?:_?content)?|thinking|(?:system|developer)[-_ ]?(?:prompts?|instructions?|messages?))$`)
 	privateText  = regexp.MustCompile(`(?i)` + credentialKey + `["']?\s*(?:[=:：是为]|is\s)|\b(?:bearer|basic)\s+\S+|\b(?:sk-|ghp_|github_pat_)\S+|\beyJ[\w-]+\.[\w-]+\.[\w-]+|-----BEGIN [^-]*PRIVATE KEY|data:[^,\s]*;base64,|://[^/\s]+:[^/\s]+@|<think>|<attached_document>`)
 )
 
@@ -261,9 +263,11 @@ func redactFields(value any) bool {
 	switch data := value.(type) {
 	case map[string]any:
 		field, _ := data["field"].(string)
+		role, _ := data["role"].(string)
+		protected := strings.EqualFold(role, "system") || strings.EqualFold(role, "developer")
 		for key, item := range data {
 			text, _ := item.(string)
-			if privateField.MatchString(key) || (key == "value" && privateField.MatchString(field)) || privateText.MatchString(text) {
+			if (protected && key == "content") || privateField.MatchString(key) || (key == "value" && privateField.MatchString(field)) || privateText.MatchString(text) {
 				data[key] = "[redacted]"
 				changed = true
 			} else if redactFields(item) {

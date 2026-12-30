@@ -13,6 +13,9 @@ coverage/
 .workbuddy/
 /horizon-cli
 /horizon-cli.exe
+/horizon-app
+/horizon-app.exe
+horizon-app.yaml
 /horizon-studio/
 /website/
 .gocache/

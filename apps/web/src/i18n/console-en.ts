@@ -1,0 +1,13 @@
+export { default as ai } from "./locales/en/ai.json";
+export { default as assistant } from "./locales/en/assistant.json";
+export { default as automation } from "./locales/en/automation.json";
+export { default as capability } from "./locales/en/capability.json";
+export { default as entity } from "./locales/en/entity.json";
+export { default as governance } from "./locales/en/governance.json";
+export { default as knowledge } from "./locales/en/knowledge.json";
+export { default as mail } from "./locales/en/mail.json";
+export { default as mcp } from "./locales/en/mcp.json";
+export { default as orchestration } from "./locales/en/orchestration.json";
+export { default as runtime } from "./locales/en/runtime.json";
+export { default as showcase } from "./locales/en/showcase.json";
+export { default as webmcp } from "./locales/en/webmcp.json";

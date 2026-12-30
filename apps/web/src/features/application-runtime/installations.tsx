@@ -1,3 +1,4 @@
+import { MenuActivated } from "@/features/identity/menu-activation";
 import { PageHeading } from "@/components/shared/page-heading";
 import { useNavigate } from "react-router";
 import { Plus, Settings2 } from "lucide-react";
@@ -258,6 +259,7 @@ export function InstallationsPage() {
         <ErrorBanner error={q.error} />
       ) : (
         <div className="application-management">
+          <MenuActivated />
           <Card render={<section />} variant="flush">
             <header className="panel-heading">
               <div>

@@ -8,7 +8,7 @@ import (
 
 func TestSceneSelectionsKeepPinnedDefaultOutOfPersonalColumns(t *testing.T) {
 	c := AgentCatalog{Agents: []Agent{
-		{ID: "review", Version: 1, Name: "A"},
+		{ID: "review", Version: 1, Name: "A", Collaboration: "workflow"},
 		{ID: "review", Version: 2, Name: "B"},
 		{ID: "report", Version: 1, SceneOnly: true},
 	}, Bindings: map[string]string{}}
@@ -19,7 +19,7 @@ func TestSceneSelectionsKeepPinnedDefaultOutOfPersonalColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := c.options(c.Bindings[WorkbenchSlot])
-	if len(work) != 2 || work[0].Ref != "review@1" || !work[0].IsDefault || work[1].IsDefault {
+	if len(work) != 2 || work[0].Ref != "review@1" || !work[0].IsDefault || work[0].Collaboration != "workflow" || work[1].IsDefault || work[1].Collaboration != "" {
 		t.Fatalf("workbench versions: %+v", work)
 	}
 	if personal := c.options(""); len(personal) != 1 || personal[0].Ref != "review@2" || personal[0].IsDefault {

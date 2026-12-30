@@ -6,14 +6,14 @@ import { Pencil, Undo2 } from "lucide-react";
 import type { AiConfigReadOutput } from "@/api/generated/capability-ai-config";
 import { ApiError } from "@/api/client/request";
 import { Alert } from "@/components/ui/alert";
+import { Loading } from "@/components/shared/feedback";
+import { errorText } from "@/lib/error-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   DataTable,
   EditorDialog,
   ListSearch,
-  Loading,
-  errorText,
   type AdminColumn,
 } from "@/features/identity/shared";
 import { useAiKey } from "@/features/ai/shared";

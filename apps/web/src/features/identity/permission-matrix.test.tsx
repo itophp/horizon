@@ -560,7 +560,7 @@ describe("PermissionMatrix table", () => {
       "Agent Collaboration",
       "Automation",
       "Memory Center",
-      "Mail",
+      "Personal mail",
       "Projects",
       "Workflow example test",
     ]);

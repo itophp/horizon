@@ -1,6 +1,6 @@
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import "./console-navigation.css";
 import { Sidebar, SidebarProvider } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import { WorkspaceHost } from "@/features/application-runtime/workspace";
 import { Watermark } from "@/app/layouts/watermark";
@@ -10,93 +10,50 @@ import { WebMcpProvider } from "@/features/webmcp/provider";
 import { AssistantProvider } from "@/features/assistant/provider";
 import { AssistantLauncher } from "@/features/assistant/widget";
 import { PublishedLogo, useBranding } from "@/features/governance/branding";
-import { NotificationBell } from "@/features/governance/notifications";
+import { NotificationBell } from "@/features/governance/notification-bell";
 import { useConfiguration } from "@/features/governance/runtime";
 import { RuntimeProvider } from "@/features/governance/runtime";
 import { useState } from "react";
 import {
-  Navigate,
   NavLink,
-  Outlet,
   Link,
+  matchPath,
   useLocation,
   useNavigate,
 } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
-  Users,
-  Building2,
-  Network,
-  ShieldCheck,
   KeyRound,
   PanelLeft,
+  House,
   Sun,
   Moon,
-  ChevronUp,
-  LogOut,
-  UserRound,
-  Command,
   Settings2,
   Boxes,
   Workflow,
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
-import { buttonVariants } from "@/components/ui/button";
 import { changeLanguage } from "@/i18n";
 import { useTheme } from "@/app/providers/theme";
-import { AuthProvider, useAuth, useSession } from "./auth";
-import { useConsoleMenus } from "./console-menus";
+import { useAuth, useSession } from "./auth";
+import { ConsoleMenusContext, useConsoleMenus } from "./console-menus";
+import { ConsoleAccount } from "./console-account";
+import { ConsoleDirectory } from "./console-directory";
+import { MenuVisitTracker } from "./menu-visit-tracker";
 import { ConsoleNavigation } from "./console-navigation";
-import { ConsoleSearch } from "./console-search";
-import {
-  BrandMark,
-  EditorDialog,
-  initials,
-  Loading,
-  useAdminData,
-  StatusBadge,
-  ErrorBanner,
-} from "./shared";
+import { ConsoleSearchBox } from "./console-search";
+import { BrandMark, EditorDialog, useAdminData, ErrorBanner } from "./shared";
 
-export function AuthBoundary() {
-  return (
-    <AuthProvider>
-      <Outlet />
-    </AuthProvider>
-  );
-}
-export function RequireSession() {
+export function ConsoleLayout() {
   const location = useLocation();
-  const auth = useAuth();
-  if (auth.loading)
-    return (
-      <div className="auth-loading-page">
-        <Loading />
-      </div>
-    );
-  if (!auth.profile)
-    return (
-      <Navigate
-        to="/login"
-        state={{ returnTo: location.pathname + location.search }}
-        replace
-      />
-    );
-  // The floating helper and the AI workbench drive the same backend agent, so
-  // the helper stays out of the way while the workbench itself is open.
-  const onAgentPage = /^\/ai(\/|$)/.test(location.pathname);
+  // Home and the full workbench share the same conversation area.
+  const onAgentPage =
+    !!matchPath("/home", location.pathname) ||
+    /^\/ai(\/|$)/.test(location.pathname);
   return (
     <RuntimeProvider>
-      <WebMcpProvider
-        key={`${auth.profile.tenantId}:${auth.profile.account.id}:${auth.profile.identityBindingId}:${auth.profile.csrfToken}`}
-      >
+      <WebMcpProvider>
         <AssistantProvider>
-          <Outlet />
+          <AdminLayout />
           {!onAgentPage && <AssistantLauncher />}
         </AssistantProvider>
       </WebMcpProvider>
@@ -118,16 +75,11 @@ export function AdminLayout() {
   );
   const displayName = accountProfile?.fullName || session.account.username;
   const [collapsed, setCollapsed] = useState(false);
-  const [search, setSearch] = useState("");
-  const [profileOpen, setProfileOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<unknown>(null);
-  const {
-    links: sidebarLinks,
-    routes,
-    catalogReady,
-    hasRuntimePage,
-  } = useConsoleMenus(session);
+  const home = !!matchPath("/home", pathname);
+  const catalog = useConsoleMenus(session);
+  const { links: sidebarLinks, routes, catalogReady, hasRuntimePage } = catalog;
   const productName = String(config.value("branding.name", t("admin:brand")));
   const advancedLinks = [
     {
@@ -145,271 +97,184 @@ export function AdminLayout() {
   ];
   const permitted = (link: { permissions: readonly string[] }) =>
     canShowMenu(link.permissions, session.permissions);
-  const matched = search.trim().toLowerCase();
-  const results = matched
-    ? [
-        ...data.accounts
-          .filter((item) =>
-            `${item.fullName} ${item.username}`.toLowerCase().includes(matched),
-          )
-          .map((item) => ({
-            key: `a-${item.id}`,
-            label: item.fullName,
-            kind: t("admin:nav.accounts"),
-            href: `/accounts?q=${encodeURIComponent(item.username)}`,
-            icon: Users,
-          })),
-        ...data.organizations
-          .filter((item) =>
-            `${item.name} ${item.code}`.toLowerCase().includes(matched),
-          )
-          .map((item) => ({
-            key: `o-${item.id}`,
-            label: item.name,
-            kind: t("admin:nav.organizations"),
-            href: `/organizations?q=${encodeURIComponent(item.code)}`,
-            icon: Building2,
-          })),
-        ...data.departments
-          .filter((item) =>
-            `${item.name} ${item.code}`.toLowerCase().includes(matched),
-          )
-          .map((item) => ({
-            key: `d-${item.id}`,
-            label: item.name,
-            kind: t("admin:nav.departments"),
-            href: `/departments?q=${encodeURIComponent(item.code)}`,
-            icon: Network,
-          })),
-        ...data.roles
-          .filter((item) =>
-            `${item.name} ${item.code}`.toLowerCase().includes(matched),
-          )
-          .map((item) => ({
-            key: `r-${item.id}`,
-            label: item.name,
-            kind: t("admin:nav.roles"),
-            href: `/roles?q=${encodeURIComponent(item.code)}`,
-            icon: ShieldCheck,
-          })),
-      ].slice(0, 7)
-    : [];
+  const profileMenu = (
+    <ConsoleAccount
+      home={home}
+      displayName={displayName}
+      email={accountProfile?.email}
+      onSignOut={() => {
+        setLogoutError(null);
+        void auth
+          .signOut()
+          .then(() => navigate("/login", { replace: true }))
+          .catch(setLogoutError);
+      }}
+    />
+  );
+  const brandLink = (
+    <Link to="/home" className="console-brand" aria-label={productName}>
+      <PublishedLogo />
+      <BrandMark />
+      <div>
+        <strong>{productName}</strong>
+        <span>{brand.text("branding.tagline", t("admin:subtitle"))}</span>
+      </div>
+    </Link>
+  );
   return (
-    <div className={`admin-app ${collapsed ? "navigation-collapsed" : ""}`}>
-      <RouteDocumentTitle productName={productName} routes={routes} />
-      <Watermark displayName={displayName} />
-      <a href="#admin-content" className="skip-link">
-        {t("navigation:skip")}
-      </a>
-      <SidebarProvider className="console-frame" open={!collapsed}>
-        <Sidebar
-          collapsible="none"
-          role="complementary"
-          className="console-sidebar w-full"
-        >
-          <Link to="/" className="console-brand">
-            <PublishedLogo />
-            <BrandMark />
-            <div>
-              <strong>{productName}</strong>
-              <span>{brand.text("branding.tagline", t("admin:subtitle"))}</span>
-            </div>
-          </Link>
-          <ConsoleNavigation
-            key={pathname}
-            links={sidebarLinks}
-            pathname={pathname}
-            accountCount={data.accounts.length}
-            catalogReady={catalogReady}
-            systemFooter={
-              advancedLinks.some(permitted) && (
+    <ConsoleMenusContext value={catalog}>
+      <div
+        className={`admin-app ${home ? "home-layout" : collapsed ? "navigation-collapsed" : ""}`}
+      >
+        <RouteDocumentTitle productName={productName} routes={routes} />
+        <Watermark displayName={displayName} />
+        <a href="#admin-content" className="skip-link">
+          {t("navigation:skip")}
+        </a>
+        <SidebarProvider className="console-frame" open={!collapsed}>
+          {!home && (
+            <Sidebar
+              collapsible="none"
+              role="complementary"
+              className="console-sidebar w-full"
+            >
+              {brandLink}
+              <ConsoleNavigation
+                links={sidebarLinks}
+                pathname={pathname}
+                accountCount={data.accounts.length}
+                catalogReady={catalogReady}
+                systemFooter={
+                  advancedLinks.some(permitted) && (
+                    <Button
+                      variant="ghost"
+                      className="sidebar-guide"
+                      aria-label={t("admin:nav.advanced")}
+                      title={t("admin:nav.advanced")}
+                      onClick={() => setAdvancedOpen(true)}
+                    >
+                      <Settings2 size={16} aria-hidden />
+                      <span>{t("admin:nav.advanced")}</span>
+                    </Button>
+                  )
+                }
+              >
+                {profileMenu}
+              </ConsoleNavigation>
+            </Sidebar>
+          )}
+          <div className="console-main">
+            <header className="console-topbar">
+              {home ? (
+                brandLink
+              ) : (
                 <Button
                   variant="ghost"
-                  className="sidebar-guide"
-                  aria-label={t("admin:nav.advanced")}
-                  title={t("admin:nav.advanced")}
-                  onClick={() => setAdvancedOpen(true)}
+                  className="icon-button sidebar-toggle"
+                  onClick={() => setCollapsed((value) => !value)}
+                  aria-label={t("admin:actions.collapse")}
+                  aria-controls="console-navigation"
+                  aria-pressed={collapsed}
                 >
-                  <Settings2 size={16} aria-hidden />
-                  <span>{t("admin:nav.advanced")}</span>
+                  <PanelLeft size={17} />
                 </Button>
-              )
-            }
-          >
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    className="sidebar-profile"
-                    aria-label={displayName}
-                    title={displayName}
-                  >
-                    <Avatar className="person-avatar" aria-hidden>
-                      <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
-                        {initials(displayName)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="sidebar-profile-name">{displayName}</span>
-                    <ChevronUp className="size-3.5" aria-hidden />
-                  </Button>
-                }
+              )}
+              <ConsoleDirectory
+                key={pathname}
+                pathname={pathname}
+                catalog={catalog}
               />
-              <DropdownMenuContent align="start" side="top" sideOffset={6}>
-                <DropdownMenuItem onClick={() => setProfileOpen(true)}>
-                  <UserRound size={15} />
-                  {t("admin:profile.title")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate("/account-security")}>
-                  <KeyRound size={15} />
-                  {t("admin:security.title")}
-                </DropdownMenuItem>
-                {hasRuntimePage("/iam-governance") && (
-                  <DropdownMenuItem onClick={() => navigate("/iam-governance")}>
-                    <KeyRound size={15} />
-                    {t("admin:policy.title")}
-                  </DropdownMenuItem>
-                )}
-                {hasRuntimePage("/mcp") && (
-                  <DropdownMenuItem onClick={() => navigate("/mcp")}>
-                    <Command size={15} />
-                    {t("mcp:hub.nav")}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  onClick={() => {
-                    setLogoutError(null);
-                    void auth
-                      .signOut()
-                      .then(() => navigate("/login", { replace: true }))
-                      .catch(setLogoutError);
-                  }}
+              {!home && (
+                <Link
+                  to="/home"
+                  className={buttonVariants({ variant: "ghost", size: "icon" })}
+                  aria-label={t("navigation:home")}
+                  title={t("navigation:home")}
                 >
-                  <LogOut size={15} />
-                  {t("admin:actions.signOut")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </ConsoleNavigation>
-        </Sidebar>
-        <div className="console-main">
-          <header className="console-topbar">
-            <Button
-              variant="ghost"
-              className="icon-button sidebar-toggle"
-              onClick={() => setCollapsed((value) => !value)}
-              aria-label={t("admin:actions.collapse")}
-              aria-controls="console-navigation"
-              aria-pressed={collapsed}
-            >
-              <PanelLeft size={17} />
-            </Button>
-            <ConsoleSearch
-              value={search}
-              onChange={setSearch}
-              results={results}
-            />
-            <div className="topbar-actions">
-              <NavLink
-                to="/temporary-access"
-                className={`${buttonVariants({ variant: "outline", size: "icon-sm" })} topbar-temporary-access`}
-                aria-label={t("admin:temporary.create")}
-                title={t("admin:temporary.create")}
-              >
-                <KeyRound aria-hidden="true" />
-              </NavLink>
-              <NotificationBell />
-              <ChoiceSelect
-                aria-label={t("common:language")}
-                value={i18n.resolvedLanguage ?? "en"}
-                onChange={(nextValue) => {
-                  void changeLanguage(nextValue);
-                }}
-                options={[
-                  { value: "en", label: t("admin:locale.en") },
-                  { value: "zh-CN", label: t("admin:locale.zh") },
-                ]}
-              />
-              <Button
-                variant="ghost"
-                className="icon-button"
-                onClick={toggle}
-                aria-label={t("admin:theme.toggle")}
-                title={
-                  theme === "dark"
-                    ? t("admin:theme.light")
-                    : t("admin:theme.dark")
-                }
-              >
-                {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
-              </Button>
-              {hasRuntimePage("/preferences") && (
+                  <House aria-hidden />
+                </Link>
+              )}
+              <ConsoleSearchBox data={data} links={sidebarLinks} />
+              <div className="topbar-actions">
+                <NavLink
+                  to="/temporary-access"
+                  className={`${buttonVariants({ variant: "outline", size: "icon-sm" })} topbar-temporary-access`}
+                  aria-label={t("admin:temporary.create")}
+                  title={t("admin:temporary.create")}
+                >
+                  <KeyRound aria-hidden="true" />
+                </NavLink>
+                <NotificationBell />
+                <ChoiceSelect
+                  aria-label={t("common:language")}
+                  value={i18n.resolvedLanguage ?? "en"}
+                  onChange={(nextValue) => {
+                    void changeLanguage(nextValue);
+                  }}
+                  options={[
+                    { value: "en", label: t("admin:locale.en") },
+                    { value: "zh-CN", label: t("admin:locale.zh") },
+                  ]}
+                />
                 <Button
                   variant="ghost"
                   className="icon-button"
-                  onClick={() => navigate("/preferences")}
-                  aria-label={t("governance:preferences")}
+                  onClick={toggle}
+                  aria-label={t("admin:theme.toggle")}
+                  title={
+                    theme === "dark"
+                      ? t("admin:theme.light")
+                      : t("admin:theme.dark")
+                  }
                 >
-                  <Settings2 size={17} />
+                  {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
                 </Button>
-              )}
-            </div>
-          </header>
-          <main className="console-content" id="admin-content">
-            {!!logoutError && <ErrorBanner error={logoutError} />}
-            <WorkspaceHost />
-          </main>
-          <footer className="console-footer">
-            <span>{brand.text("branding.footer", t("admin:footer"))}</span>
-            <span>
-              <i />
-              {t("admin:overview.scopeNote")}
-            </span>
-          </footer>
-        </div>
-      </SidebarProvider>
-      <EditorDialog
-        open={profileOpen}
-        onOpenChange={setProfileOpen}
-        title={t("admin:profile.title")}
-        description={t("admin:profile.session")}
-      >
-        <div className="profile-summary">
-          <Avatar className="person-avatar tone-1">
-            <AvatarFallback className="rounded-[inherit] bg-transparent text-[inherit] font-[inherit]">
-              {initials(displayName)}
-            </AvatarFallback>
-          </Avatar>
-          <h3>{displayName}</h3>
-          {accountProfile?.email && <p>{accountProfile.email}</p>}
-          <StatusBadge status={session.account.status} />
-          {session.actingOrganizationName && (
-            <dl>
-              <div>
-                <dt>{t("admin:fields.organization")}</dt>
-                <dd>{session.actingOrganizationName}</dd>
+                {hasRuntimePage("/preferences") && (
+                  <Button
+                    variant="ghost"
+                    className="icon-button"
+                    onClick={() => navigate("/preferences")}
+                    aria-label={t("governance:preferences")}
+                  >
+                    <Settings2 size={17} />
+                  </Button>
+                )}
+                {home && profileMenu}
               </div>
-            </dl>
-          )}
-        </div>
-      </EditorDialog>
-      <EditorDialog
-        open={advancedOpen}
-        onOpenChange={setAdvancedOpen}
-        title={t("admin:nav.advanced")}
-        description={t("admin:nav.advancedDescription")}
-      >
-        <div className="access-guide">
-          {advancedLinks.filter(permitted).map((link) => (
-            <div key={link.to}>
-              <link.icon size={17} />
-              <Link to={link.to} onClick={() => setAdvancedOpen(false)}>
-                {link.label}
-              </Link>
-            </div>
-          ))}
-        </div>
-      </EditorDialog>
-    </div>
+            </header>
+            <main className="console-content" id="admin-content">
+              {!!logoutError && <ErrorBanner error={logoutError} />}
+              <MenuVisitTracker>
+                <WorkspaceHost />
+              </MenuVisitTracker>
+            </main>
+            <footer className="console-footer">
+              <span>{brand.text("branding.footer", t("admin:footer"))}</span>
+              <span>
+                <i />
+                {t("admin:overview.scopeNote")}
+              </span>
+            </footer>
+          </div>
+        </SidebarProvider>
+        <EditorDialog
+          open={advancedOpen}
+          onOpenChange={setAdvancedOpen}
+          title={t("admin:nav.advanced")}
+          description={t("admin:nav.advancedDescription")}
+        >
+          <div className="access-guide">
+            {advancedLinks.filter(permitted).map((link) => (
+              <div key={link.to}>
+                <link.icon size={17} />
+                <Link to={link.to} onClick={() => setAdvancedOpen(false)}>
+                  {link.label}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </EditorDialog>
+      </div>
+    </ConsoleMenusContext>
   );
 }

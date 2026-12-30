@@ -121,7 +121,7 @@ func (s *Store) List(ctx context.Context, tenant string, accountID int64, bindin
 }
 
 // Decide applies the decision exactly once.
-func (s *Store) Decide(ctx context.Context, tenant string, id, accountID int64, approve bool, note string) (bool, error) {
+func (s *Store) Decide(ctx context.Context, q *dbgen.Queries, tenant string, id, accountID int64, approve bool, note string) (bool, error) {
 	if s == nil || s.pool == nil {
 		return false, contracts.Problem("unavailable")
 	}
@@ -129,25 +129,25 @@ func (s *Store) Decide(ctx context.Context, tenant string, id, accountID int64, 
 	if approve {
 		status = Approved
 	}
-	affected, err := dbgen.New(s.pool).CapDecideApproval(ctx, dbgen.CapDecideApprovalParams{
+	return q.CapDecideApproval(ctx, dbgen.CapDecideApprovalParams{
 		TenantID:     tenant,
 		ID:           id,
 		Status:       status,
 		DecidedBy:    pgtype.Int8{Int64: accountID, Valid: true},
 		DecisionNote: note,
 	})
-	if err != nil {
-		return false, err
-	}
-	return affected == 1, nil
 }
 
 // Complete records the execution outcome.
-func (s *Store) Complete(ctx context.Context, tenant string, id int64, status, code string) error {
+func (s *Store) Complete(ctx context.Context, q *dbgen.Queries, tenant string, id int64, status, code string) error {
 	if s == nil || s.pool == nil {
 		return contracts.Problem("unavailable")
 	}
-	return dbgen.New(s.pool).CapCompleteApproval(ctx, dbgen.CapCompleteApprovalParams{TenantID: tenant, ID: id, Status: status, ExecutionCode: code})
+	n, err := q.CapCompleteApproval(ctx, dbgen.CapCompleteApprovalParams{TenantID: tenant, ID: id, Status: status, ExecutionCode: code})
+	if err == nil && n != 1 {
+		return contracts.Problem("conflict")
+	}
+	return err
 }
 
 // Expire closes cards whose window elapsed.

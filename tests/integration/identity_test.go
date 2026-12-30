@@ -15,9 +15,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	identityschema "horizon/applications/identity/migrations"
+	"horizon/applications/mail"
+	"horizon/applications/projects"
 	"horizon/deployment"
 	"horizon/deployment/database"
 	genidentity "horizon/foundation/gen/identity"
@@ -125,6 +128,11 @@ func loginTenantIAM(t *testing.T, handler http.Handler, username, tenant string)
 
 func seedTenantRole(t *testing.T, pool *pgxpool.Pool, tenant, code string, grantorID, accountID int64, grants []*genidentity.PermissionGrant) {
 	t.Helper()
+	seedRoleForBinding(t, pool, tenant, code, grantorID, accountID, pgtype.UUID{}, grants)
+}
+
+func seedRoleForBinding(t *testing.T, pool *pgxpool.Pool, tenant, code string, grantorID, accountID int64, binding pgtype.UUID, grants []*genidentity.PermissionGrant) {
+	t.Helper()
 	encoded, err := json.Marshal(grants)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +145,7 @@ func seedTenantRole(t *testing.T, pool *pgxpool.Pool, tenant, code string, grant
 		t.Fatal(err)
 	}
 	if _, err := q.IAMCreateContextRoleGrant(t.Context(), dbgen.IAMCreateContextRoleGrantParams{
-		TenantID: tenant, AccountID: accountID, RoleID: roleID, GrantedBy: grantorID,
+		TenantID: tenant, AccountID: accountID, RoleID: roleID, GrantedBy: grantorID, IdentityBindingID: binding,
 		Reason: "Integration test fixture", ValidMinutes: 120,
 	}); err != nil {
 		t.Fatal(err)
@@ -198,6 +206,14 @@ func iamFixtureWithTraceDir(t *testing.T, traceDir string, configure ...func(*id
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	// The HTTP fixture bypasses server.Start. Run the project's real schema
+	// hook before any tenant fixture can invoke its task capabilities.
+	if err = (projects.Plugin{Module: projects.New(pool)}).Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err = (mail.Plugin{Module: mail.New(governance.New(pool, nil, governance.Options{}), mail.Options{})}).Start(ctx); err != nil {
+		t.Fatal(err)
+	}
 	root, err := identity.BootstrapWithTenantProvisioning(ctx, pool, "tenant-a", "root-admin", "TestOnly!2026Secure", deployment.ProvisionIdentityTenant)
 	if err != nil {
 		t.Fatal(err)

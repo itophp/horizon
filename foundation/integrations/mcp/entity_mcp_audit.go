@@ -18,6 +18,7 @@ func callAuditEntity() contracts.Entity {
 			{Name: "resultCode", Kind: contracts.AttributeBusiness, Type: contracts.TypeString, Required: true},
 			{Name: "durationMs", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "requestId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
+			{Name: "invocationId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Nullable: true},
 		},
 		Relations: []contracts.Relation{
 			{Name: "token", Target: "mcp_token", Kind: "one", Via: "token_id", Required: true},

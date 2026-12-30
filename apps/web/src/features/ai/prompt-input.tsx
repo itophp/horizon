@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, ListChecks, Network, Square } from "lucide-react";
 import {
   AIComposer,
   invalidAIAttachment,
 } from "@/components/shared/ai-composer";
 import { InputGroupButton } from "@/components/ui/input-group";
+import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/shared/choice-select";
 import type { AIWorkbenchAgent } from "@/api/generated/models";
 
@@ -20,6 +21,8 @@ export function PromptInput({
   agentSelectionChanged,
   onAgentChange,
   onSend,
+  onBackground,
+  submittingJob,
   onStop,
 }: {
   draft: string;
@@ -33,11 +36,17 @@ export function PromptInput({
   agentSelectionChanged: boolean;
   onAgentChange: (ref: string) => void;
   onSend: (value: string) => void;
+  onBackground: () => void;
+  submittingJob: boolean;
   onStop: () => void;
 }) {
   const { t } = useTranslation("ai");
+  const collaboration = agents?.find(
+    (agent) => agent.ref === agentRef,
+  )?.collaboration;
   const submitDisabled =
     busy ||
+    submittingJob ||
     blocked ||
     !agentRef ||
     (!draft.trim() && !file) ||
@@ -62,7 +71,7 @@ export function PromptInput({
         allowAttachmentPaste
         file={file}
         onFileChange={onFileChange}
-        disabled={blocked}
+        disabled={blocked || submittingJob}
         busy={busy}
         hint={t("workbench.inputHint")}
         onSubmit={submit}
@@ -84,23 +93,28 @@ export function PromptInput({
                     ? t("workbench.chooseAgentAgain")
                     : t("workbench.chooseAgent")
               }
-              disabled={busy || !agents?.length}
+              disabled={busy || submittingJob || !agents?.length}
               onChange={onAgentChange}
-              options={(agents ?? []).map((agent) => ({
-                value: agent.ref,
-                label: t(
-                  agent.isDefault
-                    ? "workbench.defaultVersion"
-                    : "workbench.agentVersion",
-                  {
-                    name:
-                      agent.name && agent.name !== agent.ref.split("@")[0]
-                        ? agent.name
-                        : t("workbench.unnamedAgent"),
-                    version: agent.version,
-                  },
-                ),
-              }))}
+              options={(agents ?? []).map((agent) => {
+                const name =
+                  agent.name && agent.name !== agent.ref.split("@")[0]
+                    ? agent.name
+                    : t("workbench.unnamedAgent");
+                return {
+                  value: agent.ref,
+                  label: t(
+                    agent.isDefault
+                      ? "workbench.defaultVersion"
+                      : "workbench.agentVersion",
+                    {
+                      name: agent.collaboration
+                        ? t("team.option", { name })
+                        : name,
+                      version: agent.version,
+                    },
+                  ),
+                };
+              })}
             />
             {busy ? (
               <InputGroupButton
@@ -127,6 +141,25 @@ export function PromptInput({
           </div>
         }
       />
+      {collaboration && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Network aria-hidden className="size-3.5" />
+            {t(`team.mode.${collaboration}`)}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={onBackground}
+            disabled={submitDisabled || Boolean(file)}
+            title={file ? t("jobs.noAttachments") : t("jobs.help")}
+          >
+            <ListChecks aria-hidden />
+            {t(submittingJob ? "jobs.submitting" : "jobs.submit")}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

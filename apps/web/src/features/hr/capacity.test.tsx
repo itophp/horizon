@@ -127,7 +127,9 @@ beforeEach(async () => {
 it("compares the selected plan and submits zero headcount with the displayed version through Runtime", async () => {
   const user = mount();
   await user.click(await screen.findByRole("button", { name: "调整编制" }));
-  expect(api.read.mock.calls[0].slice(0, 2)).toEqual([
+  const reads = () =>
+    api.read.mock.calls.filter(([name]) => name === "hr.capacity.list");
+  expect(reads()[0].slice(0, 2)).toEqual([
     "hr.capacity.list",
     { month: "2026-04" },
   ]);
@@ -155,7 +157,7 @@ it("compares the selected plan and submits zero headcount with the displayed ver
   await user.clear(field);
   await user.type(field, "0");
   await user.click(save);
-  await waitFor(() => expect(api.read.mock.calls.length).toBeGreaterThan(1));
+  await waitFor(() => expect(reads().length).toBeGreaterThan(1));
   const writes = api.execute.mock.calls.filter(
     ([name]) => name === "hr.capacity.adjust",
   );

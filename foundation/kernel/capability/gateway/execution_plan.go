@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/executionplan"
@@ -140,7 +141,7 @@ func (g *Gateway) CompleteWorkflowPlan(ctx context.Context, parent, nativeInvoca
 	return err
 }
 
-func (g *Gateway) startWorkflowInvocation(ctx context.Context, p *identity.Principal, entry registry.Entry, request Request, id, trace, digest string, input []byte, resumed bool) (*contracts.Result, error) {
+func (g *Gateway) startWorkflowInvocation(ctx context.Context, p *identity.Principal, entry registry.Entry, request Request, id, trace, digest string, input []byte) (*contracts.Result, error) {
 	if g.workflowPlans == nil {
 		return nil, contracts.Problem("unavailable")
 	}
@@ -154,16 +155,6 @@ func (g *Gateway) startWorkflowInvocation(ctx context.Context, p *identity.Princ
 		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil && rollbackErr != pgx.ErrTxClosed {
 			return nil, rollbackErr
 		}
-		if isUnique(cause) && request.IdempotencyKey != "" {
-			if replay, found, e := g.replayWait(ctx, p, entry.Definition, request.IdempotencyKey, digest); e == nil && found {
-				return replay, nil
-			}
-		}
-		if resumed {
-			if e := g.finishFailure(ctx, p.TenantID, id, cause, 0); e != nil {
-				return nil, e
-			}
-		}
 		return nil, cause
 	}
 	if p.MachineCredentialID() != "" {
@@ -176,21 +167,8 @@ func (g *Gateway) startWorkflowInvocation(ctx context.Context, p *identity.Princ
 		}
 		ctx = identity.WithPrincipal(ctx, p)
 	}
-	if resumed {
-		err = q.CapResumeInvocation(ctx, dbgen.CapResumeInvocationParams{TenantID: p.TenantID, InvocationID: id})
-	} else {
-		_, err = q.CapCreateInvocation(ctx, dbgen.CapCreateInvocationParams{
-			ActingOrganizationID: p.ActingOrganization.OrganizationID, ActorPortal: p.ActingOrganization.Portal,
-			TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID,
-			MachineCredentialID: p.MachineCredentialID(), AgentDelegationID: p.AgentDelegationID(),
-			InvocationID: id, Capability: entry.Definition.Name, CapabilityVersion: entry.Definition.Version,
-			Origin: string(request.Origin), IdempotencyKey: request.IdempotencyKey, Status: string(contracts.StatusExecuting),
-			Input: input, InputDigest: digest, CorrelationID: trace, CausationID: request.CausationID,
-			TriggerDepth: int32(request.TriggerDepth), TraceID: trace, ExecutionBinding: bindingJSON(request.executionBinding),
-		})
-	}
-	if err != nil {
-		return fail(err)
+	if replay, err := g.bookInvocation(ctx, tx, p, entry.Definition, request, id, trace, digest, input, contracts.StatusExecuting); err != nil || replay != nil {
+		return replay, err
 	}
 	if err = g.checkEntry(ctx, q, p, entry, request, true); err != nil {
 		return fail(err)
@@ -211,6 +189,11 @@ func (g *Gateway) startWorkflowInvocation(ctx context.Context, p *identity.Princ
 	}
 	if changed != 1 {
 		return fail(contracts.Problem("conflict"))
+	}
+	if request.decision != nil {
+		if err := g.approvals.Complete(ctx, q, p.TenantID, request.decision.id, approval.Executed, ""); err != nil {
+			return fail(err)
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err

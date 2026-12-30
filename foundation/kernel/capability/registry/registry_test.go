@@ -191,6 +191,8 @@ func TestDiscoverAutomatedUsesPermissionsAndSourceRestrictions(t *testing.T) {
 	write := definition("example.write", "1.0.0")
 	write.Permission = "example:write"
 	write.Authorization = contracts.AuthorizationAuthorized
+	private := definition("example.private", "1.0.0")
+	private.Tags = []string{contracts.TagPrivateContext}
 	worker := definition("example.worker", "1.0.0")
 	worker.Tags = []string{"system-only"}
 	worker.Authorization = ""
@@ -200,7 +202,7 @@ func TestDiscoverAutomatedUsesPermissionsAndSourceRestrictions(t *testing.T) {
 	child.Authorization = ""
 	child.Tags = []string{"internal-only", "parent:example.parent@1.0.0"}
 	r := New([]Entry{{Definition: read, Handler: handler()}, {Definition: write, Handler: handler()},
-		{Definition: worker, Handler: handler()}, {Definition: parent, Handler: handler()}, {Definition: child, Handler: handler()}})
+		{Definition: private, Handler: handler()}, {Definition: worker, Handler: handler()}, {Definition: parent, Handler: handler()}, {Definition: child, Handler: handler()}})
 	if err := r.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +210,7 @@ func TestDiscoverAutomatedUsesPermissionsAndSourceRestrictions(t *testing.T) {
 	for _, d := range r.DiscoverAutomated(contracts.Caller{Grants: []string{"example.read"}}) {
 		names[d.Name] = true
 	}
-	if !names[read.Name] || !names[parent.Name] || names[write.Name] || names[worker.Name] || names[child.Name] {
+	if !names[read.Name] || !names[parent.Name] || names[write.Name] || names[worker.Name] || names[child.Name] || names[private.Name] {
 		t.Fatalf("unexpected automated catalog: %v", names)
 	}
 	names = map[string]bool{}
@@ -321,5 +323,34 @@ func TestRegisterEntitiesKeepsMultiEntityCapabilitiesReachable(t *testing.T) {
 		if len(entity.Capabilities) != 1 || entity.Capabilities[0] != "example.record.touch" {
 			t.Fatalf("%s capabilities = %v", entity.Name, entity.Capabilities)
 		}
+	}
+}
+
+func TestDiscoverNewestEligibleVersion(t *testing.T) {
+	older := definition("example.record.read", "1.9.0")
+	newer := definition(older.Name, "1.10.0")
+	newer.Permission = "example:read"
+	newer.Authorization = contracts.AuthorizationAuthorized
+	r := New([]Entry{{Definition: older, Handler: handler()}, {Definition: newer, Handler: handler()}})
+	for _, discover := range []func(contracts.Caller) []contracts.Definition{r.Discover, r.DiscoverAutomated} {
+		got := discover(contracts.Caller{Grants: []string{older.Name}})
+		if len(got) != 1 || got[0].Key() != newer.Key() {
+			t.Fatalf("expected %s, got %v", newer.Key(), got)
+		}
+		if len(discover(contracts.Caller{})) != 0 {
+			t.Fatal("discovery must not downgrade after permission denial")
+		}
+	}
+}
+
+func TestUnboundCapabilityHasNoEmptyResource(t *testing.T) {
+	d := definition("example.parse", "1.0.0")
+	d.Entity = ""
+	r := New([]Entry{{Definition: d, Handler: handler()}})
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.UndeclaredEntities()) != 0 || len(r.All()[0].Reads) != 0 {
+		t.Fatal("empty entity name appeared as an undeclared resource")
 	}
 }

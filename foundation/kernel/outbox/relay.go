@@ -8,11 +8,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"time"
 
 	"horizon/foundation/kernel/eventhub"
 	"horizon/internal/repository/dbgen"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -59,7 +62,7 @@ func (e Event) Valid() bool {
 // AppendTx writes the outbox row inside the caller's transaction.
 func AppendTx(ctx context.Context, q *dbgen.Queries, event Event) error {
 	if !event.Valid() {
-		return nil
+		return errors.New("invalid outbox event")
 	}
 	raw, err := json.Marshal(event.Payload)
 	if err != nil {
@@ -75,6 +78,12 @@ func AppendTx(ctx context.Context, q *dbgen.Queries, event Event) error {
 	})
 }
 
+// Registrar is a deployment-owned, same-database writer. EnqueueTx must
+// perform only short SQL operations on tx. It must never start the work.
+type Registrar interface {
+	EnqueueTx(context.Context, pgx.Tx, eventhub.Event) error
+}
+
 // Relay publishes pending outbox rows into the durable event log.
 type Relay struct {
 	pool        *pgxpool.Pool
@@ -82,11 +91,23 @@ type Relay struct {
 	batch       int
 	interval    time.Duration
 	maxAttempts int
+	registrar   Registrar
 }
 
 // NewRelay builds a relay.
 func NewRelay(pool *pgxpool.Pool, hub *eventhub.Hub) *Relay {
 	return &Relay{pool: pool, hub: hub, batch: 20, interval: 500 * time.Millisecond, maxAttempts: 5}
+}
+
+// NewDurableRelay explicitly selects the publication protocol. Existing
+// deployments stay on legacy delivery until all readers have been upgraded.
+func NewDurableRelay(pool *pgxpool.Pool, hub *eventhub.Hub, registrar Registrar) *Relay {
+	if registrar == nil {
+		panic("missing durable outbox registrar")
+	}
+	relay := NewRelay(pool, hub)
+	relay.registrar = registrar
+	return relay
 }
 
 // Run drains the outbox until the context is cancelled.
@@ -98,7 +119,9 @@ func (r *Relay) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
-			_, _ = r.Once(ctx)
+			if _, err := r.Once(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("outbox relay failed", "error", err)
+			}
 		}
 	}
 }
@@ -108,102 +131,101 @@ func (r *Relay) Once(ctx context.Context) (int, error) {
 	if r == nil || r.pool == nil {
 		return 0, nil
 	}
-	rows, err := r.claim(ctx)
-	if err != nil || len(rows) == 0 {
+	// The row locks acquired with SKIP LOCKED must survive until the event
+	// log and the outbox status have both committed. Isolate a rejected event
+	// with a savepoint so other rows and its retry schedule can still commit.
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
 		return 0, err
 	}
+	defer tx.Rollback(ctx)
+	q := dbgen.New(tx)
+	rows, err := q.CapClaimOutbox(ctx, int32(r.batch))
+	if err != nil {
+		return 0, err
+	}
+	var notifications []eventhub.Event
 	handled := 0
+	var failures error
 	for _, row := range rows {
-		if err := r.publish(ctx, row); err != nil {
-			r.retry(ctx, row)
+		var event eventhub.Event
+		var inserted bool
+		err := pgx.BeginFunc(ctx, tx, func(work pgx.Tx) error {
+			var err error
+			event, inserted, err = r.publish(ctx, work, row)
+			return err
+		})
+		if err != nil {
+			if retryErr := r.retry(ctx, q, row); retryErr != nil {
+				return 0, errors.Join(err, retryErr)
+			}
+			failures = errors.Join(failures, err)
 			continue
 		}
 		handled++
-	}
-	return handled, nil
-}
-
-type claimed struct {
-	id            int64
-	tenant        string
-	eventID       string
-	eventType     string
-	aggregateType string
-	aggregateID   string
-	payload       map[string]any
-	invocationID  string
-	accountID     int64
-
-	identityBindingID string
-	correlationID     string
-	causationID       string
-	depth             int
-	attempts          int
-}
-
-func (r *Relay) claim(ctx context.Context) ([]claimed, error) {
-	rows, err := dbgen.New(r.pool).CapClaimOutbox(ctx, int32(r.batch))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]claimed, 0, len(rows))
-	for _, row := range rows {
-		payload := map[string]any{}
-		if len(row.Payload) > 0 {
-			_ = json.Unmarshal(row.Payload, &payload)
+		if inserted && r.hub != nil {
+			notifications = append(notifications, event)
 		}
-		out = append(out, claimed{
-			id: row.ID, tenant: row.TenantID, eventID: row.EventID, eventType: row.EventType,
-			aggregateType: row.AggregateType, aggregateID: row.AggregateID, payload: payload,
-			invocationID: row.InvocationID, accountID: row.AccountID,
-			identityBindingID: row.IdentityBindingID,
-			correlationID:     row.CorrelationID, causationID: row.CausationID, depth: int(row.TriggerDepth),
-			attempts: int(row.Attempts),
-		})
 	}
-	return out, nil
+	if err = tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	for _, event := range notifications {
+		r.hub.Dispatch(ctx, event)
+	}
+	return handled, failures
 }
 
-func (r *Relay) publish(ctx context.Context, row claimed) error {
-	raw, err := json.Marshal(row.payload)
+func (r *Relay) publish(ctx context.Context, tx pgx.Tx, row dbgen.CapClaimOutboxRow) (eventhub.Event, bool, error) {
+	q := dbgen.New(tx)
+	protocol := eventhub.LegacyProtocol
+	if r.registrar != nil {
+		protocol = eventhub.DurableProtocol
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(row.Payload, &payload); err != nil {
+		return eventhub.Event{}, false, err
+	}
+	inserted, err := q.CapAppendEvent(ctx, dbgen.CapAppendEventParams{
+		DeliveryProtocol: int32(protocol),
+		TenantID:         row.TenantID, EventID: row.EventID, EventType: row.EventType,
+		AggregateType: row.AggregateType, AggregateID: row.AggregateID, Payload: row.Payload,
+		InvocationID: row.InvocationID, AccountID: row.AccountID, IdentityBindingID: row.IdentityBindingID,
+		CorrelationID: row.CorrelationID, CausationID: row.CausationID, TriggerDepth: row.TriggerDepth,
+	})
 	if err != nil {
-		return err
+		return eventhub.Event{}, false, err
 	}
-	q := dbgen.New(r.pool)
-	if err = q.CapAppendEvent(ctx, dbgen.CapAppendEventParams{
-		TenantID: row.tenant, EventID: row.eventID, EventType: row.eventType,
-		AggregateType: row.aggregateType, AggregateID: row.aggregateID, Payload: raw,
-		InvocationID: row.invocationID, AccountID: row.accountID,
-		IdentityBindingID: row.identityBindingID,
-		CorrelationID:     row.correlationID, CausationID: row.causationID, TriggerDepth: int32(row.depth),
-	}); err != nil {
-		return err
+	event := eventhub.Event{
+		DeliveryProtocol: protocol,
+		TenantID:         row.TenantID, EventID: row.EventID, Type: row.EventType,
+		AggregateType: row.AggregateType, AggregateID: row.AggregateID, Payload: payload,
+		InvocationID: row.InvocationID, AccountID: row.AccountID, IdentityBindingID: row.IdentityBindingID,
+		CorrelationID: row.CorrelationID, CausationID: row.CausationID, Depth: int(row.TriggerDepth), CreatedAt: time.Now().UTC(),
 	}
-	if err = q.CapMarkOutboxPublished(ctx, row.id); err != nil {
-		return err
+	if inserted == 1 && r.registrar != nil {
+		if err = r.registrar.EnqueueTx(ctx, tx, event); err != nil {
+			return eventhub.Event{}, false, err
+		}
 	}
-	if r.hub != nil {
-		r.hub.Dispatch(ctx, eventhub.Event{
-			TenantID: row.tenant, EventID: row.eventID, Type: row.eventType,
-			AggregateType: row.aggregateType, AggregateID: row.aggregateID, Payload: row.payload,
-			InvocationID: row.invocationID, AccountID: row.accountID,
-			IdentityBindingID: row.identityBindingID,
-			CorrelationID:     row.correlationID, CausationID: row.causationID, Depth: row.depth,
-			CreatedAt: time.Now().UTC(),
-		})
+	if err = checkClaim(q.CapMarkOutboxPublished(ctx, dbgen.CapMarkOutboxPublishedParams{ID: row.ID, Attempts: row.Attempts})); err != nil {
+		return eventhub.Event{}, false, err
 	}
-	return nil
+	return event, inserted == 1, nil
 }
 
-func (r *Relay) retry(ctx context.Context, row claimed) {
-	q := dbgen.New(r.pool)
-	if row.attempts >= r.maxAttempts {
-		_ = q.CapMarkOutboxFailed(ctx, row.id)
-		return
+func checkClaim(n int64, err error) error {
+	if err == nil && n != 1 {
+		return errors.New("outbox claim changed before publication")
 	}
-	delay := 5 * row.attempts
-	if delay > 60 {
-		delay = 60
+	return err
+}
+
+func (r *Relay) retry(ctx context.Context, q *dbgen.Queries, row dbgen.CapClaimOutboxRow) error {
+	if int(row.Attempts) >= r.maxAttempts {
+		return checkClaim(q.CapMarkOutboxFailed(ctx, dbgen.CapMarkOutboxFailedParams{ID: row.ID, Attempts: row.Attempts}))
 	}
-	_ = q.CapRescheduleOutbox(ctx, dbgen.CapRescheduleOutboxParams{ID: row.id, DelaySeconds: int32(delay)})
+	return checkClaim(q.CapRescheduleOutbox(ctx, dbgen.CapRescheduleOutboxParams{
+		ID: row.ID, Attempts: row.Attempts, DelaySeconds: min(5*row.Attempts, 60),
+	}))
 }

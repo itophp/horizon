@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -14,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"horizon/foundation/kernel/capability/contracts"
@@ -83,6 +81,9 @@ func Entries(core *governance.Core) []registry.Entry {
 			Domain:      "aiUsage", Entity: "ai_model_usage", Permission: permission, ReadOnly: true, TransientResult: true,
 			Layer: contracts.LayerAtomic, Kind: contracts.KindSQL, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto,
 			Executor: "go:" + name, Input: usageInput(spec.action), Output: spec.output}
+		if spec.action == "series" {
+			d.Discovery.Keywords = []string{"用量变化", "用量趋势", "按日统计", "消耗走势"}
+		}
 		entries = append(entries, registry.Entry{Definition: d, Handler: contracts.Handler{Execute: func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 			data, err := query(ctx, core, name, spec.action, in)
 			return contracts.Output{Data: data}, err
@@ -101,12 +102,18 @@ func requestDetailSchema(item *contracts.Schema) *contracts.Schema {
 		"role": contracts.Text(), "content": contracts.Text(), "redacted": contracts.Bool(),
 		"toolCallId": contracts.Text(), "toolCalls": {Type: "array", Items: call},
 	}, "role")
+	receipt := contracts.Object(map[string]*contracts.Schema{
+		"capability": contracts.Text(), "version": contracts.Text(), "status": contracts.Text(),
+		"durationMs": contracts.Int(0, 1<<53), "input": contracts.Text(), "output": contracts.Text(),
+		"invocationId": contracts.Text(), "errorCode": contracts.Text(),
+		"approvalId": contracts.Int(1, 1<<53), "toolCallId": contracts.Text(),
+	}, "capability", "version", "status", "durationMs", "input", "output")
 	detail := *item
 	detail.Properties = maps.Clone(item.Properties)
 	detail.Properties["traceStatus"] = contracts.Enum("available", "disabled", "missing", "expired", "error")
 	detail.Properties["trace"] = contracts.Object(map[string]*contracts.Schema{
 		"request": {Type: "array", Items: message}, "response": {Type: "array", Items: message},
-		"partial": contracts.Bool(),
+		"partial": contracts.Bool(), "capabilityCalls": {Type: "array", Items: receipt},
 	}, "request", "response", "partial")
 	return &detail
 }
@@ -121,6 +128,7 @@ func usageInput(action string) *contracts.Schema {
 		"usageStatus": contracts.Enum("reported", "partial", "unknown"), "runRef": contracts.Str(0, 160),
 		"organizationId": contracts.Int(1, 1<<53), "departmentId": contracts.Int(1, 1<<53), "accountId": contracts.Int(1, 1<<53),
 	}
+	required := []string{"from", "to", "zone"}
 	switch action {
 	case "series":
 		props["grain"] = contracts.Enum("hour", "day", "week", "month")
@@ -134,13 +142,15 @@ func usageInput(action string) *contracts.Schema {
 		props["cursor"] = contracts.Str(1, 500)
 		props["sort"] = contracts.Enum("time", "tokens", "sequence")
 	case "get":
+		required = append(required, "id")
 		props["id"] = contracts.Str(36, 36)
 	case "options":
+		required = append(required, "field")
 		props["field"] = contracts.Enum("agent", "version", "model", "provider", "scene", "origin", "account", "department", "organization")
 		props["keyword"] = contracts.Str(0, 120)
 		props["selected"] = contracts.Str(0, 500)
 	}
-	return contracts.Object(props, "from", "to", "zone")
+	return contracts.Object(props, required...)
 }
 
 func str(in contracts.Input, key string) string {
@@ -313,9 +323,6 @@ func query(ctx context.Context, core *governance.Core, permission, action string
 		return map[string]any{"items": items, "hasMore": more}, nil
 	case "options":
 		field := str(in, "field")
-		if field == "" {
-			return nil, contracts.Invalid("required", "field", "")
-		}
 		if field == "agent" {
 			return agentOptions(ctx, core, p, q, in)
 		}
@@ -472,7 +479,7 @@ func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.P
 			}
 			meta, _ := gateway.CurrentInvocation(ctx)
 			if meta.Origin == contracts.OriginHumanUI && row.DepartmentID == principal.Account.DepartmentID && principal.Can("assistant:use") {
-				if err := addExchange(ctx, core, row, out); err != nil {
+				if err := addExchange(ctx, core, principal, row, out); err != nil {
 					return nil, err
 				}
 			}
@@ -511,20 +518,22 @@ func rowsQuery(ctx context.Context, core *governance.Core, principal *identity.P
 	return out, nil
 }
 
-func addExchange(ctx context.Context, core *governance.Core, row dbgen.AiModelUsage, out map[string]any) error {
+func addExchange(ctx context.Context, core *governance.Core, p *identity.Principal, row dbgen.AiModelUsage, out map[string]any) error {
 	if row.SessionRef != "" {
 		// Deleting a conversation keeps accounting data, but must revoke access
 		// to its messages even before the encrypted files expire.
-		_, err := core.Q.AIGetConversation(ctx, dbgen.AIGetConversationParams{
-			TenantID: row.TenantID, AccountID: row.AccountID, SessionID: row.SessionRef,
+		rows, err := core.Q.AIListConversations(ctx, dbgen.AIListConversationsParams{
+			TenantID: p.TenantID, AccountID: p.Account.ID, SessionID: row.SessionRef, MaxRows: 1,
+			DepartmentID: p.Account.DepartmentID, BindingID: p.IdentityBindingID, SubjectID: p.SubjectID,
+			OrganizationID: p.ActingOrganization.OrganizationID, Portal: p.ActingOrganization.Portal,
 		})
-		if errors.Is(err, pgx.ErrNoRows) {
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
 			delete(out, "sessionRef")
 			out["traceStatus"] = "missing"
 			return nil
-		}
-		if err != nil {
-			return err
 		}
 	}
 	value, status, err := loadExchange(core, row)

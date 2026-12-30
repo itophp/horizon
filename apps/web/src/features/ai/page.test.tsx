@@ -10,10 +10,20 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+} from "react-router";
 import { changeLanguage, i18n } from "@/i18n";
 import { ApiError } from "@/api/client/request";
 import type { AIRun, CapabilityApproval } from "@/api/generated/models";
+import { WorkspaceHost } from "@/features/application-runtime/workspace";
+import { HomePage } from "@/features/identity/home";
+import { ApprovalResultMessages } from "./approval-results";
 import { AiPage } from "./page";
 
 const api = vi.hoisted(() => ({
@@ -52,6 +62,21 @@ vi.mock("@/api/generated/baseline", async (original) => ({
 
 vi.mock("@/api/client/ai-stream", () => ({
   streamAIRun: (...args: unknown[]) => api.stream(...args),
+}));
+
+vi.mock("@/features/identity/console-menus", () => ({
+  useMenuCatalog: () => ({
+    routes: [],
+    links: [{ to: "/ai", label: "AI workbench" }],
+    shortcuts: [],
+  }),
+}));
+vi.mock("@/features/home/api", () => ({
+  useHomeLayout: () => ({ isPending: true }),
+  useSaveHome: () => ({ isPending: false }),
+}));
+vi.mock("@/features/assistant/provider", () => ({
+  useAssistant: () => ({ ready: false, configured: false }),
 }));
 
 vi.mock("@/features/identity/auth", () => ({
@@ -137,7 +162,7 @@ function show(path = "/ai", captureLocation = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const view = render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
@@ -153,6 +178,7 @@ function show(path = "/ai", captureLocation = false) {
       </QueryClientProvider>
     </I18nextProvider>,
   );
+  return { ...view, client };
 }
 
 beforeEach(async () => {
@@ -240,6 +266,221 @@ beforeEach(async () => {
       replayed: false,
     },
   });
+});
+
+function showHome(path = "/home") {
+  const client = new QueryClient();
+  const router = createMemoryRouter(
+    [
+      {
+        element: <WorkspaceHost />,
+        children: ["/home", "/ai"].map((path) => ({
+          path,
+          element: <HomePage />,
+          handle: { keepMounted: true, workspaceKey: "workbench" },
+        })),
+      },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+it("shares a single live workbench between home and the full route without the browser assistant or a loaded layout", async () => {
+  const user = userEvent.setup();
+  let finish!: (value: AIRun) => void;
+  api.stream.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const router = showHome("/home?refresh=1");
+  const composer = await screen.findByRole("textbox", {
+    name: "Ask the agent",
+  });
+  expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  expect(screen.getByRole("combobox", { name: "Agent" })).toHaveTextContent(
+    "Review Agent",
+  );
+  expect(screen.getByRole("heading", { name: "AI chat" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "New chat" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add attachment" })).toBeVisible();
+  expect(screen.queryByRole("complementary", { name: "Tasks" })).toBeNull();
+  expect(
+    screen.queryByRole("heading", { name: "Waiting for confirmation" }),
+  ).toBeNull();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Background jobs" })).toBeNull();
+  await user.type(composer, "Check my tasks");
+  fireEvent.keyDown(composer, {
+    key: "Enter",
+    isComposing: true,
+    keyCode: 229,
+  });
+  expect(api.stream).not.toHaveBeenCalled();
+  await user.keyboard("{Enter}");
+  const query = new URLSearchParams(router.state.location.search);
+  const sessionId = query.get("session");
+  expect(sessionId).toBeTruthy();
+  expect(query.get("refresh")).toBe("1");
+  expect(api.stream).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      sessionId,
+      agentRef: "review@2",
+      page: { route: "/home" },
+    }),
+    expect.anything(),
+  );
+  expect(api.conversations).not.toHaveBeenCalled();
+  const expand = screen.getByRole("link", { name: "Expand AI workbench" });
+  expect(expand).toHaveAttribute("href", `/ai?session=${sessionId}`);
+  await user.click(expand);
+  expect(
+    await screen.findByRole("button", { name: "Background jobs" }),
+  ).toBeVisible();
+  expect(screen.getByRole("complementary", { name: "Tasks" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "New task" })).toBeVisible();
+  expect(api.conversations).toHaveBeenCalled();
+  expect(screen.getByLabelText("Ask the agent")).toBe(composer);
+  expect(api.stream.mock.calls[0][1].signal.aborted).toBe(false);
+  await act(async () =>
+    finish({ ...run, status: "completed", invocations: [] }),
+  );
+  expect(await screen.findByText(run.answer)).toBeVisible();
+  await user.type(composer, "Follow up");
+  await act(async () => {
+    await router.navigate("/home");
+  });
+  expect(screen.getByLabelText("Ask the agent")).toBe(composer);
+  expect(composer).toHaveValue("Follow up");
+  expect(screen.queryByRole("complementary", { name: "Tasks" })).toBeNull();
+  expect(screen.getByText(run.answer)).toBeVisible();
+  expect(api.stream).toHaveBeenCalledOnce();
+});
+
+it("selects a saved task in the full workbench and stops its follow-up back on home", async () => {
+  api.conversations.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        sessionId: "prior",
+        title: "Saved conversation",
+        messageCount: 2,
+        updatedAt: run.createdAt,
+        archived: false,
+      },
+    ],
+  });
+  let finish!: (value: AIRun) => void;
+  api.stream.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const router = showHome();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("link", { name: "Expand AI workbench" }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: /^Saved conversation/ }),
+  );
+  expect(router.state.location.pathname).toBe("/ai");
+  expect(router.state.location.search).toBe("?session=prior");
+  await act(async () => {
+    await router.navigate("/home");
+  });
+  expect(
+    screen.queryByRole("button", { name: /^Saved conversation/ }),
+  ).toBeNull();
+  await user.type(
+    screen.getByRole("textbox", { name: "Ask the agent" }),
+    "Continue{Enter}",
+  );
+  expect(api.stream.mock.calls[0][0].sessionId).toBe("prior");
+  await user.click(screen.getByRole("button", { name: "Stop waiting" }));
+  expect(api.stream.mock.calls[0][1].signal.aborted).toBe(true);
+  await act(async () => finish(run));
+  expect(screen.queryByText(run.answer)).toBeNull();
+});
+
+it("starts a new chat in the home panel and keeps the current approval in the conversation", async () => {
+  const user = userEvent.setup();
+  const router = showHome("/home?session=prior&refresh=1");
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
+  const query = new URLSearchParams(router.state.location.search);
+  expect(router.state.location.pathname).toBe("/home");
+  expect(query.get("refresh")).toBe("1");
+  expect(query.get("session")).toBeTruthy();
+  expect(query.get("session")).not.toBe("prior");
+  await user.type(
+    screen.getByRole("textbox", { name: "Ask the agent" }),
+    "archive the record{Enter}",
+  );
+  expect(
+    await screen.findByRole("button", { name: "Confirm and run" }),
+  ).toBeVisible();
+  expect(api.stream.mock.calls[0][0].sessionId).toBe(query.get("session"));
+  expect(api.decide).not.toHaveBeenCalled();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(
+    screen.queryByRole("heading", { name: "Waiting for confirmation" }),
+  ).toBeNull();
+});
+
+it("retains the selected draft through deep links, the task inbox and a plain home link", async () => {
+  const router = showHome();
+  const navigate = async (path: string) =>
+    act(async () => {
+      await router.navigate(path);
+    });
+  const textbox = () => screen.getByRole("textbox", { name: "Ask the agent" });
+  await screen.findByRole("textbox", { name: "Ask the agent" });
+  await navigate("/ai?session=one");
+  const first = textbox();
+  await userEvent.type(first, "Unsaved question");
+  await navigate("/ai?session=two");
+  expect(textbox()).not.toBe(first);
+  expect(textbox()).toHaveValue("");
+  api.invoke.mockResolvedValueOnce(receipt({ items: [] }));
+  await navigate("/ai?view=tasks");
+  expect(screen.queryByRole("textbox", { name: "Ask the agent" })).toBeNull();
+  await navigate("/ai?session=one");
+  await navigate("/home");
+  expect(textbox()).toBe(first);
+  expect(textbox()).toHaveValue("Unsaved question");
+});
+
+it("keeps the dashboard available without sending workbench requests for a member without the grant", () => {
+  api.permissions = [];
+  showHome();
+  expect(screen.getByText("My widgets")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(api.status).not.toHaveBeenCalled();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(api.runs).not.toHaveBeenCalled();
+});
+
+it("does not load tasks or approvals on home when the workbench is disabled", async () => {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: { enabled: false, configured: true },
+  });
+  showHome();
+  await waitFor(() => expect(api.status).toHaveBeenCalledOnce());
+  expect(screen.getByText("My widgets")).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(api.conversations).not.toHaveBeenCalled();
+  expect(api.runs).not.toHaveBeenCalled();
+  expect(api.approvals).not.toHaveBeenCalled();
 });
 
 it("shows the Agent picker when the tenant has no published Agents", async () => {
@@ -500,12 +741,15 @@ it("requires an explicit confirmation before a high risk capability runs", async
   show();
   const composer = await screen.findByLabelText("Ask the agent");
   await userEvent.type(composer, "archive the record");
+  api.approvals.mockClear();
   await userEvent.click(screen.getByRole("button", { name: /^Send$/ }));
   const confirm = await screen.findByRole("button", {
     name: "Confirm and run",
   });
   expect(screen.getByText("This action needs your confirmation")).toBeTruthy();
   expect(api.decide).not.toHaveBeenCalled();
+  expect(api.approvals).toHaveBeenCalledOnce();
+  api.runs.mockClear();
   api.approvals.mockResolvedValue({ status: 200, data: [] });
   await userEvent.click(confirm);
   await waitFor(() =>
@@ -518,6 +762,40 @@ it("requires an explicit confirmation before a high risk capability runs", async
   );
   expect(await screen.findByText("Completed")).toBeVisible();
   expect(screen.queryByText("Awaiting approval")).not.toBeInTheDocument();
+  expect(api.runs).toHaveBeenCalledOnce();
+});
+
+it("derives the selected approval from the current queue and removes stale actions", async () => {
+  const { client } = show();
+  const user = userEvent.setup();
+  const refresh = () =>
+    act(async () => {
+      await client.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey.at(-1) === "approvals",
+      });
+    });
+  await user.click(await screen.findByRole("button", { name: "Review" }));
+  expect(screen.getByRole("button", { name: "Confirm and run" })).toBeVisible();
+  api.approvals.mockResolvedValue({
+    status: 200,
+    data: [{ ...card, arguments: { id: 824 } }],
+  });
+  await refresh();
+  expect(await screen.findByText("824")).toBeVisible();
+  api.approvals.mockRejectedValueOnce(new ApiError("forbidden", 403));
+  await refresh();
+  await waitFor(() => expect(screen.queryByText("824")).toBeNull());
+  expect(screen.queryByRole("button", { name: "Confirm and run" })).toBeNull();
+  await refresh();
+  expect(await screen.findByText("824")).toBeVisible();
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await refresh();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Confirm and run" }),
+    ).toBeNull(),
+  );
+  expect(api.decide).not.toHaveBeenCalled();
 });
 
 it("submits the mailbox code through the task's secure form", async () => {
@@ -651,6 +929,65 @@ it("shows each approval result and then adds one Agent reply to the same turn", 
   expect(api.run).toHaveBeenCalledTimes(1);
 });
 
+it("localizes only the verified action for a restored choice", async () => {
+  const answer = "project.member.add@1.0.0 · succeeded";
+  const child: AIRun = {
+    ...run,
+    id: 10,
+    answer,
+    status: "completed",
+    causationId: "approval-continuation:9",
+    invocations: [
+      {
+        ...run.invocations[0],
+        capability: "project.member.add",
+        causationId: "run:10",
+        input: { projectId: 42, accountId: 11 },
+        status: "succeeded",
+        approvalId: 0,
+        errorCode: "",
+      },
+    ],
+  };
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      { ...run, status: "completed", invocations: [] },
+      child,
+      { ...child, id: 11, causationId: "approval-continuation:10" },
+    ],
+  });
+  show("/ai?session=session-1");
+  expect(
+    await screen.findByText("Add project member completed."),
+  ).toBeVisible();
+  expect(screen.getAllByText(answer)).toHaveLength(1);
+});
+
+it("ends the follow-up indicator when the server has no remaining step", async () => {
+  const cancelled = { ...run.invocations[0], status: "cancelled" };
+  api.run.mockResolvedValue({
+    status: 201,
+    data: { ...run, status: "completed", invocations: [cancelled] },
+  });
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  api.invocation.mockResolvedValue({ status: 200, data: cancelled });
+  api.continueAfterApprovals.mockResolvedValue({ status: 200, data: {} });
+  show();
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Ask the agent"), run.question);
+  await user.click(screen.getByRole("button", { name: /^Send$/ }));
+  await waitFor(() =>
+    expect(api.continueAfterApprovals).toHaveBeenCalledTimes(1),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByText("The agent is following up on these results…"),
+    ).toBeNull(),
+  );
+  expect(screen.getByText(/was cancelled/)).toBeVisible();
+});
+
 it("shows the saved validation reason when reopening a failed conversation", async () => {
   api.runs.mockResolvedValue({
     status: 200,
@@ -714,6 +1051,7 @@ it("lists tasks and reopens one with its history", async () => {
   await waitFor(() =>
     expect(api.runs).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: "session-1" }),
+      { signal: expect.any(AbortSignal) },
     ),
   );
 });
@@ -748,6 +1086,170 @@ const conversations = [
     archived: false,
   },
 ];
+
+it("polls only the selected conversation and refreshes its invalidated history when reopened", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const user = userEvent.setup();
+    api.conversations.mockResolvedValue({ status: 200, data: conversations });
+    api.runs.mockResolvedValue({
+      status: 200,
+      data: [
+        {
+          ...run,
+          origin: "automation",
+          status: "running",
+          answer: "",
+          invocations: [],
+        },
+      ],
+    });
+    const { client } = show("/ai?session=session-1");
+    const composer = await screen.findByRole("textbox", {
+      name: "Ask the agent",
+    });
+    await user.type(composer, "Unsent draft");
+    await user.click(
+      screen.getByRole("button", { name: /^summarize the audit log/ }),
+    );
+    const reads = () => api.runs.mock.calls.map(([input]) => input.sessionId);
+    api.runs.mockClear();
+    await act(async () => {
+      await client.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey.at(-1) === "session-1",
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(reads()).toEqual(["session-2"]);
+    api.runs.mockClear();
+    await user.click(
+      screen.getByRole("button", { name: /^archive the record/ }),
+    );
+    expect(composer).toBeVisible();
+    expect(composer).toHaveValue("Unsent draft");
+    expect(reads()).toEqual(["session-1"]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(reads()).toEqual(["session-1", "session-1"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("pauses receipt reads in a hidden workspace, stops on denial and revalidates on return", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  api.invocation
+    .mockClear()
+    .mockRejectedValueOnce(new ApiError("forbidden", 403));
+  const client = new QueryClient();
+  const router = createMemoryRouter(
+    [
+      {
+        element: <WorkspaceHost />,
+        children: [
+          { path: "/ai", element: <ApprovalResultMessages run={run} /> },
+          { path: "/home", element: <div>Home</div> },
+        ],
+      },
+    ],
+    { initialEntries: ["/ai"] },
+  );
+  const view = render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  const navigate = (path: string) =>
+    act(async () => {
+      await router.navigate(path);
+    });
+  const advance = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(7500);
+    });
+  try {
+    await navigate("/home");
+    expect(
+      view.container.querySelector(".workspace-tab[hidden]"),
+    ).not.toBeNull();
+    await advance();
+    expect(api.invocation).not.toHaveBeenCalled();
+    await navigate("/ai");
+    await advance();
+    expect(api.invocation).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    await navigate("/home");
+    await navigate("/ai");
+    await waitFor(() => expect(api.invocation).toHaveBeenCalledTimes(2));
+  } finally {
+    view.unmount();
+    router.dispose();
+    client.clear();
+    vi.useRealTimers();
+  }
+});
+
+it("pauses an inactive conversation's receipt reads without interrupting its running continuation", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const waiting = {
+    ...run,
+    id: 15,
+    answer: "Other pending request",
+    invocations: [
+      { ...run.invocations[0], invocationId: "inv_2", approvalId: 6 },
+    ],
+  };
+  const settled = {
+    ...run,
+    status: "completed" as const,
+    invocations: [{ ...run.invocations[0], status: "succeeded" as const }],
+  };
+  const child = {
+    ...run,
+    id: 10,
+    status: "running",
+    invocations: [],
+    causationId: "approval-continuation:9",
+  };
+  api.conversations.mockResolvedValue({ status: 200, data: conversations });
+  api.runs.mockImplementation(async ({ sessionId }) => ({
+    status: 200,
+    data: sessionId === "session-1" ? [settled, waiting] : [],
+  }));
+  api.invocation.mockClear();
+  api.continueAfterApprovals
+    .mockClear()
+    .mockResolvedValueOnce({ status: 200, data: { run: child } })
+    .mockResolvedValue({
+      status: 200,
+      data: { run: { ...child, status: "completed", answer: "Work finished" } },
+    });
+  try {
+    const user = userEvent.setup();
+    show("/ai?session=session-1");
+    await waitFor(() =>
+      expect(api.continueAfterApprovals).toHaveBeenCalledOnce(),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /^summarize the audit log/ }),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(7500);
+    });
+    expect(api.invocation).not.toHaveBeenCalled();
+    expect(api.continueAfterApprovals).toHaveBeenCalledTimes(2);
+    await user.click(
+      screen.getByRole("button", { name: /^archive the record/ }),
+    );
+    expect(await screen.findByText("Work finished")).toBeVisible();
+    expect(api.continueAfterApprovals).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("renames a task through the owner's own title", async () => {
   api.conversations.mockResolvedValue({ status: 200, data: conversations });
@@ -1392,4 +1894,577 @@ it("lists a running conversation immediately and keeps its stream alive across c
   expect(
     screen.queryByRole("button", { name: "Stop waiting" }),
   ).not.toBeInTheDocument();
+});
+
+it.each(["tasks", "jobs"])(
+  "keeps the %s pager mounted and clears old actions before the next page arrives",
+  async (view) => {
+    const user = userEvent.setup();
+    const name = view === "tasks" ? "ai.task.list" : "ai.job.list";
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const record = {
+      jobId: 42,
+      runId: 42,
+      agentName: "Daily checks",
+      agentRef: "daily@2",
+      items: [],
+      canCancel: true,
+      createdAt: run.createdAt,
+      status: view === "tasks" ? "waiting" : "queued",
+    };
+    api.invoke.mockImplementation(
+      async (
+        capability: string,
+        { input }: { input: { beforeId?: number } },
+      ) => {
+        if (capability === "ai.task.get") return receipt(record);
+        if (capability !== name) throw new Error(capability);
+        if (input.beforeId) {
+          await pending;
+          return receipt({ items: [] });
+        }
+        return receipt({ items: [record], nextBeforeId: 42 });
+      },
+    );
+    const { unmount, client } = show("/ai?view=" + view);
+    const old = await screen.findByRole("button", {
+      name: view === "tasks" ? "Stop remaining steps" : /Daily checks/,
+    });
+    const next = await screen.findByRole("button", { name: "Next page" });
+    await user.click(next);
+    expect(next).toBeDisabled();
+    expect(screen.getByText("Loading…")).toHaveAttribute("role", "status");
+    expect(old).not.toBeInTheDocument();
+    const previous = screen.getByRole("button", { name: "Previous page" });
+    expect(previous).toBeDisabled();
+    expect(
+      api.invoke.mock.calls
+        .filter(([capability]) => capability === name)
+        .map(([, req]) => req.input.beforeId),
+    ).toEqual([undefined, 42]);
+    finish();
+    await waitFor(() => expect(previous).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Next page" })).toBe(next);
+    expect(next).toBeDisabled();
+    unmount();
+    client.clear();
+  },
+);
+
+it("confirms a current candidate by stable reference and refreshes the source", async () => {
+  const user = userEvent.setup();
+  const ref = "9028ca77-0d24-44c2-aa12-f4f185b4edb7";
+  const card = {
+    rootRunId: 42,
+    runId: 42,
+    revision: 2,
+    status: "waiting",
+    runStatus: "completed",
+    canCancel: true,
+    createdAt: "2026-01-01T12:00:00Z",
+    sessionId: "a & b",
+    items: [
+      {
+        kind: "clarification",
+        ref,
+        revision: 1,
+        status: "waiting",
+        canAct: true,
+        choices: [
+          { id: 10, label: "Lin", hint: "one@example.test" },
+          { id: 11, label: "Lin", hint: "two@example.test" },
+        ],
+      },
+    ],
+  };
+  let selected = false;
+  api.invoke.mockImplementation(async (name: string) => {
+    const result =
+      name === "ai.task.list"
+        ? { items: [card] }
+        : name === "ai.task.get"
+          ? selected
+            ? {
+                ...card,
+                items: [
+                  { ...card.items[0], status: "resolved", canAct: false },
+                ],
+              }
+            : card
+          : { status: "resolved" };
+    if (name === "ai.task.choose") selected = true;
+    return { status: 200, data: { status: "succeeded", data: result } };
+  });
+  show("/ai?view=tasks");
+  await user.click(
+    await screen.findByRole("button", { name: /two@example.test/ }),
+  );
+  expect(selected).toBe(false);
+  expect(
+    screen.getByRole("button", { name: "Open conversation" }),
+  ).toHaveAttribute("href", "/ai?session=a%20%26%20b");
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  expect(await screen.findByText("Resolved")).toBeInTheDocument();
+  expect(screen.queryByText("one@example.test")).toBeNull();
+  const selectedCalls = api.invoke.mock.calls.filter(
+    ([name]) => name === "ai.task.choose",
+  );
+  expect(selectedCalls).toHaveLength(1);
+  expect(selectedCalls[0][1].input).toEqual({
+    runId: 42,
+    ref,
+    revision: 1,
+    choiceId: 11,
+  });
+  expect(JSON.stringify(selectedCalls)).not.toContain("@example.test");
+});
+
+it("uses only the opaque reference in a handoff link and requires explicit cancellation", async () => {
+  const user = userEvent.setup();
+  const ref = "a8aff11c-72db-48a6-b302-65077222a431";
+  let stopped = false;
+  api.invoke.mockImplementation(async (name: string) => {
+    if (name === "ai.task.cancel") stopped = true;
+    const task = {
+      rootRunId: 17,
+      runId: 17,
+      revision: 3,
+      status: stopped ? "cancelled" : "waiting",
+      runStatus: "completed",
+      canCancel: !stopped,
+      createdAt: "2026-01-01T12:00:00Z",
+      items: [
+        {
+          kind: "device_sign_out",
+          ref,
+          revision: 1,
+          status: stopped ? "cancelled" : "waiting",
+          canAct: !stopped,
+          resourceRef: "private-session-identifier",
+        },
+      ],
+    };
+    return {
+      status: 200,
+      data: {
+        status: "succeeded",
+        data: name === "ai.task.list" ? { items: [task] } : task,
+      },
+    };
+  });
+  show("/ai?view=tasks");
+  expect(
+    await screen.findByRole("button", { name: "Complete in workbench" }),
+  ).toHaveAttribute("href", "/ai?handoff=" + ref);
+  expect(document.body.textContent).not.toContain("private-session-identifier");
+  await user.click(
+    screen.getByRole("button", { name: "Stop remaining steps" }),
+  );
+  expect(stopped).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: "Stop remaining steps" }),
+    ).toBeNull(),
+  );
+  expect(
+    api.invoke.mock.calls
+      .filter(([name]) => name === "ai.task.cancel")
+      .map((call) => call[1].input),
+  ).toEqual([{ runId: 17, revision: 3 }]);
+  expect(api.continueAfterApprovals).not.toHaveBeenCalled();
+});
+
+function teamStatus() {
+  api.status.mockResolvedValue({
+    status: 200,
+    data: {
+      enabled: true,
+      configured: true,
+      capabilityCount: 4,
+      model: "test",
+      agents: [
+        {
+          ref: "lead@3",
+          isDefault: true,
+          name: "Reviewers",
+          collaboration: "workflow",
+          version: 3,
+        },
+      ],
+    },
+  });
+}
+
+it("refreshes the mounted Agent picker after a team is published", async () => {
+  const { client } = show();
+  const picker = await screen.findByRole("combobox", { name: "Agent" });
+  expect(
+    await within(picker).findByText("Review Agent · Version 2 (default)"),
+  ).toBeVisible();
+  const user = userEvent.setup();
+  const draft = screen.getByLabelText("Ask the agent");
+  await user.type(draft, "Review these records");
+
+  teamStatus();
+  // ProtocolPage invalidates dependent queries on a successful settings action.
+  await act(async () => {
+    await client.invalidateQueries({
+      predicate: ({ meta }) =>
+        Array.isArray(meta?.refreshAfter) &&
+        meta.refreshAfter.includes("ai.config.agent.publish"),
+    });
+  });
+
+  expect(
+    await within(picker).findByText("Reviewers · Team · Version 3 (default)"),
+  ).toBeVisible();
+  expect(draft).toHaveValue("Review these records");
+  expect(
+    screen.getByRole("button", { name: "Run in background · Read only" }),
+  ).toBeEnabled();
+  expect(api.stream).not.toHaveBeenCalled();
+});
+
+function receipt(data: unknown) {
+  return { status: 200, data: { status: "succeeded", data } };
+}
+
+it("opens separate owner-only capability records for the lead and its specialist", async () => {
+  teamStatus();
+  api.permissions = ["assistant:use", "ai.usage.list", "ai.usage.get"];
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...run,
+        collaboration: "workflow",
+        agent: "lead",
+        status: "completed",
+        invocations: [],
+      },
+    ],
+  });
+  api.invoke.mockImplementation(async (name) => {
+    if (name === "ai.usage.list") return receipt({ items: [] });
+    if (name !== "ai.team.get") throw Error(name);
+    return receipt({
+      runId: run.id,
+      status: "completed",
+      promptTokens: 1,
+      completionTokens: 1,
+      durationMs: 300,
+      items: [
+        {
+          id: 42,
+          agentRef: "facts@2",
+          name: "Research",
+          summary: "Verified facts",
+          status: "completed",
+          createdAt: run.createdAt,
+          durationMs: 100,
+          promptTokens: 1,
+          completionTokens: 1,
+          toolCalls: 1,
+          dependsOn: [],
+          canCancel: false,
+        },
+      ],
+    });
+  });
+  const user = userEvent.setup();
+  show("/ai?session=review");
+  const branch = (await screen.findByText("Verified facts")).closest("li")!;
+  const calls = () =>
+    api.invoke.mock.calls.filter(([name]) => name === "ai.usage.list");
+  expect(calls()).toHaveLength(0);
+  const buttons = screen.getAllByRole("button", { name: "Capability calls" });
+  expect(buttons).toHaveLength(2);
+  for (const [button, runRef, scene] of [
+    [buttons.find((item) => branch.contains(item))!, "branch:42", "specialist"],
+    [buttons.find((item) => !branch.contains(item))!, "ai:9", "workbench"],
+  ] as const) {
+    await user.click(button);
+    expect(
+      await screen.findByText(/No matching request is available/),
+    ).toBeVisible();
+    expect(calls().at(-1)?.[1].input).toMatchObject({
+      scope: "own",
+      origin: "workbench",
+      runRef,
+      scene,
+      from: run.createdAt,
+    });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+});
+
+it("shows the current team and only allows stopping a cancellable branch", async () => {
+  teamStatus();
+  const user = userEvent.setup();
+  const teamRun = {
+    ...run,
+    collaboration: "workflow",
+    agent: "lead",
+    instructionVersion: "3",
+    status: "running",
+    invocations: [],
+    answer: "",
+  };
+  api.runs.mockResolvedValue({ status: 200, data: [teamRun] });
+  let stopped = false;
+  api.invoke.mockImplementation(async (name) => {
+    if (name === "ai.team.cancel") {
+      stopped = true;
+      return receipt({ runId: 9, id: 3, status: "cancelled" });
+    }
+    if (name !== "ai.team.get") throw Error(name);
+    const base = {
+      model: "model-X",
+      promptTokens: 23,
+      completionTokens: 1234,
+      durationMs: 75,
+      toolCalls: 2,
+      createdAt: run.createdAt,
+    };
+    return receipt({
+      runId: 9,
+      status: "running",
+      promptTokens: 65,
+      completionTokens: 43,
+      durationMs: 300,
+      items: [
+        {
+          ...base,
+          id: 2,
+          name: "Research",
+          agentRef: "facts@2",
+          summary: "Verified three records",
+          limitations: ["No April records"],
+          evidenceCount: 1,
+          status: "completed",
+          canCancel: false,
+          dependsOn: [],
+        },
+        {
+          ...base,
+          id: 3,
+          name: "Analysis",
+          agentRef: "review@4",
+          canCancel: !stopped,
+          dependsOn: ["facts@2"],
+          status: stopped ? "cancelled" : "running",
+        },
+        {
+          ...base,
+          id: 4,
+          name: "Writing",
+          agentRef: "write@1",
+          canCancel: false,
+          dependsOn: [],
+          status: "running",
+        },
+      ],
+    });
+  });
+  show("/ai?session=review");
+  expect(await screen.findByText("Verified three records")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Capability calls" })).toBeNull();
+  expect(screen.getByText("Depends on Research")).toBeVisible();
+  expect(screen.getByText("No April records")).toBeVisible();
+  expect(screen.getByText("1 cited receipt")).toBeVisible();
+  expect(
+    screen.getByText("Reported usage across the tasks shown · 3,879 tokens"),
+  ).toBeVisible();
+  expect(
+    screen.getByText("65 input / 43 output tokens · 300 ms"),
+  ).toBeVisible();
+  expect(screen.getAllByText(/1,234 completion tokens/)).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Stop Writing" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Stop Analysis" }));
+  await screen.findByText("Cancelled");
+  expect(api.invoke).toHaveBeenCalledWith(
+    "ai.team.cancel",
+    expect.objectContaining({
+      input: { runId: 9, id: 3 },
+      version: "1.0.0",
+      idempotencyKey: expect.any(String),
+    }),
+  );
+  expect(screen.queryByRole("button", { name: "Stop Analysis" })).toBeNull();
+});
+
+it("queues the selected version in the same conversation and retains the request key after an uncertain response", async () => {
+  teamStatus();
+  const user = userEvent.setup();
+  api.invoke
+    .mockRejectedValueOnce(new ApiError("unavailable", 503))
+    .mockResolvedValueOnce(
+      receipt({ jobId: 42, revision: 1, status: "queued" }),
+    );
+  show("/ai?session=team-thread");
+  const background = await screen.findByRole("button", {
+    name: "Run in background · Read only",
+  });
+  const draft = screen.getByLabelText("Ask the agent");
+  expect(background).toBeDisabled();
+  await user.type(draft, "Check open requests");
+  await user.click(background);
+  await waitFor(() => expect(background).toBeEnabled());
+  expect(draft).toHaveValue("Check open requests");
+  await user.click(background);
+  expect(await screen.findByText("View job")).toHaveAttribute(
+    "href",
+    "/ai?view=jobs&job=42&session=team-thread",
+  );
+  expect(draft).toHaveValue("");
+  const calls = api.invoke.mock.calls.filter(
+    ([name]) => name === "ai.job.start",
+  );
+  expect(calls).toHaveLength(2);
+  expect(calls[0][1]).toEqual({
+    version: "1.0.0",
+    input: {
+      agentRef: "lead@3",
+      question: "Check open requests",
+      sessionId: "team-thread",
+    },
+    idempotencyKey: expect.any(String),
+  });
+  expect(calls[1][1]).toEqual(calls[0][1]);
+  expect(api.stream).not.toHaveBeenCalled();
+});
+
+it("reads a background job and submits retry and cancellation using its current revision", async () => {
+  const user = userEvent.setup();
+  let status = "failed",
+    revision = 2;
+  api.invoke.mockImplementation(async (name) => {
+    if (name === "ai.job.retry") {
+      status = "queued";
+      revision++;
+    }
+    if (name === "ai.job.cancel") {
+      status = "cancelled";
+      revision++;
+    }
+    const job = {
+      status,
+      revision,
+      jobId: 18,
+      runId: 99,
+      agentName: "Daily checks",
+      agentRef: "daily@2",
+      attempts: 1,
+      createdAt: run.createdAt,
+      updatedAt: run.createdAt,
+      sessionId: "work",
+    };
+    if (name === "ai.team.get")
+      return receipt({
+        runId: 99,
+        promptTokens: 5,
+        completionTokens: 4,
+        durationMs: 22,
+        status: "failed",
+        items: [],
+      });
+    if (name === "ai.job.list") return receipt({ items: [job] });
+    if (name === "ai.job.get")
+      return receipt({ ...job, question: "Review the open work." });
+    return receipt({ jobId: 18, status, revision });
+  });
+  show("/ai", true);
+  await user.click(
+    await screen.findByRole("button", { name: "Background jobs" }),
+  );
+  await user.click(await screen.findByRole("button", { name: /Daily checks/ }));
+  expect(await screen.findByText("Review the open work.")).toBeVisible();
+  await user.click(await screen.findByRole("button", { name: "Retry job" }));
+  await user.click(await screen.findByRole("button", { name: "Cancel job" }));
+  expect(status).toBe("queued");
+  await user.click(screen.getByRole("button", { name: "Confirm" }));
+  await screen.findByText("Cancelled");
+  expect(
+    api.invoke.mock.calls
+      .filter(([name]) => ["ai.job.cancel", "ai.job.retry"].includes(name))
+      .map(([name, req]) => [name, req.input]),
+  ).toEqual([
+    ["ai.job.retry", { jobId: 18, revision: 2 }],
+    ["ai.job.cancel", { jobId: 18, revision: 3 }],
+  ]);
+  await user.click(screen.getByRole("button", { name: "Open conversation" }));
+  expect(screen.getByTestId("session-url").textContent).toBe("?session=work");
+});
+
+it("loads older team results on demand and hides unavailable names and internal references", async () => {
+  const user = userEvent.setup();
+  api.runs.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...run,
+        agent: "lead",
+        collaboration: "dynamic",
+        question: "Compare",
+        answer: "No evidence yet",
+        status: "completed",
+        invocations: [],
+      },
+      {
+        ...run,
+        id: 12,
+        status: "completed",
+        answer: "Solo result",
+        invocations: [],
+      },
+    ],
+  });
+  api.invoke.mockImplementation(async (name) => {
+    if (name !== "ai.team.get") throw Error(name);
+    return receipt({
+      runId: 9,
+      status: "completed",
+      promptTokens: 10,
+      completionTokens: 4,
+      durationMs: 120,
+      items: [
+        {
+          id: 4,
+          agentRef: "internal-reviewer@3",
+          name: "",
+          model: "model-X",
+          promptTokens: 0,
+          completionTokens: 0,
+          durationMs: 25,
+          toolCalls: 0,
+          createdAt: run.createdAt,
+          status: "failed",
+          canCancel: false,
+          dependsOn: ["internal-source@2"],
+          errorCode: "dependency_failed",
+        },
+      ],
+    });
+  });
+  show("/ai?session=reports");
+  expect(await screen.findByText("Solo result")).toBeVisible();
+  expect(api.invoke).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Team progress" }));
+  expect(await screen.findByText("Agent name unavailable")).toBeVisible();
+  expect(
+    screen.getByText(/A required task did not finish successfully/),
+  ).toBeVisible();
+  expect(document.body.textContent).not.toContain("internal-reviewer");
+  expect(document.body.textContent).not.toContain("internal-source");
+  expect(api.invoke).toHaveBeenCalledOnce();
+  expect(api.invoke).toHaveBeenCalledWith(
+    "ai.team.get",
+    { input: { runId: 9 }, version: "1.0.0" },
+    { signal: expect.any(AbortSignal) },
+  );
 });

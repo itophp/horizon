@@ -50,6 +50,22 @@ func hash(raw string) string { sum := sha256.Sum256([]byte(raw)); return hex.Enc
 func (s *Service) Create(ctx context.Context, in *CreatePayload) (out *MCPTokenCreated, err error) {
 	return s.issue(ctx, in, 0, in.Password)
 }
+
+// Each grant must identify an exact version in the owner's current automation
+// catalog. Reject the entire request if even one reference is unavailable.
+func validateGrants(refs []string, definitions []contracts.Definition) error {
+	available := make(map[string]bool, len(definitions))
+	for _, d := range definitions {
+		available[d.Key()] = true
+	}
+	for _, ref := range refs {
+		if !available[ref] {
+			return problem("forbidden")
+		}
+	}
+	return nil
+}
+
 func (s *Service) issue(ctx context.Context, in *CreatePayload, rotateID int64, password string) (out *MCPTokenCreated, err error) {
 	defer mapped(&err)
 	p, err := identity.Current(ctx)
@@ -62,8 +78,18 @@ func (s *Service) issue(ctx context.Context, in *CreatePayload, rotateID int64, 
 	if err = s.identity.VerifyCurrentPassword(ctx, p, password); err != nil {
 		return nil, err
 	}
-	if _, err = s.identity.PrincipalForBoundTask(ctx, p.TenantID, p.Account.ID, p.IdentityBindingID); err != nil {
+	bound, err := s.identity.PrincipalForBoundTask(ctx, p.TenantID, p.Account.ID, p.IdentityBindingID)
+	if err != nil {
 		return nil, problem("forbidden")
+	}
+	if rotateID == 0 && in.AllowedCapabilities != nil {
+		definitions, err := s.grantableDefinitions(identity.WithPrincipal(ctx, bound))
+		if err != nil {
+			return nil, err
+		}
+		if err := validateGrants(in.AllowedCapabilities, definitions); err != nil {
+			return nil, err
+		}
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -91,7 +117,7 @@ func (s *Service) issue(ctx context.Context, in *CreatePayload, rotateID int64, 
 		if e != nil {
 			return nil, e
 		}
-		in = &CreatePayload{Name: old.Name, Days: 30}
+		in = &CreatePayload{Name: old.Name, Days: 30, AllowedCapabilities: old.AllowedCapabilities}
 
 		expiry = old.ExpiresAt
 		if _, e = q.MCPRevokeToken(ctx, dbgen.MCPRevokeTokenParams{TenantID: p.TenantID, AccountID: p.Account.ID, ID: rotateID, IdentityBindingID: p.IdentityBindingID}); e != nil {
@@ -106,11 +132,18 @@ func (s *Service) issue(ctx context.Context, in *CreatePayload, rotateID int64, 
 	if _, err = rand.Read(raw[:]); err != nil {
 		return nil, err
 	}
-	secret := "bmcp_" + hex.EncodeToString(raw[:])
+	// Older servers must reject scoped credentials rather than authenticating
+	// them with the full personal catalog during a rolling upgrade.
+	prefix := "bmcp_"
+	if in.AllowedCapabilities != nil {
+		prefix = "amcp_"
+	}
+	secret := prefix + hex.EncodeToString(raw[:])
 
 	row, err := q.MCPCreateToken(ctx, dbgen.MCPCreateTokenParams{
 		TenantID: p.TenantID, AccountID: p.Account.ID, IdentityBindingID: p.IdentityBindingID,
 		Name: in.Name, TokenHash: hash(secret), TokenPrefix: secret[:13], PreservedExpiry: expiry, ValidDays: int32(in.Days),
+		AllowedCapabilities: in.AllowedCapabilities,
 	})
 	if err != nil {
 		return nil, err
@@ -118,7 +151,10 @@ func (s *Service) issue(ctx context.Context, in *CreatePayload, rotateID int64, 
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return &MCPTokenCreated{Secret: secret, Token: &MCPToken{ID: row.ID, Name: row.Name, Prefix: row.TokenPrefix, CreatedAt: governance.Time(row.CreatedAt), ExpiresAt: governance.Time(row.ExpiresAt)}}, nil
+	return &MCPTokenCreated{Secret: secret, Token: &MCPToken{
+		ID: row.ID, Name: row.Name, Prefix: row.TokenPrefix, AllowedCapabilities: row.AllowedCapabilities,
+		CreatedAt: governance.Time(row.CreatedAt), ExpiresAt: governance.Time(row.ExpiresAt),
+	}}, nil
 }
 func (s *Service) List(ctx context.Context, _ *ListPayload) (out []*MCPToken, err error) {
 	defer mapped(&err)
@@ -137,7 +173,11 @@ func (s *Service) List(ctx context.Context, _ *ListPayload) (out []*MCPToken, er
 	out = []*MCPToken{}
 	for _, r := range rows {
 
-		out = append(out, &MCPToken{ID: r.ID, Name: r.Name, Prefix: r.TokenPrefix, CreatedAt: governance.Time(r.CreatedAt), ExpiresAt: governance.Time(r.ExpiresAt), RevokedAt: governance.Time(r.RevokedAt), LastUsedAt: governance.Time(r.LastUsedAt), RevokedBy: r.RevokedBy})
+		out = append(out, &MCPToken{
+			ID: r.ID, Name: r.Name, Prefix: r.TokenPrefix, AllowedCapabilities: r.AllowedCapabilities,
+			CreatedAt: governance.Time(r.CreatedAt), ExpiresAt: governance.Time(r.ExpiresAt),
+			RevokedAt: governance.Time(r.RevokedAt), LastUsedAt: governance.Time(r.LastUsedAt), RevokedBy: r.RevokedBy,
+		})
 	}
 	return out, nil
 }

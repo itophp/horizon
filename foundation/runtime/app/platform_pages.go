@@ -46,7 +46,7 @@ func platformColumn(name, label, display string) viewProps {
 }
 
 func agentCollaborationApplication() ar.ApplicationV2 {
-	return agentCollaborationVersion("1.0.5")
+	return agentCollaborationVersion("1.0.6")
 }
 
 func legacyAgentCollaborationApplication() ar.ApplicationV2 {
@@ -83,11 +83,14 @@ func agentCollaborationVersion(version string) ar.ApplicationV2 {
 	auditPanel.Layout.Data = []ar.DataSpec{{ID: audits, Provider: "audits", EnabledWhen: &auditActive, NonBlocking: true}}
 	remoteContent := []ar.Node{tokensPanel, auditPanel}
 	pageContent := []ar.Node{componentNode("webmcp", "webmcp-panel", "", nil)}
+	scoped := version == "1.0.6"
 	if version != "1.0.0" {
-		remoteContent = append([]ar.Node{mcpCredentialPanelVersion(tokens, &remoteActive, version == "1.0.1", version != "1.0.1" && version != "1.0.2")}, remoteMcpClientContent(version != "1.0.1" && version != "1.0.2")...)
+		tenantContext := version != "1.0.1" && version != "1.0.2"
+		remoteContent = append([]ar.Node{mcpCredentialPanelVersion(tokens, &remoteActive, version == "1.0.1", tenantContext, scoped)}, remoteMcpClientContent(tenantContext, scoped)...)
 		remoteContent = append(remoteContent, auditPanel)
 		pageContent = webMcpContent(version == "1.0.1")
 	}
+	skillsContent := webSkillsContent()
 	tabs := platformTabs("agent-collaboration-tabs", viewProps{
 		"param": "tab", "sessionKey": "baseline.mcp.tab", "labelKey": "mcp:hub.tabsLabel",
 		"tabs": []viewProps{
@@ -97,10 +100,23 @@ func agentCollaborationVersion(version string) ar.ApplicationV2 {
 		},
 	}, platformTab("remote", remoteContent...),
 		platformTab("page", pageContent...),
-		platformTab("skills", webSkillsContent()...))
+		platformTab("skills", skillsContent...))
 	providers := []ar.Provider{
 		{ID: tokens, Capability: ar.Ref("mcp.token.list"), KeyField: "id", Pagination: "none"},
 		{ID: "audits", Capability: ar.Ref("mcp.audit.list"), KeyField: "id", Pagination: "none"},
+	}
+	if scoped {
+		providers = append(providers, mcpCredentialOptionsProvider())
+		// Mutually exclusive tab panels and dialog wrappers stay flush.
+		componentOf(tabs).Content.Props.Gap = "0"
+		for _, cards := range [][]ar.Node{remoteContent, pageContent, skillsContent} {
+			for _, node := range cards {
+				card := componentOf(node)
+				if card.Kind == "card" && card.Content != nil && len(card.Content.Children) > 1 && card.Content.Props.Gap == "" {
+					card.Content.Props.Gap = "12px"
+				}
+			}
+		}
 	}
 	if version == "1.0.4" {
 		outboundAllowed := permits(connectionCapability + "list")
@@ -111,7 +127,11 @@ func agentCollaborationVersion(version string) ar.ApplicationV2 {
 		componentOf(tabs).Content.Children = append(componentOf(tabs).Content.Children, tab)
 		providers = append(providers, outboundProviders()...)
 	}
-	return platformPageVersion("agent-collaboration", "/mcp", "mcp:hub.title", "mcp:hub.subtitle", version, providers, tabs)
+	app := platformPageVersion("agent-collaboration", "/mcp", "mcp:hub.title", "mcp:hub.subtitle", version, providers, tabs)
+	if scoped {
+		app.Protocol.Pages[0].LayoutVersion = ar.CurrentLayoutVersion
+	}
+	return app
 }
 
 func webSkillsContent() []ar.Node {
@@ -195,7 +215,7 @@ func systemSettingsApplication(version string) ar.ApplicationV2 {
 		{"id": "fields", "labelKey": "governance:fieldsTab", "icon": "tree", "permission": "dictionary.list.read"},
 	}}, platformTab("config", workspaceSettingsContent(configActive, version)), platformTab("fields", workspaceDictionaryContent(fieldsActive)))
 	providers := append(workspaceSettingsProviders(), workspaceDictionaryProviders()...)
-	if version == "1.0.6" || version == "1.0.7" {
+	if version == "1.0.6" || version == "1.0.7" || version == "1.0.8" {
 		menusPermission := permits("navigation.menu.read")
 		menusActive := operation("and", menusPermission, operation("or", same("query.tab", "menus"), operation("not", configPermission)))
 		tabs = platformTabs("settings-tabs", viewProps{"param": "tab", "hideSingleTab": true, "tabs": []viewProps{
@@ -204,7 +224,7 @@ func systemSettingsApplication(version string) ar.ApplicationV2 {
 			{"id": "menus", "labelKey": "governance:menusTab", "icon": "list", "permission": "navigation.menu.read"},
 		}}, platformTab("config", workspaceSettingsContent(configActive, version)),
 			platformTab("fields", workspaceDictionaryContent(fieldsActive)),
-			platformTab("menus", workspaceMenuContent(menusActive)))
+			platformTab("menus", workspaceMenuContent(menusActive, version)))
 		providers = append(providers, workspaceMenuProviders(version)...)
 	}
 	application := platformPageVersion("system-settings", "/settings", "governance:settings", "governance:settingsHint", version,

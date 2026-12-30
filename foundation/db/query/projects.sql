@@ -147,8 +147,19 @@ SELECT EXISTS (
   SELECT 1 FROM project_members m WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.project_id=sqlc.arg(project_id) AND m.account_id=sqlc.arg(account_id)
 ) AS member;
 
--- name: ProjectOwnerGet :one
-SELECT owner_id, status FROM projects WHERE tenant_id=sqlc.arg(tenant_id) AND id=sqlc.arg(id);
+-- name: ProjectLockMembership :one
+-- Serialize ownership and membership changes before checking dependent rows.
+SELECT p.owner_id, p.status FROM projects p
+WHERE p.tenant_id=sqlc.arg(tenant_id) AND p.id=sqlc.arg(id)
+ AND EXISTS (SELECT 1 FROM project_members m WHERE m.tenant_id=p.tenant_id
+   AND m.project_id=p.id AND m.account_id=sqlc.arg(actor_id))
+FOR NO KEY UPDATE OF p;
+
+-- name: ProjectMemberOwnsPlan :one
+SELECT EXISTS (
+  SELECT 1 FROM project_plans WHERE tenant_id=sqlc.arg(tenant_id)
+    AND project_id=sqlc.arg(project_id) AND owner_id=sqlc.arg(account_id)
+) AS owns_plan;
 
 -- name: ProjectMemberCount :one
 SELECT count(*) FROM project_members WHERE tenant_id=sqlc.arg(tenant_id) AND project_id=sqlc.arg(project_id);
@@ -283,32 +294,6 @@ LEFT JOIN account_profile_directory s ON s.tenant_id=t.tenant_id AND s.id=t.assi
 WHERE t.tenant_id=sqlc.arg(tenant_id) AND t.id=sqlc.arg(id)
  AND EXISTS (SELECT 1 FROM project_members m WHERE m.tenant_id=t.tenant_id AND m.project_id=t.project_id AND m.account_id=sqlc.arg(account_id));
 
--- name: ProjectTaskCreate :one
-INSERT INTO project_tasks(tenant_id,project_id,plan_id,title,description,priority,assignee_id,due_date,created_by)
-SELECT sqlc.arg(tenant_id),sqlc.arg(project_id),sqlc.arg(plan_id),sqlc.arg(title),sqlc.arg(description),
-       sqlc.arg(priority),sqlc.arg(assignee_id),sqlc.arg(due_date),sqlc.arg(created_by)
-WHERE EXISTS (
-  SELECT 1 FROM project_members m JOIN projects p ON p.tenant_id=m.tenant_id AND p.id=m.project_id
-  WHERE m.tenant_id=sqlc.arg(tenant_id) AND m.project_id=sqlc.arg(project_id)
-    AND m.account_id=sqlc.arg(created_by) AND p.status<>'archived')
- AND (sqlc.arg(plan_id)::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_plans pl WHERE pl.tenant_id=sqlc.arg(tenant_id) AND pl.id=sqlc.arg(plan_id) AND pl.project_id=sqlc.arg(project_id)))
- AND (sqlc.arg(assignee_id)::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_members a WHERE a.tenant_id=sqlc.arg(tenant_id) AND a.project_id=sqlc.arg(project_id) AND a.account_id=sqlc.arg(assignee_id)))
-RETURNING id;
-
--- name: ProjectTaskUpdate :execrows
-UPDATE project_tasks t SET plan_id=sqlc.arg(plan_id), title=sqlc.arg(title), description=sqlc.arg(description),
- priority=sqlc.arg(priority), assignee_id=sqlc.arg(assignee_id), due_date=sqlc.arg(due_date), updated_at=now()
-WHERE t.tenant_id=sqlc.arg(tenant_id) AND t.id=sqlc.arg(id)
- AND EXISTS (SELECT 1 FROM project_members m JOIN projects p ON p.tenant_id=m.tenant_id AND p.id=m.project_id
-   WHERE m.tenant_id=t.tenant_id AND m.project_id=t.project_id
-     AND m.account_id=sqlc.arg(actor_id) AND p.status<>'archived')
- AND (sqlc.arg(plan_id)::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_plans pl WHERE pl.tenant_id=t.tenant_id AND pl.id=sqlc.arg(plan_id) AND pl.project_id=t.project_id))
- AND (sqlc.arg(assignee_id)::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_members a WHERE a.tenant_id=t.tenant_id AND a.project_id=t.project_id AND a.account_id=sqlc.arg(assignee_id)));
-
 -- name: ProjectTaskStatusChange :execrows
 UPDATE project_tasks t
 SET status=sqlc.arg(to_status),
@@ -319,21 +304,6 @@ WHERE t.tenant_id=sqlc.arg(tenant_id) AND t.id=sqlc.arg(id)
  AND EXISTS (SELECT 1 FROM project_members m JOIN projects p ON p.tenant_id=m.tenant_id AND p.id=m.project_id
    WHERE m.tenant_id=t.tenant_id AND m.project_id=t.project_id
      AND m.account_id=sqlc.arg(actor_id) AND p.status<>'archived');
-
--- name: ProjectTaskAssign :execrows
-UPDATE project_tasks t SET assignee_id=sqlc.arg(assignee_id), updated_at=now()
-WHERE t.tenant_id=sqlc.arg(tenant_id) AND t.id=sqlc.arg(id)
- AND EXISTS (SELECT 1 FROM project_members m JOIN projects p ON p.tenant_id=m.tenant_id AND p.id=m.project_id
-   WHERE m.tenant_id=t.tenant_id AND m.project_id=t.project_id
-     AND m.account_id=sqlc.arg(actor_id) AND p.status<>'archived')
- AND EXISTS (SELECT 1 FROM project_members a
-   WHERE a.tenant_id=t.tenant_id AND a.project_id=t.project_id AND a.account_id=sqlc.arg(assignee_id));
-
--- name: ProjectTaskBriefUpsert :one
-INSERT INTO project_task_briefs(tenant_id,task_id,run_id,summary,model)
-VALUES(sqlc.arg(tenant_id),sqlc.arg(task_id),sqlc.arg(run_id),sqlc.arg(summary),sqlc.arg(model))
-ON CONFLICT (tenant_id,task_id) DO UPDATE SET run_id=EXCLUDED.run_id, summary=EXCLUDED.summary, model=EXCLUDED.model, created_at=now()
-RETURNING id;
 
 -- name: ProjectTaskBriefGet :one
 SELECT id, task_id, run_id, summary, model, created_at FROM project_task_briefs

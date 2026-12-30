@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ProtocolRuntimeContext } from "@/features/application-runtime/protocol/protocol-page";
+import { ProtocolRuntimeContext } from "@/features/application-runtime/protocol/runtime-context";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sparkles } from "lucide-react";

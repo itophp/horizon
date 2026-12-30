@@ -10,7 +10,7 @@ import {
   type ComponentRendererProps,
 } from "@/features/application-runtime/protocol/component-registry";
 import { runtimeAllows } from "@/features/application-runtime/protocol/permission";
-import { useProtocolRuntime } from "@/features/application-runtime/protocol/protocol-page";
+import { useProtocolRuntime } from "@/features/application-runtime/protocol/runtime-context";
 
 const sections = [
   { title: "", pages: ["approval.available"] },

@@ -260,3 +260,34 @@ func TestSettingApplicationOwnership(t *testing.T) {
 		})
 	}
 }
+
+func TestAuthenticatedProviderIsLimitedToManagedTransientReads(t *testing.T) {
+	manifest := declaredManifest(Manifest{Extensions: []string{"capability"}, Managed: true, Installation: "builtin:widget"})
+	entry := readOnlyEntry("widget.options", "")
+	entry.Definition.Authorization = contracts.AuthorizationAuthenticated
+	entry.Definition.Tags = []string{contracts.AuthenticatedProviderTag}
+	entry.Definition.TransientResult = true
+	check := func(m Manifest, e registry.Entry) error {
+		return New(declPlugin{manifest: m, entries: []registry.Entry{e}}).Register(t.Context())
+	}
+	if err := check(manifest, entry); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		want   string
+		change func(*Manifest, *contracts.Definition)
+	}{
+		{"invalid authenticated provider permission:", func(m *Manifest, d *contracts.Definition) { m.Managed = false }},
+		{"invalid authenticated provider permission:", func(m *Manifest, d *contracts.Definition) { d.TransientResult = false }},
+		{"missing authorization", func(m *Manifest, d *contracts.Definition) { d.Tags = nil; d.Authorization = "" }},
+		{"missing authorization", func(m *Manifest, d *contracts.Definition) { d.Authorization = "" }},
+		{"authenticated requires", func(m *Manifest, d *contracts.Definition) { d.Permission = "widget:read" }},
+	} {
+		m, e := manifest, entry
+		tc.change(&m, &e.Definition)
+		if err := check(m, e); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("invalid provider permission: want %q, got %v", tc.want, err)
+		}
+	}
+}

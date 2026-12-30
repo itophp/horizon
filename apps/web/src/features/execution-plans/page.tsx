@@ -1,3 +1,7 @@
+import {
+  useWorkspaceActive,
+  useWorkspaceDraft,
+} from "@/features/application-runtime/workspace";
 import { PageHeading } from "@/components/shared/page-heading";
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
@@ -12,7 +16,7 @@ import {
   ErrorBanner,
   Loading,
   SuccessNotice,
-} from "@/features/identity/shared";
+} from "@/components/shared/feedback";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -47,6 +51,7 @@ export function CapabilityPlansPage() {
   const session = useSession();
   const { name } = useParams();
   const [params] = useSearchParams();
+  const active = useWorkspaceActive();
   const allowed = session.permissions.includes("execution.plan.list");
   const definitions = useQuery({
     queryKey: [
@@ -58,7 +63,7 @@ export function CapabilityPlansPage() {
       "plan-definitions",
     ],
     queryFn: () => capabilityDefinitions(),
-    enabled: allowed,
+    enabled: allowed && active,
     retry: false,
   });
   if (!allowed) return <p role="status">{t("plans.forbidden")}</p>;
@@ -97,6 +102,7 @@ function PlanWorkspace({ contract }: { contract: CapabilityContract }) {
     binding: Binding;
     rollback: boolean;
   }>();
+  useWorkspaceDraft(!!draft || !!change);
   const [notice, setNotice] = useState("");
   const can = (action: string) =>
     Object.hasOwn(planActionCapabilities, action) &&

@@ -6,7 +6,7 @@ import {
   capabilityDecide,
 } from "@/api/generated/baseline";
 import { ApiError } from "@/api/client/request";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { ApprovalCard, useAiKey } from "@/features/ai/shared";
 import type { AIRun } from "@/api/generated/models";
 import {

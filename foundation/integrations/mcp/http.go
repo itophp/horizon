@@ -49,7 +49,8 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 			}
 		}
 		raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok || len(raw) != 69 || !strings.HasPrefix(raw, "bmcp_") || s.pool == nil {
+		scoped := strings.HasPrefix(raw, "amcp_")
+		if !ok || len(r.Header.Values("Authorization")) != 1 || len(raw) != 69 || (!scoped && !strings.HasPrefix(raw, "bmcp_")) || s.pool == nil {
 			http.Error(w, "unauthenticated", 401)
 			return
 		}
@@ -57,7 +58,7 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 		defer cancel()
 		q := dbgen.New(s.pool)
 		row, err := q.MCPAuthenticateToken(ctx, hash(raw))
-		if err != nil || subtle.ConstantTimeCompare([]byte(row.TokenHash), []byte(hash(raw))) != 1 {
+		if err != nil || scoped != (row.AllowedCapabilities != nil) || subtle.ConstantTimeCompare([]byte(row.TokenHash), []byte(hash(raw))) != 1 {
 			http.Error(w, "unauthenticated", 401)
 			return
 		}
@@ -75,10 +76,24 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 			return
 		}
 		principalCtx := identity.WithPrincipal(ctx, p)
-		definitions, err := s.gateway.AgentDefinitions(principalCtx)
+		app := r.Header.Get("X-Horizon-App") == "1"
+		var definitions []contracts.Definition
+		var defaults map[string]string
+		if app {
+			definitions, defaults, err = s.gateway.AgentVersions(gateway.WithRemoteMCP(principalCtx))
+		} else {
+			definitions, err = s.gateway.AgentDefinitions(principalCtx)
+		}
 		if err != nil {
 			http.Error(w, "unavailable", 503)
 			return
+		}
+		definitions = restrictCatalog(definitions, row.AllowedCapabilities)
+		var refs []string
+		for _, d := range definitions {
+			if !credentialTool(d.Name) {
+				refs = append(refs, d.Key())
+			}
 		}
 		if err = q.MCPTouchToken(ctx, row.ID); err != nil {
 			http.Error(w, "unavailable", 503)
@@ -87,12 +102,7 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 		server := sdk.NewServer(&sdk.Implementation{Name: "baseline-business", Version: "1.0.0"}, &sdk.ServerOptions{Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{ListChanged: false}}})
 		for _, definition := range definitions {
 			d := definition
-			description := d.Description
-			if d.Idempotency.Required {
-				description += " For safe retries, set a stable _meta.idempotencyKey for the same operation."
-			}
-			server.AddTool(&sdk.Tool{Name: d.ToolName(), Description: description, InputSchema: d.Input.ModelInput(),
-				Annotations: &sdk.ToolAnnotations{ReadOnlyHint: d.ReadOnly}}, func(callctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+			server.AddTool(remoteTool(d, app, defaults[d.Name]), func(callctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 				started := time.Now()
 				input := contracts.Input{}
 				var err error
@@ -111,7 +121,12 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 						} else {
 							digest := sha256.Sum256([]byte(supplied))
 							key = fmt.Sprintf("mcp:%d:%s:%x", p.Account.ID, p.IdentityBindingID, digest)
+							if scoped {
+								key = fmt.Sprintf("app:%d:%x", row.ID, digest)
+							}
 						}
+					} else if app {
+						err = contracts.Invalid("required", "_meta.idempotencyKey", "")
 					} else {
 						var raw [16]byte
 						_, err = rand.Read(raw[:])
@@ -120,6 +135,12 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 				}
 				var result *contracts.Result
 				if err == nil {
+					if scoped {
+						callctx = gateway.WithRemoteTargets(callctx, refs)
+					}
+					if app && (d.Name == "mcp.invocation.get" || d.Name == "mcp.invocation.list") {
+						callctx = withInvocationAccess(callctx, row.ID, refs)
+					}
 					result, err = s.gateway.Invoke(identity.WithPrincipal(callctx, p), gateway.Request{Name: d.Name, Version: d.Version, Input: input, IdempotencyKey: key, Origin: contracts.OriginAgent})
 				}
 				code := "ok"
@@ -136,7 +157,11 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 					}
 				}
 				auditCtx, cancel := context.WithTimeout(context.WithoutCancel(callctx), 2*time.Second)
-				auditErr := q.MCPInsertAudit(auditCtx, dbgen.MCPInsertAuditParams{TenantID: row.TenantID, AccountID: row.AccountID, TokenID: row.ID, Tool: d.ToolName(), ResultCode: code, DurationMs: time.Since(started).Milliseconds(), RequestID: w.Header().Get("X-Request-ID")})
+				var invocationID string
+				if result != nil {
+					invocationID = result.InvocationID
+				}
+				auditErr := q.MCPInsertAudit(auditCtx, dbgen.MCPInsertAuditParams{TenantID: row.TenantID, AccountID: row.AccountID, TokenID: row.ID, InvocationID: invocationID, Tool: d.ToolName(), ResultCode: code, DurationMs: time.Since(started).Milliseconds(), RequestID: w.Header().Get("X-Request-ID")})
 				cancel()
 				if auditErr != nil {
 					return nil, errors.New("audit_unavailable")
@@ -153,8 +178,13 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 					return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: code}}}, nil
 				}
 				data, err := json.Marshal(result)
-				if err != nil || len(data) > 512*1024 {
-					return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: "result_too_large"}}}, nil
+				if err != nil {
+					return nil, errors.New("operation_failed")
+				}
+				if len(data) > 512*1024 {
+					receipt := contracts.Result{InvocationID: result.InvocationID, TraceID: result.TraceID, Status: result.Status,
+						Replayed: result.Replayed, ApprovalID: result.ApprovalID, ErrorCode: "result_too_large"}
+					return &sdk.CallToolResult{IsError: true, StructuredContent: receipt, Content: []sdk.Content{&sdk.TextContent{Text: "result_too_large"}}}, nil
 				}
 				return &sdk.CallToolResult{StructuredContent: result, Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}, nil
 			})

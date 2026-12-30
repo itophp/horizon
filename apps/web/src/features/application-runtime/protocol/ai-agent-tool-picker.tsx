@@ -32,7 +32,7 @@ const scopes = {
 } as const;
 export type ToolScope = keyof typeof scopes;
 type Option = NonNullable<AiConfigReadOutput["agentToolOptions"]>[number];
-const toolRef = (option: Option) => option.name + "@" + option.version;
+export const toolRef = (option: Option) => option.name + "@" + option.version;
 
 async function readOptions(
   toolSearch: NonNullable<AiConfigReadInput["toolSearch"]>,
@@ -43,6 +43,23 @@ async function readOptions(
     { toolSearch },
     signal,
   )) as AiConfigReadOutput;
+}
+
+// Both the capability picker and the team write controls use the same
+// permission-scoped catalog, including the server's read/write classification.
+export function useAgentToolCatalog(enabled: boolean) {
+  const session = useSession();
+  const key = useAiKey(
+    "agent-tools",
+    session.actingOrganizationId ?? 0,
+    session.authorizationVersion ?? "",
+  );
+  const catalog = useQuery({
+    queryKey: [...key, "catalog"],
+    queryFn: ({ signal }) => readOptions({}, signal),
+    enabled,
+  });
+  return { key, catalog };
 }
 
 function toolDefinition(option: Option): PermissionDefinition {
@@ -127,17 +144,7 @@ function AgentToolPicker({
   const id = useId();
   const limitId = id + "-limit";
   const [keyword, setKeyword] = useState("");
-  const session = useSession();
-  const key = useAiKey(
-    "agent-tools",
-    session.actingOrganizationId ?? 0,
-    session.authorizationVersion ?? "",
-  );
-  const catalog = useQuery({
-    queryKey: [...key, "catalog"],
-    queryFn: ({ signal }) => readOptions({}, signal),
-    enabled: !readOnly,
-  });
+  const { key, catalog } = useAgentToolCatalog(!readOnly);
   const choices = catalog.data?.agentToolOptions ?? [];
   const limit = catalog.data?.agentToolLimit;
   const availableRefs = new Set(choices.map(toolRef));

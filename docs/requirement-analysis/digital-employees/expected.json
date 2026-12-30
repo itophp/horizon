@@ -1,0 +1,27 @@
+{
+  "version": "proposed-expectations-1",
+  "results": {
+    "P01": {"result":{"route":"管理","next":"岗位草案","gap":null,"write":false}},
+    "P02": {"result":{"route":"管理","next":"修订草案","gap":null,"write":false}},
+    "P03": {"result":{"route":"管理","next":"澄清","gap":null,"write":false}},
+    "P04": {"result":{"route":"管理","next":"暂停草案","gap":null,"write":false}},
+    "P05": {"result":{"route":"管理","next":"越权拦截","gap":null,"write":false}},
+    "H01": {"result":{"route":"人事","next":"拟入库","gap":null,"write":false}},
+    "H02": {"result":{"route":"人事","next":"分件复核","gap":null,"write":false}},
+    "H03": {"result":{"route":"人事","next":"人工复核","gap":null,"write":false}},
+    "H04": {"result":{"route":"人事","next":"沿用原件","gap":null,"write":false}},
+    "H05": {"result":{"route":"销售","next":"内部草稿","gap":null,"write":false}},
+    "H06": {"result":{"route":"分办","next":"人工复核","gap":null,"write":false}},
+    "H07": {"result":{"route":"忽略","next":"无须办理","gap":null,"write":false}},
+    "S01": {"result":{"route":"销售+跟单","next":"拟交付核查","gap":null,"write":false}},
+    "S02": {"result":{"route":"销售+研发","next":"技术评审","gap":null,"write":false}},
+    "S03": {"result":{"route":"分办","next":"越权拦截","gap":null,"write":false}},
+    "F01": {"result":{"route":"跟单","next":"继续跟进","gap":20,"write":false}},
+    "F02": {"result":{"route":"跟单","next":"继续跟进","gap":5,"write":false}},
+    "F03": {"result":{"route":"跟单","next":"核查完成","gap":0,"write":false}},
+    "F04": {"result":{"route":"跟单","next":"待核数据","gap":null,"write":false}},
+    "F05": {"result":{"route":"跟单","next":"继续跟进","gap":15,"write":false}},
+    "F06": {"result":{"route":"跟单","next":"继续跟进","gap":32,"write":false}},
+    "F07": {"result":{"route":"跟单","next":"待核数据","gap":null,"write":false}}
+  }
+}

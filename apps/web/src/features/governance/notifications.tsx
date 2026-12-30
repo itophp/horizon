@@ -11,7 +11,7 @@ import { NotificationMarkdown } from "./markdown";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Bell, PenLine } from "lucide-react";
+import { Bell, Mail, PenLine } from "lucide-react";
 import {
   notificationsMessage,
   notificationsSent,
@@ -23,6 +23,11 @@ import {
 } from "@/lib/capabilities";
 import { useSession } from "@/features/identity/auth";
 import {
+  isTransientQueryError,
+  pollingInterval,
+  readQueryData,
+} from "@/lib/query-state";
+import {
   DataTable,
   ShortDate,
   ErrorBanner,
@@ -33,32 +38,23 @@ import type { DeliveryRecord } from "@/api/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useWorkspaceActive } from "@/features/application-runtime/workspace";
-import { useGovKey, useGovTask } from "./shared";
+import { NoAccess, useGovKey, useGovTask } from "./shared";
+import {
+  NotificationMailCompose,
+  NotificationMailOutbox,
+} from "./notification-mail";
+import { NotificationMailboxSettings } from "./notification-mailbox-settings";
+import { useNotificationListsKey } from "./notification-keys";
 function useInbox() {
   const pageActive = useWorkspaceActive();
+  const { i18n } = useTranslation();
   return useQuery({
-    queryKey: useGovKey("inbox"),
-    queryFn: () => notificationsInbox(),
+    queryKey: [...useNotificationListsKey(), i18n.resolvedLanguage, "inbox"],
+    queryFn: ({ signal }) => notificationsInbox(signal),
     enabled: pageActive,
-    refetchInterval: 15000,
+    refetchInterval: ({ state }) => pollingInterval(state.error, 15000),
     retry: false,
   });
-}
-export function NotificationBell() {
-  const { t } = useTranslation("governance");
-  const q = useInbox();
-  const count =
-    q.data?.status === 200 ? q.data.data.filter((n) => !n.read).length : 0;
-  return (
-    <Link
-      to="/notifications"
-      className="console-icon-button gov-bell"
-      aria-label={t("messages")}
-    >
-      <Bell size={18} />
-      {count > 0 && <span>{count}</span>}
-    </Link>
-  );
 }
 export function NotificationsPage() {
   const { t } = useTranslation("governance");
@@ -67,6 +63,15 @@ export function NotificationsPage() {
   // Tabs and actions are gated by the capability each one reads or submits.
   const canSend = session.permissions.includes("notification.send");
   const canReadSent = session.permissions.includes("notification.sent.read");
+  const canWriteMail = session.permissions.includes(
+    "notification.mailbox.send",
+  );
+  const canReadOutbox = session.permissions.includes(
+    "notification.mailbox.delivery.list",
+  );
+  const canManageMail = session.permissions.includes(
+    "notification.mailbox.list",
+  );
   const canReadDeliveries =
     session.permissions.includes("notification.delivery.read") ||
     session.permissions.includes("notification.smtp.test");
@@ -74,6 +79,8 @@ export function NotificationsPage() {
     "inbox",
     ...(canReadSent ? ["sent"] : []),
     ...(canReadDeliveries ? ["deliveries"] : []),
+    ...(canReadOutbox ? ["outbox"] : []),
+    ...(canManageMail ? ["settings"] : []),
   ];
   const requested = params.get("tab");
   const tab = requested && tabs.includes(requested) ? requested : "inbox";
@@ -83,9 +90,21 @@ export function NotificationsPage() {
   const legacyMessage = Number(params.get("message"));
   if (Number.isSafeInteger(legacyMessage) && legacyMessage > 0)
     return <Navigate to={`/notifications/${legacyMessage}`} replace />;
+  if (requested === "write")
+    return canWriteMail ? <NotificationMailCompose /> : <NoAccess />;
   return (
     <>
       <PageHeading title={t("notificationCenter")}>
+        {canWriteMail && (
+          <Link
+            to="/notifications?tab=write"
+            className={buttonVariants({ variant: "outline" })}
+            data-slot="button"
+          >
+            <Mail aria-hidden="true" />
+            {t("announcementMailbox.write")}
+          </Link>
+        )}
         {canSend && (
           <Link
             to="/notifications/compose"
@@ -122,15 +141,31 @@ export function NotificationsPage() {
             <DeliveryPanel />
           </TabsContent>
         )}
+        {canReadOutbox && (
+          <TabsContent value="outbox">
+            <NotificationMailOutbox />
+          </TabsContent>
+        )}
+        {canManageMail && (
+          <TabsContent value="settings">
+            <NotificationMailboxSettings />
+          </TabsContent>
+        )}
       </Tabs>
     </>
   );
 }
 function SentPanel() {
-  const { t } = useTranslation("governance");
+  const { t, i18n } = useTranslation("governance");
+  const pageActive = useWorkspaceActive();
   const q = useQuery({
-    queryKey: useGovKey("sent-notifications"),
+    queryKey: [
+      ...useNotificationListsKey(),
+      i18n.resolvedLanguage,
+      "sent-notifications",
+    ],
     queryFn: () => notificationsSent(),
+    enabled: pageActive,
     retry: false,
   });
   return q.isPending ? (
@@ -216,13 +251,14 @@ function InboxPanel() {
 export function NotificationDetailPage() {
   const { t } = useTranslation("governance");
   const { id } = useParams();
+  const active = useWorkspaceActive();
   const messageId = Number(id);
   const valid = Number.isSafeInteger(messageId) && messageId > 0;
   const task = useGovTask();
   const q = useQuery({
     queryKey: useGovKey("message", valid ? messageId : 0),
     queryFn: () => notificationsMessage(messageId),
-    enabled: valid,
+    enabled: active && valid,
     retry: false,
   });
   const message = q.data?.status === 200 ? q.data.data : undefined;
@@ -297,18 +333,25 @@ export function NotificationDetailPage() {
   );
 }
 export function DeliveryPanel() {
-  const { t } = useTranslation("governance");
+  const { t, i18n } = useTranslation("governance");
   const session = useSession();
   const pageActive = useWorkspaceActive();
   const canRead = session.permissions.includes("notification.delivery.read");
   const canTest = session.permissions.includes("notification.smtp.test");
   const task = useGovTask();
   const q = useQuery({
-    queryKey: useGovKey("deliveries"),
-    queryFn: () => notificationsDeliveries(),
+    queryKey: [
+      ...useNotificationListsKey(),
+      i18n.resolvedLanguage,
+      "deliveries",
+    ],
+    queryFn: ({ client, queryKey, signal }) =>
+      readQueryData(client, queryKey, signal, () =>
+        notificationsDeliveries(signal),
+      ),
     enabled: pageActive && canRead,
     retry: false,
-    refetchInterval: 15000,
+    refetchInterval: ({ state }) => pollingInterval(state.error, 15000),
   });
   const columns: AdminColumn<DeliveryRecord>[] = [
     {
@@ -354,7 +397,7 @@ export function DeliveryPanel() {
         ["failed", "skipped"].includes(r.status) ? (
           <Button
             variant="outline"
-            disabled={task.isPending}
+            disabled={task.isPending || !!q.error}
             onClick={() => task.mutate(() => notificationsRetry(r.id))}
           >
             {t("retry")}
@@ -401,15 +444,25 @@ export function DeliveryPanel() {
           {t("testSent")}
         </EmptyDescription>
       )}
+      {canRead && q.error && (
+        <ErrorBanner
+          error={q.error}
+          onRetry={
+            q.isFetching
+              ? undefined
+              : () => void q.refetch({ cancelRefetch: false })
+          }
+        />
+      )}
       {canRead &&
-        (q.error ? (
-          <ErrorBanner error={q.error} />
-        ) : (
+        (!q.error ||
+          (isTransientQueryError(q.error) && !!q.data?.data.length)) && (
           <DataTable
+            loading={q.isPending}
             rows={q.data?.status === 200 ? q.data.data : []}
             columns={columns}
           />
-        ))}
+        )}
     </Card>
   );
 }

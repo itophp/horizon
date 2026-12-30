@@ -145,6 +145,13 @@ func (r *Registrar) Capabilities(entries []registry.Entry) {
 		// A plugin's explicit member declaration also binds its Runtime
 		// provider or action. The executor still enforces data scope.
 		d := &e.Definition
+		// An explicitly declared provider tag is reserved for a managed,
+		// transient, low-risk built-in read. It does not itself grant access.
+		if slices.Contains(d.Tags, contracts.AuthenticatedProviderTag) &&
+			(!r.manifest.Managed || !strings.HasPrefix(r.manifest.Installation, "builtin:") ||
+				!d.ReadOnly || d.Risk != contracts.RiskLow || d.Approval != contracts.ApprovalAuto || !d.TransientResult) {
+			r.failures = append(r.failures, fmt.Errorf("plugin %s invalid authenticated provider permission: %s", r.manifest.ID, d.Key()))
+		}
 		if d.Authorization == contracts.AuthorizationAuthenticated {
 			tag := contracts.AuthenticatedActionTag
 			if d.ReadOnly {

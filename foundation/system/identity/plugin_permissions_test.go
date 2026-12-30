@@ -112,3 +112,17 @@ func TestPluginPermissionCatalogRejectsConflicts(t *testing.T) {
 		t.Fatal("failed configuration published partial policies")
 	}
 }
+
+func TestCatalogUsesNewestGrantableCapabilityVersion(t *testing.T) {
+	older := widgetCapability().Definition
+	older.Version, older.Title = "1.9.0", "old"
+	current := older
+	current.Version, current.Title = "1.10.0", "current"
+	startup := current
+	startup.Version, startup.Permission, startup.Title = "2.0.0", "", "startup"
+	service := New(nil, false)
+	service.BindCapabilityDefinitions([]contracts.Definition{current, older, startup})
+	if d := service.permissionDefinition(current.Name); d == nil || d.Title != current.Title {
+		t.Fatalf("wrong grantable version: %+v", d)
+	}
+}

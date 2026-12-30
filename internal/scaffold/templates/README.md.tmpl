@@ -1,0 +1,23 @@
+# {{.Module}}
+
+This directory contains editable sources. Review the separate deployment and Web patches before installation.
+{{if .Blockers}}
+## Registration is blocked
+{{range .Blockers}}
+- {{.}}
+{{end}}
+{{end}}
+## Fixed contracts
+{{range .Actions}}
+- {{.Ref}} ({{.Kind}}, {{.Entity}}){{if .Reuse}} is provided by the existing owner.{{end}}
+{{end}}
+{{if .Entities}}
+## Data path
+
+Review forward SQL under migrations/, its transactional startup entry, the explicit schema list in sqlc.yaml and the SchemaSources method used by the entity checker. Keep queries in query/. Bind tenant and scope to the authenticated principal in list, detail and conditional writes. A business write and its Outbox record share one transaction. Installation does not run migrations.
+{{end}}
+## Acceptance evidence
+{{range .Checks}}
+- [ ] {{.}}
+{{end}}
+Unauthorized requests, other tenants and inaccessible IDs must return no records and make no changes. For each command check the approved effect exactly once, a stable replay receipt and no event on rollback. Run plugintest.Contract, check-entities, check-capability-coverage and the channel integration tests with an isolated database.

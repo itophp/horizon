@@ -12,6 +12,7 @@ import (
 
 	"horizon/foundation/ai/harness"
 	"horizon/foundation/kernel/capability/gateway"
+	"horizon/foundation/kernel/eventhub"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
@@ -36,12 +37,28 @@ type Worker struct {
 	Core     *governance.Core
 	Gateway  *gateway.Gateway
 	slots    chan struct{}
+	wake     chan struct{}
 }
 
 // NewWorker builds the scheduler. A nil dependency makes Run a no-op so the
 // API stays bootable without a database or model configuration.
 func NewWorker(pool *pgxpool.Pool, launcher *harness.Service, iam *identity.Service) *Worker {
-	return &Worker{Pool: pool, Launcher: launcher, Identity: iam, slots: make(chan struct{}, maxConcurrent)}
+	return &Worker{Pool: pool, Launcher: launcher, Identity: iam, slots: make(chan struct{}, maxConcurrent), wake: make(chan struct{}, 1)}
+}
+
+// Wake uses the committed event only as a hint. The database claim remains
+// authoritative and the periodic sweep still picks up missed notifications.
+func (w *Worker) Wake(_ context.Context, event eventhub.Event) {
+	if event.Type == events["run"] {
+		w.refill()
+	}
+}
+
+func (w *Worker) refill() {
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
 }
 
 // Run schedules due tasks and launches queued runs until the context ends.
@@ -59,13 +76,20 @@ func (w *Worker) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 			w.tick(ctx)
+		case <-w.wake:
+			w.dispatch(ctx)
 		}
 	}
 }
 
 func (w *Worker) tick(ctx context.Context) {
-	w.scheduleDue(ctx)
-	w.dispatch(ctx)
+	for ctx.Err() == nil {
+		more := w.scheduleDue(ctx)
+		w.dispatch(ctx)
+		if !more {
+			return
+		}
+	}
 }
 
 // recoverInterrupted marks runs whose worker died as failed instead of leaving
@@ -77,19 +101,20 @@ func (w *Worker) recoverInterrupted(ctx context.Context) {
 	}
 }
 
-func (w *Worker) scheduleDue(ctx context.Context) {
+func (w *Worker) scheduleDue(ctx context.Context) bool {
 	tx, err := w.Pool.Begin(ctx)
 	if err != nil {
 		slog.Error("automation schedule transaction failed", "error", err)
-		return
+		return false
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := dbgen.New(tx)
 	tasks, err := q.AutomationDueTasks(ctx, workerBatch)
 	if err != nil {
 		slog.Error("automation due task discovery failed", "error", err)
-		return
+		return false
 	}
+	advanced := false
 	for _, task := range tasks {
 		loc, err := time.LoadLocation(task.Timezone)
 		if err != nil {
@@ -126,16 +151,21 @@ func (w *Worker) scheduleDue(ctx context.Context) {
 			slog.Error("automation occurrence insert failed", "task", task.ID, "error", err)
 			continue
 		}
-		if _, err = q.AutomationTaskAdvance(ctx, dbgen.AutomationTaskAdvanceParams{
+		n, err := q.AutomationTaskAdvance(ctx, dbgen.AutomationTaskAdvanceParams{
 			TenantID: task.TenantID, ID: task.ID, NextRunAt: nextRunAt,
 			Enabled: enabled, Expected: task.NextRunAt,
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Error("automation task advance failed", "task", task.ID, "error", err)
+		} else if n > 0 {
+			advanced = true
 		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		slog.Error("automation schedule commit failed", "error", err)
+		return false
 	}
+	return len(tasks) == workerBatch && advanced
 }
 
 func (w *Worker) dispatch(ctx context.Context) {
@@ -154,7 +184,10 @@ func (w *Worker) dispatch(ctx context.Context) {
 	for _, row := range rows {
 		w.slots <- struct{}{}
 		go func(row dbgen.AutomationRunsClaimRow) {
-			defer func() { <-w.slots }()
+			defer func() {
+				<-w.slots
+				w.refill()
+			}()
 			w.execute(ctx, row)
 		}(row)
 	}

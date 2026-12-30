@@ -30,6 +30,8 @@ func SchemaFiles() fs.FS {
 	return f
 }
 
+func (Plugin) SchemaSource() fs.FS { return SchemaFiles() }
+
 type Plugin struct {
 	Core              *governance.Core
 	Approvals         port.Directory

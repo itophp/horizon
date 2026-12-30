@@ -143,7 +143,7 @@ it("renders the generated HR workspace and opens a scoped account task without a
   );
   mount("/hr");
   expect(await screen.findByText(row.name)).toBeVisible();
-  expect(screen.getByText("今日应到")).toBeVisible();
+  expect(await screen.findByText("今日应到")).toBeVisible();
   expect(screen.queryByText("查看档案")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "入职建档与开通" }));
   await user.click(
@@ -415,17 +415,26 @@ it("requires HR to confirm a due departure and downloads only the applied record
     tasks: { certificate: {} },
     approval: {},
   };
-  api.read
-    .mockResolvedValueOnce({ ...staff, changes: [departure] })
-    .mockResolvedValue({
+  let applied = false;
+  api.read.mockImplementation(async (name: string) => {
+    if (name === "application.runtime.tableColumns.read")
+      return selfServiceColumns;
+    if (name !== "hr.employee.get") throw new Error(name);
+    if (!applied) return { ...staff, changes: [departure] };
+    return {
       ...staff,
       status: "departed",
       revision: 5,
       changes: [{ ...departure, status: "applied", revision: 8 }],
-    });
-  api.execute.mockResolvedValue({
-    status: "succeeded",
-    data: { id: departure.id, revision: 8 },
+    };
+  });
+  api.execute.mockImplementation(async (name: string) => {
+    if (name !== "hr.lifecycle.apply") throw new Error(name);
+    applied = true;
+    return {
+      status: "succeeded",
+      data: { id: departure.id, revision: 8 },
+    };
   });
   mount("/hr/staff/27");
   await user.click(await screen.findByRole("button", { name: "确认生效" }));

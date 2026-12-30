@@ -126,7 +126,12 @@ function RequestTable({
   const { t, i18n } = useTranslation("ai");
   const { permissions } = useSession();
   const startField = canView ? "requestStart" : "firstAt";
-  const [selected, setSelected] = useState<string>();
+  const tableScope = JSON.stringify([base, sort, cursors, unverifiedOnly]);
+  const [selection, setSelection] = useState<{ scope: string; id: string }>();
+  const selected = selection?.scope === tableScope ? selection.id : undefined;
+  if (selection && !selected) setSelection(undefined);
+  const setSelected = (id?: string) =>
+    setSelection(id ? { scope: tableScope, id } : undefined);
   const detail = useQuery({
     queryKey: [...scope, "detail", base, selected],
     enabled: !!selected && canView,
@@ -154,7 +159,7 @@ function RequestTable({
     t(`usage.origins.${value}`, { defaultValue: value || unknown });
   const status = (value: string) =>
     t(`usage.statuses.${value}`, { defaultValue: value || unknown });
-  const detailRow = detail.isSuccess ? detail.data : undefined;
+  const detailRow = selected && detail.isSuccess ? detail.data : undefined;
   const detailCache = detailRow && requestCacheUsage(detailRow);
   const rows = (list.data?.items ?? []).map((row) => ({
     ...row,
@@ -183,7 +188,7 @@ function RequestTable({
       {rows.some((row) => row.agentNameStatus === "error") && (
         <AgentNameRetry retry={list.refetch} />
       )}
-      {list.isLoading || list.isError ? (
+      {list.isError ? (
         <UsageCard>
           <QueryState
             loading={list.isLoading}
@@ -193,9 +198,11 @@ function RequestTable({
         </UsageCard>
       ) : (
         <TablePanelComponent
+          dataRefreshing={list.isLoading}
           footer={
-            (cursors.length > 0 || rows.length > 0) && (
+            (list.isLoading || cursors.length > 0 || rows.length > 0) && (
               <Pager
+                loading={list.isLoading}
                 page={cursors.length}
                 next={!!list.data?.nextCursor}
                 onPage={(page) => {

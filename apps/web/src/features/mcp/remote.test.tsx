@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   revoke: vi.fn(),
   adminRevoke: vi.fn(),
   list: vi.fn(),
+  options: vi.fn(),
   permissions: [] as string[],
 }));
 
@@ -53,6 +54,7 @@ vi.mock("@/lib/capabilities", async (original) => ({
     if (name === "navigation.menu.read")
       return runtimeNavigationFixture([collaboration]);
     if (name === "mcp.token.list") return api.list();
+    if (name === "mcp.capability.options") return api.options();
     if (name === "mcp.audit.list") return [];
     throw new Error("Unexpected read: " + name);
   },
@@ -116,6 +118,7 @@ beforeEach(async () => {
   api.revoke.mockReset();
   api.adminRevoke.mockReset();
   api.list.mockReset();
+  api.options.mockReset();
   api.permissions = [];
   api.list.mockResolvedValue([]);
 });
@@ -193,6 +196,104 @@ it("explains that credentials follow current permissions without selecting tools
     screen.getAllByText(/Access is checked on each request/).length,
   ).toBeGreaterThan(0);
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(api.options).not.toHaveBeenCalled();
+});
+
+it("requires explicit versions for application tokens and never sends the labels", async () => {
+  const user = userEvent.setup();
+  api.options.mockResolvedValue({
+    items: [
+      {
+        label: "List projects · project.list@1.0.0",
+        value: "project.list@1.0.0",
+      },
+      {
+        label: "Create project · project.create@1.0.0",
+        value: "project.create@1.0.0",
+      },
+      {
+        label: "Create project · project.create@2.0.0",
+        value: "project.create@2.0.0",
+      },
+    ],
+  });
+  api.create.mockResolvedValue({ data: { secret: "amcp_issued" } });
+  show();
+  await user.click(
+    await screen.findByRole("button", { name: "Add application token" }),
+  );
+  const submit = await screen.findByRole("button", { name: "Create token" });
+  await fill(user);
+  await user.click(submit);
+  expect(api.create).not.toHaveBeenCalled();
+  const picker = screen.getByRole("combobox", {
+    name: "Allowed capability versions",
+  });
+  expect(picker).toHaveAccessibleDescription(
+    "Select at least one capability version.",
+  );
+  await user.type(picker, "project.create@2");
+  expect(
+    screen.queryByRole("option", { name: /project.create@1/ }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    await screen.findByRole("option", { name: /project.create@2/ }),
+  );
+  await user.type(picker, "project.list");
+  await user.click(
+    await screen.findByRole("option", { name: /project.list@1/ }),
+  );
+  await user.tab();
+  expect(submit).toBeVisible();
+  await user.click(submit);
+  expect(api.create).toHaveBeenCalledWith({
+    name: "CI reader",
+    days: 30,
+    password: "correct-horse",
+    allowedCapabilities: ["project.create@2.0.0", "project.list@1.0.0"],
+  });
+  expect(await screen.findByText("amcp_issued")).toBeVisible();
+});
+
+it("does not allow creating an application token when its options are unavailable", async () => {
+  const user = userEvent.setup();
+  api.options.mockRejectedValue(new ApiError("forbidden", 403));
+  show();
+  await user.click(
+    await screen.findByRole("button", { name: "Add application token" }),
+  );
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Create token" }),
+  ).not.toBeInTheDocument();
+  expect(api.create).not.toHaveBeenCalled();
+});
+
+it("shows exact version restrictions and the unchanged scope on rotation", async () => {
+  const user = userEvent.setup();
+  api.permissions = ["mcp.token.rotate"];
+  api.list.mockResolvedValue([
+    token,
+    {
+      ...token,
+      id: 8,
+      prefix: "amcp_339",
+      name: "Bot",
+      allowedCapabilities: ["project.list@1.0.0", "project.get@1.0.0"],
+    },
+  ]);
+  show();
+  expect(
+    await screen.findByText("Personal · current permissions"),
+  ).toBeVisible();
+  expect(screen.getByText("project.list@1.0.0")).toBeVisible();
+  expect(screen.getByText("project.get@1.0.0")).toBeVisible();
+  await user.click(screen.getAllByRole("button", { name: "Rotate" })[1]);
+  expect(screen.getByText("Rotate token: Bot")).toBeVisible();
+  expect(
+    screen.getByText(/keeps the same capability scope and expiry/),
+  ).toBeVisible();
+  expect(api.options).not.toHaveBeenCalled();
 });
 
 it("confirms rotating a listed token with the password inside a dialog", async () => {

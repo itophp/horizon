@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { FieldError } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceSelect } from "@/components/shared/choice-select";
@@ -14,6 +14,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { pathValue } from "../expression";
 import { RecordListField } from "./record-list-field";
+import { ActionMultiSelect } from "./action-multi-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,6 +32,7 @@ export type ActionField = {
     | "password"
     | "integer"
     | "select"
+    | "multiselect"
     | "datetime-local"
     | "boolean"
     | "records";
@@ -105,6 +107,14 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
     pathValue(props.initialValues, field.valuePath ?? field.name) ??
     field.defaultValue;
   const [choices, setChoices] = useState<Record<string, string>>({});
+  const [selections, setSelections] = useState<Record<string, string[]>>({});
+  const selected = (field: ActionField): string[] => {
+    const preset = initial(field);
+    return (
+      selections[field.name] ??
+      (Array.isArray(preset) ? preset.map(String) : [])
+    );
+  };
   const enabledFields = fields.filter((field) => {
     const condition = field.visibleWhen;
     if (!condition) return true;
@@ -167,6 +177,18 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
         fieldsWithValues.push([field.name, raw.has(field.name)]);
         continue;
       }
+      if (field.type === "multiselect") {
+        const values = selected(field);
+        if (field.required && !values.length) {
+          setInvalidFields((previous) => ({
+            ...previous,
+            [field.name]: { reason: "required" },
+          }));
+          return;
+        }
+        if (values.length) fieldsWithValues.push([field.name, values]);
+        continue;
+      }
       const candidate = raw.get(field.name);
       if (typeof candidate !== "string") continue;
       const value = field.trim ? candidate.trim() : candidate;
@@ -225,6 +247,7 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
         setPrefilled(false);
         setInvalidFields({});
         setChoices({});
+        setSelections({});
         operationKey.current = null;
         setSaved(true);
         await emit("success");
@@ -306,9 +329,32 @@ function ActionFormFields({ props, readOnly, emit }: ComponentRendererProps) {
               />
             );
           return (
-            <div className="editor-field" key={field.name}>
+            <div
+              className={
+                field.type === "multiselect"
+                  ? "editor-field col-span-full"
+                  : "editor-field"
+              }
+              key={field.name}
+            >
               <label htmlFor={fieldId}>{t(field.labelKey)}</label>
-              {field.type === "select" ? (
+              {field.type === "multiselect" ? (
+                <ActionMultiSelect
+                  id={fieldId}
+                  field={field}
+                  disabled={common.disabled}
+                  invalid={common["aria-invalid"]}
+                  describedBy={common["aria-describedby"]}
+                  value={selected(field)}
+                  onChange={(values) => {
+                    fieldChanged(field.name);
+                    setSelections((previous) => ({
+                      ...previous,
+                      [field.name]: values,
+                    }));
+                  }}
+                />
+              ) : field.type === "select" ? (
                 <ChoiceSelect
                   {...common}
                   onChange={(value) => {

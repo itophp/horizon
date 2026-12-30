@@ -22,6 +22,13 @@ func RegisterMenuUIContract() {
 			Slots:       []string{}, Binding: "data",
 			ReadOnly: "Preview keeps the projected order and disables moving and saving.",
 			Example:  `{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.0","props":{}}}`,
+		}, ar.UIContract{
+			Name: "menu-order-panel", Version: "1.1", Category: "element",
+			Description: "Preview and apply versioned menu placements across the visible domains and groups.",
+			PropsSchema: `{"type":"object","additionalProperties":false}`,
+			Events:      []string{"save", "saved"}, Slots: []string{}, Binding: "data",
+			ReadOnly: "Preview does not load or modify the navigation catalog.",
+			Example:  `{"type":"component","component":{"id":"menu-order","kind":"menu-order-panel","version":"1.1","props":{}}}`,
 		})
 	})
 }

@@ -35,6 +35,13 @@ func (s *Service) Events(ctx context.Context, id, after int64, send func(TaskEve
 		if err != nil || run.DepartmentID != p.Account.DepartmentID || run.IdentityBindingID != p.IdentityBindingID {
 			return contracts.Problem("not_found")
 		}
+		visible, err := s.visibleRuns(ctx, p, []Run{{ID: id}})
+		if err != nil {
+			return err
+		}
+		if len(visible) == 0 {
+			return contracts.Problem("not_found")
+		}
 		rows, err := q.AIRunEvents(ctx, dbgen.AIRunEventsParams{TenantID: p.TenantID, RunID: id, AccountID: p.Account.ID, DepartmentID: p.Account.DepartmentID, Sequence: after})
 		if err != nil {
 			return err

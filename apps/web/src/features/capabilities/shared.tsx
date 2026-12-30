@@ -52,7 +52,9 @@ export function AiStatusBadge({ status }: { status: string }) {
       ? "ai-status-completed"
       : status === "failed"
         ? "ai-status-failed"
-        : status === "running" || status === "queued"
+        : status === "running" ||
+            status === "queued" ||
+            status === "awaiting_approval"
           ? "ai-status-running"
           : "";
   return (

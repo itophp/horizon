@@ -7,14 +7,27 @@ sql:
       - ../deployment/database/runtime_table_columns.sql
       - ../deployment/database/runtime_ai_observations.sql
       - ../deployment/database/runtime_menu_orders.sql
+      - ../deployment/database/runtime_menu_placements.sql
+      - ../deployment/database/runtime_menu_visits.sql
+      - ../deployment/database/runtime_home_layout.sql
       - ../deployment/database/mcp_outbound.sql
       - ../deployment/database/storage_file_department.sql
+      - ../deployment/database/settings_schedule_department.sql
       - ../deployment/database/workbench_conversation_deletion.sql
       - ../deployment/database/ai_model_usage.sql
       - ../deployment/database/ai_usage_attribution.sql
       - ../deployment/database/notification_sender_scope.sql
-      - ../deployment/database/settings_schedule_department.sql
       - ../deployment/database/runtime_version_policy.sql
+      - ../deployment/database/workbench_tasks.sql
+      - ../deployment/database/runtime_event_delivery.sql
+      - ../deployment/database/agent_jobs.sql
+      - ../deployment/database/agent_branches.sql
+      - ../deployment/database/memory_projection_queue.sql
+      - ../deployment/database/mcp_app_tokens.sql
+      - ../applications/mail/migrations/00002_shared.sql
+      - ../applications/mail/migrations/00003_message_access.sql
+      - ../applications/mail/migrations/00004_application_mailboxes.sql
+      - ../applications/mail/migrations/00005_application_access.sql
     gen:
       go:
         package: dbgen

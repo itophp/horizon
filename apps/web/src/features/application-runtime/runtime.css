@@ -603,6 +603,33 @@
   gap: 10px;
   padding: 0 22px 20px;
 }
+.design-receipt-meta,
+.design-grants,
+.design-bindings,
+.design-impact {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.design-receipt-meta code,
+.design-grants code,
+.design-bindings code {
+  font-size: 11px;
+  color: var(--app-muted);
+}
+.design-impact [data-slot="collapsible-trigger"] {
+  text-align: start;
+  cursor: pointer;
+  font-weight: 500;
+}
+.design-grants ul,
+.design-impact ul {
+  padding-inline-start: 18px;
+  list-style: disc;
+}
 .design-task-answer {
   margin: 0;
   white-space: pre-wrap;

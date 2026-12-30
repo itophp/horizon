@@ -20,23 +20,46 @@ import (
 // in-process Event Hub subscribers and makes discovery and processing restartable.
 type Consumer struct{ pool *pgxpool.Pool }
 
+const ingestionBatch = 100
+
 func NewConsumer(pool *pgxpool.Pool) *Consumer { return &Consumer{pool: pool} }
 
 // Run processes bounded batches until cancellation. Failures are reported by
 // code only; database errors and original event payloads are never logged.
 func (c *Consumer) Run(ctx context.Context) {
-	ticker := time.NewTicker(time.Second)
+	ticker := time.NewTimer(0)
 	defer ticker.Stop()
 	metrics := time.NewTicker(time.Minute)
 	defer metrics.Stop()
+	repair := time.NewTicker(15 * time.Minute)
+	defer repair.Stop()
 	for {
-		if err := c.Once(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("memory event ingestion failed", "code", "ingestion_unavailable")
-		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			full, err := c.batch(ctx)
+			if err != nil && ctx.Err() == nil {
+				slog.Error("memory event ingestion failed", "code", "ingestion_unavailable")
+			}
+			// Drain a backlog without sleeping between full batches. An
+			// unsuccessful batch still observes the normal retry interval.
+			if full && err == nil {
+				ticker.Reset(0)
+			} else {
+				ticker.Reset(time.Second)
+			}
+		case <-repair.C:
+			if c.pool != nil {
+				q := dbgen.New(c.pool)
+				_, err := q.MemoryDiscoverEvents(ctx, ingestionBatch)
+				if err == nil {
+					err = q.MemoryReconcileProjections(ctx, ingestionBatch)
+				}
+				if err != nil && ctx.Err() == nil {
+					slog.Error("memory reconciliation failed", "code", "storage_error")
+				}
+			}
 		case <-metrics.C:
 			if c.pool != nil {
 				stats, err := dbgen.New(c.pool).MemoryIngestionStats(ctx)
@@ -50,31 +73,83 @@ func (c *Consumer) Run(ctx context.Context) {
 	}
 }
 
-// Once discovers and processes a bounded batch; callers can use it in isolated
-// integration tests to exercise crash recovery and duplicate delivery.
+// Once processes one bounded batch, including after restart or replay.
 func (c *Consumer) Once(ctx context.Context) error {
+	_, err := c.batch(ctx)
+	return err
+}
+
+func (c *Consumer) batch(ctx context.Context) (bool, error) {
 	if c == nil || c.pool == nil {
-		return errors.New("memory ingestion unavailable")
+		return false, errors.New("memory ingestion unavailable")
 	}
-	if _, err := dbgen.New(c.pool).MemoryDiscoverEvents(ctx, 100); err != nil {
-		return err
+	work, err := dbgen.New(c.pool).MemoryPendingWork(ctx)
+	if err != nil {
+		return false, err
 	}
-	q := dbgen.New(c.pool)
-	for _, project := range []func(context.Context, int32) (int64, error){q.MemoryProjectInvocationStarts, q.MemoryProjectInvocationResults, q.MemoryProjectAgentToolStarts, q.MemoryProjectAgentToolResults, q.MemoryProjectRunStarts, q.MemoryProjectRunResults} {
-		if _, err := project(ctx, 100); err != nil {
-			return err
-		}
+	var full bool
+	var projectionErr error
+	if work.Projections {
+		projectionErr = pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
+			q := dbgen.New(tx)
+			rows, err := q.MemoryClaimProjections(ctx, ingestionBatch)
+			if err != nil || len(rows) == 0 {
+				return err
+			}
+			full = len(rows) == ingestionBatch
+			return projectChanges(ctx, q, rows)
+		})
 	}
-	for range 100 {
+	// A failed projection must not prevent the independent event inbox
+	// from making progress. Report both failures to the caller.
+	if !work.Events {
+		return full, projectionErr
+	}
+	for range ingestionBatch {
 		processed, err := c.consume(ctx)
 		if err != nil {
-			return err
+			return false, errors.Join(projectionErr, err)
 		}
 		if !processed {
-			break
+			return full, projectionErr
 		}
 	}
-	return nil
+	return true, projectionErr
+}
+
+// Lock, project and acknowledge in one transaction. A concurrent update to
+// the same source requeues it after this commit, including late completion.
+func projectChanges(ctx context.Context, q *dbgen.Queries, rows []dbgen.MemoryClaimProjectionsRow) error {
+	var invocations, runs []int64
+	for _, row := range rows {
+		switch row.SourceKind {
+		case "invocation":
+			invocations = append(invocations, row.ID)
+		case "run":
+			runs = append(runs, row.ID)
+		default:
+			return errors.New("unknown memory projection source")
+		}
+	}
+	if len(invocations) != 0 {
+		for _, project := range []func(context.Context, []int64) (int64, error){
+			q.MemoryProjectInvocationStarts, q.MemoryProjectInvocationResults,
+			q.MemoryProjectAgentToolStarts, q.MemoryProjectAgentToolResults,
+		} {
+			if _, err := project(ctx, invocations); err != nil {
+				return err
+			}
+		}
+	}
+	if len(runs) != 0 {
+		if _, err := q.MemoryProjectRunStarts(ctx, runs); err != nil {
+			return err
+		}
+		if _, err := q.MemoryProjectRunResults(ctx, runs); err != nil {
+			return err
+		}
+	}
+	return q.MemoryFinishProjections(ctx, append(invocations, runs...))
 }
 
 func (c *Consumer) consume(ctx context.Context) (bool, error) {

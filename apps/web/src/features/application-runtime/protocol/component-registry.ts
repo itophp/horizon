@@ -9,6 +9,11 @@ export type ProtocolEventPayload = unknown;
 export type ProtocolResultReference = { invocationId: string };
 export type ProtocolEventOptions = {
   ephemeral?: boolean;
+  // A private receipt does not imply that the operation was read-only.
+  refreshProviders?: (
+    capability: string,
+    input: Readonly<Record<string, unknown>>,
+  ) => boolean;
   signal?: AbortSignal;
   onResult?: (data: unknown, reference?: ProtocolResultReference) => void;
   onAIResult?: (data: unknown, reference?: ProtocolResultReference) => void;
@@ -21,6 +26,8 @@ export interface ComponentRendererProps {
   props: Record<string, unknown>;
   data?: unknown;
   dataRefreshing?: boolean;
+  dataUnavailable?: boolean;
+  filtersReadOnly?: boolean;
   children?: ReactNode;
   dataMap?: Record<string, unknown>;
   readOnly: boolean;

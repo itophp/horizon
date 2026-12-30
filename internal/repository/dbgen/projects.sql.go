@@ -338,6 +338,33 @@ func (q *Queries) ProjectList(ctx context.Context, arg ProjectListParams) ([]Pro
 	return items, nil
 }
 
+const projectLockMembership = `-- name: ProjectLockMembership :one
+SELECT p.owner_id, p.status FROM projects p
+WHERE p.tenant_id=$1 AND p.id=$2
+ AND EXISTS (SELECT 1 FROM project_members m WHERE m.tenant_id=p.tenant_id
+   AND m.project_id=p.id AND m.account_id=$3)
+FOR NO KEY UPDATE OF p
+`
+
+type ProjectLockMembershipParams struct {
+	TenantID string
+	ID       int64
+	ActorID  int64
+}
+
+type ProjectLockMembershipRow struct {
+	OwnerID int64
+	Status  string
+}
+
+// Serialize ownership and membership changes before checking dependent rows.
+func (q *Queries) ProjectLockMembership(ctx context.Context, arg ProjectLockMembershipParams) (ProjectLockMembershipRow, error) {
+	row := q.db.QueryRow(ctx, projectLockMembership, arg.TenantID, arg.ID, arg.ActorID)
+	var i ProjectLockMembershipRow
+	err := row.Scan(&i.OwnerID, &i.Status)
+	return i, err
+}
+
 const projectMemberAdd = `-- name: ProjectMemberAdd :execrows
 INSERT INTO project_members(tenant_id,project_id,account_id)
 SELECT $1,$2,$3 WHERE EXISTS (
@@ -460,6 +487,26 @@ func (q *Queries) ProjectMemberList(ctx context.Context, arg ProjectMemberListPa
 	return items, nil
 }
 
+const projectMemberOwnsPlan = `-- name: ProjectMemberOwnsPlan :one
+SELECT EXISTS (
+  SELECT 1 FROM project_plans WHERE tenant_id=$1
+    AND project_id=$2 AND owner_id=$3
+) AS owns_plan
+`
+
+type ProjectMemberOwnsPlanParams struct {
+	TenantID  string
+	ProjectID int64
+	AccountID int64
+}
+
+func (q *Queries) ProjectMemberOwnsPlan(ctx context.Context, arg ProjectMemberOwnsPlanParams) (bool, error) {
+	row := q.db.QueryRow(ctx, projectMemberOwnsPlan, arg.TenantID, arg.ProjectID, arg.AccountID)
+	var owns_plan bool
+	err := row.Scan(&owns_plan)
+	return owns_plan, err
+}
+
 const projectMemberRemove = `-- name: ProjectMemberRemove :execrows
 DELETE FROM project_members m
 USING projects p
@@ -486,27 +533,6 @@ func (q *Queries) ProjectMemberRemove(ctx context.Context, arg ProjectMemberRemo
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const projectOwnerGet = `-- name: ProjectOwnerGet :one
-SELECT owner_id, status FROM projects WHERE tenant_id=$1 AND id=$2
-`
-
-type ProjectOwnerGetParams struct {
-	TenantID string
-	ID       int64
-}
-
-type ProjectOwnerGetRow struct {
-	OwnerID int64
-	Status  string
-}
-
-func (q *Queries) ProjectOwnerGet(ctx context.Context, arg ProjectOwnerGetParams) (ProjectOwnerGetRow, error) {
-	row := q.db.QueryRow(ctx, projectOwnerGet, arg.TenantID, arg.ID)
-	var i ProjectOwnerGetRow
-	err := row.Scan(&i.OwnerID, &i.Status)
-	return i, err
 }
 
 const projectOwnerSet = `-- name: ProjectOwnerSet :execrows
@@ -805,36 +831,6 @@ func (q *Queries) ProjectStatusChange(ctx context.Context, arg ProjectStatusChan
 	return result.RowsAffected(), nil
 }
 
-const projectTaskAssign = `-- name: ProjectTaskAssign :execrows
-UPDATE project_tasks t SET assignee_id=$1, updated_at=now()
-WHERE t.tenant_id=$2 AND t.id=$3
- AND EXISTS (SELECT 1 FROM project_members m JOIN projects p ON p.tenant_id=m.tenant_id AND p.id=m.project_id
-   WHERE m.tenant_id=t.tenant_id AND m.project_id=t.project_id
-     AND m.account_id=$4 AND p.status<>'archived')
- AND EXISTS (SELECT 1 FROM project_members a
-   WHERE a.tenant_id=t.tenant_id AND a.project_id=t.project_id AND a.account_id=$1)
-`
-
-type ProjectTaskAssignParams struct {
-	AssigneeID pgtype.Int8
-	TenantID   string
-	ID         int64
-	ActorID    int64
-}
-
-func (q *Queries) ProjectTaskAssign(ctx context.Context, arg ProjectTaskAssignParams) (int64, error) {
-	result, err := q.db.Exec(ctx, projectTaskAssign,
-		arg.AssigneeID,
-		arg.TenantID,
-		arg.ID,
-		arg.ActorID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const projectTaskBriefGet = `-- name: ProjectTaskBriefGet :one
 SELECT id, task_id, run_id, summary, model, created_at FROM project_task_briefs
 WHERE tenant_id=$1 AND task_id=$2
@@ -866,34 +862,6 @@ func (q *Queries) ProjectTaskBriefGet(ctx context.Context, arg ProjectTaskBriefG
 		&i.CreatedAt,
 	)
 	return i, err
-}
-
-const projectTaskBriefUpsert = `-- name: ProjectTaskBriefUpsert :one
-INSERT INTO project_task_briefs(tenant_id,task_id,run_id,summary,model)
-VALUES($1,$2,$3,$4,$5)
-ON CONFLICT (tenant_id,task_id) DO UPDATE SET run_id=EXCLUDED.run_id, summary=EXCLUDED.summary, model=EXCLUDED.model, created_at=now()
-RETURNING id
-`
-
-type ProjectTaskBriefUpsertParams struct {
-	TenantID string
-	TaskID   int64
-	RunID    int64
-	Summary  string
-	Model    string
-}
-
-func (q *Queries) ProjectTaskBriefUpsert(ctx context.Context, arg ProjectTaskBriefUpsertParams) (int64, error) {
-	row := q.db.QueryRow(ctx, projectTaskBriefUpsert,
-		arg.TenantID,
-		arg.TaskID,
-		arg.RunID,
-		arg.Summary,
-		arg.Model,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
 }
 
 const projectTaskCount = `-- name: ProjectTaskCount :one
@@ -951,50 +919,6 @@ func (q *Queries) ProjectTaskCount(ctx context.Context, arg ProjectTaskCountPara
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const projectTaskCreate = `-- name: ProjectTaskCreate :one
-INSERT INTO project_tasks(tenant_id,project_id,plan_id,title,description,priority,assignee_id,due_date,created_by)
-SELECT $1,$2,$3,$4,$5,
-       $6,$7,$8,$9
-WHERE EXISTS (
-  SELECT 1 FROM project_members m JOIN projects p ON p.tenant_id=m.tenant_id AND p.id=m.project_id
-  WHERE m.tenant_id=$1 AND m.project_id=$2
-    AND m.account_id=$9 AND p.status<>'archived')
- AND ($3::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_plans pl WHERE pl.tenant_id=$1 AND pl.id=$3 AND pl.project_id=$2))
- AND ($7::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_members a WHERE a.tenant_id=$1 AND a.project_id=$2 AND a.account_id=$7))
-RETURNING id
-`
-
-type ProjectTaskCreateParams struct {
-	TenantID    string
-	ProjectID   int64
-	PlanID      pgtype.Int8
-	Title       string
-	Description string
-	Priority    string
-	AssigneeID  pgtype.Int8
-	DueDate     pgtype.Date
-	CreatedBy   int64
-}
-
-func (q *Queries) ProjectTaskCreate(ctx context.Context, arg ProjectTaskCreateParams) (int64, error) {
-	row := q.db.QueryRow(ctx, projectTaskCreate,
-		arg.TenantID,
-		arg.ProjectID,
-		arg.PlanID,
-		arg.Title,
-		arg.Description,
-		arg.Priority,
-		arg.AssigneeID,
-		arg.DueDate,
-		arg.CreatedBy,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
 }
 
 const projectTaskGet = `-- name: ProjectTaskGet :one
@@ -1186,49 +1110,6 @@ func (q *Queries) ProjectTaskStatusChange(ctx context.Context, arg ProjectTaskSt
 		arg.TenantID,
 		arg.ID,
 		arg.FromStatus,
-		arg.ActorID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const projectTaskUpdate = `-- name: ProjectTaskUpdate :execrows
-UPDATE project_tasks t SET plan_id=$1, title=$2, description=$3,
- priority=$4, assignee_id=$5, due_date=$6, updated_at=now()
-WHERE t.tenant_id=$7 AND t.id=$8
- AND EXISTS (SELECT 1 FROM project_members m JOIN projects p ON p.tenant_id=m.tenant_id AND p.id=m.project_id
-   WHERE m.tenant_id=t.tenant_id AND m.project_id=t.project_id
-     AND m.account_id=$9 AND p.status<>'archived')
- AND ($1::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_plans pl WHERE pl.tenant_id=t.tenant_id AND pl.id=$1 AND pl.project_id=t.project_id))
- AND ($5::bigint IS NULL OR EXISTS (
-  SELECT 1 FROM project_members a WHERE a.tenant_id=t.tenant_id AND a.project_id=t.project_id AND a.account_id=$5))
-`
-
-type ProjectTaskUpdateParams struct {
-	PlanID      pgtype.Int8
-	Title       string
-	Description string
-	Priority    string
-	AssigneeID  pgtype.Int8
-	DueDate     pgtype.Date
-	TenantID    string
-	ID          int64
-	ActorID     int64
-}
-
-func (q *Queries) ProjectTaskUpdate(ctx context.Context, arg ProjectTaskUpdateParams) (int64, error) {
-	result, err := q.db.Exec(ctx, projectTaskUpdate,
-		arg.PlanID,
-		arg.Title,
-		arg.Description,
-		arg.Priority,
-		arg.AssigneeID,
-		arg.DueDate,
-		arg.TenantID,
-		arg.ID,
 		arg.ActorID,
 	)
 	if err != nil {

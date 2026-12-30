@@ -3,12 +3,17 @@ package gateway
 import (
 	"context"
 	"horizon/foundation/kernel/capability/contracts"
+	"slices"
 )
 
 type invocationKey struct{}
 
 // InvocationContext is injected by Gateway, never decoded from business input.
 type InvocationContext struct {
+	// The immediate, versioned caller and inherited model boundary are
+	// populated from the executing context, never from the request.
+	ParentCapability string
+	ModelContext     bool
 	ExecutionBinding contracts.ExecutionBinding
 	Runtime          *contracts.RuntimeReference
 	CausationID      string
@@ -28,7 +33,36 @@ func CurrentInvocation(ctx context.Context) (InvocationContext, bool) {
 }
 
 func withInvocation(ctx context.Context, meta InvocationContext) context.Context {
+	if parent, ok := CurrentInvocation(ctx); ok {
+		meta.ParentCapability = parent.Capability + "@" + parent.Version
+	}
+	meta.ModelContext = modelContext(ctx)
 	return context.WithValue(ctx, invocationKey{}, meta)
+}
+
+type remoteMCPKey struct{}
+
+// WithRemoteMCP enables discovery of actions for an authenticated remote MCP
+// client. The adapter separately supplies the credential scope to the executor.
+func WithRemoteMCP(ctx context.Context) context.Context {
+	return context.WithValue(ctx, remoteMCPKey{}, true)
+}
+
+func remoteMCP(ctx context.Context) bool {
+	return ctx.Value(remoteMCPKey{}) == true
+}
+
+type remoteTargetsKey struct{}
+
+// WithRemoteTargets carries a scoped credential's authorized targets through
+// dispatchers where the caller selects a provider or action at run time.
+func WithRemoteTargets(ctx context.Context, refs []string) context.Context {
+	return context.WithValue(ctx, remoteTargetsKey{}, refs)
+}
+
+func AllowsRemoteTarget(ctx context.Context, name, version string) bool {
+	refs, scoped := ctx.Value(remoteTargetsKey{}).([]string)
+	return !scoped || slices.Contains(refs, name+"@"+version)
 }
 
 type modelContextKey struct{}

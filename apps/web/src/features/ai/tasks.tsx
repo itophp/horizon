@@ -9,7 +9,7 @@ import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AIConversation } from "@/api/generated/models";
-import { ErrorBanner } from "@/features/identity/shared";
+import { ErrorBanner } from "@/components/shared/feedback";
 import { formatMoment } from "@/lib/capability";
 
 // Task list orders. The server returns conversations newest first; the list

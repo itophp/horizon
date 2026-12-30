@@ -90,11 +90,12 @@ SELECT credential.password_hash FROM iam_active_account_subjects subject
 JOIN iam_password_credentials credential ON credential.login_account_id = subject.login_account_id
 WHERE subject.tenant_id = $1 AND subject.account_id = $2;
 
+-- Current dictionary specs use JSON tags. Previously published Goa rows use Visibility.
 -- name: GovDictionaryList :many
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND scope_key=ANY($2::text[]) AND (scope_key=sqlc.arg(view_scope) OR (revision>0 AND (sqlc.arg(all_data)::boolean OR spec->>'Visibility'='shared'))) ORDER BY code LIMIT 1000;
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND scope_key=ANY($2::text[]) AND (scope_key=sqlc.arg(view_scope) OR (revision>0 AND (sqlc.arg(all_data)::boolean OR (CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared'))) ORDER BY code LIMIT 1000;
 
 -- name: GovDictionary :one
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND id=$2 AND scope_key=ANY($3::text[]) AND (scope_key=sqlc.arg(view_scope) OR (revision>0 AND (sqlc.arg(all_data)::boolean OR spec->>'Visibility'='shared')));
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND id=$2 AND scope_key=ANY($3::text[]) AND (scope_key=sqlc.arg(view_scope) OR (revision>0 AND (sqlc.arg(all_data)::boolean OR (CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared')));
 
 -- name: GovDictionaryCode :one
 SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE tenant_id=$1 AND code=$2 AND scope_key=ANY($3::text[]);
@@ -189,6 +190,15 @@ SELECT n.id,n.payload,n.read_at,n.created_at FROM gov_notifications n WHERE n.te
     OR (n.department_id IS NULL AND sqlc.arg(tenant_base)::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))
 AND (COALESCE(n.payload->>'event','') <> 'requested' OR sqlc.arg(can_review)::boolean) ORDER BY n.id DESC LIMIT 500;
 
+-- Count the same window as GovInbox. The in-app and unread filters are
+-- applied after LIMIT, just as they are for the recipient's message list.
+-- name: GovInboxUnreadCount :one
+SELECT count(*)::bigint FROM (
+ SELECT n.read_at,n.payload FROM gov_notifications n WHERE n.tenant_id=$1 AND n.recipient_id=$2 AND (n.department_id = sqlc.arg(department_id)::bigint
+    OR (n.department_id IS NULL AND sqlc.arg(tenant_base)::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))
+AND (COALESCE(n.payload->>'event','') <> 'requested' OR sqlc.arg(can_review)::boolean) ORDER BY n.id DESC LIMIT 500
+) AS inbox WHERE inbox.read_at IS NULL AND inbox.payload->'inApp'='true'::jsonb;
+
 -- name: GovReadNotification :one
 UPDATE gov_notifications n SET read_at=now() WHERE n.tenant_id=$1 AND n.id=$2 AND n.recipient_id=$3 AND (n.department_id = sqlc.arg(department_id)::bigint
     OR (n.department_id IS NULL AND sqlc.arg(tenant_base)::boolean) OR (n.announcement_id IS NOT NULL AND EXISTS(SELECT 1 FROM gov_notification_members m WHERE m.tenant_id=n.tenant_id AND m.account_id=n.recipient_id AND m.department_id=n.department_id)))
@@ -224,7 +234,7 @@ INSERT INTO iam_login_attempts(attempt_key,failures,locked_until) VALUES(sqlc.ar
  locked_until=CASE WHEN (iam_login_attempts.failures>=sqlc.arg(max_failures)::int AND iam_login_attempts.locked_until<=now()) OR iam_login_attempts.locked_until<now()-make_interval(mins=>sqlc.arg(lock_minutes)::int) THEN now() WHEN iam_login_attempts.failures+1>=sqlc.arg(max_failures)::int THEN now()+make_interval(mins=>sqlc.arg(lock_minutes)::int) ELSE now() END;
 
 -- name: GovRuntimeDictionary :one
-SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=sqlc.arg(tenant_id) AND code=sqlc.arg(code) AND scope_key=ANY(sqlc.arg(visible_scopes)::text[]) AND revision>0 AND (spec->>'Visibility'='shared' OR sqlc.arg(all_data)::boolean OR scope_key=ANY(sqlc.arg(management_scopes)::text[]));
+SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=sqlc.arg(tenant_id) AND code=sqlc.arg(code) AND scope_key=ANY(sqlc.arg(visible_scopes)::text[]) AND revision>0 AND ((CASE WHEN spec ? 'visibility' THEN spec->>'visibility' ELSE spec->>'Visibility' END)='shared' OR sqlc.arg(all_data)::boolean OR scope_key=ANY(sqlc.arg(management_scopes)::text[]));
 
 -- name: GovOwnedDictionary :one
 SELECT id,scope_key,code,spec,revision FROM gov_dictionaries WHERE scope_key='workspace:0' AND tenant_id=$1 AND id=$2 AND ($3::boolean OR scope_key=ANY($4::text[]));

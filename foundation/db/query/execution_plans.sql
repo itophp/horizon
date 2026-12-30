@@ -32,6 +32,18 @@ WHERE tenant_id=$1 AND plan_id=$2 AND version=$3 AND status='validated' AND cont
 SELECT plan_tenant_id,plan_id,plan_version,revision FROM cap_execution_bindings
 WHERE tenant_id=$1 AND capability=$2 AND capability_version=$3;
 
+-- name: ExecutionDefaultAndBinding :one
+-- Keep the platform plan compatibility check and observe the current tenant
+-- binding in one snapshot. A missing platform plan still needs initialization.
+SELECT sqlc.embed(p),COALESCE(b.revision,0)::bigint AS binding_revision,
+       COALESCE(b.plan_tenant_id,'')::text AS bound_tenant_id,
+       COALESCE(b.plan_id,'')::text AS bound_plan_id,
+       COALESCE(b.plan_version,0)::bigint AS bound_plan_version
+FROM cap_execution_plans p
+LEFT JOIN cap_execution_bindings b ON b.tenant_id=sqlc.arg(tenant_id)
+    AND b.capability=p.capability AND b.capability_version=p.capability_version
+WHERE p.tenant_id='' AND p.plan_id=sqlc.arg(plan_id) AND p.version=1;
+
 -- name: ExecutionSetBinding :execrows
 INSERT INTO cap_execution_bindings(tenant_id,capability,capability_version,plan_tenant_id,plan_id,plan_version,revision,updated_by)
 SELECT $1,$2,$3,$4,$5,$6,1,$7 WHERE sqlc.arg(expected_revision)::bigint=0
@@ -59,7 +71,12 @@ SELECT r.invocation_id,r.binding,r.run_id,COALESCE(a.status,'')::text AS run_sta
 FROM cap_execution_records r JOIN cap_invocations i USING(tenant_id,invocation_id)
 LEFT JOIN ai_runs a ON a.tenant_id=r.tenant_id AND a.id=r.run_id AND a.account_id=r.account_id
 WHERE r.tenant_id=$1 AND r.account_id=$2 AND (sqlc.arg(capability)::text='' OR (i.capability=sqlc.arg(capability)::text AND i.capability_version=sqlc.arg(capability_version)::text))
-ORDER BY i.id DESC LIMIT 100;
+AND (sqlc.arg(before_invocation_id)::text='' OR i.id < (
+  SELECT cursor_row.id FROM cap_invocations cursor_row
+  WHERE cursor_row.tenant_id=r.tenant_id AND cursor_row.account_id=r.account_id
+    AND cursor_row.invocation_id=sqlc.arg(before_invocation_id)::text
+))
+ORDER BY i.id DESC LIMIT sqlc.arg(max_rows)::int;
 
 -- name: ExecutionPlanIdentity :one
 SELECT capability,capability_version FROM cap_execution_plans WHERE tenant_id=$1 AND plan_id=$2 ORDER BY version DESC LIMIT 1;

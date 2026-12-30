@@ -146,3 +146,32 @@
   color: var(--app-ink);
   font-size: 13px;
 }
+.capability-progress {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.capability-progress-toggle {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--app-muted);
+  padding-block: 4px;
+  cursor: pointer;
+}
+.capability-progress-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.capability-progress-toggle:focus-visible {
+  outline: 2px solid var(--app-strong-line);
+  outline-offset: 1px;
+}
+.capability-consumer,
+.capability-event-call {
+  display: grid;
+  gap: 3px;
+  padding-block: 6px;
+  border-top: 1px solid var(--app-line);
+}
+.capability-event-call {
+  padding-inline-start: 6px;
+}

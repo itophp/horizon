@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	assistantservice "horizon/foundation/ai/assistant"
 	"horizon/foundation/ai/harness"
-	"horizon/foundation/ai/knowledge"
 	genassistant "horizon/foundation/gen/assistant"
 	"horizon/foundation/kernel/capability/contracts"
+	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 )
 
@@ -15,12 +15,12 @@ import (
 // and knowledge management through one generated service interface.
 type assistantAdapter struct {
 	*assistantservice.Service
-	agent     *harness.Service
-	documents *knowledge.Service
+	agent   *harness.Service
+	gateway *gateway.Gateway
 }
 
-func newAssistant(service *assistantservice.Service, agent *harness.Service, documents *knowledge.Service) *assistantAdapter {
-	return &assistantAdapter{Service: service, agent: agent, documents: documents}
+func newAssistant(service *assistantservice.Service, agent *harness.Service, dispatcher *gateway.Gateway) *assistantAdapter {
+	return &assistantAdapter{Service: service, agent: agent, gateway: dispatcher}
 }
 
 func problem(err error) error {
@@ -90,23 +90,46 @@ func (a *assistantAdapter) Workflow(ctx context.Context, payload *genassistant.W
 }
 
 func (a *assistantAdapter) Knowledge(ctx context.Context, _ *genassistant.KnowledgePayload) ([]*genassistant.KnowledgeDocument, error) {
-	rows, err := a.documents.Documents(ctx)
-	if err != nil {
-		return nil, problem(err)
-	}
-	out := make([]*genassistant.KnowledgeDocument, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, &genassistant.KnowledgeDocument{
-			ID: row.ID, Title: row.Title, Source: row.Source, Chunks: row.Chunks, CreatedAt: row.CreatedAt,
-		})
-	}
-	return out, nil
+	var rows []*genassistant.KnowledgeDocument
+	err := a.invokeKnowledge(ctx, "knowledge.list", contracts.Input{}, "", &rows)
+	return rows, err
 }
 
 func (a *assistantAdapter) Ingest(ctx context.Context, payload *genassistant.IngestPayload) (*genassistant.KnowledgeIngested, error) {
-	id, err := a.documents.Ingest(ctx, payload.Title, payload.Content)
-	if err != nil {
-		return nil, problem(err)
+	// Clients predating Idempotency-Key submit a distinct request each time.
+	key, _ := ctx.Value(requestCorrelationKey{}).(string)
+	if payload.IdempotencyKey != nil {
+		key = *payload.IdempotencyKey
 	}
-	return &genassistant.KnowledgeIngested{ID: id}, nil
+	var created genassistant.KnowledgeIngested
+	if err := a.invokeKnowledge(ctx, "knowledge.create", contracts.Input{"title": payload.Title, "content": payload.Content}, key, &created); err != nil {
+		return nil, err
+	}
+	return &created, nil
+}
+
+func (a *assistantAdapter) invokeKnowledge(ctx context.Context, name string, input contracts.Input, key string, dst any) error {
+	correlation, _ := ctx.Value(requestCorrelationKey{}).(string)
+	result, err := a.gateway.Invoke(ctx, gateway.Request{
+		Name: name, Version: "1.0.0", Input: input, Origin: contracts.OriginHumanUI,
+		IdempotencyKey: key, CorrelationID: correlation,
+	})
+	if err != nil {
+		return problem(err)
+	}
+	if result.Status == contracts.StatusFailed || result.Status == contracts.StatusCancelled {
+		return problem(result.Problem())
+	}
+	if result.Status != contracts.StatusSucceeded {
+		return problem(contracts.Problem("unavailable"))
+	}
+	// Replay returns the same JSON projection as a fresh typed result.
+	raw, err := json.Marshal(result.Data)
+	if err != nil {
+		return problem(err)
+	}
+	if err := json.Unmarshal(raw, dst); err != nil {
+		return problem(err)
+	}
+	return nil
 }

@@ -15,6 +15,7 @@ func projectTaskEntity() contracts.Entity {
 		Attributes: []contracts.Attribute{
 			{Name: "id", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "tenantId", Kind: contracts.AttributeSystem, Type: contracts.TypeString, Required: true},
+			{Name: "assignmentRevision", Kind: contracts.AttributeSystem, Type: contracts.TypeInteger, Required: true},
 			{Name: "projectId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Required: true},
 			{Name: "planId", Kind: contracts.AttributeReference, Type: contracts.TypeReference, Nullable: true,
 				Description: "Optional plan this task belongs to."},

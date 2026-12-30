@@ -5,6 +5,12 @@ package tests
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	genidentity "horizon/foundation/gen/identity"
 
@@ -12,9 +18,6 @@ import (
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/governance"
 	"horizon/foundation/system/identity"
-	"strings"
-	"testing"
-	"time"
 )
 
 func TestRuntimeLifecycleEnforcedAcrossEntries(t *testing.T) {
@@ -106,16 +109,24 @@ func TestRuntimeContextAndStaleUIReference(t *testing.T) {
 	}
 	call("application.runtime.installation.disable", map[string]any{"pluginId": "com.horizon.projects", "revision": 1})
 	call("application.runtime.installation.enable", map[string]any{"pluginId": "com.horizon.projects", "revision": 2})
-	response := client.request(t, "POST", "/api/capabilities/project.update", map[string]any{"version": "1.0.0", "input": map[string]any{"id": project["id"], "name": "Stale save", "priority": "normal"}, "idempotencyKey": "stale-save", "runtime": map[string]any{"applicationId": "projects", "pageId": "project.detail", "metadataVersion": definition["metadataVersion"], "installationRevision": 1}}, true)
-	if response.Code == 200 {
-		r := decodeBody[gencap.CapabilityResult](t, response)
-		if r.Status == "succeeded" {
-			t.Fatal("stale form write accepted", r)
-		}
+	update := func(snapshot map[string]any, title string) *httptest.ResponseRecorder {
+		t.Helper()
+		return client.request(t, "POST", "/api/capabilities/project.update", map[string]any{
+			"version": "1.0.0", "idempotencyKey": "project-" + title,
+			"input": map[string]any{"id": project["id"], "name": title, "priority": "normal"},
+			"runtime": map[string]any{"applicationId": "projects", "pageId": "project.list",
+				"metadataVersion": snapshot["metadataVersion"], "installationRevision": snapshot["installationRevision"]},
+		}, true)
 	}
+	checkStatus(t, update(definition, "Stale"), http.StatusConflict)
 	current := call("project.get", map[string]any{"id": project["id"]})
 	if current["name"] != "Safe title" {
 		t.Fatal(current)
+	}
+	fresh := call("application.runtime.resolve", map[string]any{"applicationId": "projects"})
+	checkSucceeded(t, update(fresh, "Fresh"))
+	if call("project.get", map[string]any{"id": project["id"]})["name"] != "Fresh" {
+		t.Fatal("freshly resolved form failed to save")
 	}
 }
 

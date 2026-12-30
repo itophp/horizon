@@ -349,7 +349,7 @@ it("shows all bound series and retains rows with missing measurements", async ()
       ],
     },
   );
-  await userEvent.click(screen.getByText("Chart data"));
+  await userEvent.click(await screen.findByText("Chart data"));
   const table = screen.getByRole("table");
   expect(
     within(table).getByRole("columnheader", { name: "Previous" }),

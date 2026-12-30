@@ -46,16 +46,17 @@ func (q *Queries) MCPAdminRevokeToken(ctx context.Context, arg MCPAdminRevokeTok
 }
 
 const mCPAuthenticateToken = `-- name: MCPAuthenticateToken :one
-SELECT id, tenant_id, account_id, token_hash, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id
+SELECT id, tenant_id, account_id, token_hash, COALESCE(identity_binding_id::text, '')::text AS identity_binding_id, allowed_capabilities
 FROM mcp_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
 `
 
 type MCPAuthenticateTokenRow struct {
-	ID                int64
-	TenantID          string
-	AccountID         int64
-	TokenHash         string
-	IdentityBindingID string
+	ID                  int64
+	TenantID            string
+	AccountID           int64
+	TokenHash           string
+	IdentityBindingID   string
+	AllowedCapabilities []string
 }
 
 func (q *Queries) MCPAuthenticateToken(ctx context.Context, tokenHash string) (MCPAuthenticateTokenRow, error) {
@@ -67,41 +68,44 @@ func (q *Queries) MCPAuthenticateToken(ctx context.Context, tokenHash string) (M
 		&i.AccountID,
 		&i.TokenHash,
 		&i.IdentityBindingID,
+		&i.AllowedCapabilities,
 	)
 	return i, err
 }
 
 const mCPCreateToken = `-- name: MCPCreateToken :one
-INSERT INTO mcp_tokens (tenant_id, account_id, name, token_hash, token_prefix, expires_at, identity_binding_id)
+INSERT INTO mcp_tokens (tenant_id, account_id, name, token_hash, token_prefix, expires_at, identity_binding_id, allowed_capabilities)
 SELECT subject.tenant_id, subject.account_id, $1, $2, $3,
        COALESCE($4::timestamptz, now() + make_interval(days => $5::int)),
-       NULLIF($6::text, '')::uuid
+       NULLIF($6::text, '')::uuid, $7::text[]
 FROM iam_active_account_subjects subject
-WHERE subject.tenant_id = $7 AND subject.account_id = $8
+WHERE subject.tenant_id = $8 AND subject.account_id = $9
 AND ($6::text = '' OR EXISTS (
     SELECT 1 FROM iam_active_identity_bindings binding
     WHERE binding.tenant_id = subject.tenant_id AND binding.principal_id = subject.principal_id
       AND binding.id = NULLIF($6::text, '')::uuid))
-RETURNING id, name, token_prefix, created_at, expires_at
+RETURNING id, name, token_prefix, created_at, expires_at, allowed_capabilities
 `
 
 type MCPCreateTokenParams struct {
-	Name              string
-	TokenHash         string
-	TokenPrefix       string
-	PreservedExpiry   pgtype.Timestamptz
-	ValidDays         int32
-	IdentityBindingID string
-	TenantID          string
-	AccountID         int64
+	Name                string
+	TokenHash           string
+	TokenPrefix         string
+	PreservedExpiry     pgtype.Timestamptz
+	ValidDays           int32
+	IdentityBindingID   string
+	AllowedCapabilities []string
+	TenantID            string
+	AccountID           int64
 }
 
 type MCPCreateTokenRow struct {
-	ID          int64
-	Name        string
-	TokenPrefix string
-	CreatedAt   pgtype.Timestamptz
-	ExpiresAt   pgtype.Timestamptz
+	ID                  int64
+	Name                string
+	TokenPrefix         string
+	CreatedAt           pgtype.Timestamptz
+	ExpiresAt           pgtype.Timestamptz
+	AllowedCapabilities []string
 }
 
 func (q *Queries) MCPCreateToken(ctx context.Context, arg MCPCreateTokenParams) (MCPCreateTokenRow, error) {
@@ -112,6 +116,7 @@ func (q *Queries) MCPCreateToken(ctx context.Context, arg MCPCreateTokenParams) 
 		arg.PreservedExpiry,
 		arg.ValidDays,
 		arg.IdentityBindingID,
+		arg.AllowedCapabilities,
 		arg.TenantID,
 		arg.AccountID,
 	)
@@ -122,23 +127,25 @@ func (q *Queries) MCPCreateToken(ctx context.Context, arg MCPCreateTokenParams) 
 		&i.TokenPrefix,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.AllowedCapabilities,
 	)
 	return i, err
 }
 
 const mCPInsertAudit = `-- name: MCPInsertAudit :exec
-INSERT INTO mcp_call_audits (tenant_id, account_id, token_id, tool, result_code, duration_ms, request_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO mcp_call_audits (tenant_id, account_id, token_id, tool, result_code, duration_ms, request_id, invocation_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8::text, ''))
 `
 
 type MCPInsertAuditParams struct {
-	TenantID   string
-	AccountID  int64
-	TokenID    int64
-	Tool       string
-	ResultCode string
-	DurationMs int64
-	RequestID  string
+	TenantID     string
+	AccountID    int64
+	TokenID      int64
+	Tool         string
+	ResultCode   string
+	DurationMs   int64
+	RequestID    string
+	InvocationID string
 }
 
 func (q *Queries) MCPInsertAudit(ctx context.Context, arg MCPInsertAuditParams) error {
@@ -150,6 +157,7 @@ func (q *Queries) MCPInsertAudit(ctx context.Context, arg MCPInsertAuditParams) 
 		arg.ResultCode,
 		arg.DurationMs,
 		arg.RequestID,
+		arg.InvocationID,
 	)
 	return err
 }
@@ -207,7 +215,7 @@ func (q *Queries) MCPListAudits(ctx context.Context, arg MCPListAuditsParams) ([
 }
 
 const mCPListTokens = `-- name: MCPListTokens :many
-SELECT id, name, token_prefix, created_at, expires_at, revoked_at, last_used_at, COALESCE(revoked_by,0)::bigint AS revoked_by
+SELECT id, name, token_prefix, created_at, expires_at, revoked_at, last_used_at, COALESCE(revoked_by,0)::bigint AS revoked_by, allowed_capabilities
 FROM mcp_tokens WHERE tenant_id = $1 AND account_id = $2
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF($3::text, '')::uuid
 ORDER BY (revoked_at IS NULL AND expires_at>now()) DESC, id DESC LIMIT 100
@@ -220,14 +228,15 @@ type MCPListTokensParams struct {
 }
 
 type MCPListTokensRow struct {
-	ID          int64
-	Name        string
-	TokenPrefix string
-	CreatedAt   pgtype.Timestamptz
-	ExpiresAt   pgtype.Timestamptz
-	RevokedAt   pgtype.Timestamptz
-	LastUsedAt  pgtype.Timestamptz
-	RevokedBy   int64
+	ID                  int64
+	Name                string
+	TokenPrefix         string
+	CreatedAt           pgtype.Timestamptz
+	ExpiresAt           pgtype.Timestamptz
+	RevokedAt           pgtype.Timestamptz
+	LastUsedAt          pgtype.Timestamptz
+	RevokedBy           int64
+	AllowedCapabilities []string
 }
 
 func (q *Queries) MCPListTokens(ctx context.Context, arg MCPListTokensParams) ([]MCPListTokensRow, error) {
@@ -248,6 +257,7 @@ func (q *Queries) MCPListTokens(ctx context.Context, arg MCPListTokensParams) ([
 			&i.RevokedAt,
 			&i.LastUsedAt,
 			&i.RevokedBy,
+			&i.AllowedCapabilities,
 		); err != nil {
 			return nil, err
 		}
@@ -333,7 +343,7 @@ func (q *Queries) MCPRevokeToken(ctx context.Context, arg MCPRevokeTokenParams) 
 }
 
 const mCPTokenForRotation = `-- name: MCPTokenForRotation :one
-SELECT name, expires_at FROM mcp_tokens
+SELECT name, expires_at, allowed_capabilities FROM mcp_tokens
 WHERE tenant_id = $1 AND account_id = $2 AND id = $3 AND revoked_at IS NULL AND expires_at > now()
 AND identity_binding_id IS NOT DISTINCT FROM NULLIF($4::text, '')::uuid
 FOR UPDATE
@@ -347,8 +357,9 @@ type MCPTokenForRotationParams struct {
 }
 
 type MCPTokenForRotationRow struct {
-	Name      string
-	ExpiresAt pgtype.Timestamptz
+	Name                string
+	ExpiresAt           pgtype.Timestamptz
+	AllowedCapabilities []string
 }
 
 func (q *Queries) MCPTokenForRotation(ctx context.Context, arg MCPTokenForRotationParams) (MCPTokenForRotationRow, error) {
@@ -359,7 +370,7 @@ func (q *Queries) MCPTokenForRotation(ctx context.Context, arg MCPTokenForRotati
 		arg.IdentityBindingID,
 	)
 	var i MCPTokenForRotationRow
-	err := row.Scan(&i.Name, &i.ExpiresAt)
+	err := row.Scan(&i.Name, &i.ExpiresAt, &i.AllowedCapabilities)
 	return i, err
 }
 

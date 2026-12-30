@@ -25,6 +25,20 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+func modelSearch(t *testing.T, w http.ResponseWriter, id, query string) {
+	t.Helper()
+	args, err := json.Marshal(map[string]string{"query": query})
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	call := map[string]any{"id": id, "type": "function", "function": map[string]string{"name": "tool_search", "arguments": string(args)}}
+	message := map[string]any{"role": "assistant", "content": "", "tool_calls": []any{call}}
+	if err = json.NewEncoder(w).Encode(map[string]any{"id": id, "choices": []any{map[string]any{"index": 0, "message": message, "finish_reason": "tool_calls"}}}); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestEmbeddedWorkspaceAgentUsesBrowserToolAndResumesSameTask(t *testing.T) {
 	handler, pool, root := iamFixture(t)
 	ctx := context.Background()
@@ -52,25 +66,38 @@ func TestEmbeddedWorkspaceAgentUsesBrowserToolAndResumesSameTask(t *testing.T) {
 		if body.Model != "deepseek-flash" || r.Header.Get("Authorization") != "Bearer test-only-token" {
 			t.Error("workspace agent did not use the DeepSeek default")
 		}
-		if calls.Load() == 0 {
-			available := map[string]bool{}
-			for _, tool := range body.Tools {
-				available[tool.Function.Name] = true
-				if tool.Function.Name == "mail_mailbox_onboard" && tool.Function.Parameters.Properties["password"] != nil {
-					t.Error("mail onboarding exposed a password field to the model")
-				}
-			}
-			for _, name := range []string{"knowledge_query", "knowledge_read", "knowledge_update", "mail_message_list", "mail_message_get", "mail_mailbox_onboard", "mail_mailbox_connection_test"} {
-				if !available[name] {
-					t.Errorf("embedded agent is missing %s", name)
-				}
-			}
-			if available["mail_inbox_sync"] {
-				t.Error("embedded agent advertised a system-only mail capability")
+		available := map[string]bool{}
+		for _, tool := range body.Tools {
+			available[tool.Function.Name] = true
+			if tool.Function.Name == "mail_mailbox_onboard" && tool.Function.Parameters.Properties["password"] != nil {
+				t.Error("mail onboarding exposed a password field to the model")
 			}
 		}
+		if !available["tool_search"] || !available["webmcp_baseline_page_context"] || available["mail_inbox_sync"] || len(body.Tools) > 20 {
+			t.Errorf("wrong browser discovery scope: %v", available)
+		}
 		w.Header().Set("Content-Type", "application/json")
-		if calls.Add(1) == 1 {
+		turn := calls.Add(1)
+		switch turn {
+		case 1:
+			if available["mail_mailbox_onboard"] || available["knowledge_update"] || len(body.Tools) > 15 {
+				t.Errorf("unrelated schemas loaded before search: %v", available)
+			}
+			modelSearch(t, w, "find-knowledge", "knowledge")
+			return
+		case 2:
+			if !available["knowledge_read"] || available["mail_mailbox_onboard"] {
+				t.Errorf("wrong projection after first search: %v", available)
+			}
+			modelSearch(t, w, "find-mail", "mail message list get mailbox onboard connection test")
+			return
+		}
+		for _, name := range []string{"knowledge_query", "knowledge_read", "knowledge_update", "mail_message_list", "mail_message_get", "mail_mailbox_onboard", "mail_mailbox_connection_test"} {
+			if !available[name] {
+				t.Errorf("embedded agent is missing %s after discovery on turn %d: %v", name, turn, available)
+			}
+		}
+		if turn == 3 {
 			_, _ = w.Write([]byte(`{"id":"model1","object":"chat.completion","model":"deepseek-flash","choices":[{"index":0,"message":{"role":"assistant","content":"","tool_calls":[{"id":"page_call_1","type":"function","function":{"name":"webmcp_baseline_page_context","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`))
 		} else {
 			found := false
@@ -112,7 +139,7 @@ func TestEmbeddedWorkspaceAgentUsesBrowserToolAndResumesSameTask(t *testing.T) {
 	second := owner.request(t, "POST", "/api/assistant/agent", resume, true)
 	checkStatus(t, second, 200)
 	final := decodeBody[genassistant.AssistantAgentReply](t, second)
-	if final.RunID == nil || *final.RunID != *pending.RunID || final.PageCall != nil || final.Content != "You are on the accounts page." || calls.Load() != 2 {
+	if final.RunID == nil || *final.RunID != *pending.RunID || final.PageCall != nil || final.Content != "You are on the accounts page." || calls.Load() != 4 {
 		t.Fatalf("did not resume the same task: %+v", final)
 	}
 	if err := pool.QueryRow(ctx, "SELECT status FROM ai_runs WHERE tenant_id='tenant-a' AND account_id=$1 AND id=$2", root.ID, *pending.RunID).Scan(&storedStatus); err != nil || storedStatus != "completed" {
@@ -150,14 +177,26 @@ func TestWorkspaceAgentEntrypointsDiscoverAuthorizedMailFromGateway(t *testing.T
 	}
 	client := loginTenantIAM(t, handler, reader.Username, "tenant-a")
 	status := decodeBody[genai.AIStatus](t, client.request(t, "GET", "/api/ai/status", nil, false))
+	var disableDuringSearch atomic.Bool
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
 			Tools    []struct{ Function struct{ Name string } }
-			Messages []struct{ Role, Content string }
+			Messages []struct {
+				Role, Content string
+				ToolCallID    string `json:"tool_call_id"`
+			}
 		}
 		if json.NewDecoder(r.Body).Decode(&request) != nil {
 			http.Error(w, "bad model request", http.StatusBadRequest)
+			return
+		}
+		if disableDuringSearch.CompareAndSwap(true, false) {
+			if _, err := pool.Exec(t.Context(), "UPDATE mcp_connections SET enabled=false WHERE id=$1", connectionID); err != nil {
+				t.Error(err)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			modelSearch(t, w, "find-disabled", "lookup")
 			return
 		}
 		calls.Add(1)
@@ -171,17 +210,52 @@ func TestWorkspaceAgentEntrypointsDiscoverAuthorizedMailFromGateway(t *testing.T
 				t.Errorf("tool without a grant was exposed: %s", tool.Function.Name)
 			}
 		}
+		if !seen["mail_message_list"] || !seen["tool_search"] || len(request.Tools) > 20 || len(request.Tools) >= status.CapabilityCount {
+			t.Errorf("wrong active/eligible projection: %v of %d", seen, status.CapabilityCount)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		searched, denied := false, false
+		for _, message := range request.Messages {
+			if message.Role != "tool" {
+				continue
+			}
+			if strings.Contains(message.Content, "mail.message.send") || strings.Contains(message.Content, "mail_message_send") {
+				t.Error("ungranted tool leaked from search")
+			}
+			switch message.ToolCallID {
+			case "find-denied":
+				denied = true
+				if message.Content != `{"matches":[]}` {
+					t.Errorf("unauthorized search revealed metadata: %s", message.Content)
+				}
+			case "find-mcp":
+				searched = true
+				if !strings.Contains(message.Content, "remote_"+itoa(connectionID)+"_lookup_") {
+					t.Errorf("missing published tool: %s", message.Content)
+				}
+			}
+		}
+		if !denied {
+			if remote {
+				t.Error("unrelated remote tool was preloaded")
+			}
+			modelSearch(t, w, "find-denied", "mail.message.send@1.0.0")
+			return
+		}
+		if !searched {
+			modelSearch(t, w, "find-mcp", "mcp connection lookup")
+			return
+		}
 		for _, name := range []string{"mail_message_list", "mcp_connection_list", "mcp_connection_tools", "mcp_connection_invokeRead"} {
 			if !seen[name] {
 				t.Errorf("authorized tool not exposed: %s", name)
 			}
 		}
-		if !remote || len(request.Tools) != status.CapabilityCount+1 {
-			t.Errorf("published remote tool exposed=%v, model received %d tools for %d registered capabilities", remote, len(request.Tools), status.CapabilityCount)
+		if !remote {
+			t.Errorf("published remote tool missing after search: %v", seen)
 		}
-		w.Header().Set("Content-Type", "application/json")
 		for _, message := range request.Messages {
-			if message.Role == "tool" {
+			if message.Role == "tool" && message.ToolCallID == "mail-list" {
 				if !strings.Contains(message.Content, `"ok":true`) || !strings.Contains(message.Content, `"items":[]`) {
 					t.Errorf("expected an authorized empty inbox, got %s", message.Content)
 				}
@@ -205,9 +279,15 @@ func TestWorkspaceAgentEntrypointsDiscoverAuthorizedMailFromGateway(t *testing.T
 	embedded := client.request(t, "POST", "/api/assistant/agent", map[string]any{"question": "Check my inbox.", "sessionId": "embedded-mail"}, true)
 	checkStatus(t, embedded, http.StatusOK)
 	reply := decodeBody[genassistant.AssistantAgentReply](t, embedded)
-	if reply.Content != "Inbox checked." || !slices.Equal(reply.Tools, []string{"mail.message.list"}) || calls.Load() != 4 {
+	if reply.Content != "Inbox checked." || !slices.Equal(reply.Tools, []string{"mail.message.list"}) || calls.Load() != 8 {
 		t.Fatalf("embedded assistant did not execute the mail list capability: %+v", reply)
 	}
+	disableDuringSearch.Store(true)
+	rejected := client.request(t, "POST", "/api/assistant/agent", map[string]any{"question": "Find a published remote reference.", "sessionId": "embedded-removal"}, true)
+	if rejected.Code < 400 || !strings.Contains(rejected.Body.String(), `"context_changed"`) || calls.Load() != 8 {
+		t.Fatalf("disabled connection remained searchable: HTTP %d %s, model requests %d", rejected.Code, rejected.Body.String(), calls.Load())
+	}
+
 }
 
 func TestBrowserAgentResumeLeaseIsScopedSingleUseAndExpiring(t *testing.T) {
@@ -258,13 +338,8 @@ func TestBrowserAgentResumeLeaseIsScopedSingleUseAndExpiring(t *testing.T) {
 	}
 }
 
-func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
-	handler, pool, root := iamFixture(t)
-	owner := loginTenantIAM(t, handler, "root-admin", "tenant-a")
-	if _, err := identity.Bootstrap(t.Context(), pool, "tenant-b", "other-admin", "TestOnly!2026Secure"); err != nil {
-		t.Fatal(err)
-	}
-	outsider := loginTenantIAM(t, handler, "other-admin", "tenant-b")
+func taskMailboxModel(t *testing.T, owner iamClient) (string, *atomic.Int32) {
+	t.Helper()
 	const code = "only-the-secure-form-sees-this-code"
 	var requestNumber atomic.Int32
 	var continuations atomic.Int32
@@ -346,7 +421,7 @@ func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
 			}}},
 		})
 	}))
-	defer chat.Close()
+	t.Cleanup(chat.Close)
 	saveAIConfig(t, owner, 0, map[string]any{
 		"assistant.enabled": true, "agent.enabled": true,
 		"aiModels.deepseek.baseUrl": chat.URL + "/v1", "aiModels.deepseek.token": "test-only-token",
@@ -354,6 +429,17 @@ func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
 		"aiModels.custom-followup.baseUrl": chat.URL + "/alternate", "aiModels.custom-followup.providerId": "test",
 		"aiModels.custom-followup.model": "alternate-model", "aiModels.custom-followup.token": "test-only-token",
 	})
+	return code, &continuations
+}
+
+func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	owner := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	if _, err := identity.Bootstrap(t.Context(), pool, "tenant-b", "other-admin", "TestOnly!2026Secure"); err != nil {
+		t.Fatal(err)
+	}
+	outsider := loginTenantIAM(t, handler, "other-admin", "tenant-b")
+	code, continuations := taskMailboxModel(t, owner)
 
 	for _, surface := range []string{"workbench", "embedded-assistant"} {
 		t.Run(surface, func(t *testing.T) {
@@ -392,6 +478,21 @@ func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
 			otherSession := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 			if cards := decodeBody[[]gencapability.CapabilityApproval](t, otherSession.request(t, "GET", "/api/capabilities/approvals", nil, false)); len(cards) != 0 {
 				t.Fatal("another session can see the secure form")
+			}
+			for _, view := range []struct {
+				client iamClient
+				canAct bool
+			}{{owner, true}, {otherSession, false}} {
+				task := taskTestGet(t, view.client, runID)
+				if len(task.Items) != 2 || task.Status != "waiting" || !task.CanCancel {
+					t.Fatalf("missing parallel waits: %+v", task)
+				}
+				for _, item := range task.Items {
+					deadline, err := time.Parse(time.RFC3339, item.ExpiresAt)
+					if err != nil || item.Kind != "secure_input" || item.CanAct != view.canAct || item.Ref != "" || item.ResourceRef != "" || time.Until(deadline) > 10*time.Minute || time.Until(deadline) < 9*time.Minute {
+						t.Fatalf("secure task projection: %+v", item)
+					}
+				}
 			}
 			valid := map[string]any{"approve": true, "secureInput": map[string]string{"password": code}}
 			checkStatus(t, otherSession.request(t, "POST", path, valid, true), http.StatusForbidden)
@@ -459,5 +560,56 @@ func TestAgentMailboxSecureFormResumesOriginalInvocation(t *testing.T) {
 	var mailboxCount int
 	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM mail_mailboxes WHERE tenant_id='tenant-a' AND owner_account_id=$1`, root.ID).Scan(&mailboxCount); err != nil || mailboxCount != 2 {
 		t.Fatalf("expected one mailbox per confirmation: %d, %v", mailboxCount, err)
+	}
+}
+
+func TestAITaskStopAfterOneMailboxCommit(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	owner := loginTenantIAM(t, handler, "root-admin", "tenant-a")
+	code, continuations := taskMailboxModel(t, owner)
+	before := continuations.Load()
+	response := owner.request(t, "POST", "/api/ai/runs", map[string]any{
+		"question": "Connect two IMAP mailboxes and check the saved configuration.", "sessionId": "stop-remaining",
+	}, true)
+	checkStatus(t, response, http.StatusCreated)
+	parent := decodeBody[genai.AIRun](t, response)
+	if len(parent.Invocations) != 2 || parent.Status != "awaiting_approval" {
+		t.Fatal("missing original bookings")
+	}
+	first, pending := parent.Invocations[0].ApprovalID, parent.Invocations[1].ApprovalID
+	confirm := func(id int64) *httptest.ResponseRecorder {
+		return owner.request(t, "POST", "/api/capabilities/approvals/"+itoa(id)+"/decisions",
+			map[string]any{"approve": true, "secureInput": map[string]string{"password": code}}, true)
+	}
+	committed := confirm(first)
+	checkStatus(t, committed, http.StatusOK)
+	if receipt := decodeBody[gencapability.CapabilityResult](t, committed); receipt.Status != "succeeded" || receipt.InvocationID != parent.Invocations[0].InvocationID {
+		t.Fatal("first confirmation lost its original invocation")
+	}
+	task := taskTestGet(t, owner, parent.ID)
+	checkIAMInvocation(t, owner.invoke(t, "ai.task.cancel", map[string]any{"runId": parent.ID, "revision": task.Revision}, true))
+	checkStatus(t, confirm(pending), http.StatusConflict)
+	after := taskTestGet(t, owner, parent.ID)
+	if after.Status != "cancelled" || after.CanCancel || len(after.Items) != 2 || after.ChildRunID != 0 {
+		t.Fatal("remaining work was not stopped")
+	}
+	for _, item := range after.Items {
+		if item.CanAct || !(item.ApprovalID == first && item.Status == "succeeded" || item.ApprovalID == pending && item.Status == "cancelled") {
+			t.Fatal("withdrawal changed the wrong receipt")
+		}
+	}
+	for range 2 {
+		r := owner.request(t, "POST", "/api/ai/runs/"+itoa(parent.ID)+"/continue-after-approvals", nil, true)
+		checkStatus(t, r, http.StatusOK)
+		if decodeBody[genai.AIApprovalContinuation](t, r).Run != nil || continuations.Load() != before {
+			t.Fatal("stopped work resumed")
+		}
+	}
+	var count, active int
+	err := pool.QueryRow(t.Context(), `SELECT count(*),
+			(SELECT count(*) FROM cap_approvals WHERE id=$2 AND status IN ('pending','approved'))
+			FROM mail_mailboxes WHERE tenant_id='tenant-a' AND owner_account_id=$1`, root.ID, pending).Scan(&count, &active)
+	if err != nil || count != 1 || active != 0 {
+		t.Fatalf("unexpected writes or pending approvals after stop: mailboxes=%d active=%d err=%v", count, active, err)
 	}
 }

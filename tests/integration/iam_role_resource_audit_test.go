@@ -145,25 +145,47 @@ func TestIAMAccountRoleDirectoryAndLiveRoleEdits(t *testing.T) {
 }
 
 func TestIAMRoleKeepsFullPermissionCatalog(t *testing.T) {
-	handler, _, root := iamFixture(t)
+	handler, pool, root := iamFixture(t)
 	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
 	readRoles := func() map[string]any {
 		return checkIAMInvocation(t, admin.invoke(t, "identity.roles.read", map[string]any{}, true))
 	}
-	grants := []any{}
+	// Exercise the entire delegable catalog through create, preview, save and
+	// readback. An explicit contextual grant never raises the IAM ceiling.
+	controls := []string{designPrefix + "compile", designPrefix + "receipt"}
+	var fixture []*genidentity.PermissionGrant
+	var all, grants []any
 	for _, entry := range readRoles()["catalog"].([]any) {
 		code := entry.(map[string]any)["code"].(string)
-		if strings.Contains(code, ".") {
-			grants = append(grants, map[string]any{"permission": code, "effect": "allow", "scope": "ALL"})
+		if !strings.Contains(code, ".") {
+			continue
+		}
+		grant := map[string]any{"permission": code, "effect": "allow", "scope": "ALL"}
+		fixture = append(fixture, &genidentity.PermissionGrant{Permission: code, Effect: "allow", Scope: "ALL"})
+		all = append(all, grant)
+		if !slices.Contains(controls, code) {
+			grants = append(grants, grant)
 		}
 	}
-	if len(grants) <= 100 {
-		t.Fatalf("fixture must exceed the old limit, got %d permissions", len(grants))
+	if len(grants) <= 100 || len(all) != len(grants)+len(controls) {
+		t.Fatalf("expected both controls plus the full delegable catalog, got %d of %d", len(grants), len(all))
 	}
 	role := map[string]any{
 		"name": "Full catalog role", "code": "full-catalog", "description": "", "status": "active",
-		"grants": grants,
 	}
+	for _, code := range controls {
+		index := slices.IndexFunc(all, func(g any) bool { return g.(map[string]any)["permission"] == code })
+		if index < 0 {
+			t.Fatalf("missing authoring permission %s", code)
+		}
+		role["grants"] = []any{all[index]}
+		checkStatus(t, admin.invoke(t, "identity.role.create", role, true), 403)
+	}
+	role["grants"] = all
+	checkStatus(t, admin.invoke(t, "identity.role.create", role, true), 403)
+	seedTenantRole(t, pool, "tenant-a", "controlled-author", root.ID, root.ID, fixture)
+	checkStatus(t, admin.invoke(t, "identity.role.create", role, true), 403)
+	role["grants"] = grants
 	created := checkIAMInvocation(t, admin.invoke(t, "identity.role.create", role, true))
 	role["id"] = created["id"]
 	previewAndSave := func(selection []any, differenceKey string) {
@@ -179,16 +201,23 @@ func TestIAMRoleKeepsFullPermissionCatalog(t *testing.T) {
 	}
 	previewAndSave([]any{}, "removed")
 	previewAndSave(grants, "added")
+	role["grants"] = all
+	delete(role, "revision")
+	checkStatus(t, admin.invoke(t, "identity.role.preview", role, true), 403)
+	checkStatus(t, admin.invoke(t, "identity.role.update", role, true), 403)
+	var saved, seeded bool
 	for _, item := range readRoles()["items"].([]any) {
 		stored := item.(map[string]any)
 		if stored["id"] == created["id"] {
-			if !reflect.DeepEqual(stored["grants"], grants) {
-				t.Fatalf("role did not retain all %d grants", len(grants))
-			}
-			return
+			saved = reflect.DeepEqual(stored["grants"], grants)
+		}
+		if stored["code"] == "controlled-author" {
+			seeded = reflect.DeepEqual(stored["grants"], all)
 		}
 	}
-	t.Fatal("saved role was not returned")
+	if !saved || !seeded {
+		t.Fatalf("incomplete role readback for delegable (%d) or explicit (%d) catalog", len(grants), len(all))
+	}
 }
 
 func TestIAMResourceCatalogDisableAndRestore(t *testing.T) {

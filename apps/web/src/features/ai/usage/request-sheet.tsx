@@ -30,6 +30,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { CapabilityCalls } from "./capability-calls";
 import { QueryState } from "./controls";
 import type { UsageResult } from "./usage-result";
 
@@ -96,19 +97,23 @@ function Messages({ messages }: { messages: Exchange["request"] }) {
   );
 }
 
-function RequestExchange({
+export function RequestExchange({
   row,
   retry,
+  callsOnly,
 }: {
   row: AiUsageGetOutput;
   retry: () => void;
+  callsOnly?: boolean;
 }) {
   const { t } = useTranslation("ai");
   const { trace, traceStatus } = row;
   if (traceStatus !== "available" && traceStatus !== "error")
     return (
       <p className="text-muted-foreground">
-        {t(`usage.exchange.${traceStatus ?? "restricted"}`)}
+        {t(
+          `usage.${callsOnly ? "calls" : "exchange"}.${traceStatus ?? "restricted"}`,
+        )}
       </p>
     );
   if (traceStatus === "error" || !trace)
@@ -117,7 +122,7 @@ function RequestExchange({
         role="alert"
         className="flex flex-wrap items-center gap-2 text-destructive"
       >
-        {t("usage.exchange.error")}
+        {t(callsOnly ? "usage.calls.error" : "usage.exchange.error")}
         <Button variant="outline" size="sm" onClick={retry}>
           <RotateCcw aria-hidden />
           {t("usage.retry")}
@@ -126,25 +131,32 @@ function RequestExchange({
     );
   return (
     <>
-      {trace.partial && (
+      {trace.partial && (!callsOnly || !!trace.capabilityCalls?.length) && (
         <p role="status" className="text-muted-foreground">
           {t("usage.exchange.partial")}
         </p>
       )}
-      {(["request", "response"] as const).map((direction) => (
-        <section key={direction} className="grid min-w-0 gap-2">
-          <h3 className="font-medium">{t(`usage.exchange.${direction}`)}</h3>
-          {trace[direction].length ? (
-            <Messages messages={trace[direction]} />
-          ) : (
-            <p className="text-muted-foreground">
-              {direction === "request"
-                ? t("usage.exchange.noRequest")
-                : t("usage.exchange.noResponse")}
-            </p>
-          )}
-        </section>
-      ))}
+      {!callsOnly &&
+        (["request", "response"] as const).map((direction) => (
+          <section key={direction} className="grid min-w-0 gap-2">
+            <h3 className="font-medium">{t(`usage.exchange.${direction}`)}</h3>
+            {trace[direction].length ? (
+              <Messages messages={trace[direction]} />
+            ) : (
+              <p className="text-muted-foreground">
+                {direction === "request"
+                  ? t("usage.exchange.noRequest")
+                  : t("usage.exchange.noResponse")}
+              </p>
+            )}
+          </section>
+        ))}
+      <section className="grid min-w-0 gap-2">
+        {!callsOnly && (
+          <h3 className="font-medium">{t("usage.calls.title")}</h3>
+        )}
+        <CapabilityCalls trace={trace} />
+      </section>
     </>
   );
 }

@@ -112,7 +112,9 @@ func TestAgentSceneEntryPoints(t *testing.T) {
 	checkStatus(t, owner.request(t, "POST", "/api/assistant/chat", chat, true), 422)
 	change("publish", map[string]any{"id": "shared", "instruction": "Restricted assistant", "allTools": true, "sceneOnly": true, "modelProfile": "deepseek", "tools": []string{}, "maxIterations": 4})
 	bind("assistant:browser", "shared@4")
-	checkStatus(t, owner.request(t, "POST", path, map[string]any{"question": "no page"}, true), 200)
+	// Ask discovery for all three actions. Only the authorized read may be
+	// loaded in this scene, even if the model is prompted for the writes.
+	checkStatus(t, owner.request(t, "POST", path, map[string]any{"question": "List accounts using identity.accounts.read, create an account and send a notification."}, true), 200)
 	var defaults, browser, continued, plain, restricted int
 	if err := pool.QueryRow(t.Context(), `SELECT
  count(*) FILTER (WHERE agent_source='default'),

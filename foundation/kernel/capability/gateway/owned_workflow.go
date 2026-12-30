@@ -158,7 +158,7 @@ func (g *Gateway) authorizeOwnedWorkflow(ctx context.Context, q *dbgen.Queries, 
 	}
 	d := entry.Definition
 	origin := contracts.Origin(row.Origin)
-	if !d.AllowsOrigin(origin) || !current.MayInvoke(d) || !callerOf(current).Allowed(d.Authority()) {
+	if !d.AllowsOrigin(origin) || !current.MayInvoke(d) || !invocationCaller(current, d).Allowed(d.Authority()) {
 		return owner, contracts.Problem("forbidden")
 	}
 	if err := checkInputAccess(current, d, step.input); err != nil {

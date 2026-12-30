@@ -5,11 +5,11 @@ package tests
 import (
 	"context"
 	"encoding/json"
-	"horizon/deployment"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"horizon/applications/projects"
+	"horizon/deployment"
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
@@ -58,16 +58,16 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 	projectID := rowID(t, h.ok(t, h.root, "project.create", map[string]any{"code": "PLUGIN-PERM", "name": "Plugin permission"}))
 	actor := h.account(t, "plugin-reader", projects.ReadPermission)
 	h.ok(t, h.root, "project.member.add", map[string]any{"projectId": projectID, "accountId": actor.id})
-	builtin := deployment.BuiltinPlugins(governance.New(h.pool, identity.New(h.pool, false), governance.Options{StorageRoot: t.TempDir()}))
+	iam := identity.New(h.pool, false)
+	core := governance.New(h.pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a"})
+	builtin := deployment.BuiltinPlugins(core)
 	manager := plugin.New(append(builtin.Plugins(), extraPermissionPlugin{pool: h.pool})...)
 	if err := manager.Register(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	iam := identity.New(h.pool, false)
 	if err := iam.ConfigurePluginPermissions(manager.Catalog); err != nil {
 		t.Fatal(err)
 	}
-	core := governance.New(h.pool, iam, governance.Options{EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a"})
 	handler, _ := transport.HandlerWithRegistration(app.System{}, core, deployment.WithPlugins(core, manager), iam)
 	administrator := loginTenantIAM(t, handler, "root-admin", "tenant-a")
 	snapshotResponse := administrator.request(t, "GET", "/api/admin/snapshot", nil, false)
@@ -86,7 +86,6 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		t.Fatal("plugin permission missing from authenticated identity catalog")
 	}
 	catalog := registry.New((app.CapabilityModules{Core: core, Registration: deployment.WithPlugins(core, manager)}).Entries())
-	iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -174,4 +173,17 @@ func TestPluginPermissionGatewayTenantAndDeny(t *testing.T) {
 		result, err = invoke(identity.WithPrincipal(t.Context(), wrongTenant), name)
 		rejected(t, result, err, "forbidden")
 	}
+
+	setRole(grant)
+	// Role grants are additive. A published policy denial takes precedence
+	// even when the actor still holds the capability in a tenant role.
+	reviewer := policyTestAccount(t, administrator, h.pool, h.rootAccount.ID, "plugin-policy-reviewer", "ALL")
+	draft := checkIAMInvocation(t, administrator.invoke(t, "identity.policy.draft", map[string]any{
+		"baseVersion": 0, "reason": "Deny the granted plugin action", "rules": []map[string]any{
+			{"action": grant.Permission, "resource": "project", "effect": "deny"},
+		},
+	}, true))
+	checkIAMInvocation(t, reviewer.invoke(t, "identity.policy.publish", draft, true))
+	result, err = invoke(actor.ctx, pluginRead)
+	rejected(t, result, err, "forbidden")
 }

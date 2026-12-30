@@ -5,6 +5,8 @@ package tests
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"strconv"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	genidentity "horizon/foundation/gen/identity"
 	"horizon/foundation/kernel/approval"
 	"horizon/foundation/kernel/audit"
+	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/kernel/eventhub"
@@ -159,4 +162,34 @@ func TestGroupMemoryUsesFormalReadAndWriteScopes(t *testing.T) {
 	if _, err := h.call(t, foreign, "memory.group.get", map[string]any{"scopeType": "organization", "scopeId": organizationID, "id": rowID(t, org)}); err == nil {
 		t.Fatal("cross-tenant group read succeeded")
 	}
+}
+
+// The browser can use a temporary departmental grant for directory queries.
+// Memory must independently require a permanent grant for the same resource.
+func TestGroupMemoryExcludesTemporaryResourceGrant(t *testing.T) {
+	handler, pool, root := iamFixture(t)
+	admin := loginTenantIAM(t, handler, root.Username, "tenant-a")
+	created := decodeData[genidentity.AccountRecord](t, admin.invoke(t, "identity.account.create", map[string]any{
+		"username": "temporary-memory", "fullName": "Temporary memory", "password": "TestOnly!2026Secure", "initialStatus": "active",
+	}, true))
+	department := assignNotificationDepartment(t, pool, created.ID)
+	row := checkIAMInvocation(t, admin.invoke(t, "memory.group.create", map[string]any{"scopeType": "department", "scopeId": department, "partition": "business", "memoryType": "note", "title": "Private note", "summary": "Private group text"}, true))
+	seedTenantRole(t, pool, "tenant-a", "memory-reader", root.ID, created.ID, []*genidentity.PermissionGrant{
+		{Permission: "memory.group.get", Effect: "allow", Scope: "ALL"},
+	})
+	reader := loginTenantIAM(t, handler, created.Username, "tenant-a")
+	grants := []*genidentity.PermissionGrant{{Permission: "identity.departments.read", Effect: "allow", Scope: "ALL"}}
+	request := reader.request(t, "POST", "/api/admin/temporary-access", &genidentity.RequestTemporaryAccessPayload{Grants: grants, Minutes: 60, Reason: "Temporary department access"}, true)
+	checkStatus(t, request, http.StatusOK)
+	id := decodeBody[genidentity.TemporaryAccessRecord](t, request).ID
+	review := admin.request(t, "POST", fmt.Sprintf("/api/admin/temporary-access/%d/review", id), &genidentity.ReviewTemporaryAccessPayload{Decision: "approve", Minutes: 30, Grants: grants, Note: "Department access only"}, true)
+	checkStatus(t, review, http.StatusOK)
+	checkSucceeded(t, reader.invoke(t, "identity.departments.read", map[string]any{}, true))
+	input := map[string]any{"scopeType": "department", "scopeId": department, "id": row["id"]}
+	denied := reader.invoke(t, "memory.group.get", input, true)
+	if denied.Code != http.StatusForbidden && (denied.Code != http.StatusOK || decodeBody[contracts.Result](t, denied).ErrorCode != "forbidden") {
+		t.Fatalf("temporary department access used to read group memory (status %d)", denied.Code)
+	}
+	seedTenantRole(t, pool, "tenant-a", "memory-department", root.ID, created.ID, grants)
+	checkSucceeded(t, reader.invoke(t, "memory.group.get", input, true))
 }

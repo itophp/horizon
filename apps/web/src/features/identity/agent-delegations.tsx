@@ -1,19 +1,12 @@
-import { PageControls } from "@/components/shared/page-controls";
+import { useCursorQuery } from "./use-cursor-query";
+import { CursorTable, CursorControls } from "./cursor-table";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { IdentityAgentDelegationListOutput } from "@/api/generated/capability-identity";
 import { agentDelegationList, agentDelegationRevoke } from "@/lib/capabilities";
 import { SecurityConfirm } from "./security-confirm";
-import {
-  DataTable,
-  ErrorBanner,
-  Loading,
-  RowActions,
-  ShortDate,
-  type AdminColumn,
-} from "./shared";
+import { RowActions, ShortDate, type AdminColumn } from "./shared";
 
 type Delegation = IdentityAgentDelegationListOutput["items"][number];
 
@@ -25,12 +18,11 @@ export function AgentDelegations({
   const { t } = useTranslation();
   const [after, setAfter] = useState("");
   const [selected, setSelected] = useState<Delegation>();
-  const grants = useQuery({
-    queryKey: [...queryKey, "agent-delegations", after],
-    queryFn: ({ signal }) =>
-      agentDelegationList(after ? { after } : {}, signal),
-    retry: false,
-  });
+  const grants = useCursorQuery(
+    [...queryKey, "agent-delegations", after],
+    (signal) => agentDelegationList(after ? { after } : {}, signal),
+  );
+  if (selected && grants.isError) setSelected(undefined);
   const columns: AdminColumn<Delegation>[] = [
     {
       id: "agent",
@@ -78,29 +70,19 @@ export function AgentDelegations({
         ),
     },
   ];
-  if (grants.isPending) return <Loading />;
-  if (grants.error)
-    return (
-      <ErrorBanner error={grants.error} onRetry={() => void grants.refetch()} />
-    );
-  const { items, nextAfter } = grants.data.data;
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <DataTable framed rows={items} columns={columns} serverPage />
-      {(after || nextAfter) && (
-        <PageControls
-          first={{
-            label: t("admin:security.workspaceMembers.first"),
-            disabled: !after,
-            onClick: () => setAfter(""),
-          }}
-          next={{
-            label: t("admin:actions.next"),
-            disabled: !nextAfter,
-            onClick: () => setAfter(nextAfter),
-          }}
-        />
-      )}
+      <CursorTable
+        query={grants}
+        rows={grants.data?.data.items}
+        columns={columns}
+      />
+      <CursorControls
+        query={grants}
+        cursor={after}
+        next={grants.data?.data.nextAfter}
+        onChange={setAfter}
+      />
       {selected && (
         <SecurityConfirm
           title={t("admin:delegations.revoke")}

@@ -39,7 +39,6 @@ export function RosterExport(props: RuntimeProps) {
     !filters ||
     binding.listFilter?.invalid ||
     binding.error ||
-    binding.placeholder ||
     binding.pending
   )
     return null;

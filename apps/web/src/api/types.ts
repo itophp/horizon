@@ -244,6 +244,7 @@ export interface InboxMessage {
 }
 
 export interface MCPToken {
+  allowedCapabilities?: string[];
   createdAt: string;
   expiresAt: string;
   id: number;

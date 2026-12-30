@@ -8,12 +8,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
+	"horizon/foundation/ai/usage"
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/system/governance"
 
 	"github.com/cloudwego/eino/components/tool"
+	"github.com/cloudwego/eino/compose"
 	"github.com/cloudwego/eino/schema"
 )
 
@@ -24,15 +27,21 @@ const maxResult = 12000
 type Adapter struct {
 	Gateway *gateway.Gateway
 	Task    gateway.TaskReference
+	// RunRef gives a component its own causation and idempotency namespace.
+	// A component run is not a workbench task and must never borrow its ID.
+	RunRef  string
 	TraceID string
 	Depth   int
 	Observe func(capability, status string)
 	Allow   func(contracts.Definition) bool
-	Refs    []string
+	// CheckInput applies a server-computed continuation dependency before dispatch.
+	CheckInput func(contracts.Definition, contracts.Input) bool
+	Refs       []string
 }
 
 // Tools returns the capabilities the caller may use.
 func (a *Adapter) Tools(ctx context.Context) ([]tool.BaseTool, error) {
+	ctx = gateway.WithTaskReference(ctx, a.Task)
 	load := a.Gateway.AgentDefinitions
 	if a.Refs != nil {
 		load = func(ctx context.Context) ([]contracts.Definition, error) {
@@ -58,12 +67,18 @@ type capabilityTool struct {
 	adapter    *Adapter
 }
 
+// Definition provides the already-authorized local metadata for search.
+func (t *capabilityTool) Definition() contracts.Definition { return t.definition }
+
 func (t *capabilityTool) Info(context.Context) (*schema.ToolInfo, error) {
 	document, err := t.definition.Input.ModelInput().Document()
 	if err != nil {
 		return nil, err
 	}
 	description := t.definition.Description
+	if t.definition.Choice.Key != "" {
+		description += " This result can be used for clarification. If multiple candidates match, use the invocationId to request a selection."
+	}
 	if len(t.definition.SecureInputFields) > 0 {
 		description += " Supply the non-secret configuration to open a secure form in this conversation. The user enters credentials in that form."
 	} else if t.definition.Input.HasConfidentialFields() || t.definition.Output.HasConfidentialFields() {
@@ -90,39 +105,64 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 			return envelope{OK: false, Status: "failed", ErrorCode: "invalid", Issue: &contracts.ValidationIssue{Reason: "type", Field: "input", Constraint: "JSON object"}}.String(), nil
 		}
 	}
+	if t.adapter.CheckInput != nil && !t.adapter.CheckInput(t.definition, input) {
+		observe("failed")
+		return envelope{OK: false, Status: "failed", ErrorCode: "context_changed"}.String(), nil
+	}
+	ref := t.adapter.RunRef
+	if ref == "" {
+		ref = fmt.Sprintf("run:%d", t.adapter.Task.RunID)
+	}
 	key := ""
 	if t.definition.Idempotency.Required {
-		key = fmt.Sprintf("run:%d:%s:%s", t.adapter.Task.RunID, t.definition.Name, contracts.Digest(input))
+		key = ref + ":" + t.definition.Name + ":" + contracts.Digest(input)
 	}
 	observe("running")
 	if t.adapter.Task.RunID > 0 {
 		ctx = gateway.WithTaskReference(ctx, t.adapter.Task)
 	}
-	result, err := t.adapter.Gateway.Invoke(ctx, gateway.Request{
+	receiptCtx := usage.CapabilityContext(ctx)
+	started := time.Now()
+	result, err := t.adapter.Gateway.Invoke(usage.WithoutExchangeRecording(ctx), gateway.Request{
 		Name: t.definition.Name, Version: t.definition.Version, Input: input,
 		IdempotencyKey: key, Origin: contracts.OriginAgent,
 		CorrelationID: t.adapter.TraceID,
-		CausationID:   fmt.Sprintf("run:%d", t.adapter.Task.RunID),
+		CausationID:   ref,
 		TriggerDepth:  t.adapter.Depth,
 	})
+	duration := time.Since(started)
+	var out envelope
 	if err != nil {
-		observe("failed")
-		return envelope{OK: false, Status: "failed", ErrorCode: governance.Code(err), Issue: governance.PublicIssue(err)}.String(), nil
-	}
-	observe(string(result.Status))
-	out := envelope{
-		OK: result.Status == contracts.StatusSucceeded, Status: string(result.Status),
-		InvocationID: result.InvocationID, Data: result.Data, EventIDs: result.EventIDs,
-		ErrorCode: result.ErrorCode, Issue: result.Issue, ApprovalID: result.ApprovalID,
-	}
-	if result.Status == contracts.StatusAwaitingApproval {
-		out.OK = false
-		out.ErrorCode = "approval_required"
-		if len(t.definition.SecureInputFields) > 0 {
-			out.ErrorCode = "secure_input_pending"
+		out = envelope{Status: "failed", ErrorCode: governance.Code(err), Issue: governance.PublicIssue(err)}
+	} else {
+		out = envelope{
+			OK: result.Status == contracts.StatusSucceeded, Status: string(result.Status),
+			InvocationID: result.InvocationID, Data: result.Data, EventIDs: result.EventIDs,
+			ErrorCode: result.ErrorCode, Issue: result.Issue, ApprovalID: result.ApprovalID,
+			Replayed: result.Replayed, TraceID: result.TraceID,
+		}
+		if result.Status == contracts.StatusAwaitingApproval {
+			out.ErrorCode = "approval_required"
+			if len(t.definition.SecureInputFields) > 0 {
+				out.ErrorCode = "secure_input_pending"
+			}
 		}
 	}
-	return out.String(), nil
+	observe(out.Status)
+	reply := out.String()
+	// The model has a separate context limit. Preserve the authorized Gateway
+	// result for the owner, including when the model only received a receipt.
+	if t.definition.TransientResult || t.definition.Output.HasConfidentialFields() {
+		out.Data = nil
+	}
+	projected, _ := json.Marshal(t.definition.Redact(input))
+	output, _ := json.Marshal(out)
+	usage.RecordCapability(receiptCtx, usage.CapabilityCall{
+		Capability: t.definition.Name, Version: t.definition.Version, ToolCallID: compose.GetToolCallID(ctx),
+		Status: out.Status, DurationMs: duration.Milliseconds(), Input: string(projected), Output: string(output),
+		InvocationID: out.InvocationID, ErrorCode: out.ErrorCode, ApprovalID: out.ApprovalID,
+	})
+	return reply, nil
 }
 
 type envelope struct {
@@ -130,6 +170,8 @@ type envelope struct {
 	OK           bool                       `json:"ok"`
 	Status       string                     `json:"status"`
 	InvocationID string                     `json:"invocationId,omitempty"`
+	TraceID      string                     `json:"traceId,omitempty"`
+	Replayed     bool                       `json:"replayed,omitempty"`
 	Data         any                        `json:"data,omitempty"`
 	EventIDs     []string                   `json:"eventIds,omitempty"`
 	ErrorCode    string                     `json:"errorCode,omitempty"`
@@ -142,7 +184,10 @@ func (e envelope) String() string {
 		return `{"ok":false,"status":"failed","errorCode":"internal"}`
 	}
 	if len(raw) > maxResult {
-		trimmed, _ := json.Marshal(envelope{OK: false, Status: "failed", InvocationID: e.InvocationID, ErrorCode: "result_too_large"})
+		// The call has already executed. Keep its receipt so a caller does not
+		// repeat a committed write merely because the model cannot fit its data.
+		trimmed, _ := json.Marshal(envelope{OK: false, Status: e.Status, InvocationID: e.InvocationID,
+			TraceID: e.TraceID, Replayed: e.Replayed, ApprovalID: e.ApprovalID, ErrorCode: "result_too_large"})
 		return string(trimmed)
 	}
 	return string(raw)

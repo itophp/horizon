@@ -26,6 +26,8 @@ Services
 Project
   init [--repo <url-or-path>] [directory]
   commands [--json]
+  scaffold plan --spec file [--out file] | apply --plan file | verify --plan file [--evidence file]
+  check-capability-coverage [--json]
   check-change-scope [--staged | --base <ref>] [--allow-foundation]
   test-e2e|ci [Playwright arguments...]
   test-e2e-changed [--dry-run]
@@ -58,7 +60,7 @@ const contractUsage = `Contracts
   Combine filters with AND. Use --search text (substring) or --id id (exact).
   Capability filters include --domain name, --layer name, --risk level, --read-only.
   --fields keeps kind,id,version. Add title,description,route,tags or capability
-  fields domain,layer,risk,readOnly,executor,permission,approval.
+  fields domain,layer,risk,readOnly,executor,authorization,permission,approval.
 
   horizon-cli capability --search project.create --fields layer,executor --jsonl
   horizon-cli capability --id project.create --fields layer,executor --jsonl
@@ -112,7 +114,7 @@ func run(args []string) error {
 		if !task.acceptArgs {
 			rest = slices.DeleteFunc(rest, out.option)
 		}
-		if out.json {
+		if out.json && name != "check-capability-coverage" {
 			return fmt.Errorf("%s streams tool output and does not support --json", name)
 		}
 		return runProjectTask(task, name, rest, out)

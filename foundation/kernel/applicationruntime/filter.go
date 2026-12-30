@@ -14,6 +14,31 @@ type FilterExpression struct {
 	Children []FilterExpression `json:"children,omitempty"`
 }
 
+const (
+	maxFilterDepth = 2
+	maxFilterNodes = 20
+)
+
+// FilterSchema publishes the same bounded expression tree as CompileFilter.
+// The provider supplies the actual field/operator bindings at execution time.
+func FilterSchema() *contracts.Schema {
+	var level func(int) *contracts.Schema
+	level = func(depth int) *contracts.Schema {
+		condition := contracts.Object(map[string]*contracts.Schema{
+			"kind": contracts.Enum("condition"), "field": {Type: "string"},
+			"operator": {Type: "string"}, "value": {Type: "string", Description: "JSON-encoded condition value."},
+		}, "kind", "field", "operator", "value")
+		if depth == maxFilterDepth {
+			return condition
+		}
+		group := contracts.Object(map[string]*contracts.Schema{
+			"kind": contracts.Enum("and", "or"), "children": contracts.Array(level(depth+1), 1, maxFilterNodes-1),
+		}, "kind", "children")
+		return &contracts.Schema{AnyOf: []*contracts.Schema{condition, group}}
+	}
+	return level(0)
+}
+
 // CompileFilter maps declared operations to native capability parameters. Logical
 // OR requires a provider's native filter object; it is never emulated by SQL.
 func CompileFilter(filter FilterExpression, provider Provider) (contracts.Input, error) {
@@ -21,10 +46,10 @@ func CompileFilter(filter FilterExpression, provider Provider) (contracts.Input,
 	var validate func(FilterExpression, int) error
 	validate = func(f FilterExpression, depth int) error {
 		count++
-		if count > 20 {
+		if count > maxFilterNodes {
 			return contracts.Invalid("maxItems", "filter.conditions", "20")
 		}
-		if depth > 2 {
+		if depth > maxFilterDepth {
 			return contracts.Invalid("maximum", "filter.depth", "2")
 		}
 		if f.Kind == "and" || f.Kind == "or" {

@@ -11,6 +11,7 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/kernel/capability/gateway"
 	"horizon/foundation/kernel/capability/registry"
+	orchestration "horizon/foundation/kernel/workflow"
 	"horizon/foundation/system/identity"
 	"horizon/internal/layoutschema"
 	"horizon/internal/repository/dbgen"
@@ -48,7 +49,7 @@ func (m *Module) definitionEntries() []registry.Entry {
 		}
 		if op == "contracts" {
 			required = []string{"kind"}
-			props = map[string]*contracts.Schema{"kind": {Type: "string", Enum: []string{"capability", "entity", "component", "layout", "element", "interaction"}}, "name": contracts.Str(1, 200), "offset": contracts.Int(0, 100000)}
+			props = map[string]*contracts.Schema{"kind": {Type: "string", Enum: []string{"capability", "entity", "component", "layout", "element", "interaction"}}, "name": contracts.Str(1, 200), "offset": contracts.Int(0, 100000), "query": contracts.Str(1, 4000), "pageId": contracts.Str(1, 100)}
 		}
 		if !read {
 			required = append(required, "revision")
@@ -71,25 +72,25 @@ func (m *Module) definitionEntries() []registry.Entry {
 		}
 		d := contracts.Definition{Name: "application.runtime.definition." + op, Version: "1.0.0", Title: "Runtime definition " + op, Description: "Read and revise immutable tenant application definitions.", Domain: "runtime", Entity: "runtime_application_head", Entities: []string{"runtime_application_head", "runtime_application_version", "runtime_application_change"}, Layer: contracts.LayerAtomic, Permission: permission, Risk: contracts.RiskLow, Approval: contracts.ApprovalAuto, ReadOnly: read, TransientResult: read, Input: contracts.Object(props, required...), Output: &contracts.Schema{Type: "object", AdditionalProperties: true}, Loggable: []string{"applicationId", "version", "baseVersion", "revision", "digest"}, Executor: "go:application.runtime.definition." + op}
 		if op == "get" || op == "preview" {
-			d.Output = ar.Schema(ar.DefinitionView{})
+			d.Output = ar.ResultSchema[ar.DefinitionView]()
 		}
 		if op == "rebase.check" {
-			d.Output = ar.Schema(ar.DefinitionMergeReport{})
+			d.Output = ar.ResultSchema[ar.DefinitionMergeReport]()
 		}
 		if op == "baselines" {
-			d.Output = ar.Schema(ar.DefinitionBaselineList{})
+			d.Output = ar.ResultSchema[ar.DefinitionBaselineList]()
 		}
 		if op == "history" {
-			d.Output = ar.Schema(ar.DefinitionHistory{})
+			d.Output = ar.ResultSchema[ar.DefinitionHistory]()
 		}
 		if op == "diff" {
-			d.Output = ar.Schema(ar.DefinitionDiff{})
+			d.Output = ar.ResultSchema[ar.DefinitionDiff]()
 		}
 		if op == "validate" {
-			d.Output = ar.Schema(ar.DefinitionValidation{})
+			d.Output = ar.ResultSchema[ar.DefinitionValidation]()
 		}
 		if op == "list" {
-			d.Output = ar.Schema(ar.DefinitionList{})
+			d.Output = ar.ResultSchema[ar.DefinitionList]()
 		}
 		if !read {
 			d.Risk = contracts.RiskMedium
@@ -110,7 +111,12 @@ func (m *Module) definitionEntries() []registry.Entry {
 				return m.definitionWrite(ctx, dbgen.New(tx), op, in)
 			}
 		}
-		entries = append(entries, registry.Entry{Definition: d, Handler: h})
+		entry := registry.Entry{Definition: d, Handler: h}
+		switch op {
+		case "get", "preview", "diff", "contracts", "inspect":
+			entry = withMetadataFragments(entry)
+		}
+		entries = append(entries, entry)
 	}
 	return entries
 }
@@ -148,7 +154,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 	}
 	q := dbgen.New(m.Pool)
 	if op == "contracts" {
-		return m.designContracts(p, in)
+		return m.designContracts(ctx, q, p, in)
 	}
 	if op == "list" {
 		apps, err := m.designCatalog(ctx, q, p.TenantID)
@@ -157,6 +163,9 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		}
 		items := []map[string]any{}
 		for _, app := range apps {
+			if parent, _, controlled := orchestration.DesignParent(ctx); controlled && (app.ID != parent || !p.CanPermanent(app.Permission)) {
+				continue
+			}
 			if m.isBasePlugin(app.Source) {
 				continue
 			}
@@ -203,6 +212,16 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		return contracts.Output{}, contracts.Problem("schema_version_unsupported")
 	}
 	if op == "inspect" {
+		parent, expected, controlled := orchestration.DesignParent(ctx)
+		if controlled {
+			if app.ID != parent || version != expected || !p.CanPermanent(app.Permission) {
+				return contracts.Output{}, contracts.Problem("not_found")
+			}
+			app.Protocol, err = m.inspectableProtocol(ctx, q, p, app)
+			if err != nil {
+				return contracts.Output{}, err
+			}
+		}
 		section, _ := in["section"].(string)
 		id, _ := in["itemId"].(string)
 		var value any
@@ -221,12 +240,18 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 			for _, page := range app.Protocol.Pages {
 				if page.ID == id {
 					value = map[string]any{"page": page}
+					if controlled {
+						value = map[string]any{"page": designPageMetadata(page, app.Protocol.Providers)}
+					}
 				}
 			}
 		case "provider":
 			for _, provider := range app.Protocol.Providers {
 				if provider.ID == id {
 					value = provider
+					if controlled {
+						value = designProviderMetadata(provider)
+					}
 				}
 			}
 		}
@@ -238,7 +263,7 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		if e != nil {
 			return contracts.Output{}, e
 		}
-		if len(raw) > 10000 {
+		if in["fragment"] == nil && len(raw) > 10000 {
 			return contracts.Output{}, contracts.Invalid("maxBytes", "content", "10000")
 		}
 		return contracts.Output{Data: result}, nil
@@ -284,11 +309,15 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		items := []map[string]any{}
 		for _, source := range m.contributions() {
 			if source.ID == id && source.Source == head.PluginID {
-				snapshot, e := lookupDeploymentSnapshot(ctx, q, deploymentDigest(source))
+				snapshot, e := lookupDeploymentSnapshot(ctx, q, source)
 				if e != nil {
 					return contracts.Output{}, e
 				}
-				items = append(items, map[string]any{"digest": snapshot.Digest, "pluginVersion": snapshot.PluginVersion, "version": snapshot.BaseVersion})
+				// An immutable snapshot can still be a tenant's original base
+				// without being a trusted target for a new rebase.
+				if matchesDeploymentDigest(source, snapshot.Digest) {
+					items = append(items, map[string]any{"digest": snapshot.Digest, "pluginVersion": source.PluginVersion, "version": source.Version})
+				}
 			}
 		}
 		return contracts.Output{Data: map[string]any{"items": items}}, nil
@@ -305,6 +334,9 @@ func (m *Module) definitionRead(ctx context.Context, op string, in contracts.Inp
 		return projection(ar.DefinitionHistory{Items: items})
 	}
 	if op == "validate" {
+		if err = m.verifyDesignBindings(ctx, q, p, app, &row); err != nil {
+			return definitionValidationFailure(err)
+		}
 		if version == head.ProposalVersion && version != head.PublishedVersion {
 			if err := validateProposedPageLayouts(ctx, q, p.TenantID, head.PublishedVersion, app); err != nil {
 				return definitionValidationFailure(err)
@@ -489,6 +521,9 @@ func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op strin
 	if err = q.RuntimeTenantLock(ctx, "runtime-installation:"+p.TenantID); err != nil {
 		return contracts.Output{}, err
 	}
+	if err = m.checkDesignWrite(ctx, q, p, op, in); err != nil {
+		return contracts.Output{}, err
+	}
 	id := in["applicationId"].(string)
 	head, err := q.RuntimeDefinitionHeadLock(ctx, dbgen.RuntimeDefinitionHeadLockParams{TenantID: p.TenantID, ApplicationID: id})
 	if err != nil {
@@ -524,6 +559,9 @@ func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op strin
 		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	if op == "publish" || op == "rollback" {
+		if err = m.verifyDesignBindings(ctx, q, p, app, &row); err != nil {
+			return contracts.Output{}, err
+		}
 		installed, e := q.RuntimeInstallation(ctx, dbgen.RuntimeInstallationParams{TenantID: p.TenantID, PluginID: head.PluginID})
 		if e != nil || installed.Status == "uninstalled" || installed.Version != app.PluginVersion {
 			return contracts.Output{}, contracts.Problem("conflict")
@@ -617,6 +655,9 @@ func (m *Module) definitionWrite(ctx context.Context, q *dbgen.Queries, op strin
 			if err := ar.RequireCurrentPageLayouts(previousProtocol, app.Protocol); err != nil {
 				return contracts.Output{}, err
 			}
+		}
+		if err = m.verifyDesignBindings(ctx, q, p, app, nil); err != nil {
+			return contracts.Output{}, err
 		}
 		app.ApplicationVersion = fmt.Sprintf("%s.%d", app.Version, head.NextConfiguration)
 		app, err = m.validateCandidate(ctx, q, p, app)

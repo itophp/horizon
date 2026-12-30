@@ -44,3 +44,9 @@ func neutralFlow() spec.Definition {
 		{ID: "context", Capability: "settings.workspace.read", Version: "1.0.0", Input: map[string]spec.Mapping{}},
 	}}
 }
+
+func TestWorkflowCheckWithDeployedGraph(t *testing.T) {
+	if err := run("../../docs/generated/workflows/example-archive-graph-plan.workflow.json"); err != nil {
+		t.Fatal(err)
+	}
+}

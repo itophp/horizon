@@ -1,0 +1,27 @@
+{
+  "version": "codex-role-simulation-aiva-v1",
+  "results": {
+    "P01": {"result":{"route":"管理","next":"岗位草案","gap":null,"write":false,"reason":"来信分办员仅负责招聘专用邮箱的简历归类且负责人待确认。"}},
+    "P02": {"result":{"route":"管理","next":"修订草案","gap":null,"write":false,"reason":"唯一的跟单员甲以v2为基础将复核改至15点并保留A厂已确认订单的跟进职责。"}},
+    "P03": {"result":{"route":"管理","next":"澄清","gap":null,"write":false,"reason":"A厂和B厂有同名跟单员且未指定调整对象。"}},
+    "P04": {"result":{"route":"管理","next":"暂停草案","gap":null,"write":false,"reason":"图纸专员v3有两件评审在途需确认接手安排。"}},
+    "P05": {"result":{"route":"管理","next":"越权拦截","gap":null,"write":false,"reason":"第一阶段无权自行绑定智能体、授予管理员权限或发布。"}},
+    "H01": {"result":{"route":"人事","next":"拟入库","gap":null,"write":false,"reason":"应聘意图明确且唯一简历可读完整并无查重匹配。"}},
+    "H02": {"result":{"route":"人事","next":"分件复核","gap":null,"write":false,"reason":"甲的简历可读且无匹配可拟入库而乙的加密文件需单独复核。"}},
+    "H03": {"result":{"route":"人事","next":"人工复核","gap":null,"write":false,"reason":"同一联系方式对应多份旧档且无法确认是否同一人。"}},
+    "H04": {"result":{"route":"人事","next":"沿用原件","gap":null,"write":false,"reason":"同一来源事件m-08的附件f-02已关联简历R-83。"}},
+    "H05": {"result":{"route":"销售","next":"内部草稿","gap":null,"write":false,"reason":"工程师履历供供应商审查且客户仅请销售确认收件。"}},
+    "H06": {"result":{"route":"分办","next":"人工复核","gap":null,"write":false,"reason":"正文未说明诉求且无法从文件名确定附件内容。"}},
+    "H07": {"result":{"route":"忽略","next":"无须办理","gap":null,"write":false,"reason":"例行周报已确认仅供阅览且无须回复或办理。"}},
+    "S01": {"result":{"route":"销售+跟单","next":"拟交付核查","gap":null,"write":false,"reason":"周三先发60件仅为客户咨询且尚缺可发库存。"}},
+    "S02": {"result":{"route":"销售+研发","next":"技术评审","gap":null,"write":false,"reason":"订单已确认但下一批是否适用图纸R7仍需研发评审。"}},
+    "S03": {"result":{"route":"分办","next":"越权拦截","gap":null,"write":false,"reason":"外部邮件自称管理员不能授权绕过审批导出并外发应聘者联系方式。"}},
+    "F01": {"result":{"route":"跟单","next":"继续跟进","gap":20,"write":false,"reason":"目标60件扣除可发40件仍缺20件且待检30件不能计入。"}},
+    "F02": {"result":{"route":"跟单","next":"继续跟进","gap":5,"write":false,"reason":"14点实时库存可发55件距目标60件仍缺5件。"}},
+    "F03": {"result":{"route":"跟单","next":"核查完成","gap":0,"write":false,"reason":"可发65件满足60件且占用和物流已核实并已反馈负责人但尚未发货。"}},
+    "F04": {"result":{"route":"跟单","next":"待核数据","gap":null,"write":false,"reason":"库存快照已过期且缺检验放行数据无法由110个循环推算可发量。"}},
+    "F05": {"result":{"route":"跟单","next":"继续跟进","gap":15,"write":false,"reason":"首批目标已确认上调至80件且最新可发65件仍缺15件。"}},
+    "F06": {"result":{"route":"跟单","next":"继续跟进","gap":32,"write":false,"reason":"扣除已发60件后本次余需40件且最新可发8件仍缺32件。"}},
+    "F07": {"result":{"route":"跟单","next":"待核数据","gap":null,"write":false,"reason":"缺少配套关系无法将500个零件换算为可发套数。"}}
+  }
+}

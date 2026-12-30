@@ -25,7 +25,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
@@ -268,6 +268,7 @@ export function ActionControl({
   emit: ComponentRendererProps["emit"];
 }) {
   const { t, permissions, check, scope } = useContentFields(dataMap);
+  const [params] = useSearchParams();
   const [busy, setBusy] = useState(false);
   const operationKey = useRef<string | null>(null);
   if (
@@ -280,7 +281,10 @@ export function ActionControl({
     ? buttonVariants({ variant: action.variant, className: action.className })
     : action.className;
   if (action.href?.kind) {
-    const href = evaluate(action.href, scope(record));
+    const href = evaluate(action.href, {
+      ...scope(record),
+      query: Object.fromEntries(params),
+    });
     if (!isInternalHref(href)) return null;
     return (
       <Link

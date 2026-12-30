@@ -1,5 +1,5 @@
 import { ApiError } from "@/api/client/request";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { readFileBase64 } from "@/components/shared/read-file";

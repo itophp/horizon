@@ -31,8 +31,9 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	routes := map[string]string{
-		"system-settings": "/settings", "ai-settings": "/ai-settings", "personal-preferences": "/preferences", "agent-collaboration": "/mcp",
+	routes := map[string][]string{
+		"system-settings": {"/settings", "/ai-settings"}, "ai-settings": {"/ai-settings"},
+		"personal-preferences": {"/preferences"}, "agent-collaboration": {"/mcp"},
 	}
 	protocol := func(client iamClient, id string) map[string]any {
 		t.Helper()
@@ -43,13 +44,8 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 	for _, tenant := range []string{existing, fresh} {
 		handler := newHandler(tenant)
 		root := loginTenantIAM(t, handler, tenant, tenant)
-		for id, route := range routes {
+		for id, expected := range routes {
 			pages := protocol(root, id)["pages"].([]any)
-			expected := []string{route}
-			if id == "system-settings" {
-				// The deployed settings app also declares a grant-gated AI page.
-				expected = append(expected, "/ai-settings")
-			}
 			if len(pages) != len(expected) {
 				t.Fatalf("%s %s returned %d pages, want %d", tenant, id, len(pages), len(expected))
 			}
@@ -65,8 +61,10 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 				}
 			}
 		}
-		if providers := protocol(root, "agent-collaboration")["providers"].([]any); len(providers) != 2 {
-			t.Fatalf("administrator missing audit provider: %v", providers)
+		if providers := protocol(root, "agent-collaboration")["providers"].([]any); len(providers) != 3 ||
+			providers[0].(map[string]any)["id"] != "tokens" || providers[1].(map[string]any)["id"] != "audits" ||
+			providers[2].(map[string]any)["id"] != "credential-options" {
+			t.Fatalf("administrator missing credential or audit provider: %v", providers)
 		}
 		for _, name := range []string{"mcp.token.list", "mcp.audit.list"} {
 			res := root.invoke(t, name, map[string]any{}, true)
@@ -107,6 +105,40 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		seedTenantRole(t, pool, tenant, "platform-reader", profile.Account.ID, int64(account["id"].(float64)),
 			[]*genidentity.PermissionGrant{{Permission: "application.runtime.installation.list", Effect: "allow", Scope: "ALL"}})
 		reader := loginTenantIAM(t, handler, readerName, tenant)
+
+		checkMenus := func(want bool) {
+			t.Helper()
+			menu := decodeData[struct{ Items []struct{ Key string } }](t, reader.request(t, http.MethodPost, "/api/capabilities/navigation.menu.read", map[string]any{"version": "3.0.0", "input": map[string]any{}}, true))
+			found := map[string]bool{}
+			for _, item := range menu.Items {
+				found[item.Key] = true
+			}
+			if found["platform/settings"] != want || found["platform/ai-settings"] != want {
+				t.Fatalf("configuration menus disagree with tab access: %v", found)
+			}
+		}
+		checkMenus(false)
+		ordinary := decodeData[map[string]any](t, reader.invoke(t, "application.runtime.list", map[string]any{}, true))
+		for _, raw := range ordinary["items"].([]any) {
+			id := raw.(map[string]any)["id"]
+			if id == "ai-settings" || id == "system-settings" {
+				t.Fatalf("ordinary account discovered %s without any tab permission", id)
+			}
+		}
+		for _, id := range []string{"ai-settings", "system-settings"} {
+			denied := decodeBody[gencap.CapabilityResult](t, reader.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": id}, true))
+			if denied.Status != "failed" || denied.ErrorCode != "not_found" {
+				t.Fatalf("ordinary account resolved %s: %+v", id, denied)
+			}
+		}
+		checkStatus(t, reader.invoke(t, "mcp.connection.list", map[string]any{}, true), 403)
+
+		// An independently granted tab opens its menu, without granting its siblings.
+		seedTenantRole(t, pool, tenant, "platform-tabs", profile.Account.ID, int64(account["id"].(float64)), []*genidentity.PermissionGrant{
+			{Permission: "dictionary.list.read", Effect: "allow", Scope: "ALL"},
+			{Permission: "mcp.connection.list", Effect: "allow", Scope: "ALL"},
+		})
+		checkMenus(true)
 		for _, item := range protocol(reader, "system-settings")["pages"].([]any) {
 			if item.(map[string]any)["id"] == "system-settings.ai" {
 				t.Fatal("ordinary account received the restricted settings AI page")
@@ -114,7 +146,7 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 		}
 		catalog := decodeData[map[string]any](t, reader.invoke(t, "application.runtime.list", map[string]any{}, true))
 		// The standalone app hosts two independently protected areas. Its
-		// authenticated entry does not grant either configuration provider.
+		// authenticated entry does not grant the protected AI provider.
 		found := false
 		for _, app := range catalog["items"].([]any) {
 			if app.(map[string]any)["id"] == "ai-settings" {
@@ -128,10 +160,9 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 			t.Fatal("authenticated application missing from member catalog")
 		}
 		settings := protocol(reader, "ai-settings")
-		if providers := settings["providers"].([]any); len(providers) != 0 {
-			t.Fatal("ordinary account received AI or outbound configuration data sources")
+		if providers := settings["providers"].([]any); len(providers) != 1 || providers[0].(map[string]any)["id"] != "outboundConnections" {
+			t.Fatalf("outbound-only account received unexpected providers: %v", providers)
 		}
-		checkStatus(t, reader.invoke(t, "mcp.connection.list", map[string]any{}, true), 403)
 		checkStatus(t, reader.invoke(t, "ai.config.read", map[string]any{}, true), 403)
 		checkStatus(t, reader.invoke(t, "settings.workspace.read", map[string]any{"targetKind": "workspace", "targetId": 0}, true), 403)
 		preferences := reader.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "personal-preferences"}, true)
@@ -153,7 +184,8 @@ func TestPlatformRuntimeInstallationsAndProviders(t *testing.T) {
 			},
 		}, true))
 		providers := protocol(reader, "agent-collaboration")["providers"].([]any)
-		if len(providers) != 1 || providers[0].(map[string]any)["id"] != "tokens" {
+		if len(providers) != 2 || providers[0].(map[string]any)["id"] != "tokens" ||
+			providers[1].(map[string]any)["id"] != "credential-options" {
 			t.Fatalf("unexpected providers for ordinary account: %v", providers)
 		}
 		checkSucceeded(t, reader.invoke(t, "mcp.token.list", map[string]any{}, true))

@@ -11,6 +11,35 @@
       "releases": "发布管理"
     },
     "agents": {
+      "team": {
+        "mode": "协作模式",
+        "solo": "单独运行",
+        "dynamic": "按需调用",
+        "workflow": "按流程执行",
+        "dynamicHint": "主 Agent 根据任务选择子 Agent，并汇总结果。",
+        "workflowHint": "最多同时运行两个子 Agent。各子 Agent 须等待前置任务及其审批完成，最后由主 Agent 汇总。",
+        "scope": "协作仅在工作台和后台作业中生效，其他场景只运行主 Agent。",
+        "add": "添加子 Agent",
+        "task": "分工说明",
+        "depends": "等待以下子 Agent 完成",
+        "remove": "移除 {{name}}",
+        "inUse": "其他任务依赖此成员，移除前请先解除相关依赖。",
+        "write": "允许在工作台发起需确认的写操作",
+        "sharedWrite": "{{name}} · {{version}}",
+        "readOnly": "只读",
+        "writeHint": "主、子 Agent 须分别明确选择同一版本的写能力。每次写入均需人工确认，后台作业只读。",
+        "budget": "团队 Token 预算（可选）",
+        "budgetHint": "每次模型调用后核算团队总用量，留空表示不单设团队额度。",
+        "budgetValue": "团队 Token 预算为 {{tokens, number}}",
+        "required": "请至少添加一个已发布的子 Agent。",
+        "missingTask": "请为每个子 Agent 填写分工说明。",
+        "invalidBudget": "请输入正整数作为团队 Token 预算。",
+        "invalidGraph": "请检查是否存在缺失或循环依赖。",
+        "graph": "依赖关系图",
+        "input": "任务输入",
+        "summary": "主 Agent 汇总",
+        "edge": "{{from}} 完成后执行 {{to}}"
+      },
       "publish": "发布版本",
       "saveBinding": "保存绑定",
       "context": "上下文来源",
@@ -458,6 +487,8 @@
   },
   "deliveryErrors": {
     "smtp_failed": "SMTP 投递失败",
+    "sender_unavailable": "公告发件邮箱不可用，请检查邮箱状态和绑定关系",
+    "smtp_ambiguous": "投递结果不明，请先向邮件服务商核实后再重试，避免重复发送",
     "recipient_unavailable": "接收人已不可用",
     "permission_revoked": "审批权限已撤销",
     "preference_disabled": "偏好已关闭邮件",
@@ -529,7 +560,7 @@
   "markdownHint": "直接输入正文，标题、列表、表格和链接会即时呈现。",
   "editorLimit": "正文最多 50,000 字符，不支持原始 HTML 和外部图片。",
   "messageFiles": "通知附件",
-  "alsoEmail": "同时发送邮件（需要已配置 SMTP）",
+  "alsoEmail": "同时发送邮件（使用已绑定的公告邮箱，未绑定时使用工作区 SMTP）",
   "notificationValidation": "请填写标题、正文并选择至少一个收件人，最多选择 200 个目标。",
   "reviewSend": "预览收件人数并发送",
   "confirmSend": "确认发送通知",
@@ -540,7 +571,9 @@
   "notificationTabs": {
     "inbox": "收到的通知",
     "sent": "已发送",
-    "deliveries": "投递记录"
+    "deliveries": "投递记录",
+    "settings": "通知设置",
+    "outbox": "邮件发件箱"
   },
   "recipientKinds": {
     "account": "指定账号",
@@ -667,6 +700,43 @@
     "records": "查看本人执行记录"
   },
   "menusTab": "菜单管理",
+  "placement": {
+    "hint": "跨应用编排菜单。保存后对当前租户生效，原有菜单权限保持不变。",
+    "description": "拖动菜单、选择目标分组或在组内调整顺序，预览后保存。",
+    "path": "{{domain}} / {{group}}",
+    "destination": "{{title}}的目标分组",
+    "edit": "编辑业务域和分组",
+    "group": "移至新分组",
+    "domain": "移至新业务域",
+    "moveHint": "创建新的菜单位置并将此菜单移入。排序值越小越靠前。",
+    "editHint": "名称和排序会影响该业务域或分组下的所有菜单。排序值越小越靠前。",
+    "domainZh": "业务域中文名称",
+    "domainEn": "业务域英文名称",
+    "domainOrder": "业务域排序",
+    "groupZh": "分组中文名称",
+    "groupEn": "分组英文名称",
+    "groupOrder": "分组排序",
+    "icon": "业务域图标",
+    "icons": {
+      "boxes": "应用",
+      "dashboard": "工作台",
+      "users": "人员",
+      "network": "组织",
+      "mail": "邮件",
+      "sparkles": "智能助手",
+      "book-open": "知识",
+      "settings": "设置",
+      "shield": "安全"
+    },
+    "pending_one": "正在预览 {{count}} 项未保存的调整",
+    "pending_other": "正在预览 {{count}} 项未保存的调整",
+    "preview": "预览",
+    "cancel": "取消",
+    "save": "保存编排",
+    "saved": "菜单编排已保存。",
+    "conflict": "菜单编排已发生变化，请取消本次编辑并重新调整。",
+    "invalid": "请填写完整的中英文名称及合法的排序值。"
+  },
   "menusHint": "调整侧栏菜单的显示顺序。",
   "menusSave": "保存排序",
   "menusApplication": "应用",
@@ -675,5 +745,27 @@
   "menusDefault": "默认顺序",
   "menusOrdered": "第 {{sort}} 位",
   "menusMoveUp": "上移",
-  "menusMoveDown": "下移"
+  "menusMoveDown": "下移",
+  "announcementMailbox": {
+    "title": "公告邮箱",
+    "help": "接入 SMTP 发件邮箱后，为当前租户绑定一个发件地址。邮件公告和直接发送的业务邮件都使用这个地址。",
+    "write": "写业务邮件",
+    "unavailable": "暂无可用的公告邮箱，请联系管理员在通知设置中绑定已启用的邮箱。",
+    "connectHelp": "填写 SMTP 发件服务器和账号凭据。连接测试通过后，可将此邮箱绑定为公告发件邮箱。",
+    "editHelp": "可以修改名称和发件服务器设置，保存后请测试连接。邮箱地址不可更改。",
+    "disableHelp": "确认停用 {{address}}？若此邮箱已绑定，邮件公告和业务邮件将暂停发送，直到重新启用或更换绑定。",
+    "bindHelp": "确认使用 {{address}} 发送公告和业务邮件？此操作将替换当前租户的发件邮箱。",
+    "unbindHelp": "确认解除 {{address}} 的绑定？解除后公告将通过工作区 SMTP 发送，直接写业务邮件将不可用。",
+    "status": {
+      "unverified": "请测试连接以启用",
+      "active": "生效",
+      "disabled": "已停用"
+    },
+    "binding": {
+      "true": "已绑定",
+      "false": "未绑定"
+    },
+    "bind": "绑定公告发件邮箱",
+    "unbind": "解除绑定"
+  }
 }

@@ -2,7 +2,7 @@ import { FieldError } from "@/components/ui/field";
 import { useId, cloneElement, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useConfiguration } from "@/features/governance/runtime";
-import { validationText } from "@/features/identity/shared";
+import { validationText } from "@/lib/error-text";
 
 export function FormField({
   label,

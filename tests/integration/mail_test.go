@@ -115,6 +115,12 @@ func TestMailUnreadCountAndMenuAuthorization(t *testing.T) {
 	checkCount(loginTenantIAM(t, handler, other.Username, "tenant-b"), 1)
 	checkIAMInvocation(t, reader.invoke(t, "mail.message.flag.update", map[string]any{"id": readID, "read": true}, true))
 	checkCount(reader, 51)
+	// Discovering a flag action does not authorize the reverse transition.
+	unsupported := reader.invoke(t, "mail.message.flag.update", map[string]any{"id": readID, "read": false}, true)
+	if result := decodeBody[contracts.Result](t, unsupported); result.ErrorCode != "invalid" {
+		t.Fatalf("marking mail unread must be rejected, got %q", result.ErrorCode)
+	}
+	checkCount(reader, 51)
 
 	if _, err := pool.Exec(t.Context(), `
 		UPDATE iam_context_role_grants AS grants SET revoked_at=now()
@@ -172,7 +178,7 @@ func TestMailRuntimeMailboxPageExecutesDeclaredAction(t *testing.T) {
 	client := loginIAM(t, handler, root.Username)
 	app := checkIAMInvocation(t, client.invoke(t, "application.runtime.resolve", map[string]any{"applicationId": "mail"}, true))
 	protocol := app["protocol"].(map[string]any)
-	if protocol["version"] != "1.0.16" {
+	if protocol["version"] != "1.0.18" {
 		t.Fatalf("unexpected published mail Runtime version: %v", protocol["version"])
 	}
 	before := checkIAMInvocation(t, client.invoke(t, "mail.mailbox.list", map[string]any{}, true))
@@ -348,9 +354,10 @@ func newMailHarness(t *testing.T) *mailHarness {
 		EncryptionKey: []byte("01234567890123456789012345678901"),
 		StorageRoot:   t.TempDir(),
 	})
-	files.New(core)
+	storage := files.New(core)
+	storage.RegisterPurposes((mail.Plugin{}).Manifest().FilePurposes...)
 	module := mail.New(core, mail.Options{})
-	catalog := registry.New(module.Entries())
+	catalog := registry.New(append(module.Entries(), storage.Entries()...))
 	h.iam.BindAuthorizationCatalog(catalog)
 	if err := catalog.Err(); err != nil {
 		t.Fatal(err)
@@ -365,6 +372,17 @@ func newMailHarness(t *testing.T) *mailHarness {
 
 func (h *mailHarness) mailbox(t *testing.T, actor projectActor, address string, defaultSend bool) int64 {
 	t.Helper()
+	id := h.seedMailbox(t, actor, address, defaultSend)
+	if _, err := dbgen.New(h.pool).MailMailboxStatusUpdate(t.Context(), dbgen.MailMailboxStatusUpdateParams{
+		Status: "active", TenantID: "tenant-a", ID: id, OwnerAccountID: actor.id, Statuses: []string{"unverified"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (h *mailHarness) seedMailbox(t *testing.T, actor projectActor, address string, defaultSend bool) int64 {
+	t.Helper()
 	ctx := context.Background()
 	q := dbgen.New(h.pool)
 	id, err := q.MailMailboxCreate(ctx, dbgen.MailMailboxCreateParams{
@@ -374,7 +392,15 @@ func (h *mailHarness) mailbox(t *testing.T, actor projectActor, address string, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, purpose := range []string{"smtp", "pop3"} {
+	h.seedChannels(t, id, address, "smtp", "pop3")
+	return id
+}
+
+func (h *mailHarness) seedChannels(t *testing.T, id int64, address string, purposes ...string) {
+	t.Helper()
+	ctx := t.Context()
+	q := dbgen.New(h.pool)
+	for _, purpose := range purposes {
 		ciphertext, err := h.core.Seal("tenant-a", fmt.Sprintf("mail_mailbox:%d", id), purpose+":v1", "app-password")
 		if err != nil {
 			t.Fatal(err)
@@ -397,13 +423,6 @@ func (h *mailHarness) mailbox(t *testing.T, actor projectActor, address string, 
 			t.Fatal(err)
 		}
 	}
-	if _, err = q.MailMailboxStatusUpdate(ctx, dbgen.MailMailboxStatusUpdateParams{
-		Status: "active", TenantID: "tenant-a", ID: id, OwnerAccountID: actor.id,
-		Column5: []string{"unverified"},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	return id
 }
 
 func TestMailUpdateDefaultMailboxPreservesRevisionCheck(t *testing.T) {
@@ -484,7 +503,7 @@ func TestMailIMAPConfigurationAndWorker(t *testing.T) {
 	}
 	h.ok(t, owner, "mail.mailbox.enable", map[string]any{"id": created.ID})
 	q := maildb.New(h.pool)
-	due, err := q.ReceiveDueIDs(ctx, "tenant-a")
+	due, err := q.ReceiveDueIDs(ctx, maildb.ReceiveDueIDsParams{TenantID: "tenant-a", Receivers: []byte("[]")})
 	if err != nil || len(due) != 1 {
 		t.Fatalf("IMAP worker discovery: channels=%v err=%v", due, err)
 	}
@@ -500,10 +519,7 @@ func TestMailIMAPConfigurationAndWorker(t *testing.T) {
 		t.Fatalf("unexpected persisted IMAP connection: protocol=%s port=%d TLS=%s username=%s", row.Protocol, row.Port, row.TlsMode, row.Username)
 	}
 	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{
-			{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"},
-			{Permission: "mail.inbox.imap.sync", Effect: "allow", Scope: "ALL"},
-		})
+		[]*genidentity.PermissionGrant{{Permission: "mail.inbox.imap.sync", Effect: "allow", Scope: "ALL"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,7 +564,7 @@ func TestMailIMAPUpgradePreservesPOP3Mailbox(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	channels, err := maildb.New(h.pool).ReceiveDueIDs(ctx, "tenant-a")
+	channels, err := maildb.New(h.pool).ReceiveDueIDs(ctx, maildb.ReceiveDueIDsParams{TenantID: "tenant-a", Receivers: []byte("[]")})
 	if err != nil || len(channels) != 1 || channels[0].Protocol != "pop3" {
 		t.Fatalf("POP3 mailbox after upgrade: channels=%v err=%v", channels, err)
 	}
@@ -578,19 +594,19 @@ func TestMailWorkersProcessSubmittedDeliveryAndCopyPOP3(t *testing.T) {
 		bodyText != "Isolated test message" || bodyHTML != "<p><strong>Isolated test message</strong></p>" {
 		t.Fatalf("formatted mail was not stored with a safe HTML body and alternative text: text=%q html=%q err=%v", bodyText, bodyHTML, err)
 	}
-	worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
-		[]*genidentity.PermissionGrant{
-			{Permission: "mail.inbox.sync", Effect: "allow", Scope: "ALL"},
-			{Permission: "mail.outbound.process", Effect: "allow", Scope: "ALL"},
-		})
-	if err != nil {
-		t.Fatal(err)
+	workerActor := func(permission string) projectActor {
+		t.Helper()
+		worker, err := identity.NewPrincipal(&genidentity.AccountRecord{ID: 0, Status: "active"}, "tenant-a",
+			[]*genidentity.PermissionGrant{{Permission: permission, Effect: "allow", Scope: "ALL"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return projectActor{ctx: identity.WithPrincipal(ctx, worker)}
 	}
-	workerActor := projectActor{ctx: identity.WithPrincipal(ctx, worker)}
 	process := map[string]any{"id": delivery.DeliveryID}
 	result, err := h.call(t, owner, "mail.outbound.process", process)
 	rejected(t, result, err, "forbidden")
-	result, err = h.callWith(t, workerActor, "mail.outbound.process", process, "mail-worker-delivery", contracts.OriginEvent)
+	result, err = h.callWith(t, workerActor("mail.outbound.process"), "mail.outbound.process", process, "mail-worker-delivery", contracts.OriginEvent)
 	succeeded(t, result, err)
 	var attempts int
 	var code string
@@ -606,11 +622,11 @@ func TestMailWorkersProcessSubmittedDeliveryAndCopyPOP3(t *testing.T) {
 		t.Fatalf("agent submission should require confirmation: result=%+v err=%v", result, err)
 	}
 	q := maildb.New(h.pool)
-	channels, err := q.ReceiveDueIDs(ctx, "tenant-a")
+	channels, err := q.ReceiveDueIDs(ctx, maildb.ReceiveDueIDsParams{TenantID: "tenant-a", Receivers: []byte("[]")})
 	if err != nil || len(channels) != 1 || channels[0].Protocol != "pop3" {
 		t.Fatalf("expected one due POP3 channel: channels=%+v err=%v", channels, err)
 	}
-	result, err = h.callWith(t, workerActor, "mail.inbox.sync", map[string]any{"channelId": channels[0].ID},
+	result, err = h.callWith(t, workerActor("mail.inbox.sync"), "mail.inbox.sync", map[string]any{"channelId": channels[0].ID},
 		"mail-worker-pop3", contracts.OriginEvent)
 	rejected(t, result, err, "unavailable") // The system action reached the endpoint allowlist.
 	if _, err := dbgen.New(h.pool).MailMessageCreate(ctx, dbgen.MailMessageCreateParams{

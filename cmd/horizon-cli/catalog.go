@@ -55,17 +55,14 @@ func loadCatalogKind(kind string) (catalog, *registry.Registry, error) {
 		}
 	}
 	var r *registry.Registry
-	var registration app.Registration
-	if kind != "graph" {
-		registration = deployment.Register(nil)
-	}
+	registration := deployment.Register(nil)
 	if kind == "" || kind == "workflow" {
 		for _, d := range registration.WorkflowDefinitions() {
 			result.Items = append(result.Items, item{Kind: "workflow", ID: d.Name, Version: d.Version, Description: fmt.Sprintf("Workflow %s with %d steps and a declared input contract.", d.Name, len(d.Steps)), Definition: d})
 		}
 	}
 	if kind == "" || kind == "graph" {
-		for _, d := range deployment.GraphDefinitions() {
+		for _, d := range registration.Graphs {
 			result.Items = append(result.Items, item{Kind: "graph", ID: d.Name, Version: d.Version, Description: fmt.Sprintf("Bounded analysis Graph %s with %d declared capability reads.", d.Name, len(d.Reads)), Definition: d})
 		}
 	}
@@ -170,11 +167,7 @@ func validateWorkflow(path string, out output) error {
 	if err != nil {
 		return err
 	}
-	_, r, err := loadCatalog()
-	if err != nil {
-		return err
-	}
-	if err = def.ValidateWithGraphs(r, app.GraphDefinitions()); err != nil {
+	if err = deployment.ValidateWorkflow(def); err != nil {
 		return err
 	}
 	if out.json || out.piped {

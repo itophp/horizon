@@ -44,7 +44,7 @@ func (m *Module) projectProtocol(source ar.ApplicationV3, principal *identity.Pr
 	pages := []ar.PageV3{}
 	visible := map[string]bool{}
 	for _, page := range protocol.Pages {
-		visible[page.ID] = canOpenRuntime(principal, page.Permission) && protocolLayoutAccessible(page.Root, allowedProviders)
+		visible[page.ID] = canOpenRuntimePage(principal, page) && protocolLayoutAccessible(page.Root, allowedProviders)
 		if visible[page.ID] {
 			pages = append(pages, page)
 		}
@@ -76,24 +76,24 @@ func (m *Module) declaredAudience(source ar.ApplicationV3) bool {
 	})
 }
 
-func (m *Module) allowedEventTargets(principal *identity.Principal, source ar.ApplicationV3) map[string]bool {
+func (m *Module) allowedEventTargets(principal *identity.Principal, source ar.ApplicationV3) func(string) bool {
 	member := principal.IsAuthenticatedMember()
 	trusted := member && m.declaredAudience(source)
-	allowed := map[string]bool{}
-	for key, definition := range m.Definitions {
-		if principal.ActingOrganization.OrganizationID != 0 && !slices.Contains(definition.Tags, contracts.OrganizationScopedTag) {
-			continue
+	// Only evaluate targets referenced by a visible page. An unknown or
+	// out-of-context target never participates in the projection.
+	return func(key string) bool {
+		definition, ok := m.Definitions[key]
+		if !ok || principal.ActingOrganization.OrganizationID != 0 && !slices.Contains(definition.Tags, contracts.OrganizationScopedTag) {
+			return false
 		}
 		if ar.CapabilityPermission(definition) == ar.AuthenticatedPermission {
 			// A plugin may also place its member actions on a grant-gated page.
 			// Built-in providers remain data sources, not invocation targets.
-			allowed[key] = trusted && (definition.Installation == source.Source ||
+			return trusted && (definition.Installation == source.Source ||
 				(source.Permission == ar.AuthenticatedPermission && !definition.ReadOnly))
-			continue
 		}
-		allowed[key] = principal.Can(definition.Authority()) || (member && isUploadParser(definition))
+		return principal.Can(definition.Authority()) || (member && isUploadParser(definition))
 	}
-	return allowed
 }
 
 // The Excel parser accepts only bytes supplied by the caller and reads no stored data.
@@ -125,13 +125,30 @@ func protocolLayoutAccessible(node ar.Node, providers map[string]bool) bool {
 
 func projectProtocolNode(
 	node ar.Node,
-	pages, providers, events map[string]bool,
+	pages, providers map[string]bool, events func(string) bool,
 	principal *identity.Principal,
 	module *Module,
 ) {
 	if node.Type != "layout" || node.Layout == nil {
 		return
 	}
+	// Project standalone permission-gated panels as a unit. A hidden panel
+	// must not expose the provider ID or leave a form with no commands.
+	node.Layout.Children = slices.DeleteFunc(node.Layout.Children, func(child ar.Node) bool {
+		if child.Layout == nil || len(child.Layout.Children) != 1 || child.Layout.Children[0].Component == nil {
+			return false
+		}
+		guard := child.Layout.Visible
+		if guard == nil || guard.Kind != "in" || len(guard.Items) != 2 || guard.Items[0].Kind != "literal" ||
+			guard.Items[1].Kind != "path" || guard.Items[1].Path != "context.permissions" {
+			return false
+		}
+		var permission string
+		if json.Unmarshal([]byte(guard.Items[0].Literal), &permission) != nil || permission == "" {
+			return false
+		}
+		return !principal.Can(permission)
+	})
 	for _, child := range node.Layout.Children {
 		projectProtocolNode(child, pages, providers, events, principal, module)
 		if child.Component == nil {
@@ -140,6 +157,7 @@ func projectProtocolNode(
 		if content := child.Component.Content; content != nil {
 			projectProtocolNode(ar.Node{Type: "layout", Layout: content}, pages, providers, events, principal, module)
 		}
+		projectTableCommands(child.Component.Props, events)
 		module.projectProtocolFormProps(child.Component.Props, principal, events)
 		bindings := []ar.EventBinding{}
 		for _, event := range child.Component.Events {
@@ -149,7 +167,7 @@ func projectProtocolNode(
 					bindings = append(bindings, event)
 				}
 			case "invoke":
-				if name, version, ok := strings.Cut(event.Target, "@"); ok && events[name+"@"+version] {
+				if name, version, ok := strings.Cut(event.Target, "@"); ok && events(name+"@"+version) {
 					bindings = append(bindings, event)
 				}
 			case "setData", "refresh", "system", "browser":
@@ -160,10 +178,38 @@ func projectProtocolNode(
 	}
 }
 
+// Tables and trees can pin commands in props as well as in EventBinding.
+// A missing detail read must not turn edit into a partial-row edit.
+func projectTableCommands(props map[string]any, allowed func(string) bool) {
+	remove, _ := props["delete"].(map[string]any)
+	name, _ := remove["capability"].(string)
+	version, _ := remove["version"].(string)
+	noDelete := name != "" && !allowed(name+"@"+version)
+	if noDelete {
+		delete(props, "delete")
+	}
+	detail, _ := props["detailCapability"].(string)
+	detailVersion, _ := props["detailVersion"].(string)
+	noDetail := detail != "" && !allowed(detail+"@"+detailVersion)
+	if noDetail {
+		delete(props, "detailCapability")
+		delete(props, "detailVersion")
+		delete(props, "detailInput")
+		forms, _ := props["forms"].(map[string]any)
+		delete(forms, "edit")
+	}
+	if actions, ok := props["rowActions"].([]any); ok && (noDelete || noDetail) {
+		props["rowActions"] = slices.DeleteFunc(actions, func(item any) bool {
+			action, _ := item.(map[string]any)
+			return noDelete && action["mode"] == "delete" || noDetail && action["mode"] == "edit"
+		})
+	}
+}
+
 func (m *Module) projectProtocolFormProps(
 	props map[string]any,
 	p *identity.Principal,
-	events map[string]bool,
+	events func(string) bool,
 ) {
 	if value, ok := props["form"]; ok {
 		if !m.projectProtocolForm(value, p, events) {
@@ -185,7 +231,7 @@ func (m *Module) projectProtocolFormProps(
 func (m *Module) projectProtocolForm(
 	value any,
 	p *identity.Principal,
-	events map[string]bool,
+	events func(string) bool,
 ) bool {
 	raw, err := json.Marshal(value)
 	if err != nil {
@@ -197,7 +243,7 @@ func (m *Module) projectProtocolForm(
 	}
 	for _, command := range []*ar.Command{&form.Create, &form.Edit} {
 		key := command.Capability.Name + "@" + command.Capability.Version
-		if !events[key] {
+		if !events(key) {
 			*command = ar.Command{}
 			continue
 		}

@@ -36,7 +36,7 @@ func (s *Service) resourceEntries() []registry.Entry {
 		"authorization_resource_state", "access:manage", contracts.Object(map[string]*contracts.Schema{
 			"items": contracts.Array(item, 0, 50), "nextAfter": {Type: "string"},
 		}, "items", "nextAfter"))
-	list.Input = contracts.Object(map[string]*contracts.Schema{"after": code, "search": code})
+	list.Input = contracts.Object(map[string]*contracts.Schema{"after": code, "search": code, "limit": contracts.Int(1, 50)})
 	change := identityWrite("identity.resource.setStatus", "Change resource availability", "Enable or disable a deployed resource for the current workspace.",
 		"authorization_resource_state", "access:manage", []string{"identity.resource.status.changed"},
 		contracts.Object(map[string]*contracts.Schema{
@@ -66,7 +66,11 @@ func (s *Service) listResources(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Output{}, safe(err)
 	}
-	var request struct{ After, Search string }
+	var request struct {
+		After, Search string
+		Limit         int
+	}
+	request.Limit = 50
 	if err := contracts.Bind(input, &request); err != nil {
 		return contracts.Output{}, err
 	}
@@ -86,8 +90,8 @@ func (s *Service) listResources(ctx context.Context, input contracts.Input) (con
 	}
 	sort.Strings(names)
 	next := ""
-	if len(names) > 50 {
-		names, next = names[:50], names[49]
+	if len(names) > request.Limit {
+		names, next = names[:request.Limit], names[request.Limit-1]
 	}
 	items := make([]map[string]any, 0, len(names))
 	for _, name := range names {

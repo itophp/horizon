@@ -1,5 +1,5 @@
-import { type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { PageHeading } from "@/components/shared/page-heading";
@@ -13,11 +13,11 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
-import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isTransientQueryError, readQueryData } from "@/lib/query-state";
 import { Input } from "@/components/ui/input";
 import { runtimeRead } from "@/lib/capabilities";
-import { useSession } from "@/features/identity/auth";
-import { errorText } from "@/features/identity/shared";
+import { errorText } from "@/lib/error-text";
 import type {
   ApplicationRuntimeAiObservationsListInput,
   ApplicationRuntimeAiObservationsListOutput,
@@ -38,7 +38,7 @@ export const componentObservationsCapability =
 
 export function ComponentObservations() {
   const { t, i18n } = useTranslation(["runtime", "admin"]);
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const kind = kinds.find((value) => value === params.get("componentKind"));
   const filters: Filters = kind ? { componentKind: kind } : {};
   for (const key of keys) {
@@ -46,26 +46,25 @@ export function ComponentObservations() {
     const limit = key === "applicationId" || key === "pageId" ? 100 : 200;
     if (value && value.length <= limit) filters[key] = value;
   }
-  const session = useSession();
-  const scope = useAiKey(
-    "component-observations",
-    session.actingOrganizationId ?? 0,
-    session.portal ?? "",
-    session.authorizationVersion ?? "",
-  );
+  const scope = useAiKey("component-observations");
   const observations = useQuery({
     queryKey: [...scope, filters],
     retry: false,
-    queryFn: async ({ signal }) => {
-      const result = await runtimeRead(
-        componentObservationsCapability,
-        filters,
-        signal,
-      );
-      return (result as ApplicationRuntimeAiObservationsListOutput).items;
-    },
+    queryFn: ({ client, queryKey, signal }) =>
+      readQueryData(client, queryKey, signal, async () => {
+        const result = await runtimeRead(
+          componentObservationsCapability,
+          filters,
+          signal,
+        );
+        return (result as ApplicationRuntimeAiObservationsListOutput).items;
+      }),
   });
-  const items = observations.isSuccess ? observations.data : [];
+  // Only the current query can retain a result after a temporary read error.
+  const showResults =
+    observations.data != null &&
+    (observations.isSuccess || isTransientQueryError(observations.error));
+  const items = showResults ? (observations.data ?? []) : [];
   const durations = items
     .filter((item) => item.status === "succeeded" || item.status === "failed")
     .map((item) => item.durationMs)
@@ -90,19 +89,6 @@ export function ComponentObservations() {
     style: "percent",
   }).format(items.length ? failed / items.length : 0);
 
-  function filter(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const next = new URLSearchParams(params);
-    for (const key of ["componentKind", ...keys] as const) {
-      const value = String(data.get(key) ?? "").trim();
-      if (value && !(key === "componentKind" && value === "all"))
-        next.set(key, value);
-      else next.delete(key);
-    }
-    setParams(next);
-  }
-
   return (
     <div className="grid gap-4">
       <PageHeading title={t("ai.observations.title")}>
@@ -115,44 +101,8 @@ export function ComponentObservations() {
           {t("ai.observations.back")}
         </Button>
       </PageHeading>
-      <form
-        key={params.toString()}
-        onSubmit={filter}
-        className="flex flex-wrap items-end gap-3"
-      >
-        <div className="grid gap-1 text-sm">
-          <span>{t("ai.observations.kind")}</span>
-          <ChoiceSelect
-            aria-label={t("ai.observations.kind")}
-            name="componentKind"
-            defaultValue={filters.componentKind ?? "all"}
-            options={[
-              { value: "all", label: t("ai.observations.all") },
-              ...kinds.map((kind) => ({
-                value: kind,
-                label: t(`ai.observations.${kind}`),
-              })),
-            ]}
-          />
-        </div>
-        {keys.map((key) => (
-          <label key={key} className="grid w-full gap-1 text-sm sm:w-auto">
-            {t(`ai.observations.${key}`)}
-            <Input
-              name={key}
-              defaultValue={filters[key]}
-              maxLength={
-                key === "applicationId" || key === "pageId" ? 100 : 200
-              }
-            />
-          </label>
-        ))}
-        <Button type="submit" variant="outline">
-          <Filter aria-hidden />
-          {t("ai.observations.filter")}
-        </Button>
-      </form>
-      {observations.isSuccess && (
+      <ObservationFilters key={JSON.stringify(scope)} filters={filters} />
+      {showResults && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <span>{t("ai.observations.total", { count: items.length })}</span>
           <span>
@@ -177,10 +127,24 @@ export function ComponentObservations() {
         </div>
       )}
       {observations.isPending && (
-        <p className="flex items-center gap-2" role="status">
-          <Spinner aria-hidden />
-          {t("ai.running")}
-        </p>
+        <div role="status" className="grid gap-4">
+          <span className="sr-only">{t("ai.running")}</span>
+          <div
+            aria-hidden
+            className="flex flex-wrap items-center gap-x-6 gap-y-2"
+          >
+            <Skeleton className="h-5 w-44 animate-none" />
+            <Skeleton className="h-5 w-32 animate-none" />
+            <Skeleton className="h-5 w-24 animate-none" />
+          </div>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton
+              key={index}
+              aria-hidden
+              className="h-14 w-full animate-none"
+            />
+          ))}
+        </div>
       )}
       {observations.isError && (
         <Alert
@@ -201,7 +165,7 @@ export function ComponentObservations() {
           </Button>
         </Alert>
       )}
-      {observations.isSuccess && !items.length && (
+      {observations.isSuccess && showResults && !items.length && (
         <Empty>
           <EmptyDescription>{t("ai.observations.empty")}</EmptyDescription>
         </Empty>
@@ -288,5 +252,72 @@ export function ComponentObservations() {
         </Collapsible>
       ))}
     </div>
+  );
+}
+
+// Keep edits local so a keypress does not rerender every expanded run.
+function ObservationFilters({ filters }: { filters: Filters }) {
+  const { t } = useTranslation("runtime");
+  const [params, setParams] = useSearchParams();
+  const source = useLocation().key;
+  const [applied, setApplied] = useState(source);
+  const [draft, setDraft] = useState(filters);
+  if (source !== applied) {
+    setApplied(source);
+    setDraft(filters);
+  }
+
+  function filter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = new URLSearchParams(params);
+    for (const key of ["componentKind", ...keys] as const) {
+      const value = draft[key]?.trim();
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setParams(next);
+  }
+
+  return (
+    <form onSubmit={filter} className="flex flex-wrap items-end gap-3">
+      <div className="grid gap-1 text-sm">
+        <span>{t("ai.observations.kind")}</span>
+        <ChoiceSelect
+          aria-label={t("ai.observations.kind")}
+          name="componentKind"
+          value={draft.componentKind ?? "all"}
+          onChange={(value) =>
+            setDraft({
+              ...draft,
+              componentKind: kinds.find((kind) => kind === value),
+            })
+          }
+          options={[
+            { value: "all", label: t("ai.observations.all") },
+            ...kinds.map((kind) => ({
+              value: kind,
+              label: t(`ai.observations.${kind}`),
+            })),
+          ]}
+        />
+      </div>
+      {keys.map((key) => (
+        <label key={key} className="grid w-full gap-1 text-sm sm:w-auto">
+          {t(`ai.observations.${key}`)}
+          <Input
+            name={key}
+            value={draft[key] ?? ""}
+            onChange={(event) =>
+              setDraft({ ...draft, [key]: event.currentTarget.value })
+            }
+            maxLength={key === "applicationId" || key === "pageId" ? 100 : 200}
+          />
+        </label>
+      ))}
+      <Button type="submit" variant="outline">
+        <Filter aria-hidden />
+        {t("ai.observations.filter")}
+      </Button>
+    </form>
   );
 }

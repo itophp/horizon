@@ -11,9 +11,10 @@ type AuditPayload struct {
 type CapabilitiesPayload struct {
 }
 type CreatePayload struct {
-	Password string `json:"password"`
-	Name     string `json:"name"`
-	Days     int    `json:"days"`
+	AllowedCapabilities []string `json:"allowedCapabilities,omitempty"`
+	Password            string   `json:"password"`
+	Name                string   `json:"name"`
+	Days                int      `json:"days"`
 }
 type ListPayload struct {
 }
@@ -27,14 +28,15 @@ type MCPAudit struct {
 	CreatedAt  string `json:"createdAt"`
 }
 type MCPToken struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	Prefix     string `json:"prefix"`
-	CreatedAt  string `json:"createdAt"`
-	ExpiresAt  string `json:"expiresAt"`
-	RevokedAt  string `json:"revokedAt"`
-	LastUsedAt string `json:"lastUsedAt"`
-	RevokedBy  int64  `json:"revokedBy"`
+	AllowedCapabilities []string `json:"allowedCapabilities,omitempty"`
+	ID                  int64    `json:"id"`
+	Name                string   `json:"name"`
+	Prefix              string   `json:"prefix"`
+	CreatedAt           string   `json:"createdAt"`
+	ExpiresAt           string   `json:"expiresAt"`
+	RevokedAt           string   `json:"revokedAt"`
+	LastUsedAt          string   `json:"lastUsedAt"`
+	RevokedBy           int64    `json:"revokedBy"`
 }
 type MCPTokenCreated struct {
 	Token  *MCPToken `json:"token"`

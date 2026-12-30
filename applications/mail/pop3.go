@@ -3,6 +3,7 @@ package mail
 import (
 	"context"
 	"errors"
+	"net"
 	"slices"
 	"time"
 
@@ -13,16 +14,43 @@ import (
 	"horizon/internal/repository/dbgen/maildb"
 )
 
-func pop3Connect(ctx context.Context, host string, port int, username, password string, allowed []string) (*pop3.Conn, error) {
-	if !allowedEndpoint(host, port, allowed) {
-		return nil, governance.Problem("forbidden")
-	}
-	client := pop3.New(pop3.Opt{Host: host, Port: port, TLSEnabled: true, DialTimeout: 10 * time.Second})
-	connection, err := client.NewConn()
+// go-pop3's DialTimeout only covers TCP connection setup. Closing the raw
+// socket on cancellation also interrupts TLS, the greeting, UIDL and RETR.
+type pop3Dialer struct{ ctx context.Context }
+
+func (d pop3Dialer) Dial(network, address string) (net.Conn, error) {
+	dialer := net.Dialer{Timeout: 10 * time.Second}
+	conn, err := dialer.DialContext(d.ctx, network, address)
 	if err != nil {
 		return nil, err
 	}
-	fail := func(err error) (*pop3.Conn, error) {
+	context.AfterFunc(d.ctx, func() { _ = conn.Close() })
+	return conn, nil
+}
+
+type pop3Session struct {
+	*pop3.Conn
+	cancel context.CancelFunc
+}
+
+func (s *pop3Session) Quit() error {
+	defer s.cancel()
+	return s.Conn.Quit()
+}
+
+func pop3Connect(ctx context.Context, host string, port int, username, password string, allowed []string) (*pop3Session, error) {
+	if !allowedEndpoint(host, port, allowed) {
+		return nil, governance.Problem("forbidden")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	client := pop3.New(pop3.Opt{Host: host, Port: port, TLSEnabled: true, Dialer: pop3Dialer{ctx: ctx}})
+	conn, err := client.NewConn()
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	connection := &pop3Session{Conn: conn, cancel: cancel}
+	fail := func(err error) (*pop3Session, error) {
 		_ = connection.Quit()
 		return nil, err
 	}
