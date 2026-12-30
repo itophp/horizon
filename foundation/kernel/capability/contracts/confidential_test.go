@@ -1,6 +1,10 @@
 package contracts
 
-import "testing"
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+)
 
 func TestCapabilityModelInputHidesConfidentialFields(t *testing.T) {
 	connection := Object(map[string]*Schema{
@@ -32,6 +36,25 @@ func TestBusinessValuesShareTheModelContractButStayOutOfAudit(t *testing.T) {
 	values := Input{"preview": map[string]any{"token": "actor-bound digest"}, "title": "plan"}
 	if !input.HasSensitiveFields() || input.HasConfidentialFields() || input.NeedsConfidentialInput(values) || input.ModelInput().Validate(values) != nil {
 		t.Fatal("an authorized business digest was treated as a credential")
+	}
+	model := input.ModelInput()
+	document, err := model.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	normalized := func(v any) any {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parsed any
+		if err := json.Unmarshal(raw, &parsed); err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	if model.Properties["preview"].Properties["token"] == nil || !reflect.DeepEqual(normalized(model), normalized(document)) {
+		t.Fatal("public tool schema lost the authorized field or retained server-only storage metadata")
 	}
 	d := Definition{Input: input, Loggable: []string{"preview", "title"}}
 	if got := d.Redact(values); len(got) != 1 || got["title"] != "plan" {
