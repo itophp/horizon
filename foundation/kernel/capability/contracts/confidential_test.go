@@ -38,6 +38,9 @@ func TestBusinessValuesShareTheModelContractButStayOutOfAudit(t *testing.T) {
 		t.Fatal("an authorized business digest was treated as a credential")
 	}
 	model := input.ModelInput()
+	if model.HasConfidentialFields() || model.NeedsConfidentialInput(values) || !model.HasSensitiveFields() || model.ModelInput().Validate(values) != nil {
+		t.Fatal("rechecking a projected business value changed its classification")
+	}
 	document, err := model.Document()
 	if err != nil {
 		t.Fatal(err)
