@@ -183,6 +183,7 @@
         "Capability and engine decisions",
         "Schema sources and behavior evidence",
         "Existing capability discovery and reuse",
+        "Human and AI parity across discovery, invocation, permissions, data scope and existing business approvals",
         "Scaffold plan, new directory apply and source-bound verification",
         "Runtime configuration, code or hybrid selection",
         "Separate code and application configuration delivery",
@@ -293,10 +294,11 @@
         "Casbin",
         "DataScope",
         "Scoped SQL",
+        "TestAIAccess catalog, caller conditions and effective resource scope",
         "Definition.Authority() and explicit kernel permissions",
         "IAM membership versus application department assignment"
       ],
-      "gates": ["security", "fast"]
+      "gates": ["rules", "security", "fast"]
     },
     {
       "id": "testing",

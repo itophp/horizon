@@ -20,6 +20,7 @@ description: "在 apps/web 实现或排查 React 路由、Runtime 渲染器、�
 - 看真实导入和生成器输入。传输优先用 Orval SDK，业务动作复用现有能力客户端和 `src/lib/capabilities.ts`。Memory 有专用生成类型。不得裸写 fetch、复制 DTO 或手改生成物。
 - Router 管 URL，Query 管服务端状态与请求取消，组件管交互。按租户、账号、可信上下文、授权版本及影响结果的参数隔离缓存。写操作区分等待、审批、终态，保留幂等和可公开错误。Runtime 自有流程检查 [waitForRuntimeResult](../../../apps/web/src/lib/runtime-result.ts)。
 - 表单使用 React Hook Form、Zod 和有明确 type 的按钮，表格沿用 TanStack Table 9 的 features。关联对象远程搜索并提交稳定 ID，授权回显名称。新建业务表单或 AI 字段变更核对[模型输入和回填](../../../docs/application-runtime-development.md#内嵌-ai-组件)，局部样式修复不改变传输。
+- 涉及业务动作或工具入口时，按[人与 AI 同权](../../../docs/development-rules.md#人与-ai-同权验收)对照人工请求与 AI 实际调用的能力、参数、字段和审批。页面导航、草稿回填、工具可见均不能证明已执行。排查按钮、权限判断和工具过滤造成的额外限制，逐项说明理由和影响并取得用户确认。
 - 需要治理服务时用[共享能力](../baseline-shared-capabilities/SKILL.md)。身份、授权、MCP 或敏感数据查[安全专项](../baseline-security/SKILL.md)。涉及 Memory 采集时只发送允许的页面与动作，排除 URL 参数、表单和正文，身份变化停止采集并清空旧队列。
 
 ## 验证

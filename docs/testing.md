@@ -7,6 +7,15 @@
 - **代码批次验收**在用户要求阶段验收、提交或创建 PR 前集中跑一次 `./horizon-cli ci-fast`。SQL、Repository、事务追加 `test-integration`，安全边界追加 `test-security`（已含集成）。先核对[生成写入范围](development-rules.md#执行检查)。完整回归按下文授权范围执行，避免重复跑已包含的步骤。
 - **结果复用**记录命令、受验范围、环境、结果和后续修改。只有证据可靠且相关输入未变时才能复用。失败先重跑最小失败集，修复后复验受影响部分。延后验证写明“实现已完成，尚未验证”和待验项。区分执行、复用、失败、跳过及未覆盖风险。
 
+## 人与 AI 同权测试
+
+依照[同权验收](development-rules.md#人与-ai-同权验收)，新增、移除或修改能力、来源筛选、数据范围及审批时，按同一身份和同一业务动作比较。
+
+1. `check-rules` 和 `ci-fast` 运行 `go test -count=1 -run '^TestAIAccess' ./deployment`。使用整个部署的注册结果，核对每个版本的授权点、无权限拒绝、实际注册表筛选、受保护字段、审批策略、已发布工具条件和 Go 代码中显式的来源判断。反例验证相同来源声明下添加私有标签仍会被发现。
+2. `test-integration` 在隔离 PostgreSQL 运行 `TestAIAccessEffectiveDirectory` 和 `TestAIAccessResourceScope`。先启用测试部署中的目标应用，再比较同一身份经 Gateway、固定版本和 Agent 工具适配器得到的目录及授权结构。真实创建项目，比较成员内外记录、字段、直接 ID、成员移除后的旧工具和无权限账号。另跑 `TestCapabilityChannelParity` 的渠道和审批回归。
+3. 含人事应用的工作树另用 `go test -count=1 -tags=integration,hrintegration -run '^Test(AIAccess|HRArrivalGate|DigitalEmployeeHROnboarding)' ./tests/integration`，仍须显式设置隔离的 `TEST_DATABASE_URL`。使用应用实际执行器和 SQL，企微和模型调用由本地测试适配器替代。检查原业务审批撤销、跨租户拒绝、相同单号、工号搜索、返回字段及事件消费。
+4. 发生差异先核实真正的调用条件并列明理由和影响，按[待确认清单](ai-access-review.md)处理。不得批量重录清单来消除失败。经确认调整具体项时，在同一变更中更新对应记录和实测，消除差异后删除对应的差异记录。目录与条件对比不覆盖所有间接判断、SQL、前端或模型行为，仍须为受影响的业务入口补真实正反例。
+
 ## 浏览器执行范围
 
 **E2E 默认暂停。** 暂停期间未执行时写“E2E 未执行（按当前指示暂停）”。以下规则也适用于下文的专项、示例命令和远程工作流。
@@ -20,7 +29,7 @@
 
 | 命令 | 作用 | 何时执行 |
 |---|---|---|
-| ./horizon-cli check-rules | 规则清单、检查器回归、E2E 路由映射及 Web lint 规则用例 | 文档或规则变更，以及代码批次验收 |
+| ./horizon-cli check-rules | 规则清单、[人和 AI 的能力与来源检查](#人与-ai-同权测试)、检查器回归、E2E 路由映射及 Web lint 规则用例 | 文档或规则变更，以及代码批次验收 |
 | ./horizon-cli check-rule-inventory | 使用 Git 查规则文件，解析 Skill 元数据、Markdown 本地链接和章节锚点，核对 CLI 命令路由 | 需要独立验证规则清单时执行 |
 | ./horizon-cli check-change-scope | 根据选定的 Git 范围识别 `foundation/` 改动 | 交付范围单独审核，支持工作区、暂存区和已提交差异。[用法](development-rules.md#执行检查) |
 | ./horizon-cli check-badge-providers | 部署定义组装及徽标计数能力的 Agent 来源资格 | 改徽标定义或计数能力时单独执行。运行时授权、聚合范围和渲染行为另测。[功能验收](application-feature-standards.md#检查命令与证据) |
