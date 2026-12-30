@@ -134,12 +134,9 @@ func updateTask(ctx context.Context, q *dbgen.Queries, tenant string, id, revisi
 }
 
 func (m *TaskModule) cancel(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	p, err := taskOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return contracts.Output{}, err
-	}
-	if !taskHuman(ctx, p) {
-		return contracts.Output{}, contracts.Problem("forbidden")
 	}
 	var req struct{ RunID, Revision int64 }
 	if err := contracts.Bind(in, &req); err != nil {

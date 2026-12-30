@@ -94,24 +94,29 @@ func TestPublishedAgentsShareTheGatewayCatalogAndKeepCredentialBoundaries(t *tes
 			d.Input, d.Output, d.Risk = password, contracts.Object(nil), contracts.RiskHigh
 		},
 		func(d *contracts.Definition) { d.Input, d.SecureInputFields = password, []string{"password"} },
+		func(d *contracts.Definition) { d.Input = password },
+		func(d *contracts.Definition) { d.Output = password },
+		func(d *contracts.Definition) { d.Input, d.Output, d.TransientResult = password, password, true },
+		func(d *contracts.Definition) { d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI} },
 	} {
 		candidate := write
 		change(&candidate)
-		if !ManagedToolAllowed(candidate) || !WorkbenchToolAllowed(candidate) {
+		if !registry.Publishable(candidate) || !ManagedToolAllowed(candidate) || !WorkbenchToolAllowed(candidate) {
 			t.Errorf("eligible action unavailable: %+v", candidate)
 		}
 	}
 	for _, change := range []func(*contracts.Definition){
 		func(d *contracts.Definition) { d.Tags = []string{"internal-only"} },
-		func(d *contracts.Definition) { d.Tags = []string{contracts.TagRemoteMCPRequired} },
 		func(d *contracts.Definition) { d.Approval = contracts.ApprovalForbidden },
-		func(d *contracts.Definition) { d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI} },
-		func(d *contracts.Definition) { d.Input = password },
-		func(d *contracts.Definition) { d.Output = password },
+		func(d *contracts.Definition) { d.Tags = []string{contracts.TagRemoteMCPRequired} },
+		func(d *contracts.Definition) {
+			d.Tags = []string{contracts.TagInteractionProtocol}
+			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
+		},
 	} {
 		candidate := write
 		change(&candidate)
-		if ManagedToolAllowed(candidate) || WorkbenchToolAllowed(candidate) {
+		if registry.Publishable(candidate) || ManagedToolAllowed(candidate) || WorkbenchToolAllowed(candidate) {
 			t.Errorf("ineligible action entered the published catalog: %+v", candidate)
 		}
 	}

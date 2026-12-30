@@ -261,6 +261,135 @@ it("refreshes the current identity's subscribed reads after a direct capability 
   expect(mocks.decide).not.toHaveBeenCalled();
 });
 
+it.each([
+  { capability: "mcp.token.rotate", field: "secret", label: "Secret key" },
+  {
+    capability: "identity.membership.invite",
+    field: "code",
+    label: "Invitation code",
+  },
+  {
+    capability: "settings.password.verify",
+    field: "proof",
+    label: "Reauthentication proof",
+  },
+  { capability: "identity.mfa.enroll", field: "secret", label: "Secret key" },
+])(
+  "requires explicit private delivery of $capability outside the assistant and cache",
+  async ({ capability, field, label }) => {
+    await changeLanguage("en");
+    const password = field !== "code";
+    mocks.status.mockResolvedValue({
+      status: 200,
+      data: { enabled: true, configured: true, agentEnabled: true },
+    });
+    mocks.agent.mockResolvedValue({
+      status: 200,
+      data: {
+        content: "Collect the result.",
+        tools: [],
+        approvalIds: [7],
+        runId: 9,
+      },
+    });
+    const invocation = {
+      invocationId: "rotate",
+      approvalId: 7,
+      capability,
+      status: "awaiting_approval",
+    };
+    mocks.runDetail.mockResolvedValue({
+      status: 200,
+      data: {
+        id: 9,
+        status: "awaiting_approval",
+        origin: "human-ui",
+        causationId: "",
+        invocations: [invocation],
+      },
+    });
+    mocks.continueAfterApprovals.mockResolvedValue({ status: 200, data: {} });
+    mocks.approvals.mockResolvedValue({
+      status: 200,
+      data: [
+        {
+          id: 7,
+          invocationId: invocation.invocationId,
+          capability,
+          risk: "high",
+          expiresAt: "2026-11-29T00:00:00Z",
+          arguments: {},
+          secureFields: password ? ["password", "$receive"] : ["$receive"],
+        },
+      ],
+    });
+    const secret = "one-time-test-value";
+    mocks.decide.mockResolvedValue({
+      status: 200,
+      data: {
+        status: "succeeded",
+        data: {
+          [field]: secret,
+          token: { name: "not-an-output-field" },
+          ...(capability === "identity.mfa.enroll" && {
+            uri: "otpauth://totp/Example?secret=" + secret,
+          }),
+        },
+      },
+    });
+    const client = new QueryClient();
+    renderAssistant(client);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Open agent" }));
+    await user.type(screen.getByRole("textbox"), "Issue a credential");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    const receive = await screen.findByRole("button", {
+      name: "Run and receive",
+    });
+    expect(mocks.decide).not.toHaveBeenCalled();
+    expect(screen.queryByText(/\$receive/)).toBeNull();
+    if (password)
+      await user.type(screen.getByLabelText("Password"), "fixture-password");
+    mocks.approvals.mockResolvedValue({ status: 200, data: [] });
+    await user.click(receive);
+    const delivered = await screen.findByLabelText(label);
+    if (capability === "identity.mfa.enroll") {
+      expect(
+        await screen.findByAltText("Authenticator setup QR code"),
+      ).toHaveAttribute("src", expect.stringMatching(/^data:image\/svg\+xml,/));
+    }
+    expect(delivered).toHaveValue(secret);
+    expect(delivered).toHaveAttribute("readonly");
+    expect(screen.queryByText("not-an-output-field")).toBeNull();
+    expect(mocks.decide).toHaveBeenCalledExactlyOnceWith(7, {
+      approve: true,
+      note: "",
+      secureInput: password ? { password: "fixture-password" } : {},
+    });
+    await waitFor(() =>
+      expect(mocks.continueAfterApprovals).toHaveBeenCalledOnce(),
+    );
+    expect(
+      JSON.stringify([
+        client
+          .getQueryCache()
+          .getAll()
+          .map((entry) => entry.state.data),
+        client
+          .getMutationCache()
+          .getAll()
+          .map((entry) => entry.state),
+        mocks.agent.mock.calls,
+        mocks.continueAfterApprovals.mock.calls,
+        mocks.invoke.mock.calls,
+        sessionStorage,
+      ]),
+    ).not.toContain(secret);
+    window.dispatchEvent(new Event("baseline:webmcp-revoke"));
+    await waitFor(() => expect(screen.queryByDisplayValue(secret)).toBeNull());
+  },
+);
+
 it("shows and completes the original secure mailbox form in the assistant", async () => {
   await changeLanguage("en");
   mocks.status.mockResolvedValue({

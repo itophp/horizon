@@ -8,7 +8,22 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"horizon/foundation/kernel/capability/contracts"
 )
+
+// InteractionOrigin is the exact set of controls that transport a request,
+// record a person's decision or prove the original design session. A tag or
+// an inventory row alone must never turn a business action into a protocol.
+func InteractionOrigin(ref string) contracts.Origin {
+	switch ref {
+	case "ai.task.request@1.0.0":
+		return contracts.OriginAgent
+	case "ai.task.choose@1.0.0":
+		return contracts.OriginHumanUI
+	}
+	return ""
+}
 
 // Check requires an exact match. The root is relative to the test package.
 func Check(t testing.TB, root, kind string, got map[string]string) {
@@ -46,6 +61,13 @@ func Check(t testing.TB, root, kind string, got map[string]string) {
 		}
 		if _, ok := want[row[1]]; ok {
 			t.Fatalf("duplicate review %s", row[1])
+		}
+		if kind == "runtime" {
+			origin := InteractionOrigin(row[1])
+			if origin == "" || (origin == contracts.OriginAgent && row[2] != "agent-only") ||
+				(origin == contracts.OriginHumanUI && row[2] != "human-only") {
+				t.Errorf("a reviewed snapshot cannot authorize a business directory gap: %s %s", row[1], row[2])
+			}
 		}
 		want[row[1]] = strings.Join(row[2:], "\t")
 	}

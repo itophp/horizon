@@ -85,7 +85,7 @@ func (m *TaskModule) project(ctx context.Context, q taskQuery, detail bool) ([]m
 		ids = append(ids, r.RunID)
 		item := map[string]any{"rootRunId": r.RootRunID, "runId": r.RunID, "revision": r.Revision,
 			"status": r.Status, "runStatus": r.RunStatus, "createdAt": r.CreatedAt.Time.UTC().Format(time.RFC3339),
-			"canCancel": human && r.Status == "waiting", "items": []map[string]any{}}
+			"canCancel": p.TokenHash != "" && r.Status == "waiting", "items": []map[string]any{}}
 		if r.ParentID > 0 {
 			item["parentRunId"] = r.ParentID
 		}

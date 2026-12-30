@@ -227,7 +227,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.1",
-    "digest": "afcc2ed8f335aa2e96aa6e0cc2698051f12413079019617acaad316e18b257f2",
+    "digest": "829024550a6a4a506507d2421ab2231ddd804774b5306af0c29373c8d46cc1c6",
     "applications": [
       "system-settings"
     ],
@@ -241,7 +241,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.2",
-    "digest": "b0926ef4f00c1df425ee11cb8ead77bb891673846921b48a60fa4953d63d3b3d",
+    "digest": "d95485ae4752677fdf0e99f8f2cb1288b89bd4d462125c263be6f4f7d510a003",
     "applications": [
       "system-settings"
     ],
@@ -255,7 +255,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.3",
-    "digest": "34a6f4c6bfb4b9293b3587da57e711c0db9fa7528fda4ae4f9a7f61f206c5b36",
+    "digest": "ef7867baf3ba2501d19a246db1afb7f65ce619695389effe05199ceee3042b83",
     "applications": [
       "system-settings"
     ],
@@ -269,7 +269,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.4",
-    "digest": "34b5c277281cff92cd297d425bc51cf63a508b3ba44f9dcfbf3219fc1bcdf48b",
+    "digest": "499bc3c48fd46e2cc5726eea06abfe34835b5477904a7954d29f25df9e4f4aa4",
     "applications": [
       "system-settings"
     ],
@@ -283,7 +283,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.5",
-    "digest": "ba1056fd5dbbbc3e8b8a3f5e3c0c5b4f5fac20d21a5ab8e963d621631a3f18f0",
+    "digest": "6ae099e06f42e51bc1a0edd4785263e927044f105764f8201f97d1108f37dcd0",
     "applications": [
       "system-settings"
     ],
@@ -297,7 +297,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.6",
-    "digest": "1555177f3532306c41d0eb164e4244d7470ad8b4f183966b4a4484cb5a4c8321",
+    "digest": "52771d2d91761dccc0caf12f5e9b653402af451d5a509e58ecee9ab055c9e81d",
     "applications": [
       "system-settings"
     ],
@@ -311,7 +311,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.7",
-    "digest": "4f1b7571c4301e83c3a606d19e4d1bef856adec520e327e5a84734da6698c42d",
+    "digest": "8b29f7acc81610d75d6c4fdcbae71e3bf9c6efc6ab27b4fc845886439d530360",
     "applications": [
       "system-settings"
     ],
@@ -325,7 +325,7 @@
     "dependencyVersions": [],
     "pluginId": "builtin:system-settings",
     "version": "1.0.8",
-    "digest": "71fba19a4d83617aba71b33281f57f6771def2ace819715094bb0b438f9a5e48",
+    "digest": "513aeb1da078c5953bd070a27b0fe1d50ad1e2d545f1b0d4fac68c0d1948488f",
     "applications": [
       "system-settings"
     ],

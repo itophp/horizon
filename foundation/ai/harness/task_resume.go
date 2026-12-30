@@ -168,7 +168,7 @@ func (s *Service) taskDependencies(ctx context.Context, p *identity.Principal, p
 }
 
 func publicRecordID(d contracts.Definition, inv audit.Invocation) int64 {
-	if d.Output == nil || d.Output.Confidential || d.Output.BusinessData {
+	if d.Output == nil || d.Output.HasConfidentialFields() || d.Output.BusinessData {
 		return 0
 	}
 	field := d.Output.Properties["id"]

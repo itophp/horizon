@@ -31,7 +31,7 @@ func (s *Service) loginMergeEntries() []registry.Entry {
 	list.Input = contracts.Object(map[string]*contracts.Schema{"reviewer": {Type: "boolean"}, "before": id})
 	entries := []registry.Entry{{Definition: list, Handler: contracts.Handler{Execute: s.listLoginMerges}}}
 	for _, action := range []string{"request", "confirm", "decide"} {
-		properties := map[string]*contracts.Schema{"password": contracts.Str(1, 128), "factor": contracts.Str(6, 32)}
+		properties := map[string]*contracts.Schema{"password": contracts.Str(1, 128), "factor": contracts.ConfidentialField(contracts.Str(6, 32))}
 		required := []string{"password"}
 		permission := ""
 		switch action {

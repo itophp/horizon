@@ -52,6 +52,14 @@ func TestMCPDiscoveryTracksPermissionChanges(t *testing.T) {
 	if !contains("project_list") || contains("project_create") {
 		t.Fatal("initial discovery ignored grants")
 	}
+	// The same account issued this token through its browser. The bearer
+	// alone cannot act as the original session or receive a new credential.
+	if contains("mcp_token_create") || contains("mcp_token_rotate") || contains("mcp_capability_options") {
+		t.Fatal("remote MCP acquired session-bound tools")
+	}
+	if res, e := client.CallTool(ctx, &sdk.CallToolParams{Name: "mcp_token_create", Arguments: map[string]any{"name": "unauthorized", "days": 1}}); e == nil && !res.IsError {
+		t.Fatal("remote MCP could request a credential exchange")
+	}
 	if res, e := client.CallTool(ctx, &sdk.CallToolParams{Name: "project_create", Arguments: map[string]any{"code": "DENIED", "name": "Denied"}}); e == nil && !res.IsError {
 		t.Fatal("unauthorized direct invocation accepted")
 	}

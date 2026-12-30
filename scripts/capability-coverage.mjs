@@ -302,12 +302,7 @@ export function analyze(directory, reviews, frontend = []) {
       return reviewed("gateway");
     for (const name of names)
       for (const version of versions) {
-        const key = [
-          file,
-          symbol,
-          name,
-          invocationHash(),
-        ].join(":");
+        const key = [file, symbol, name, invocationHash()].join(":");
         const wrapper =
           reviews[key] && ts.findAncestor(node, ts.isVariableDeclaration);
         if (wrapper && ts.isIdentifier(wrapper.name) && !seen.has(key)) {

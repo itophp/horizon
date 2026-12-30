@@ -48,7 +48,7 @@ func (p Plugin) generateModel(ctx context.Context, actor *identity.Principal, sc
 		return p.generate(ctx, actor, scene, prompt, evidence, format)
 	}
 	meta, ok := gateway.CurrentInvocation(ctx)
-	if !ok || (meta.Runtime == nil && meta.Origin != c.OriginAgent) {
+	if !ok || (meta.Runtime == nil && meta.Origin != c.OriginHumanUI && meta.Origin != c.OriginAgent) {
 		return "", c.Problem("forbidden")
 	}
 	if ref := meta.Runtime; ref != nil {

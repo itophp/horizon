@@ -34,13 +34,14 @@ func (s *Service) tenantEntries() []registry.Entry {
 		fields := map[string]*contracts.Schema{"targetTenantId": contracts.Str(1, 256), "reason": contracts.Str(5, 500), "proof": contracts.Str(64, 64)}
 		required := []string{"targetTenantId", "reason", "proof"}
 		if operation == "create" {
-			fields["target"], fields["initialPassword"] = contracts.Str(3, 80), contracts.Str(12, 128)
+			fields["target"], fields["initialPassword"] = contracts.Str(3, 80), contracts.ConfidentialField(contracts.Str(12, 128))
 			required = append(required, "target", "initialPassword")
 		}
 		definition := identityWrite(name, "Manage workspace", "Create a workspace or change its availability using platform authority.",
 			"tenant", "access:manage", []string{name + ".completed"}, contracts.Object(fields, required...), "targetTenantId", "reason")
 		definition.Output = contracts.Object(map[string]*contracts.Schema{"id": {Type: "string"}}, "id")
 		definition.TransientResult, definition.Tags = true, tags
+		definition.CredentialProof = platformCredentialProof("tenant." + operation)
 		if operation == "create" {
 			definition.Entities = append([]string{"tenant", "account", "login_account", "password_credential", "security_principal", "tenant_membership", "role"}, s.tenantProvisioning.entities...)
 		}

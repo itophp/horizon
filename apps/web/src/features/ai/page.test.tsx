@@ -26,6 +26,7 @@ import { HomePage } from "@/features/identity/home";
 import { ApprovalResultMessages } from "./approval-results";
 import { AiPage } from "./page";
 import { AutomationView } from "./automation-view";
+import { frontendExtensions } from "@/app/plugins/builtins";
 
 vi.mock("@/features/application-runtime/page", () => ({
   ApplicationPage: ({ pageId }: { pageId: string }) =>
@@ -861,6 +862,228 @@ it("submits the mailbox code through the task's secure form", async () => {
     await screen.findByText(/Mailbox saved. Connection verification failed/i),
   ).toBeVisible();
   expect(composer).not.toHaveValue("secure-test-code");
+});
+
+it.each([
+  { factor: "246810", key: "code" },
+  { factor: "a".repeat(32), key: "recoveryCode" },
+])(
+  "delivers new recovery codes outside the thread after verifying $key",
+  async ({ factor, key }) => {
+    const capability = "identity.mfa.renewRecoveryCodes";
+    const secureCard = {
+      ...card,
+      capability,
+      secureFields: ["password", "?code", "?recoveryCode", "$receive"],
+    };
+    const invocation = { ...run.invocations[0], capability };
+    api.run.mockResolvedValue({
+      status: 201,
+      data: { ...run, invocations: [invocation] },
+    });
+    api.runDetail.mockResolvedValue({
+      status: 200,
+      data: {
+        ...run,
+        status: "completed",
+        invocations: [{ ...invocation, status: "succeeded" }],
+      },
+    });
+    api.approvals.mockResolvedValue({ status: 200, data: [secureCard] });
+    api.decide.mockResolvedValue({
+      status: 200,
+      data: {
+        status: "succeeded",
+        data: { recoveryCodes: ["issued-once", "second-code"] },
+      },
+    });
+    const { client } = show();
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByLabelText("Ask the agent"),
+      "Renew recovery codes",
+    );
+    await user.click(screen.getByRole("button", { name: /^Send$/ }));
+    const password = await screen.findByLabelText("Password");
+    expect(password).toHaveAttribute("type", "password");
+    await user.type(password, "account-secret");
+    const receive = screen.getByRole("button", { name: "Run and receive" });
+    await user.click(receive);
+    expect(api.decide).not.toHaveBeenCalled();
+    await user.type(
+      screen.getByLabelText("Authenticator code or recovery code"),
+      factor,
+    );
+    api.approvals.mockResolvedValue({ status: 200, data: [] });
+    await user.click(receive);
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+      approve: true,
+      note: "",
+      secureInput: { password: "account-secret", [key]: factor },
+    });
+    const output = await screen.findByText("issued-once");
+    expect(screen.getByRole("dialog")).toContainElement(output);
+    expect(screen.getByText("second-code")).toBeVisible();
+    const recorded = JSON.stringify([
+      client
+        .getQueryCache()
+        .getAll()
+        .map((entry) => entry.state.data),
+      client
+        .getMutationCache()
+        .getAll()
+        .map((entry) => entry.state),
+      api.run.mock.calls,
+      api.continueAfterApprovals.mock.calls,
+    ]);
+    for (const value of [
+      "issued-once",
+      "second-code",
+      "account-secret",
+      factor,
+    ])
+      expect(recorded).not.toContain(value);
+    await user.click(screen.getByRole("button", { name: "I have saved it" }));
+    expect(screen.queryByText("issued-once")).toBeNull();
+  },
+);
+
+it("lets the existing contact verification flow verify a password without an enrolled factor", async () => {
+  api.approvals.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...card,
+        capability: "identity.contact.start",
+        secureFields: ["password", "?code", "?recoveryCode"],
+      },
+    ],
+  });
+  show();
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText("Ask the agent"),
+    "Verify my email",
+  );
+  await user.click(screen.getByRole("button", { name: /^Send$/ }));
+  await user.type(await screen.findByLabelText("Password"), "fixture-password");
+  expect(
+    screen.getByLabelText(/Authenticator code or recovery code/),
+  ).not.toBeRequired();
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await user.click(screen.getByRole("button", { name: "Submit and run" }));
+  expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+    approve: true,
+    note: "",
+    secureInput: { password: "fixture-password" },
+  });
+});
+
+it("sends the second account password without inventing optional factors", async () => {
+  api.approvals.mockResolvedValue({
+    status: 200,
+    data: [
+      {
+        ...card,
+        capability: "identity.loginAssociation.link",
+        secureFields: [
+          "password",
+          "?factor",
+          "secondaryPassword",
+          "?secondaryFactor",
+        ],
+      },
+    ],
+  });
+  show();
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText("Ask the agent"),
+    "Link the two accounts",
+  );
+  await user.click(screen.getByRole("button", { name: /^Send$/ }));
+  await user.type(await screen.findByLabelText("Password"), "one-test-only");
+  await user.type(
+    screen.getByLabelText("Second account password"),
+    "two-test-only",
+  );
+  await user.type(
+    screen.getByLabelText(/Second account authenticator/),
+    "135790",
+  );
+  api.approvals.mockResolvedValue({ status: 200, data: [] });
+  await user.click(screen.getByRole("button", { name: "Submit and run" }));
+  expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+    approve: true,
+    note: "",
+    secureInput: {
+      password: "one-test-only",
+      secondaryPassword: "two-test-only",
+      secondaryFactor: "135790",
+    },
+  });
+});
+
+it("prepares an app-specific private value only on submission and delivers its receipt locally", async () => {
+  const capability = "example.browser.issue";
+  const key = capability + "@1.0.0";
+  const prepare = vi.fn(async () => ({
+    value: "browser-only",
+    render: (result: unknown) => (
+      <p>{(result as { receipt: string }).receipt}</p>
+    ),
+  }));
+  frontendExtensions.secureControls.set(key, {
+    field: "privateValue",
+    prepare,
+  });
+  try {
+    api.approvals.mockResolvedValue({
+      status: 200,
+      data: [
+        {
+          ...card,
+          capability,
+          secureFields: ["privateValue"],
+        },
+      ],
+    });
+    api.decide.mockResolvedValue({
+      status: 200,
+      data: { status: "succeeded", data: { receipt: "locally delivered" } },
+    });
+    const { client } = show();
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByLabelText("Ask the agent"),
+      "Create an access link",
+    );
+    await user.click(screen.getByRole("button", { name: /^Send$/ }));
+    const receive = await screen.findByRole("button", {
+      name: "Run and receive",
+    });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(/privateValue/)).toBeNull();
+    api.approvals.mockResolvedValue({ status: 200, data: [] });
+    await user.click(receive);
+    expect(await screen.findByText("locally delivered")).toBeVisible();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith(5, {
+      approve: true,
+      note: "",
+      secureInput: { privateValue: "browser-only" },
+    });
+    const cached = JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((item) => item.state.data),
+    );
+    expect(cached).not.toContain("browser-only");
+    expect(cached).not.toContain("locally delivered");
+  } finally {
+    frontendExtensions.secureControls.delete(key);
+  }
 });
 
 it("shows each approval result and then adds one Agent reply to the same turn", async () => {

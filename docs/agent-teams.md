@@ -42,5 +42,5 @@
 ## 开发与回归
 
 - [团队配置](../foundation/ai/configuration/team.go)和[调度](../foundation/ai/harness/team.go)分别处理发布约束和运行调度。[审批续跑](../foundation/ai/harness/team_resume.go)和[后台工作线程](../foundation/ai/harness/team_jobs_worker.go)分别管理交互与只读作业。
-- [团队进度与停止](../foundation/ai/harness/team_capability.go)和[作业管理](../foundation/ai/harness/team_jobs.go)均为 `1.0.0`。页面和交互式 Agent 在本人登录会话下可调用 `ai.team.get/cancel`、`ai.job.list/get/cancel`。启动与重试会发起新模型运行，`ai.job.start` 和 `ai.job.retry` 只接受本人页面操作。远程 MCP 与后台身份均不继承会话。
+- [团队进度与停止](../foundation/ai/harness/team_capability.go)和[作业管理](../foundation/ai/harness/team_jobs.go)均为 `1.0.0`。页面和交互式 Agent 在本人登录会话下可调用 `ai.team.get/cancel`、`ai.job.list/get/start/retry/cancel`。启动与重试会发起新的模型运行，沿用相同的会话和作业归属检查。远程 MCP 与后台身份均不继承会话。
 - 数据库初始化和升级由 [deployment/database](../deployment/database/initialize.go) 统一执行。使用[隔离测试库](testing.md)运行 `go test -tags=integration -count=1 ./tests/integration -run '^Test(Team|AITeamJob)'`。覆盖受控模型并行调用、权限隔离、受保护输入、审批、租约、取消、恢复与会话删除。

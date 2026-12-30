@@ -610,9 +610,6 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 		t.Fatal("missing resume paragraphs")
 	}
 	input := hrObj{"id": file["id"], "revision": file["revision"], "fileId": file["fileId"], "lines": []any{len(lines)}}
-	if _, err := f.call(t, f.root, "hr.resume.extract", input); err == nil || len(chats) != 0 {
-		t.Fatal("accepted model execution with no runtime reference")
-	}
 	extracted := invoke("hr.resume.extract", input)
 	if len(extracted["items"].([]any)) != 1 || len(chats) != 1 {
 		t.Fatal("missing suggestions")
@@ -621,14 +618,14 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	if strings.Contains(body, "Example Candidate") || strings.Contains(body, "13800000000") || !strings.Contains(body, "Example College") {
 		t.Fatal("request did not use the selected, masked excerpt")
 	}
-	agentResult, err := f.callWith(t, f.root, "hr.resume.extract", input, "", c.OriginAgent)
-	succeeded(t, agentResult, err)
-	if len(chats) != 1 || !reflect.DeepEqual(decodePayload[hrObj](t, agentResult.Data), extracted) {
+	direct := f.requireSameRead(t, f.root, "hr.resume.extract", input)
+	if len(chats) != 2 || !reflect.DeepEqual(direct, extracted) {
 		t.Fatal("the same authorized excerpt yielded a different suggestion")
 	}
-	agentBody := <-chats
-	if strings.Contains(agentBody, "Example Candidate") || strings.Contains(agentBody, "13800000000") || !strings.Contains(agentBody, "Example College") {
-		t.Fatal("direct Agent extraction did not respect the selected, masked excerpt")
+	for range 2 {
+		if directBody := <-chats; directBody != body {
+			t.Fatal("direct extraction did not respect the selected, masked excerpt")
+		}
 	}
 	summary := invoke("hr.onboarding.review", hrObj{"id": file["id"], "revision": file["revision"], "locale": "en"})
 	if summary["summary"] != "Check planned assignment" || len(chats) != 1 {
@@ -647,10 +644,8 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	// to this transient action, and the model must never see its contacts.
 	const recognize = "hr.resume.recognize"
 	upload := hrObj{"name": "private.docx", "content": encoded}
-	result, err := f.call(t, f.root, recognize, upload)
-	rejected(t, result, err, "forbidden")
 	req := gateway.Request{Name: recognize, Version: "1.0.0", Origin: c.OriginHumanUI, Runtime: ref, Input: upload}
-	result, err = f.gw.Invoke(f.root.ctx, req)
+	result, err := f.gw.Invoke(f.root.ctx, req)
 	rejected(t, result, err, "conflict")
 	ref.PageID = "hr.workspace"
 	template := f.run(t, "hr.onboarding.list", hrObj{"view": "all"})["registration"].(hrObj)
@@ -664,6 +659,10 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	withoutAssistant := f.account(t, "resume-no-assistant", "hr.onboarding.list", recognize, "hr.onboarding.create", "hr.document.upload", "file.upload")
 	result, err = f.gw.Invoke(withoutAssistant.ctx, req)
 	rejected(t, result, err, "forbidden")
+	for _, origin := range []c.Origin{c.OriginHumanUI, c.OriginAgent} {
+		result, err = f.callWith(t, withoutAssistant, recognize, upload, "", origin)
+		rejected(t, result, err, "forbidden")
+	}
 	if len(chats) != 0 {
 		t.Fatal("unauthorized recognition contacted the model")
 	}
@@ -683,6 +682,14 @@ func (f *hireFixture) verifyResumeModel(t *testing.T, file, preview hrObj, encod
 	body = <-chats
 	if strings.Contains(body, "13800000000") || strings.Contains(body, "private.docx") || !strings.Contains(body, "Example Candidate") || !strings.Contains(body, "Example College") {
 		t.Fatal("unexpected automatic recognition evidence")
+	}
+	if got := f.requireSameRead(t, f.root, recognize, upload); !reflect.DeepEqual(got, suggestions) || len(chats) != 2 {
+		t.Fatal("direct recognition differs from the authorized page")
+	}
+	for range 2 {
+		if directBody := <-chats; directBody != body {
+			t.Fatal("recognition evidence depends on the channel")
+		}
 	}
 	if counts() != before {
 		t.Fatal("recognition created a dossier or file before HR submitted the form")

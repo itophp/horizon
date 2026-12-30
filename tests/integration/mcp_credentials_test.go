@@ -32,7 +32,8 @@ func TestMCPApplicationCredentialLifecycle(t *testing.T) {
 		allowed[item.Value] = true
 	}
 	if !allowed[ref] || !allowed["project.create@1.0.0"] || !allowed["project.create@2.0.0"] ||
-		allowed["project.create.persist@1.0.0"] || allowed["mcp.token.list@1.0.0"] {
+		allowed["project.create.persist@1.0.0"] || allowed["mcp.token.list@1.0.0"] ||
+		allowed["identity.account.create@1.0.0"] || allowed["ai.job.get@1.0.0"] {
 		t.Fatal("credential options did not respect the authorized automation versions")
 	}
 	create := func(refs any) *httptest.ResponseRecorder {
@@ -49,6 +50,8 @@ func TestMCPApplicationCredentialLifecycle(t *testing.T) {
 		{[]string{"project.list"}, 403},
 		{[]string{ref, "project.list@9.9.9"}, 403},
 		{[]string{"mcp.token.list@1.0.0"}, 403},
+		{[]string{"identity.account.create@1.0.0"}, 403},
+		{[]string{"ai.job.get@1.0.0"}, 403},
 		{[]string{"project.create.persist@1.0.0"}, 403},
 	} {
 		if response := create(tc.refs); response.Code != tc.status {

@@ -230,6 +230,12 @@ func approvalContinuationMessage(question string, invocations []audit.Invocation
 		if index >= 0 {
 			definition := definitions[index]
 			result.Capability = definition.Name
+			// A secure delivery belongs to the original browser. Do not
+			// reconstruct its contents or echo the exchange on continuation.
+			if definition.Output.HasConfidentialFields() {
+				outcomes = append(outcomes, result)
+				continue
+			}
 			var input contracts.Input
 			if json.Unmarshal(invocation.Input, &input) == nil {
 				if arguments, err := json.Marshal(definition.Redact(input)); err == nil && len(arguments) > 2 && len(arguments) <= 1024 {

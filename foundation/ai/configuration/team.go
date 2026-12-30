@@ -119,7 +119,7 @@ func sharedWrite(parent, child Agent, lookup func(string, string) (registry.Entr
 		}
 		name, version, _ := strings.Cut(ref, "@")
 		entry, ok := lookup(name, version)
-		if ok && !entry.Definition.ReadOnly && WorkbenchToolAllowed(entry.Definition) {
+		if ok && !entry.Definition.ReadOnly && registry.Publishable(entry.Definition) {
 			return true
 		}
 	}

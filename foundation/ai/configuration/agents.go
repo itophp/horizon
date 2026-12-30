@@ -286,7 +286,7 @@ func searchAgentTools(ctx context.Context, in contracts.Input, lookup func(strin
 	options := make([]map[string]any, 0, len(definitions))
 	for _, definition := range definitions {
 		registered, ok := lookup(definition.Name, definition.Version)
-		if !ok || !gateway.AllowsRemoteTarget(ctx, definition.Name, definition.Version) || !WorkbenchToolAllowed(registered.Definition) ||
+		if !ok || !gateway.AllowsRemoteTarget(ctx, definition.Name, definition.Version) || !registry.Publishable(registered.Definition) ||
 			!strings.Contains(strings.ToLower(definition.Title+" "+definition.Key()), keyword) {
 			continue
 		}
@@ -438,7 +438,7 @@ func (c *AgentCatalog) publish(agent Agent, snapshot governance.AIConfiguration,
 		}
 		name, version, _ := strings.Cut(ref, "@")
 		entry, ok := lookup(name, version)
-		if !ok || !WorkbenchToolAllowed(entry.Definition) {
+		if !ok || !registry.Publishable(entry.Definition) {
 			return contracts.Invalid("agent_tool_unavailable", "tools", "")
 		}
 		if seen[entry.Definition.ToolName()] {
@@ -466,16 +466,10 @@ func (c *AgentCatalog) publish(agent Agent, snapshot governance.AIConfiguration,
 	return nil
 }
 
-// ManagedToolAllowed checks whether a published version may reference this
-// capability. Gateway checks the caller, session and approval policy at use.
-// Read-only consumers must also enforce their own explicit delegation.
+// ManagedToolAllowed uses the same entry point as the Gateway. Publication
+// does not grant access or decide how credentials are exchanged at execution.
 func ManagedToolAllowed(d contracts.Definition) bool {
-	// Publishing can resolve raw module declarations before Registry.New.
-	d = d.Normalized()
-	return registry.Discoverable(d, contracts.OriginAgent) &&
-		d.Approval != contracts.ApprovalForbidden && !slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) &&
-		!d.Output.HasConfidentialFields() &&
-		(!d.Input.NeedsConfidentialInput(contracts.Input{}) || len(d.SecureInputFields) != 0)
+	return registry.Publishable(d)
 }
 
 // WorkbenchToolAllowed uses the same publishable catalog for both interactive entry points.

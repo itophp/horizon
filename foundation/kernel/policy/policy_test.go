@@ -90,7 +90,7 @@ func TestAgentUsesSameBusinessApproval(t *testing.T) {
 	}
 	secure := definition(contracts.RiskHigh, contracts.ApprovalConfirm)
 	secure.SecureInputFields = []string{"password"}
-	if decision := Admit(secure, caller, contracts.OriginAgent); !decision.Allowed || decision.Approval != contracts.ApprovalConfirm {
-		t.Fatal("credential collection requires a trusted control")
+	if decision := Admit(secure, caller, contracts.OriginAgent); !decision.Allowed || decision != Admit(secure, caller, contracts.OriginHumanUI) {
+		t.Fatal("credential collection must not add business approval")
 	}
 }

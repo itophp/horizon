@@ -94,7 +94,7 @@ func buildProjectHarness(t *testing.T, pool *pgxpool.Pool, iam *identity.Service
 	g := gateway.New(gateway.Options{
 		Registry: catalog, Identity: iam, Pool: pool,
 		RuntimeCheck: runtime.ValidateInvocation,
-		Approvals:    approval.NewStore(pool), Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
+		Approvals:    approval.NewStore(pool), ApprovalCipher: core, Audit: audit.NewStore(pool), Events: eventhub.NewStore(pool),
 	})
 	if err := engine.Attach(g, catalog); err != nil {
 		t.Fatal(err)

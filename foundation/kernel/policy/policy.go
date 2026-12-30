@@ -30,6 +30,7 @@ func Admit(def contracts.Definition, caller contracts.Caller, origin contracts.O
 	if origin == contracts.OriginAnonymous && (!def.AllowsAnonymous() || def.Risk != contracts.RiskLow || def.Approval != contracts.ApprovalAuto) {
 		return Decision{Code: "forbidden"}
 	}
+	origin = def.BusinessOrigin(origin)
 	automated := caller.Machine || origin == contracts.OriginCapability || origin == contracts.OriginWorkflow || origin == contracts.OriginEvent || origin == contracts.OriginAPI || origin == contracts.OriginAutomation
 
 	if def.Risk == contracts.RiskCritical {
@@ -37,9 +38,6 @@ func Admit(def contracts.Definition, caller contracts.Caller, origin contracts.O
 			return Decision{Code: "forbidden"}
 		}
 		return Decision{Allowed: true, Approval: contracts.ApprovalFourEyes}
-	}
-	if origin == contracts.OriginAgent && len(def.SecureInputFields) > 0 && def.Approval != contracts.ApprovalFourEyes {
-		return Decision{Allowed: true, Approval: contracts.ApprovalConfirm}
 	}
 	switch def.Approval {
 	case contracts.ApprovalFourEyes:

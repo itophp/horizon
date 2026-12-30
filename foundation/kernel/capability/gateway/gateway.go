@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -240,10 +241,6 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	if slices.Contains(definition.Tags, contracts.TagRemoteMCPRequired) && !remoteMCP(ctx) {
 		return nil, contracts.Problem("forbidden")
 	}
-	if modelContext(ctx) && slices.Contains(definition.Tags, contracts.TagPrivateContext) &&
-		(!definition.ReadOnly || task.ContextRead != definition.Key() || task.RunID <= 0 || task.TenantID != p.TenantID || task.AccountID != p.Account.ID || task.IdentityBindingID != p.IdentityBindingID) {
-		return nil, contracts.Problem("forbidden")
-	}
 	if err = checkInputAccess(p, definition, request.Input); err != nil {
 		return nil, err
 	}
@@ -272,6 +269,20 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	if err = g.checkEntry(ctx, dbgen.New(g.pool), p, entry, request, false); err != nil {
 		return nil, err
 	}
+	if request.secureSession != "" && entry.Handler.NeedsProof != nil {
+		needed, e := entry.Handler.NeedsProof(ctx, definition.Name, request.Input)
+		if e != nil {
+			return nil, e
+		}
+		if !needed {
+			request.Input = maps.Clone(request.Input)
+			request.Input["proof"] = ""
+			request.secureSession = ""
+			if err = definition.Input.Validate(request.Input); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if definition.Idempotency.Required && strings.TrimSpace(request.IdempotencyKey) == "" {
 		return nil, contracts.Invalid("required", "idempotencyKey", "")
 	}
@@ -296,17 +307,23 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		g.observeDenied(ctx, p, request, definition.Name, "policy")
 		return nil, contracts.Problem(decision.Code)
 	}
-	if request.Origin == contracts.OriginAgent && !agentSessionAvailable(p, definition, decision.Approval, request.secureSession != "") {
+	if slices.Contains(definition.Tags, contracts.TagSessionRequired) && !interactiveSession(ctx, p) {
 		g.observeDenied(ctx, p, request, definition.Name, "session")
-		return nil, contracts.Problem("forbidden")
-	}
-	if request.secureSession != "" && decision.Approval != contracts.ApprovalConfirm {
 		return nil, contracts.Problem("forbidden")
 	}
 	if definition.TransientResult && !definition.ReadOnly && decision.Approval != contracts.ApprovalAuto {
 		return nil, contracts.Problem("forbidden")
 	}
-	if decision.Approval != contracts.ApprovalAuto {
+	// A secure exchange reuses the durable card transport, never the
+	// business approval decision. It cannot displace a separate reviewer.
+	cardKind := decision.Approval
+	if request.secureSession != "" {
+		if decision.Approval != contracts.ApprovalAuto || slices.Contains(definition.Tags, contracts.TagSeparatePrincipalApproval) {
+			return nil, contracts.Problem("secure_exchange_required")
+		}
+		cardKind = contracts.ApprovalConfirm
+	}
+	if cardKind != contracts.ApprovalAuto {
 		if existing, err := g.pendingApproval(ctx, p, definition, request, digest); err != nil || existing != nil {
 			return existing, err
 		}
@@ -344,8 +361,8 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 	if err != nil {
 		return nil, contracts.Problem("internal")
 	}
-	if decision.Approval != contracts.ApprovalAuto {
-		result, e := g.requestApproval(ctx, p, entry, request, invocationID, traceID, digest, redacted, decision.Approval)
+	if cardKind != contracts.ApprovalAuto {
+		result, e := g.requestApproval(ctx, p, entry, request, invocationID, traceID, digest, redacted, cardKind)
 		if e != nil {
 			// Booking failed, so its transaction rolled back: there is no
 			// invocation and no card to inspect afterwards. Without this line the
@@ -628,7 +645,15 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 		}
 		return nil, contracts.Problem("conflict")
 	}
-	secureInput, err := g.confirmSecureInput(card, p, approve, note, values)
+	if _, secure := g.SecureApprovalFields(card, p); secure && p.TokenHash != "" {
+		// Only the very same live session can complete a form. Re-query
+		// its grants at submission time, including any still-valid lease.
+		p, err = g.identity.PrincipalForSessionInvocation(ctx, p, true)
+		if err != nil {
+			return nil, err
+		}
+	}
+	secureInput, err := g.confirmSecureInput(ctx, card, p, approve, note, values)
 	if err != nil {
 		return nil, err
 	}
@@ -668,7 +693,7 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 	if !ok {
 		return fail(contracts.Problem("unavailable"))
 	}
-	if entry.Definition.TransientResult && !entry.Definition.ReadOnly {
+	if secureInput == nil && entry.Definition.TransientResult && !entry.Definition.ReadOnly {
 		return fail(contracts.Problem("forbidden"))
 	}
 	input := secureInput
@@ -778,12 +803,12 @@ func (g *Gateway) SourceEvents(source contracts.Definition) []string {
 
 // Definitions is the catalogs a caller may use.
 func (g *Gateway) Definitions(ctx context.Context) ([]contracts.Definition, error) {
-	return g.definitions(ctx, false, nil)
+	return g.definitions(ctx, contracts.OriginHumanUI, nil)
 }
 
 // AgentDefinitions projects the shared catalog for a workspace Agent.
 func (g *Gateway) AgentDefinitions(ctx context.Context) ([]contracts.Definition, error) {
-	return g.definitions(ctx, true, nil)
+	return g.definitions(ctx, contracts.OriginAgent, nil)
 }
 
 // AgentVersions projects individually addressable versions. The default for
@@ -800,13 +825,21 @@ func (g *Gateway) AgentVersions(ctx context.Context) ([]contracts.Definition, ma
 		}
 		candidates = append(candidates, d)
 	}
-	defs, err := g.definitions(ctx, true, candidates)
+	defs, err := g.definitions(ctx, contracts.OriginAgent, candidates)
 	return defs, defaults, err
 }
 
 // AgentDefinitionsFor projects exact published references through the same
 // discovery, permission, installation and field checks as the live catalog.
 func (g *Gateway) AgentDefinitionsFor(ctx context.Context, refs []string) ([]contracts.Definition, error) {
+	return g.definitionsFor(ctx, contracts.OriginAgent, refs)
+}
+
+func (g *Gateway) DefinitionsFor(ctx context.Context, refs []string) ([]contracts.Definition, error) {
+	return g.definitionsFor(ctx, contracts.OriginHumanUI, refs)
+}
+
+func (g *Gateway) definitionsFor(ctx context.Context, origin contracts.Origin, refs []string) ([]contracts.Definition, error) {
 	candidates := make([]contracts.Definition, 0, len(refs))
 	for _, ref := range refs {
 		name, version, pinned := strings.Cut(ref, "@")
@@ -818,15 +851,15 @@ func (g *Gateway) AgentDefinitionsFor(ctx context.Context, refs []string) ([]con
 			continue
 		}
 		d := entry.Definition
-		if !registry.Discoverable(d, contracts.OriginAgent) {
+		if !registry.Discoverable(d, origin) {
 			continue
 		}
 		candidates = append(candidates, d)
 	}
-	return g.definitions(ctx, true, candidates)
+	return g.definitions(ctx, origin, candidates)
 }
 
-func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contracts.Definition) ([]contracts.Definition, error) {
+func (g *Gateway) definitions(ctx context.Context, origin contracts.Origin, pinned []contracts.Definition) ([]contracts.Definition, error) {
 	p, err := identity.Current(ctx)
 	if err != nil {
 		return nil, contracts.Problem("unauthenticated")
@@ -847,10 +880,8 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 	var definitions []contracts.Definition
 	if pinned != nil {
 		definitions = pinned
-	} else if agent {
-		definitions = g.registry.DiscoverAutomated(caller)
 	} else {
-		definitions = g.registry.Discover(caller)
+		definitions = g.registry.DiscoverFor(caller, origin)
 	}
 	q := dbgen.New(g.pool)
 	type availabilityKey struct {
@@ -861,7 +892,7 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 	out := []contracts.Definition{}
 	for _, d := range definitions {
 		if !p.MayInvoke(d) || disabled[d.Entity] || (slices.Contains(d.Tags, identity.PlatformOperatorTag) && (g.identity == nil || !g.identity.IsPlatformOperator(p))) ||
-			(agent && !allowsAgent(ctx, p, caller, d)) {
+			!catalogAccess(ctx, p, caller, d, origin) {
 			continue
 		}
 		key := availabilityKey{d.Installation, d.Application, slices.Contains(d.Tags, contracts.OrganizationScopedTag)}
@@ -885,36 +916,16 @@ func (g *Gateway) definitions(ctx context.Context, agent bool, pinned []contract
 	return out, nil
 }
 
-// Approval resumption reconstructs the requester as a task principal.
-// Only an explicitly bound secure form preserves the original session.
-func agentSessionAvailable(p *identity.Principal, d contracts.Definition, approval contracts.Approval, secureForm bool) bool {
-	if !slices.Contains(d.Tags, contracts.TagSessionRequired) {
-		return true
-	}
-	return p.TokenHash != "" && (approval == contracts.ApprovalAuto || (approval == contracts.ApprovalConfirm && secureForm))
-}
-
-// Discovery must not advertise a call that always fails at the model boundary.
-// Optional protected fields are omitted from ModelInput, leaving the action usable.
-func allowsAgent(ctx context.Context, p *identity.Principal, caller contracts.Caller, d contracts.Definition) bool {
+// Both default and pinned catalogs use the same policy, identity, field
+// rules and execution context. A remote token must not borrow a browser.
+func catalogAccess(ctx context.Context, p *identity.Principal, caller contracts.Caller, d contracts.Definition, origin contracts.Origin) bool {
 	if slices.Contains(d.Tags, contracts.TagRemoteMCPRequired) && !remoteMCP(ctx) {
 		return false
 	}
-	decision := policy.Admit(d, caller, contracts.OriginAgent)
-	if p.IsAnonymous() || p.IsDedicatedWorker() || !decision.Allowed || d.Output.HasConfidentialFields() ||
-		(d.TransientResult && !d.ReadOnly && decision.Approval != contracts.ApprovalAuto) {
+	if (slices.Contains(d.Tags, contracts.TagSessionRequired) || d.RequiresSecureExchange()) && !interactiveSession(ctx, p) {
 		return false
 	}
-	if !agentSessionAvailable(p, d, decision.Approval, supportsSecureInput(p, d)) {
-		return false
-	}
-	if !d.Input.NeedsConfidentialInput(contracts.Input{}) {
-		return true
-	}
-	// Configuration can list available secure forms before a task exists.
-	// An executing adapter must have a matching task and browser session.
-	task, running := CurrentTaskReference(ctx)
-	return supportsSecureInput(p, d) && (!running || secureTaskMatches(task, p, d))
+	return !p.IsAnonymous() && !p.IsDedicatedWorker() && policy.Admit(d, caller, origin).Allowed
 }
 
 // Entities is the metadata projection for the caller.

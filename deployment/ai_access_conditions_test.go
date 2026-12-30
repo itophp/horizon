@@ -25,7 +25,7 @@ func TestAIAccessConditions(t *testing.T) {
 }
 
 func accessConditions(t *testing.T) map[string]string {
-	match := regexp.MustCompile(`\b(OriginAgent|OriginHumanUI|ModelContext|TagPrivateContext|TagAssistantWrite|TagWorkbenchWrite|WorkbenchToolAllowed|ManagedToolAllowed|AgentDefinitionsFor|IsAgent|AgentDelegation|WorkbenchAgent)\b|"(agent|human_ui|private-context|assistant-write|workbench-write)"`)
+	match := regexp.MustCompile(`\b(OriginAgent|OriginHumanUI|AuthorizationOrigin|ModelContext|TagPrivateContext|TagAssistantWrite|TagWorkbenchWrite|TagInteractionProtocol|IsInteractionProtocol|RequiresSecureExchange|WorkbenchToolAllowed|ManagedToolAllowed|AgentDefinitionsFor|IsAgent|AgentDelegation|WorkbenchAgent)\b|"(agent|human_ui|private-context|assistant-write|workbench-write|interaction-protocol)"`)
 	got := map[string]string{}
 	for _, root := range []string{"applications", "foundation", "deployment"} {
 		err := filepath.WalkDir("../"+root, func(path string, d fs.DirEntry, err error) error {

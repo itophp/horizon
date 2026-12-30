@@ -33,7 +33,7 @@ func suggestionModelOutput() *c.Schema {
 	return output
 }
 
-// Direct Agent tools have no page. Never accept an unverified page reference.
+// Direct Gateway calls have no page. Never accept an unverified page reference.
 func suggestionContext(ctx context.Context, page string) bool {
 	meta, ok := gateway.CurrentInvocation(ctx)
 	if !ok {
@@ -42,7 +42,7 @@ func suggestionContext(ctx context.Context, page string) bool {
 	if ref := meta.Runtime; ref != nil {
 		return ref.ApplicationID == "approval" && ref.PageID == page && ref.DefinitionDigest != ""
 	}
-	return meta.Origin == c.OriginAgent
+	return meta.Origin == c.OriginHumanUI || meta.Origin == c.OriginAgent
 }
 
 func (p Plugin) suggest(ctx context.Context, in c.Input) (c.Output, error) {

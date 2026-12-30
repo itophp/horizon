@@ -13,6 +13,7 @@ import (
 	"horizon/foundation/kernel/capability/contracts"
 	"horizon/foundation/runtime/app"
 	"horizon/foundation/system/navigation"
+	"horizon/internal/accessreview"
 )
 
 func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
@@ -27,11 +28,11 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		"ai.task.get@1.0.0":              {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, true},
 		"ai.task.request@1.0.0":          {[]contracts.Origin{contracts.OriginAgent}, false},
 		"ai.task.choose@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
-		"ai.task.cancel@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI}, false},
+		"ai.task.cancel@1.0.0":           {[]contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}, false},
 		"ai.task.selection.record@1.0.0": {[]contracts.Origin{contracts.OriginCapability}, false},
 	}
 	// Team progress and scheduling belong to the signed-in workbench.
-	// Only the user can start or retry a background run.
+	// The same owner can schedule, retry or cancel through either entry.
 	teamControls := map[string]bool{
 		"ai.team.get@1.0.0": true, "ai.team.cancel@1.0.0": false,
 		"ai.job.start@1.0.0": false, "ai.job.get@1.0.0": true, "ai.job.list@1.0.0": true,
@@ -64,6 +65,11 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 	columnDraftSeen := false
 	for _, entry := range (app.CapabilityModules{Registration: Register(nil)}).Entries() {
 		d := entry.Definition
+		protocol := accessreview.InteractionOrigin(d.Key())
+		if d.IsInteractionProtocol() != (protocol != "") || slices.Contains(d.Tags, contracts.TagInteractionProtocol) != (protocol != "") ||
+			(protocol != "" && !slices.Equal(d.AllowedOrigins, []contracts.Origin{protocol})) {
+			t.Errorf("wrong interaction protocol or source: %s", d.Key())
+		}
 		if slices.Contains(d.Tags, "manual-only") || slices.Contains(d.Tags, "runtime-tool-only") {
 			t.Errorf("%s declares an entry-point-specific catalog tag", d.Name)
 		}
@@ -110,8 +116,13 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 			continue
 		}
 		if origin, ok := design[d.Key()]; ok || slices.Contains(d.Tags, contracts.ExplicitGrantTag) {
-			if !ok || !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
-				!slices.Equal(d.Tags, []string{contracts.ExplicitGrantTag}) || d.Permission != "applications:design" ||
+			tags := []string{contracts.ExplicitGrantTag}
+			origins := []contracts.Origin{origin}
+			if origin == contracts.OriginHumanUI {
+				origins = append(origins, contracts.OriginAgent)
+			}
+			if !ok || !slices.Equal(d.AllowedOrigins, origins) ||
+				!slices.Equal(d.Tags, tags) || d.Permission != "applications:design" ||
 				d.Authority() != d.Name || !d.ReadOnly || !d.TransientResult || d.Layer != contracts.LayerAtomic ||
 				d.Idempotency.Required || len(d.SuccessEvents) != 0 {
 				t.Errorf("unreviewed or changed authoring control %s", d.Key())
@@ -122,12 +133,10 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 		if strings.HasPrefix(d.Name, "ai.job.") || strings.HasPrefix(d.Name, "ai.team.") {
 			read, ok := teamControls[d.Key()]
 			origins := []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
-			if d.Name == "ai.job.start" || d.Name == "ai.job.retry" {
-				origins = origins[:1]
-			}
+			tags := []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired}
 			if !ok || !slices.Equal(d.AllowedOrigins, origins) ||
 				d.ReadOnly != read || d.TransientResult != read || d.Idempotency.Required == read ||
-				!slices.Equal(d.Tags, []string{contracts.TagSessionRequired, contracts.OrganizationScopedTag, contracts.TagAssistantRequired}) {
+				!slices.Equal(d.Tags, tags) {
 				t.Errorf("unexpected team control policy for %s", d.Key())
 			}
 			delete(teamControls, d.Key())

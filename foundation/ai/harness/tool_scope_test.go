@@ -15,6 +15,30 @@ import (
 	"horizon/foundation/system/identity"
 )
 
+func TestOnlyHumanParticipationAndAgentHandoffsAreInteractionProtocols(t *testing.T) {
+	expected := map[string]contracts.Origin{
+		taskRequest: contracts.OriginAgent, taskChoose: contracts.OriginHumanUI,
+	}
+	for _, entry := range (&TaskModule{}).Entries() {
+		d := entry.Definition
+		origin, protocol := expected[d.Name]
+		if d.IsInteractionProtocol() != protocol {
+			t.Fatalf("incorrect interaction classification for %s", d.Name)
+		}
+		if protocol {
+			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{origin}) ||
+				registry.Discoverable(d, contracts.OriginAgent) != (origin == contracts.OriginAgent) ||
+				registry.Discoverable(d, contracts.OriginHumanUI) != (origin == contracts.OriginHumanUI) {
+				t.Fatalf("wrong interaction channel for %s", d.Name)
+			}
+			delete(expected, d.Name)
+		}
+	}
+	if len(expected) != 0 {
+		t.Fatalf("missing interaction protocols: %v", expected)
+	}
+}
+
 func TestRunToolsUsesLivePermissionsAndPreservesExplicitLimits(t *testing.T) {
 	catalog := registry.New(append((&TaskModule{}).Entries(), Entries()...))
 	if err := catalog.Err(); err != nil {
@@ -54,28 +78,28 @@ func TestRunToolsUsesLivePermissionsAndPreservesExplicitLimits(t *testing.T) {
 	if !slices.Equal(builtin, load(ctx, all, nil, true)) || !slices.Contains(builtin, read) || !slices.Contains(builtin, write) {
 		t.Fatalf("published tools diverged from built-in actions: %v", builtin)
 	}
-	for _, name := range []string{"ai.job.list", "ai.job.get", "ai.job.cancel", "ai.team.get", "ai.team.cancel"} {
+	interactive := []string{"ai.job.list", "ai.job.get", jobStart, jobRetry, jobCancel, taskCancel, "ai.team.get", "ai.team.cancel"}
+	for _, name := range interactive {
 		if !slices.Contains(builtin, name+"@"+taskVersion) {
 			t.Errorf("missing session action: %s", name)
 		}
 	}
-	for _, name := range []string{jobStart, jobRetry, taskChoose, taskCancel} {
-		if slices.Contains(builtin, name+"@"+taskVersion) {
-			t.Errorf("exposed trusted input: %s", name)
-		}
+	if slices.Contains(builtin, taskChoose+"@"+taskVersion) {
+		t.Errorf("exposed trusted input: %s", taskChoose)
 	}
 	if got := load(ctx, &configuration.Agent{}, nil, false); len(got) != 0 {
 		t.Fatalf("empty selection inherited tools: %v", got)
 	}
 	pinned := &configuration.Agent{Tools: []string{read, write, "ai.job.start@1.0.0", "ai.team.cancel@2.0.0"}}
-	if got := load(ctx, pinned, nil, false); !slices.Equal(got, []string{write, read}) {
+	if got := load(ctx, pinned, nil, false); !slices.Equal(got, []string{write, "ai.job.start@1.0.0", read}) {
 		t.Fatalf("pinned catalog changed the requested versions or origins: %v", got)
 	}
 	if got := load(ctx, all, &taskPlan{strict: true}, false); len(got) != 0 {
 		t.Fatalf("unproven continuation acquired tools: %v", got)
 	}
 	p.TokenHash = ""
-	if got := load(ctx, all, nil, true); slices.Contains(got, "ai.job.get@1.0.0") || !slices.Contains(got, write) {
+	got := load(ctx, all, nil, true)
+	if slices.ContainsFunc(interactive, func(name string) bool { return slices.Contains(got, name+"@"+taskVersion) }) || !slices.Contains(got, write) {
 		t.Fatalf("background task inherited an interactive session or lost business tools: %v", got)
 	}
 	job := context.WithValue(ctx, jobActiveKey{}, func(context.Context) error { return nil })

@@ -14,7 +14,7 @@ import (
 )
 
 func (m *Module) receiptEntry() registry.Entry {
-	return designAction("receipt", "Check an original design run against its immutable version and historical validation.", contracts.OriginHumanUI,
+	return designAction("receipt", "Check an original design run against its immutable version and historical validation.", []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent},
 		contracts.Object(map[string]*contracts.Schema{"runId": contracts.Int(1, 1<<53-1)}, "runId"),
 		ar.ResultSchema[ar.DefinitionReceipt](), m.readDesignReceipt)
 }

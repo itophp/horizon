@@ -25,7 +25,7 @@ func (s *Service) auditExportControlEntries() []registry.Entry {
 		"tenant", "access:manage", []string{"identity.audit.exportPolicy.changed"},
 		contracts.Object(map[string]*contracts.Schema{
 			"required": {Type: "boolean"}, "reason": contracts.Str(5, 500),
-			"password": contracts.Str(1, 128), "factor": contracts.Str(6, 32),
+			"password": contracts.Str(1, 128), "factor": contracts.ConfidentialField(contracts.Str(6, 32)),
 		}, "required", "reason", "password"), "required")
 	configure.Output = policyOutput
 	permit := contracts.Object(map[string]*contracts.Schema{

@@ -79,10 +79,10 @@ func (t *capabilityTool) Info(context.Context) (*schema.ToolInfo, error) {
 	if t.definition.Choice.Key != "" {
 		description += " This result can be used for clarification. If multiple candidates match, use the invocationId to request a selection."
 	}
-	if len(t.definition.SecureInputFields) > 0 {
-		description += " Supply the non-secret configuration to open a secure form in this conversation. The user enters credentials in that form."
-	} else if t.definition.Input.HasConfidentialFields() || t.definition.Output.HasConfidentialFields() {
-		description += " Complete any confidential exchange in the secure application form. Never ask for credentials or verification codes in chat."
+	if t.definition.RequiresSecureExchange() {
+		description += " Supply only the business fields shown to open a secure form. The signed-in user enters or receives credentials there. Never ask for or include credentials in chat. Wait for the final receipt before reporting success."
+	} else if t.definition.Input.HasConfidentialFields() {
+		description += " Use only the fields shown. Optional credentials belong in the secure application form, never in chat."
 	}
 	return &schema.ToolInfo{
 		Name:        t.definition.ToolName(),
@@ -137,13 +137,18 @@ func (t *capabilityTool) InvokableRun(ctx context.Context, argumentsInJSON strin
 	} else {
 		out = envelope{
 			OK: result.Status == contracts.StatusSucceeded, Status: string(result.Status),
-			InvocationID: result.InvocationID, Data: result.Data, EventIDs: result.EventIDs,
+			InvocationID: result.InvocationID, EventIDs: result.EventIDs,
 			ErrorCode: result.ErrorCode, Issue: result.Issue, ApprovalID: result.ApprovalID,
 			Replayed: result.Replayed, TraceID: result.TraceID,
 		}
+		// Secret results are delivered only to the holder of the original
+		// secure form. A model can use the receipt, never that response.
+		if !t.definition.Output.HasConfidentialFields() {
+			out.Data = result.Data
+		}
 		if result.Status == contracts.StatusAwaitingApproval {
 			out.ErrorCode = "approval_required"
-			if len(t.definition.SecureInputFields) > 0 {
+			if t.definition.RequiresSecureExchange() {
 				out.ErrorCode = "secure_input_pending"
 			}
 		}

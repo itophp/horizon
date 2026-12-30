@@ -60,6 +60,7 @@ export function Workbench(props: {
     );
   return (
     <div className="ai-session-layout">
+      {state.delivery}
       <Card className="min-h-0 min-w-0 gap-0 py-0">
         <CardHeader className="flex shrink-0 flex-row items-center gap-3 border-b p-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted">

@@ -51,6 +51,9 @@ const (
 	// configured interactive assistant. Background profiles never inherit it.
 	TagAssistantWrite = "assistant-write"
 	TagPrivateContext = "private-context"
+	// Interaction protocols implement a particular turn of a user/agent
+	// exchange. They do not confer authority over a business operation.
+	TagInteractionProtocol = "interaction-protocol"
 	// TagSessionRequired describes an executor that checks the active browser
 	// session, not just a durable account or role grant.
 	TagSessionRequired   = "session-required"
@@ -119,6 +122,13 @@ type ChoiceProjection struct {
 	Target, Scope string
 }
 
+// CredentialProof binds a secure form to a registered, session-scoped
+// verifier. Fields maps verifier inputs to original public input keys.
+type CredentialProof struct {
+	Capability, Version, Operation string
+	Fields                         map[string]string `json:",omitempty"`
+}
+
 type Definition struct {
 	Choice    ChoiceProjection `json:"-"`
 	Discovery Discovery        `json:"-"`
@@ -128,7 +138,8 @@ type Definition struct {
 	Application       string
 	InputAccess       []FieldAccess
 	OutputAccess      []FieldAccess
-	SecureInputFields []string `json:",omitempty"`
+	CredentialProof   *CredentialProof `json:",omitempty"`
+	SecureInputFields []string         `json:",omitempty"`
 	Layer             Layer
 	Kind              Kind
 	Reads             []string
@@ -275,6 +286,7 @@ type Activation struct {
 	Application  string
 }
 type Handler struct {
+	NeedsProof func(context.Context, string, Input) (bool, error)
 	// ActivationSources resolves only trusted static catalog references from a validated input.
 	ActivationSources func(Input) ([]Activation, error)
 	Execute           Executor
@@ -379,6 +391,10 @@ func (d Definition) Problems() []string {
 	out = append(out, d.authorizationProblems()...)
 	out = append(out, d.taxonomyProblems()...)
 	out = append(out, d.workflowExecutorProblems()...)
+	if !d.IsInteractionProtocol() && !slices.Contains(d.Tags, TagRemoteMCPRequired) &&
+		slices.Contains(d.AllowedOrigins, OriginAgent) != slices.Contains(d.AllowedOrigins, OriginHumanUI) {
+		out = append(out, "business actions must share human and Agent origins")
+	}
 	if len(d.SecureInputFields) > 0 && !d.validSecureInput() {
 		out = append(out, "secure input requires an idempotent atomic write with required confidential string fields and a public result")
 	}
@@ -501,6 +517,19 @@ func (d Definition) AllowsAnonymous() bool {
 }
 
 // AllowsOrigin is a declaration filter, never a replacement for Gateway policy.
+func (d Definition) IsInteractionProtocol() bool {
+	return slices.Contains(d.Tags, TagInteractionProtocol)
+}
+
+// BusinessOrigin is used only for entry authorization. Audit, task binding,
+// external credential transport and proof of user participation keep the origin.
+func (d Definition) BusinessOrigin(origin Origin) Origin {
+	if origin == OriginAgent && !d.IsInteractionProtocol() && !slices.Contains(d.Tags, TagRemoteMCPRequired) {
+		return OriginHumanUI
+	}
+	return origin
+}
+
 func (d Definition) AllowsOrigin(origin Origin) bool {
 	return slices.Contains(d.AllowedOrigins, origin) || (origin != OriginAnonymous && len(d.AllowedOrigins) == 0)
 }

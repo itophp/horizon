@@ -52,10 +52,6 @@ func (m *TaskModule) jobEntries() []registry.Entry {
 		return registry.Entry{Definition: d, Handler: contracts.Handler{Execute: m.readJobs}}
 	}
 	write := func(d contracts.Definition, event string, handler contracts.Handler) registry.Entry {
-		if d.Name == jobStart || d.Name == jobRetry {
-			// Launching a new model run requires an explicit user submission.
-			d.AllowedOrigins = []contracts.Origin{contracts.OriginHumanUI}
-		}
 		d.Risk, d.Effect = contracts.RiskMedium, contracts.EffectIrreversible
 		d.Idempotency = contracts.Idempotency{Required: true, Scope: "tenant+account+key"}
 		d.SuccessEvents = []string{event}
@@ -76,17 +72,6 @@ func (m *TaskModule) jobEntries() []registry.Entry {
 	}
 }
 
-func teamOwner(ctx context.Context) (*identity.Principal, error) {
-	p, err := taskOwner(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if p.TokenHash == "" {
-		return nil, contracts.Problem("forbidden")
-	}
-	return p, nil
-}
-
 func jobResult(id, revision int64, status, event string) contracts.Output {
 	return contracts.Output{Data: map[string]any{"jobId": id, "revision": revision, "status": status},
 		Events: []contracts.Event{{Type: event, AggregateType: jobName, AggregateID: strconv.FormatInt(id, 10)}}}
@@ -95,7 +80,7 @@ func jobResult(id, revision int64, status, event string) contracts.Output {
 // Queue and create the visible root in one transaction. No model, Gateway or
 // external tool is invoked while the job and conversation are being locked.
 func (m *TaskModule) startJob(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	p, err := teamOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -167,7 +152,7 @@ func jobScope(p *identity.Principal, arg jobQuery) dbgen.AIJobListParams {
 }
 
 func (m *TaskModule) readJobs(ctx context.Context, in contracts.Input) (contracts.Output, error) {
-	p, err := teamOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -210,7 +195,7 @@ func (m *TaskModule) readJobs(ctx context.Context, in contracts.Input) (contract
 }
 
 func jobChange(ctx context.Context, q *dbgen.Queries, in contracts.Input) (dbgen.AIJobTransitionParams, error) {
-	p, err := teamOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return dbgen.AIJobTransitionParams{}, err
 	}

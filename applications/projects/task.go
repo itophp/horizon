@@ -305,7 +305,7 @@ func briefSource(ctx context.Context, q *projectdb.Queries, p *identity.Principa
 		return 0, contracts.Problem("forbidden")
 	}
 	task, attached := gateway.CurrentTaskReference(ctx)
-	if !(meta.Origin == contracts.OriginAgent || meta.Origin == contracts.OriginApproval) || (!attached && !strings.HasPrefix(meta.CausationID, "run:")) {
+	if !attached && !strings.HasPrefix(meta.CausationID, "run:") {
 		return reported, nil
 	}
 	source, err := q.ProjectBriefSource(ctx, projectdb.ProjectBriefSourceParams{TenantID: p.TenantID, AccountID: p.Account.ID, Binding: p.IdentityBindingID, InvocationID: meta.InvocationID})

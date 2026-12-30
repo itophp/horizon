@@ -58,7 +58,7 @@ func (m *TaskModule) getTeam(ctx context.Context, in contracts.Input) (contracts
 	if err := contracts.Bind(in, &req); err != nil {
 		return contracts.Output{}, err
 	}
-	p, err := teamOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}
@@ -155,7 +155,7 @@ func (m *TaskModule) getTeam(ctx context.Context, in contracts.Input) (contracts
 }
 
 func (m *TaskModule) stopBranch(ctx context.Context, tx pgx.Tx, in contracts.Input) (contracts.Output, error) {
-	p, err := teamOwner(ctx)
+	p, err := interactiveTaskOwner(ctx)
 	if err != nil {
 		return contracts.Output{}, err
 	}

@@ -31,10 +31,10 @@ func (s *Service) Entries() []registry.Entry {
 		{Definition: s.effectiveDefinition(), Handler: contracts.Handler{Execute: s.readEffective}},
 		{Definition: s.preferencesDefinition(), Handler: contracts.Handler{Execute: s.updatePreferences}},
 		{Definition: s.draftDefinition(), Handler: contracts.Handler{Execute: s.createDraft}},
-		{Definition: s.publishDefinition(), Handler: contracts.Handler{Execute: s.publishDraft}},
+		{Definition: s.publishDefinition(), Handler: contracts.Handler{Execute: s.publishDraft, NeedsProof: s.draftNeedsProof}},
 		{Definition: s.rollbackDefinition(), Handler: contracts.Handler{Execute: s.rollbackVersion}},
 		{Definition: s.schedulesDefinition(), Handler: contracts.Handler{Execute: s.listSchedules}},
-		{Definition: s.scheduleDefinition(), Handler: contracts.Handler{Execute: s.scheduleDraft}},
+		{Definition: s.scheduleDefinition(), Handler: contracts.Handler{Execute: s.scheduleDraft, NeedsProof: s.draftNeedsProof}},
 		{Definition: s.cancelScheduleDefinition(), Handler: contracts.Handler{Execute: s.cancelSchedule}},
 		{Definition: s.exportDefinition(), Handler: contracts.Handler{Execute: s.exportEntries}},
 		{Definition: files.WithContentPaging(s.logoDefinition()), Handler: contracts.Handler{Execute: s.readLogo}},
@@ -150,8 +150,9 @@ func (s *Service) draftDefinition() contracts.Definition {
 }
 
 func (s *Service) publishDefinition() contracts.Definition {
-	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "settings.draft.publish", Version: version, Title: "Publish a settings draft",
+	return contracts.Definition{CredentialProof: &contracts.CredentialProof{Capability: "settings.password.verify", Version: version, Operation: "settings.publish", Fields: map[string]string{"applicationId": "applicationId", "resourceId": "id", "revision": "baseRevision"}},
+		Layer: contracts.LayerAtomic,
+		Name:  "settings.draft.publish", Version: version, Title: "Publish a settings draft",
 		Description: "Apply a reviewed draft. Requires a short lived reauthentication proof.",
 		Domain:      "settings", Entity: "settings_draft", Permission: "settings:publish",
 		// The action is performed on a draft and produces a version. Publishing a
@@ -173,8 +174,9 @@ func (s *Service) publishDefinition() contracts.Definition {
 }
 
 func (s *Service) rollbackDefinition() contracts.Definition {
-	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "settings.history.rollback", Version: version, Title: "Roll settings back",
+	return contracts.Definition{CredentialProof: &contracts.CredentialProof{Capability: "settings.password.verify", Version: version, Operation: "settings.rollback", Fields: map[string]string{"applicationId": "applicationId", "resourceId": "id", "revision": "baseRevision"}},
+		Layer: contracts.LayerAtomic,
+		Name:  "settings.history.rollback", Version: version, Title: "Roll settings back",
 		Description: "Create a new revision from a published settings version.",
 		Domain:      "settings", Entity: "settings_version", Permission: "settings:rollback",
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
@@ -207,8 +209,9 @@ func (s *Service) schedulesDefinition() contracts.Definition {
 }
 
 func (s *Service) scheduleDefinition() contracts.Definition {
-	return contracts.Definition{Layer: contracts.LayerAtomic,
-		Name: "settings.schedule.create", Version: version, Title: "Schedule a publication",
+	return contracts.Definition{CredentialProof: &contracts.CredentialProof{Capability: "settings.password.verify", Version: version, Operation: "settings.schedule", Fields: map[string]string{"applicationId": "applicationId", "resourceId": "id", "revision": "baseRevision"}},
+		Layer: contracts.LayerAtomic,
+		Name:  "settings.schedule.create", Version: version, Title: "Schedule a publication",
 		Description: "Publish a draft at a future time.",
 		Domain:      "settings", Entity: "settings_schedule", Permission: "settings:publish",
 		Risk: contracts.RiskHigh, Approval: contracts.ApprovalConfirm,
@@ -456,4 +459,41 @@ func (s *Service) verifyPassword(ctx context.Context, in contracts.Input) (contr
 		return contracts.Output{}, err
 	}
 	return contracts.Output{Data: out, Summary: "verified"}, nil
+}
+
+// draftNeedsProof decides whether the interactive adapter needs a verifier.
+// The write transaction remains authoritative and checks the same draft again.
+func (s *Service) draftNeedsProof(ctx context.Context, action string, in contracts.Input) (bool, error) {
+	var request struct {
+		ID            int64  `json:"id"`
+		ApplicationID string `json:"applicationId"`
+	}
+	if err := contracts.Bind(in, &request); err != nil {
+		return false, err
+	}
+	scoped, err := s.scoped(ctx, request.ApplicationID)
+	if err != nil {
+		return false, err
+	}
+	row, err := scoped.Core.Draft(ctx, action, request.ID)
+	if err != nil {
+		return false, err
+	}
+	if row.Sensitive {
+		return row.Sensitive, nil
+	}
+	p, err := identity.Current(ctx)
+	if err != nil {
+		return false, err
+	}
+	target, err := scoped.ScopeTarget(ctx, p.TenantID, row.ScopeKey)
+	if err != nil {
+		return false, err
+	}
+	changes, err := decodeChanges(row.Payload)
+	if err != nil {
+		return false, err
+	}
+	_, sensitive, err := scoped.validate(ctx, p, target, changes, true)
+	return sensitive, err
 }

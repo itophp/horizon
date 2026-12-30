@@ -204,8 +204,8 @@ func (e *Engine) startTx(ctx context.Context, tx pgx.Tx, in contracts.Input, kin
 		return contracts.Output{}, err
 	}
 	if target := spec.RuntimeDesignTarget(d); target != "" {
-		if kind != runStandalone || meta.Capability+"@"+meta.Version != workflowRun ||
-			meta.Origin != contracts.OriginHumanUI || !humanDesigner(p) || e.AuthorizeDesign == nil {
+		if kind != runStandalone || !e.designRequest(meta.Capability, meta.Version, meta.Origin) ||
+			!humanDesigner(p) || e.AuthorizeDesign == nil {
 			return contracts.Output{}, contracts.Problem("forbidden")
 		}
 		if err := e.AuthorizeDesign(ctx, q, p, target, args); err != nil {
