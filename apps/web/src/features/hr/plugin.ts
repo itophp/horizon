@@ -10,7 +10,8 @@ export const hrFrontendPlugin: FrontendPlugin = {
   secureControls: {
     "hr.onboarding.issueSupplement@1.0.0": {
       field: "supplementToken",
-      prepare: async () => (await import("./supplement-code")).prepareSupplement(),
+      prepare: async () =>
+        (await import("./supplement-code")).prepareSupplement(),
     },
   },
   routes: [],
