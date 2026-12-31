@@ -77,6 +77,11 @@ func TestRegisteredBusinessCapabilitiesShareInvocationOrigins(t *testing.T) {
 			read, ok := trialReads[d.Key()]
 			layer := contracts.LayerAtomic
 			origins := []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent}
+			// Historical access rechecks the source through a nested Gateway
+			// invocation. Only the pinned reads also accept that origin.
+			if read {
+				origins = append(origins, contracts.OriginCapability)
+			}
 			switch d.Name {
 			case "digitalEmployee.draft.review":
 				layer = contracts.LayerOrchestration
