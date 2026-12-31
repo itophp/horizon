@@ -278,7 +278,8 @@ func appendEvents(ctx context.Context, q *dbgen.Queries, definition contracts.De
 		if !declared(definition.SuccessEvents, event.Type) {
 			return nil, contracts.Invalid("eventUndeclared", "", "")
 		}
-		if event.AggregateType == "" || event.AggregateID == "" {
+		if event.AggregateType == "" || event.AggregateID == "" ||
+			(declared(definition.ObjectEvents, event.Type) && event.AggregateType != definition.Entity) {
 			return nil, contracts.Invalid("eventAggregate", "", "")
 		}
 		pending := outbox.NewEvent(tenant, event.Type, event.AggregateType, event.AggregateID, event.Payload, meta)

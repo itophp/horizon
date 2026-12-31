@@ -134,6 +134,20 @@ func (p Plugin) Entries() []registry.Entry {
 	entries = append(entries, p.departureWeComEntries()...)
 	for i := range entries {
 		d := &entries[i].Definition
+		// Event lookups must use the primary record's ID. A template draft,
+		// linked account, membership or forwarded change has its own key.
+		switch d.Entity {
+		case onboarding, employee, agreementEntity, serviceEntity, catalogEntity, performanceEntity,
+			payTypeEntity, payerEntity, payPlanEntity, salaryEntity, settlementEntity:
+			for _, event := range d.SuccessEvents {
+				switch event {
+				case "hr.template.prepared", "hr.agreement.templatePrepared",
+					"hr.provisioning.accountCreated", "hr.provisioning.assigned", "hr.lifecycle.requested":
+					continue
+				}
+				d.ObjectEvents = append(d.ObjectEvents, event)
+			}
+		}
 		if len(d.Entities) == 0 {
 			d.Entities = []string{onboarding}
 		}

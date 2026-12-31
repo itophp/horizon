@@ -22,7 +22,7 @@ func secureTaskMatches(task TaskReference, p *identity.Principal) bool {
 }
 
 func interactiveSession(ctx context.Context, p *identity.Principal) bool {
-	return p.TokenHash != "" && p.MachineCredentialID() == "" && p.AgentDelegationID() == "" && !remoteMCP(ctx)
+	return p.TokenHash != "" && p.MachineCredentialID() == "" && p.AgentDelegationID() == "" && !remoteCredential(ctx)
 }
 
 func secureInputSession(ctx context.Context, p *identity.Principal, r Request, d contracts.Definition) string {

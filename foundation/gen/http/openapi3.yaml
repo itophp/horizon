@@ -3106,7 +3106,7 @@ paths:
                             runId: 9005700267392517784
                             sessionId: vi3
                             toolCallId: 9la
-                            toolResult: 4wg
+                            toolResult: Odit aut ipsa.
                             tools:
                                 - description: niq
                                   name: ni
@@ -9128,8 +9128,7 @@ components:
                     maxLength: 120
                 toolResult:
                     type: string
-                    example: 4wg
-                    maxLength: 12000
+                    example: Odit aut ipsa.
                 tools:
                     type: array
                     items:
@@ -9163,7 +9162,7 @@ components:
                 runId: 9005700267392517784
                 sessionId: vi3
                 toolCallId: 9la
-                toolResult: 4wg
+                toolResult: Odit aut ipsa.
                 tools:
                     - description: niq
                       name: ni

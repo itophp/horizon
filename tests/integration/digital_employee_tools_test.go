@@ -28,6 +28,194 @@ func TestDigitalEmployeeAgentTools(t *testing.T) {
 	}
 }
 
+func TestDigitalEmployeeDelegatedManagement(t *testing.T) {
+	type data = map[string]any
+	const list, startRun, pause, remove = "digitalEmployee.post.list", "digitalEmployee.run.start", "digitalEmployee.post.pause", "digitalEmployee.post.remove"
+	const version = "@1.0.0"
+	owner, pool, admin := digitalEmployeeFixture(t)
+	account := createIAMGovernanceUser(t, owner, "post-manager")
+	var grants []*genidentity.PermissionGrant
+	for _, name := range []string{"assistant:use", list, startRun, remove, "digitalEmployee.run.get", "digitalEmployee.source.list", "digitalEmployee.agent.list"} {
+		grants = append(grants, &genidentity.PermissionGrant{Permission: name, Effect: "allow", Scope: "ALL"})
+	}
+	seedTenantRole(t, pool, "tenant-a", "post-management", admin.ID, account, grants)
+	seedTenantRole(t, pool, "tenant-a", "post-pause", admin.ID, account, []*genidentity.PermissionGrant{{Permission: pause, Effect: "allow", Scope: "ALL"}})
+	manager := loginTenantIAM(t, owner.handler, "post-manager", "tenant-a")
+
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req taskTestChat
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Messages) == 0 {
+			t.Errorf("invalid model request: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var payload struct {
+			Post  digitalemployees.PostConfig
+			Facts string
+		}
+		var facts struct {
+			Items []struct {
+				Name         string
+				ID, Revision int64
+			}
+		}
+		step := 0
+		for _, message := range req.Messages {
+			if message.Role == "user" {
+				if err := json.Unmarshal([]byte(message.Content), &payload); err != nil || json.Unmarshal([]byte(payload.Facts), &facts) != nil {
+					t.Error("missing live post source")
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+			}
+			if message.Role == "tool" {
+				step++
+			}
+		}
+		posts := map[string]data{}
+		for _, item := range facts.Items {
+			posts[item.Name] = data{"id": item.ID, "revision": item.Revision}
+		}
+		offered := map[string]bool{}
+		for _, item := range req.Tools {
+			offered[item.Function.Name] = true
+		}
+		if len(posts) != 4 || !offered["digitalEmployee_post_list"] || !offered["digitalEmployee_run_start"] || offered["digitalEmployee_post_remove"] {
+			t.Errorf("wrong post projection: %d posts, tools %v", len(posts), offered)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		trial := func(name string) {
+			posts[name]["trigger"] = "test"
+			taskTestReply(t, w, req, startRun, posts[name], "")
+		}
+		var receipt struct {
+			Status, ErrorCode string
+			Data              struct{ ID, Total int64 }
+		}
+		last := req.Messages[len(req.Messages)-1]
+		if step > 0 && (last.Role != "tool" || json.Unmarshal([]byte(last.Content), &receipt) != nil) {
+			t.Error("missing delegated tool receipt")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if payload.Post.Name == "child" {
+			if step == 0 {
+				trial("parent")
+				return
+			}
+			if step != 1 || receipt.ErrorCode != "conflict" {
+				t.Errorf("indirect cycle: %+v", receipt)
+			}
+			taskTestReply(t, w, req, "", nil, "child complete")
+			return
+		}
+		if payload.Post.Name != "parent" || !offered["digitalEmployee_post_pause"] {
+			t.Error("unexpected post or missing write action")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch {
+		case step == 0:
+			taskTestReply(t, w, req, list, data{}, "")
+		case step == 1 && receipt.Status == "succeeded" && receipt.Data.Total == 4:
+			trial("parent")
+		case step == 2 && receipt.ErrorCode == "conflict":
+			trial("broader")
+		case step == 3 && receipt.ErrorCode == "forbidden":
+			trial("child")
+		case step == 4 && receipt.Status == "succeeded" && receipt.Data.ID > 0:
+			taskTestReply(t, w, req, pause, posts["broader"], "")
+		case step == 5 && receipt.Status == "succeeded" && receipt.Data.ID == posts["broader"]["id"]:
+			// The original list of model tools still contains pause. Revoking only
+			// that grant must block its next use without breaking the active run.
+			result, err := pool.Exec(r.Context(), `UPDATE iam_context_role_grants g SET revoked_at=now()
+				FROM iam_roles role JOIN iam_active_account_subjects s ON s.tenant_id=role.tenant_id
+				WHERE g.tenant_id='tenant-a' AND s.account_id=$1 AND g.principal_id=s.principal_id AND g.tenant_id=role.tenant_id
+				  AND g.role_id=role.id AND role.code='post-pause' AND g.revoked_at IS NULL`, account)
+			if err != nil || result.RowsAffected() != 1 {
+				t.Errorf("failed to revoke pause: %v", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			taskTestReply(t, w, req, pause, posts["untouched"], "")
+		case step == 6 && receipt.ErrorCode == "forbidden":
+			taskTestReply(t, w, req, "", nil, "parent complete")
+		default:
+			t.Errorf("unexpected delegated receipt at step %d: %+v", step, receipt)
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer model.Close()
+	saveAIConfig(t, owner, 0, data{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "local-only"})
+	tools := []string{list + version, startRun + version, pause + version, remove + version}
+	publishTeamTestAgent(t, owner, 1, "manager", data{"tools": tools, "maxIterations": 9})
+	agents := []string{"manager@1"}
+	catalog := func(client iamClient) int {
+		return decodeData[struct{ Total int }](t, client.invoke(t, "digitalEmployee.source.list", data{"agents": agents, "keyword": pause + version}, true)).Total
+	}
+	if catalog(manager) != 1 {
+		t.Fatal("manager cannot discover an authorized write")
+	}
+	posts := map[string]int64{}
+	for _, name := range []string{"parent", "child", "broader", "untouched"} {
+		deny := []string{remove + version}
+		if name == "broader" {
+			deny = []string{}
+		}
+		posts[name] = trialWrite(t, owner, "post.save", data{
+			"name": name, "role": "manager", "scope": "posts", "criteria": "status", "limits": "authorized posts",
+			"source": list + version, "goal": "manage posts", "mode": "main", "agents": agents, "triggers": []string{"manual"},
+			"allow": tools, "deny": deny, "events": []string{},
+		})
+		if name == "broader" || name == "untouched" {
+			trialWrite(t, owner, "post.enable", data{"id": posts[name], "revision": 1})
+		}
+	}
+	run := trialWrite(t, manager, "run.start", data{"id": posts["parent"], "revision": 1, "trigger": "test"})
+	iam := identity.New(pool, false)
+	core := governance.New(pool, iam, governance.Options{
+		EncryptionKey: []byte("01234567890123456789012345678901"), StorageRoot: t.TempDir(), PublicWorkspace: "tenant-a",
+	})
+	_, start := deploymentHandlerWithRuntime(app.System{}, core, iam)
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancel()
+	start(ctx)
+	tick := time.NewTicker(30 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		var busy, total, completed int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE state IN ('queued','running')), count(*),
+			count(*) FILTER (WHERE state='succeeded' AND actor_id=$1 AND ((post_id=$2 AND trigger_depth=0) OR (post_id=$3 AND trigger_depth=1)))
+			FROM digital_employee_runs WHERE tenant_id='tenant-a'`, account, posts["parent"], posts["child"]).Scan(&busy, &total, &completed); err != nil {
+			t.Fatal(err)
+		}
+		if busy == 0 {
+			if total != 2 || completed != 2 {
+				t.Fatalf("unexpected delegated execution chain: total=%d completed=%d", total, completed)
+			}
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("management runs did not finish")
+		case <-tick.C:
+		}
+	}
+	cancel()
+	if catalog(manager) != 0 || catalog(owner) != 1 {
+		t.Fatal("revocation did not project the current manager's grants")
+	}
+	trialReject(t, manager.invoke(t, pause, data{"id": posts["untouched"], "revision": 2}, true), "forbidden")
+	checkSucceeded(t, manager.invoke(t, "digitalEmployee.run.get", data{"id": run}, true))
+	for _, name := range []string{"broader", "untouched"} {
+		post := decodeData[struct{ Enabled bool }](t, owner.invoke(t, "digitalEmployee.post.get", data{"id": posts[name]}, true))
+		if post.Enabled != (name == "untouched") {
+			t.Fatalf("wrong post affected by delegation or revocation: %s", name)
+		}
+	}
+}
+
 func checkEmployeeAgentTools(t *testing.T, all bool) {
 	type data = map[string]any
 	const preview, send = "notification.preview.read", "notification.send"
@@ -116,7 +304,7 @@ func checkEmployeeAgentTools(t *testing.T, all bool) {
 	saveAIConfig(t, owner, 0, data{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-only"})
 	const deniedRef = "project.task.get@1.0.0"
 	tools := []string{employeeSource, preview + "@1.0.0", send + "@1.0.0", deniedRef}
-	published := append([]string{"project.get@1.0.0"}, tools...)
+	published := append([]string{"project.get@1.0.0", "digitalEmployee.post.list@1.0.0", "digitalEmployee.post.enable@1.0.0", "digitalEmployee.run.start@1.0.0", "mcp.token.create@1.0.0", "ai.job.start@1.0.0"}, tools...)
 	if all {
 		published = []string{}
 	}
@@ -126,19 +314,24 @@ func checkEmployeeAgentTools(t *testing.T, all bool) {
 		"source": employeeSource, "goal": "预览接收人并发送通知", "mode": "main", "agents": []string{"notifier@1"}, "triggers": []string{"manual"},
 		"allow": tools, "deny": []string{deniedRef}, "events": []string{}, "constraints": data{send + "@1.0.0": data{"targets": targets}},
 	}
-	// Lookup includes event names. The read-only mailbox source may legitimately
-	// subscribe to mail.mailbox.onboarded, so test the exact action reference.
-	for _, keyword := range []string{"digitalEmployee.post", "digitalEmployee.run", "mail.mailbox.onboard@1.0.0"} {
+	for _, keyword := range []string{"digitalEmployee.post.list@1.0.0", "digitalEmployee.post.enable@1.0.0", "digitalEmployee.run.start@1.0.0"} {
+		catalog := decodeData[data](t, owner.invoke(t, "digitalEmployee.source.list", data{"agents": cfg["agents"], "keyword": keyword}, true))
+		if catalog["total"] != float64(1) || catalog["items"].([]any)[0].(data)["ref"] != keyword {
+			t.Fatalf("missing authorized management action %s", keyword)
+		}
+	}
+	// Lookup also matches events. Use the exact action reference.
+	for _, keyword := range []string{"digitalEmployee.run.advance@1.0.0", "digitalEmployee.task.complete@1.0.0", "mail.mailbox.onboard@1.0.0", "mcp.token.create@1.0.0", "ai.job.start@1.0.0"} {
 		catalog := decodeData[data](t, owner.invoke(t, "digitalEmployee.source.list", data{"agents": cfg["agents"], "keyword": keyword}, true))
 		if catalog["total"] != float64(0) {
-			t.Fatalf("exposed a self-management or secure-form tool: %s", keyword)
+			t.Fatalf("exposed an internal or session-bound tool: %s", keyword)
 		}
 	}
 	list := decodeData[data](t, owner.invoke(t, "digitalEmployee.source.list", data{"agents": cfg["agents"], "keyword": send + "@1.0.0", "page": 1, "pageSize": 1}, true))
 	if list["total"] != float64(1) || len(list["items"].([]any)) != 1 || list["items"].([]any)[0].(data)["readOnly"] != false {
 		t.Fatal("authorized send tool not discoverable by exact version")
 	}
-	for _, ref := range []string{"digitalEmployee.post.enable@1.0.0", "digitalEmployee.run.start@1.0.0", "mail.mailbox.onboard@1.0.0"} {
+	for _, ref := range []string{"digitalEmployee.run.advance@1.0.0", "digitalEmployee.task.complete@1.0.0", "mail.mailbox.onboard@1.0.0", "mcp.token.create@1.0.0", "ai.job.start@1.0.0"} {
 		cfg["allow"] = append(tools, ref)
 		trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "forbidden")
 	}

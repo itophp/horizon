@@ -154,7 +154,7 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 				return nil, err
 			}
 		} else if p.TokenHash != "" {
-			sessionGrant := request.Origin == contracts.OriginHumanUI || (request.Origin == contracts.OriginAgent && !remoteMCP(ctx))
+			sessionGrant := (request.Origin == contracts.OriginHumanUI || request.Origin == contracts.OriginAgent) && !remoteCredential(ctx)
 			refreshed, err = g.identity.PrincipalForSessionInvocation(ctx, p, sessionGrant)
 			if err != nil {
 				return nil, err
@@ -206,6 +206,9 @@ func (g *Gateway) invoke(ctx context.Context, request Request, selection *contra
 		}
 		direct := contracts.DefaultExecutionBinding(definition)
 		selection = &direct
+	}
+	if !hasParent && remoteCredential(ctx) && request.CausationID == "" {
+		request.CausationID = remoteCredentialCause
 	}
 	if (p.IsDedicatedWorker() || slices.Contains(definition.Tags, "durable-system")) &&
 		(request.Origin != contracts.OriginEvent || !p.AllowsSystemCapability(definition.Key())) {
@@ -721,6 +724,9 @@ func (g *Gateway) DecideWithSecureInput(ctx context.Context, id int64, approve b
 	resumed.decision = decision
 	if secureInput == nil && resumed.authorizationOrigin == contracts.OriginAgent {
 		ctx = WithModelContext(ctx)
+		if remoteInvocation(trace.CausationID, trace.IdempotencyKey) {
+			ctx = WithRemoteCredential(ctx)
+		}
 	}
 	ctx, err = g.restoreOwnedWorkflowStep(ctx, requester, card.InvocationID, trace.CausationID)
 	if err == nil {
@@ -794,7 +800,7 @@ func (g *Gateway) SourceEvents(source contracts.Definition) []string {
 	for _, producer := range g.registry.All() {
 		if producer.Application == source.Application && producer.Installation == source.Installation &&
 			producer.Entity == source.Entity && !producer.ReadOnly {
-			names = append(names, producer.SuccessEvents...)
+			names = append(names, producer.ObjectEvents...)
 		}
 	}
 	slices.Sort(names)
@@ -867,7 +873,7 @@ func (g *Gateway) definitions(ctx context.Context, origin contracts.Origin, pinn
 	// Only a live session can use its current lease. A task or remote
 	// credential cannot inherit a lease from the authoring session.
 	if g.identity != nil && p.TokenHash != "" {
-		p, err = g.identity.PrincipalForSessionInvocation(ctx, p, !remoteMCP(ctx))
+		p, err = g.identity.PrincipalForSessionInvocation(ctx, p, !remoteCredential(ctx))
 		if err != nil {
 			return nil, err
 		}
@@ -875,6 +881,13 @@ func (g *Gateway) definitions(ctx context.Context, origin contracts.Origin, pinn
 	disabled, err := g.disabledResources(ctx, p)
 	if err != nil {
 		return nil, err
+	}
+	var allowsOrigin func(contracts.Definition) bool
+	if g.identity != nil && g.pool != nil && p.Account.ID != 0 {
+		allowsOrigin, err = g.identity.CatalogOriginFilter(ctx, p, origin, remoteCredential(ctx))
+		if err != nil {
+			return nil, contracts.Problem("unavailable")
+		}
 	}
 	caller := callerOf(p)
 	var definitions []contracts.Definition
@@ -892,7 +905,7 @@ func (g *Gateway) definitions(ctx context.Context, origin contracts.Origin, pinn
 	out := []contracts.Definition{}
 	for _, d := range definitions {
 		if !p.MayInvoke(d) || disabled[d.Entity] || (slices.Contains(d.Tags, identity.PlatformOperatorTag) && (g.identity == nil || !g.identity.IsPlatformOperator(p))) ||
-			!catalogAccess(ctx, p, caller, d, origin) {
+			(allowsOrigin != nil && !allowsOrigin(d)) || !catalogAccess(ctx, p, caller, d, origin) {
 			continue
 		}
 		key := availabilityKey{d.Installation, d.Application, slices.Contains(d.Tags, contracts.OrganizationScopedTag)}

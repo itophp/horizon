@@ -172,7 +172,7 @@ SMTP 主机由部署白名单约束、证书验证不关闭，测试发送仅本
 - 默认和固定版本均从 Gateway 获取已授权业务目录。相同租户、用户、工作身份、会话与授权的人工和 Agent 共用业务准入。任务提问和答复的交互协议保留真实发起方，不能以此标记业务动作。
 - `ModelInput` 排除凭证和仅供界面的参数。需要本人重新认证时，Gateway 把操作、目标和版本绑定到原会话，调用原验证能力并在服务端消费证明。一次性密钥等受保护回执由同一会话显式领取。凭证交互与业务审批独立，不得替代复核或进入聊天、续跑记录、审计和幂等回放。远程 MCP 凭证和后台任务不能借用浏览器会话。
 - `mcp.capability.list` 返回工具名数组。登录页展示的这份个人工具清单应与同一身份的 `tools/list` 一致。目录可见性不代替调用时的资源、审批和幂等校验。
-- 如果工具返回 `result_too_large`，检查调用标识和执行状态。业务动作可能已成功，不能改用新幂等键重复写入。支持分页的目录传 `page.offset`、`page.limit`，按 `nextOffset` 继续。`application.runtime.list` 可选 `summaryOnly`。执行记录按 `nextBeforeInvocationId` 继续，避免新调用移动分页位置。下载类工具可按[文件读取规则](shared-capabilities.md#选项与文件读取)传 `contentPage` 逐段读取。
+- 工具传递完整的授权结果。Agent 按[上下文预算](ai-access-review.md#同权回归场景)处理模型请求。若仅收到精简回执，先检查调用标识和执行状态，不能改用新幂等键重复写入。支持分页的目录传 `page.offset`、`page.limit`，按 `nextOffset` 继续。`application.runtime.list` 可选 `summaryOnly`。执行记录按 `nextBeforeInvocationId` 继续，避免新调用移动分页位置。下载类工具可按[文件读取规则](shared-capabilities.md#选项与文件读取)传 `contentPage` 逐段读取。
 - 读取大份 Runtime 元数据时，`application.runtime.resolve`、`application.runtime.page.resolve` 及 `application.runtime.definition` 下的 `get`、`preview`、`diff`、`inspect`、`contracts` 支持 `fragment`。传 `{"fragment":{"path":[]}}` 读取完整结果的首片，或用 `["protocol","pages","0"]` 选择应用投影中的首个页面。依次拼接 `fragment.json`，把 `fragment.next` 原样传给同一路径的 `fragment.cursor`。没有 `next` 时解析整段 JSON。每次请求重新授权并在可见数据上选择字段，所选内容变化返回 `conflict`，需从首片重读。未传 `fragment` 时保留原返回结构和大小限制。
 - 在线设计契约的 `authority` 与 CLI 一样表示调用所需的能力授权点，`permission` 表示策略组。设计契约描述已部署的定义，实际调用仍需核对当前安装和授权。
 

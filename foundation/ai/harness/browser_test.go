@@ -90,7 +90,8 @@ func TestBrowserToolsResumeNativeEinoWithoutRepeatingBusinessCalls(t *testing.T)
 	if backend.count != 1 || chat.stage != 2 {
 		t.Fatalf("unexpected pre-interrupt execution: %d %d", backend.count, chat.stage)
 	}
-	answer, pending, err = browserIteration(ctx, chat, []tool.BaseTool{backend}, definitions, store, nil, &BrowserCall{ID: "page1", Name: "baseline_page_context", Arguments: `{"route":"/accounts"}`}, "", nil, discovery.Options{})
+	page := fmt.Sprintf(`{"route":"/accounts","text":"%s"}`, bytes.Repeat([]byte("页面记录"), 2000))
+	answer, pending, err = browserIteration(ctx, chat, []tool.BaseTool{backend}, definitions, store, nil, &BrowserCall{ID: "page1", Name: "baseline_page_context", Arguments: page}, "", nil, discovery.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestBrowserToolsResumeNativeEinoWithoutRepeatingBusinessCalls(t *testing.T)
 	}
 	found := false
 	for _, message := range chat.messages {
-		if message.Role == schema.Tool && message.ToolCallID == "page1" && message.Content == `{"route":"/accounts"}` {
+		if message.Role == schema.Tool && message.ToolCallID == "page1" && message.Content == page {
 			found = true
 		}
 	}

@@ -112,7 +112,8 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 	}))
 	defer model.Close()
 	saveAIConfig(t, owner, 0, hrObj{"agent.enabled": true, "aiModels.deepseek.baseUrl": model.URL + "/v1", "aiModels.deepseek.token": "fixture-only"})
-	queries := []string{source, "hr.employee.list@1.0.0", "hr.probation.list@1.0.0", "hr.agreement.list@1.0.0", "hr.reminder.list@1.0.0", "hr.report.monthly@1.0.0", "hr.service.list@1.0.0"}
+	const detail = "hr.onboarding.get@1.0.0"
+	queries := []string{source, detail, "hr.employee.list@1.0.0", "hr.probation.list@1.0.0", "hr.agreement.list@1.0.0", "hr.reminder.list@1.0.0", "hr.report.monthly@1.0.0", "hr.service.list@1.0.0"}
 	publishTeamTestAgent(t, owner, 1, "hr-observer", hrObj{"tools": queries})
 	agents := []string{"hr-observer@1"}
 	sources := decodeData[struct {
@@ -132,6 +133,15 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 	if len(available) != len(queries) || !slices.Contains(available[source], created) || !slices.Contains(available[source], rescheduled) {
 		t.Fatalf("missing HR sources or onboarding event bindings: %v", available)
 	}
+	// hr.template.create also touches onboarding but its event identifies an
+	// approval template. Verify the emitted record, not just the catalog.
+	const templateEvent = "hr.template.prepared"
+	for _, ref := range []string{source, detail} {
+		if !slices.Contains(available[ref], created) || slices.Contains(available[ref], templateEvent) ||
+			slices.Contains(available[ref], "hr.provisioning.accountCreated") || slices.Contains(available[ref], "hr.provisioning.assigned") {
+			t.Fatalf("incorrect onboarding subscriptions for %s: %v", ref, available[ref])
+		}
+	}
 	cfg := hrObj{
 		"name": t.Name(), "role": "入职专员", "scope": "新建或改期的入职单", "goal": "核对预计到岗日期",
 		"criteria": "以最新安排为准", "limits": "只读", "mode": "main", "agents": agents,
@@ -139,6 +149,10 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 		"events": []string{"project.created"},
 	}
 	trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "invalid")
+	for _, ref := range []string{detail, source} {
+		cfg["source"], cfg["allow"], cfg["events"] = ref, []string{ref}, []string{templateEvent}
+		trialReject(t, owner.invoke(t, "digitalEmployee.post.save", cfg, true), "invalid")
+	}
 	cfg["events"] = []string{created, rescheduled}
 	post := trialWrite(t, owner, "post.save", cfg)
 
@@ -157,6 +171,11 @@ func TestDigitalEmployeeHROnboarding(t *testing.T) {
 	}
 	trialWrite(t, owner, "post.enable", hrObj{"id": post, "revision": 1})
 	ready := f.approveProfile(t, profile)
+	var aggregate string
+	if err := f.pool.QueryRow(ctx, `SELECT aggregate_type FROM cap_outbox
+		WHERE tenant_id='tenant-a' AND event_type=$1 LIMIT 1`, templateEvent).Scan(&aggregate); err != nil || aggregate != "approval_template" {
+		t.Fatalf("template event aggregate=%q err=%v", aggregate, err)
+	}
 	id := ready["id"].(string)
 	// Start after approval so the created event must read the newer ready state.
 	runCtx, cancel := context.WithTimeout(ctx, 50*time.Second)

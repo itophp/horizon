@@ -26,7 +26,6 @@ export interface AgentRequestBody {
   sessionId?: string;
   /** @maxLength 120 */
   toolCallId?: string;
-  /** @maxLength 12000 */
   toolResult?: string;
   /** @maxItems 40 */
   tools?: AssistantTool[];

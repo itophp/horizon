@@ -66,6 +66,8 @@ func New(entries []Entry) *Registry {
 			frozen.Fields = maps.Clone(binding.Fields)
 			entry.Definition.CredentialProof = &frozen
 		}
+		entry.Definition.SuccessEvents = slices.Clone(definition.SuccessEvents)
+		entry.Definition.ObjectEvents = slices.Clone(definition.ObjectEvents)
 		entry.Definition.AllowedOrigins = slices.Clone(definition.AllowedOrigins)
 		entry.Definition.SecureInputFields = slices.Clone(definition.SecureInputFields)
 		entry.Definition.RowFilterAttributes = slices.Clone(definition.RowFilterAttributes)

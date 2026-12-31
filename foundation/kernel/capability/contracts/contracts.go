@@ -172,8 +172,12 @@ type Definition struct {
 	// declared so the registry can validate and so UI/tooling can show the
 	// closed loop before the capability ever runs.
 	SuccessEvents []string
-	Tags          []string
-	Executor      string
+	// ObjectEvents is the subset whose aggregate is Entity and whose ID
+	// addresses that object. Batch receipts, other aggregates and events
+	// without a stable object key must not be used for object lookups.
+	ObjectEvents []string `json:",omitempty"`
+	Tags         []string
+	Executor     string
 	// WorkflowHash is assigned by deployment assembly from the resolved workflow.
 	WorkflowHash string `json:"-"`
 	ReadOnly     bool
@@ -470,6 +474,11 @@ func (d Definition) Problems() []string {
 	}
 	if len(d.SuccessEvents) == 0 && !d.ReadOnly {
 		out = append(out, "write capabilities must declare at least one success event")
+	}
+	for _, event := range d.ObjectEvents {
+		if event == "" || d.ReadOnly || d.Entity == "" || !containsName(d.SuccessEvents, event) {
+			out = append(out, "object events require a write with an entity and a declared success event")
+		}
 	}
 	if len(d.Entities) > 0 && !containsName(d.Entities, d.Entity) {
 		// The primary entity must be part of the declared set, otherwise the

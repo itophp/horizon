@@ -62,7 +62,7 @@ func New(pool *pgxpool.Pool) *Module { return &Module{Pool: pool} }
 
 // Entries registers every automation capability exactly once.
 func (m *Module) Entries() []registry.Entry {
-	return []registry.Entry{
+	entries := []registry.Entry{
 		{Definition: m.createDefinition(), Handler: contracts.Handler{ExecuteTx: m.create}},
 		{Definition: serviceScheduleDefinition(), Handler: contracts.Handler{ExecuteTx: m.createServiceSchedule}},
 		{Definition: m.updateDefinition(), Handler: contracts.Handler{ExecuteTx: m.update}},
@@ -75,6 +75,10 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: m.runListDefinition(), Handler: contracts.Handler{Execute: m.runList}},
 		{Definition: m.runGetDefinition(), Handler: contracts.Handler{Execute: m.runGet}},
 	}
+	for i := range entries {
+		entries[i].Definition.ObjectEvents = entries[i].Definition.SuccessEvents
+	}
+	return entries
 }
 
 func (m *Module) createDefinition() contracts.Definition {

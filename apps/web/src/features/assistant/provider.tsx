@@ -66,7 +66,6 @@ export interface AssistantContextValue {
 const Context = createContext<AssistantContextValue | null>(null);
 
 const maximumRounds = 13;
-const maximumToolResult = 12000;
 
 function identifier() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -292,18 +291,10 @@ function ScopedAssistantProvider({
                   status: "failed",
                 };
           if (abort.signal.aborted || !mounted.current) return;
-          let toolResult = JSON.stringify({
+          const toolResult = JSON.stringify({
             content: executed.content,
             isError: executed.status === "failed",
           });
-          if (toolResult.length > maximumToolResult) {
-            executed.content = JSON.stringify({ code: "result_too_large" });
-            executed.status = "failed";
-            toolResult = JSON.stringify({
-              code: "result_too_large",
-              isError: true,
-            });
-          }
           history = [...history, executed];
           setMessages(history);
           continuation = {

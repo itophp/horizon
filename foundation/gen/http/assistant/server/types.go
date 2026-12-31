@@ -1117,11 +1117,6 @@ func ValidateAgentRequestBody(body *AgentRequestBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.toolCallId", *body.ToolCallID, utf8.RuneCountInString(*body.ToolCallID), 120, false))
 		}
 	}
-	if body.ToolResult != nil {
-		if utf8.RuneCountInString(*body.ToolResult) > 12000 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.toolResult", *body.ToolResult, utf8.RuneCountInString(*body.ToolResult), 12000, false))
-		}
-	}
 	return
 }
 

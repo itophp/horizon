@@ -1089,6 +1089,8 @@
       "ai_tools_setup": "The agent could not load its tools for this request.",
       "ai_agent_setup": "The AI service could not initialize the selected agent.",
       "ai_agent_execution": "The agent stopped while processing the request.",
+      "maxTokens": "The request exceeds the model’s context window of {{constraint}} tokens. Narrow the request and check completed actions before retrying.",
+      "context_window": "The action succeeded. Its result did not fit in the model’s context window. Check the receipt before taking further action.",
       "ai_read_response": "The model response could not be read to completion.",
       "ai_empty_answer": "The model finished without returning an answer.",
       "handlerMismatch": "The registered executor does not match the capability definition.",

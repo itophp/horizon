@@ -662,7 +662,7 @@ it.each([
   { isError: false, length: 0 },
   { isError: true, length: 0 },
   { isError: false, length: 9000 },
-  { isError: false, length: 12000 },
+  { isError: false, length: 24000 },
 ])(
   "returns the WebMCP result within the continuation contract (isError=$isError, length=$length)",
   async ({ isError, length }) => {
@@ -740,11 +740,7 @@ it.each([
       toolCallId: "call_1",
       sessionId: first.sessionId,
     });
-    expect(JSON.parse(second.toolResult)).toEqual(
-      length === 12000
-        ? { code: "result_too_large", isError: true }
-        : { content, isError },
-    );
+    expect(JSON.parse(second.toolResult)).toEqual({ content, isError });
     expect(first.tools).toEqual([
       {
         name: "baseline_page_context",

@@ -20,9 +20,6 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-// maxResult bounds what one tool result may add to the model context.
-const maxResult = 12000
-
 // Adapter builds the tool set for one run.
 type Adapter struct {
 	Gateway *gateway.Gateway
@@ -190,12 +187,20 @@ func (e envelope) String() string {
 	if err != nil {
 		return `{"ok":false,"status":"failed","errorCode":"internal"}`
 	}
-	if len(raw) > maxResult {
-		// The call has already executed. Keep its receipt so a caller does not
-		// repeat a committed write merely because the model cannot fit its data.
-		trimmed, _ := json.Marshal(envelope{OK: false, Status: e.Status, InvocationID: e.InvocationID,
-			TraceID: e.TraceID, Replayed: e.Replayed, ApprovalID: e.ApprovalID, ErrorCode: "result_too_large"})
-		return string(trimmed)
-	}
 	return string(raw)
+}
+
+// ContextReceipt preserves the execution outcome when a model request cannot
+// fit the payload. Never turn a committed operation into a failed call.
+func ContextReceipt(content string) (string, bool) {
+	var result envelope
+	var payload json.RawMessage
+	result.Data = &payload
+	if json.Unmarshal([]byte(content), &result) != nil || len(payload) == 0 || result.InvocationID == "" ||
+		result.Status != string(contracts.StatusSucceeded) || !result.OK || result.Issue != nil {
+		return "", false
+	}
+	result.Data = nil
+	result.Issue = &contracts.ValidationIssue{Reason: "context_window", Field: "data"}
+	return result.String(), true
 }

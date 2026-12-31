@@ -165,6 +165,19 @@ func (g *Gateway) authorizeOwnedWorkflow(ctx context.Context, q *dbgen.Queries, 
 		return owner, err
 	}
 	request := Request{Name: d.Name, Version: d.Version, Input: step.input, Origin: origin, authorization: decision}
+	if origin == contracts.OriginAgent {
+		key := ""
+		if row.CausationID == "" {
+			trace, err := q.CapInvocationTrace(ctx, dbgen.CapInvocationTraceParams{TenantID: p.TenantID, InvocationID: step.parent})
+			if err != nil {
+				return owner, contracts.Problem("unavailable")
+			}
+			key = trace.IdempotencyKey
+		}
+		if remoteInvocation(row.CausationID, key) {
+			ctx = WithRemoteCredential(ctx)
+		}
+	}
 	if err := g.checkOwnEntry(ctx, q, current, entry, request, lock); err != nil {
 		return owner, err
 	}

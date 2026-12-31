@@ -16,7 +16,9 @@ import (
 )
 
 func eligible(d contracts.Definition) bool {
-	return !strings.HasPrefix(d.Name, prefix) && configuration.WorkbenchToolAllowed(d) && !d.RequiresWorkbenchForm() && !slices.Contains(d.Tags, contracts.TagSessionRequired)
+	// A post has no browser session. Apply the same publishable catalog as
+	// the workbench, excluding only operations that require its live session.
+	return configuration.WorkbenchToolAllowed(d) && !d.RequiresSecureExchange() && !slices.Contains(d.Tags, contracts.TagSessionRequired)
 }
 
 // An all-tools profile can offer the current authorized catalog during setup.
