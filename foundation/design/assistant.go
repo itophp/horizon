@@ -122,7 +122,7 @@ var _ = Service("assistant", func() {
 			Attribute("runId", Int64, func() { Minimum(1) })
 			Attribute("resumeToken", String, func() { MaxLength(80) })
 			Attribute("toolCallId", String, func() { MaxLength(120) })
-			Attribute("toolResult", String, func() { MaxLength(12000) })
+			Attribute("toolResult", String)
 			Required("question")
 		})
 		Result(AssistantAgentReply)

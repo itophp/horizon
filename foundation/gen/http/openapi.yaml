@@ -4860,8 +4860,7 @@ definitions:
                 maxLength: 120
             toolResult:
                 type: string
-                example: 4wg
-                maxLength: 12000
+                example: Odit aut ipsa.
             tools:
                 type: array
                 items:
@@ -4894,7 +4893,7 @@ definitions:
             runId: 9005700267392517784
             sessionId: vi3
             toolCallId: 9la
-            toolResult: 4wg
+            toolResult: Odit aut ipsa.
             tools:
                 - description: niq
                   name: ni

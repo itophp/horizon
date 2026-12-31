@@ -75,7 +75,7 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 			http.Error(w, "unavailable", 503)
 			return
 		}
-		principalCtx := identity.WithPrincipal(ctx, p)
+		principalCtx := gateway.WithRemoteCredential(identity.WithPrincipal(ctx, p))
 		app := r.Header.Get("X-Horizon-App") == "1"
 		var definitions []contracts.Definition
 		var defaults map[string]string
@@ -135,6 +135,7 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 				}
 				var result *contracts.Result
 				if err == nil {
+					callctx = gateway.WithRemoteCredential(callctx)
 					if scoped {
 						callctx = gateway.WithRemoteTargets(callctx, refs)
 					}
@@ -180,11 +181,6 @@ func (s *Service) Handler(core *governance.Core) http.Handler {
 				data, err := json.Marshal(result)
 				if err != nil {
 					return nil, errors.New("operation_failed")
-				}
-				if len(data) > 512*1024 {
-					receipt := contracts.Result{InvocationID: result.InvocationID, TraceID: result.TraceID, Status: result.Status,
-						Replayed: result.Replayed, ApprovalID: result.ApprovalID, ErrorCode: "result_too_large"}
-					return &sdk.CallToolResult{IsError: true, StructuredContent: receipt, Content: []sdk.Content{&sdk.TextContent{Text: "result_too_large"}}}, nil
 				}
 				return &sdk.CallToolResult{StructuredContent: result, Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}, nil
 			})

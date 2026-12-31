@@ -64,6 +64,18 @@ func remoteMCP(ctx context.Context) bool {
 	return ctx.Value(remoteMCPKey{}) == true
 }
 
+type remoteCredentialKey struct{}
+
+// WithRemoteCredential marks bearer-token calls without granting access to
+// the MCP app's separate invocation controls.
+func WithRemoteCredential(ctx context.Context) context.Context {
+	return context.WithValue(ctx, remoteCredentialKey{}, true)
+}
+
+func remoteCredential(ctx context.Context) bool {
+	return remoteMCP(ctx) || ctx.Value(remoteCredentialKey{}) == true
+}
+
 type remoteTargetsKey struct{}
 
 // WithRemoteTargets carries a scoped credential's authorized targets through

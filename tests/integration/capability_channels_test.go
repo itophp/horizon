@@ -390,18 +390,16 @@ func TestCapabilityChannelParity(t *testing.T) {
 		if response, e := remote.CallTool(ctx, &sdk.CallToolParams{Name: "identity_session_list", Arguments: contracts.Input{}}); e == nil && !response.IsError {
 			t.Fatal("session-only tool callable using an MCP token")
 		}
-		// The complete Runtime catalog exceeds both adapter limits. A caller
-		// must still be able to identify and inspect the committed receipt.
 		checkReceipt := func(result contracts.Result) {
 			t.Helper()
-			if result.Status != contracts.StatusSucceeded || result.InvocationID == "" || result.TraceID == "" || result.ErrorCode != "result_too_large" || result.Data != nil {
+			if result.Status != contracts.StatusSucceeded || result.InvocationID == "" || result.TraceID == "" || result.ErrorCode != "" || result.Data == nil {
 				t.Fatalf("unexpected receipt: %q %s %s", result.InvocationID, result.Status, result.ErrorCode)
 			}
 			checkStatus(t, owner.request(t, "GET", "/api/capabilities/history/"+result.InvocationID, nil, false), 200)
 		}
 		checkReceipt(agentCall(t, ctx, index, "application_runtime_list", contracts.Input{}))
 		response, err := remote.CallTool(ctx, &sdk.CallToolParams{Name: "application_runtime_list", Arguments: contracts.Input{}})
-		if err != nil || !response.IsError {
+		if err != nil || response.IsError {
 			t.Fatalf("large MCP result: %v", err)
 		}
 		checkReceipt(decodePayload[contracts.Result](t, response.StructuredContent))

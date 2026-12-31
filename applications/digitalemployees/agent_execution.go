@@ -142,6 +142,20 @@ type agentCall func(context.Context, AgentRef, string, string) (string, error)
 
 type delegation func(context.Context) (context.Context, error)
 
+// Only a queued run carries the server-owned call path. It is deliberately
+// separate from the editable post configuration and the model's input.
+type runSnapshot struct {
+	PostConfig
+	Callers []int64 `json:"callers,omitempty"`
+}
+
+type postScopeKey struct{}
+type postScope struct {
+	path   []int64
+	config PostConfig
+	tools  map[string]contracts.Definition
+}
+
 // A post can be paused or superseded while the model is thinking. Refresh its
 // delegation before each action, then let Gateway authorize the capability.
 type delegatedTool struct {
@@ -157,7 +171,7 @@ func (t delegatedTool) InvokableRun(ctx context.Context, input string, opts ...t
 	return t.InvokableTool.InvokableRun(ctx, input, opts...)
 }
 
-func executeAgents(ctx context.Context, s *harness.Service, gw *gateway.Gateway, runRef string, depth int, c PostConfig, agents []AgentRef, facts string,
+func executeAgents(ctx context.Context, s *harness.Service, gw *gateway.Gateway, runRef string, depth int, path []int64, c PostConfig, agents []AgentRef, facts string,
 	authorize delegation, record func(AgentStep) error) (string, error) {
 	before := func(stage string) (context.Context, error) {
 		callCtx, err := authorize(ctx)
@@ -178,16 +192,27 @@ func executeAgents(ctx context.Context, s *harness.Service, gw *gateway.Gateway,
 			refs = c.Allow
 		}
 		if len(refs) != 0 {
+			scope := postScope{path: path, config: c, tools: make(map[string]contracts.Definition)}
 			adapter := tools.Adapter{
 				Gateway: gw, RunRef: runRef, TraceID: runRef, Refs: refs,
-				Depth: depth, Allow: func(d contracts.Definition) bool { return eligible(d) && c.permits(d.Key()) }, CheckInput: c.permitsInput,
+				Depth: depth, CheckInput: c.permitsInput,
+				Allow: func(d contracts.Definition) bool {
+					if !eligible(d) || !c.permits(d.Key()) {
+						return false
+					}
+					scope.tools[d.Key()] = d
+					return true
+				},
 			}
 			available, err = adapter.Tools(callCtx)
 			if err != nil {
 				return "", err
 			}
+			reauthorize := func(ctx context.Context) (context.Context, error) {
+				return authorize(context.WithValue(ctx, postScopeKey{}, scope))
+			}
 			for i, base := range available {
-				available[i] = delegatedTool{base.(tool.InvokableTool), authorize}
+				available[i] = delegatedTool{base.(tool.InvokableTool), reauthorize}
 			}
 			task += toolTask
 		}

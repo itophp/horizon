@@ -1,7 +1,7 @@
 build	ref	expression
 hr	applications/approval/suggest.go#suggestionContext/1	meta.Origin == c.OriginHumanUI || meta.Origin == c.OriginAgent
 both	applications/digitalemployees/sources.go#actions/1	gw.AgentDefinitionsFor(ctx, slices.Compact(names))
-both	applications/digitalemployees/sources.go#eligible/1	!strings.HasPrefix(d.Name, prefix) && configuration.WorkbenchToolAllowed(d) && !d.RequiresWorkbenchForm() && !slices.Contains(d.Tags, contracts.TagSessionRequired)
+both	applications/digitalemployees/sources.go#eligible/1	configuration.WorkbenchToolAllowed(d) && !d.RequiresSecureExchange() && !slices.Contains(d.Tags, contracts.TagSessionRequired)
 both	applications/digitalemployees/write.go#postPrincipal/1	p.Account.ID != 0 || meta.Origin != contracts.OriginEvent || meta.ModelContext
 hr	applications/hr/ai.go#generateModel/1	!ok || (meta.Runtime == nil && meta.Origin != c.OriginHumanUI && meta.Origin != c.OriginAgent)
 hr	applications/hr/departure_wecom.go#removalOperator/1	meta.AuthorizationOrigin()
@@ -65,11 +65,12 @@ both	foundation/kernel/capability/gateway/gateway.go#Definitions/1	g.definitions
 both	foundation/kernel/capability/gateway/gateway.go#DefinitionsFor/1	g.definitionsFor(ctx, contracts.OriginHumanUI, refs)
 both	foundation/kernel/capability/gateway/gateway.go#catalogAccess/1	(slices.Contains(d.Tags, contracts.TagSessionRequired) || d.RequiresSecureExchange()) && !interactiveSession(ctx, p)
 both	foundation/kernel/capability/gateway/gateway.go#invoke/1	request.Origin == contracts.OriginAgent
-both	foundation/kernel/capability/gateway/gateway.go#invoke/2	request.Origin == contracts.OriginHumanUI || (request.Origin == contracts.OriginAgent && !remoteMCP(ctx))
+both	foundation/kernel/capability/gateway/gateway.go#invoke/2	(request.Origin == contracts.OriginHumanUI || request.Origin == contracts.OriginAgent) && !remoteCredential(ctx)
 both	foundation/kernel/capability/gateway/gateway.go#invoke/3	!insideWorkflow || (request.Origin != contracts.OriginWorkflow && request.Origin != contracts.OriginAgent) || !g.activeMachineRun(ctx, dbgen.New(g.pool), p, task, request.CausationID)
 both	foundation/kernel/capability/gateway/gateway.go#invoke/4	"request.Origin == contracts.OriginAgent && p.AgentDelegationID() == """""
 both	foundation/kernel/capability/gateway/gateway.go#validateRequest/1	contracts.OriginHumanUI
 both	foundation/kernel/capability/gateway/gateway.go#validateRequest/2	contracts.OriginAgent
+both	foundation/kernel/capability/gateway/owned_workflow.go#authorizeOwnedWorkflow/1	origin == contracts.OriginAgent
 both	foundation/kernel/capability/gateway/secure_input.go#confirmSecureInput/1	policy.Admit(d, invocationCaller(p, d), contracts.OriginAgent)
 both	foundation/kernel/capability/gateway/secure_input.go#confirmSecureInput/2	!interactiveSession(ctx, p) || !p.MayInvoke(d) || !decision.Allowed || decision.Approval != contracts.ApprovalAuto || !d.RequiresSecureExchange()
 both	foundation/kernel/capability/gateway/secure_input.go#secureInputSession/1	r.Origin != contracts.OriginAgent || !d.RequiresSecureExchange() || !interactiveSession(ctx, p) || !ok || !secureTaskMatches(task, p)
@@ -95,6 +96,8 @@ both	foundation/system/applicationruntime/definitions.go#definitionWrite/1	prese
 both	foundation/system/applicationruntime/design_authority.go#filterDesignBindings/1	!registry.Discoverable(d, contracts.OriginHumanUI)
 both	foundation/system/identity/agent_delegation.go#attachAgentDelegation/1	"principal.machine.kind != ""agent"" || id.Scan(delegationID) != nil || !id.Valid"
 both	foundation/system/identity/agent_delegation.go#createAgentDelegation/1	"err != nil || subject.Kind != ""agent"""
+both	foundation/system/identity/authorize.go#ApplyCapabilityFields/1	!input.RemoteCredential && input.Principal.IsAuthenticatedMember() && !input.Principal.IsDedicatedWorker() && definition.BusinessOrigin(contracts.OriginAgent) == contracts.OriginHumanUI && definition.AllowsOrigin(contracts.OriginHumanUI) && definition.AllowsOrigin(contracts.OriginAgent)
+both	foundation/system/identity/authorize.go#attributeMatches/1	(value == string(contracts.OriginAgent) && rule.Equals == string(contracts.OriginHumanUI)) || (value == string(contracts.OriginHumanUI) && rule.Equals == string(contracts.OriginAgent))
 both	foundation/system/identity/capability.go#accountCreateDefinition/1	append(definition.Tags, contracts.TagWorkbenchWrite)
 both	foundation/system/identity/machine.go#MachineAllowsCapability/1	"p.machine.kind != ""agent"" && (origin == contracts.OriginAPI || origin == contracts.OriginWorkflow || origin == contracts.OriginAgent)"
 both	foundation/system/identity/machine.go#MachineAllowsCapability/2	"(origin != contracts.OriginAgent && origin != contracts.OriginWorkflow) || p.machine.delegation == nil || definition.DelegationResourceID == """""

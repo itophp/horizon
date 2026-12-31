@@ -68,6 +68,46 @@ func TestPostToolConstraints(t *testing.T) {
 	}
 }
 
+func TestPostDelegationKeepsMemberToolsAndFixedParameters(t *testing.T) {
+	read := contracts.Definition{Name: prefix + "post.get", Version: version}
+	write := contracts.Definition{Name: prefix + "post.pause", Version: version}
+	remove := contracts.Definition{Name: prefix + "post.remove", Version: version}
+	scope := postScope{
+		path: []int64{7, 12},
+		config: PostConfig{
+			Source: read.Key(), Parameters: map[string]any{"id": 42},
+			Allow:       []string{read.Key(), write.Key(), remove.Key()},
+			Constraints: map[string]map[string]any{write.Key(): {"id": 15}},
+		},
+		tools: map[string]contracts.Definition{read.Key(): read, write.Key(): write},
+	}
+	ctx := context.WithValue(t.Context(), postScopeKey{}, scope)
+	child := scope.config
+	child.Deny = []string{remove.Key()}
+	if err := checkDelegation(ctx, 9, child); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range scope.path {
+		if err := checkDelegation(ctx, id, child); contracts.Code(err) != "conflict" {
+			t.Fatalf("accepted a cycle back to %d: %v", id, err)
+		}
+	}
+	if err := checkDelegation(ctx, 9, scope.config); contracts.Code(err) != "forbidden" {
+		t.Fatal("the member delegated a tool published only for another member")
+	}
+	child.Parameters = map[string]any{"id": 43}
+	if err := checkDelegation(ctx, 9, child); contracts.Code(err) != "forbidden" {
+		t.Fatal("the child could switch source objects")
+	}
+	child.Parameters, child.Constraints = scope.config.Parameters, nil
+	if err := checkDelegation(ctx, 9, child); contracts.Code(err) != "forbidden" {
+		t.Fatal("the child could discard a parameter constraint")
+	}
+	if err := checkDelegation(t.Context(), 7, child); err != nil {
+		t.Fatalf("ordinary management inherited a post scope: %v", err)
+	}
+}
+
 func TestAgentHandoffs(t *testing.T) {
 	roster := []AgentRef{{"lead@1", "Lead"}, {"inspect@2", "Inspector"}, {"check@1", "Reviewer"}}
 	const plan = `{"assignments":[{"member":2,"task":"review deadline"},{"member":1,"task":"  inspect stock  "}]}`

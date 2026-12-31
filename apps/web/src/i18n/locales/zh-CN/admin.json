@@ -1072,6 +1072,8 @@
       "ai_tools_setup": "智能体无法为本次请求加载工具。",
       "ai_agent_setup": "AI 服务无法初始化所选智能体。",
       "ai_agent_execution": "智能体在处理请求时中断。",
+      "maxTokens": "请求超出模型的上下文窗口（{{constraint}} 个 token）。请缩小请求范围，重试前先核对已完成的操作。",
+      "context_window": "操作已成功，结果超出模型的上下文窗口。请先查看执行回执，避免重复操作。",
       "ai_read_response": "未能完整读取模型响应。",
       "ai_empty_answer": "模型已结束执行，但未返回回答。",
       "handlerMismatch": "已注册执行器与能力声明不匹配。",

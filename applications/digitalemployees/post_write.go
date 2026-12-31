@@ -176,6 +176,11 @@ func (m *Module) configurePost(ctx context.Context, tx pgx.Tx, p *identity.Princ
 			return 0, err
 		}
 		if c.ID == 0 {
+			if c.Enable {
+				if err = checkDelegation(ctx, 0, c.PostConfig); err != nil {
+					return 0, err
+				}
+			}
 			id, err := q.CreatePost(ctx, db.CreatePostParams{TenantID: tenant, Config: update.Config, Agents: update.Agents})
 			if err != nil || !c.Enable {
 				return id, err
@@ -201,6 +206,9 @@ func (m *Module) configurePost(ctx context.Context, tx pgx.Tx, p *identity.Princ
 			return 0, err
 		}
 		if _, err = m.checkSources(ctx, dbgen.New(tx), tenant, config, true); err != nil {
+			return 0, err
+		}
+		if err = checkDelegation(ctx, c.ID, config); err != nil {
 			return 0, err
 		}
 		delegate(&update, p, config)
@@ -229,6 +237,32 @@ func canDelegate(p *identity.Principal) bool {
 	return p.MachineCredentialID() == "" && p.AgentDelegationID() == "" && p.CanPermanent("assistant:use") && p.CanPermanent(prefix+"run.start")
 }
 
+// A running post can delegate to another post, but cannot use it to acquire
+// a tool, version or parameter range outside the invoking member's grant.
+// Compare the locked target configuration, never a model-supplied summary.
+func checkDelegation(ctx context.Context, id int64, target PostConfig) error {
+	scope, delegated := ctx.Value(postScopeKey{}).(postScope)
+	if !delegated {
+		return nil
+	}
+	if slices.Contains(scope.path, id) {
+		return contracts.Problem("conflict")
+	}
+	for _, ref := range target.Allow {
+		if !target.permits(ref) {
+			continue
+		}
+		fixed := target.Constraints[ref]
+		if ref == target.Source {
+			fixed = target.Parameters
+		}
+		if d, ok := scope.tools[ref]; !ok || !scope.config.permitsInput(d, fixed) {
+			return contracts.Problem("forbidden")
+		}
+	}
+	return nil
+}
+
 func delegate(update *db.ChangePostParams, p *identity.Principal, c PostConfig) {
 	update.Enabled, update.ActorID, update.BindingID = true, p.Account.ID, p.IdentityBindingID
 	if slices.Contains(c.Triggers, "interval") {
@@ -249,6 +283,20 @@ func submitRun(ctx context.Context, q *db.Queries, p *identity.Principal, c post
 		return 0, err
 	}
 	job := newRun(post, c.Trigger)
+	if scope, delegated := ctx.Value(postScopeKey{}).(postScope); delegated {
+		if err = checkDelegation(ctx, post.ID, cfg); err != nil {
+			return 0, err
+		}
+		meta, ok := gateway.CurrentInvocation(ctx)
+		if !ok || meta.Depth >= gateway.MaxDepth {
+			return 0, contracts.Problem("conflict")
+		}
+		job.TriggerDepth = int32(meta.Depth + 1)
+		job.Config, err = json.Marshal(runSnapshot{PostConfig: cfg, Callers: scope.path})
+		if err != nil {
+			return 0, err
+		}
+	}
 	if c.Trigger == "test" {
 		job.ActorID, job.BindingID = p.Account.ID, p.IdentityBindingID
 		job.Reason = "试运行 · " + cfg.Source

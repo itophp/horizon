@@ -125,9 +125,6 @@ func (t *browserTool) InvokableRun(ctx context.Context, raw string, _ ...tool.Op
 	if callID == "" || len(callID) > 120 {
 		return `{"ok":false,"code":"invalid","issue":{"reason":"requestIdentifier","field":"toolCallId","constraint":"120"}}`, nil
 	}
-	if len(raw) > 12000 {
-		return `{"ok":false,"code":"invalid","issue":{"reason":"maxBytes","field":"arguments","constraint":"12000"}}`, nil
-	}
 	interrupted, _, _ := tool.GetInterruptState[any](ctx)
 	if interrupted && t.bridge.result != nil && t.bridge.result.ID == callID && t.bridge.result.Name == t.definition.Name {
 		return t.bridge.result.Arguments, nil
@@ -271,9 +268,6 @@ func (s *Service) AskBrowser(ctx context.Context, in BrowserTurn) (*BrowserReply
 	}
 	if len(in.SessionID) > 80 {
 		return nil, contracts.Invalid("maxBytes", "sessionId", "80")
-	}
-	if len(in.Result) > 12000 {
-		return nil, contracts.Invalid("maxBytes", "toolResult", "12000")
 	}
 	q := dbgen.New(s.Core.Pool)
 	if err = q.AIExpirePageTools(ctx, dbgen.AIExpirePageToolsParams{TenantID: p.TenantID, AccountID: p.Account.ID}); err != nil {

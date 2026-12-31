@@ -134,11 +134,12 @@ func emptyObservation(data map[string]any) bool {
 }
 
 func (m *Module) perform(ctx context.Context, gw *gateway.Gateway, q *db.Queries, row db.DigitalEmployeeRun, send func(string, stepResult) error) (string, string, bool, error) {
-	var c PostConfig
+	var snapshot runSnapshot
 	var agents []AgentRef
-	if err := json.Unmarshal(row.Config, &c); err != nil {
+	if err := json.Unmarshal(row.Config, &snapshot); err != nil {
 		return "", "", false, err
 	}
+	c := snapshot.PostConfig
 	if err := json.Unmarshal(row.Agents, &agents); err != nil {
 		return "", "", false, err
 	}
@@ -177,7 +178,8 @@ func (m *Module) perform(ctx context.Context, gw *gateway.Gateway, q *db.Queries
 	if err != nil {
 		return "", "", false, err
 	}
-	answer, err := executeAgents(ctx, m.ai.Load(), gw, ref, int(row.TriggerDepth), c, agents, string(facts), authorize, func(step AgentStep) error {
+	path := append(snapshot.Callers, row.PostID)
+	answer, err := executeAgents(ctx, m.ai.Load(), gw, ref, int(row.TriggerDepth), path, c, agents, string(facts), authorize, func(step AgentStep) error {
 		// The source response is transient. The step log only contains the
 		// purpose and the source reference, never the original query result.
 		step.Input = c.Goal + " · " + c.Source

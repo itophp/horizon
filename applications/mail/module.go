@@ -30,7 +30,7 @@ func New(core *governance.Core, options Options) *Module {
 
 func (m *Module) Entries() []registry.Entry {
 	personal, shared := mailboxManager{Module: m}, mailboxManager{Module: m, shared: true}
-	return []registry.Entry{
+	entries := []registry.Entry{
 		{Definition: mailboxListDefinition(), Handler: contracts.Handler{Execute: personal.listMailboxes}},
 		{Definition: mailboxGetDefinition(), Handler: contracts.Handler{Execute: m.getMailbox}},
 		{Definition: mailboxOnboardDefinition(), Handler: contracts.Handler{ExecuteTx: personal.onboard}},
@@ -68,4 +68,12 @@ func (m *Module) Entries() []registry.Entry {
 		{Definition: inboxSyncDefinition(), Handler: contracts.Handler{ExecuteTx: m.syncInbox("pop3")}},
 		{Definition: imapInboxSyncDefinition(), Handler: contracts.Handler{ExecuteTx: m.syncInbox("imap")}},
 	}
+	for i := range entries {
+		d := &entries[i].Definition
+		// Message submission identifies an outbound delivery, not a message.
+		if d.Entity == "mail_mailbox" || (d.Entity == "mail_message" && len(d.SuccessEvents) == 1 && d.SuccessEvents[0] == MessageReadEvent) {
+			d.ObjectEvents = d.SuccessEvents
+		}
+	}
+	return entries
 }

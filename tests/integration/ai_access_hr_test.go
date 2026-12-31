@@ -3,6 +3,7 @@
 package tests
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -162,4 +163,34 @@ func TestAIAccessHRScopeAndApproval(t *testing.T) {
 			t.Errorf("%s human and Agent results differ, status %s %s", name, model.Status, model.ErrorCode)
 		}
 	}
+}
+
+// Reproduce a real list that used to become a failed tool result after the
+// authorized Gateway read had already succeeded.
+func TestAIAccessHROnboardingVolume(t *testing.T) {
+	f := newHire(t)
+	a := f.root
+	index := channelAgentTools(t, a.ctx, f.gw, gateway.TaskReference{TenantID: "tenant-a", AccountID: a.id, RunID: a.id})
+	const count = 40
+	for range count {
+		f.run(t, "hr.onboarding.create", hrObj{"profile": hrObj{}})
+	}
+	in := c.Input{}
+	human := f.ok(t, a, "hr.onboarding.list", in)
+	direct, err := f.callWith(t, a, "hr.onboarding.list", in, "", c.OriginAgent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := decodePayload[hrObj](t, human.Data)
+	raw, err := json.Marshal(want)
+	if err != nil || len(raw) <= 12000 || want["total"] != float64(count) {
+		t.Fatalf("unexpected onboarding list: bytes=%d rows=%v err=%v", len(raw), want["total"], err)
+	}
+	model := agentCall(t, a.ctx, index, "hr_onboarding_list", in)
+	if direct.Status != c.StatusSucceeded || model.Status != c.StatusSucceeded || model.ErrorCode != "" ||
+		model.InvocationID == "" || !reflect.DeepEqual(decodePayload[hrObj](t, direct.Data), want) ||
+		!reflect.DeepEqual(decodePayload[hrObj](t, model.Data), want) {
+		t.Fatalf("large onboarding result differs: gateway=%s tool=%s code=%s", direct.Status, model.Status, model.ErrorCode)
+	}
+	t.Logf("onboarding rows=%d bytes=%d, identical results across UI, Gateway and Agent tool", count, len(raw))
 }

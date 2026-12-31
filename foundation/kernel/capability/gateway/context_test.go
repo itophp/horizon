@@ -3,8 +3,21 @@ package gateway
 import (
 	"context"
 	"horizon/foundation/kernel/capability/contracts"
+	"strings"
 	"testing"
 )
+
+func TestRemoteCredentialRecheck(t *testing.T) {
+	digest := strings.Repeat("a", 64)
+	for _, key := range []string{"mcp:" + digest[:32], "mcp:1::" + digest, "mcp:1:binding:" + digest, "app:7:" + digest} {
+		if !remoteInvocation("", key) || remoteInvocation("inv_parent", key) {
+			t.Fatal("wrong credential boundary for a pre-existing approval")
+		}
+	}
+	if !remoteInvocation(remoteCredentialCause, "") || remoteInvocation("", "app:local") || remoteInvocation("", "mcp:local") {
+		t.Fatal("remote marker changed a local Agent's origin")
+	}
+}
 
 func TestAuthorizationOriginPreservesInitiatorWithoutChangingChildOrigin(t *testing.T) {
 	for _, origin := range []contracts.Origin{contracts.OriginHumanUI, contracts.OriginAgent, contracts.OriginAPI, contracts.OriginEvent} {

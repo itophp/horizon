@@ -3,6 +3,7 @@ package modelclient
 import (
 	"context"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"horizon/foundation/ai/usage"
@@ -10,6 +11,7 @@ import (
 	"horizon/foundation/system/governance"
 
 	"github.com/cloudwego/eino-ext/components/model/openai"
+	"github.com/cloudwego/eino/components/model"
 )
 
 var client = &http.Client{
@@ -19,7 +21,7 @@ var client = &http.Client{
 	},
 }
 
-func NewChat(ctx context.Context, cfg governance.AIModel) (*openai.ChatModel, error) {
+func NewChat(ctx context.Context, cfg governance.AIModel) (model.ToolCallingChatModel, error) {
 	if !cfg.Enabled || !cfg.Configured() || cfg.Protocol != governance.ChatCompletions {
 		return nil, governance.Problem("unavailable")
 	}
@@ -30,5 +32,11 @@ func NewChat(ctx context.Context, cfg governance.AIModel) (*openai.ChatModel, er
 		// Tool loops do not require provider-specific reasoning history.
 		config.ExtraFields = map[string]any{"thinking": map[string]string{"type": "disabled"}}
 	}
-	return openai.NewChatModel(ctx, config)
+	chat, err := openai.NewChatModel(ctx, config)
+	if err != nil {
+		return nil, err
+	}
+	window := new(atomic.Int64)
+	window.Store(maxContextTokens)
+	return &windowChat{ToolCallingChatModel: chat, window: window}, nil
 }

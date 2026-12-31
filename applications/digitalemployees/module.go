@@ -30,10 +30,14 @@ func New(pool *pgxpool.Pool) *Module { return &Module{Pool: pool} }
 func (m *Module) Entries() []registry.Entry {
 	var entries []registry.Entry
 	for _, d := range postDefinitions() {
+		d.ObjectEvents = d.SuccessEvents
 		h := contracts.Handler{}
 		if d.Name == prefix+"draft.review" {
 			h.Execute = m.review
 		} else if d.ReadOnly {
+			// Run and draft access rechecks the original source through Gateway
+			// as a nested call under the same principal, including post queries.
+			d.AllowedOrigins = append(d.AllowedOrigins, contracts.OriginCapability)
 			h.Execute = func(ctx context.Context, in contracts.Input) (contracts.Output, error) {
 				return m.readPost(ctx, d.Name, in)
 			}

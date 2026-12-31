@@ -8,12 +8,28 @@ import (
 	"horizon/foundation/kernel/capability/registry"
 	"horizon/foundation/system/identity"
 	"horizon/internal/repository/dbgen"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// Remote MCP uses the Agent origin, but a bearer token cannot borrow an
+// interactive member's origin. Persist that distinction across approval and
+// owned workflow rechecks without changing the recorded origin.
+const remoteCredentialCause = "remote-mcp"
+
+// These are the three key formats written by the MCP adapter. An ordinary
+// Agent idempotency key starting with "app:" is not a remote credential.
+var legacyRemoteKey = regexp.MustCompile(`^(mcp:[0-9a-f]{32}|mcp:[0-9]+:[^:]*:[0-9a-f]{64}|app:[0-9]+:[0-9a-f]{64})$`)
+
+func remoteInvocation(cause, key string) bool {
+	// Existing MCP cards predate the cause marker. Their adapter-generated
+	// idempotency keys are the only surviving indication of the token.
+	return cause == remoteCredentialCause || (cause == "" && legacyRemoteKey.MatchString(key))
+}
 
 // MachineDirectEntry checks whether a capability can execute as a bounded machine action.
 func MachineDirectEntry(entry registry.Entry) bool {
@@ -255,6 +271,7 @@ func (g *Gateway) checkOwnEntry(ctx context.Context, q *dbgen.Queries, p *identi
 		}
 		authorization := identity.AuthorizationInput{
 			Principal: p, Action: definition.Name, Permission: definition.Authority(), Resource: definition.Entity, Environment: origin,
+			RemoteCredential: remoteCredential(ctx),
 		}
 		authorization.ApplyCapabilityFields(definition)
 		resourceID := definition.ResourceAttributeID

@@ -1,11 +1,33 @@
 package tools
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"horizon/foundation/kernel/capability/contracts"
 )
+
+func TestLargeResultPreservesAuthorizedDataAndWriteReceipt(t *testing.T) {
+	text := strings.Repeat("已审核", 6000)
+	full := envelope{OK: true, Status: "succeeded", InvocationID: "committed", TraceID: "trace", EventIDs: []string{"changed"}, Replayed: true, Data: text}
+	raw := full.String()
+	if !strings.Contains(raw, text) {
+		t.Fatal("tool adapter reduced the result before the model window was known")
+	}
+	receipt, ok := ContextReceipt(raw)
+	var got envelope
+	if !ok || json.Unmarshal([]byte(receipt), &got) != nil || !got.OK || got.Status != full.Status || got.InvocationID != full.InvocationID ||
+		got.TraceID != full.TraceID || !got.Replayed || len(got.EventIDs) != 1 || got.Data != nil || got.Issue == nil ||
+		got.Issue.Reason != "context_window" || got.ErrorCode != "" {
+		t.Fatal("reduced context lost or contradicted the committed write")
+	}
+	for _, other := range []string{receipt, `{"ok":false,"status":"awaiting_approval","approvalId":42}`, `{"items":[]}`} {
+		if _, ok := ContextReceipt(other); ok {
+			t.Fatal("rewrote a receipt, approval or unrelated tool result")
+		}
+	}
+}
 
 func TestToolDescriptionsDirectCredentialExchangeToTheSignedInUser(t *testing.T) {
 	for _, tc := range []struct {

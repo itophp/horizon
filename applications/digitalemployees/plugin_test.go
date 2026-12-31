@@ -69,20 +69,20 @@ func TestDigitalEmployeesPlugin(t *testing.T) {
 			t.Errorf("%s has no digital employee installation guard", d.Key())
 		}
 		if d.Name == advance {
-			if !slices.Contains(d.Tags, "system-only") || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginEvent}) || iam.KnowsPermission(d.Name) || d.Permission != "" {
+			if eligible(d) || !slices.Contains(d.Tags, "system-only") || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginEvent}) || iam.KnowsPermission(d.Name) || d.Permission != "" {
 				t.Errorf("%s must be restricted to the trusted worker", d.Key())
 			}
 			continue
 		}
 		if d.Name == prefix+"task.complete" {
-			if !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginCapability}) {
+			if eligible(d) || !slices.Equal(d.AllowedOrigins, []contracts.Origin{contracts.OriginCapability}) {
 				t.Error("draft review completion must only be invoked by its parent capability")
 			}
-		} else if !d.AllowsOrigin(contracts.OriginHumanUI) || !d.AllowsOrigin(contracts.OriginAgent) || d.Approval != contracts.ApprovalAuto {
+		} else if !eligible(d) || !d.AllowsOrigin(contracts.OriginHumanUI) || !d.AllowsOrigin(contracts.OriginAgent) || d.Approval != contracts.ApprovalAuto {
 			t.Errorf("%s must be equally available through both management channels", d.Key())
 		}
-		if eligible(d) {
-			t.Errorf("%s must not be available to an employee executing its own post", d.Key())
+		if d.ReadOnly && !d.AllowsOrigin(contracts.OriginCapability) {
+			t.Errorf("%s cannot be rechecked as a run's source", d.Key())
 		}
 		if d.Permission != "digitalEmployees:manage" || !iam.KnowsPermission(d.Name) {
 			t.Errorf("%s must have a separately grantable management action", d.Key())
